@@ -47,17 +47,17 @@ test("préparation : fin prévue, jour et personne de l'opération partent avec 
 test("libération avec avertissements : les constats sont montrés, « Libérer et imprimer » ouvre la job card", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const inconnues = await seedMaintenance(page);
-  await page.goto(ordre("o0"));
+  await page.goto(ordre("o18"));
   await page.getByTestId("eam-order-actions").getByRole("button", { name: "Libérer", exact: true }).click({ timeout: 30_000 });
   const constats = page.getByTestId("eam-release-findings");
   await expect(constats.getByTestId("eam-release-warnings").getByRole("listitem")).toHaveCount(2);
   await expect(constats).toContainText("Pièces non disponibles (JOINT)");
   await expect(constats.getByTestId("eam-release-blocked")).toHaveCount(0);
   const [donnees] = await Promise.all([envoi(page, "release_order"), constats.getByRole("button", { name: "Libérer et imprimer" }).click()]);
-  expect(donnees).toMatchObject({ id: "o0" });
+  expect(donnees).toMatchObject({ id: "o18" });
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ordre libéré" })).toBeVisible();
   // L'ordre relu est libéré : l'aperçu de la job card s'ouvre seul, sans autre geste.
-  await expect(page.getByRole("dialog").filter({ hasText: "OT-2026-0001" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("dialog").filter({ hasText: "OT-2026-0019" })).toBeVisible({ timeout: 30_000 });
   expect(inconnues).toEqual([]);
 });
 
@@ -98,7 +98,7 @@ for (const largeur of [390, 1440]) {
     await page.goto("/maintenance/settings");
     const zone = page.getByTestId("eam-release-checks");
     await expect(zone).toBeVisible({ timeout: 30_000 });
-    await expect(zone.getByRole("combobox")).toHaveCount(5);
+    await expect(zone.getByRole("combobox")).toHaveCount(8);
     // Réglages de la société : affectation bloquante, dates en avertissement, le reste non contrôlé.
     await expect(zone.getByLabel("Rigueur du contrôle : Personne affectée à chaque opération")).toContainText("Bloquer");
     await expect(zone.getByLabel("Rigueur du contrôle : Début et fin prévus saisis")).toContainText("Avertir");

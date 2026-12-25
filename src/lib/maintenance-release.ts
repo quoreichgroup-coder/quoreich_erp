@@ -2,11 +2,12 @@ import { tr } from "@/i18n";
 import type { MaintenanceOrder } from "@/lib/maintenance";
 
 /** V467 : contrôles avant libération. Sans ligne pour un contrôle, la société ne le fait pas. */
-export type ReleaseCheckCode = "dates" | "work_center" | "scheduled_day" | "assignee" | "parts";
+export type ReleaseCheckCode = "dates" | "work_center" | "scheduled_day" | "assignee" | "parts"
+  | "close_parts" | "close_purchases" | "close_failure";
 export type ReleaseMode = "warn" | "block";
 export interface ReleaseCheck { check: ReleaseCheckCode; mode: ReleaseMode; version: number }
 export interface ReleaseFinding { check: ReleaseCheckCode; mode: ReleaseMode; message: string }
-export interface ReleaseChecksData { checks: ReleaseCheck[]; findings: ReleaseFinding[] }
+export interface ReleaseChecksData { checks: ReleaseCheck[]; findings: ReleaseFinding[]; close_findings?: ReleaseFinding[] }
 
 export const RELEASE_CHECKS: readonly ReleaseCheckCode[] = ["dates", "work_center", "scheduled_day", "assignee", "parts"];
 
@@ -40,4 +41,41 @@ export function orderSteps(o: Pick<MaintenanceOrder, "status" | "operations" | "
   }
   const next = keys.find((k) => !reached[k]);
   return keys.map((k) => ({ key: k, label: t(k), state: reached[k] ? "done" : k === next ? "current" : "todo" }));
+}
+
+/** V468 : contrôles avant la clôture technique, réglés comme ceux de la libération. */
+export const CLOSE_CHECKS: readonly ReleaseCheckCode[] = ["close_parts", "close_purchases", "close_failure"];
+
+/** Constats de clôture au fil de la saisie : dommage et cause choisis lèvent le constat de panne avant l'envoi. */
+export function liveCloseFindings(findings: ReleaseFinding[], chosen: { cause: boolean; damage: boolean }): ReleaseFinding[] {
+  return findings.filter((f) => f.check !== "close_failure" || !(chosen.cause && chosen.damage));
+}
+
+/** Début, fin (champs « datetime-local ») et travail restant d'une saisie de temps. */
+export interface WorkSpan { start: string; end: string; remaining: string }
+export const EMPTY_SPAN: WorkSpan = { start: "", end: "", remaining: "" };
+
+/** Durée entre début et fin, en heures à deux décimales ; null si l'un manque, si la fin précède le début ou au-delà de 24 h. */
+export function spanHours(start: string, end: string): number | null {
+  if (!start || !end) return null;
+  const ms = new Date(end).getTime() - new Date(start).getTime();
+  if (!Number.isFinite(ms) || ms < 0 || ms > 24 * 3_600_000) return null;
+  return Math.round(ms / 36_000) / 100;
+}
+
+/** Travail restant saisi : nombre positif ou nul, virgule admise ; undefined si la saisie est invalide, null si vide. */
+export function remainingOf(text: string): number | null | undefined {
+  if (text.trim() === "") return null;
+  const n = Number(text.replace(",", "."));
+  return Number.isFinite(n) && n >= 0 && n <= 9999 ? Math.round(n * 100) / 100 : undefined;
+}
+
+/** Données de début, fin et restant à joindre à une confirmation ; null si la saisie est invalide. */
+export function spanPayload(span: WorkSpan, final: boolean): Record<string, unknown> | null {
+  const remaining = final ? null : remainingOf(span.remaining);
+  if (remaining === undefined) return null;
+  if (span.start && span.end && spanHours(span.start, span.end) === null) return null;
+  return { ...(span.start ? { started_at: new Date(span.start).toISOString() } : {}),
+    ...(span.end ? { ended_at: new Date(span.end).toISOString() } : {}),
+    ...(remaining !== null ? { remaining_hours: remaining } : {}) };
 }

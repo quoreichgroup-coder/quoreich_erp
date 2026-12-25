@@ -872,7 +872,8 @@
       "convert": "Order created",
       "close": "Closing",
       "qualify_failure": "Failure qualified",
-      "save_release_check": "Release check changed"
+      "save_release_check": "Release check changed",
+      "start_operation": "Operation started"
     }
   },
   "lib": {
@@ -1990,6 +1991,33 @@
     "check_work_center": "Work centre on every operation",
     "check_scheduled_day": "Planned day on every operation, within the order dates",
     "check_assignee": "Person assigned to every operation",
-    "check_parts": "Planned parts available in the warehouse"
+    "check_parts": "Planned parts available in the warehouse",
+    "check_close_parts": "All planned parts issued",
+    "check_close_purchases": "All requested purchases received",
+    "check_close_failure": "Damage and cause entered for a breakdown"
+  },
+  "work": {
+    "started_at": "Work start",
+    "ended_at": "Work end",
+    "remaining": "Remaining work (hours)",
+    "span_hint": "With start and end entered, the duration is computed if you leave it empty.",
+    "span_hours": "Duration between start and end: {{hours}}",
+    "span_invalid": "The end must follow the start, by 24 hours at most.",
+    "start": "Start",
+    "started": "Operation started",
+    "started_since": "Started on {{moment}}",
+    "finish": "Finish",
+    "finish_title": "Finish {{number}}, operation {{seq}}",
+    "issue_parts": "Issue parts ({{count}})",
+    "enter_checks": "Enter checks ({{count}})",
+    "job_card": "Job card",
+    "notice": "Notification {{number}}",
+    "breakdown": "Equipment stopped",
+    "tools": "Tools for job {{number}}, operation {{seq}}",
+    "close_now": "All operations of order {{number}} are finished. Open the order for its technical closure?",
+    "close_title": "Before technical closure",
+    "release_title": "Before release",
+    "close_blocked": "Closure blocked",
+    "damage": "Damage"
   }
 }

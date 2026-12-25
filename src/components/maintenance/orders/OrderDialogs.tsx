@@ -17,6 +17,9 @@ import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintena
 import { tr } from "@/i18n";
 import { crewOf } from "@/lib/maintenance-job-card";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
+import { useAuth } from "@/contexts/AuthContext";
+import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
+import { EMPTY_SPAN, liveCloseFindings, releaseVerdict, spanHours, spanPayload, type ReleaseChecksData, type WorkSpan } from "@/lib/maintenance-release";
 import { useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
 import { personLabel } from "@/lib/maintenance-technicians";
 
@@ -44,6 +47,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
   const [plannedEnd, setPlannedEnd] = useState(order.extra?.planned_end ?? "");
   // WM-2 : jour et personne de chaque opération. La liste des personnes ne se lit qu'avec le droit de planifier.
   const people = useTechnicians(tenantId, setup.permissions["maintenance.plan"] === true);
+  const me = useAuth().user?.id;
   const endBeforeStart = Boolean(plannedStart && plannedEnd && plannedEnd < plannedStart);
   // L'identifiant et les champs venus d'une gamme repartent tels quels : sans id, la base recrée l'opération et perd ses
   // contrôles, ses instructions et son poste de travail.
@@ -91,7 +95,8 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
             <FieldSelect id={`eam-op-${i}-person`} label={tr("maintenance:release.person_n", { n: i + 1 })} value={op.person}
               placeholder={tr("maintenance:release.nobody")}
               onChange={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, person: v } : x)))}
-              options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: personLabel(t.name) }))} />
+              options={(people.data?.technicians ?? []).map((t) => ({ value: t.id,
+                label: t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name) }))} />
           </div>
         </div>)}
         <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", crew: "", checks: 0, day: "", person: "" }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
@@ -173,16 +178,20 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
   const [workDate, setWorkDate] = useState("");
   const [final, setFinal] = useState(false);
   const [notes, setNotes] = useState("");
+  const [span, setSpan] = useState<WorkSpan>(EMPTY_SPAN);
   // Opération déjà terminée : un temps oublié reste saisissable, une deuxième confirmation finale non.
   const done = operation !== "" && operationIsFinal(operation, order.confirmations);
   const isFinal = final && !done;
   // Terminer sans temps supplémentaire : zéro heure, avec la raison en note.
   const noHours = isFinal && ["", "0"].includes(hours.trim());
-  const parsed = noHours ? 0 : parsePositive(hours);
+  // V468 : début et fin saisis sans durée, la durée s'en déduit (la base fait le même calcul).
+  const fromSpan = hours.trim() === "" ? spanHours(span.start, span.end) : null;
+  const extra = spanPayload(span, isFinal);
+  const parsed = fromSpan !== null ? fromSpan : noHours ? 0 : parsePositive(hours);
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.saisir_du_temps_reel")}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
+      <div className="max-h-[70vh] space-y-3 overflow-y-auto">
         <FieldSelect id="eam-confirm-op" label={tr("maintenance:transactions.operation")} value={operation} onChange={setOperation}
           placeholder={choice.required ? tr("maintenance:audit.choose_operation") : tr("maintenance:transactions.ordre_entier")}
           options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}${operationIsFinal(op.id, order.confirmations) ? ` (${tr("maintenance:ui.operation_done")})` : ""}` }))} />
@@ -193,6 +202,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
           <div className="space-y-1"><Label htmlFor="eam-confirm-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
             <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
         </div>
+        <WorkSpanFields id="eam-confirm-span" span={span} onChange={setSpan} final={isFinal} />
         {people && people.length > 0 && <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
           disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${personLabel(p.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(p.name) }))} />}
         {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
@@ -208,8 +218,8 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || parsed === null || parsed > 24 || (noHours && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
-          operation_id: operation || null, hours: parsed, technician_name: technician || null, work_date: workDate || null,
+        <Button disabled={busy || extra === null || parsed === null || parsed > 24 || (noHours && fromSpan === null && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
+          operation_id: operation || null, ...(fromSpan !== null ? {} : { hours: parsed }), ...extra, technician_name: technician || null, work_date: workDate || null,
           ...(worker && worker !== me ? { technician_id: worker } : {}),
           final: isFinal, notes: notes || null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>
@@ -241,7 +251,7 @@ export function ReverseDialog({ order, busy, onClose, onSubmit }: {
 }
 
 export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }: {
-  tenantId: string; order: { notification_number?: string | null }; setup: MaintenanceSetup; busy: boolean; onClose: () => void;
+  tenantId: string; order: { id?: string; notification_number?: string | null }; setup: MaintenanceSetup; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
   // V466 : si l'avis de l'ordre signale une panne encore ouverte, la remise en service se donne ici et l'avis se clôt avec l'ordre.
@@ -256,6 +266,12 @@ export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }:
   const [condition, setCondition] = useState<EquipmentCondition | "">("");
   const [cause, setCause] = useState("");
   const causes = setup.references.filter((r) => r.kind === "cause" && r.active);
+  // V468 : dommage d'une panne, et contrôles de clôture choisis par la société (pièces, achats, dommage et cause).
+  const [damage, setDamage] = useState("");
+  const damages = setup.references.filter((r) => r.kind === "damage" && r.active);
+  const checks = useMaintenanceRead<ReleaseChecksData>(tenantId, "read_release_checks", { id: order.id ?? "" }, Boolean(order.id));
+  const { blocked, warnings } = releaseVerdict(liveCloseFindings(checks.data?.close_findings ?? [],
+    { cause: cause !== "" || Boolean(notice?.cause_id), damage: damage !== "" || Boolean(notice?.damage_id) }));
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:transactions.cloture_technique")}</DialogTitle></DialogHeader>
@@ -267,6 +283,12 @@ export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }:
           options={Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))} />
         {causes.length > 0 && <FieldSelect id="eam-close-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—"
           options={causes.map((c) => ({ value: c.id, label: c.label }))} />}
+        {notice?.breakdown === true && damages.length > 0 && <FieldSelect id="eam-close-damage" label={tr("maintenance:work.damage")} value={damage}
+          onChange={setDamage} placeholder="—" options={damages.map((c) => ({ value: c.id, label: c.label }))} />}
+        {blocked.length > 0 && <ul role="alert" className="space-y-1 rounded-md border border-destructive/40 p-3 text-sm" data-testid="eam-close-blocked">
+          {blocked.map((f) => <li key={f.check}><span className="font-semibold">{tr("maintenance:work.close_blocked")} : </span>{f.message}</li>)}</ul>}
+        {warnings.length > 0 && <ul className="space-y-1 rounded-md border border-border p-3 text-sm" data-testid="eam-close-warnings">
+          {warnings.map((f) => <li key={f.check}><span className="font-semibold">{tr("maintenance:release.mode_warn")} : </span>{f.message}</li>)}</ul>}
         {openBreakdown && <div className="space-y-1"><Label htmlFor="eam-close-back-in-service">{tr("maintenance:notice_types.breakdown_end")}</Label>
           <Input id="eam-close-back-in-service" type="datetime-local" value={backInService} aria-describedby="eam-close-back-hint"
             onChange={(e) => setBackInService(e.target.value)} />
@@ -276,8 +298,8 @@ export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }:
       <DialogError />
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !notes.trim() || !condition || !backOk} onClick={() => onSubmit({
-          closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}),
+        <Button disabled={busy || !notes.trim() || !condition || !backOk || blocked.length > 0} onClick={() => onSubmit({
+          closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}), ...(damage ? { damage_id: damage } : {}),
           ...(openBreakdown && backInService ? { breakdown_end: new Date(backInService).toISOString() } : {}),
         })}>{tr("maintenance:transactions.cloturer")}</Button>
       </DialogFooter>

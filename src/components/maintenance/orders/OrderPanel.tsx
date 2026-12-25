@@ -55,6 +55,14 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const [findings, setFindings] = useState<ReleaseFinding[] | null>(null);
   const [printSignal, setPrintSignal] = useState(0);
   const printAfter = useRef(false);
+  // V468 : après une confirmation finale, la clôture technique s'ouvre dès que l'ordre relu la propose.
+  const [proposeClose, setProposeClose] = useState(false);
+  const closable = Boolean(order.data) && orderCommandBar(order.data!, user?.id, setup.permissions, setup.settings.release_second_person).primary === "close";
+  useEffect(() => {
+    if (!proposeClose || order.isFetching) return;
+    setProposeClose(false);
+    if (closable) setDialog("close");
+  }, [proposeClose, closable, order.isFetching]);
   // Lot E2 : opération à affecter (droit de planifier), et liste des techniciens pour lire les noms.
   const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null; day: string | null } | null>(null);
   const perms = setup.permissions;
@@ -207,7 +215,11 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       }} />}
     {dialog === "confirm" && <ConfirmDialog order={o} busy={busy} onClose={close} me={user?.id} people={people.data?.technicians}
       assigneeOnly={setup.settings.assignee_only_confirms === true}
-      onSubmit={(data) => submit("confirm", data, tr("maintenance:messages.temps_enregistre"))} />}
+      onSubmit={async (data) => {
+        if (!await run("confirm", { ...base, ...data }, tr("maintenance:messages.temps_enregistre"))) return;
+        close();
+        if (data.final === true) setProposeClose(true);
+      }} />}
     {dialog === "reverse" && <ReverseDialog order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("reverse_confirmation", data, tr("maintenance:messages.temps_contre_passe"))} />}
     {dialog === "apply" && <ApplyTaskListDialog tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}

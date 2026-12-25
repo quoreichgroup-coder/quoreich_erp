@@ -41,7 +41,7 @@ export type MaintenanceWriteAction =
   // V462 (après MVP, lot E4) : sous-ordre créé depuis son ordre supérieur, rattachement et détachement d'un ordre.
   | "create_sub_order" | "set_order_parent"
   // V466 (gestion des travaux, lot WM-1) : types d'avis, délais par priorité, clôture d'un avis sans ordre.
-  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check";
+  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check" | "start_operation";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
