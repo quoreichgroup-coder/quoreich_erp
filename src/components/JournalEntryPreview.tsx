@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isApiEnabled } from "@/api/client";
 import { apiGet } from "@/api/client";
 import { AccountingAccess } from "@/components/AccountingAccess";
+import { EntryMaintenanceOrders } from "@/components/MaintenanceGlConcordance";
 
 const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const STATUS: Record<string, string> = {
@@ -68,6 +69,7 @@ function JournalEntryContent({ entryId }: { entryId: string | null | undefined }
         <p role="status" className="text-xs">Écriture en attente de passage au grand livre : elle ne compte pas encore dans les soldes.</p>
       )}
       {body}
+      <EntryMaintenanceOrders entryId={entryId} />
     </section>
   );
 }

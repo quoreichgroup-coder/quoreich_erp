@@ -95,9 +95,9 @@ Les deux options peuvent se combiner : les rôles, plus un refus à la saisie po
 | D4 | Le compte des pièces peut-il dépendre du jeu de comptes de l'article ? | Non pour l'instant : besoin non exprimé. |
 | D5 | Les paramètres de la Maintenance reçoivent-ils un onglet « Comptabilisation » ? | Oui : comptes du module et passage au grand livre, comme les Achats et les Stocks. |
 | D6 | Les colonnes de `eam_settings` sont-elles supprimées ? | Non dans ce lot : gardées et alimentées depuis les rôles. |
-| D7 | Quand et par qui ? | Par la session GL (V478), après la fusion de V466. Le fichier de coordination informe la session Maintenance ; la décision est la vôtre. |
+| D7 | Quand et par qui ? | Par la session GL (V479), après la fusion de V466. Le fichier de coordination informe la session Maintenance ; la décision est la vôtre. |
 
-**Réponse du propriétaire (25/12/2026) : D1 à D6 acceptées, avec les options proposées.** D7 décidée le même jour : la session GL réalise le lot (V478), **après la fusion de la PR #141** (V466, avis typés), en partant de `main`.
+**Réponse du propriétaire (25/12/2026) : D1 à D6 acceptées, avec les options proposées.** D7 décidée le même jour : la session GL réalise le lot, **après la fusion de la PR #141** (V466, avis typés), en partant de `main`. Le lot des comptes prend le numéro **V479** : V478 est pris par la concordance (section 11), réalisée avant lui.
 
 ## 7. Hors de cette tranche
 
@@ -241,3 +241,57 @@ Ordre possible, à décider par vous :
 - Tables : `gl_journal_source_map`, `gl_transfer_links`, `fiscal_modules`, `stock_movements`.
 - Écrans (code seulement) : `src/components/maintenance/orders/OrderPanel.tsx`, `src/pages/GLTransactions.tsx`.
 - Tests : `MaintenanceAuditProfondIT` ; parcours 111 à 145.
+
+## 11. Réalisation de D8 et D10 (V478)
+
+Branche `feature/gl/maintenance-concordance`. Aucun fichier ni aucune fonction de la Maintenance n'est modifié : le lot ne fait que lire.
+
+### 11.1 Ce qui est livré
+
+| Élément | Contenu |
+|---|---|
+| `maintenance_gl_reconciliation(du, au)` | Une ligne par ordre et par nature (pièces, main-d'œuvre) : coût de l'ordre, montant au grand livre, montant en attente de passage, heures sans taux, motif de l'écart |
+| `journal_entry_maintenance_orders(écriture)` | Les ordres liés à une écriture, par les liens existants |
+| API | `GET /api/v1/gl/controls/maintenance-reconciliation?from=&to=` ; `GET /api/v1/gl/journal-entries/{id}/maintenance-orders` |
+| Écran | Grand livre → Contrôle → Concordance : bloc « Maintenance : coût des ordres et grand livre », totaux par nature puis ordres à expliquer |
+| Vue d'une écriture | Le numéro de l'ordre et la nature, en texte, dans l'aperçu de l'écriture et dans la fiche de l'écriture du journal |
+
+### 11.2 Choix de conception
+
+- **Rapprochement par les liens de pièce**, pas par la section : `stock_movements.journal_entry_id` et `eam_confirmations.labour_entry_id`. Il descend donc à l'ordre, même sans section (constat E11).
+- **Côté Maintenance, les lignes datées** (sorties, retours, temps), pas le coût figé de l'ordre : la période a un sens.
+- **Une écriture regroupée** (clôture financière) est répartie entre ses temps au prorata ; une contre-passation compte en négatif.
+- **Lecture sous les droits de l'appelant.** Les coûts de la Maintenance restent masqués aux membres sans accès au module (décision D-D, V404) : la concordance leur est refusée, et la vue d'une écriture ne leur montre aucun ordre.
+- **Pas d'ajout à `gl_subledger_reconciliation`** : cet état compare un solde à une date avec un compte collectif. La Maintenance n'a pas de compte collectif ; sa concordance porte sur des flux d'une période.
+- **Prestations non comparées** : leur charge est la facture fournisseur elle-même. Le traitement des avoirs n'a pas été vérifié.
+
+### 11.3 Motifs d'écart
+
+| Motif | État | Sens |
+|---|---|---|
+| `labour_not_posted` | Expliqué | Comptabilisation de la main-d'œuvre désactivée |
+| `labour_awaiting_close` | Expliqué | Temps sans écriture alors que la comptabilisation est active : ils attendent la clôture financière |
+| `periodic_inventory` | Expliqué | Inventaire intermittent |
+| `no_rate` | Expliqué | Heures sans taux, valorisées nulle part |
+| `pending_transfer` | Expliqué | Écritures en attente de passage |
+| `no_entry` | À examiner | Sortie sans écriture en inventaire permanent |
+| `amount_differs` | À examiner | Montant de l'écriture différent du coût de l'ordre |
+
+Le motif lit le réglage **actuel** de la société, pas son historique : après un changement de réglage, une ancienne ligne peut porter le motif du nouveau réglage.
+
+### 11.4 Vérifications
+
+| Vérification | Résultat |
+|---|---|
+| `GrandLivreMaintenanceIT` (pièces et retour, main-d'œuvre non comptabilisée puis comptabilisée, inventaire intermittent, passage différé, hors période, lien depuis l'écriture, refus sans accès Maintenance, autre société) | 1 test, vert |
+| `SchemaMigrationIT`, `CompanySetupIT`, `IsolationSocietesIT`, `OpenApiContractIT`, `LedgerApiIT`, `MaintenanceAuditProfondIT` | 61 tests, verts |
+| Jumelles Flyway / Supabase | 344 paires |
+| Client : `tsc`, traductions (fr, en), lint, tests unitaires de la logique | Verts |
+
+### 11.5 Non fait
+
+- **L'écran n'a pas été ouvert dans un navigateur** et aucun parcours de bout en bout ne le couvre.
+- **Le lien cliquable vers l'ordre** : la page des ordres n'accepte pas d'adresse qui ouvre un ordre. Il faut modifier un écran de la Maintenance ; il part avec D9.
+- Cas non testés : contre-passation datée du jour après clôture de période ; écriture d'origine regroupée par le passage au grand livre (statut « consolidée ») ; temps sans taux sur une opération qui a un poste.
+- Le test n'a pas été vu rouge avant la migration : sans elle, les fonctions n'existent pas.
+- D9, D11, D12 et D13 restent à faire.
