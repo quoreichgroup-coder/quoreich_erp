@@ -38,11 +38,47 @@ function OperationDetails({ tenantId, id, n, center, instructions, onCenter, onI
   </div>;
 }
 
+/** Ordre libéré : l'objet, la description et la priorité se corrigent encore ; la préparation, elle, est figée. */
+export function OrderHeaderDialog({ order, busy, onClose, onSubmit }: {
+  order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+}) {
+  const [title, setTitle] = useState(order.title);
+  const [description, setDescription] = useState(order.description ?? "");
+  const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
+  const changed = title.trim() !== order.title || description.trim() !== (order.description ?? "") || priority !== order.priority;
+  return <GuardedDialog busy={busy} onClose={onClose}>
+    <DialogContent>
+      <DialogHeader><DialogTitle>{tr("maintenance:order_header.dialog_title", { number: order.number })}</DialogTitle></DialogHeader>
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">{tr("maintenance:order_header.hint")}</p>
+        <div className="space-y-1"><Label htmlFor="eam-order-header-title">{tr("maintenance:transactions.objet")}</Label>
+          <Input id="eam-order-header-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="eam-order-header-description">{tr("maintenance:notice_types.field_description")}</Label>
+          <Textarea id="eam-order-header-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
+        <FieldSelect id="eam-order-header-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+          onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+      </div>
+      <DialogError />
+      <DialogFooter>
+        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
+        <Button disabled={busy || !title.trim() || !changed}
+          onClick={() => onSubmit({ title: title.trim(), description: description.trim() || null, priority })}>{tr("maintenance:transactions.enregistrer")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </GuardedDialog>;
+}
+
 export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit }: {
   tenantId: string; setup: MaintenanceSetup; order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [title, setTitle] = useState(order.title);
   const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
+  const [description, setDescription] = useState(order.description ?? "");
+  const [equipment, setEquipment] = useState(order.equipment_id);
+  const [type, setType] = useState<string>(order.order_type ?? "corrective");
+  // L'équipement vient de l'avis ou du plan : il ne se choisit ici que pour un ordre créé directement.
+  const fromPlan = type === "preventive";
+  const freeEquipment = !fromPlan && !order.notification_number && setup.equipment.some((e) => e.id === order.equipment_id);
   const [plannedStart, setPlannedStart] = useState(order.planned_start ?? "");
   const [plannedEnd, setPlannedEnd] = useState(order.extra?.planned_end ?? "");
   // WM-2 : jour et personne de chaque opération. La liste des personnes ne se lit qu'avec le droit de planifier.
@@ -66,6 +102,14 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
       <div className="max-h-[70vh] space-y-3 overflow-y-auto">
         <div className="space-y-1"><Label htmlFor="eam-order-title">{tr("maintenance:transactions.objet")}</Label>
           <Input id="eam-order-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+        <div className="space-y-1"><Label htmlFor="eam-order-description">{tr("maintenance:notice_types.field_description")}</Label>
+          <Textarea id="eam-order-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
+        {!fromPlan && <div className="grid gap-3 sm:grid-cols-2">
+          {freeEquipment && <FieldSelect id="eam-order-equipment" label={tr("maintenance:notice_types.field_equipment")} value={equipment} onChange={setEquipment}
+            options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />}
+          <FieldSelect id="eam-order-type" label={tr("maintenance:order_header.type")} value={type} onChange={setType}
+            options={["corrective", "inspection"].map((x) => ({ value: x, label: tr(`maintenance:notice_types.order_${x}`) }))} />
+        </div>}
         <div className="grid gap-3 sm:grid-cols-2">
           <FieldSelect id="eam-order-priority" label={tr("maintenance:transactions.priorite")} value={priority} onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
           <div className="space-y-1"><Label htmlFor="eam-order-start">{tr("maintenance:transactions.debut_prevu")}</Label>
@@ -121,7 +165,10 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
       <DialogFooter>
         <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
         <Button disabled={busy || !title.trim() || !opsValid || !matsValid || endBeforeStart} onClick={() => onSubmit({
-          title, priority, planned_start: plannedStart || null, planned_end: plannedEnd || null,
+          title, description: description.trim() || null, priority,
+          ...(freeEquipment && equipment !== order.equipment_id ? { equipment_id: equipment } : {}),
+          ...(!fromPlan && order.order_type && type !== order.order_type ? { order_type: type } : {}),
+          planned_start: plannedStart || null, planned_end: plannedEnd || null,
           operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
             planned_hours: parsePositive(op.hours) ?? 0, crew_size: crewOf(op.crew) ?? null, instructions: op.instructions?.trim() || null,
             work_center_id: op.work_center_id ?? null, scheduled_on: op.day || null,

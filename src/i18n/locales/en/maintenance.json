@@ -1959,7 +1959,28 @@
     "export_desired_start": "Desired start",
     "export_desired_end": "Desired end",
     "notice_edit": "Edit",
-    "field_stoppage": "Equipment stoppage"
+    "field_stoppage": "Equipment stoppage",
+    "need_description": "description",
+    "need_symptom": "symptom",
+    "need_desired_dates": "desired dates",
+    "need_damage": "damage",
+    "need_object_part": "affected part",
+    "expected": "expected",
+    "expected_title": "Expected fields",
+    "expected_hint": "An incomplete notification is flagged in the list and on its sheet. Reporting is never held back, nor is an urgent notification.",
+    "expected_mode": "When a field is missing",
+    "mode_warn": "Warn only",
+    "mode_block": "Hold back qualification and order creation",
+    "expected_warn": "Expected: {{fields}}",
+    "expected_block": "Required before the order: {{fields}}",
+    "expected_later": "Expected for this notification type, now or later: {{fields}}.",
+    "incomplete": "To complete: {{fields}}",
+    "missing_warn": "To complete: {{fields}}.",
+    "missing_block": "Complete before qualifying the notification or creating the order: {{fields}}.",
+    "frozen_hint": "An order exists: subject, equipment, type, priority and dates are frozen. Description, symptom and failure can still be corrected.",
+    "desired_order": "The desired end is before the desired start.",
+    "references_hint": "An empty list is not offered here.",
+    "references_link": "Complete the references"
   },
   "release": {
     "step_created": "Created",
@@ -1994,7 +2015,10 @@
     "check_parts": "Planned parts available in the warehouse",
     "check_close_parts": "All planned parts issued",
     "check_close_purchases": "All requested purchases received",
-    "check_close_failure": "Damage and cause entered for a breakdown"
+    "check_close_failure": "Damage and cause entered for a breakdown",
+    "check_description": "Order description entered",
+    "check_planned_hours": "Planned duration on every operation",
+    "check_crew_size": "Crew size on every operation"
   },
   "work": {
     "started_at": "Work start",
@@ -2046,5 +2070,12 @@
     "planning_help": "Equipment availability, frozen schedule and people availability.",
     "warranties": "Warranties",
     "warranties_help": "Equipment warranties and supplier claims."
+  },
+  "order_header": {
+    "command": "Edit header",
+    "dialog_title": "Edit order {{number}}",
+    "hint": "The order is released: add operations and parts with “Add lines”.",
+    "type": "Order type",
+    "saved": "Order updated"
   }
 }

@@ -65,7 +65,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const [cancelling, setCancelling] = useState(false);
   // Actions de ligne : créer, ouvrir, modifier et annuler se lisent sans ouvrir l'ordre. Mêmes règles que la fiche.
   const [cancelOne, setCancelOne] = useState<MaintenanceOrderSummary | null>(null);
-  const [startWith, setStartWith] = useState<"edit" | null>(null);
+  const [startWith, setStartWith] = useState<"edit" | "header" | null>(null);
   const rowCan = (o: MaintenanceOrderSummary) => orderActions({ ...o, confirmations: [], operations: [] }, user?.id, setup.permissions, setup.settings.release_second_person);
   const targets = bulkOrderTargets(sel.chosen, user?.id, setup.permissions, setup.settings.release_second_person);
   const versionOf = (id: string) => rows.find((o) => o.id === id)?.version;
@@ -141,8 +141,8 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       cell: (o: MaintenanceOrderSummary) => { const a = rowCan(o); return <div className="flex flex-wrap justify-end gap-1 max-md:justify-start" data-testid={`eam-order-row-actions-${o.number}`}>
         <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:orders_list.row_open_label", { number: o.number })}
           onClick={(e) => { e.stopPropagation(); onSelect(o.id); }}>{tr("maintenance:orders_list.row_open")}</Button>
-        {a.edit && <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:orders_list.row_edit_label", { number: o.number })}
-          onClick={(e) => { e.stopPropagation(); setStartWith("edit"); onSelect(o.id); }}>{tr("maintenance:orders_list.row_edit")}</Button>}
+        {(a.edit || a.header) && <Button type="button" size="sm" variant="outline" aria-label={tr("maintenance:orders_list.row_edit_label", { number: o.number })}
+          onClick={(e) => { e.stopPropagation(); setStartWith(a.edit ? "edit" : "header"); onSelect(o.id); }}>{tr("maintenance:orders_list.row_edit")}</Button>}
         {a.cancel && <Button type="button" size="sm" variant="ghost" aria-label={tr("maintenance:orders_list.row_cancel_label", { number: o.number })}
           onClick={(e) => { e.stopPropagation(); setCancelOne(o); }}>{tr("maintenance:orders_list.row_cancel")}</Button>}
       </div>; } }]),

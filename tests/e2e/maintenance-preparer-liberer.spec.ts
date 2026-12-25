@@ -98,7 +98,7 @@ for (const largeur of [390, 1440]) {
     await page.goto("/maintenance/settings?tab=orders");
     const zone = page.getByTestId("eam-release-checks");
     await expect(zone).toBeVisible({ timeout: 30_000 });
-    await expect(zone.getByRole("combobox")).toHaveCount(8);
+    await expect(zone.getByRole("combobox")).toHaveCount(11);
     // Réglages de la société : affectation bloquante, dates en avertissement, le reste non contrôlé.
     await expect(zone.getByLabel("Rigueur du contrôle : Personne affectée à chaque opération")).toContainText("Bloquer");
     await expect(zone.getByLabel("Rigueur du contrôle : Début et fin prévus saisis")).toContainText("Avertir");

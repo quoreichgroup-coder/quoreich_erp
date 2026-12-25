@@ -108,7 +108,11 @@ export interface MaintenanceNotification {
   /** V466 : type de l'avis, dates souhaitées calculées par les délais de la priorité, clôture. */
   type_id?: string | null; type_code?: string | null; type_name?: string | null; type_category?: NotificationCategory | null;
   desired_start?: string | null; desired_end?: string | null; closed_at?: string | null; closing_note?: string | null;
+  /** V469 : champs attendus par le type et encore vides ; « block » retient la qualification et l'ordre, sauf urgence. */
+  missing_fields?: NoticeField[]; required_mode?: "warn" | "block" | null;
 }
+export type NoticeField = "description" | "symptom" | "desired_dates" | "damage" | "object_part";
+export const NOTICE_FIELDS: readonly NoticeField[] = ["description", "symptom", "desired_dates", "damage", "object_part"];
 /** V466 : fiche d'un avis, avec les libellés de ses références et son historique. */
 export interface MaintenanceNotificationDetail extends MaintenanceNotification {
   symptom_label?: string | null; cause_label?: string | null; damage_label?: string | null; object_part_label?: string | null;
@@ -120,7 +124,7 @@ export type MaintenanceOrderType = "corrective" | "preventive" | "inspection";
 export interface MaintenanceNotificationType {
   id: string; code: string; name: string; category: NotificationCategory; default_order_type: MaintenanceOrderType | null;
   breakdown_default: boolean; closes_with_order: boolean; is_default: boolean; active: boolean; sort_order: number;
-  version: number; used?: boolean;
+  version: number; used?: boolean; required_fields?: NoticeField[]; required_mode?: "warn" | "block";
 }
 /** V466 : délais d'une priorité, en jours après le constat. Aucune ligne = aucune date souhaitée calculée. */
 export interface MaintenancePriorityDelay { priority: MaintenancePriority; start_days: number | null; end_days: number | null; version: number }
@@ -230,6 +234,8 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
   const open = order.status === "released" || order.status === "in_progress";
   return {
     edit: order.status === "draft" && can("plan"),
+    // V469 : libéré, l'ordre garde un en-tête corrigeable (objet, description, priorité) jusqu'à la clôture technique.
+    header: open && can("plan"),
     release: order.status === "draft" && can("release") && !(secondPerson && order.created_by === me),
     releaseBlockedBySod: order.status === "draft" && secondPerson && order.created_by === me,
     issue: open && can("execute"),

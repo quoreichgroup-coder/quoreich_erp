@@ -1959,7 +1959,28 @@
     "export_desired_start": "Début souhaité",
     "export_desired_end": "Fin souhaitée",
     "notice_edit": "Modifier",
-    "field_stoppage": "Arrêt de l’équipement"
+    "field_stoppage": "Arrêt de l’équipement",
+    "need_description": "description",
+    "need_symptom": "symptôme",
+    "need_desired_dates": "dates souhaitées",
+    "need_damage": "dommage",
+    "need_object_part": "partie touchée",
+    "expected": "attendu",
+    "expected_title": "Champs attendus",
+    "expected_hint": "Une fiche incomplète est signalée dans la liste et sur l’avis. La déclaration n’est jamais retenue, un avis urgent non plus.",
+    "expected_mode": "Si un champ manque",
+    "mode_warn": "Avertir seulement",
+    "mode_block": "Retenir la qualification et la création de l’ordre",
+    "expected_warn": "Attendus : {{fields}}",
+    "expected_block": "Obligatoires avant l’ordre : {{fields}}",
+    "expected_later": "Attendu pour ce type d’avis, maintenant ou plus tard : {{fields}}.",
+    "incomplete": "À compléter : {{fields}}",
+    "missing_warn": "Fiche à compléter : {{fields}}.",
+    "missing_block": "À compléter avant de qualifier l’avis ou de créer l’ordre : {{fields}}.",
+    "frozen_hint": "Un ordre existe : l’objet, l’équipement, le type, la priorité et les dates sont figés. La description, le symptôme et la défaillance se corrigent encore.",
+    "desired_order": "La fin souhaitée précède le début souhaité.",
+    "references_hint": "Une liste vide n’est pas proposée ici.",
+    "references_link": "Compléter les références"
   },
   "release": {
     "step_created": "Créé",
@@ -1994,7 +2015,10 @@
     "check_parts": "Pièces prévues disponibles au dépôt",
     "check_close_parts": "Pièces prévues toutes sorties",
     "check_close_purchases": "Achats demandés tous reçus",
-    "check_close_failure": "Dommage et cause renseignés pour une panne"
+    "check_close_failure": "Dommage et cause renseignés pour une panne",
+    "check_description": "Description de l’ordre saisie",
+    "check_planned_hours": "Durée prévue sur chaque opération",
+    "check_crew_size": "Effectif sur chaque opération"
   },
   "work": {
     "started_at": "Début des travaux",
@@ -2046,5 +2070,12 @@
     "planning_help": "Disponibilité des équipements, planning figé et disponibilité des personnes.",
     "warranties": "Garanties",
     "warranties_help": "Garanties des équipements et réclamations aux fournisseurs."
+  },
+  "order_header": {
+    "command": "Modifier l’en-tête",
+    "dialog_title": "Modifier l’ordre {{number}}",
+    "hint": "L’ordre est libéré : ses opérations et ses pièces se complètent par « Ajouter des lignes ».",
+    "type": "Type d’ordre",
+    "saved": "Ordre modifié"
   }
 }

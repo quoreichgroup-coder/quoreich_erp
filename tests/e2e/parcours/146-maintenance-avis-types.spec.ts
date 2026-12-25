@@ -144,6 +144,9 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   expect(octets.subarray(0, 4).toString()).toBe("%PDF");
   await fiche.getByTestId("eam-notification-sheet-actions").getByRole("button", { name: "Modifier", exact: true }).click();
   const edition = page.getByRole("dialog", { name: /Modifier l’avis/ });
+  // Lot B (V469) : dates souhaitées saisies dans la même fenêtre que le reste de la fiche.
+  await edition.getByLabel("Début souhaité").fill("2030-02-10");
+  await edition.getByLabel("Fin souhaitée").fill("2030-02-12");
   await edition.getByLabel("Description").fill(`Précision ${RUN}`);
   await edition.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(edition).toBeHidden();

@@ -37,13 +37,13 @@ import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-te
 import { JobCardButtons } from "@/components/maintenance/JobCard";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
-  PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
+  OrderHeaderDialog, PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
 
 export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onStarted }: {
   tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void;
   /** Commande demandée depuis la ligne de la liste (« Modifier ») : la fenêtre s'ouvre dès que l'ordre est lu. */
-  startWith?: "edit" | null; onStarted?: () => void;
+  startWith?: "edit" | "header" | null; onStarted?: () => void;
 }) {
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
@@ -96,7 +96,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   };
 
   const COMMAND: Record<OrderCommand, string> = {
-    edit: tr("maintenance:transactions.preparer"), release: tr("maintenance:transactions.liberer"), apply: tr("maintenance:transactions.appliquer_une_gamme"),
+    edit: tr("maintenance:transactions.preparer"), header: tr("maintenance:order_header.command"), release: tr("maintenance:transactions.liberer"), apply: tr("maintenance:transactions.appliquer_une_gamme"),
     add: tr("maintenance:audit.add_lines"), checks: tr("maintenance:transactions.saisir_les_controles"), services: tr("maintenance:transactions.prestations"),
     analytics: tr("maintenance:transactions.section_analytique"), issue: tr("maintenance:transactions.sortir_des_pieces"),
     return: tr("maintenance:transactions.retourner_des_pieces"), confirm: tr("maintenance:transactions.saisir_du_temps"),
@@ -206,6 +206,8 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       onSubmit={(data) => submit("save_services", data, tr("maintenance:messages.prestations_enregistrees"))} />}
     {dialog === "edit" && <PrepareDialog tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_order", data, tr("maintenance:messages.ordre_prepare"))} />}
+    {dialog === "header" && <OrderHeaderDialog order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("save_order", data, tr("maintenance:order_header.saved"))} />}
     {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
       onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
         dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}

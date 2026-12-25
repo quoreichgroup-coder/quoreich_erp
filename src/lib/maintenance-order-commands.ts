@@ -1,6 +1,6 @@
 import { orderActions, pendingChecks, returnable, reversibleConfirmations, type MaintenanceOrder } from "@/lib/maintenance";
 
-export type OrderCommand = "edit" | "release" | "apply" | "add" | "checks" | "services" | "analytics" | "issue" | "return"
+export type OrderCommand = "edit" | "header" | "release" | "apply" | "add" | "checks" | "services" | "analytics" | "issue" | "return"
   | "confirm" | "reverse" | "close" | "cancel" | "purchase" | "financial_close";
 
 export interface OrderCommandBar {
@@ -31,6 +31,7 @@ export function orderCommandBar(o: MaintenanceOrder, me: string | undefined, per
 
   const offered: Record<OrderCommand, boolean> = {
     edit: a.edit,
+    header: a.header,
     release: draft && can("release"),
     apply: (draft || o.status === "released") && can("plan"),
     add: open && can("plan"),
@@ -51,7 +52,7 @@ export function orderCommandBar(o: MaintenanceOrder, me: string | undefined, per
     : open
       ? [...(a.close ? ["close" as const] : []), ...(pendingChecks(o.operations) > 0 ? ["checks" as const] : []), "confirm", "issue", "checks"]
       : ["financial_close", "analytics"];
-  const ranked = [...new Set<OrderCommand>([...order, "purchase", "add", "services", "analytics", "return", "apply", "close", "reverse", "cancel"])]
+  const ranked = [...new Set<OrderCommand>([...order, "purchase", "add", "header", "services", "analytics", "return", "apply", "close", "reverse", "cancel"])]
     .filter((c) => offered[c]);
   const primary = ranked.find((c) => !blocked[c] && !DISCREET.includes(c)) ?? null;
   // Une libération en attente d'une autre personne reste à vue ; une clôture trop tôt n'occupe pas la barre.

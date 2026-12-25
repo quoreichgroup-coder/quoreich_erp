@@ -27,6 +27,9 @@ const notifications: Row[] = Array.from({ length: 22 }, (_, i) => ({ id: `n${i}`
   // V466 : type de l'avis, dates souhaitées pour les urgents.
   type_id: NOTICE_TYPES[i % 3].id, type_code: NOTICE_TYPES[i % 3].code, type_name: NOTICE_TYPES[i % 3].name, type_category: NOTICE_TYPES[i % 3].category,
   desired_start: i % 4 === 0 ? day(-i) : null, desired_end: i % 4 === 0 ? day(2 - i) : null }));
+// V469 : AVM-0002 attend une description et un symptôme avant son ordre ; le type « Compte rendu » attend une description.
+Object.assign(notifications[1], { missing_fields: ["description", "symptom"], required_mode: "block" });
+Object.assign(NOTICE_TYPES[2], { required_fields: ["description"], required_mode: "warn" });
 // V462 : OT-0005 (daté dans la fenêtre de planification) porte deux sous-ordres, OT-0008 et OT-0009 ; les autres ordres sont sans arborescence.
 Object.assign(orders[4], { children: 2 });
 for (const i of [7, 8]) Object.assign(orders[i], { parent_id: "o4", parent_number: orders[4].number });

@@ -29,6 +29,12 @@ export function desiredText(n: Pick<MaintenanceNotification, "desired_start" | "
   return `${n.desired_start ? dateFr(n.desired_start) : "—"} → ${n.desired_end ? dateFr(n.desired_end) : "—"}`;
 }
 
+/** Champs attendus et vides, en clair ; vide quand la fiche est complète ou l'avis déjà clos. */
+export function missingText(n: Pick<MaintenanceNotification, "missing_fields" | "status">): string {
+  if (n.status === "closed" || n.status === "rejected") return "";
+  return (n.missing_fields ?? []).map((f) => t(`need_${f}`)).join(", ");
+}
+
 /** Avis imprimable : en-tête, historique en lignes, description et motifs en notes. */
 export function notificationDocument(n: MaintenanceNotificationDetail): Omit<DocumentPdf, "company"> {
   const notes = [

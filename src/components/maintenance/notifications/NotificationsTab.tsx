@@ -24,7 +24,7 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelectio
 import { ExportMenu } from "@/components/ExportMenu";
 import { useAuth } from "@/contexts/AuthContext";
 import { appConfirm } from "@/lib/app-dialogs";
-import { bulkNotificationTargets, notificationExportColumns } from "@/lib/maintenance-notifications";
+import { bulkNotificationTargets, notificationExportColumns, missingText } from "@/lib/maintenance-notifications";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { ReasonDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
@@ -57,6 +57,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
       <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setRejecting(n)}>{tr("maintenance:transactions.refuser")}</Button>
       <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setClosing(n)}>{tr("maintenance:notice_types.close")}</Button>
     </>}
+    {(n.status === "converted" || (n.status === "closed" && n.work_order_id)) && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
+      onClick={() => setEditing(n)}>{tr("maintenance:notice_types.notice_edit")}</Button>}
     {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
       onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
   </>;
@@ -73,6 +75,7 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
               <div className="hidden text-xs text-muted-foreground md:max-xl:block">{n.equipment_code} · {PRIORITY_LABEL[n.priority]} · {formatDate(n.reported_at)}</div>{n.rejection_reason && <div className="text-xs text-muted-foreground">{tr("maintenance:transactions.refus")} {n.rejection_reason}</div>}
               {(n.desired_start || n.desired_end) && n.status !== "closed" && n.status !== "rejected" && <div className="text-xs text-muted-foreground" data-testid="eam-notification-desired">
                 {tr("maintenance:notice_types.desired", { start: n.desired_start ? formatDate(n.desired_start) : "—", end: n.desired_end ? formatDate(n.desired_end) : "—" })}</div>}
+              {missingText(n) && <div className="text-xs font-medium" data-testid="eam-notification-incomplete">{tr("maintenance:notice_types.incomplete", { fields: missingText(n) })}</div>}
               {n.closing_note && <div className="text-xs text-muted-foreground">{tr("maintenance:notice_types.closed_note", { note: n.closing_note })}</div>}</> },
     { key: "priority", label: tr("maintenance:transactions.priorite"), filter: "values", text: (n) => PRIORITY_LABEL[n.priority], headClassName: WIDE_ONLY, cellClassName: WIDE_ONLY, cell: (n) => <>{PRIORITY_LABEL[n.priority]}</> },
     { key: "status", label: tr("maintenance:transactions.statut"), text: (n) => NOTIFICATION_STATUS_LABEL[n.status], external: { value: filterState.status, set: filterState.setStatus, options: [{ value: "new,qualified", label: tr("maintenance:ui.todo_notifications") }, ...Object.entries(NOTIFICATION_STATUS_LABEL).map(([value, label]) => ({ value, label }))] }, cell: (n) => <><MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />
@@ -311,6 +314,8 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit 
         <FieldSelect id="eam-notify-equipment" label={tr("maintenance:transactions.equipement_2")} value={equipment} onChange={setEquipment} placeholder={tr("maintenance:transactions.choisir")}
           options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
         <WarrantyNotice tenantId={tenantId} equipmentId={equipment} />
+        {(type?.required_fields ?? []).length > 0 && <p className="text-xs text-muted-foreground" data-testid="eam-notify-expected">
+          {tr("maintenance:notice_types.expected_later", { fields: type!.required_fields!.map((f) => tr(`maintenance:notice_types.need_${f}`)).join(", ") })}</p>}
         <div className="space-y-1"><Label htmlFor="eam-notify-title">{tr("maintenance:transactions.objet_2")}</Label>
           <Input id="eam-notify-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
         <div className="space-y-1"><Label htmlFor="eam-notify-description">{tr("maintenance:transactions.description")}</Label>
