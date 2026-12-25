@@ -136,7 +136,7 @@ Branche `feature/gl/budget`, base `main` `a5ed3a7c` (V473). Audit d'origine du m
 ## 9. Tutoriel du propriétaire
 
 1. **Régler le contrôle.** Budget → Paramètres → Contrôle : mode (désactivé, avertir, bloquer), niveau (exercice ou mois), et la case « Contrôler les notes de frais à la soumission ». Le budget suit l'exercice du calendrier fiscal.
-2. **Lire la situation.** Budget → Transactions → « Engagé et disponible ». Disponible = budget − pré-engagé (demandes) − engagé (commandes non reçues) − réalisé (écritures). Une réception comptabilisée passe de l'engagé au réalisé. Après la clôture du budget, la situation reste lisible, avec la mention « Budget clôturé ».
+2. **Lire la situation.** Budget → Transactions → « Engagé et disponible ». Disponible = budget − pré-engagé (demandes soumises ou approuvées, commandes en attente d'approbation) − engagé (commandes approuvées non facturées) − réalisé (écritures). Une réception comptabilisée passe de l'engagé au réalisé. Après la clôture du budget, la situation reste lisible, avec la mention « Budget clôturé ».
 3. **Remonter au grand livre.** Cliquer le montant « Réalisé » d'une ligne : la liste des écritures s'ouvre, chaque pièce mène au journal. La mention « en attente » signale une écriture pas encore transférée.
 4. **Contrôler la concordance.** Budget → Rapports → « Concordance grand livre » : charges et produits de l'exercice, couverts ou « Hors budget ». Une charge hors budget est une dépense que personne n'a budgétée.
 5. **Traiter un dépassement.** En mode bloquant, la pièce est refusée avec la ligne de budget et le disponible. Trois issues : réduire la pièce, réviser le budget, ou « Autoriser le dépassement » (droit `budget.override`, motif obligatoire) sur la demande, la commande, la facture sans commande ou la note de frais. Si le montant augmente ensuite, la dérogation est à redemander.
@@ -167,4 +167,8 @@ Le pré-engagé couvre donc les demandes soumises ou approuvées et les commande
 
 **Vérification.** `GrandLivreBudgetIT.reservationALaSoumission` : approbation après dérogation d'une autre pièce, conversion sans trou, commande reprenant sa demande malgré un disponible négatif, refus maintenu pour une commande nouvelle. Rejeu en base du scénario de recette dans les deux ordres.
 
-**Source de la règle SAP.** Contrôle de disponibilité de la gestion budgétaire SAP, d'après la connaissance de l'auteur ; la documentation SAP n'a pas été relue pour cette décision.
+**Garde-fou.** L'exemption d'une commande qui reprend sa demande ne vaut que si les demandes sont contrôlées à la soumission (`control_requisitions`). Sinon la demande n'a jamais été vérifiée, et la commande reste le point de contrôle (cas testé : commande de dix fois le budget, refusée).
+
+**Attentes de tests modifiées.** `BudgetPreEngagementAnalytiqueIT` affirmait « convertie, commande en brouillon : rien n'est réservé » ; la demande reste maintenant réservée. `ControleBudgetaireIT` : la commande soumise par dérogation compte dans le pré-engagé, le disponible passe de 30 000 à −20 000.
+
+**Source de la règle SAP.** La documentation SAP confirme deux points : une commande qui référence une demande réduit l'engagement de la demande, et le contrôle de disponibilité s'exerce à l'enregistrement de la commande (« How Purchase Order Commitments are Created », help.sap.com). Le principe « seule une hausse est contrôlée » n'y est pas écrit en toutes lettres : il est déduit de ces deux points et d'un retour d'utilisateur SAP. C'est une interprétation de la réponse « SAP » du propriétaire, à confirmer par lui.

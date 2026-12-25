@@ -285,7 +285,7 @@
     "level_year": "Annuel (budget de l'exercice)",
     "level_month": "Mensuel (lignes du mois)",
     "precommit": "Pré-engager les demandes d'achat",
-    "precommit_hint": "Une demande soumise ou approuvée, non encore convertie en commande, réserve le budget.",
+    "precommit_hint": "Une demande soumise ou approuvée réserve le budget jusqu'à la soumission de sa commande. Une commande en attente d'approbation est aussi pré-engagée.",
     "control_pr": "Contrôler les demandes d'achat à la soumission",
     "control_pr_hint": "Comme une commande : refus ou avertissement selon le mode.",
     "analytic": "Contrôler les budgets par section analytique",

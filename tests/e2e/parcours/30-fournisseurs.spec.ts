@@ -50,8 +50,8 @@ async function nouvelleFacture(page: Page, fournisseur: string, numero: string, 
     await d.getByLabel("Commande d'origine").selectOption(await options.filter({ hasText: commande }).getAttribute("value") ?? "");
     await expect(d.getByLabel("Libellé ligne 1"), "lignes reçues reprises de la commande").not.toHaveValue("");
   }
-  await expect(champ(d, "N° Facture"), "numéro du fournisseur : jamais prérempli (GAP-021)").toHaveValue("");
-  await champ(d, "N° Facture").fill(numero);
+  await expect(champ(d, "N° facture"), "numéro du fournisseur : jamais prérempli (GAP-021)").toHaveValue("");
+  await champ(d, "N° facture").fill(numero);
   await champ(d, "Date").fill(aujourdhui());
   await champ(d, "Échéance").fill(aujourdhui());
   await saisirLigne(d, ht, tva, Boolean(commande));
@@ -302,7 +302,7 @@ test("facture à lignes reprises de la commande : quantité au-delà du reçu re
     const d = page.getByRole("dialog");
     await d.locator("select").first().selectOption({ label: fournisseur });
     await d.getByLabel("Commande d'origine").selectOption(await d.getByLabel("Commande d'origine").locator("option").filter({ hasText: commande }).getAttribute("value") ?? "");
-    await champ(d, "N° Facture").fill(numero);
+    await champ(d, "N° facture").fill(numero);
     await d.getByRole("button", { name: "Reprendre les lignes reçues non facturées" }).click();
     await expect(d.getByLabel("Quantité ligne 1")).toHaveValue("6");
     await expect(d.getByLabel("Prix unitaire ligne 1")).toHaveValue("10000");
@@ -370,7 +370,7 @@ test("retenue à la source : catégorie du fournisseur, déduite du décaissemen
   const d = page.getByRole("dialog");
   await d.locator("select").first().selectOption({ label: fournisseur });
   await expect(d.getByLabel("Retenue à la source").locator("option:checked")).toHaveText(`${categorie} — 5 % (HT)`);
-  await champ(d, "N° Facture").fill(numero);
+  await champ(d, "N° facture").fill(numero);
   await champ(d, "Date").fill(aujourdhui());
   await champ(d, "Échéance").fill(aujourdhui());
   await d.getByLabel("Libellé ligne 1").fill("Mission de conseil");

@@ -305,5 +305,21 @@ class GrandLivreBudgetIT {
     // Une hausse reste contrôlée : nouvelle commande, ou commande plus chère que sa demande.
     String autre = commande("2060-03-06", 1);
     assertThatThrownBy(() -> soumettre(autre)).hasStackTraceContaining("Budget dépassé");
+
+    // Demandes non contrôlées : la demande n'a jamais été vérifiée, la commande reste le point de contrôle.
+    budget("2061", "601=1000");
+    owner("UPDATE budget_settings SET control_requisitions = false WHERE tenant_id = '" + A + "'");
+    try {
+      String pr3 = UUID.randomUUID().toString(), l3 = UUID.randomUUID().toString();
+      owner("INSERT INTO purchase_requisitions (id, tenant_id, requested_by, request_date, description, estimated_total, status) VALUES ('" + pr3 + "', '" + A + "', '" + ADMIN + "', '2061-03-02', 'Grue', 0, 'draft');"
+          + "INSERT INTO requisition_lines (id, requisition_id, description, quantity, estimated_unit_cost) VALUES ('" + l3 + "', '" + pr3 + "', 'Grue', 1, 10000);"
+          + "UPDATE purchase_requisitions SET status = 'pending_approval' WHERE id = '" + pr3 + "'; UPDATE purchase_requisitions SET status = 'approved' WHERE id = '" + pr3 + "'");
+      String po3 = commande("2061-03-05", 10000);
+      owner("INSERT INTO po_lines (po_id, description, quantity, unit_cost, requisition_line_id) VALUES ('" + po3 + "', 'Grue', 1, 10000, '" + l3 + "');"
+          + "UPDATE purchase_requisitions SET status = 'converted', po_id = '" + po3 + "' WHERE id = '" + pr3 + "'");
+      assertThatThrownBy(() -> soumettre(po3)).as("dix fois le budget, demande jamais contrôlée").hasStackTraceContaining("Budget dépassé");
+    } finally {
+      owner("UPDATE budget_settings SET control_requisitions = true WHERE tenant_id = '" + A + "'");
+    }
   }
 }

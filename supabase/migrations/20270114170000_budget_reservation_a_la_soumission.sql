@@ -77,7 +77,10 @@ SELECT qerp_module_internal.patch_function('public.check_budget_on_po()'::regpro
      OR OLD.status = 'pending_approval' THEN RETURN NEW; END IF;$b$);
 
 -- Une commande qui ne fait que reprendre la réservation de sa demande n'augmente pas la consommation :
--- elle passe, même si une dérogation accordée ailleurs a rendu le disponible négatif.
+-- elle passe, même si une dérogation accordée ailleurs a rendu le disponible négatif. Cela ne vaut que si
+-- les demandes sont contrôlées à leur soumission : sinon la demande n'a jamais été vérifiée, et la commande
+-- reste le point de contrôle.
 SELECT qerp_module_internal.patch_function('public.check_budget_on_po()'::regprocedure,
   $a$IF _amt > 0 AND _amt > _free THEN$a$,
-  $b$IF _amt > 0 AND _amt > _free AND _amt > _free - _a.available THEN$b$);
+  $b$IF _amt > 0 AND _amt > _free
+       AND (_amt > _free - _a.available OR NOT (public.budget_setting(NEW.tenant_id)).control_requisitions) THEN$b$);
