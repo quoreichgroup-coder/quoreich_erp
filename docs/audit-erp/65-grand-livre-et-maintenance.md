@@ -296,9 +296,51 @@ Le motif lit le réglage **actuel** de la société, pas son historique : après
 
 ### 11.5 Non fait
 
-- **Aucun parcours connecté** (écran → API → base) : l'écran est prouvé avec des données simulées, le calcul par le test d'intégration. Le parcours connecté demande une seconde pile locale ; il part avec D12.
+- **Aucun parcours connecté** (écran → API → base) : l'écran est prouvé avec des données simulées, le calcul par le test d'intégration. Fait ensuite, avec V479 (section 12.3).
 - **Le client ne doit pas aller au nuage avant V478** : sans la fonction, le bloc affiche une erreur.
 - **Le lien cliquable vers l'ordre** : la page des ordres n'accepte pas d'adresse qui ouvre un ordre. Il faut modifier un écran de la Maintenance ; il part avec D9.
 - Cas non testés : contre-passation datée du jour après clôture de période (même mécanisme que la clôture financière, testée) ; écriture d'origine regroupée par le passage au grand livre (statut « consolidée »).
 - Le test n'a pas été vu rouge avant la migration : sans elle, les fonctions n'existent pas.
-- D9, D12 et D13 restent à faire. D11 est close sans code (décision « accepter »).
+- D9 et D13 restent à faire. D12 est fait avec V479 (section 12). D11 est close sans code (décision « accepter »).
+
+## 12. Réalisation de D1 à D6 (V479)
+
+Branche `feature/gl/maintenance-comptes`, empilée sur la PR de V478. Aucune fonction de la Maintenance n'est redéfinie. Deux de ses écrans sont modifiés : la page des paramètres et la carte « Préventif et clôture ».
+
+### 12.1 Ce qui est livré
+
+| Élément | Contenu |
+|---|---|
+| Rôles comptables | `MAINTENANCE_LABOUR` (charge), `MAINTENANCE_ABSORPTION` (produit), `MAINTENANCE_PARTS` (charge), module `MNT`, tous **facultatifs** |
+| `posting_roles.optional`, `account_types` | Un rôle facultatif sans compte ne manque pas. La nature attendue est une donnée, pas du code |
+| Contrôle de nature | Refus `QG050`, avec le message de la base, seulement quand le compte **change** |
+| Miroir | Deux déclencheurs tiennent égaux les rôles et les colonnes de `eam_settings`. Les écritures de la Maintenance lisent toujours `eam_settings` |
+| Reprise | Les comptes déjà choisis dans `eam_settings` deviennent des rôles. Aucun compte n'est créé ni proposé |
+| API | `DELETE /api/v1/accounting/posting-accounts/{role}` (rôle facultatif seulement) ; les refus `QGxxx` rendent 422 avec leur message |
+| Écran | Maintenance → Paramètres → « Comptabilisation » : comptes et passage au grand livre. La carte « Préventif et clôture » montre les comptes sans les saisir |
+
+### 12.2 Changement de droit
+
+Sur l'écran, seul l'**administrateur de la société** change ces comptes, comme pour tous les rôles comptables. Avant, `maintenance.settings` et `accounting.chart` suffisaient. La fonction `eam_save_settings` accepte encore ces deux droits.
+
+### 12.3 Vérifications
+
+| Vérification | Résultat |
+|---|---|
+| `GrandLivreMaintenanceIT` (rôles, nature, miroir dans les deux sens, journal, retrait) | 2 tests, verts |
+| `AccountingSetupApiIT` (nature refusée avec message, retrait, rôle obligatoire refusé) | 7 tests, verts |
+| `MaintenanceEamCompletIT`, `MaintenanceAuditProfondIT`, **non modifiés** | 27 tests, verts |
+| Migration depuis une base vide par Flyway, au démarrage de l'API | V479 appliquée |
+| Parcours simulé `maintenance-comptabilisation.spec.ts`, 1440 et 390 px | 2 tests, verts |
+| **Parcours connecté** `150-gl-maintenance.spec.ts` (D12) : 2 pièces à 2 500 et 1,5 h à 5 000 donnent DR 6058 / CR 311 pour 5 000 et DR 6248 / CR 7248 pour 7 500, aucun écart de concordance pour l'ordre | Vert, sur site seulement |
+
+### 12.4 Constats du parcours connecté, non corrigés (fonctions de la Maintenance et des Stocks)
+
+- L'écriture d'une sortie de pièces a pour libellé « Sortie de stock — maintenance », **sans le numéro de l'ordre**. La recherche du journal par numéro d'ordre ne trouve donc que la main-d'œuvre. Le détail de l'écriture nomme bien l'ordre (V478).
+- Le libellé de la main-d'œuvre se termine par un **identifiant technique** (celui de l'utilisateur) au lieu d'un nom.
+
+### 12.5 Reste à faire
+
+- Faire valider les natures de comptes (D3) par l'expert-comptable.
+- D9 et D13. Les deux constats du 12.4 peuvent partir avec D9.
+- Le client ne doit pas aller au nuage avant V479 : la lecture des rôles demande la colonne `optional`.
