@@ -202,6 +202,32 @@ Encaissements et fournisseurs n'ont pas de lot de saisie. Le transfert se fait p
 La clôture ne signale pas les factures restées en brouillon (D4). Le texte de l'AUDCIF et celui du code des impôts du Burkina
 n'ont pas pu être lus pendant ce travail : l'exigibilité de la TVA à l'émission reste à valider par l'expert-comptable.
 
+### 6.3 Comptes débités et crédités dans le lot (V493)
+
+Demande du propriétaire : lire, pour chaque facture d'un lot, les comptes débités et crédités, avec des colonnes structurées.
+
+**Ce que montre Sage 300** (guides 2023, Comptes clients p. 125, 175, 339, 587 à 602 et 698 ; Grand livre p. 223 à 234).
+Une facture débite le compte collectif du client et crédite les comptes de produits. Le bouton « Account/Tax » ouvre les comptes
+d'une ligne. La saisie d'écriture montre compte, intitulé, référence, libellé, débit et crédit. L'état « G/L Transactions » donne
+le détail ou un total par compte. Le statut du lot, « Ready to Post » et « Printed » ne sont pas repris (G-11).
+
+**Réalisé**
+
+| Où | Contenu |
+|---|---|
+| Lot → « Voir les comptes » sur une facture | Journal, n° de pièce, date, période, statut, lot du grand livre ; puis compte, intitulé, libellé, section, débit, crédit, total et équilibre |
+| Lot → « Écritures du lot » | Une ligne par compte de chaque facture, puis un total par compte ; impression et Excel |
+| Panneau d'une facture client ou fournisseur | Même présentation, un seul composant (`EntryLines`) |
+
+- Un brouillon montre une **prévision** : `ar_invoice_batch_entries` exécute la vraie émission, lit l'écriture, puis annule tout.
+  Aucun second calcul des comptes n'existe. `LotsDeSaisieClientsIT` vérifie que la prévision égale l'écriture comptabilisée et que
+  rien n'est gardé (numéro, écriture, piste d'audit).
+- Une facture qui ne peut pas être comptabilisée montre le motif, sans compte.
+- Les comptes ne s'affichent qu'avec un accès comptable. Prévoir un brouillon demande le droit `ar.invoice`.
+- Les tableaux emploient le socle de la Maintenance (`useGrid`) tel qu'il est dans `main` : tri, filtres et déplacement par l'en-tête.
+  « Comptabiliser le lot » porte toujours sur tout le lot, quels que soient les filtres. Les colonnes masquées, les largeurs et les
+  dispositions enregistrées sont encore dans les lots locaux de la Maintenance : elles suivront sa fusion.
+
 ## 7. Décisions du propriétaire
 
 | N° | Question | Recommandation |

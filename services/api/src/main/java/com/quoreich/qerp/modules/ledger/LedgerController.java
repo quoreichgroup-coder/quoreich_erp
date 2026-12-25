@@ -173,7 +173,8 @@ public class LedgerController {
   @GetMapping("/journal-entries/{id}")
   @Operation(operationId = "getJournalEntry", summary = "Une écriture avec ses lignes (aperçu depuis une pièce)")
   public JsonNode entry(@PathVariable UUID id) {
-    return sql.one("SELECT e.entry_number, e.entry_date, e.status, e.piece_number, e.journal_code, coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description,"
+    return sql.one("SELECT e.entry_number, e.entry_date, e.status, e.piece_number, e.journal_code,"
+        + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch, coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description,"
         + " (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e WHERE e.id = ?::uuid", id.toString());
   }

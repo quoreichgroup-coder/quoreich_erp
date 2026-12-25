@@ -1,3 +1,5 @@
+import type { EntryLine } from "@/lib/entry-lines";
+
 /** Lots de saisie des factures clients (V492) : logique pure de l'écran. */
 export interface ARInvoiceBatch {
   id: string;
@@ -23,6 +25,21 @@ export interface BatchPostingRow {
   posted: boolean;
   code: string | null;
   message: string | null;
+}
+
+/** Écriture d'une facture du lot (V493) : réelle si elle est comptabilisée, prévue si elle est en brouillon. */
+export interface BatchEntry {
+  invoice_id: string;
+  preview: boolean;
+  entry_id: string | null;
+  piece_number: string | null;
+  journal_code: string | null;
+  entry_date: string | null;
+  status: string | null;
+  gl_batch: string | null;
+  code: string | null;
+  message: string | null;
+  lines: EntryLine[];
 }
 
 export type BatchState = "empty" | "to_post" | "partial" | "posted";

@@ -35,7 +35,7 @@ import tools.jackson.databind.node.ObjectNode;
 public class ReceivableController {
 
   static final Set<String> ACTIONS = Set.of("record_customer_advance", "apply_customer_credit", "refund_customer_credit", "set_period_status",
-      "create_ar_invoice_batch", "delete_ar_invoice_batch", "move_ar_invoices_to_batch", "post_ar_invoice_batch");
+      "create_ar_invoice_batch", "delete_ar_invoice_batch", "move_ar_invoices_to_batch", "post_ar_invoice_batch", "ar_invoice_batch_entries");
   static final Set<String> TERM = Set.of("code", "label", "days", "discount_percent", "is_active");
   static final Set<String> DUNNING = Set.of("level", "days_overdue", "action", "fee_amount", "template", "is_active");
   static final Set<String> NOTIFICATION = Set.of("trigger_condition", "channel", "recipients", "is_active");

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { moduleRpc } from "@/api/rpc";
-import type { ARInvoiceBatch, BatchPostingRow } from "@/lib/ar-batches";
+import type { ARInvoiceBatch, BatchEntry, BatchPostingRow } from "@/lib/ar-batches";
 
 /* Lots de saisie des factures clients (V492). La clé commence par « ar-invoices » : toute écriture sur une facture rafraîchit aussi ses lots. */
 const KEY = ["ar-invoices", "batches"];
@@ -31,6 +31,19 @@ async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await moduleRpc("ar", name, args);
   if (error) throw new Error(error.message);
   return data as T;
+}
+
+/** Comptes débités et crédités des factures données (V493), dans l'ordre reçu. Un brouillon rend une prévision, jamais enregistrée. */
+export function useARBatchEntries(batch: string | null | undefined, ids: string[], enabled = true) {
+  return useQuery({
+    queryKey: [...KEY, "entries", batch, ids.join(",")],
+    enabled: enabled && !!batch && ids.length > 0,
+    queryFn: async () => {
+      const rows: BatchEntry[] = [];
+      for (let i = 0; i < ids.length; i += SLICE) rows.push(...(await rpc<BatchEntry[]>("ar_invoice_batch_entries", { _batch: batch, _invoices: ids.slice(i, i + SLICE) })));
+      return rows;
+    },
+  });
 }
 const fail = (e: Error) => { toast.error(e.message); };
 

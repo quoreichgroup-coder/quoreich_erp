@@ -18,6 +18,16 @@ async function seed(page: Page, permissions = ["ar.invoice", "accounting.view"])
   await page.route("**/rest/v1/customers?*", (r) => get([customer])(r));
   await page.route("**/rest/v1/ar_invoice_batch_summary?*", (r) => get(lots)(r));
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions } }));
+  await page.route("**/rest/v1/company_journals?*", (r) => get([{ code: "VT", label: "Ventes", sort_order: 1 }])(r));
+  await page.route("**/rest/v1/rpc/ar_invoice_batch_entries", (r) => r.fulfill({ json: r.request().postDataJSON()._invoices.map((id: string) => {
+    const i = invoices.find((x) => x.id === id)!, preview = i.status === "draft";
+    const base = { invoice_id: id, preview, entry_id: preview ? null : `e-${id}`, piece_number: preview ? null : "VT-2026-000004", journal_code: "VT", entry_date: i.invoice_date,
+      status: preview ? null : "posted", gl_batch: preview ? null : "LOT-VT-2026-12", code: null, message: null };
+    if (id === "i3") return { ...base, journal_code: null, entry_date: null, code: "QG003", message: "La période 2026-11 est close pour les comptes clients", lines: [] };
+    return { ...base, lines: [{ debit: i.total, credit: 0, description: "DR Clients", account: { code: "411", name: "Clients" }, sections: null },
+      { debit: 0, credit: i.tax_amount, description: "CR TVA collectée", account: { code: "4431", name: "État, TVA facturée sur ventes" }, sections: null },
+      { debit: 0, credit: i.subtotal, description: "CR Ventes HT", account: { code: "701", name: "Ventes de marchandises" }, sections: null }] };
+  }) }));
   for (const name of ["create_ar_invoice_batch", "post_ar_invoice_batch", "move_ar_invoices_to_batch"]) {
     await page.route(`**/rest/v1/rpc/${name}`, (r) => {
       const body = r.request().postDataJSON(); calls.push({ name, body });
@@ -100,4 +110,73 @@ test("un lecteur consulte les lots sans pouvoir les modifier", async ({ page }) 
   await page.goto("/receivables/transactions?tab=batches&batch=b1");
   await expect(page.getByTestId("ar-batch-invoice")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /Comptabiliser|Vérifier|Nouvelle facture/ })).toHaveCount(0);
+});
+
+for (const width of [1440, 390, 320]) {
+  test(`voir les comptes débités et crédités, facture par facture puis pour tout le lot à ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await seed(page, ["ar.invoice", "accounting.chart"]);
+    await page.goto("/receivables/transactions?tab=batches&batch=b1");
+    const show = page.getByRole("button", { name: "Voir les comptes de BROUILLON-0001" });
+    await show.click();
+    const entry = page.getByTestId("journal-entry-preview");
+    await expect(entry).toContainText("Prévision");
+    await expect(entry).toContainText("Donné à la comptabilisation");
+    await expect(entry).toContainText("VT — Ventes");
+    const debit = entry.locator("tbody tr").filter({ hasText: /^411/ });
+    await expect(debit.locator("td").nth(-2)).toHaveText(/118.000/);
+    await expect(debit.locator("td").last()).toHaveText("");
+    await expect(entry.locator("tbody tr").filter({ hasText: /^4431/ }).locator("td").last()).toHaveText(/18.000/);
+    await expect(entry.locator("tbody tr").filter({ hasText: /^701/ }).locator("td").last()).toHaveText(/100.000/);
+    await expect(entry.locator("tfoot")).toContainText("Équilibrée");
+    await page.getByRole("button", { name: "Voir les comptes de INV-2026-0004" }).click();
+    await expect(entry.nth(1).or(entry.first()).filter({ hasText: "VT-2026-000004" })).toHaveCount(1);
+    await page.getByRole("button", { name: "Voir les comptes de BROUILLON-0003" }).click();
+    await expect(page.getByTestId("ar-batch-accounts-of").first()).toContainText("La période 2026-11 est close");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await info.attach(`comptes-facture-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await page.getByRole("button", { name: "Écritures du lot" }).click();
+    await expect(page.getByTestId("ar-batch-entry-line")).toHaveCount(9);
+    await expect(page.getByTestId("ar-batch-entries-total")).toContainText("Équilibrée");
+    await expect(page.getByTestId("ar-batch-entries-refused")).toContainText("La période 2026-11 est close");
+    await expect(page.getByTestId("ar-batch-accounts").locator("tbody tr")).toHaveCount(3);
+    await expect(page.getByTestId("ar-batch-accounts").locator("tbody tr").filter({ hasText: "4431" })).toContainText(/126.000/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await info.attach(`ecritures-lot-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}
+
+test("filtrer par compte et trier : les totaux suivent, la comptabilisation garde tout le lot", async ({ page }) => {
+  const calls = await seed(page, ["ar.invoice", "accounting.chart"]);
+  await page.goto("/receivables/transactions?tab=batches&batch=b1");
+  await page.getByRole("checkbox", { name: "Sélectionner BROUILLON-0001" }).check();
+  await page.getByTestId("grid-head-ar-batch-invoices-invoice").click();
+  await page.locator("#grid-filter-ar-batch-invoices-invoice").fill("0002");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ar-batch-invoice")).toHaveCount(1);
+  await expect(page.getByTestId("ar-batch-bulk"), "une facture masquée ne reste pas sélectionnée").toHaveCount(0);
+  await expect(page.getByTestId("ar-batch-total")).toContainText("1 sur 4");
+  await page.getByRole("button", { name: "Vérifier le lot" }).click();
+  await expect.poll(() => calls.at(-1)?.body._invoices).toEqual(["i3", "i1", "i2"]);
+  await page.getByRole("button", { name: "Effacer les filtres et le tri" }).click();
+  await expect(page.getByTestId("ar-batch-invoice")).toHaveCount(4);
+
+  await page.getByRole("button", { name: "Écritures du lot" }).click();
+  await page.getByTestId("grid-head-ar-batch-entries-account").click();
+  await page.getByRole("checkbox", { name: "4431" }).check();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ar-batch-entry-line")).toHaveCount(3);
+  await expect(page.getByTestId("ar-batch-entries-total")).toContainText(/126.000/);
+});
+
+test("le panneau d'un brouillon montre les comptes prévus ; sans accès comptable, aucun compte", async ({ page }) => {
+  await seed(page, ["ar.invoice", "accounting.chart"]);
+  await page.goto("/receivables/transactions?tab=batches&batch=b1");
+  await page.getByRole("button", { name: "BROUILLON-0001", exact: true }).click();
+  await expect(page.getByRole("dialog").getByTestId("journal-entry-preview")).toContainText("Prévision");
+  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions: ["ar.invoice"] } }));
+  await page.reload();
+  await expect(page.getByTestId("ar-batch-invoice")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /Voir les comptes|Écritures du lot/ })).toHaveCount(0);
 });

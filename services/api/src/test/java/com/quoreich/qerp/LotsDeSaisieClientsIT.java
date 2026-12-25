@@ -36,6 +36,7 @@ class LotsDeSaisieClientsIT {
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
   private static final String AUTRE = PostgresFixture.BETA_USER;
   private static final String LECTEUR = "aaaaaaaa-0000-0000-0000-000000000009";
+  private static final String CAISSIER = "aaaaaaaa-0000-0000-0000-000000000019";
   private static final String CLIENT = "c0000001-0000-0000-0000-000000000000";
 
   @DynamicPropertySource static void proprietes(DynamicPropertyRegistry r) { PostgresFixture.configureContext(DB, r); }
@@ -46,10 +47,11 @@ class LotsDeSaisieClientsIT {
   void preparer() {
     PostgresFixture.loadReferenceDatasetOnce(DB);
     PostgresFixture.applySyscohada(DB, A);
-    owner("INSERT INTO auth.users (id) VALUES ('" + LECTEUR + "') ON CONFLICT DO NOTHING;"
+    owner("INSERT INTO auth.users (id) VALUES ('" + LECTEUR + "'), ('" + CAISSIER + "') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + CAISSIER + "', '" + A + "', 'Caissier') ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + LECTEUR + "', '" + A + "', 'Lecteur') ON CONFLICT (id) DO NOTHING;"
         + "UPDATE ar_general_settings SET auto_numbering = true WHERE tenant_id = '" + A + "';");
-    PostgresFixture.grantRoles(DB, ADMIN, "admin", A, LECTEUR, "viewer", A, AUTRE, "admin", PostgresFixture.BETA_TENANT);
+    PostgresFixture.grantRoles(DB, ADMIN, "admin", A, LECTEUR, "viewer", A, CAISSIER, "treasury_clerk", A, AUTRE, "admin", PostgresFixture.BETA_TENANT);
     TenantContextHolder.clear();
   }
 
@@ -204,6 +206,56 @@ class LotsDeSaisieClientsIT {
     mvc.perform(get("/api/v1/ar/invoice-batches").with(jwt().jwt(b -> b.subject(AUTRE)))).andExpect(status().isOk())
         .andExpect(jsonPath("$[?(@.id=='" + l + "')]").isEmpty());
     assertThat(resume(l)).startsWith("1/1/");
+  }
+
+  private static String comptes(JsonNode facture) {
+    StringBuilder b = new StringBuilder();
+    for (JsonNode x : facture.get("lines")) b.append(x.get("account").get("code").asString()).append(':').append((int) x.get("debit").asDouble()).append('/').append((int) x.get("credit").asDouble()).append(' ');
+    return b.toString().trim();
+  }
+
+  @Test
+  @DisplayName("V493 : comptes débités et crédités de chaque facture du lot ; la prévision d'un brouillon égale son écriture et n'enregistre rien")
+  void comptesDebitesEtCredites() throws Exception {
+    String l = lot("Factures d'avril");
+    String passee = brouillon("2044-04-05", 100_000, l);
+    lire(action("post_ar_invoice_batch", ADMIN, "{\"_batch\":\"" + l + "\"}"));
+    String prevue = brouillon("2044-04-06", 200_000, l);
+    String fermee = brouillon("2044-01-10", 50_000, l);
+    owner("INSERT INTO period_locks (tenant_id, period, module, status) VALUES ('" + A + "', '2044-01', 'AR', 'closed')");
+    String trace = "SELECT (SELECT count(*) FROM journal_entries) || '/' || (SELECT count(*) FROM journal_lines) || '/' || (SELECT count(*) FROM gl_audit_logs) || '/'"
+        + " || (SELECT string_agg(invoice_number || status, ',' ORDER BY id) FROM ar_invoices WHERE entry_batch_id = '" + l + "')"
+        + " || (SELECT string_agg(md5(d::text), ',' ORDER BY d::text) FROM document_counters d)";
+    String avant = texte(trace);
+    String demande = "{\"_batch\":\"" + l + "\"}";
+
+    JsonNode r = lire(action("ar_invoice_batch_entries", ADMIN, demande));
+    assertThat(r.size()).isEqualTo(3);
+    assertThat(r.get(0).get("invoice_id").asString()).isEqualTo(fermee);
+    assertThat(r.get(0).get("code").asString()).isEqualTo("QG003");
+    assertThat(r.get(0).get("lines").size()).isZero();
+    assertThat(r.get(1).get("invoice_id").asString()).isEqualTo(passee);
+    assertThat(r.get(1).get("preview").asBoolean()).isFalse();
+    assertThat(r.get(1).get("gl_batch").asString()).isEqualTo("LOT-VT-2044-04");
+    assertThat(comptes(r.get(1))).as("débit d'abord").isEqualTo("411:118000/0 4431:0/18000 701:0/100000");
+    assertThat(r.get(2).get("preview").asBoolean()).isTrue();
+    assertThat(r.get(2).get("piece_number").isNull()).as("aucun numéro annoncé avant la comptabilisation").isTrue();
+    String prevision = comptes(r.get(2));
+    assertThat(prevision).isEqualTo("411:236000/0 4431:0/36000 701:0/200000");
+    assertThat(texte(trace)).as("la lecture ne garde rien").isEqualTo(avant);
+
+    // Une seule facture demandée ; un caissier voit l'écriture réelle, pas la prévision ; un lecteur et une autre société ne voient rien.
+    assertThat(lire(action("ar_invoice_batch_entries", ADMIN, "{\"_batch\":\"" + l + "\",\"_invoices\":[\"" + prevue + "\"]}")).size()).isEqualTo(1);
+    JsonNode caissier = lire(action("ar_invoice_batch_entries", CAISSIER, demande));
+    assertThat(comptes(caissier.get(1))).isEqualTo(comptes(r.get(1)));
+    assertThat(caissier.get(2).get("code").asString()).isEqualTo("42501");
+    assertThat(caissier.get(2).get("lines").size()).isZero();
+    action("ar_invoice_batch_entries", LECTEUR, demande).andExpect(status().isForbidden());
+    action("ar_invoice_batch_entries", AUTRE, demande).andExpect(status().is(422)).andExpect(jsonPath("$.code").value("QG070"));
+
+    lire(action("post_ar_invoice_batch", ADMIN, demande));
+    assertThat(comptes(lire(action("ar_invoice_batch_entries", ADMIN, "{\"_batch\":\"" + l + "\",\"_invoices\":[\"" + prevue + "\"]}")).get(0)))
+        .as("l'écriture comptabilisée est celle qui était prévue").isEqualTo(prevision);
   }
 
   @Test

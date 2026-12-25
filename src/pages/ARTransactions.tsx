@@ -43,7 +43,7 @@ import {
 } from "@/hooks/use-ar-data";
 import { useARGeneralSettings } from "@/hooks/use-ar-data";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { ARInvoiceBatches, batchLabel } from "@/components/ARInvoiceBatches";
+import { ARInvoiceBatches, batchLabel, InvoiceEntryPreview } from "@/components/ARInvoiceBatches";
 import { useARInvoiceBatches } from "@/hooks/use-ar-batches";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
@@ -471,7 +471,9 @@ function InvoicePanel({ inv, onClose, onRecordPayment, returnFocusRef }: { inv: 
           <InvoicePayments inv={inv} canReverse={perms.has("ar.reverse_receipt")} />
           {<InvoiceCredits inv={inv} canApply={perms.has("ar.receipt")} />}
           <CreditNotesList invoiceId={inv.id} />
-          <JournalEntryPreview entryId={(inv as any).journal_entry_id} />
+          {inv.status === "draft" && inv.entry_batch_id
+            ? <InvoiceEntryPreview batchId={inv.entry_batch_id} invoiceId={inv.id} />
+            : <JournalEntryPreview entryId={(inv as any).journal_entry_id} />}
 
       </DocumentDrawer>
   );
@@ -547,7 +549,8 @@ function ReceiptsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
 export default function ARTransactions() {
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
-  useTranslation("receivables");
+  // « maintenance » : libellés des en-têtes de tableau communs (tri, filtre, déplacement).
+  useTranslation(["receivables", "maintenance"]);
   const settlementTrigger = useRef<HTMLButtonElement | null>(null);
   const advanceTrigger = useRef<HTMLButtonElement | null>(null);
   const openInvoice = (inv: ARInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setSelectedInv(inv); };

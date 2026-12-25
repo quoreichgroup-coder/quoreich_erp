@@ -171,6 +171,27 @@
     "tab": "Lots",
     "field": "Lot",
     "field_auto": "Lot automatique du mois de la facture",
-    "save_draft": "Enregistrer en brouillon"
+    "save_draft": "Enregistrer en brouillon",
+    "col_created": "Créé le",
+    "col_dates": "Dates des factures",
+    "col_rank": "N°",
+    "col_due": "Échéance",
+    "col_accounts": "Comptes",
+    "show_accounts": "Voir les comptes",
+    "hide_accounts": "Masquer les comptes",
+    "accounts_of": "{{action}} de {{number}}",
+    "view": "Présentation du lot",
+    "view_invoices": "Factures du lot",
+    "view_entries": "Écritures du lot",
+    "entries_of": "Écritures comptables du lot {{number}}",
+    "entries_loading": "Lecture des comptes…",
+    "entries_print": "Écritures du lot {{number}}",
+    "entries_none": "Aucune écriture à afficher.",
+    "by_account": "Total par compte",
+    "lines": "Lignes",
+    "clear_filters": "Effacer les filtres et le tri",
+    "shown_total": "Total affiché, {{shown}} sur {{count}} ({{currency}})",
+    "no_entry_one": "{{count}} facture sans écriture",
+    "no_entry_other": "{{count}} factures sans écriture"
   }
 }

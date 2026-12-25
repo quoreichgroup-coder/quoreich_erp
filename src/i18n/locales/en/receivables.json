@@ -171,6 +171,27 @@
     "tab": "Batches",
     "field": "Batch",
     "field_auto": "Automatic batch of the invoice month",
-    "save_draft": "Save as draft"
+    "save_draft": "Save as draft",
+    "col_created": "Created on",
+    "col_dates": "Invoice dates",
+    "col_rank": "No.",
+    "col_due": "Due date",
+    "col_accounts": "Accounts",
+    "show_accounts": "Show accounts",
+    "hide_accounts": "Hide accounts",
+    "accounts_of": "{{action}} of {{number}}",
+    "view": "Batch view",
+    "view_invoices": "Batch invoices",
+    "view_entries": "Batch entries",
+    "entries_of": "Journal entries of batch {{number}}",
+    "entries_loading": "Reading the accounts…",
+    "entries_print": "Entries of batch {{number}}",
+    "entries_none": "No entry to show.",
+    "by_account": "Total by account",
+    "lines": "Lines",
+    "clear_filters": "Clear filters and sorting",
+    "shown_total": "Shown total, {{shown}} of {{count}} ({{currency}})",
+    "no_entry_one": "{{count}} invoice without an entry",
+    "no_entry_other": "{{count}} invoices without an entry"
   }
 }
