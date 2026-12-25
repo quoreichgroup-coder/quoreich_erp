@@ -65,7 +65,9 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   obs.etape("diagramme de Gantt : barre de l'ordre");
   await vuePlanning(page, "Planning");
   const barre = page.getByTestId("eam-gantt").getByRole("button", { name: new RegExp(`^${numero} `) });
-  await expect(barre).toHaveText(objet);
+  // L'objet se lit dans le tableau des ordres, à gauche de la frise : la barre ne porte plus de texte coupé.
+  await expect(page.getByTestId("eam-gantt").getByTestId("eam-gantt-row").filter({ hasText: numero })).toContainText(objet);
+  await expect(barre).toHaveAccessibleName(new RegExp(`^${numero} ${objet}`));
   await expect(barre).toHaveAccessibleName(/\d{2}\/\d{2}\/\d{4} → \d{2}\/\d{2}\/\d{4}$/);
 
   obs.etape("arrêt planifié et regroupement");
