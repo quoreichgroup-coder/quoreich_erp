@@ -43,6 +43,7 @@ test("budget : paramètres, scénario, comptes budgétables, rapports et exports
   await page.goto("/budget/settings");
   await expect(page.getByTestId("budget-control-settings")).toBeVisible();
   await page.waitForLoadState("networkidle");
+  await expect(page.getByLabel("Contrôler les notes de frais à la soumission")).toBeVisible();
   const avant = { methode: await page.getByLabel("Méthode d'atterrissage (prévisions)").inputValue(), repartition: await page.getByLabel("Répartition mensuelle des lignes annuelles").inputValue(),
     actif: await page.getByLabel("Actif (immobilisations…)").isChecked() };
   await page.getByLabel("Méthode d'atterrissage (prévisions)").selectOption("run_rate");
@@ -97,6 +98,14 @@ test("budget : paramètres, scénario, comptes budgétables, rapports et exports
     await expect(page.getByTestId("report-month")).toHaveCount(12);
     await expect(page.getByText("au profil du réalisé de l'exercice précédent", { exact: false }).first()).toBeVisible();
 
+    obs.etape("concordance avec le grand livre et engagements à reporter (V476)");
+    await page.getByRole("tab", { name: "Concordance grand livre" }).click();
+    await expect(page.getByTestId("budget-reconciliation")).toBeVisible();
+    await expect(page.getByTestId("budget-reconciliation-uncovered")).toBeVisible();
+    await page.getByRole("tab", { name: "Engagements à reporter" }).click();
+    await expect(page.getByTestId("budget-open-commitments")).toBeVisible();
+    await expect(page.getByTestId("budget-open-commitment")).toHaveCount(0);
+
     obs.etape("comparaison de deux budgets, export Excel");
     await page.getByRole("tab", { name: "Comparaison" }).click();
     await page.getByLabel("Source A (référence)").selectOption({ label: `Budget « ${RUN} Budget référence » (${annee})` });
@@ -106,6 +115,18 @@ test("budget : paramètres, scénario, comptes budgétables, rapports et exports
     await expect(generale).toContainText("30 %");
     const [xlsx] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exporter (Excel)" }).click()]);
     expect(xlsx.suggestedFilename()).toMatch(/\.xlsx$/);
+
+    obs.etape("écrans Budget à 390 px : pas de défilement horizontal de la page");
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const chemin of ["/budget", "/budget/transactions", "/budget/master-data", "/budget/reporting", "/budget/reporting?tab=reconciliation",
+      "/budget/reporting?tab=commitments", "/budget/control", "/budget/settings"]) {
+      await page.goto(chemin);
+      await page.waitForLoadState("networkidle");
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const debord = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(debord, `défilement horizontal sur ${chemin}`).toBeLessThanOrEqual(1);
+    }
+    await page.setViewportSize({ width: 1280, height: 720 });
   } finally {
     obs.etape("paramètres et scénario rétablis");
     await page.goto("/budget/settings");
