@@ -37,6 +37,9 @@ spring:
       # métier, et la RLS ne renverrait aucune ligne. La panne serait invisible
       # (listes vides) au lieu d'être bruyante.
       auto-commit: false
+      # Compilation à la volée (JIT) coupée, comme sur Supabase : les fonctions de rapport ont un coût estimé élevé et un
+      # temps réel court ; compiler prenait plus longtemps que lire (concordance : 1,7 s avec, 0,05 s sans, audit 67).
+      connection-init-sql: SET jit = off
 
   # ---------------------------------------------------------------------------
   # Migrations — rôle PROPRIÉTAIRE, distinct du rôle applicatif

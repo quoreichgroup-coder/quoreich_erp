@@ -990,7 +990,9 @@ class SchemaMigrationIT {
           "guard_gl_entry_batch", "create_gl_entry_batch", "delete_gl_entry_batch", "move_journal_entries_to_batch",
           // V496 — correction et suppression des brouillons manuels, numéro de pièce à la comptabilisation.
           "number_manual_journal_entry", "guard_journal_entry_draft", "journal_entry_lines_trace", "replace_journal_entry_lines",
-          "lock_journal_entry_draft", "update_journal_entry", "delete_journal_entry");
+          "lock_journal_entry_draft", "update_journal_entry", "delete_journal_entry",
+          // V497 — balance âgée clients et comptes clients à date ; V498 — droit de comptabiliser ; V499 — résumé des écritures.
+          "ar_aging_at", "ar_ledger_at", "guard_entry_posting_right", "gl_entry_summary");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1684,7 +1686,9 @@ class SchemaMigrationIT {
           // V495 — lot de saisie d'une écriture manuelle.
           "journal_entries/trg_guard_gl_entry_batch",
           // V496 — brouillons manuels.
-          "journal_entries/trg_zw_number_manual_journal_entry", "journal_entries/trg_guard_journal_entry_draft");
+          "journal_entries/trg_zw_number_manual_journal_entry", "journal_entries/trg_guard_journal_entry_draft",
+          // V498 — comptabiliser est un droit à part.
+          "journal_entries/trg_guard_entry_posting_right");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

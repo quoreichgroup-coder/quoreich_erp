@@ -4,6 +4,7 @@
 --  3. Balance âgée clients à une date, avec avoirs et acomptes non imputés, et soldes du grand livre à comparer.
 --  4. Annuler à une autre date un règlement pas encore transféré garde les deux écritures : effacer la première
 --     laissait un écart définitif entre Clients, Trésorerie et Grand livre entre les deux dates.
+--  5. Une clôture et une opération du même mois menées en même temps ne se croisent plus.
 
 -- 1. ─── Index et règles de lecture ───
 CREATE INDEX journal_lines_entry_idx ON public.journal_lines (entry_id);
@@ -364,3 +365,82 @@ AS $function$
     FROM p JOIN public.gl_accounts a ON a.id = p.account_id LEFT JOIN o ON o.account_id = p.account_id
   ORDER BY 2, 4 DESC, 6, 7, 5
 $function$;
+
+-- 5. ─── Clôture pendant qu'on travaille ───
+-- Chaque opération datée partage un verrou sur son mois, la clôture le prend seule. Avant : une opération commencée
+-- pendant la clôture lisait la période encore ouverte, attendait, puis s'inscrivait dans la période close.
+-- VOLATILE : la période est relue telle qu'elle est maintenant, pas telle qu'elle était au début de l'instruction.
+CREATE OR REPLACE FUNCTION public.assert_fiscal_period_open(_tenant uuid, _date date, _module text)
+ RETURNS void
+ LANGUAGE plpgsql
+ VOLATILE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  _fy public.fiscal_years%ROWTYPE;
+  _code text;
+BEGIN
+  IF _tenant IS NULL OR _date IS NULL THEN RETURN; END IF;
+  IF _module = 'GL' AND COALESCE(current_setting('qerp.year_end_close', true), '') = _tenant::text || ':' || _date::text THEN
+    RETURN;
+  END IF;
+  _code := to_char(_date, 'YYYY-MM');
+  -- Jamais d'attente ici : qui tient déjà d'autres verrous et attendrait la clôture la bloquerait à son tour.
+  IF NOT pg_try_advisory_xact_lock_shared(hashtextextended('qerp.period:' || _tenant::text || ':' || _code, 0)) THEN
+    RAISE EXCEPTION 'La période % est en cours de clôture : réessayez dans un instant', _code USING ERRCODE = 'QG003';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.fiscal_years WHERE tenant_id = _tenant) THEN
+    SELECT * INTO _fy FROM public.fiscal_years
+     WHERE tenant_id = _tenant AND _date BETWEEN start_date AND end_date;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'Aucun exercice ne couvre le % : créez-le dans Paramètres → Exercices et périodes',
+        to_char(_date, 'DD/MM/YYYY') USING ERRCODE = 'QG003';
+    ELSIF _fy.status = 'not_open' THEN
+      RAISE EXCEPTION 'L''exercice % n''est pas encore ouvert : opération du % refusée', _fy.code,
+        to_char(_date, 'DD/MM/YYYY') USING ERRCODE = 'QG003';
+    ELSIF _fy.status = 'closed' THEN
+      RAISE EXCEPTION 'L''exercice % est clôturé : opération du % refusée', _fy.code,
+        to_char(_date, 'DD/MM/YYYY') USING ERRCODE = 'QG003';
+    END IF;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.period_locks
+              WHERE tenant_id = _tenant AND period = _code AND module = _module AND status = 'closed') THEN
+    RAISE EXCEPTION 'Période % clôturée pour le module % : opération refusée', _code,
+      public.fiscal_module_label(_module) USING ERRCODE = 'QG003';
+  END IF;
+END $function$;
+
+-- Pris avant tout autre verrou et tout contrôle : la clôture attend les opérations du mois déjà commencées.
+CREATE OR REPLACE FUNCTION qerp_module_internal.lock_fiscal_period(_period text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+  SELECT pg_advisory_xact_lock(hashtextextended('qerp.period:' || public.get_user_tenant_id(auth.uid())::text || ':' || _period, 0));
+$function$;
+REVOKE ALL ON FUNCTION qerp_module_internal.lock_fiscal_period(text) FROM PUBLIC;
+
+CREATE OR REPLACE FUNCTION public.set_period_status(_period text, _module text, _status text, _reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$BEGIN /* company_module_guard */ PERFORM public.require_company_module('GL'); PERFORM qerp_module_internal.lock_fiscal_period($1); PERFORM qerp_module_internal.set_period_status($1,$2,$3,$4); RETURN; END;$function$;
+CREATE OR REPLACE FUNCTION public.close_gl_period(_period text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$BEGIN /* company_module_guard */ PERFORM public.require_company_module('GL'); PERFORM qerp_module_internal.lock_fiscal_period($1); RETURN qerp_module_internal.close_gl_period($1); END;$function$;
+CREATE OR REPLACE FUNCTION public.close_treasury_period(_period text)
+ RETURNS public.treasury_period_closes
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$BEGIN /* company_module_guard */ PERFORM public.require_company_module('Treasury'); PERFORM qerp_module_internal.lock_fiscal_period($1); RETURN qerp_module_internal.close_treasury_period($1); END;$function$;
+CREATE OR REPLACE FUNCTION public.close_inventory_period(_period text)
+ RETURNS public.inventory_period_closes
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$BEGIN /* company_module_guard */ PERFORM public.require_company_module('Inventory'); PERFORM qerp_module_internal.lock_fiscal_period($1); RETURN qerp_module_internal.close_inventory_period($1); END;$function$;
