@@ -8,6 +8,9 @@ const lots = () => [
     total_debit: 465000, total_credit: 460000, first_date: "2026-11-30", last_date: "2026-12-23", gl_batches: null as string[] | null },
   { id: "b2", batch_number: "LS-GL-000002", description: "Inventaire annuel", created_at: "2026-12-21T10:00:00Z", entry_count: 0, draft_count: 0, submitted_count: 0, booked_count: 0,
     total_debit: 0, total_credit: 0, first_date: null, last_date: null, gl_batches: null },
+  // Un lot en partie comptabilisé, aux montants longs : la largeur se juge sur lui.
+  { id: "b0", batch_number: "LS-GL-000003", description: "Provisions pour charges et régularisations de fin d'exercice", created_at: "2026-12-22T10:00:00Z", entry_count: 12, draft_count: 2, submitted_count: 1, booked_count: 9,
+    total_debit: 1234567890, total_credit: 1234567890, first_date: "2026-11-30", last_date: "2026-12-31", gl_batches: ["LOT-OD-2026-11", "LOT-OD-2026-12"] },
 ];
 const entry = (n: number, date: string, label: string, debit: number, credit = debit, batch: string | null = "b1") => ({
   id: `e${n}`, tenant_id: "t-1", entry_number: `REG-${n}`, piece_number: `OD-2026-00000${n}`, journal_code: "OD", entry_date: date, description: label, source: "manual", status: "draft",
@@ -33,7 +36,7 @@ async function seed(page: Page, role = "accountant") {
   for (const name of ["create_gl_entry_batch", "delete_gl_entry_batch", "move_journal_entries_to_batch", "post_manual_journal_entries", "create_journal_entry"]) {
     await page.route(`**/rest/v1/rpc/${name}`, (r) => {
       const body = r.request().postDataJSON(); calls.push({ name, body });
-      if (name === "create_gl_entry_batch") { batches.unshift({ ...lots()[1], id: "b3", batch_number: "LS-GL-000003", description: body._description }); return r.fulfill({ json: batches[0] }); }
+      if (name === "create_gl_entry_batch") { batches.unshift({ ...lots()[1], id: "b3", batch_number: "LS-GL-000004", description: body._description }); return r.fulfill({ json: batches[0] }); }
       if (name === "post_manual_journal_entries") return r.fulfill({ json: body._entries.map((id: string) => {
         const e = entries.find((x) => x.id === id)!;
         if (id === "e3") return { entry_id: id, entry_number: e.entry_number, outcome: "refused", code: "P0001", message: MOTIF };
@@ -56,7 +59,7 @@ for (const width of [1440, 768, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     const calls = await seed(page);
     await page.goto("/journal/transactions?tab=entry-batches");
-    await expect(page.getByTestId("gl-entry-batch-row")).toHaveCount(2);
+    await expect(page.getByTestId("gl-entry-batch-row")).toHaveCount(3);
     if (width >= 1440) expect(await cut(page)).toEqual([]);
     await contained(page);
     await info.attach(`lots-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
@@ -93,7 +96,7 @@ for (const width of [1440, 390]) {
     await page.getByRole("button", { name: "Créer le lot" }).click();
     await expect(page).toHaveURL(/batch=b3/);
     await page.getByRole("link", { name: "Nouvelle écriture dans ce lot" }).click();
-    await expect(page.getByTestId("je-batch-banner")).toContainText("LS-GL-000003");
+    await expect(page.getByTestId("je-batch-banner")).toContainText("LS-GL-000004");
     await expect(page.getByLabel("Lot de saisie")).toBeDisabled();
     for (const n of [1, 2]) {
       await page.getByPlaceholder("Libellé de l'écriture").fill(`Écart ${n}`);
@@ -113,7 +116,7 @@ for (const width of [1440, 390]) {
     const created = calls.filter((c) => c.name === "create_journal_entry");
     expect(created.map((c) => [c.body._entry.entry_batch_id, c.body._post])).toEqual([["b3", false], ["b3", false]]);
     expect(created[0].body._request_id).not.toBe(created[1].body._request_id);
-    await page.getByRole("link", { name: "Retour au lot LS-GL-000003" }).click();
+    await page.getByRole("link", { name: "Retour au lot LS-GL-000004" }).click();
     await expect(page).toHaveURL(/tab=entry-batches&batch=b3/);
   });
 }

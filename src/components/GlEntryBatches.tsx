@@ -6,7 +6,7 @@ import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { GlEntryList, GlLotLines } from "@/components/GlEntryList";
 import { NewBatchDialog } from "@/components/NewBatchDialog";
 import { StatusBadge } from "@/components/StatusBadge";
-import { amount, day, LedgerList } from "@/components/ledger-grid";
+import { amount, LedgerList } from "@/components/ledger-grid";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { useCreateGlEntryBatch, useDeleteGlEntryBatch, useGlEntryBatches } from "@/hooks/use-gl-entry-batches";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -31,7 +31,8 @@ const stateLabel = (b: GlEntryBatch) => ({ empty: tr("gl:entry_batches.state_emp
 const datesOf = (b: GlEntryBatch) => !b.first_date ? "" : b.first_date === b.last_date ? dateFr(b.first_date) : `${dateFr(b.first_date)} → ${dateFr(b.last_date ?? "")}`;
 
 function State({ batch }: { batch: GlEntryBatch }) {
-  return <StatusBadge status={stateType[entryBatchState(batch)]} label={stateLabel(batch)} />;
+  return <span className="inline-flex flex-wrap gap-1"><StatusBadge status={stateType[entryBatchState(batch)]} label={stateLabel(batch)} />
+    {Number(batch.submitted_count) > 0 && <StatusBadge status="warning" label={tr("gl:entry_batches.submitted_n", { count: Number(batch.submitted_count) })} />}</span>;
 }
 
 function GlLots({ batch }: { batch: GlEntryBatch }) {
@@ -66,11 +67,9 @@ export function GlEntryBatches(props: Props) {
             { key: "number", label: tr("gl:batches.number"), kind: "primary", text: (b) => b.batch_number,
               cell: (b) => <Button variant="link" className="h-auto min-h-11 p-0 font-mono md:min-h-0" onClick={(e) => { e.stopPropagation(); props.onOpen(b.id); }}>{b.batch_number}</Button> },
             { key: "description", label: tr("gl:entry_batches.description"), wide: true, text: (b) => b.description, cell: (b) => b.description },
-            day("created", tr("gl:entry_batches.created"), (b) => b.created_at.slice(0, 10)),
-            { key: "dates", label: tr("gl:entry_batches.dates"), cellClassName: "tabular-nums md:whitespace-nowrap", sort: (b) => b.first_date, text: datesOf, cell: (b) => datesOf(b) || "—" },
+            { key: "dates", label: tr("gl:entry_batches.dates"), cellClassName: "tabular-nums", sort: (b) => b.first_date, text: datesOf, cell: (b) => datesOf(b) || "—" },
             amount("entries", tr("gl:batches.entries"), (b) => b.entry_count),
             amount("drafts", tr("gl:entry_batches.drafts"), (b) => b.draft_count),
-            amount("submitted", tr("gl:entry_batches.submitted"), (b) => b.submitted_count),
             amount("debit", tr("gl:batches.total_debit"), (b) => b.total_debit),
             amount("credit", tr("gl:batches.total_credit"), (b) => b.total_credit),
             { key: "state", label: tr("gl:entry_batches.state"), filter: "values", text: stateLabel, cell: (b) => <State batch={b} /> },
