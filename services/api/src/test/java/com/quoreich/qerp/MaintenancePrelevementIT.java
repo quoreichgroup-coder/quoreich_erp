@@ -86,6 +86,87 @@ class MaintenancePrelevementIT {
     assertRefusal("22023", () -> pick(planner));
   }
 
+  @Test
+  @DisplayName("V500 : ordres à servir, sortie non prévue (le prévu d'abord, l'excédent ajouté), motif et stock exigés")
+  void sortieNonPrevue() throws Exception {
+    String equipment = equipment(planner, tenant, "Concasseur"), joint = uuid(), rag = uuid(), warehouse = uuid();
+    execute("INSERT INTO items(id,tenant_id,code,name) VALUES ('" + joint + "','" + tenant + "','JOINT','Joint'),('" + rag + "','" + tenant + "','CHIFFON','Chiffon')");
+    execute("INSERT INTO warehouses(id,tenant_id,code,name,purpose) VALUES ('" + warehouse + "','" + tenant + "','MAG','Magasin','stock')");
+    stock(joint, warehouse, 10);
+    stock(rag, warehouse, 5);
+    JsonNode order = order(equipment, joint, warehouse, 4, "2030-02-10");
+
+    JsonNode waiting = rpc(planner, "read_pick_orders", scope()).path("orders");
+    assertThat(waiting.size()).isEqualTo(1);
+    assertThat(waiting.get(0).path("number").asString()).isEqualTo(order.path("number").asString());
+    assertThat(waiting.get(0).path("short").asInt()).isZero();
+    JsonNode items = rpc(planner, "read_issue_stock", scope().put("warehouse_id", warehouse)).path("items");
+    assertThat(items.size()).isEqualTo(2);
+    assertThat(items.get(1).path("code").asString()).isEqualTo("JOINT");
+    assertThat(items.get(1).path("reserved").decimalValue()).isEqualByComparingTo("4");
+
+    assertRefusal("QG050", () -> rpc(planner, "issue_unplanned", unplanned(order, warehouse, null, joint, 1)));
+    // Au-delà du stock : ni mouvement, ni ligne ajoutée à l'ordre.
+    assertThatThrownBy(() -> rpc(planner, "issue_unplanned", unplanned(order, warehouse, "Trop", rag, 6))).isInstanceOf(SQLException.class);
+    assertThat(PostgresFixture.textAsAdmin(DB, "SELECT count(*) FROM eam_work_order_materials WHERE work_order_id='" + order.path("id").asString() + "'")).isEqualTo("1");
+
+    JsonNode served = rpc(planner, "issue_unplanned", unplanned(order, warehouse, "Joint abîmé au démontage", joint, 6)).path("order");
+    JsonNode material = served.path("materials").get(0);
+    assertThat(material.path("planned_quantity").decimalValue()).isEqualByComparingTo("6");
+    assertThat(material.path("issued_quantity").decimalValue()).isEqualByComparingTo("6");
+    assertThat(PostgresFixture.textAsAdmin(DB, "SELECT trim_scale(added_quantity) FROM eam_work_order_materials WHERE work_order_id='"
+        + order.path("id").asString() + "'")).isEqualTo("2");
+    rpc(planner, "issue_unplanned", unplanned(served, warehouse, "Nettoyage", rag, 2));
+    assertThat(PostgresFixture.textAsAdmin(DB, "SELECT string_agg(i.code||'='||trim_scale(l.quantity_on_hand),' ' ORDER BY i.code) FROM item_locations l"
+        + " JOIN items i ON i.id=l.item_id WHERE l.warehouse_id='" + warehouse + "'")).isEqualTo("CHIFFON=3 JOINT=4");
+    assertThat(rpc(planner, "read_pick_orders", scope()).path("orders").size()).isZero();
+    assertRefusal("42501", () -> rpc(stranger, "read_issue_stock", JSON.createObjectNode().put("expected_tenant_id", other).put("warehouse_id", warehouse)));
+  }
+
+  @Test
+  @DisplayName("V500 : semaine des ressources, prévu, terminé, ajouté, non terminé et motif de report")
+  void semaine() throws Exception {
+    String equipment = equipment(planner, tenant, "Pompe");
+    java.time.LocalDate today = java.time.LocalDate.now(), monday = today.with(java.time.DayOfWeek.MONDAY);
+    JsonNode created = rpc(planner, "create_direct_order", request().put("equipment_id", equipment).put("title", "Révision")).path("order");
+    ObjectNode prepared = versioned(created).put("planned_start", monday.toString());
+    var operations = prepared.putArray("operations");
+    operations.add(JSON.createObjectNode().put("description", "Vidanger").put("planned_hours", 3));
+    operations.add(JSON.createObjectNode().put("description", "Contrôler").put("planned_hours", 2));
+    JsonNode saved = rpc(planner, "save_order", prepared).path("order");
+    ObjectNode plan = versioned(saved);
+    var days = plan.putArray("operations");
+    for (JsonNode op : saved.path("operations")) days.add(JSON.createObjectNode().put("id", op.path("id").asString()).put("scheduled_on", monday.toString()));
+    JsonNode released = rpc(approver, "release_order", versioned(rpc(planner, "schedule_order", plan).path("order"))).path("order");
+    rpc(planner, "confirm", versioned(released).put("operation_id", released.path("operations").get(0).path("id").asString())
+        .put("hours", 4).put("final", true).put("work_date", today.toString()));
+
+    JsonNode week = rpc(planner, "read_week_resources", scope().put("week", today.toString()));
+    assertThat(week.path("from").asString()).isEqualTo(monday.toString());
+    JsonNode first = week.path("days").get(0), worked = week.path("days").get(today.getDayOfWeek().getValue() - 1);
+    assertThat(first.path("planned").decimalValue()).isEqualByComparingTo("5");
+    assertThat(first.path("done").decimalValue()).isEqualByComparingTo("3");
+    assertThat(first.path("operations_done").asInt()).isEqualTo(1);
+    assertThat(worked.path("actual").decimalValue()).isEqualByComparingTo("4");
+    assertThat(worked.path("extra").decimalValue()).isEqualByComparingTo("0");
+    assertThat(week.path("pending").size()).isEqualTo(today.equals(monday) ? 0 : 1);
+    assertThat(week.path("people").size()).isEqualTo(1);
+    // Une autre semaine : rien de prévu, sans erreur.
+    assertThat(rpc(planner, "read_week_resources", scope().put("week", monday.plusWeeks(9).toString())).path("days").size()).isEqualTo(7);
+    assertRefusal("42501", () -> rpc(planner, "read_week_resources", scope().put("work_center_id", uuid())));
+  }
+
+  private ObjectNode unplanned(JsonNode order, String warehouse, String reason, String item, int quantity) {
+    ObjectNode data = versioned(order).put("reason", reason);
+    data.putArray("lines").add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", warehouse).put("quantity", quantity));
+    return data;
+  }
+
+  private void stock(String item, String warehouse, int quantity) {
+    execute("INSERT INTO stock_movements(tenant_id,item_id,warehouse_id,movement_type,quantity,unit_cost,movement_date,created_by) VALUES ('"
+        + tenant + "','" + item + "','" + warehouse + "','adjustment'," + quantity + ",5,CURRENT_DATE-1,'" + planner + "')");
+  }
+
   private static String places(JsonNode line) {
     StringBuilder text = new StringBuilder();
     for (JsonNode bin : line.path("bins"))

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, actionOrdre, ongletOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
@@ -109,6 +109,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await ligneOrdre.click();
 
   obs.etape("photo de la fuite jointe à l'ordre (document technique)");
+  await ongletOrdre(page, "Pièces jointes");
   const pjOrdre = page.getByTestId("attachments");
   await pjOrdre.getByTestId("attachment-file").setInputFiles({ name: `fuite-${RUN}.pdf`, mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n% constat de fuite E2E\n") });
@@ -122,6 +123,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");
   await d.getByLabel("Heures prévues 1").fill("2");
+  await d.getByRole("tab", { name: /^Composants/ }).click();
   await d.getByRole("button", { name: "Ajouter une pièce" }).click();
   await d.getByLabel("Article 1").selectOption({ label: await d.getByLabel("Article 1").locator("option", { hasText: piece }).innerText() });
   await d.getByLabel("Dépôt").selectOption({ label: `Magasin ${depot}` });
@@ -169,6 +171,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();
     await expect(liste).toBeHidden();
     await page.goto(adresseOrdre);
+    await ongletOrdre(page, "Composants");
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné0", "Reste à sortir1", "Disponible8"]);
     await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
@@ -179,6 +182,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
 
     // Lot E2 : l'opération affectée à soi-même apparaît dans « Mes travaux », puis le temps se saisit depuis l'ordre.
     obs.etape("affectation et Mes travaux");
+    await ongletOrdre(page, "Opérations");
     await page.getByRole("button", { name: /^Affecter / }).first().click();
     d = page.getByRole("dialog");
     const moi = (await d.locator("option", { hasText: "(Moi)" }).textContent())!;

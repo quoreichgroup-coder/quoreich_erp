@@ -90,14 +90,14 @@ function listData(filter: MaintenanceListFilter): Record<string, unknown> {
   return data;
 }
 
-export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter) {
+export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter, enabled = true) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? "", filter.late === true, filter.plannedFrom ?? "", filter.plannedTo ?? ""],
     queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
       const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", listData(filter));
       return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };
     },
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && enabled,
     placeholderData: keepPreviousData,
     retry: false,
   });

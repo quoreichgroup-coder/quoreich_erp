@@ -6,11 +6,11 @@ export const CONSEQUENCES: readonly Consequence[] = ["safety", "environment", "p
 export const LEVELS: readonly Criticality[] = ["low", "medium", "high"];
 export type ConsequenceClass = { active: boolean } & { [L in Criticality]: string | null };
 
-export type TargetKey = "compliance" | "availability" | "schedule" | "planned_work" | "backlog_weeks" | "cost_ratio";
+export type TargetKey = "compliance" | "availability" | "schedule" | "planned_work" | "backlog_weeks" | "cost_ratio" | "load";
 /** Sens de chaque objectif : minimum à atteindre ou maximum à ne pas dépasser. */
 export const TARGETS: readonly { key: TargetKey; better: Better; percent: boolean }[] = [
   { key: "compliance", better: "higher", percent: true }, { key: "schedule", better: "higher", percent: true },
-  { key: "planned_work", better: "higher", percent: true }, { key: "availability", better: "higher", percent: true },
+  { key: "planned_work", better: "higher", percent: true }, { key: "load", better: "higher", percent: true }, { key: "availability", better: "higher", percent: true },
   { key: "backlog_weeks", better: "lower", percent: false }, { key: "cost_ratio", better: "lower", percent: true },
 ];
 export interface ReliabilitySettings { version: number; targets: Partial<Record<TargetKey, number>>; criteria: Record<Consequence, ConsequenceClass> }

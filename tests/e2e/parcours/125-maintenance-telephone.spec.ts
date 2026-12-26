@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, codeAttribue, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, actionOrdre, ongletOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance (module « en développement ») à la largeur d'un téléphone (390 px) : aucune page ni aucun onglet ne
@@ -74,10 +74,7 @@ const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-
 async function contenuDansLEcran(page: Page, nom: string | RegExp) {
   const d = page.getByRole("dialog", { name: nom });
   await expect(d).toBeVisible();
-  await page.waitForTimeout(300);
-  const boite = await d.boundingBox();
-  expect(boite!.x, `dialogue « ${nom} »`).toBeGreaterThanOrEqual(0);
-  expect(boite!.x + boite!.width, `dialogue « ${nom} »`).toBeLessThanOrEqual(LARGEUR);
+  await expect.poll(async () => { const b = await d.boundingBox(); return b !== null && b.x >= 0 && b.x + b.width <= LARGEUR; }, { message: `dialogue « ${nom} »` }).toBe(true);
   return d;
 }
 
@@ -171,6 +168,7 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
     await expect(page.getByTestId("eam-order-checks")).toContainText("Fixations serrées : conforme");
 
     obs.etape("au téléphone : photo jointe à l'ordre comme preuve");
+    await ongletOrdre(page, "Pièces jointes");
     const pj = page.getByTestId("attachments");
     await pj.getByTestId("attachment-file").setInputFiles({ name: `preuve-${RUN}.png`, mimeType: "image/png",
       buffer: Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000" + "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex") });

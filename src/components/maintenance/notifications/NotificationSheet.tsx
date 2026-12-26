@@ -4,7 +4,6 @@ import { Attachments } from "@/components/Attachments";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -12,7 +11,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldSelect, formatHours, formatMoment, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
-import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
+import { PartTabs, useNoticeOrderTabs } from "@/components/maintenance/orders/LineTabs";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { tr } from "@/i18n";
 import {
@@ -35,6 +35,7 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
   const query = useMaintenanceRead<{ notification: MaintenanceNotificationDetail }>(tenantId, "read_notification", { id });
   const n = query.data?.notification;
   // L'avis ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
+  const lines = useNoticeOrderTabs(tenantId, n?.work_order_id);
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = n?.id;
   useEffect(() => { if (shown) heading.current?.focus(); }, [shown]);
@@ -75,20 +76,24 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
       {n && <div className="space-y-4">
         {missingText(n) && <p className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm" data-testid="eam-notification-missing">
           {t(n.required_mode === "block" && n.priority !== "urgent" ? "missing_block" : "missing_warn", { fields: missingText(n) })}</p>}
-        <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-          {rows.map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
-            <dt className="text-muted-foreground">{label}</dt><dd className="text-right">{value}</dd></div>)}
-        </dl>
-        {n.description && <section><h3 className="text-sm font-medium">{t("field_description")}</h3>
-          <p className="whitespace-pre-line text-sm text-muted-foreground">{n.description}</p></section>}
-        {n.rejection_reason && <p className="text-sm">{t("field_rejection")} : {n.rejection_reason}</p>}
-        {n.closing_note && <p className="text-sm">{t("field_closing")} : {n.closing_note}</p>}
         <div role="group" aria-label={t("actions")} className="flex flex-wrap gap-2" data-testid="eam-notification-sheet-actions">{actions(n)}</div>
-        <p className="text-xs text-muted-foreground">{t("no_delete")}</p>
-        <Attachments docType="eam_notification" docId={n.id} />
-        <section data-testid="eam-notification-history"><h3 className="text-sm font-medium">{tr("maintenance:transactions.historique")}</h3>
-          <ul className="space-y-0.5 text-sm">{n.events.map((e) => <li key={e.seq}>
-            {formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul></section>
+        <PartTabs label={t("sheet_tabs")} tabs={[
+          { key: "notice", label: t("tab_notice"), content: <>
+            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+              {rows.map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-2 border-b border-border pb-1">
+                <dt className="text-muted-foreground">{label}</dt><dd className="text-right">{value}</dd></div>)}
+            </dl>
+            {n.description && <section><h3 className="text-sm font-medium">{t("field_description")}</h3>
+              <p className="whitespace-pre-line text-sm text-muted-foreground">{n.description}</p></section>}
+            {n.rejection_reason && <p className="text-sm">{t("field_rejection")} : {n.rejection_reason}</p>}
+            {n.closing_note && <p className="text-sm">{t("field_closing")} : {n.closing_note}</p>}
+            <p className="text-xs text-muted-foreground">{t("no_delete")}</p></> },
+          ...lines,
+          { key: "attachments", label: tr("maintenance:order_sections.attachments"), content: <Attachments docType="eam_notification" docId={n.id} /> },
+          { key: "history", label: tr("maintenance:transactions.historique"), count: n.events.length, content:
+            <ul className="space-y-0.5 text-sm" data-testid="eam-notification-history">{n.events.map((e) => <li key={e.seq}>
+              {formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul> },
+        ]} />
       </div>}
     </CardContent>
   </Card>;
@@ -98,10 +103,11 @@ export function NotificationSheet({ tenantId, id, onClose, actions }: {
  * Correction d'un avis : toute la fiche au même endroit. Une fois l'ordre créé, objet, équipement, type, priorité et dates sont
  * montrés figés ; la description, le symptôme et la défaillance se corrigent encore. Seules les valeurs changées partent.
  */
-export function EditNotificationDialog({ setup, types, notification, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; types: MaintenanceNotificationType[]; notification: MaintenanceNotification; busy: boolean;
+export function EditNotificationDialog({ tenantId, setup, types, notification, busy, onClose, onSubmit }: {
+  tenantId: string; setup: MaintenanceSetup; types: MaintenanceNotificationType[]; notification: MaintenanceNotification; busy: boolean;
   onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
+  const lines = useNoticeOrderTabs(tenantId, notification.work_order_id);
   const day = (v: string | null | undefined) => (v ?? "").slice(0, 10);
   const initial = {
     type_id: notification.type_id ?? "", equipment_id: notification.equipment_id, title: notification.title,
@@ -150,51 +156,44 @@ export function EditNotificationDialog({ setup, types, notification, busy, onClo
     <Input id={`eam-edit-notice-${key}`} type={kind} value={form[key]} disabled={locked} min={min || undefined}
       max={kind === "datetime-local" ? now : undefined} onChange={(e) => set(key)(e.target.value)} /></div>;
   const symptoms = refs("symptom", form.symptom_id), damages = refs("damage", form.damage_id), parts = refs("object_part", form.object_part_id), causes = refs("cause", form.cause_id), detections = refs("detection", form.detection_id);
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent className="max-w-2xl">
-      <DialogHeader><DialogTitle>{t("edit_title", { number: notification.number })}</DialogTitle></DialogHeader>
-      <div className="max-h-[70vh] space-y-4 overflow-y-auto px-1">
-        {frozen && <p className="text-sm text-muted-foreground">{t("frozen_hint")}</p>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FieldSelect id="eam-edit-notice-type" label={t("field_type")} value={form.type_id} onChange={set("type_id")} disabled={frozen} options={typeOptions} />
-          <FieldSelect id="eam-edit-notice-priority" label={t("field_priority")} value={form.priority} onChange={set("priority")} disabled={frozen} options={PRIORITIES} />
-        </div>
-        <FieldSelect id="eam-edit-notice-equipment" label={t("field_equipment")} value={form.equipment_id} onChange={set("equipment_id")} disabled={frozen}
-          options={equipmentOptions.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-        <div className="space-y-1"><Label htmlFor="eam-edit-notice-title">{tr("maintenance:transactions.objet")}</Label>
-          <Input id="eam-edit-notice-title" value={form.title} maxLength={200} disabled={frozen} onChange={(e) => set("title")(e.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="eam-edit-notice-description">{label(t("field_description"), "description")}</Label>
-          <Textarea id="eam-edit-notice-description" value={form.description} maxLength={4000} onChange={(e) => set("description")(e.target.value)} /></div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {date("observed_at", t("field_observed"), "datetime-local")}
-          {date("desired_start", label(t("export_desired_start"), "desired_dates"), "date")}
-          {date("desired_end", label(t("export_desired_end"), "desired_dates"), "date", frozen, form.desired_start)}
-        </div>
-        {!datesOk && <p role="alert" className="text-sm text-destructive">{t("desired_order")}</p>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          {symptoms.length > 0 && <FieldSelect id="eam-edit-notice-symptom" label={label(t("field_symptom"), "symptom")} value={form.symptom_id} onChange={set("symptom_id")} placeholder="—" options={symptoms} />}
-          {canFailure && damages.length > 0 && <FieldSelect id="eam-edit-notice-damage" label={label(t("field_damage"), "damage")} value={form.damage_id} onChange={set("damage_id")} placeholder="—" options={damages} />}
-          {canFailure && parts.length > 0 && <FieldSelect id="eam-edit-notice-part" label={label(t("field_part"), "object_part")} value={form.object_part_id} onChange={set("object_part_id")} placeholder="—" options={parts} />}
-          {canFailure && causes.length > 0 && <FieldSelect id="eam-edit-notice-cause" label={t("field_cause")} value={form.cause_id} onChange={set("cause_id")} placeholder="—" options={causes} />}
-          {canFailure && detections.length > 0 && <FieldSelect id="eam-edit-notice-detection" label={tr("maintenance:reliability.detection")} value={form.detection_id} onChange={set("detection_id")} placeholder="—" options={detections} />}
-        </div>
-        {can("settings") && [symptoms, damages, parts, causes].some((x) => x.length === 0) && <p className="text-xs text-muted-foreground">
-          {t("references_hint")} <Link className="underline underline-offset-4" to="/maintenance/settings?tab=base">{t("references_link")}</Link></p>}
-        {canFailure && (type?.category === "malfunction" || breakdown) && <>
-          <div className="flex items-center gap-2"><Switch id="eam-edit-notice-breakdown" checked={breakdown}
-            onCheckedChange={(on) => { setBreakdown(on); if (on && form.breakdown_start === "") set("breakdown_start")(form.observed_at); }} />
-            <Label htmlFor="eam-edit-notice-breakdown">{t("field_breakdown")}</Label></div>
-          {breakdown && <div className="grid gap-3 sm:grid-cols-2">
-            {date("breakdown_start", t("field_breakdown_start"), "datetime-local", false)}
-            {date("breakdown_end", t("breakdown_end"), "datetime-local", false, form.breakdown_start)}
-          </div>}
-        </>}
+  return <SidePanel busy={busy} onClose={onClose} title={t("edit_title", { number: notification.number })}
+    footer={<Button disabled={busy || !valid} onClick={() => onSubmit(data())}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    {frozen && <p className="text-sm text-muted-foreground">{t("frozen_hint")}</p>}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <FieldSelect id="eam-edit-notice-type" label={t("field_type")} value={form.type_id} onChange={set("type_id")} disabled={frozen} options={typeOptions} />
+      <FieldSelect id="eam-edit-notice-priority" label={t("field_priority")} value={form.priority} onChange={set("priority")} disabled={frozen} options={PRIORITIES} />
+    </div>
+    <FieldSelect id="eam-edit-notice-equipment" label={t("field_equipment")} value={form.equipment_id} onChange={set("equipment_id")} disabled={frozen}
+      options={equipmentOptions.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+    <div className="space-y-1"><Label htmlFor="eam-edit-notice-title">{tr("maintenance:transactions.objet")}</Label>
+      <Input id="eam-edit-notice-title" value={form.title} maxLength={200} disabled={frozen} onChange={(e) => set("title")(e.target.value)} /></div>
+    <div className="space-y-1"><Label htmlFor="eam-edit-notice-description">{label(t("field_description"), "description")}</Label>
+      <Textarea id="eam-edit-notice-description" value={form.description} maxLength={4000} onChange={(e) => set("description")(e.target.value)} /></div>
+    <div className="grid gap-3 sm:grid-cols-3">
+      {date("observed_at", t("field_observed"), "datetime-local")}
+      {date("desired_start", label(t("export_desired_start"), "desired_dates"), "date")}
+      {date("desired_end", label(t("export_desired_end"), "desired_dates"), "date", frozen, form.desired_start)}
+    </div>
+    {!datesOk && <p role="alert" className="text-sm text-destructive">{t("desired_order")}</p>}
+    <PartTabs label={t("sheet_tabs")} tabs={[{ key: "failure", label: t("tab_failure"), content: <>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {symptoms.length > 0 && <FieldSelect id="eam-edit-notice-symptom" label={label(t("field_symptom"), "symptom")} value={form.symptom_id} onChange={set("symptom_id")} placeholder="—" options={symptoms} />}
+        {canFailure && damages.length > 0 && <FieldSelect id="eam-edit-notice-damage" label={label(t("field_damage"), "damage")} value={form.damage_id} onChange={set("damage_id")} placeholder="—" options={damages} />}
+        {canFailure && parts.length > 0 && <FieldSelect id="eam-edit-notice-part" label={label(t("field_part"), "object_part")} value={form.object_part_id} onChange={set("object_part_id")} placeholder="—" options={parts} />}
+        {canFailure && causes.length > 0 && <FieldSelect id="eam-edit-notice-cause" label={t("field_cause")} value={form.cause_id} onChange={set("cause_id")} placeholder="—" options={causes} />}
+        {canFailure && detections.length > 0 && <FieldSelect id="eam-edit-notice-detection" label={tr("maintenance:reliability.detection")} value={form.detection_id} onChange={set("detection_id")} placeholder="—" options={detections} />}
       </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !valid} onClick={() => onSubmit(data())}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+      {can("settings") && [symptoms, damages, parts, causes].some((x) => x.length === 0) && <p className="text-xs text-muted-foreground">
+        {t("references_hint")} <Link className="underline underline-offset-4" to="/maintenance/settings?tab=base">{t("references_link")}</Link></p>}
+      {canFailure && (type?.category === "malfunction" || breakdown) && <>
+        <div className="flex items-center gap-2"><Switch id="eam-edit-notice-breakdown" checked={breakdown}
+          onCheckedChange={(on) => { setBreakdown(on); if (on && form.breakdown_start === "") set("breakdown_start")(form.observed_at); }} />
+          <Label htmlFor="eam-edit-notice-breakdown">{t("field_breakdown")}</Label></div>
+        {breakdown && <div className="grid gap-3 sm:grid-cols-2">
+          {date("breakdown_start", t("field_breakdown_start"), "datetime-local", false)}
+          {date("breakdown_end", t("breakdown_end"), "datetime-local", false, form.breakdown_start)}
+        </div>}
+      </>}
+    </> }, ...lines]} />
+  </SidePanel>;
 }

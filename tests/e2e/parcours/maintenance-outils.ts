@@ -52,3 +52,6 @@ export async function chercherOrdreOuvert(page: Page, texte: string) {
   const recherche = liste.getByLabel("Rechercher dans le tableau");
   if (await recherche.isVisible()) await recherche.fill(texte);
 }
+
+/** Onglet d'une fiche d'ordre : « Pièces », « Relations », « Coûts et prestations »… */
+export const ongletOrdre = (page: Page, nom: string) => page.getByTestId("eam-order-sections").getByRole("tab", { name: new RegExp(`^${nom}`) }).click();

@@ -15,6 +15,8 @@ import {
   ORDER_STATUS_LABEL, PRIORITY_LABEL, dragDays, ganttBar, windowDays,
   type GanttBar, type MaintenancePlanning, type MaintenancePlanningOrder, type MaintenanceShutdown,
 } from "@/lib/maintenance";
+import { GanttLinks } from "@/components/maintenance/planning/GanttLinks";
+import type { OrderLink } from "@/lib/maintenance-order-links";
 import { treeOrder } from "@/lib/maintenance-order-tree";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { cn } from "@/lib/utils";
@@ -35,15 +37,16 @@ const locale = () => (typeof document !== "undefined" && document.documentElemen
 const utcDay = (day: string) => new Date(`${day}T00:00:00Z`);
 
 /** Réglages d'affichage gardés dans ce navigateur : on retrouve son planning comme on l'a laissé. */
-interface GanttView { actual: boolean; indicator: Indicator; allCenters: boolean; tableRem: number }
+interface GanttView { actual: boolean; indicator: Indicator; allCenters: boolean; links: boolean; tableRem: number }
+const NO_LINKS: OrderLink[] = [];
 const VIEW_KEY = "qerp.maintenance.gantt";
-const DEFAULT_VIEW: GanttView = { actual: true, indicator: "hours", allCenters: false, tableRem: 24 };
+const DEFAULT_VIEW: GanttView = { actual: true, indicator: "hours", allCenters: false, links: true, tableRem: 24 };
 const TABLE = { min: 12, max: 48 };
 function readView(): GanttView {
   try {
     const v = JSON.parse(window.localStorage.getItem(VIEW_KEY) ?? "{}") as Partial<GanttView>;
     return { actual: v.actual ?? DEFAULT_VIEW.actual, indicator: INDICATORS.includes(v.indicator!) ? v.indicator! : DEFAULT_VIEW.indicator,
-      allCenters: v.allCenters ?? DEFAULT_VIEW.allCenters, tableRem: Math.min(TABLE.max, Math.max(TABLE.min, Number(v.tableRem) || DEFAULT_VIEW.tableRem)) };
+      allCenters: v.allCenters ?? DEFAULT_VIEW.allCenters, links: v.links ?? DEFAULT_VIEW.links, tableRem: Math.min(TABLE.max, Math.max(TABLE.min, Number(v.tableRem) || DEFAULT_VIEW.tableRem)) };
   } catch { return DEFAULT_VIEW; }
 }
 
@@ -52,7 +55,7 @@ function readView(): GanttView {
  * dessous, les ressources ou les indicateurs sur le même axe du temps. Le défilement horizontal des deux cadres est lié.
  * Les dates viennent de read_planning ; le navigateur ne calcule que des positions. Bureau seulement.
  */
-export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, centers = [], scale, canPlan = false, canExport = false, busy = false, onRefresh, onExtend, onOpenOrder, onMove }: {
+export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, centers = [], scale, canPlan = false, canExport = false, busy = false, onRefresh, onExtend, onOpenOrder, onMove, links = NO_LINKS, onLink }: {
   tenantId: string; from: string; to: string; orders: MaintenancePlanningOrder[]; shutdowns: MaintenanceShutdown[];
   /** V465 : ordres terminés de la fenêtre, montrés seulement avec le réalisé. */
   done?: MaintenancePlanningOrder[];
@@ -66,6 +69,8 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
   onOpenOrder: (id: string) => void;
   /** Édition simple : la barre glissée (ou flèches gauche / droite) propose de décaler l'ordre de n jours. */
   onMove?: (order: MaintenancePlanningOrder, days: number) => void;
+  /** Relations logiques (V501) et tracé d'une nouvelle relation, du premier ordre vers le suivant. */
+  links?: OrderLink[]; onLink?: (from: MaintenancePlanningOrder, to: MaintenancePlanningOrder) => void;
 }) {
   const canMove = Boolean(onMove);
   const total = windowDays(from, to);
@@ -135,6 +140,18 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
     follow(top.current, bottom.current);
   }, [from, to, scale, todayOffset, total]);
 
+  // Tracé d'une relation : on tire depuis la poignée d'une barre, on relâche sur la ligne de l'ordre suivant.
+  const canvas = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<{ from: MaintenancePlanningOrder; x1: number; y1: number; x2: number; y2: number } | null>(null);
+  const point = (e: ReactPointerEvent) => { const r = canvas.current!.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const endLink = (e: ReactPointerEvent) => {
+    if (!draft) return;
+    const id = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-order]")?.dataset.order;
+    const to = rows.find((r) => r.o.id === id)?.o;
+    setDraft(null);
+    if (to && to.id !== draft.from.id && to.status !== "technically_closed") onLink?.(draft.from, to);
+  };
+
   const figure = (o: MaintenancePlanningOrder) => indicator === "hours" ? (Number(o.planned_hours) > 0 ? formatHours(o.planned_hours) : null)
     : indicator === "duration" ? tr("maintenance:gantt.days_n", { n: durationDays(o.planned_start, o.planned_end) ?? 0 }) : null;
   const backdrop = <div aria-hidden className="pointer-events-none absolute inset-y-0 left-[var(--gl)] right-0">
@@ -182,6 +199,7 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
               <p className="font-medium">{tr("maintenance:gantt.settings")}</p>
               <label className="flex items-center gap-2"><Checkbox checked={actual} data-testid="eam-gantt-actual-toggle" onCheckedChange={(v) => change({ actual: v === true })} />{tr("maintenance:gantt.settings_actual")}</label>
               <label className="flex items-center gap-2"><Checkbox checked={view.allCenters} data-testid="eam-gantt-load-all" onCheckedChange={(v) => change({ allCenters: v === true })} />{tr("maintenance:gantt.settings_all_centers", { n: centers.length })}</label>
+              <label className="flex items-center gap-2"><Checkbox checked={view.links} data-testid="eam-gantt-links-toggle" onCheckedChange={(v) => change({ links: v === true })} />{tr("maintenance:links.settings")}</label>
               <Button type="button" size="sm" variant="outline" onClick={() => { setView(DEFAULT_VIEW); setZoom(0); }}>{tr("maintenance:gantt.settings_reset")}</Button>
             </PopoverContent>
           </Popover>
@@ -198,6 +216,8 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
         <Sample className={`h-3 w-3 ${SHUTDOWN}`}>{tr("maintenance:gantt.arret")}</Sample>
         <Sample className="h-3 w-3 bg-primary/15">{tr("maintenance:gantt.legend_weekend")}</Sample>
         <Sample className="h-3 border-l-2 border-brand-accent">{tr("maintenance:gantt.legend_today")}</Sample>
+        <Sample className="w-5 border-t-2 border-foreground/60 align-middle">{tr("maintenance:links.legend")}</Sample>
+        <Sample className="w-5 border-t-2 border-dashed border-destructive align-middle">{tr("maintenance:links.legend_conflict")}</Sample>
         <Sample className={`h-3 w-3 ${LOAD_CLASS.ok}`}>{tr("maintenance:gantt.legend_load_free")}</Sample>
         <Sample className={`h-3 w-3 ${LOAD_CLASS.full}`}>{tr("maintenance:gantt.legend_load_full")}</Sample>
         <Sample className={`h-3 w-3 ${LOAD_CLASS.over}`}>{tr("maintenance:gantt.legend_load_over")}</Sample>
@@ -205,8 +225,9 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
       <div className="overflow-hidden rounded-md border" style={frame} aria-busy={busy} data-testid="eam-gantt-frame">
         <div ref={top} className="max-h-[56vh] min-h-[18rem] scroll-pl-[var(--gl)] scroll-pt-14 overflow-auto [scrollbar-gutter:stable]" onScroll={() => follow(top.current, bottom.current)}
           tabIndex={0} role="region" aria-label={tr("maintenance:gantt.diagramme_de_gantt")}>
-          <div data-testid="eam-gantt" className="relative flex min-h-[18rem] flex-col" style={inner}>
+          <div ref={canvas} data-testid="eam-gantt" className="relative flex min-h-[18rem] flex-col" style={inner}>
             {backdrop}
+            {view.links && (links.length > 0 || draft) && <GanttLinks frame={canvas} links={links} draft={draft} layout={[rows.map((r) => r.o.id).join(), [...open].join(), actual, total, zoom, tableRem].join("|")} />}
             <div className="sticky top-0 z-30 flex border-b border-border bg-muted text-xs font-medium text-muted-foreground">
               <div className="sticky left-0 z-10 flex w-[var(--gl)] shrink-0 items-stretch bg-muted">
                 <div className="grid min-w-0 flex-1 items-center gap-2 px-2" style={{ gridTemplateColumns: columns }}>
@@ -240,7 +261,7 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
             {rows.map(({ o, bar, depth }, index) => { const operations = o.operations ?? []; const isOpen = open.has(o.id);
               const situation = ganttSituation(o, todayIso), height = actual ? "h-11" : "h-9", odd = index % 2 === 1;
               return <Fragment key={o.id}>
-              <div className={cn("relative z-[1] flex items-stretch border-b border-border/60", odd && "bg-muted/50")} data-testid="eam-gantt-row" data-depth={depth} data-situation={situation}>
+              <div className={cn("relative z-[1] flex items-stretch border-b border-border/60", odd && "bg-muted/50")} data-order={o.id} data-testid="eam-gantt-row" data-depth={depth} data-situation={situation}>
                 <div className="sticky left-0 z-10 w-[var(--gl)] shrink-0 bg-card">
                   <div className={cn("flex items-stretch", height, odd && "bg-muted/50")} title={`${o.number} ${o.title} — ${situationText(o, situation)}${o.parent_number ? ` — ${tr("maintenance:tree.gantt_child", { number: o.parent_number })}` : ""}`}>
                     <div className="grid min-w-0 flex-1 items-center gap-2 border-r-[6px] border-border px-2 text-xs" style={{ gridTemplateColumns: columns }}>
@@ -265,11 +286,17 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
                 <div className={cn("relative flex-1", height)}>
                   {o.planned_start && <GanttBarButton order={o} bar={bar} total={total} canMove={canMove && o.status !== "technically_closed"} compact={actual}
                     className={SITUATION_CLASS[situation]} onOpen={() => onOpenOrder(o.id)} onMove={(days) => onMove?.(o, days)} />}
+                  {/* À côté de la barre, jamais dessus : une barre d'un jour doit rester saisissable. */}
+                  {onLink && view.links && o.planned_start && o.status !== "technically_closed" && <span aria-hidden data-testid={`eam-gantt-link-${o.number}`} title={tr("maintenance:links.draw")}
+                    className={cn("absolute z-[3] block ml-0.5 size-3 cursor-crosshair touch-none rounded-full border-2 border-foreground/70 bg-card opacity-40 hover:opacity-100", actual ? "top-1.5" : "top-3")} style={{ left: pct(bar.offset + bar.span, total) }}
+                    onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); const p = point(e); e.currentTarget.setPointerCapture?.(e.pointerId); setDraft({ from: o, x1: p.x, y1: p.y, x2: p.x, y2: p.y }); }}
+                    onPointerMove={(e) => { if (draft) { const p = point(e); setDraft({ ...draft, x2: p.x, y2: p.y }); } }}
+                    onPointerUp={endLink} onPointerCancel={() => setDraft(null)} />}
                   {actual && (() => { const real = ganttBar(o.actual_start ?? null, o.actual_end ?? null, from, to);
                     return real && <span data-testid="eam-gantt-actual" className="absolute top-6 z-[2] block h-3 min-w-1.5 rounded-sm bg-foreground/70"
                       style={{ left: pct(real.offset, total), width: pct(real.span, total) }}
                       title={tr("maintenance:gantt.actual_title", { number: o.number, from: formatDate(o.actual_start), to: formatDate(o.actual_end ?? o.actual_start), hours: formatHours(o.actual_hours ?? 0) })} />; })()}
-                  {o.planned_start && figure(o) && <span className={`pointer-events-none absolute ${actual ? "top-0.5" : "top-2"} z-[2] whitespace-nowrap pl-1.5 text-xs leading-5`}
+                  {o.planned_start && figure(o) && <span className={`pointer-events-none absolute ${actual ? "top-0.5" : "top-2"} z-[2] whitespace-nowrap ${onLink && view.links ? "pl-4" : "pl-1.5"} text-xs leading-5`}
                     data-testid="eam-gantt-indicator-value" style={{ left: pct(bar.offset + bar.span, total) }}>{figure(o)}</span>}
                 </div>
               </div>
@@ -306,6 +333,7 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
       <p className="text-xs text-muted-foreground">
         {!onExtend?.before && !onExtend?.after ? `${tr("maintenance:gantt.window_max")} ` : ""}
         {canMove && rows.length > 0 ? tr("maintenance:gantt.glissez_une_barre_ou_fleches_gauche_droite_sur") : ""}
+        {onLink && rows.length > 1 && view.links && <> {tr("maintenance:links.draw_help")}</>}
         {undated > 0 && <> {undated} {tr("maintenance:gantt.ordre_s_sans_date_planifiez_les_depuis_la_liste")}</>}</p>
     </CardContent>
   </Card>;
@@ -336,7 +364,7 @@ function GanttBarButton({ order: o, bar, total, canMove, className, compact = fa
     if (days !== 0) { moved.current = true; onMove(days); }
   };
   const dates = `${formatDate(o.planned_start)} → ${formatDate(o.planned_end ?? o.planned_start)}`;
-  return <Button type="button" variant={null} size={null}
+  return <Button type="button" variant={null} size={null} data-order-bar={o.id}
     onClick={() => { if (moved.current) { moved.current = false; return; } onOpen(); }}
     onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setDx(0); }}
     onKeyDown={(e) => {

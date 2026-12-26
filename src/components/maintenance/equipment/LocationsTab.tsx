@@ -8,7 +8,6 @@ import { locationTree, type LocationNode } from "@/lib/maintenance-views";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -18,7 +17,7 @@ import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { useCodeStructures } from "@/hooks/use-code-structures";
 import { levelsSummary, maskExample, maskLevel, parentCode } from "@/lib/code-structures";
 import { type MaintenanceLocation, type MaintenanceSetup } from "@/lib/maintenance";
-import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
 
@@ -111,38 +110,29 @@ function LocationDialog({ setup, location, under, busy, onClose, onSubmit }: {
     : expectedParent && !derivedParent ? tr("maintenance:location_sheet.parent_missing", { code: expectedParent }) : "";
   // Avec une structure, le poste supérieur se lit dans le code dès qu'il est complet ; avant, c'est celui choisi.
   const parentValue = structure && (location || level) ? derivedParent?.id ?? "" : parent;
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{location ? tr("maintenance:tpl.location_code", { code: location.code }) : tr("maintenance:master_data.nouvel_emplacement_fonctionnel")}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        {!location && usable.length > 0 && <FieldSelect id="eam-location-structure" label={tr("maintenance:master_data.structure_codification")} value={chosen}
-          onChange={setStructureId} placeholder={fallback ? undefined : tr("maintenance:master_data.aucune_structure")}
-          options={usable.map((s) => ({ value: s.id, label: `${s.code} — ${s.label} (${s.edit_mask})` }))} />}
-        {location && <p className="text-xs text-muted-foreground" data-testid="location-structure-info">
-          {structure ? tr("maintenance:master_data.structure_info", { code: structure.code, mask: structure.edit_mask }) : tr("maintenance:master_data.hors_structure_info")}</p>}
-        <FieldSelect id="eam-location-parent" label={tr("maintenance:master_data.emplacement_parent")} value={parentValue} placeholder="—"
-          onChange={(v) => { setParent(v); if (!location && structure) setTyped(null); }} disabled={Boolean(location && structure)}
-          options={setup.locations.filter((l) => l.id !== location?.id).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
-        {structure && <p className="text-xs text-muted-foreground">{tr(location ? "maintenance:master_data.parent_deduit" : "maintenance:location_sheet.code_help")}</p>}
-        <div className="space-y-1"><Label htmlFor="eam-location-code">{tr("maintenance:master_data.code_2")}</Label>
-          <Input id="eam-location-code" value={code} maxLength={40} disabled={Boolean(location)} className="font-mono"
-            placeholder={structure ? maskExample(structure.edit_mask) : undefined}
-            onChange={(e) => setTyped(structure ? e.target.value.toUpperCase() : e.target.value)} />
-          {structure && !location && <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.niveaux", { levels: levelsSummary(structure) })}{level ? tr("maintenance:master_data.niveau_atteint", { name: structure.level_names[level - 1] }) : ""}</p>}
-          {codeProblem && !location && <p role="alert" className="text-xs text-destructive">{codeProblem}</p>}
-        </div>
-        <div className="space-y-1"><Label htmlFor="eam-location-name">{tr("maintenance:master_data.nom_2")}</Label>
-          <Input id="eam-location-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></div>
-        <div className="flex items-center gap-2"><Switch id="eam-location-active" checked={active} onCheckedChange={setActive} />
-          <Label htmlFor="eam-location-active">{tr("maintenance:master_data.actif")}</Label></div>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:master_data.annuler")}</GuardedCancel>
-        <Button disabled={busy || !code.trim() || !name.trim() || (!location && Boolean(codeProblem))} onClick={() => onSubmit(location
+  return <SidePanel busy={busy} onClose={onClose} title={location ? tr("maintenance:tpl.location_code", { code: location.code }) : tr("maintenance:master_data.nouvel_emplacement_fonctionnel")}
+    footer={<Button disabled={busy || !code.trim() || !name.trim() || (!location && Boolean(codeProblem))} onClick={() => onSubmit(location
           ? { id: location.id, expected_version: location.version, name, parent_id: parentValue || null, active }
-          : { code, name, parent_id: parentValue || null, active, ...(chosen ? { structure_id: chosen } : {}) })}>{tr("maintenance:master_data.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+          : { code, name, parent_id: parentValue || null, active, ...(chosen ? { structure_id: chosen } : {}) })}>{tr("maintenance:master_data.enregistrer")}</Button>}>
+    {!location && usable.length > 0 && <FieldSelect id="eam-location-structure" label={tr("maintenance:master_data.structure_codification")} value={chosen}
+      onChange={setStructureId} placeholder={fallback ? undefined : tr("maintenance:master_data.aucune_structure")}
+      options={usable.map((s) => ({ value: s.id, label: `${s.code} — ${s.label} (${s.edit_mask})` }))} />}
+    {location && <p className="text-xs text-muted-foreground" data-testid="location-structure-info">
+      {structure ? tr("maintenance:master_data.structure_info", { code: structure.code, mask: structure.edit_mask }) : tr("maintenance:master_data.hors_structure_info")}</p>}
+    <FieldSelect id="eam-location-parent" label={tr("maintenance:master_data.emplacement_parent")} value={parentValue} placeholder="—"
+      onChange={(v) => { setParent(v); if (!location && structure) setTyped(null); }} disabled={Boolean(location && structure)}
+      options={setup.locations.filter((l) => l.id !== location?.id).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+    {structure && <p className="text-xs text-muted-foreground">{tr(location ? "maintenance:master_data.parent_deduit" : "maintenance:location_sheet.code_help")}</p>}
+    <div className="space-y-1"><Label htmlFor="eam-location-code">{tr("maintenance:master_data.code_2")}</Label>
+      <Input id="eam-location-code" value={code} maxLength={40} disabled={Boolean(location)} className="font-mono"
+        placeholder={structure ? maskExample(structure.edit_mask) : undefined}
+        onChange={(e) => setTyped(structure ? e.target.value.toUpperCase() : e.target.value)} />
+      {structure && !location && <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.niveaux", { levels: levelsSummary(structure) })}{level ? tr("maintenance:master_data.niveau_atteint", { name: structure.level_names[level - 1] }) : ""}</p>}
+      {codeProblem && !location && <p role="alert" className="text-xs text-destructive">{codeProblem}</p>}
+    </div>
+    <div className="space-y-1"><Label htmlFor="eam-location-name">{tr("maintenance:master_data.nom_2")}</Label>
+      <Input id="eam-location-name" value={name} maxLength={200} onChange={(e) => setName(e.target.value)} /></div>
+    <div className="flex items-center gap-2"><Switch id="eam-location-active" checked={active} onCheckedChange={setActive} />
+      <Label htmlFor="eam-location-active">{tr("maintenance:master_data.actif")}</Label></div>
+  </SidePanel>;
 }

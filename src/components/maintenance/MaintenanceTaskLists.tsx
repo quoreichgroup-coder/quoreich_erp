@@ -75,13 +75,14 @@ export function TaskListsTab({ tenantId, setup }: { tenantId: string; setup: Mai
 interface CheckRow { label: string; kind: "pass_fail" | "value"; unit: string; min: string; max: string }
 interface OpRow { description: string; hours: string; crew: string; center: string; instructions: string; checks: CheckRow[] }
 
-function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
+/** `equipmentId` : gamme demandée depuis un plan, proposée d'office pour l'équipement de ce plan. */
+export function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit, equipmentId, submitLabel }: {
   setup: MaintenanceSetup; centers: { id: string; code: string; name: string }[]; list: MaintenanceTaskList | null; busy: boolean;
-  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void; equipmentId?: string; submitLabel?: string;
 }) {
   const [name, setName] = useState(list?.name ?? "");
-  const [kind, setKind] = useState<"generic" | "specific">(list?.kind ?? "generic");
-  const [equipment, setEquipment] = useState(list?.equipment_id ?? "");
+  const [kind, setKind] = useState<"generic" | "specific">(list?.kind ?? (equipmentId ? "specific" : "generic"));
+  const [equipment, setEquipment] = useState(list?.equipment_id ?? equipmentId ?? "");
   const [ops, setOps] = useState<OpRow[]>(list?.operations.map((o) => ({
     description: o.description, hours: String(o.planned_hours), crew: o.crew_size ? String(o.crew_size) : "", center: o.work_center_id ?? "", instructions: o.instructions ?? "",
     checks: o.checks.map((k) => ({ label: k.label, kind: k.kind, unit: k.unit ?? "", min: k.min_value == null ? "" : String(k.min_value),
@@ -96,7 +97,7 @@ function TaskListDialog({ setup, centers, list, busy, onClose, onSubmit }: {
       && o.checks.every((k) => k.label.trim()))
     && mats.every((m) => m.item && (parseAmount(m.quantity) ?? 0) > 0);
   const num = (v: string) => (v.trim() === "" ? null : parseAmount(v));
-  return <FormDialog title={list ? tr("maintenance:tpl.task_list_version", { code: list.code, revision: list.revision }) : tr("maintenance:task_lists.nouvelle_gamme")} busy={busy} canSubmit={Boolean(valid)}
+  return <FormDialog title={list ? tr("maintenance:tpl.task_list_version", { code: list.code, revision: list.revision }) : tr("maintenance:task_lists.nouvelle_gamme")} busy={busy} canSubmit={Boolean(valid)} submitLabel={submitLabel}
     onClose={onClose} onSubmit={() => onSubmit({
       ...(list ? { id: list.id, expected_version: list.version } : { kind, equipment_id: kind === "specific" ? equipment : null }),
       name,

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { actionOrdre, chercherEquipement } from "./maintenance-outils";
+import { actionOrdre, chercherEquipement, ongletOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance après MVP, lot E3b (V461) : réclamation de garantie auprès du fournisseur. L'ordre d'un équipement sous
@@ -114,6 +114,7 @@ test("maintenance : réclamation de garantie, du brouillon au solde", async ({ p
   obs.etape("réclamation créée depuis l'ordre");
   await page.goto("/maintenance/transactions?tab=orders");
   await page.locator("tr").filter({ hasText: objet }).click();
+  await ongletOrdre(page, "Coûts et prestations");
   await page.getByTestId("eam-claim-new").click();
   d = page.getByRole("dialog");
   await expect(d).toContainText(garant);

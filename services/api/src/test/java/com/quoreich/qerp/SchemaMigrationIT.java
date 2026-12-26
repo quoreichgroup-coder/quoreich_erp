@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "495";
+  private static final String DERNIERE_MIGRATION = "501";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -232,6 +232,8 @@ class SchemaMigrationIT {
           "eam_list_layouts", "eam_list_layout_choices",
           // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
           "eam_object_bom",
+          // V501 — Maintenance : relations logiques entre ordres.
+          "eam_order_links",
           // V487 — Maintenance lot H : fiabilité.
           "eam_reliability_settings", "eam_criticality_assessments", "eam_critical_parts",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -1030,6 +1032,7 @@ class SchemaMigrationIT {
           "eam_list_layouts/Lecture société", "eam_list_layout_choices/Lecture société",
           // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
           "eam_object_bom/Lecture société",
+          "eam_order_links/Lecture société",
           // V487 — Maintenance lot H : fiabilité.
           "eam_reliability_settings/Lecture société", "eam_criticality_assessments/Lecture société", "eam_critical_parts/Lecture société",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.

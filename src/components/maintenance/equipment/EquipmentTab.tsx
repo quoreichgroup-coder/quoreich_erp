@@ -11,7 +11,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
 import { IdentifyEquipmentDialog } from "@/components/maintenance/MaintenanceIdentify";
@@ -27,7 +27,7 @@ import {
   type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
   personName,
 } from "@/lib/maintenance";
-import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { tr } from "@/i18n";
 import { useSave } from "@/components/maintenance/common/use-save";
 
@@ -162,40 +162,31 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
   const sections = (analytics.data?.axes ?? []).filter((a) => a.active)
     .flatMap((a) => a.values.filter((v) => v.active || v.id === currentSection).map((v) => ({ value: v.id, label: `${a.code} / ${v.code} — ${v.name}` })));
   const parents = setup.equipment.filter((e) => e.id !== equipment.id && e.object_version > 0);
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{equipment.code} — {equipment.name}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        <FieldSelect id="eam-object-location" label={tr("maintenance:master_data.emplacement_fonctionnel")} value={location} onChange={setLocation} placeholder="—"
-          options={setup.locations.filter((l) => l.active).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
-        <FieldSelect id="eam-object-parent" label={tr("maintenance:master_data.equipement_parent")} value={parent} onChange={setParent} placeholder="—"
-          options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-        <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />
-        <FieldSelect id="eam-object-criticality" label={tr("maintenance:master_data.criticite")} value={criticality} onChange={setCriticality}
-          disabled={Boolean(detail?.assessment)} options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
-        {detail?.assessment && <p className="text-xs text-muted-foreground">{tr("maintenance:reliability.assessed_locked")}</p>}
-        <FieldSelect id="eam-object-status" label={tr("maintenance:master_data.statut_technique")} value={status} onChange={setStatus}
-          disabled={status === "planned" || status === "decommissioned"}
-          options={Object.entries(STATUS_LABEL).filter(([value]) => equipment.object_version === 0
-            ? value !== "decommissioned" : value === status || value === "in_service" || value === "out_of_service")
-            .map(([value, label]) => ({ value, label }))} />
-        <FieldSelect id="eam-object-section" label={tr("maintenance:audit.default_section")} value={section} onChange={setSection}
-          placeholder={tr("maintenance:services_bom.aucune")} options={sections} />
-        <p className="text-xs text-muted-foreground">{tr("maintenance:audit.default_section_hint")}</p>
-        <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.mise_en_service_installation_demontage_et")}</p>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:master_data.annuler")}</GuardedCancel>
-        <Button disabled={busy} onClick={() => onSubmit({
+  return <SidePanel busy={busy} onClose={onClose} title={<>{equipment.code} — {equipment.name}</>}
+    footer={<Button disabled={busy} onClick={() => onSubmit({
           equipment_id: equipment.id, expected_version: equipment.object_version, functional_location_id: location || null,
           parent_equipment_id: parent || null, criticality, technical_status: status, class_id: classId || null,
           analytic_value_id: section || null,
           ...(classId ? { characteristics: Object.fromEntries([...classCodes].map((code) => [code, characteristicInput(values[code] ?? "")])) } : {}),
-        })}>{tr("maintenance:master_data.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+        })}>{tr("maintenance:master_data.enregistrer")}</Button>}>
+    <FieldSelect id="eam-object-location" label={tr("maintenance:master_data.emplacement_fonctionnel")} value={location} onChange={setLocation} placeholder="—"
+      options={setup.locations.filter((l) => l.active).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+    <FieldSelect id="eam-object-parent" label={tr("maintenance:master_data.equipement_parent")} value={parent} onChange={setParent} placeholder="—"
+      options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+    <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />
+    <FieldSelect id="eam-object-criticality" label={tr("maintenance:master_data.criticite")} value={criticality} onChange={setCriticality}
+      disabled={Boolean(detail?.assessment)} options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
+    {detail?.assessment && <p className="text-xs text-muted-foreground">{tr("maintenance:reliability.assessed_locked")}</p>}
+    <FieldSelect id="eam-object-status" label={tr("maintenance:master_data.statut_technique")} value={status} onChange={setStatus}
+      disabled={status === "planned" || status === "decommissioned"}
+      options={Object.entries(STATUS_LABEL).filter(([value]) => equipment.object_version === 0
+        ? value !== "decommissioned" : value === status || value === "in_service" || value === "out_of_service")
+        .map(([value, label]) => ({ value, label }))} />
+    <FieldSelect id="eam-object-section" label={tr("maintenance:audit.default_section")} value={section} onChange={setSection}
+      placeholder={tr("maintenance:services_bom.aucune")} options={sections} />
+    <p className="text-xs text-muted-foreground">{tr("maintenance:audit.default_section_hint")}</p>
+    <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.mise_en_service_installation_demontage_et")}</p>
+  </SidePanel>;
 }
 
 function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string; onClose: () => void }) {

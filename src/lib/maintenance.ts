@@ -17,7 +17,7 @@ export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postpone
 
 export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
-  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts" | "cancel_issue" | "save_object_bom"
+  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "issue_unplanned" | "return_parts" | "cancel_issue" | "save_object_bom"
   | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
   // V231–V269 : postes de travail, préventif, planification, approvisionnement, coûts.
   | "save_work_center" | "save_measuring_point" | "record_measurement" | "handle_alert" | "save_plan" | "run_scheduling"
@@ -50,7 +50,9 @@ export type MaintenanceWriteAction =
   // V486 (lot G) : urgence en un geste, travail mineur sans ordre.
   | "emergency_order" | "record_minor_work"
   // V487 (lot H) : criticité par conséquences, pièces critiques, valeur de remplacement, objectifs.
-  | "save_reliability_settings" | "assess_criticality" | "set_replacement_value" | "mark_critical_part";
+  | "save_reliability_settings" | "assess_criticality" | "set_replacement_value" | "mark_critical_part"
+  // V501 : relations logiques entre ordres.
+  | "save_order_link" | "delete_order_link" | "realign_successors";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -70,7 +72,9 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_location" | "read_structure" | "read_assembly" | "read_work_kpis"
   | "read_reliability_settings" | "read_critical_parts" | "read_equipment_costs" | "read_schedule_weeks"
   // V489 : charge d'un poste, personne par personne.
-  | "read_center_people";
+  | "read_center_people"
+  // V500 : prélèvement à part, sortie non prévue, semaine des ressources.
+  | "read_pick_orders" | "read_issue_stock" | "read_week_resources" | "read_order_links" | "read_successor_moves";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -546,7 +550,7 @@ export function shiftDates(start: string, end: string | null, days: number): { s
 /** Déplacement horizontal en pixels → jours entiers de la fenêtre (arrondi au plus proche). */
 export const dragDays = (dx: number, width: number, total: number) => (width > 0 ? Math.round((dx / width) * total) : 0) || 0;
 export interface MaintenanceConflict {
-  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage" | "outside_parent";
+  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage" | "outside_parent" | "relation";
   work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;
   equipment_code?: string; item_code?: string; shortage?: number;
 }
@@ -677,6 +681,7 @@ export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = la
 const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   assess_criticality: tr("maintenance:labels.event.assess_criticality"), clear_criticality: tr("maintenance:labels.event.clear_criticality"),
   replacement_value: tr("maintenance:labels.event.replacement_value"),
+  issue_unplanned: tr("maintenance:labels.event.issue_unplanned"), save_order_link: tr("maintenance:labels.event.save_order_link"), delete_order_link: tr("maintenance:labels.event.delete_order_link"),
   create: tr("maintenance:labels.event.create"),
   update: tr("maintenance:labels.event.update"),
   release: tr("maintenance:labels.event.release"),
@@ -714,7 +719,7 @@ export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
 /** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
 export const personName = (name: string | null | undefined) =>
   name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
-export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage"), outside_parent: tr("maintenance:labels.conflict.outside_parent") }));
+export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage"), outside_parent: tr("maintenance:labels.conflict.outside_parent"), relation: tr("maintenance:links.conflict") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
 const conflictDay = (c: MaintenanceConflict) => (c.day ? formatDate(c.day) : "");
@@ -726,6 +731,7 @@ export function conflictText(c: MaintenanceConflict): string {
     case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
     case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
     case "outside_parent": return tr("maintenance:lib.conflict_outside_parent", { order: c.order_number, other: c.other_number });
+    case "relation": return tr("maintenance:links.conflict_text", { order: c.order_number, other: c.other_number, day: conflictDay(c) });
   }
 }
 

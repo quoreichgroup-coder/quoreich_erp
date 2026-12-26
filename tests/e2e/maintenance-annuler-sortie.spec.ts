@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/test";
-import { seedMaintenance } from "./fixtures/maintenance";
+import { ongletOrdre, seedMaintenance } from "./fixtures/maintenance";
 
 // V483 : annuler une sortie de pièces (motif) et retourner des pièces avec leur lot ou leur numéro de série.
 for (const largeur of [1440, 390]) test(`annuler une sortie et retourner des pièces à ${largeur}px`, async ({ page }) => {
@@ -12,6 +12,7 @@ for (const largeur of [1440, 390]) test(`annuler une sortie et retourner des pi�
     return r.fallback();
   });
   await page.goto("/maintenance/transactions?tab=orders&order=o2");
+  await ongletOrdre(page, "Composants");
   const mouvements = page.getByTestId("eam-order-part-moves");
   await expect(mouvements).toBeVisible({ timeout: 30_000 });
   await expect(mouvements).toContainText("A-01, Z-09 · Lot LOT-A, LOT-B");

@@ -137,6 +137,7 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   obs.etape("fiche de l'avis : historique, impression, modification avant traitement");
   await ligne.locator('[data-testid^="eam-notification-open-"]').click();
   const fiche = page.getByTestId("eam-notification-sheet");
+  await fiche.getByRole("tab", { name: /^Historique/ }).click();
   await expect(fiche.getByTestId("eam-notification-history")).toContainText("Création", { timeout: 30_000 });
   await fiche.getByTestId("eam-notification-print").getByRole("button", { name: "Exporter" }).click();
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByTestId("btn-document-pdf-download").click()]);
@@ -150,7 +151,9 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   await edition.getByLabel("Description").fill(`Précision ${RUN}`);
   await edition.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(edition).toBeHidden();
+  await fiche.getByRole("tab", { name: "Avis", exact: true }).click();
   await expect(fiche).toContainText(`Précision ${RUN}`);
+  await fiche.getByRole("tab", { name: /^Historique/ }).click();
   await expect(fiche.getByTestId("eam-notification-history")).toContainText("Modification");
   await fiche.getByRole("button", { name: "Fermer", exact: true }).last().click();
   await expect(fiche).toBeHidden();

@@ -1,5 +1,5 @@
 import { test, expect } from "./fixtures/test";
-import { seedMaintenance } from "./fixtures/maintenance";
+import { ongletOrdre, seedMaintenance } from "./fixtures/maintenance";
 
 // Lot E3b (V461) : réclamation de garantie. Onglet « Réclamations » des Transactions (ordres sans réclamation, liste, fiche en
 // trois zones, cycle brouillon → envoi → décision → solde), section sur l'ordre, rappel sur la fiche, rapport et paramètres.
@@ -109,6 +109,7 @@ for (const largeur of [390, 1440]) {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
     await page.goto("/maintenance/transactions?tab=orders&order=o1");
+    await ongletOrdre(page, "Coûts et prestations");
     const section = page.getByTestId("eam-order-claims");
     await expect(section.getByRole("table", { name: "Réclamations de garantie" })).toContainText("RG-2026-0001", { timeout: 30_000 });
     await expect(page.getByTestId("eam-claim-new")).toBeVisible();

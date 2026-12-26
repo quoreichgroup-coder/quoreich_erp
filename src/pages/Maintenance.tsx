@@ -3,9 +3,10 @@ import { TrendsWait } from "@/components/maintenance/reliability/TrendsWait";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ListTruncated, MaintenancePage, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { LateOrders } from "@/components/maintenance/common/control-table";
+import { ListTruncated, MaintenancePage, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceNotifications, useMaintenanceOrders, useMaintenanceRead } from "@/hooks/use-maintenance";
-import { ORDER_STATUS_LABEL, maintenanceKpis, overdueOrders, type MaintenancePeriodKpis } from "@/lib/maintenance";
+import { maintenanceKpis, overdueOrders, type MaintenancePeriodKpis } from "@/lib/maintenance";
 import { formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
@@ -35,7 +36,7 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
     return <p role="alert" className="text-sm text-destructive">{(orders.error ?? notifications.error)?.message}</p>;
   }
   const counts = maintenanceKpis(orders.data?.rows ?? [], notifications.data?.rows ?? []);
-  const late = overdueOrders(orders.data?.rows ?? [], today);
+  const late = overdueOrders(orders.data?.rows ?? [], today).sort((a, b) => a.planned_start!.localeCompare(b.planned_start!));
   const k = kpi.data;
   const na = tr("maintenance:audit.kpi_not_available");
   const pct = (v: number | null | undefined) => (v == null ? na : `${formatNumber(Number(v), { maximumFractionDigits: 1 })} %`);
@@ -73,14 +74,6 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
     {!reports && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.kpi_reports_right")}</p>}
     {reports && <Suspense fallback={<TrendsWait cards={4} title />}><MaintenanceTrends tenantId={tenantId} topic="dashboard" /></Suspense>}
     <ListTruncated lists={[orders.data, notifications.data]} />
-    <Card>
-      <CardHeader><CardTitle>{tr("maintenance:dashboard.ordres_en_retard")}</CardTitle></CardHeader>
-      <CardContent>
-        {late.length === 0 ? <p className="text-sm text-muted-foreground">{tr("maintenance:dashboard.aucun_ordre_dont_le_debut_prevu_est_depasse")}</p>
-          : <ul className="space-y-1 text-sm">{late.map((o) => <li key={o.id}>
-            <Link className="underline" to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link> · {o.equipment_code} ·
-            {` ${ORDER_STATUS_LABEL[o.status]}`} {tr("maintenance:dashboard.debut_prevu")} {formatDate(o.planned_start)}</li>)}</ul>}
-      </CardContent>
-    </Card>
+    <LateOrders rows={late} pending={orders.isPending} today={today} canExport={permissions["maintenance.export"] === true} />
   </div>;
 }

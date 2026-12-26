@@ -17,7 +17,7 @@ Sidebar menu **Inventory → Equipment maintenance**, laid out like every module
 | Menu entry | Address | Tabs | Purpose |
 |---|---|---|---|
 | Dashboard | `/maintenance` | — | Orders whose planned start has passed. |
-| Transactions | `/maintenance/transactions` | Notifications, Work orders, Preventive, Planning, My work, Claims | Every document of the module: problem reports, orders, preventive plans, schedule, the technician's work, warranty claims. A tab only shows with the matching right. |
+| Transactions | `/maintenance/transactions` | Notifications, Work orders, Picking, Preventive, Planning, My work, Claims | Every document of the module: problem reports, orders, preventive plans, schedule, the technician's work, warranty claims. A tab only shows with the matching right. |
 | Master data | `/maintenance/master-data` | Equipment, Functional locations, Work centers, Calendars, Task lists, Classes, Crews, Warranties, Critical parts | Technical structure and preparation references. |
 | Reports | `/maintenance/reporting` | Costs, Work management, Reliability, Technicians, Warranties, Orders | A period, the indicators, then one subject per tab with its charts and tables. |
 | Control | `/maintenance/control` | Late orders, Unhandled notifications, Hour variances, Segregation of duties | One check per tab, with its number of cases. Every list can be sorted, filtered and exported. |
@@ -105,7 +105,7 @@ When the chart of accounts replaces an account chosen here (account replacement 
 
 ### 5.1 Notification
 
-Tab **Notifications**, right `maintenance.notify`. Enter the notification type, equipment, symptom, priority and description. The type says which fields are expected and suggests the order type. The screen works on a phone. Click a row to open the notification sheet, with its history and printing.
+Tab **Notifications**, right `maintenance.notify`. Enter the notification type, equipment, symptom, priority and description. The type says which fields are expected and suggests the order type. The screen works on a phone. Click a row to open the notification sheet, with its tabs (notification, operations, components, attachments, history) and printing. "Edit" opens a side panel: the sheet stays visible behind it.
 
 The planner (`maintenance.plan`) **qualifies** it, **rejects it with a reason**, or **creates the order**. The order takes the title, priority and equipment; the notification becomes "Order created". The equipment can no longer change once the order exists.
 
@@ -116,6 +116,8 @@ Two shortcuts:
 ### 5.2 Work order
 
 Tab **Work orders**. Statuses: Draft → Released → In progress → Technically completed, or Cancelled (reason required).
+
+The order sheet has a header and tabs: Operations, Components, Times, Costs and services, Relationships, Attachments, History. "Edit" opens a panel with the header, the Operations tab and the Components tab.
 
 1. **Prepare the order** (`maintenance.plan`): object, priority, planned start, operations and planned hours, planned parts with warehouse, external services. Applying a task list copies its operations, checks and parts.
 2. **Request purchase**: creates a draft purchase requisition for missing parts and services not yet requested. Requires the Purchasing module and the requisition right. No duplicates.
@@ -134,18 +136,27 @@ Tab **Work orders**. Statuses: Draft → Released → In progress → Technicall
 
 7. **Sub-orders**: split a large job. The full cost counts each order once. The parent order is completed after its sub-orders.
 
+**Logical relationships** between orders (tab **Relationships**, right `maintenance.plan`):
+- **Finish → start**: the successor starts when the predecessor is finished. **Start → start**: it may start as soon as the predecessor has started. Add a lag in days if needed;
+- enter the relationship in the tab, or draw it in the Gantt: drag from the circle at the end of a bar to the row of the other order;
+- a relationship **blocks nothing** and **moves nothing** by itself. An order planned too early is flagged on its sheet, in the Gantt and in the conflicts;
+- **Realign successors** shows the new dates before applying them. A postponement reason is asked for. An order already started does not move;
+- a loop is refused.
+
 Bulk actions: tick several orders to release, cancel or export them, or to prepare a single pick list. Each refusal is reported.
 
 ### 5.3 Pick list and parts movements
 
 The pick list gathers the parts to take from stock, by warehouse and by bin.
 
-1. Tab **Work orders**. Open an order that is **released or in progress** and still has parts to issue, then click **Pick list**. For several orders, tick them (50 at most) and click the same button in the action bar.
+1. Tab **Picking**: it lists every order that is **released or in progress** and waiting for parts, with the stock status. Click **Prepare**, or tick several orders (50 at most) then **Prepare the list**. The **Pick list** button of an order opens the same list.
 2. Choose a warehouse if the parts come from several. Each line gives the bin, the quantity to pick and the stock. "Short by" marks insufficient stock.
 3. **Print** the list (PDF) or export it (Excel, CSV). It has signature boxes "Picked by" and "Received by".
 4. After picking, correct the issued quantity if needed, then click **Issue from stock** (`maintenance.execute`). A refused order stays on screen with its reason; the others are served.
 
-To correct an issue, open the order, section **Parts movements**:
+**Unplanned issue** (consumable, forgotten spare part): tab **Picking** or the order menu, button **Unplanned issue**. Choose the open order, the warehouse, the items and quantities, then write the reason. The order carries the cost. If the item was already planned, what was still planned is served first. For workshop consumables without a specific job, open a standing order (for example "Workshop consumables, January") and issue the items to it.
+
+To correct an issue, open the order, tab **Components**, part **Parts movements**:
 - **Cancel issue**: data entry mistake. The parts go back to the same bin, with the same batch, serial number and cost. A reason is required;
 - **Return parts**: unused parts, even some of them. They keep their batch and serial number, and you choose the storage bin.
 
@@ -157,7 +168,7 @@ The technician (`maintenance.execute`) sees the operations assigned to them, as 
 
 Tab **Preventive**, right `maintenance.preventive`:
 - **Strategies**: cycles (days, weeks, months, counter units) and packages;
-- **Plans**: calendar-based or counter-based. For each cycle, choose the **task list**: the created order takes its operations, checks and parts. Without a task list the order is created empty and must be prepared. A task list with parts requires the **issue warehouse**;
+- **Plans**: calendar-based or counter-based. For each cycle, choose the **task list**: the created order takes its operations, checks and parts. Without a task list the order is created empty and must be prepared. A task list with parts requires the **issue warehouse**. If the task list does not exist yet, **Create a task list** opens it without leaving the plan; it is released then selected (`maintenance.engineering`);
 - **Call forecast**: before you save, the plan shows its next calls and the day each order will be created. You can also save it without scheduling it;
 - **Call in advance**: number of days before the due date when the order is created (empty: company setting);
 - **Plan details**: click its code. It shows the next due date, the last completion, any error with "Run this plan again", and the **full call history**;
@@ -174,6 +185,7 @@ Tab **Preventive**, right `maintenance.preventive`:
 Tab **Planning**:
 - **Gantt** of orders; move an order with the mouse or the keyboard. The timeline shows a calendar period: week, month, quarter or half-year. "Previous period" and "Next period" add the neighbouring period and keep the current one;
 - **below the Gantt**, the Resources tab gives the load and capacity of each work center per day, then of each technician when you expand the work center. The Indicators tab gives orders, hours, load rate and shutdowns;
+- **Week**: available, planned, completed, actual and added hours per day; who works when, with overloads; what was planned and is not completed; postponement reasons. The load target is set in Settings, Reliability;
 - **load table**: sorted and filtered like the others. A work center opens its load over time and the operations behind it;
 - capacity and calendar conflicts reported with their cause;
 - **postponement with a reason**;

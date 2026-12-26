@@ -43,7 +43,7 @@ describe("commandes d'un ordre", () => {
   });
   it("sans droit, rien n'est proposé", () => {
     expect(bar({ status: "in_progress" }, "autre", {})).toEqual({ primary: null, secondary: [], more: [], blocked: {} });
-    expect(bar({ status: "in_progress" }, "autre", { "maintenance.execute": true })).toMatchObject({ primary: "confirm", secondary: [], blocked: {} });
+    expect(bar({ status: "in_progress" }, "autre", { "maintenance.execute": true })).toMatchObject({ primary: "confirm", secondary: ["unplanned"], blocked: {} });
   });
 });
 

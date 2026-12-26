@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { FieldSelect, formatDate, formatQuantity, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
-import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { ReasonDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -53,37 +52,28 @@ export function ReturnDialog({ tenantId, order, busy, onClose, onSubmit }: {
   const rows = returnRows(order.materials, query.data?.returnable ?? []);
   const set = (key: string, change: ReturnEntry) => setEntries((old) => ({ ...old, [key]: { ...old[key], ...change } }));
   const lines = returnLines(rows, entries);
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent data-testid="eam-return-dialog">
-      <DialogHeader><DialogTitle>{tr("maintenance:transactions.retourner_des_pieces_au_stock")}</DialogTitle>
-        <DialogDescription>{t("return_help")}</DialogDescription></DialogHeader>
-      <LoadError query={query} />
-      <div className="space-y-4">
-        {rows.map((r) => <fieldset key={r.key} className="space-y-2 border-b pb-3 last:border-b-0">
-          <legend className="text-sm font-medium">{r.material.item_code} {r.material.item_name}{r.note && <span className="font-normal text-muted-foreground"> · {r.note}</span>}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {r.serials.length > 0 ? <div className="space-y-1">
-              <p className="text-sm">{t("serials_back")}</p>
-              {r.serials.map((s) => <label key={s} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm max-md:min-h-11">
-                <Checkbox checked={entries[r.key]?.serials?.includes(s) ?? false} onCheckedChange={(on) => set(r.key, {
-                  serials: on === true ? [...(entries[r.key]?.serials ?? []), s] : (entries[r.key]?.serials ?? []).filter((x) => x !== s) })} />
-                <span className="font-mono text-xs">{s}</span></label>)}
-            </div> : <div className="space-y-1">
-              <Label htmlFor={`eam-return-${r.key}`}>{t("quantity_back", { max: formatQuantity(r.max) })}</Label>
-              <Input id={`eam-return-${r.key}`} inputMode="decimal" value={entries[r.key]?.quantity ?? ""} onChange={(e) => set(r.key, { quantity: e.target.value })} />
-            </div>}
-            {r.bins.length > 0 && <FieldSelect id={`eam-return-bin-${r.key}`} label={t("bin_back")} value={entries[r.key]?.bin ?? ""} placeholder={t("bin_usual")}
-              onChange={(bin) => set(r.key, { bin })} options={r.bins.map((b) => ({ value: b.id, label: b.code }))} />}
-          </div>
-        </fieldset>)}
-        <div className="space-y-1"><Label htmlFor="eam-return-reason">{t("reason_optional")}</Label>
-          <Input id="eam-return-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></div>
+  return <SidePanel busy={busy} onClose={onClose} testId="eam-return-dialog" title={tr("maintenance:transactions.retourner_des_pieces_au_stock")}
+    footer={<Button disabled={busy || !lines} onClick={() => onSubmit({ lines, ...(reason.trim() ? { reason: reason.trim() } : {}) })}>{tr("maintenance:transactions.retourner")}</Button>}>
+    <p className="text-sm text-muted-foreground">{t("return_help")}</p>
+    <LoadError query={query} />
+    {rows.map((r) => <fieldset key={r.key} className="space-y-2 border-b pb-3 last:border-b-0">
+      <legend className="text-sm font-medium">{r.material.item_code} {r.material.item_name}{r.note && <span className="font-normal text-muted-foreground"> · {r.note}</span>}</legend>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {r.serials.length > 0 ? <div className="space-y-1">
+          <p className="text-sm">{t("serials_back")}</p>
+          {r.serials.map((s) => <label key={s} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm max-md:min-h-11">
+            <Checkbox checked={entries[r.key]?.serials?.includes(s) ?? false} onCheckedChange={(on) => set(r.key, {
+              serials: on === true ? [...(entries[r.key]?.serials ?? []), s] : (entries[r.key]?.serials ?? []).filter((x) => x !== s) })} />
+            <span className="font-mono text-xs">{s}</span></label>)}
+        </div> : <div className="space-y-1">
+          <Label htmlFor={`eam-return-${r.key}`}>{t("quantity_back", { max: formatQuantity(r.max) })}</Label>
+          <Input id={`eam-return-${r.key}`} inputMode="decimal" value={entries[r.key]?.quantity ?? ""} onChange={(e) => set(r.key, { quantity: e.target.value })} />
+        </div>}
+        {r.bins.length > 0 && <FieldSelect id={`eam-return-bin-${r.key}`} label={t("bin_back")} value={entries[r.key]?.bin ?? ""} placeholder={t("bin_usual")}
+          onChange={(bin) => set(r.key, { bin })} options={r.bins.map((b) => ({ value: b.id, label: b.code }))} />}
       </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !lines} onClick={() => onSubmit({ lines, ...(reason.trim() ? { reason: reason.trim() } : {}) })}>{tr("maintenance:transactions.retourner")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+    </fieldset>)}
+    <div className="space-y-1"><Label htmlFor="eam-return-reason">{t("reason_optional")}</Label>
+      <Input id="eam-return-reason" value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} /></div>
+  </SidePanel>;
 }

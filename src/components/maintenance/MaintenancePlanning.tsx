@@ -14,6 +14,9 @@ import { PlanningAgenda } from "@/components/maintenance/planning/PlanningAgenda
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EMPTY_PLANNING_FILTER, filterPlanning, isPlanningFiltered, type PlanningFilter } from "@/lib/maintenance-views";
 import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
+import { OrderLinkPanel, useOrderLinks } from "@/components/maintenance/orders/OrderLinks";
+import type { OrderLink } from "@/lib/maintenance-order-links";
+import { WeekResources } from "@/components/maintenance/planning/WeekResources";
 import { CenterLoad } from "@/components/maintenance/planning/CenterLoad";
 import { GANTT_SCALES, calendarPeriod, extendWindow, openingWindow, type GanttScale } from "@/lib/maintenance-gantt";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
@@ -33,7 +36,7 @@ const OPEN_STATUSES: OrderStatus[] = ["draft", "released", "in_progress"];
  * fenêtre choisie. Replanifier une date déjà fixée exige un motif de report (référence « Motif de report »).
  * Les filtres et les conflits restent communs aux vues (planning, ordres, arrêts, références).
  */
-const VIEWS = ["orders", "shutdowns", "baselines"];
+const VIEWS = ["week", "orders", "shutdowns", "baselines"];
 export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder }: {
   tenantId: string; setup: MaintenanceSetup; view: string | null; onView: (view: string | null) => void; onOpenOrder: (id: string) => void;
 }) {
@@ -49,14 +52,27 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
   const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to, with_done: true }, true, true);
   const { run, busy } = useMaintenanceRun(tenantId);
   const [editing, setEditing] = useState<{ order: MaintenancePlanningOrder; start?: string; end?: string | null } | null>(null);
+  const links = useOrderLinks(tenantId).data?.links;
+  const [linking, setLinking] = useState<{ from: MaintenancePlanningOrder; to: MaintenancePlanningOrder } | null>(null);
   const canPlan = setup.permissions["maintenance.plan"] === true;
   const canExport = setup.permissions["maintenance.export"] === true;
-  const current = VIEWS.includes(view ?? "") ? view! : "planning";
+  const current = VIEWS.includes(view ?? "") && (view !== "week" || canPlan) ? view! : "planning";
   const data = planning.data;
   const shown = data && filterPlanning(data, filter, setup);
   const choose = (key: keyof PlanningFilter) => (value: string) => setFilter((f) => ({ ...f, [key]: value }));
 
-  return <div className="space-y-4">
+  return <div>
+    <Tabs value={current} onValueChange={(v) => onView(v === "planning" ? null : v)} className="space-y-4">
+    <TabsList aria-label={tr("maintenance:ui.planning_views")} className="h-auto max-w-full justify-start overflow-x-auto [&>button]:shrink-0">
+      <TabsTrigger value="planning">{tr("maintenance:ui.view_planning")}</TabsTrigger>
+      {canPlan && <TabsTrigger value="week">{tr("maintenance:week.tab")}</TabsTrigger>}
+      <TabsTrigger value="orders">{tr("maintenance:planning.ordres_ouverts")}</TabsTrigger>
+      <TabsTrigger value="shutdowns">{tr("maintenance:ui.view_shutdowns")}</TabsTrigger>
+      <TabsTrigger value="baselines">{tr("maintenance:ui.view_baselines")}</TabsTrigger>
+    </TabsList>
+    {/* La semaine a sa propre période et son poste : les filtres du planning n'y agiraient pas. */}
+    {current === "week" ? <TabsContent value="week"><WeekResources tenantId={tenantId} setup={setup} canExport={canExport} onOpenOrder={onOpenOrder}
+      centers={(data?.work_centers ?? []).map((c) => ({ id: c.work_center_id, code: c.code, name: c.name }))} /></TabsContent> : <>
     <Card>
       <CardContent className="space-y-3 pt-6">
         <div className="grid grid-cols-2 items-end gap-3 max-md:grid-cols-1 lg:grid-cols-5">
@@ -95,19 +111,13 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
     {planning.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:planning.chargement")}</p>
       : planning.error || !data || !shown ? <p role="alert" className="text-sm text-destructive">{planning.error?.message}</p>
       : <>
-        <ConflictsCard conflicts={shown.conflicts} />
-        <Tabs value={current} onValueChange={(v) => onView(v === "planning" ? null : v)}>
-          <TabsList aria-label={tr("maintenance:ui.planning_views")}>
-            <TabsTrigger value="planning">{tr("maintenance:ui.view_planning")}</TabsTrigger>
-            <TabsTrigger value="orders">{tr("maintenance:planning.ordres_ouverts")}</TabsTrigger>
-            <TabsTrigger value="shutdowns">{tr("maintenance:ui.view_shutdowns")}</TabsTrigger>
-            <TabsTrigger value="baselines">{tr("maintenance:ui.view_baselines")}</TabsTrigger>
-          </TabsList>
+        <ConflictsCard conflicts={[...shown.conflicts, ...linkConflicts(links, shown.orders)]} />
           <TabsContent value="planning" className="space-y-4">
             {/* Au téléphone, l'agenda commence aujourd'hui : on n'y remonte pas les jours passés du mois. */}
             <PlanningAgenda from={setup.today > from && setup.today <= to ? setup.today : from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
             <GanttCard from={from} to={to} orders={shown.orders} done={filterPlanning({ ...data, orders: data.done_orders ?? [] }, filter, setup).orders} shutdowns={data.shutdowns ?? []} centers={shown.work_centers} onOpenOrder={onOpenOrder}
               tenantId={tenantId} scale={scale} canPlan={canPlan} canExport={canExport} busy={planning.isFetching} onRefresh={() => { void planning.refetch(); }}
+              links={links} onLink={canPlan ? (a, b) => setLinking({ from: a, to: b }) : undefined}
               onExtend={{ before: extend("before"), after: extend("after") }}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
             <CenterLoad centers={shown.work_centers} orders={data.orders} canExport={canExport} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
@@ -118,12 +128,19 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
           <TabsContent value="shutdowns"><ShutdownsCard setup={setup} shutdowns={data.shutdowns ?? []} orders={data.orders} canPlan={canPlan} busy={busy} run={run} /></TabsContent>
           <TabsContent value="baselines"><BaselinesCard tenantId={tenantId} baselines={data.baselines ?? []} from={from} to={to} canPlan={canPlan} busy={busy} run={run}
             permissions={setup.permissions} secondPerson={setup.settings.baseline_second_person ?? true} /></TabsContent>
-        </Tabs>
       </>}
+    </>}
+    </Tabs>
+    {linking && <OrderLinkPanel tenantId={tenantId} order={linking.from} successor={linking.to} onClose={() => setLinking(null)} />}
     {editing && <ScheduleDialog setup={setup} order={editing.order} start={editing.start} end={editing.end} busy={busy} onClose={() => setEditing(null)}
       onSubmit={async (d) => { if (await run("schedule_order", { id: editing.order.id, expected_version: editing.order.version, ...d }, tr("maintenance:messages.ordre_planifie"))) setEditing(null); }} />}
   </div>;
 }
+
+/** Relations non respectées : un ordre affiché est prévu avant le premier jour que son précédent lui permet. */
+const linkConflicts = (links: OrderLink[] | undefined, orders: MaintenancePlanningOrder[]): MaintenanceConflict[] => (links ?? [])
+  .filter((l) => l.conflict && orders.some((o) => o.id === l.successor.id))
+  .map((l) => ({ kind: "relation", order_number: l.successor.number, other_number: l.predecessor.number, day: l.earliest! }));
 
 /** Conflits comptés par nature ; le détail est replié quand la liste est longue, pour laisser voir le planning. */
 function ConflictsCard({ conflicts }: { conflicts: MaintenanceConflict[] }) {

@@ -10,7 +10,7 @@ import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { DialogError, GuardedCancel, GuardedDialog, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { PRIORITIES, useRun } from "@/components/maintenance/common/lists";
 import { FieldSelect, formatDate, formatMoney } from "@/components/maintenance/MaintenanceCommon";
-import { TextField } from "@/components/maintenance/MaintenanceForms";
+import { SidePanel, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceOrderList, useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, type MaintenanceOrder, type MaintenancePriority, type MaintenanceSetup } from "@/lib/maintenance";
 import { depthValid, parentCandidates, treeActions, type OrderTree as Tree } from "@/lib/maintenance-order-tree";
@@ -116,35 +116,26 @@ function SubOrderDialog({ setup, parent, busy, onClose, onSubmit }: {
   // L'équipement de l'ordre supérieur reste proposé même s'il n'est plus dans la liste active.
   const options = setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }));
   if (!options.some((o) => o.value === parent.equipment_id)) options.unshift({ value: parent.equipment_id, label: `${parent.equipment_code} — ${parent.equipment_name}` });
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{t("create_title", { number: parent.number })}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">{t("create_help")}</p>
-        <TextField id="eam-sub-title" label={t("field_title")} value={title} onChange={setTitle} required />
-        <FieldSelect id="eam-sub-equipment" label={t("field_equipment")} value={equipment} onChange={setEquipment} options={options} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FieldSelect id="eam-sub-type" label={tr("maintenance:audit.direct_order_type")} value={type} onChange={setType}
-            options={[{ value: "corrective", label: tr("maintenance:audit.type_corrective") }, { value: "inspection", label: tr("maintenance:audit.type_inspection") }]} />
-          <FieldSelect id="eam-sub-priority" label={tr("maintenance:transactions.priorite")} value={priority}
-            onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
-          <TextField id="eam-sub-start" type="date" label={t("field_start")} value={start} onChange={setStart} />
-          <TextField id="eam-sub-end" type="date" label={t("field_end")} value={end} onChange={setEnd} min={start || undefined} />
-        </div>
-        {!datesOk && <p role="alert" className="text-xs text-destructive">{t("dates_invalid")}</p>}
-        <div className="space-y-1"><Label htmlFor="eam-sub-description">{t("field_description")}</Label>
-          <Textarea id="eam-sub-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></div>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !title.trim() || !datesOk} onClick={() => onSubmit({
+  return <SidePanel busy={busy} onClose={onClose} title={t("create_title", { number: parent.number })}
+    footer={<Button disabled={busy || !title.trim() || !datesOk} onClick={() => onSubmit({
           title: title.trim().slice(0, 200), equipment_id: equipment, order_type: type, priority,
           planned_start: start || null, planned_end: start ? end || null : null, description: description.trim() || null,
-        })}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+        })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    <p className="text-xs text-muted-foreground">{t("create_help")}</p>
+    <TextField id="eam-sub-title" label={t("field_title")} value={title} onChange={setTitle} required />
+    <FieldSelect id="eam-sub-equipment" label={t("field_equipment")} value={equipment} onChange={setEquipment} options={options} />
+    <div className="grid gap-3 sm:grid-cols-2">
+      <FieldSelect id="eam-sub-type" label={tr("maintenance:audit.direct_order_type")} value={type} onChange={setType}
+        options={[{ value: "corrective", label: tr("maintenance:audit.type_corrective") }, { value: "inspection", label: tr("maintenance:audit.type_inspection") }]} />
+      <FieldSelect id="eam-sub-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+        onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+      <TextField id="eam-sub-start" type="date" label={t("field_start")} value={start} onChange={setStart} />
+      <TextField id="eam-sub-end" type="date" label={t("field_end")} value={end} onChange={setEnd} min={start || undefined} />
+    </div>
+    {!datesOk && <p role="alert" className="text-xs text-destructive">{t("dates_invalid")}</p>}
+    <div className="space-y-1"><Label htmlFor="eam-sub-description">{t("field_description")}</Label>
+      <Textarea id="eam-sub-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></div>
+  </SidePanel>;
 }
 
 function AttachDialog({ tenantId, order, busy, onClose, onSubmit }: {

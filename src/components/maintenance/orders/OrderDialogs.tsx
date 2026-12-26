@@ -16,6 +16,8 @@ import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { crewOf } from "@/lib/maintenance-job-card";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
+import { PartTabs, orderLineTabs } from "@/components/maintenance/orders/LineTabs";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 import { useAuth } from "@/contexts/AuthContext";
 import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
@@ -38,34 +40,27 @@ function OperationDetails({ tenantId, id, n, center, instructions, onCenter, onI
   </div>;
 }
 
-/** Ordre libéré : l'objet, la description et la priorité se corrigent encore ; la préparation, elle, est figée. */
-export function OrderHeaderDialog({ order, busy, onClose, onSubmit }: {
-  order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+/** Ordre libéré : l'en-tête se corrige encore ; opérations et composants sont figés et se complètent par un ajout motivé. */
+export function OrderHeaderDialog({ order, busy, onClose, onSubmit, onAdd }: {
+  order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void; onAdd?: () => void;
 }) {
   const [title, setTitle] = useState(order.title);
   const [description, setDescription] = useState(order.description ?? "");
   const [priority, setPriority] = useState<MaintenancePriority>(order.priority);
   const changed = title.trim() !== order.title || description.trim() !== (order.description ?? "") || priority !== order.priority;
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:order_header.dialog_title", { number: order.number })}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">{tr("maintenance:order_header.hint")}</p>
-        <div className="space-y-1"><Label htmlFor="eam-order-header-title">{tr("maintenance:transactions.objet")}</Label>
-          <Input id="eam-order-header-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="eam-order-header-description">{tr("maintenance:notice_types.field_description")}</Label>
-          <Textarea id="eam-order-header-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
-        <FieldSelect id="eam-order-header-priority" label={tr("maintenance:transactions.priorite")} value={priority}
-          onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !title.trim() || !changed}
-          onClick={() => onSubmit({ title: title.trim(), description: description.trim() || null, priority })}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+  const add = <>{onAdd && <Button type="button" variant="outline" size="sm" disabled={changed} onClick={onAdd}>{tr("maintenance:audit.add_lines")}</Button>}
+    <p className="text-xs text-muted-foreground">{tr("maintenance:order_header.hint")}</p></>;
+  return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:order_header.dialog_title", { number: order.number })}
+    footer={<Button disabled={busy || !title.trim() || !changed}
+      onClick={() => onSubmit({ title: title.trim(), description: description.trim() || null, priority })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    <div className="space-y-1"><Label htmlFor="eam-order-header-title">{tr("maintenance:transactions.objet")}</Label>
+      <Input id="eam-order-header-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+    <div className="space-y-1"><Label htmlFor="eam-order-header-description">{tr("maintenance:notice_types.field_description")}</Label>
+      <Textarea id="eam-order-header-description" value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
+    <FieldSelect id="eam-order-header-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+      onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+    <PartTabs label={tr("maintenance:order_sections.label")} tabs={orderLineTabs(order, add)} />
+  </SidePanel>;
 }
 
 export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit }: {
@@ -96,29 +91,39 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
   const opsValid = operations.every((op) => op.description.trim() && (op.hours.trim() === "" || parsePositive(op.hours) !== null || op.hours.trim() === "0")
     && crewOf(op.crew) !== undefined);
   const matsValid = materials.every((m) => m.item && m.warehouse && parsePositive(m.quantity) !== null);
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent className="max-w-2xl">
-      <DialogHeader><DialogTitle>{tr("maintenance:transactions.preparer_l_ordre")} {order.number}</DialogTitle></DialogHeader>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto">
-        <div className="space-y-1"><Label htmlFor="eam-order-title">{tr("maintenance:transactions.objet")}</Label>
-          <Input id="eam-order-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="eam-order-description">{tr("maintenance:notice_types.field_description")}</Label>
-          <Textarea id="eam-order-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
-        {!fromPlan && <div className="grid gap-3 sm:grid-cols-2">
-          {freeEquipment && <FieldSelect id="eam-order-equipment" label={tr("maintenance:notice_types.field_equipment")} value={equipment} onChange={setEquipment}
-            options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />}
-          <FieldSelect id="eam-order-type" label={tr("maintenance:order_header.type")} value={type} onChange={setType}
-            options={["corrective", "inspection"].map((x) => ({ value: x, label: tr(`maintenance:notice_types.order_${x}`) }))} />
-        </div>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FieldSelect id="eam-order-priority" label={tr("maintenance:transactions.priorite")} value={priority} onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
-          <div className="space-y-1"><Label htmlFor="eam-order-start">{tr("maintenance:transactions.debut_prevu")}</Label>
-            <Input id="eam-order-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="eam-order-end">{tr("maintenance:release.planned_end")}</Label>
-            <Input id="eam-order-end" type="date" value={plannedEnd} min={plannedStart || undefined} aria-invalid={endBeforeStart}
-              onChange={(e) => setPlannedEnd(e.target.value)} /></div>
-        </div>
-        <h3 className="text-sm font-semibold">{tr("maintenance:transactions.operations")}</h3>
+  return <SidePanel wide busy={busy} onClose={onClose} title={<>{tr("maintenance:transactions.preparer_l_ordre")} {order.number}</>}
+    footer={<Button disabled={busy || !title.trim() || !opsValid || !matsValid || endBeforeStart} onClick={() => onSubmit({
+          title, description: description.trim() || null, priority,
+          ...(freeEquipment && equipment !== order.equipment_id ? { equipment_id: equipment } : {}),
+          ...(!fromPlan && order.order_type && type !== order.order_type ? { order_type: type } : {}),
+          planned_start: plannedStart || null, planned_end: plannedEnd || null,
+          operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
+            planned_hours: parsePositive(op.hours) ?? 0, crew_size: crewOf(op.crew) ?? null, instructions: op.instructions?.trim() || null,
+            work_center_id: op.work_center_id ?? null, scheduled_on: op.day || null,
+            // Sans la liste des personnes, l'affectation en place n'est pas touchée.
+            ...(people.data ? { assigned_to: op.person || null } : {}) })),
+          materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
+        })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    <div className="space-y-1"><Label htmlFor="eam-order-title">{tr("maintenance:transactions.objet")}</Label>
+      <Input id="eam-order-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+    <div className="space-y-1"><Label htmlFor="eam-order-description">{tr("maintenance:notice_types.field_description")}</Label>
+      <Textarea id="eam-order-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
+    {!fromPlan && <div className="grid gap-3 sm:grid-cols-2">
+      {freeEquipment && <FieldSelect id="eam-order-equipment" label={tr("maintenance:notice_types.field_equipment")} value={equipment} onChange={setEquipment}
+        options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />}
+      <FieldSelect id="eam-order-type" label={tr("maintenance:order_header.type")} value={type} onChange={setType}
+        options={["corrective", "inspection"].map((x) => ({ value: x, label: tr(`maintenance:notice_types.order_${x}`) }))} />
+    </div>}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <FieldSelect id="eam-order-priority" label={tr("maintenance:transactions.priorite")} value={priority} onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+      <div className="space-y-1"><Label htmlFor="eam-order-start">{tr("maintenance:transactions.debut_prevu")}</Label>
+        <Input id="eam-order-start" type="date" value={plannedStart} onChange={(e) => setPlannedStart(e.target.value)} /></div>
+      <div className="space-y-1"><Label htmlFor="eam-order-end">{tr("maintenance:release.planned_end")}</Label>
+        <Input id="eam-order-end" type="date" value={plannedEnd} min={plannedStart || undefined} aria-invalid={endBeforeStart}
+          onChange={(e) => setPlannedEnd(e.target.value)} /></div>
+    </div>
+    <PartTabs label={tr("maintenance:order_sections.label")} testId="eam-prepare-tabs" tabs={[
+      { key: "operations", label: tr("maintenance:transactions.operations"), count: operations.length, content: <>
         {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_7rem_6rem_auto]">
           <Input aria-label={tr("maintenance:tpl.operation_n", { n: i + 1 })} value={op.description} maxLength={500}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
@@ -146,7 +151,8 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
         <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", crew: "", checks: 0, day: "", person: "" }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
         {operations.some((op) => op.checks > 0) && <p className="text-xs text-muted-foreground">
           {tr("maintenance:transactions.retirer_une_operation_supprime_aussi_ses")}</p>}
-        <h3 className="text-sm font-semibold">{tr("maintenance:transactions.pieces_prevues")}</h3>
+      </> },
+      { key: "components", label: tr("maintenance:order_sections.components"), count: materials.length, content: <>
         {materials.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]">
           <FieldSelect id={`eam-mat-item-${i}`} label={tr("maintenance:tpl.item_n", { n: i + 1 })} value={m.item} placeholder={tr("maintenance:transactions.choisir")}
             onChange={(v) => setMaterials(materials.map((x, j) => (j === i ? { ...x, item: v } : x)))}
@@ -160,25 +166,10 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
           <Button className="self-end" variant="ghost" size="sm" onClick={() => setMaterials(materials.filter((_, j) => j !== i))}>{tr("maintenance:transactions.retirer")}</Button>
         </div>)}
         <Button variant="outline" size="sm" onClick={() => setMaterials([...materials, { item: "", warehouse: "", quantity: "" }])}>{tr("maintenance:transactions.ajouter_une_piece")}</Button>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !title.trim() || !opsValid || !matsValid || endBeforeStart} onClick={() => onSubmit({
-          title, description: description.trim() || null, priority,
-          ...(freeEquipment && equipment !== order.equipment_id ? { equipment_id: equipment } : {}),
-          ...(!fromPlan && order.order_type && type !== order.order_type ? { order_type: type } : {}),
-          planned_start: plannedStart || null, planned_end: plannedEnd || null,
-          operations: operations.map((op) => ({ ...(op.id ? { id: op.id } : {}), description: op.description,
-            planned_hours: parsePositive(op.hours) ?? 0, crew_size: crewOf(op.crew) ?? null, instructions: op.instructions?.trim() || null,
-            work_center_id: op.work_center_id ?? null, scheduled_on: op.day || null,
-            // Sans la liste des personnes, l'affectation en place n'est pas touchée.
-            ...(people.data ? { assigned_to: op.person || null } : {}) })),
-          materials: materials.map((m) => ({ item_id: m.item, warehouse_id: m.warehouse, planned_quantity: parsePositive(m.quantity) })),
-        })}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+      </> },
+    ]} />
+    {(!opsValid || !matsValid) && <p className="text-xs text-destructive" role="status">{tr(opsValid ? "maintenance:order_sections.fix_components" : "maintenance:order_sections.fix_operations")}</p>}
+  </SidePanel>;
 }
 
 /** Sortie du stock. Le retour a sa propre fenêtre (PartMoves) : lots, numéros de série et emplacement y comptent. */
@@ -188,24 +179,15 @@ export function PartsDialog({ order, busy, onClose, onSubmit }: {
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const lines = Object.entries(quantities).filter(([, q]) => q.trim() !== "").map(([material_id, q]) => ({ material_id, quantity: parsePositive(q) }));
   const valid = lines.length > 0 && lines.every((l) => l.quantity !== null);
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:transactions.sortir_des_pieces_du_stock")}</DialogTitle></DialogHeader>
-      <div className="space-y-2">
-        {order.materials.map((m) => <div key={m.id} className="grid grid-cols-[1fr_6rem] items-end gap-2">
-          <Label htmlFor={`eam-parts-${m.id}`}>{m.item_code} {m.item_name} ({m.warehouse_name}{tr("maintenance:transactions.texte")}
-            {tr("maintenance:tpl.available_n", { n: m.available })}</Label>
-          <Input id={`eam-parts-${m.id}`} inputMode="decimal" value={quantities[m.id] ?? ""}
-            onChange={(e) => setQuantities({ ...quantities, [m.id]: e.target.value })} />
-        </div>)}
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{tr("maintenance:transactions.sortir")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+  return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.sortir_des_pieces_du_stock")}
+    footer={<Button disabled={busy || !valid} onClick={() => onSubmit({ lines })}>{tr("maintenance:transactions.sortir")}</Button>}>
+    {order.materials.map((m) => <div key={m.id} className="grid grid-cols-[1fr_6rem] items-end gap-2">
+      <Label htmlFor={`eam-parts-${m.id}`}>{m.item_code} {m.item_name} ({m.warehouse_name}{tr("maintenance:transactions.texte")}
+        {tr("maintenance:tpl.available_n", { n: m.available })}</Label>
+      <Input id={`eam-parts-${m.id}`} inputMode="decimal" value={quantities[m.id] ?? ""}
+        onChange={(e) => setQuantities({ ...quantities, [m.id]: e.target.value })} />
+    </div>)}
+  </SidePanel>;
 }
 
 export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assigneeOnly = false }: {
@@ -235,44 +217,35 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
   const fromSpan = hours.trim() === "" ? spanHours(span.start, span.end) : null;
   const extra = spanPayload(span, isFinal);
   const parsed = fromSpan !== null ? fromSpan : noHours ? 0 : parsePositive(hours);
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:transactions.saisir_du_temps_reel")}</DialogTitle></DialogHeader>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto">
-        <FieldSelect id="eam-confirm-op" label={tr("maintenance:transactions.operation")} value={operation} onChange={setOperation}
-          placeholder={choice.required ? tr("maintenance:audit.choose_operation") : tr("maintenance:transactions.ordre_entier")}
-          options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}${operationIsFinal(op.id, order.confirmations) ? ` (${tr("maintenance:ui.operation_done")})` : ""}` }))} />
-        {choice.required && !operation && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.operation_required")}</p>}
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label htmlFor="eam-confirm-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
-            <Input id="eam-confirm-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="eam-confirm-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
-            <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
-        </div>
-        <WorkSpanFields id="eam-confirm-span" span={span} onChange={setSpan} final={isFinal} />
-        {people && people.length > 0 && <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
-          disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${personLabel(p.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(p.name) }))} />}
-        {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
-        <div className="space-y-1"><Label htmlFor="eam-confirm-tech">{people && people.length > 0 ? tr("maintenance:technicians.display_name") : tr("maintenance:transactions.technicien")}</Label>
-          <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder={tr("maintenance:transactions.vous_par_defaut")} onChange={(e) => setTechnician(e.target.value)} /></div>
-        <div className="space-y-1"><Label htmlFor="eam-confirm-notes">{tr("maintenance:transactions.notes")}</Label>
-          <Textarea id="eam-confirm-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
-        <div className="flex items-center gap-2"><Switch id="eam-confirm-final" checked={isFinal} disabled={done} onCheckedChange={setFinal} />
-          <Label htmlFor="eam-confirm-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
-        {done && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.operation_already_done")}</p>}
-        {noHours && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || extra === null || parsed === null || parsed > 24 || (noHours && fromSpan === null && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
+  return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.saisir_du_temps_reel")}
+    footer={<Button disabled={busy || extra === null || parsed === null || parsed > 24 || (noHours && fromSpan === null && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
           operation_id: operation || null, ...(fromSpan !== null ? {} : { hours: parsed }), ...extra, technician_name: technician || null, work_date: workDate || null,
           ...(worker && worker !== me ? { technician_id: worker } : {}),
           final: isFinal, notes: notes || null,
-        })}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+        })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    <FieldSelect id="eam-confirm-op" label={tr("maintenance:transactions.operation")} value={operation} onChange={setOperation}
+      placeholder={choice.required ? tr("maintenance:audit.choose_operation") : tr("maintenance:transactions.ordre_entier")}
+      options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}${operationIsFinal(op.id, order.confirmations) ? ` (${tr("maintenance:ui.operation_done")})` : ""}` }))} />
+    {choice.required && !operation && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.operation_required")}</p>}
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1"><Label htmlFor="eam-confirm-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
+        <Input id="eam-confirm-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
+      <div className="space-y-1"><Label htmlFor="eam-confirm-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
+        <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
+    </div>
+    <WorkSpanFields id="eam-confirm-span" span={span} onChange={setSpan} final={isFinal} />
+    {people && people.length > 0 && <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
+      disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${personLabel(p.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(p.name) }))} />}
+    {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
+    <div className="space-y-1"><Label htmlFor="eam-confirm-tech">{people && people.length > 0 ? tr("maintenance:technicians.display_name") : tr("maintenance:transactions.technicien")}</Label>
+      <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder={tr("maintenance:transactions.vous_par_defaut")} onChange={(e) => setTechnician(e.target.value)} /></div>
+    <div className="space-y-1"><Label htmlFor="eam-confirm-notes">{tr("maintenance:transactions.notes")}</Label>
+      <Textarea id="eam-confirm-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
+    <div className="flex items-center gap-2"><Switch id="eam-confirm-final" checked={isFinal} disabled={done} onCheckedChange={setFinal} />
+      <Label htmlFor="eam-confirm-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
+    {done && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.operation_already_done")}</p>}
+    {noHours && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
+  </SidePanel>;
 }
 
 export function ReverseDialog({ order, busy, onClose, onSubmit }: {
@@ -319,39 +292,30 @@ export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }:
   const checks = useMaintenanceRead<ReleaseChecksData>(tenantId, "read_release_checks", { id: order.id ?? "" }, Boolean(order.id));
   const { blocked, warnings } = releaseVerdict(liveCloseFindings(checks.data?.close_findings ?? [],
     { cause: cause !== "" || Boolean(notice?.cause_id), damage: damage !== "" || Boolean(notice?.damage_id) }));
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:transactions.cloture_technique")}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        <div className="space-y-1"><Label htmlFor="eam-close-notes">{tr("maintenance:transactions.compte_rendu")}</Label>
-          <Textarea id="eam-close-notes" value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)} /></div>
-        <FieldSelect id="eam-close-condition" label={tr("maintenance:transactions.etat_de_l_equipement")} value={condition} placeholder={tr("maintenance:transactions.choisir")}
-          onChange={(v) => setCondition(v as EquipmentCondition)}
-          options={Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))} />
-        {causes.length > 0 && <FieldSelect id="eam-close-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—"
-          options={causes.map((c) => ({ value: c.id, label: c.label }))} />}
-        {notice?.breakdown === true && damages.length > 0 && <FieldSelect id="eam-close-damage" label={tr("maintenance:work.damage")} value={damage}
-          onChange={setDamage} placeholder="—" options={damages.map((c) => ({ value: c.id, label: c.label }))} />}
-        {blocked.length > 0 && <ul role="alert" className="space-y-1 rounded-md border border-destructive/40 p-3 text-sm" data-testid="eam-close-blocked">
-          {blocked.map((f) => <li key={f.check}><span className="font-semibold">{tr("maintenance:work.close_blocked")} : </span>{f.message}</li>)}</ul>}
-        {warnings.length > 0 && <ul className="space-y-1 rounded-md border border-border p-3 text-sm" data-testid="eam-close-warnings">
-          {warnings.map((f) => <li key={f.check}><span className="font-semibold">{tr("maintenance:release.mode_warn")} : </span>{f.message}</li>)}</ul>}
-        {openBreakdown && <div className="space-y-1"><Label htmlFor="eam-close-back-in-service">{tr("maintenance:notice_types.breakdown_end")}</Label>
-          <Input id="eam-close-back-in-service" type="datetime-local" value={backInService} aria-describedby="eam-close-back-hint"
-            onChange={(e) => setBackInService(e.target.value)} />
-          <p id="eam-close-back-hint" className="text-xs text-muted-foreground">{tr("maintenance:notice_types.breakdown_end_hint", { number: notice?.number ?? "" })}</p></div>}
-        <p className="text-xs text-muted-foreground">{tr("maintenance:transactions.la_cloture_technique_ne_modifie_ni_la_garde_de")}</p>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !notes.trim() || !condition || !backOk || blocked.length > 0} onClick={() => onSubmit({
+  return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.cloture_technique")}
+    footer={<Button disabled={busy || !notes.trim() || !condition || !backOk || blocked.length > 0} onClick={() => onSubmit({
           closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}), ...(damage ? { damage_id: damage } : {}),
           ...(openBreakdown && backInService ? { breakdown_end: new Date(backInService).toISOString() } : {}),
-        })}>{tr("maintenance:transactions.cloturer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+        })}>{tr("maintenance:transactions.cloturer")}</Button>}>
+    <div className="space-y-1"><Label htmlFor="eam-close-notes">{tr("maintenance:transactions.compte_rendu")}</Label>
+      <Textarea id="eam-close-notes" value={notes} maxLength={4000} onChange={(e) => setNotes(e.target.value)} /></div>
+    <FieldSelect id="eam-close-condition" label={tr("maintenance:transactions.etat_de_l_equipement")} value={condition} placeholder={tr("maintenance:transactions.choisir")}
+      onChange={(v) => setCondition(v as EquipmentCondition)}
+      options={Object.entries(CONDITION_LABEL).map(([value, label]) => ({ value, label }))} />
+    {causes.length > 0 && <FieldSelect id="eam-close-cause" label={tr("maintenance:transactions.cause")} value={cause} onChange={setCause} placeholder="—"
+      options={causes.map((c) => ({ value: c.id, label: c.label }))} />}
+    {notice?.breakdown === true && damages.length > 0 && <FieldSelect id="eam-close-damage" label={tr("maintenance:work.damage")} value={damage}
+      onChange={setDamage} placeholder="—" options={damages.map((c) => ({ value: c.id, label: c.label }))} />}
+    {blocked.length > 0 && <ul role="alert" className="space-y-1 rounded-md border border-destructive/40 p-3 text-sm" data-testid="eam-close-blocked">
+      {blocked.map((f) => <li key={f.check}><span className="font-semibold">{tr("maintenance:work.close_blocked")} : </span>{f.message}</li>)}</ul>}
+    {warnings.length > 0 && <ul className="space-y-1 rounded-md border border-border p-3 text-sm" data-testid="eam-close-warnings">
+      {warnings.map((f) => <li key={f.check}><span className="font-semibold">{tr("maintenance:release.mode_warn")} : </span>{f.message}</li>)}</ul>}
+    {openBreakdown && <div className="space-y-1"><Label htmlFor="eam-close-back-in-service">{tr("maintenance:notice_types.breakdown_end")}</Label>
+      <Input id="eam-close-back-in-service" type="datetime-local" value={backInService} aria-describedby="eam-close-back-hint"
+        onChange={(e) => setBackInService(e.target.value)} />
+      <p id="eam-close-back-hint" className="text-xs text-muted-foreground">{tr("maintenance:notice_types.breakdown_end_hint", { number: notice?.number ?? "" })}</p></div>}
+    <p className="text-xs text-muted-foreground">{tr("maintenance:transactions.la_cloture_technique_ne_modifie_ni_la_garde_de")}</p>
+  </SidePanel>;
 }
 
 export function ReasonDialog({ title, busy, onClose, onSubmit, maxLength = 1000, help }: {
@@ -383,35 +347,26 @@ export function DirectOrderDialog({ tenantId, setup, busy, onClose, onSubmit }: 
   const [type, setType] = useState("corrective");
   const [priority, setPriority] = useState<MaintenancePriority>("medium");
   const [description, setDescription] = useState("");
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:audit.direct_order_title")}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        <FieldSelect id="eam-direct-equipment" label={tr("maintenance:audit.direct_order_equipment")} value={equipment} onChange={setEquipment}
-          placeholder="—"
-          options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-        <WarrantyNotice tenantId={tenantId} equipmentId={equipment} />
-        <div className="space-y-1"><Label htmlFor="eam-direct-title">{tr("maintenance:audit.direct_order_subject")}</Label>
-          <Input id="eam-direct-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FieldSelect id="eam-direct-type" label={tr("maintenance:audit.direct_order_type")} value={type} onChange={setType}
-            options={[{ value: "corrective", label: tr("maintenance:audit.type_corrective") },
-              { value: "inspection", label: tr("maintenance:audit.type_inspection") }]} />
-          <FieldSelect id="eam-direct-priority" label={tr("maintenance:transactions.priorite")} value={priority}
-            onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
-        </div>
-        <div className="space-y-1"><Label htmlFor="eam-direct-description">{tr("maintenance:audit.description")}</Label>
-          <Textarea id="eam-direct-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></div>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
+  return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:audit.direct_order_title")}
+    footer={<Button disabled={busy || !equipment || !title.trim()} onClick={() => onSubmit({
           equipment_id: equipment, title: title.trim(), order_type: type, priority, description: description.trim() || null,
-        })}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+        })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    <FieldSelect id="eam-direct-equipment" label={tr("maintenance:audit.direct_order_equipment")} value={equipment} onChange={setEquipment}
+      placeholder="—"
+      options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+    <WarrantyNotice tenantId={tenantId} equipmentId={equipment} />
+    <div className="space-y-1"><Label htmlFor="eam-direct-title">{tr("maintenance:audit.direct_order_subject")}</Label>
+      <Input id="eam-direct-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <FieldSelect id="eam-direct-type" label={tr("maintenance:audit.direct_order_type")} value={type} onChange={setType}
+        options={[{ value: "corrective", label: tr("maintenance:audit.type_corrective") },
+          { value: "inspection", label: tr("maintenance:audit.type_inspection") }]} />
+      <FieldSelect id="eam-direct-priority" label={tr("maintenance:transactions.priorite")} value={priority}
+        onChange={(v) => setPriority(v as MaintenancePriority)} options={PRIORITIES} />
+    </div>
+    <div className="space-y-1"><Label htmlFor="eam-direct-description">{tr("maintenance:audit.description")}</Label>
+      <Textarea id="eam-direct-description" value={description} maxLength={2000} onChange={(e) => setDescription(e.target.value)} /></div>
+  </SidePanel>;
 }
 
 /**
@@ -435,39 +390,30 @@ export function AddLinesDialog({ tenantId, setup, busy, onClose, onSubmit }: {
   const hasPart = item !== "";
   const valid = reason.trim() !== "" && (hasOperation || hasPart) && parsedHours !== null
     && (!hasPart || (parsedQty !== null && warehouse !== ""));
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr("maintenance:audit.add_lines_title")}</DialogTitle></DialogHeader>
-      <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">{tr("maintenance:audit.add_lines_hint")}</p>
-        <div className="space-y-1"><Label htmlFor="eam-add-reason">{tr("maintenance:audit.add_lines_reason")} *</Label>
-          <Textarea id="eam-add-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <div className="space-y-1"><Label htmlFor="eam-add-operation">{tr("maintenance:audit.operation_description")}</Label>
-            <Input id="eam-add-operation" value={operation} maxLength={500} onChange={(e) => setOperation(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="eam-add-hours">{tr("maintenance:audit.operation_hours")}</Label>
-            <Input id="eam-add-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
-        </div>
-        {hasOperation && <OperationDetails tenantId={tenantId} id="eam-add" n={1} center={center} instructions={instructions} onCenter={setCenter} onInstructions={setInstructions} />}
-        <div className="grid gap-3 sm:grid-cols-3">
-          <FieldSelect id="eam-add-item" label={tr("maintenance:audit.part_item")} value={item} onChange={setItem} placeholder="—"
-            options={setup.items.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` }))} />
-          <FieldSelect id="eam-add-warehouse" label={tr("maintenance:audit.part_warehouse")} value={warehouse} onChange={setWarehouse}
-            options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />
-          <div className="space-y-1"><Label htmlFor="eam-add-quantity">{tr("maintenance:audit.part_quantity")}</Label>
-            <Input id="eam-add-quantity" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></div>
-        </div>
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !valid} onClick={() => onSubmit({
+  return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:audit.add_lines_title")}
+    footer={<Button disabled={busy || !valid} onClick={() => onSubmit({
           reason: reason.trim(),
           operations: hasOperation ? [{ description: operation.trim(), planned_hours: parsedHours ?? 0,
             work_center_id: center || null, instructions: instructions.trim() || null }] : [],
           materials: hasPart ? [{ item_id: item, warehouse_id: warehouse, planned_quantity: parsedQty }] : [],
-        })}>{tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+        })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
+    <p className="text-xs text-muted-foreground">{tr("maintenance:audit.add_lines_hint")}</p>
+    <div className="space-y-1"><Label htmlFor="eam-add-reason">{tr("maintenance:audit.add_lines_reason")} *</Label>
+      <Textarea id="eam-add-reason" value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} /></div>
+    <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="space-y-1"><Label htmlFor="eam-add-operation">{tr("maintenance:audit.operation_description")}</Label>
+        <Input id="eam-add-operation" value={operation} maxLength={500} onChange={(e) => setOperation(e.target.value)} /></div>
+      <div className="space-y-1"><Label htmlFor="eam-add-hours">{tr("maintenance:audit.operation_hours")}</Label>
+        <Input id="eam-add-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
+    </div>
+    {hasOperation && <OperationDetails tenantId={tenantId} id="eam-add" n={1} center={center} instructions={instructions} onCenter={setCenter} onInstructions={setInstructions} />}
+    <div className="grid gap-3 sm:grid-cols-3">
+      <FieldSelect id="eam-add-item" label={tr("maintenance:audit.part_item")} value={item} onChange={setItem} placeholder="—"
+        options={setup.items.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` }))} />
+      <FieldSelect id="eam-add-warehouse" label={tr("maintenance:audit.part_warehouse")} value={warehouse} onChange={setWarehouse}
+        options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />
+      <div className="space-y-1"><Label htmlFor="eam-add-quantity">{tr("maintenance:audit.part_quantity")}</Label>
+        <Input id="eam-add-quantity" inputMode="decimal" value={quantity} onChange={(e) => setQuantity(e.target.value)} /></div>
+    </div>
+  </SidePanel>;
 }

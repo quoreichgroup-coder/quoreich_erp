@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from "./fixtures/test";
-import { seedMaintenance } from "./fixtures/maintenance";
+import { ongletOrdre, seedMaintenance } from "./fixtures/maintenance";
 
 // Écrans Maintenance aux quatre largeurs de la recette (UAT-EAM-23), avec des listes longues simulées.
 const LARGEURS = [320, 390, 768, 1440];
@@ -261,7 +261,8 @@ for (const width of [320, 390]) test(`ordre à ${width}px : les actions restent 
   await page.setViewportSize({ width, height: 844 });
   await seedMaintenance(page);
   await page.goto(`${T}orders&order=o2`);
-  await page.getByRole("heading", { name: "Historique" }).scrollIntoViewIfNeeded();
+  await ongletOrdre(page, "Historique");
+  await page.getByText(/Awa Traoré · Temps saisi/).scrollIntoViewIfNeeded();
   await dansLEcran(page, page.getByRole("button", { name: "Saisir les contrôles" }), "action principale après défilement");
   const barre = await cadre(page.getByTestId("eam-order-actions"));
   expect(Math.round(barre.y + barre.height), "rien ne dépasse sous la barre").toBe(844);
@@ -278,7 +279,9 @@ test("ordre : prévu, réel et reste en tableau, avec leur total et un historiqu
   const operations = page.getByRole("table", { name: "Opérations" });
   await expect(operations.getByRole("columnheader")).toHaveText(["Opération", "Prévu", "Réel", "Reste"]);
   await expect(operations.locator("tbody tr").last()).toHaveText(/Total.*8 h.*2 h.*6 h/);
+  await ongletOrdre(page, "Coûts et prestations");
   await expect(page.getByRole("table", { name: "Coûts" }).locator("tbody tr")).toHaveCount(4);
+  await ongletOrdre(page, "Historique");
   await expect(page.getByText(/Awa Traoré · Pièces sorties/)).toBeVisible();
   expect(await tableauxCoupes(page)).toEqual([]);
 });
@@ -431,7 +434,7 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
   await d.getByRole("button", { name: "Ajouter un cycle" }).click();
   await expect(d.getByTestId("eam-plan-no-list")).toBeVisible();
   await d.getByLabel("Intervalle 2 *").fill("6");
-  await d.getByLabel("Gamme 2").selectOption("G-VID");
+  await d.getByLabel(/^Gamme .*2$/).selectOption("G-VID");
   await d.getByLabel("Dépôt de sortie des pièces *").selectOption("");
   await expect(d.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
   await d.getByLabel("Dépôt de sortie des pièces *").selectOption("w1");

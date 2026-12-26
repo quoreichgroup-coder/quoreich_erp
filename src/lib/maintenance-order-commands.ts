@@ -1,6 +1,6 @@
 import { orderActions, pendingChecks, returnable, reversibleConfirmations, type MaintenanceOrder } from "@/lib/maintenance";
 
-export type OrderCommand = "edit" | "header" | "release" | "apply" | "add" | "checks" | "services" | "analytics" | "issue" | "return"
+export type OrderCommand = "edit" | "header" | "release" | "apply" | "add" | "checks" | "services" | "analytics" | "issue" | "unplanned" | "return"
   | "confirm" | "reverse" | "close" | "cancel" | "purchase" | "financial_close";
 
 export interface OrderCommandBar {
@@ -39,6 +39,7 @@ export function orderCommandBar(o: MaintenanceOrder, me: string | undefined, per
     services: (draft || open) && can("plan"),
     analytics: (draft || open || o.status === "technically_closed") && !o.financially_closed_at && can("plan"),
     issue: a.issue && o.materials.length > 0,
+    unplanned: a.issue,
     return: a.returnParts && o.materials.some((m) => returnable(m) > 0),
     confirm: a.confirm,
     reverse: started && a.confirm && reversibleConfirmations(o.confirmations).length > 0,
@@ -52,7 +53,7 @@ export function orderCommandBar(o: MaintenanceOrder, me: string | undefined, per
     : open
       ? [...(a.close ? ["close" as const] : []), ...(pendingChecks(o.operations) > 0 ? ["checks" as const] : []), "confirm", "issue", "checks"]
       : ["financial_close", "analytics"];
-  const ranked = [...new Set<OrderCommand>([...order, "purchase", "add", "header", "services", "analytics", "return", "apply", "close", "reverse", "cancel"])]
+  const ranked = [...new Set<OrderCommand>([...order, "purchase", "add", "header", "services", "analytics", "unplanned", "return", "apply", "close", "reverse", "cancel"])]
     .filter((c) => offered[c]);
   const primary = ranked.find((c) => !blocked[c] && !DISCREET.includes(c)) ?? null;
   // Une libération en attente d'une autre personne reste à vue ; une clôture trop tôt n'occupe pas la barre.

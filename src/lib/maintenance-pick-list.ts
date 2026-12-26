@@ -70,3 +70,20 @@ export function pickListDocument(list: PickList, lines: PickLine[]): Omit<Docume
     signatures: [t("sign_picker"), t("sign_receiver")],
   };
 }
+
+/** Ordre qui attend des pièces (V500) : nombre de lignes à sortir, et lignes que le stock ne couvre pas. */
+export interface PickCandidate {
+  id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; planned_start: string | null;
+  equipment_code: string; equipment_name: string; lines: number; short: number; warehouses: string;
+}
+export interface IssueStock { id: string; code: string; name: string; unit: string | null; tracking_mode: "none" | "batch" | "serial"; on_hand: number; reserved: number }
+export interface UnplannedRow { item: string; quantity: string }
+
+/** Lignes d'une sortie non prévue ; `null` tant qu'une ligne est incomplète, illisible ou au-delà du stock du dépôt. */
+export function unplannedLines(rows: UnplannedRow[], stock: IssueStock[]): { item_id: string; quantity: number }[] | null {
+  const filled = rows.filter((r) => r.item !== "" || r.quantity.trim() !== "");
+  if (filled.length === 0) return null;
+  const out = filled.map((r) => ({ item_id: r.item, quantity: parsePositive(r.quantity), stock: stock.find((s) => s.id === r.item) }));
+  if (out.some((l) => l.quantity === null || !l.stock || l.quantity > Number(l.stock.on_hand))) return null;
+  return out.map((l) => ({ item_id: l.item_id, quantity: l.quantity! }));
+}

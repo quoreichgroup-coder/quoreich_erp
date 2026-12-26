@@ -116,6 +116,22 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
    m("i2", { material_id: "m2", item_code: "GRAISSE-EP2", item_name: "Graisse EP2", quantity: 1, cancelled: true })],
   returnable: [{ material_id: "m1", tracking_mode: "batch", batches: [{ id: "b1", number: "LOT-A", expiry_date: "2031-01-31", quantity: 1 }, { id: "b2", number: "LOT-B", expiry_date: null, quantity: 1 }], serials: [], bins: [{ id: "bin1", code: "A-01" }, { id: "bin2", code: "Z-09" }] },
    { material_id: "m2", tracking_mode: "serial", batches: [], serials: ["SN-1", "SN-2"], bins: [] }] }; },
+ // V500 et V501 : ordres à servir, stock d'un dépôt, semaine des ressources, relations entre ordres (o0 puis o1, trop tôt).
+ read_pick_orders: () => ({ today: day(0), orders: [2, 8].map((i, n) => ({ ...orders[i], status: "released", lines: 2, short: n, warehouses: n ? "MAG, MAG2" : "MAG" })) }),
+ read_issue_stock: () => ({ items: [{ id: "i1", code: "ROUL-6310", name: "Roulement 6310", unit: "U", tracking_mode: "none", on_hand: 6, reserved: 2 }, { id: "i2", code: "CHIF-01", name: "Chiffons d'atelier", unit: "KG", tracking_mode: "none", on_hand: 25, reserved: 0 }] }),
+ issue_unplanned: (d) => ({ order: fullOrder(String(d.id)) }),
+ read_week_resources: (d) => { const from = String(d.week ?? day(0)), at = (i: number) => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10);
+  const jours = (cap: number | null, planned: number[]) => planned.map((h, i) => ({ day: at(i), state: cap === null ? "unknown" : i > 4 ? "rest" : "work", capacity: cap === null ? null : i > 4 ? 0 : cap, planned: h, actual: i < 2 ? h : 0 }));
+  return { from, to: at(6), today: day(0), unassigned: 6, days: [16, 16, 16, 16, 16, 0, 0].map((available, i) => ({ day: at(i), available, planned: [12, 14, 20, 8, 6, 0, 0][i], done: [12, 9, 0, 0, 0, 0, 0][i], operations: 3, operations_done: i < 2 ? 2 : 0, actual: [13, 11, 0, 0, 0, 0, 0][i], extra: [2, 0, 0, 0, 0, 0, 0][i] })),
+   people: [{ id: "p1", name: "Awa Traoré", in_crew: true, days: jours(8, [6, 8, 12, 4, 6, 0, 0]) }, { id: "p2", name: "Issa Ouédraogo", in_crew: false, days: jours(null, [6, 6, 8, 4, 0, 0, 0]) }],
+   pending: [{ id: "x1", order_id: "o2", number: "OT-2026-0003", title: "Graissage", seq: 10, description: "Graisser les paliers", day: at(1), hours: 5, center: "MEC", person: "Awa Traoré" }],
+   reasons: [{ label: "Pièce en attente", orders: 4 }, { label: "Équipement indisponible", orders: 2 }, { label: null, orders: 1 }] }; },
+ read_order_links: (d) => { const l = (i: number) => ({ id: orders[i].id, number: orders[i].number, title: orders[i].title, status: orders[i].status, equipment_code: orders[i].equipment_code, planned_start: orders[i].planned_start, planned_end: orders[i].planned_end });
+  const links = [{ id: "r1", kind: "finish_start", lag_days: 1, predecessor: l(0), successor: l(1), earliest: day(3), conflict: true, waiting: true }, { id: "r2", kind: "start_start", lag_days: 0, predecessor: l(1), successor: l(7), earliest: orders[1].planned_start, conflict: false, waiting: true }];
+  return { links: d.id ? links.filter((x) => x.predecessor.id === d.id || x.successor.id === d.id) : links }; },
+ save_order_link: () => ({ id: "r9" }), delete_order_link: () => ({ id: "r1" }),
+ read_successor_moves: () => ({ moves: [{ id: "o1", number: "OT-2026-0002", title: "Vidange", version: 1, old_start: day(-2), old_end: day(-1), new_start: day(3), new_end: day(4) }] }),
+ realign_successors: () => ({ moves: 1 }),
  // V482 : la première pièce est entièrement disponible, la seconde manque d'une unité.
  read_pick_list: (d) => { const ids = d.ids as string[]; return { today: day(0),
   orders: ids.map((id) => ({ id, number: `OT-2026-${String(Number(id.slice(1)) + 1).padStart(4, "0")}`, title: "Graissage", status: "released", priority: "medium", version: 1, planned_start: day(1), equipment_code: "EQ-0001", equipment_name: "Pompe", pickable: true })),
@@ -280,3 +296,6 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
   });
   return inconnues;
 }
+
+/** Onglet d'une fiche d'ordre : « Pièces », « Relations », « Coûts et prestations »… */
+export const ongletOrdre = (page: Page, nom: string) => page.getByTestId("eam-order-sections").getByRole("tab", { name: new RegExp(`^${nom}`) }).click();

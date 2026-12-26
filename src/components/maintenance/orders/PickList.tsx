@@ -3,10 +3,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useBulkRun } from "@/components/BulkSelection";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
-import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { FieldSelect, formatQuantity } from "@/components/maintenance/MaintenanceCommon";
 import { Button } from "@/components/ui/button";
-import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { maintenanceAction, useMaintenanceRead } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL } from "@/lib/maintenance";
@@ -38,9 +37,10 @@ export function PickListDialog({ tenantId, ids, canIssue, onClose }: { tenantId:
     else { await cache.invalidateQueries({ queryKey: ["maintenance"] }); if (result.echecs.length === 0) { setTyped({}); setWarehouse(""); } }
   };
 
-  return <GuardedDialog busy={bulk.isPending} onClose={onClose}>
-    <DialogContent className="max-h-[90dvh] max-w-5xl overflow-y-auto" data-testid="eam-pick-list">
-      <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("help")}</DialogDescription></DialogHeader>
+  return <SidePanel wide busy={bulk.isPending} onClose={onClose} testId="eam-pick-list" title={t("title")} cancelLabel={tr("maintenance:transactions.fermer")}
+    footer={canIssue && <Button disabled={bulk.isPending || query.isFetching || !issues || issues.length === 0} onClick={() => { void issue(); }}>
+      {t("issue", { n: issues?.reduce((n, o) => n + o.lines.length, 0) ?? 0 })}</Button>}>
+      <p className="text-sm text-muted-foreground">{t("help")}</p>
       {query.error && <p role="alert" className="text-sm text-destructive">{query.error.message}</p>}
       {!list && !query.error && <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>}
       {list && <div className="min-w-0 space-y-4">
@@ -66,12 +66,6 @@ export function PickListDialog({ tenantId, ids, canIssue, onClose }: { tenantId:
         {skipped.length > 0 && <p className="text-sm text-muted-foreground" data-testid="eam-pick-skipped">
           {t("skipped", { orders: skipped.map((o) => `${o.number} (${ORDER_STATUS_LABEL[o.status].toLowerCase()})`).join(", ") })}</p>}
       </div>}
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.fermer")}</GuardedCancel>
-        {canIssue && <Button disabled={bulk.isPending || query.isFetching || !issues || issues.length === 0} onClick={() => { void issue(); }}>
-          {t("issue", { n: issues?.reduce((n, o) => n + o.lines.length, 0) ?? 0 })}</Button>}
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+  </SidePanel>;
+
 }

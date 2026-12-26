@@ -17,7 +17,7 @@ Menu **Stocks → Maintenance** dans la barre latérale, organisé comme tous le
 | Entrée du menu | Adresse | Onglets | À quoi sert l'écran |
 |---|---|---|---|
 | Tableau de bord | `/maintenance` | — | Ordres dont le début prévu est dépassé. |
-| Transactions | `/maintenance/transactions` | Notifications, Ordres de travail, Préventif, Planification, Mes travaux, Réclamations | Toutes les pièces du module : anomalies, ordres, plans préventifs, planning, travaux du technicien, réclamations de garantie. Un onglet n'apparaît qu'avec le droit correspondant. |
+| Transactions | `/maintenance/transactions` | Notifications, Ordres de travail, Prélèvement, Préventif, Planification, Mes travaux, Réclamations | Toutes les pièces du module : anomalies, ordres, plans préventifs, planning, travaux du technicien, réclamations de garantie. Un onglet n'apparaît qu'avec le droit correspondant. |
 | Données de base | `/maintenance/master-data` | Équipements, Emplacements fonctionnels, Postes de travail, Calendriers, Gammes, Classes, Équipes, Garanties, Pièces critiques | Structure technique et référentiels de préparation. |
 | Rapports | `/maintenance/reporting` | Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres | Une période, les indicateurs, puis un sujet par onglet avec ses graphes et ses tableaux. |
 | Contrôle | `/maintenance/control` | Ordres en retard, Avis non traités, Écarts d'heures, Séparation des tâches | Un contrôle par onglet, avec son nombre de cas. Chaque liste se trie, se filtre et s'exporte. |
@@ -105,7 +105,7 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 
 ### 5.1 Notification
 
-Onglet **Notifications**, droit `maintenance.notify`. Saisir le type d'avis, l'équipement, le symptôme, la priorité et la description. Le type d'avis dit quels champs sont attendus et propose le type d'ordre. L'écran fonctionne sur téléphone. Un clic sur une ligne ouvre la fiche de l'avis, avec son historique et l'impression.
+Onglet **Notifications**, droit `maintenance.notify`. Saisir le type d'avis, l'équipement, le symptôme, la priorité et la description. Le type d'avis dit quels champs sont attendus et propose le type d'ordre. L'écran fonctionne sur téléphone. Un clic sur une ligne ouvre la fiche de l'avis, avec ses onglets (avis, opérations, composants, pièces jointes, historique) et l'impression. « Modifier » ouvre un panneau sur le côté : la fiche reste visible derrière.
 
 Le préparateur (`maintenance.plan`) **qualifie**, **refuse avec un motif**, ou **crée l'ordre**. L'ordre reprend le titre, la priorité et l'équipement ; la notification passe à « Ordre créé ». L'équipement ne change plus une fois l'ordre créé.
 
@@ -116,6 +116,8 @@ Deux raccourcis :
 ### 5.2 Ordre de travail
 
 Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé (motif obligatoire).
+
+La fiche de l'ordre a un en-tête et des onglets : Opérations, Composants, Temps, Coûts et prestations, Relations, Pièces jointes, Historique. « Modifier » ouvre un panneau avec l'en-tête, l'onglet Opérations et l'onglet Composants.
 
 1. **Préparer l'ordre** (`maintenance.plan`) : objet, priorité, début prévu, opérations et heures prévues, pièces prévues avec dépôt, prestations externes. Appliquer une gamme reprend ses opérations, contrôles et pièces.
 2. **Demander l'achat** : crée une demande d'achat brouillon pour les pièces manquantes et les prestations pas encore demandées. Il faut le module Achats actif et le droit de demande d'achat. Pas de doublon.
@@ -134,18 +136,27 @@ Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → 
 
 7. **Sous-ordres** : découper une grande intervention. Le coût complet compte chaque ordre une fois. L'ordre supérieur se clôture après ses sous-ordres.
 
+**Relations logiques** entre ordres (onglet **Relations**, droit `maintenance.plan`) :
+- **Fin → début** : le suivant commence quand le précédent est fini. **Début → début** : il peut commencer dès que le précédent a commencé. Un décalage en jours s'ajoute au besoin ;
+- la relation se saisit dans l'onglet, ou se trace dans le Gantt : tirer depuis le rond au bout d'une barre jusqu'à la ligne de l'autre ordre ;
+- une relation **n'empêche rien** et **ne déplace rien** seule. Un ordre prévu trop tôt est signalé sur sa fiche, dans le Gantt et dans les conflits ;
+- **Recaler les suivants** montre les nouvelles dates avant de les appliquer. Le motif de report est demandé. Un ordre déjà commencé ne bouge pas ;
+- une boucle est refusée.
+
 Actions groupées : cocher plusieurs ordres pour les libérer, les annuler, les exporter ou préparer une seule liste de prélèvement. Chaque refus est indiqué.
 
 ### 5.3 Liste de prélèvement et mouvements de pièces
 
 La liste de prélèvement réunit les pièces à sortir du stock, par dépôt et par emplacement.
 
-1. Onglet **Ordres de travail**. Ouvrir un ordre **libéré ou en cours** auquel il reste des pièces à sortir, puis cliquer sur **Liste de prélèvement**. Pour plusieurs ordres, les cocher (50 au plus) et cliquer sur le même bouton dans la barre d'actions.
+1. Onglet **Prélèvement** : il montre tous les ordres **libérés ou en cours** qui attendent des pièces, avec l'état du stock. Cliquer sur **Préparer**, ou cocher plusieurs ordres (50 au plus) puis **Préparer la liste**. Le bouton **Liste de prélèvement** d'un ordre ouvre la même liste.
 2. Choisir un dépôt si les pièces viennent de plusieurs dépôts. Chaque ligne donne l'emplacement, la quantité à sortir et le stock. « Manque » signale un stock insuffisant.
 3. **Imprimer** la liste (PDF) ou l'exporter (Excel, CSV). Elle porte les signatures « Prélevé par » et « Reçu par ».
 4. Après le prélèvement, corriger au besoin la **Quantité sortie**, puis cliquer sur **Sortir du stock** (`maintenance.execute`). Un ordre refusé reste affiché avec son motif ; les autres sont servis.
 
-Pour corriger une sortie, ouvrir l'ordre, section **Mouvements de pièces** :
+**Sortie non prévue** (consommable, pièce de rechange oubliée) : onglet **Prélèvement** ou menu de l'ordre, bouton **Sortie non prévue**. Choisir l'ordre ouvert, le dépôt, les articles et les quantités, puis écrire le motif. L'ordre porte le coût. Si l'article était déjà prévu, le reste prévu est servi d'abord. Pour des consommables d'atelier sans travail précis, ouvrir un ordre permanent (par exemple « Consommables de l'atelier, janvier ») et y sortir les articles.
+
+Pour corriger une sortie, ouvrir l'ordre, onglet **Composants**, partie **Mouvements de pièces** :
 - **Annuler la sortie** : erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Le motif est obligatoire ;
 - **Retourner des pièces** : pièces non utilisées, même en partie. Elles gardent leur lot et leur numéro de série, et vous choisissez l'emplacement de rangement.
 
@@ -157,7 +168,7 @@ Le technicien (`maintenance.execute`) y voit les opérations qui lui sont affect
 
 Onglet **Préventif**, droit `maintenance.preventive` :
 - **Stratégies** : cycles (jours, semaines, mois, compteur) et paquets ;
-- **Plans** : calendaires ou au compteur. Pour chaque cycle, choisir la **gamme** : l'ordre créé reprend ses opérations, contrôles et pièces. Sans gamme, l'ordre naît vide et reste à préparer. Une gamme avec pièces exige le **dépôt de sortie** ;
+- **Plans** : calendaires ou au compteur. Pour chaque cycle, choisir la **gamme** (*task list* dans SAP) : l'ordre créé reprend ses opérations, contrôles et pièces. Sans gamme, l'ordre naît vide et reste à préparer. Une gamme avec pièces exige le **dépôt de sortie**. Si la gamme n'existe pas encore, **Créer une gamme** l'ouvre sans quitter le plan ; elle est libérée puis choisie (`maintenance.engineering`) ;
 - **Prévision des appels** : avant d'enregistrer, le plan montre ses prochains appels et la date de création de chaque ordre. Vous pouvez aussi l'enregistrer sans le programmer ;
 - **Appel en avance** : nombre de jours avant l'échéance où l'ordre est créé (vide : réglage de la société) ;
 - **Détail d'un plan** : cliquer sur son code. On y voit la prochaine échéance, la dernière réalisation, l'erreur éventuelle avec « Relancer ce plan », et **tout l'historique des appels** ;
@@ -174,6 +185,7 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 Onglet **Planification** :
 - **Gantt** des ordres ; on déplace un ordre à la souris ou au clavier. La frise montre une période du calendrier : semaine, mois, trimestre ou semestre. « Période précédente » et « Période suivante » ajoutent la période voisine sans enlever celle affichée ;
 - **sous le Gantt**, l'onglet Ressources donne la charge et la capacité de chaque poste par jour, puis de chaque technicien quand on déplie le poste. L'onglet Indicateurs donne les ordres, les heures, le taux de charge et les arrêts ;
+- **Semaine** : heures disponibles, prévues, terminées, réalisées et ajoutées par jour ; qui travaille quand, avec les surcharges ; ce qui était prévu et n'est pas terminé ; les motifs de report. L'objectif de charge se règle dans Paramètres, Fiabilité ;
 - **charge des postes** : un tableau trié et filtré comme les autres. Un poste ouvre sa charge dans le temps et les opérations qui la font ;
 - conflits de capacité et de calendrier signalés avec leur cause ;
 - **report motivé** d'un ordre ;

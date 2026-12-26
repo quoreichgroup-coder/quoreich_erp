@@ -8,11 +8,13 @@ import { pdfSafe } from "@/lib/pdf-export";
 import { buildXlsxSheet, type XlsxCell } from "@/lib/xlsx";
 import type { JobCardModel } from "@/lib/maintenance-job-card";
 
+// Charte QERP, comme les autres pièces : bleu pour les titres et les en-têtes, orange en accent, fonds clairs.
 const INK: [number, number, number] = [33, 43, 54];
-const BAND: [number, number, number] = [44, 62, 80];
-const LINE: [number, number, number] = [190, 196, 204];
-const SOFT: [number, number, number] = [238, 241, 245];
+const GRAY: [number, number, number] = [110, 110, 110];
+const LINE: [number, number, number] = [208, 214, 224];
+const SOFT: [number, number, number] = [232, 240, 252];
 const BLUE: [number, number, number] = [0, 98, 219];
+const ORANGE: [number, number, number] = [255, 138, 81];
 type TablePdf = jsPDF & { lastAutoTable: { finalY: number } };
 const s = (v: string | null | undefined) => pdfSafe(v ?? "");
 
@@ -25,9 +27,9 @@ export async function renderJobCardPDF(m: JobCardModel, company: CompanyIdentity
   const companyName = s(company?.legal_name || company?.name || "");
 
   // Bandeau : identité de la société, titre, numéro de l'ordre.
-  doc.setFillColor(...BAND); doc.rect(margin, margin, usable, 46, "F");
-  doc.setFillColor(...BLUE); doc.rect(margin, margin, 4, 46, "F");
-  let left = margin + 12;
+  doc.setFillColor(...BLUE); doc.rect(margin, margin + 46, usable, 2, "F");
+  doc.setFillColor(...ORANGE); doc.rect(margin, margin + 46, 60, 2, "F");
+  let left = margin;
   if (company?.logo) {
     try {
       const img = doc.getImageProperties(company.logo), h = 30, w = Math.min(90, (img.width / img.height) * h);
@@ -35,25 +37,26 @@ export async function renderJobCardPDF(m: JobCardModel, company: CompanyIdentity
       left += w + 10;
     } catch { /* logo illisible : la fiche sort sans logo */ }
   }
-  doc.setTextColor(255, 255, 255);
+  doc.setTextColor(...INK);
   doc.setFont("helvetica", "bold"); doc.setFontSize(11);
   if (companyName) doc.text(companyName, left, margin + 20, { maxWidth: 190 });
-  doc.setFontSize(15); doc.text(s(m.title).toUpperCase(), margin + 250, margin + 21);
-  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.text(s(m.subtitle), margin + 250, margin + 36, { maxWidth: 330 });
-  doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.text(s(m.number), width - margin - 12, margin + 28, { align: "right" });
+  doc.setTextColor(...BLUE); doc.setFontSize(15); doc.text(s(m.title).toUpperCase(), margin + 250, margin + 21);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(...GRAY); doc.text(s(m.subtitle), margin + 250, margin + 36, { maxWidth: 330 });
+  doc.setFont("helvetica", "bold"); doc.setFontSize(13); doc.setTextColor(...BLUE); doc.text(s(m.number), width - margin, margin + 28, { align: "right" });
   let y = margin + 56;
 
   const band = (title: string) => {
     if (y > height - 90) { doc.addPage(); y = margin; }
-    doc.setFillColor(...BAND); doc.rect(margin, y, usable, 14, "F");
-    doc.setTextColor(255, 255, 255); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
-    doc.text(s(title), margin + 6, y + 10);
+    doc.setFillColor(...SOFT); doc.rect(margin, y, usable, 14, "F");
+    doc.setFillColor(...BLUE); doc.rect(margin, y, 3, 14, "F");
+    doc.setTextColor(...BLUE); doc.setFont("helvetica", "bold"); doc.setFontSize(8.5);
+    doc.text(s(title), margin + 9, y + 10);
     y += 14;
   };
   const table = (opts: Parameters<typeof autoTable>[1]) => {
     autoTable(doc, { margin: { left: margin, right: margin, bottom: 30 }, startY: y, theme: "grid", rowPageBreak: "avoid",
       styles: { font: "helvetica", fontSize: 7.5, cellPadding: 3, textColor: INK, lineColor: LINE, lineWidth: 0.5, overflow: "linebreak" },
-      headStyles: { fillColor: SOFT, textColor: INK, fontStyle: "bold" }, ...opts });
+      headStyles: { fillColor: BLUE, textColor: 255, fontStyle: "bold", lineColor: BLUE }, ...opts });
     y = doc.lastAutoTable.finalY;
   };
 
@@ -82,7 +85,7 @@ export async function renderJobCardPDF(m: JobCardModel, company: CompanyIdentity
   for (const op of m.operations) {
     const desc = [op.description, op.instructions].filter(Boolean).join("\n");
     opRows.push([op.seq, s(desc), s(op.workCenter), s(op.person), s(op.planned), s(op.people), s(op.perPerson),
-      op.already ? { content: s(op.already), styles: { fontSize: 6.5, textColor: [120, 120, 120], valign: "bottom" } } : ""]);
+      op.already ? { content: s(op.already), styles: { fontSize: 6.5, textColor: GRAY, valign: "bottom" } } : ""]);
     for (const k of op.checks) opRows.push(["", { content: s(`${k}   ${m.labels.check_result}`), colSpan: 7, styles: { fontSize: 7.5, fontStyle: "italic" } }]);
   }
   table({ head: [[m.labels.op, m.labels.operation, m.labels.work_center, m.labels.person, m.labels.planned, m.labels.people, m.labels.per_person, m.labels.actual].map(s)],
@@ -106,7 +109,7 @@ export async function renderJobCardPDF(m: JobCardModel, company: CompanyIdentity
 
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) {
-    doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(120, 120, 120);
+    doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(...GRAY);
     doc.text(s(`${m.number} - ${m.edited}`), margin, height - 14);
     doc.text(`${p} / ${pages}`, width - margin, height - 14, { align: "right" });
   }
