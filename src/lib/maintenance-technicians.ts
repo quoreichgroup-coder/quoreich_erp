@@ -1,3 +1,4 @@
+import type { OrderWait } from "@/lib/maintenance";
 /** Maintenance après MVP, lot E2 (V441) : techniciens, « Mes travaux » et heures par technicien. */
 import { tr } from "@/i18n";
 
@@ -20,7 +21,7 @@ export interface MyWorkItem {
   availability?: string;
   /** V468 : heure de démarrage, avis d'origine, panne ouverte, contrôles et pièces en attente, opérations restantes de l'ordre. */
   started_at?: string | null; equipment_id?: string | null; work_center_code?: string | null; notification_number?: string | null;
-  breakdown_open?: boolean; pending_checks?: number; parts_to_issue?: number; open_operations?: number;
+  breakdown_open?: boolean; waiting?: OrderWait | null; pending_checks?: number; parts_to_issue?: number; open_operations?: number;
 }
 
 export interface TechnicianHoursRow { technician_id: string | null; name: string; attributed: boolean; hours: number[]; total: number }

@@ -843,5 +843,6 @@
     "clear": "Effacer les filtres et le tri",
     "by_account": "Total par compte",
     "lines": "Lignes"
-  }
+  },
+  "toggle_menu": "Afficher ou masquer le menu"
 }

@@ -7,6 +7,8 @@ import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/commo
 import { usePaged } from "@/components/maintenance/common/lists";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { SidePanel, TextField } from "@/components/maintenance/MaintenanceForms";
+import { RecentIssues } from "@/components/maintenance/orders/CancelIssues";
+import { PartTabs } from "@/components/maintenance/orders/LineTabs";
 import { PickListDialog } from "@/components/maintenance/orders/PickList";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -47,16 +49,17 @@ export function Picking({ tenantId, setup, onOpenOrder }: { tenantId: string; se
     { key: "lines", label: t("lines"), text: (o) => String(o.lines), sort: (o) => o.lines, ...right },
     { key: "stock", label: t("stock_state"), filter: "values", text: (o) => (o.short > 0 ? t("stock_short", { n: o.short }) : t("stock_ok")), sort: (o) => o.short,
       cell: (o) => <span className={o.short > 0 ? "font-semibold text-destructive" : undefined}>{o.short > 0 ? t("stock_short", { n: o.short }) : t("stock_ok")}</span> },
-    { key: "actions", label: tr("maintenance:planning.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right",
+    { key: "actions", label: tr("maintenance:planning.actions"), kind: "actions", pin: "end", headClassName: "md:sticky md:right-0 md:bg-card md:text-right", cellClassName: "md:sticky md:right-0 md:bg-card md:text-right",
       cell: (o) => <Button size="sm" variant="outline" aria-label={t("prepare_for", { number: o.number })} onClick={() => setPicking([o.id])}>{t("prepare")}</Button> },
   ], orders);
   const paged = usePaged(grid.rows);
   return <Card data-testid="eam-picking">
     <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
-      <div className="min-w-0 space-y-1"><CardTitle>{t("tab")}</CardTitle><p className="text-sm text-muted-foreground">{t("tab_help")}</p></div>
+      <CardTitle>{t("tab")}</CardTitle>
       <Button disabled={!canIssue} onClick={() => setUnplanned(true)}>{t("unplanned")}</Button>
     </CardHeader>
-    <CardContent className="overflow-x-auto">
+    <CardContent className="overflow-x-auto"><PartTabs label={t("tab")} testId="eam-picking-tabs" tabs={[{ key: "waiting", label: t("waiting"), count: query.data ? orders.length : undefined, content: <>
+      <p className="text-sm text-muted-foreground">{t("tab_help")}</p>
       <LoadError query={query} />
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="eam-picking-bulk">
         <BulkButton count={sel.chosen.length} label={t("prepare_many")} disabled={sel.chosen.length > 50} onClick={() => setPicking(sel.chosen.map(idOf))} />
@@ -72,7 +75,8 @@ export function Picking({ tenantId, setup, onOpenOrder }: { tenantId: string; se
             {query.isPending ? tr("maintenance:planning.chargement") : t("tab_empty")}</TableCell></TableRow>}
         </TableBody>
       </Table>
-      {paged.bar}
+      {paged.bar}</> },
+      { key: "recent", label: tr("maintenance:part_moves.recent"), content: <RecentIssues tenantId={tenantId} canIssue={canIssue} /> }]} />
     </CardContent>
     {picking && <PickListDialog tenantId={tenantId} ids={picking} canIssue={canIssue} onClose={() => { setPicking(null); sel.clear(); }} />}
     {unplanned && <UnplannedIssuePanel tenantId={tenantId} setup={setup} busy={busy} onClose={() => setUnplanned(false)}

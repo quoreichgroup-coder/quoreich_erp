@@ -118,7 +118,14 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
    { material_id: "m2", tracking_mode: "serial", batches: [], serials: ["SN-1", "SN-2"], bins: [] }] }; },
  // V500 et V501 : ordres à servir, stock d'un dépôt, semaine des ressources, relations entre ordres (o0 puis o1, trop tôt).
  read_pick_orders: () => ({ today: day(0), orders: [2, 8].map((i, n) => ({ ...orders[i], status: "released", lines: 2, short: n, warehouses: n ? "MAG, MAG2" : "MAG" })) }),
+ // V502 : une sortie de deux lignes, une sortie déjà annulée.
+ read_recent_issues: () => { const l = (id: string, item_code: string, item_name: string, quantity: number, cancelled = false): Row => ({ id, item_code, item_name, unit: "U", quantity, cancelled, cancellable: !cancelled });
+  return { truncated: false, picks: [{ id: "i1", order_id: "o2", order_number: orders[2].number, order_title: orders[2].title, order_version: 1, created_at: ts(-1), movement_date: day(-1), by: "Awa Traoré", warehouses: "MAG", lines: [l("i1", "ROUL-6310", "Roulement 6310", 2), l("i4", "GRAISSE-EP2", "Graisse EP2", 1)] },
+   { id: "i2", order_id: "o2", order_number: orders[2].number, order_title: orders[2].title, order_version: 1, created_at: ts(-3), movement_date: day(-3), by: "Issa Ouédraogo", warehouses: "MAG", lines: [l("i2", "GRAISSE-EP2", "Graisse EP2", 1, true)] }] }; },
  read_issue_stock: () => ({ items: [{ id: "i1", code: "ROUL-6310", name: "Roulement 6310", unit: "U", tracking_mode: "none", on_hand: 6, reserved: 2 }, { id: "i2", code: "CHIF-01", name: "Chiffons d'atelier", unit: "KG", tracking_mode: "none", on_hand: 25, reserved: 0 }] }),
+ // V503 : écritures suivies par seedMaintenance, et rapport des attentes.
+ wait_order: (d) => ({ order: fullOrder(String(d.id)) }), resume_order: (d) => ({ order: fullOrder(String(d.id)) }), reopen_order: (d) => ({ order: fullOrder(String(d.id)) }),
+ read_order_waits: () => ({ reasons: [{ id: "w1", code: "PIECES", label: "Pièces", orders: 4, waits: 5, open: 2, days: 31.5, average_days: 6.3 }, { id: "w2", code: "ARRET", label: "Arrêt de l'équipement", orders: 1, waits: 1, open: 0, days: 3, average_days: 3 }] }),
  issue_unplanned: (d) => ({ order: fullOrder(String(d.id)) }),
  read_week_resources: (d) => { const from = String(d.week ?? day(0)), at = (i: number) => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10);
   const jours = (cap: number | null, planned: number[]) => planned.map((h, i) => ({ day: at(i), state: cap === null ? "unknown" : i > 4 ? "rest" : "work", capacity: cap === null ? null : i > 4 ? 0 : cap, planned: h, actual: i < 2 ? h : 0 }));
@@ -273,6 +280,8 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
   const inconnues: string[] = [];
   // Ordres libérés pendant le scénario : leur relecture les montre libérés, comme la base.
   const liberes = new Set<string>();
+  // V503 : attentes ouvertes et ordres rouverts pendant le scénario, relus comme la base les rendrait.
+  const attentes = new Map<string, Row>(), rouverts = new Set<string>();
   await page.route(/\/rest\/v1\/rpc\/my_access/, (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, ...Object.keys(perms)] } }));
   await page.route(/\/rest\/v1\/rpc\/maintenance(\?|$)/, (r) => {
     const { _action, _data } = r.request().postDataJSON() as { _action: string; _data: Row };
@@ -281,6 +290,19 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
     // Droits retirés pour un scénario : la lecture de configuration les rend à faux, comme la base.
     if (_action === "read_setup" && droitsRetires.length > 0) {
       return r.fulfill({ json: { ...setup, permissions: { ...perms, ...Object.fromEntries(droitsRetires.map((d) => [d, false])) } } });
+    }
+    const id = String(_data?.id);
+    if (_action === "wait_order") attentes.set(id, { id: "att1", reason_id: _data.reason_id ?? "att-r1", reason_code: "PIECES", reason_label: "Pièces", note: _data.note ?? null, expected_on: _data.expected_on ?? null,
+      started_at: ts(0), started_by_name: "Awa Traoré" });
+    if (_action === "resume_order") attentes.delete(id);
+    if (_action === "reopen_order") rouverts.add(id);
+    if (_action === "read_order" && (attentes.has(id) || rouverts.has(id))) {
+      const o = (reponse!(_data) as { order: Row }).order;
+      return r.fulfill({ json: { order: { ...o, ...(rouverts.has(id) ? { status: "in_progress" } : {}), extra: { ...(o.extra as Row), waiting: attentes.get(id) ?? null } } } });
+    }
+    if (_action === "read_orders" && (attentes.size > 0 || _data?.waiting)) {
+      const lus = orders.map((o) => ({ ...o, waiting: attentes.get(String(o.id)) ?? null })).filter((o) => !_data?.waiting || o.waiting);
+      return r.fulfill({ json: { orders: lus, total: lus.length, limit: 500 } });
     }
     if (_action === "release_order") liberes.add(String(_data?.id));
     if (_action === "read_order" && liberes.has(String(_data?.id))) {

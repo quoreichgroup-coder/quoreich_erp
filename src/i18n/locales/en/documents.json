@@ -210,5 +210,25 @@
     "none": "No journal entry is linked to this document.",
     "loading": "Loading the entry…",
     "unreadable": "The entry cannot be read."
+  },
+  "attachment": {
+    "title": "Attachments",
+    "title_count": "Attachments ({{n}})",
+    "none": "No attachment.",
+    "delete": "Delete",
+    "delete_reason": "Reason for deleting “{{name}}” (the file stays archived):",
+    "show_deleted": "Show deleted attachments ({{n}})",
+    "hide_deleted": "Hide deleted attachments ({{n}})",
+    "deleted_on": "deleted on {{date}}: {{reason}}",
+    "file": "File to attach",
+    "category": "Category",
+    "comment": "Comment",
+    "submit": "Attach",
+    "added": "Attachment added",
+    "removed": "Attachment deleted (kept in the archive)",
+    "missing": "File not found",
+    "size_b": "{{n}} B",
+    "size_kb": "{{n}} KB",
+    "size_mb": "{{n}} MB"
   }
 }

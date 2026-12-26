@@ -271,7 +271,7 @@ export function ReverseDialog({ order, busy, onClose, onSubmit }: {
 }
 
 export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }: {
-  tenantId: string; order: { id?: string; notification_number?: string | null }; setup: MaintenanceSetup; busy: boolean; onClose: () => void;
+  tenantId: string; order: Partial<Pick<MaintenanceOrder, "id" | "notification_number" | "closing_notes" | "equipment_condition" | "cause_id">>; setup: MaintenanceSetup; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
   // V466 : si l'avis de l'ordre signale une panne encore ouverte, la remise en service se donne ici et l'avis se clôt avec l'ordre.
@@ -282,9 +282,10 @@ export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }:
   const [backInService, setBackInService] = useState(() => toLocalInput(new Date().toISOString()));
   const backOk = !openBreakdown || backInService === "" || (new Date(backInService).getTime() <= Date.now() + 5 * 60_000
     && (!notice?.breakdown_start || new Date(backInService).getTime() >= new Date(notice.breakdown_start).getTime()));
-  const [notes, setNotes] = useState("");
-  const [condition, setCondition] = useState<EquipmentCondition | "">("");
-  const [cause, setCause] = useState("");
+  // Un ordre rouvert reprend son compte rendu : on le complète au lieu de le réécrire.
+  const [notes, setNotes] = useState(order.closing_notes ?? "");
+  const [condition, setCondition] = useState<EquipmentCondition | "">(order.equipment_condition ?? "");
+  const [cause, setCause] = useState(order.cause_id ?? "");
   const causes = setup.references.filter((r) => r.kind === "cause" && r.active);
   // V468 : dommage d'une panne, et contrôles de clôture choisis par la société (pièces, achats, dommage et cause).
   const [damage, setDamage] = useState("");

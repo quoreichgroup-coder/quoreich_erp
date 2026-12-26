@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FieldSelect, formatDate, formatQuantity, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { SidePanel } from "@/components/maintenance/MaintenanceForms";
-import { ReasonDialog } from "@/components/maintenance/orders/OrderDialogs";
+import { CancelIssuePanel } from "@/components/maintenance/orders/CancelIssues";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -17,7 +17,7 @@ const t = (key: string, values?: Record<string, unknown>) => tr(`maintenance:par
 
 /** Mouvements de pièces de l'ordre, la dernière en tête, avec « Annuler la sortie » là où c'est encore possible. */
 export function PartMovesSection({ tenantId, order, canExecute, busy, onCancelIssue }: {
-  tenantId: string; order: MaintenanceOrder; canExecute: boolean; busy: boolean; onCancelIssue: (issueId: string, reason: string) => Promise<boolean>;
+  tenantId: string; order: MaintenanceOrder; canExecute: boolean; busy: boolean; onCancelIssue: (issueIds: string[], reason: string) => Promise<boolean>;
 }) {
   const any = (order.issues ?? []).length > 0;
   const query = useMaintenanceRead<PartMoves>(tenantId, "read_part_moves", { id: order.id }, any);
@@ -36,9 +36,9 @@ export function PartMovesSection({ tenantId, order, canExecute, busy, onCancelIs
           {canExecute && m.cancellable && <div className="mt-1"><Button size="sm" variant="outline" disabled={busy} className="max-md:min-h-11" onClick={() => setCancelling(m)}>
             {t("cancel_issue")}<span className="sr-only"> {m.item_code}</span></Button></div>}</>,
         placeText(m), formatQuantity(m.quantity)] }))} />}
-    {cancelling && <ReasonDialog title={t("cancel_title", { quantity: formatQuantity(cancelling.quantity), item: cancelling.item_code })} busy={busy} maxLength={500}
-      help={t("cancel_help")} onClose={() => setCancelling(null)}
-      onSubmit={async (reason) => { if (await onCancelIssue(cancelling.id, reason)) setCancelling(null); }} />}
+    {cancelling && <CancelIssuePanel title={t("cancel_pick_title", { number: order.number })} busy={busy} checked={[cancelling.id]}
+      lines={moves.filter((m) => m.kind === "issue" && m.created_at === cancelling.created_at)} onClose={() => setCancelling(null)}
+      onSubmit={(ids, reason) => { void onCancelIssue(ids, reason).then((ok) => { if (ok) setCancelling(null); }); }} />}
   </Section></div>;
 }
 

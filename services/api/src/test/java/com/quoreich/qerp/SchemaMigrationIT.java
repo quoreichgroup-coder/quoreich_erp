@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "501";
+  private static final String DERNIERE_MIGRATION = "503";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -233,7 +233,7 @@ class SchemaMigrationIT {
           // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
           "eam_object_bom",
           // V501 — Maintenance : relations logiques entre ordres.
-          "eam_order_links",
+          "eam_order_links", "eam_order_waits",
           // V487 — Maintenance lot H : fiabilité.
           "eam_reliability_settings", "eam_criticality_assessments", "eam_critical_parts",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -1035,7 +1035,7 @@ class SchemaMigrationIT {
           "eam_list_layouts/Lecture société", "eam_list_layout_choices/Lecture société",
           // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
           "eam_object_bom/Lecture société",
-          "eam_order_links/Lecture société",
+          "eam_order_links/Lecture société", "eam_order_waits/Lecture société",
           // V487 — Maintenance lot H : fiabilité.
           "eam_reliability_settings/Lecture société", "eam_criticality_assessments/Lecture société", "eam_critical_parts/Lecture société",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -1408,7 +1408,7 @@ class SchemaMigrationIT {
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.
-          "eam_technical_objects/trg_eam_guard_assessed_criticality", "document_attachments/trg_eam_attachment_guard", "eam_work_orders/trg_eam_guard_order_parent", "eam_work_orders/trg_eam_guard_order_tree", "document_attachments/trg_dt_attachment_guard", "eam_confirmations/trg_eam_closed_confirmations", "eam_confirmations/trg_eam_final_requires_checks", "eam_notifications/trg_eam_notification_active_equipment", "eam_work_order_issues/trg_eam_closed_issues", "eam_work_order_materials/trg_eam_closed_materials", "eam_work_order_services/trg_eam_closed_services", "eam_work_orders/trg_eam_call_follow_order", "eam_work_orders/trg_eam_guard_financial_close", "eam_work_orders/trg_eam_order_active_equipment",
+          "eam_technical_objects/trg_eam_guard_assessed_criticality", "document_attachments/trg_eam_attachment_guard", "eam_work_orders/trg_eam_guard_order_parent", "eam_work_orders/trg_eam_guard_order_tree", "eam_work_orders/trg_eam_guard_order_wait", "document_attachments/trg_dt_attachment_guard", "eam_confirmations/trg_eam_closed_confirmations", "eam_confirmations/trg_eam_final_requires_checks", "eam_notifications/trg_eam_notification_active_equipment", "eam_work_order_issues/trg_eam_closed_issues", "eam_work_order_materials/trg_eam_closed_materials", "eam_work_order_services/trg_eam_closed_services", "eam_work_orders/trg_eam_call_follow_order", "eam_work_orders/trg_eam_guard_financial_close", "eam_work_orders/trg_eam_order_active_equipment",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "employees/aa_payroll_source_lock", "employees/zz_payroll_source_changed", "employee_movements/aa_payroll_source_lock", "employee_movements/zz_payroll_source_changed", "hr_employee_payroll_components/aa_payroll_source_lock", "hr_employee_payroll_components/zz_payroll_source_changed", "hr_payroll_components/aa_payroll_source_lock", "hr_payroll_components/zz_payroll_source_changed", "payroll_run_variables/aa_payroll_source_lock", "payroll_run_variables/zz_payroll_source_changed", "hr_time_requests/aa_payroll_source_lock", "hr_time_requests/zz_payroll_source_changed", "hr_time_types/aa_payroll_source_lock", "hr_time_types/zz_payroll_source_changed", "hr_payroll_settings/aa_payroll_source_lock", "hr_payroll_settings/zz_payroll_source_changed", "payroll_rule_versions/aa_payroll_source_lock", "payroll_rule_versions/zz_payroll_source_changed", "payroll_contributions/aa_payroll_source_lock", "payroll_contributions/zz_payroll_source_changed", "payroll_bases/aa_payroll_source_lock", "payroll_bases/zz_payroll_source_changed", "payroll_run_prechecks/aa_payroll_precheck_revision", "payroll_runs/aa_payroll_calculation_gate", "payroll_runs/aa_payroll_history", "payroll_lines/aa_payroll_history", "payroll_component_lines/aa_payroll_history", "tenant_posting_accounts/payroll_salary_advance_account_mapping_guard", "hr_payroll_components/payroll_salary_advance_component_guard", "hr_employee_contracts/hr_contract_history_guard", "payroll_runs/trg_hr_exit_settlement_on_run_status", "document_attachments/hr_contract_attachment_guard",
 
