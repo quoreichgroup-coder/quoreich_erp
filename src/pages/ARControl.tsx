@@ -21,12 +21,15 @@ import {
   useARCreditExposure,
   useARNotificationRules, useToggleARNotificationRule,
   useARNotificationLog,
-  usePeriodLocks, useTogglePeriodLock, useARAuditTrail,
+  usePeriodLocks, useTogglePeriodLock, useARAuditTrail, useARGeneralSettings,
 } from "@/hooks/use-ar-data";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { ARDunningPanel } from "@/components/ARDunningPanel";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { useTenantProfiles } from "@/hooks/use-rbac-data";
+import { auditActionLabel, auditDetail } from "@/lib/gl-labels";
 
 const tabs = lazyValue(() => [
   { id: "credit", label: tr("receivables:control.tab_credit"), icon: CreditCard },
@@ -55,9 +58,16 @@ export default function ARControl() {
   const toggleLock = useTogglePeriodLock();
 
   const { data: auditTrail = [] } = useARAuditTrail(100);
+  const { data: settings } = useARGeneralSettings();
+  const { data: profiles = [] } = useTenantProfiles();
+  const currency = useTenantCurrency();
+  // Seuils d'âge de la société, ceux du score (V426) ; mêmes valeurs par défaut que la base.
+  const mediumDays = settings?.risk_medium_days ?? 30;
+  const highDays = settings?.risk_high_days ?? 60;
+  const person = (id: string | null | undefined) => (id ? profiles.find((p) => p.id === id)?.full_name || (/^[0-9a-f-]{36}$/i.test(id) ? tr("receivables:control.member") : id) : "—");
 
   const breachedCount = exposures.filter(c => c.outstanding > c.credit_limit && c.credit_limit > 0).length;
-  const highRiskCount = exposures.filter(c => c.risk_score >= 70).length;
+  const highRiskCount = exposures.filter(c => c.risk_score >= 80).length;
   const totalExposure = exposures.reduce((s, c) => s + c.outstanding, 0);
 
   const segmentPieData = useMemo(() => {
@@ -89,7 +99,7 @@ export default function ARControl() {
         {[
           { label: tr("receivables:control.kpi_breaches"), value: String(breachedCount), icon: AlertTriangle, color: "text-destructive" },
           { label: tr("receivables:control.kpi_high_risk"), value: String(highRiskCount), icon: ShieldCheck, color: "text-destructive" },
-          { label: tr("receivables:control.kpi_exposure"), value: fmt(totalExposure), icon: CreditCard, color: "text-primary" },
+          { label: tr("receivables:control.kpi_exposure", { currency }), value: fmt(totalExposure), icon: CreditCard, color: "text-primary" },
           { label: tr("receivables:control.kpi_rules"), value: String(notifRules.filter(r => r.is_active).length), icon: Bell, color: "text-primary" },
         ].map((kpi) => (
           <div key={kpi.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
@@ -157,7 +167,7 @@ export default function ARControl() {
                           ) : <span className="text-[10px] text-muted-foreground">—</span>}
                         </td>
                         <td className={cn("px-3 py-2 font-mono text-right", c.overdue > 0 && "text-destructive")}>{c.overdue > 0 ? fmt(c.overdue) : "—"}</td>
-                        <td className={cn("px-3 py-2 text-center", c.dso > 60 ? "text-destructive" : c.dso > 45 ? "text-warning" : "")}>{tr("receivables:control.days", { count: c.dso })}</td>
+                        <td className={cn("px-3 py-2 text-center", c.dso > highDays ? "text-destructive" : c.dso > mediumDays ? "text-warning" : "")}>{tr("receivables:control.days", { count: c.dso })}</td>
                         <td className="px-3 py-2">
                           <div className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full", riskTone(c.risk_score))}>{c.risk_score}/100</div>
                         </td>
@@ -181,7 +191,7 @@ export default function ARControl() {
                       label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`} labelLine={false}>
                       {segmentPieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                     </Pie>
-                    <Tooltip formatter={(v: number) => `${fmt(v)} XOF`} />
+                    <Tooltip formatter={(v: number) => `${fmt(v)} ${currency}`} />
                   </PieChart>
                 </ResponsiveContainer>
               )}
@@ -216,7 +226,7 @@ export default function ARControl() {
                         <div className="flex items-center gap-1">
                           {r.channel.includes("email") && <Mail className="w-3 h-3 text-muted-foreground" />}
                           {r.channel.includes("sms") && <Smartphone className="w-3 h-3 text-muted-foreground" />}
-                          <span className="text-muted-foreground">{r.channel}</span>
+                          <span className="text-muted-foreground">{r.channel === "in-app" ? tr("receivables:control.channel_in_app") : r.channel === "email" ? tr("receivables:control.channel_email") : r.channel.toUpperCase()}</span>
                         </div>
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">{r.recipients}</td>
@@ -255,7 +265,7 @@ export default function ARControl() {
                         </div>
                       </td>
                       <td className="px-3 py-2 text-muted-foreground max-w-xs truncate">{n.detail}</td>
-                      <td className="px-3 py-2"><StatusBadge status="success" label={n.status} /></td>
+                      <td className="px-3 py-2"><StatusBadge status={n.status === "failed" ? "error" : n.status === "pending" ? "warning" : "success"} label={tr(`receivables:control.sent_${["failed", "pending"].includes(n.status) ? n.status : "ok"}`)} /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -287,10 +297,10 @@ export default function ARControl() {
               ) : auditTrail.map((a: any) => (
                 <tr key={a.id} className="border-b border-border hover:bg-muted/20">
                   <td className="px-3 py-2 font-mono text-muted-foreground whitespace-nowrap">{formatDateTime(a.created_at)}</td>
-                  <td className="px-3 py-2 font-medium">{a.user_name}</td>
-                  <td className="px-3 py-2"><StatusBadge status={a.action === "Posted" ? "success" : a.action === "Rejected" ? "error" : "info"} label={a.action} /></td>
+                  <td className="px-3 py-2 font-medium">{person(a.user_name)}</td>
+                  <td className="px-3 py-2"><StatusBadge status={a.action === "Posted" ? "success" : a.action === "Rejected" ? "error" : "info"} label={auditActionLabel(a.action)} /></td>
                   <td className="px-3 py-2 font-mono whitespace-nowrap">{a.batch_id}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{a.details}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{auditDetail(a)}</td>
                 </tr>
               ))}
             </tbody>
@@ -322,7 +332,7 @@ export default function ARControl() {
                 <tr key={p.id} className="border-b border-border hover:bg-muted/20">
                   <td className="px-3 py-2 font-medium">{p.period}</td>
                   <td className="px-3 py-2"><StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? tr("receivables:control.closed") : tr("receivables:control.open")} /></td>
-                  <td className="px-3 py-2 text-muted-foreground">{p.closed_by || "—"}</td>
+                  <td className="px-3 py-2 text-muted-foreground">{person(p.closed_by)}</td>
                   <td className="px-3 py-2 text-muted-foreground">{p.closed_at ? formatDate(p.closed_at) : "—"}</td>
                   <td className="px-3 py-2">
                     {p.status === "open" ? (

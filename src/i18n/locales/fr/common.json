@@ -720,6 +720,16 @@
     "noSite": "Aucun site"
   },
   "gl_labels": {
+    "audit": {
+      "Created": "Créée",
+      "Posted": "Comptabilisée",
+      "Reversed": "Contre-passée",
+      "Cancelled": "Annulée",
+      "Updated": "Modifiée",
+      "Approved": "Validée",
+      "Rejected": "Rejetée",
+      "Deleted": "Brouillon supprimé"
+    },
     "sources": {
       "manual": "Saisie manuelle",
       "reversal": "Contre-passation",

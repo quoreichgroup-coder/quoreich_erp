@@ -1,3 +1,4 @@
+import { useTenantProfiles } from "@/hooks/use-rbac-data";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -7,7 +8,7 @@ import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
-import { checkLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
+import { auditDetail, checkLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -242,7 +243,10 @@ function PisteAudit() {
   const [to, setTo] = useState(today());
   const [search, setSearch] = useState("");
   const q = useGlAuditTrail(from, to);
-  const rows = (q.data ?? []).filter((r) => `${r.action} ${r.user_name ?? ""} ${r.details ?? ""} ${r.piece_number ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const { data: profiles = [] } = useTenantProfiles();
+  // Noms et détails lisibles : la chaîne garde les identifiants et le texte d'origine, scellés.
+  const rows = (q.data ?? []).map((r) => ({ ...r, user_name: profiles.find((p) => p.id === r.user_name)?.full_name || r.user_name, details: auditDetail(r) }))
+    .filter((r) => `${r.action} ${r.user_name ?? ""} ${r.details ?? ""} ${r.piece_number ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const ACTIONS: Record<string, string> = { Created: tr("gl:control.creee"), Posted: tr("gl:control.comptabilisee"), Reversed: tr("gl:control.contre_passee"), Cancelled: tr("gl:control.annulee"), Updated: tr("gl:control.modifiee"), Approved: tr("gl:control.validee"), Rejected: tr("gl:control.rejetee"), Deleted: tr("gl:control.brouillon_supprime") };
   return (
     <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.piste_d_audit")}>

@@ -274,7 +274,8 @@ export function useTogglePeriodLock() {
 
 // ─── AR General Settings ───
 export interface ARGeneralSettings {
-  /** Seuil de retard « élevé » en jours (V425). */
+  /** Seuils de retard du score de risque, en jours (V426). */
+  risk_medium_days?: number;
   risk_high_days?: number;
   tenant_id: string;
   default_payment_term_code: string;
@@ -336,7 +337,7 @@ export function useARAuditTrail(limit = 100) {
       if (isApiEnabled()) return apiGet<any[]>(`/api/v1/ar/audit-trail?limit=${limit}`);
       const { data, error } = await (supabase as any)
         .from("gl_audit_logs")
-        .select("id, seq, batch_id, action, user_name, details, created_at")
+        .select("id, seq, batch_id, action, user_name, details, snapshot, created_at")
         .ilike("batch_id", "GLB-AR%")
         .order("seq", { ascending: false })
         .limit(limit);

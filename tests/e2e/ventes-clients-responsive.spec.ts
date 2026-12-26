@@ -40,6 +40,12 @@ const advances = [
 const aging = [
   { customer_id: "c1", customer_name: longCustomer, invoice_id: "i3", invoice_number: "FAC-2026-000900", due_date: "2026-08-31", outstanding: 3_540_000, days_overdue: 88, bucket: "61-90", current: 0, days_1_30: 0, days_31_60: 0, days_61_90: 3_540_000, days_over_90: 0 },
 ];
+// V497 : position des clients à une date (une facture échue, un acompte non utilisé) et comptes 411 / 4191 à la même date.
+const agingAt = [
+  { kind: "invoice", document_id: "i3", document_number: "FAC-2026-000900", customer_id: "c1", customer_name: longCustomer, document_date: "2026-08-01", due_date: "2026-08-31", total: 3_540_000, settled: 0, outstanding: 3_540_000, days_overdue: 88, currency: null, fx_total: null },
+  { kind: "advance", document_id: "a1", document_number: "ACP-2026-0001", customer_id: "c1", customer_name: longCustomer, document_date: "2026-11-01", due_date: "2026-11-01", total: 2_000_000, settled: 500_000, outstanding: -1_500_000, days_overdue: 0, currency: null, fx_total: null },
+];
+const ledgerAt = [{ receivable: 3_540_000, receivable_pending: 0, advances: 1_500_000, advances_pending: 0 }];
 const exposure = [{ customer_id: "c1", customer_name: longCustomer, outstanding: 14_290_000, overdue: 3_540_000, credit_limit: 25_000_000, available: 10_710_000 }];
 
 const rows: Record<string, unknown> = {
@@ -50,6 +56,8 @@ const rows: Record<string, unknown> = {
 async function seed(page: Page) {
   const access = { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "sales.view", "ar.view", "customers.view", "customers.manage", "ar.invoice", "ar.receipt", "ar.credit_note", "ar.refund", "ar.settings", "sales.settings", "sales.export", "taxes.manage", "documents.attach"] };
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: access }));
+  await page.route("**/rest/v1/rpc/ar_aging_at*", route => route.fulfill({ json: agingAt }));
+  await page.route("**/rest/v1/rpc/ar_ledger_at*", route => route.fulfill({ json: ledgerAt }));
   for (const [table, json] of Object.entries(rows)) {
     await page.route(`**/rest/v1/${table}?*`, route => route.request().method() === "GET"
       ? route.fulfill({ json: route.request().headers()["accept"]?.includes("vnd.pgrst.object") ? (json as unknown[])[0] : json })
