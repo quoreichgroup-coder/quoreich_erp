@@ -33,6 +33,9 @@ export const selectionCounted = <T extends { status: string }>(chosen: readonly 
   return once.length ? once : [...chosen];
 };
 
+/** Supprimable : aucun numéro de pièce n'est encore attribué (V496). */
+export const isDeletableDraft = (e: Pick<GlEntry, "source" | "status" | "approval_status" | "piece_number">) => isPostableDraft(e) && !!e.piece_number?.startsWith("BR-");
+
 /** Brouillon manuel que « Comptabiliser » accepte : ni soumis à approbation, ni issu d'un livre auxiliaire. */
 export const isPostableDraft = (e: Pick<GlEntry, "source" | "status" | "approval_status">) =>
   e.source === "manual" && e.status === "draft" && e.approval_status !== "submitted";

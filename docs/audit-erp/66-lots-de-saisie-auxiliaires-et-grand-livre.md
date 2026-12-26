@@ -305,4 +305,58 @@ Accord du propriétaire : « Construis-les ».
 
 **Écran** : Grand livre → Transactions → « Lots de saisie ». Depuis un lot, la saisie reste ouverte après chaque écriture, pour enchaîner. Le lot se choisit aussi dans la saisie ordinaire, et par « Ranger dans un lot… » sur des brouillons cochés.
 
-**Reste ouvert, à décider** : un brouillon enregistré ne se modifie pas et ne se supprime pas depuis l'écran, avant comme après ce lot de travaux. Une écriture refusée pour déséquilibre reste donc dans son lot. Le brouillon porte déjà un numéro de pièce : le supprimer laisserait un trou dans la numérotation. La règle est à confirmer par le propriétaire et l'expert-comptable.
+**Correction des brouillons** : réalisée par V496, voir § 6.7.
+
+### 6.7 Corriger ou supprimer un brouillon manuel (V496, règle acceptée et réalisée le 26/12/2026)
+
+**Constat, sondé sur la base d'essai dans une transaction annulée**
+
+| # | Constat | Effet |
+|---|---|---|
+| 1 | Aucune fonction ni aucun écran ne modifie un brouillon | Une écriture refusée pour déséquilibre reste bloquée dans son lot |
+| 2 | Le numéro de pièce est pris dès l'enregistrement du brouillon | Supprimer un brouillon laisse un trou |
+| 3 | Un administrateur peut déjà supprimer un brouillon par l'API Supabase, sans passer par l'écran | Le trou est possible aujourd'hui. La piste d'audit garde la trace de la suppression |
+| 4 | La date d'un brouillon se change par la même voie, le lot du grand livre ne suit pas | `OD-2026-000002` daté du 15/01/2027 restait dans `LOT-OD-2026-12` |
+| 5 | L'origine d'un brouillon manuel se change aussi (`ar_invoice` accepté) | Une écriture manuelle peut se présenter comme venant d'un livre auxiliaire |
+
+Production, lecture seule le 26/12/2026 : 0 brouillon, 0 série de pièces avec un trou. Aucune reprise de données à prévoir.
+
+**Références**
+- Règle interne R-TR-09 (`03-regles-metier.md`) : la numérotation légale est attribuée à la validation. Les factures clients la suivent (`BROUILLON-…`, puis numéro à l'émission). Les brouillons du grand livre non.
+- Sage 300, aide « Editing a Batch » et « Deleting a Batch » : un lot non comptabilisé se modifie et se supprime. L'aide des comptes fournisseurs précise que le numéro d'une écriture supprimée n'est pas réutilisé.
+- SAP, aide « Deleting Parked Documents » : le numéro d'une pièce préenregistrée supprimée n'est pas réutilisable. Le trou est donc admis par SAP.
+- Odoo (forum et module communautaire, pas la documentation officielle) : un brouillon n'a pas de numéro, il le reçoit à la comptabilisation.
+- AUDCIF, article 22 : lu seulement par des sources secondaires. La validation rend l'enregistrement définitif. Le texte officiel est à confirmer par l'expert-comptable.
+
+**Règle acceptée par le propriétaire** (« Accepte B1 à B5 », 26/12/2026)
+
+| # | Décision | Règle |
+|---|---|---|
+| B1 | Quand donner le numéro de pièce d'une écriture manuelle | À la comptabilisation. Le brouillon porte un numéro provisoire `BR-OD-…`. Supprimer un brouillon ne laisse plus de trou |
+| B2 | Que peut-on modifier | Date, libellé, lignes, comptes, montants, sections, lot de saisie. Pas l'origine |
+| B3 | Jusqu'à quand | Tant que l'écriture est en brouillon ou rejetée. Une écriture soumise se corrige après rejet. Une écriture comptabilisée se contre-passe |
+| B4 | Qui | Administrateur et comptable, comme la saisie. La piste d'audit garde l'auteur de chaque modification |
+| B5 | Supprimer | Mêmes personnes, avec confirmation, sans motif. Un brouillon déjà numéroté avant cette règle se modifie mais ne se supprime pas |
+
+**Garde-fous**
+- Changer la date recalcule le lot du grand livre, sur tous les chemins.
+- L'origine d'une écriture ne change plus après sa création.
+- Deux personnes sur le même brouillon : la seconde est prévenue et ne remplace pas la première.
+- Un brouillon né d'un import ou d'un abonnement garde son lien : il se modifie, sa suppression est refusée avec un message clair.
+- Les pièces jointes d'un brouillon supprimé restent archivées, selon la règle des pièces jointes.
+- Les écritures des livres auxiliaires ne changent pas : même numéro, même moment.
+
+**Réalisé (V496)**
+- **Numéro.** Le brouillon manuel porte `BR-OD-XXXXXXXX`. Le numéro définitif et son année viennent de la date au moment de la comptabilisation. Un refus ou « Vérifier » ne consomme aucun numéro.
+- **Correction.** `update_journal_entry` remplace l'en-tête et les lignes en une transaction, avec les droits de l'appelant : comptes réservés, sections, société et approbation se contrôlent comme à la saisie. Un refus à la comptabilisation annule aussi la correction, et l'écran garde la saisie.
+- **Deux personnes.** `journal_entries.revision` compte les modifications. Une correction faite sur une version dépassée est refusée (`QG071`).
+- **Suppression.** `delete_journal_entry`. Un brouillon déjà numéroté, soumis, ou lié à un import ou un abonnement est refusé avec son motif.
+- **Écritures directes** (API Supabase) : mêmes règles. Un utilisateur n'insère que des brouillons d'origine manuelle. Les modules passent par les fonctions de la base, sans changement.
+- **Piste d'audit.** Pour une écriture manuelle, elle nomme la personne qui agit, et garde les lignes du brouillon modifié ou supprimé.
+- **Pièces jointes** : celles d'un brouillon supprimé restent archivées, la règle des pièces jointes ne change pas.
+- **API** : `PUT` et `DELETE /api/v1/gl/journal-entries/{id}` ; `GET` rend aussi les comptes, sections et révision.
+- **Écran** : « Modifier » et « Supprimer » dans le détail d'un brouillon, depuis les écritures, les transactions et le lot de saisie.
+
+**Limites**
+- La référence interne se choisit à la création et ne se modifie pas ensuite.
+- Une ligne modifiée directement par l'API Supabase, sans passer par l'écran, n'ajoute pas de trace à la piste d'audit et ne change pas la révision. C'était déjà le cas.

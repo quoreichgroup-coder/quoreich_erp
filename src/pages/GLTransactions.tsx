@@ -34,6 +34,7 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { bookedEntries, lotSummary } from "@/lib/gl-lots";
 import { GlTransferOrigins } from "@/components/GlTransferOrigins";
+import { DraftEntryActions } from "@/components/DraftEntryActions";
 import { GlEntryBatches } from "@/components/GlEntryBatches";
 import { entryBatchPath } from "@/lib/gl-entry-batches";
 import { GlEntryList, GlLotLines } from "@/components/GlEntryList";
@@ -111,6 +112,7 @@ function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () =>
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-3xl">
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
+        <DraftEntryActions entry={entry} onLeave={onClose} />
         <EntryMaintenanceOrders entryId={entry.id} />
         <DocumentDetail
           title={title} fileName={documentFileName(title)} print={{ amountInWords: false, currency, subtitle: tr("gl:transactions.montants_en_currency", { currency: currency }), draft: entry.status === "draft", signatures: printSignatures(settings, "entry") }}
