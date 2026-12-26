@@ -182,5 +182,33 @@
     "closed_at": "Arrêté le présent document à la somme de {{amount}}.",
     "pdf_error": "Impossible de générer le PDF",
     "pdf_error_unexpected": "Erreur inattendue - réessayez."
+  },
+  "entry": {
+    "title": "Écriture comptable",
+    "caption": "Comptes débités et crédités",
+    "journal": "Journal",
+    "piece": "N° de pièce",
+    "piece_later": "Donné au transfert",
+    "piece_draft": "Donné à la comptabilisation",
+    "date": "Date comptable",
+    "period": "Période",
+    "status": "Statut",
+    "gl_batch": "Lot du grand livre",
+    "account": "Compte",
+    "name": "Intitulé",
+    "label": "Libellé",
+    "sections": "Section analytique",
+    "debit": "Débit",
+    "credit": "Crédit",
+    "total": "Total",
+    "balanced": "Équilibrée",
+    "unbalanced": "Écart {{gap}}",
+    "preview": "Prévision",
+    "preview_note": "Écriture que donnera la comptabilisation. Rien n'est encore enregistré.",
+    "pending_note": "Écriture en attente de passage au grand livre : elle ne compte pas encore dans les soldes.",
+    "refused": "Cette facture ne peut pas être comptabilisée : {{reason}}",
+    "none": "Aucune écriture comptable rattachée à cette pièce.",
+    "loading": "Chargement de l'écriture…",
+    "unreadable": "Écriture illisible."
   }
 }

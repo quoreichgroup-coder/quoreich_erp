@@ -1,3 +1,4 @@
+import { GlTransferAction } from "@/components/GlTransferPanel";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -290,6 +291,7 @@ function AssetsTransactionsContent() {
         </div>
         <p className="text-xs text-muted-foreground">{t("transactions.ledger_description")}</p>
         <AssetEntriesTable />
+        <GlTransferAction module="ASSETS" />
       </div>
         </TabsContent>
       </Tabs>

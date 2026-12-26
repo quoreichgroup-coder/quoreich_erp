@@ -455,6 +455,7 @@
   "glTransfer": {
     "title": "Post to general ledger",
     "description": "Choose when to transfer entries. Review the simulation before confirming.",
+    "actionDescription": "Entries of this module await transfer. Simulate, check, then confirm.",
     "denied": "The general ledger transfer permission is required to access these settings.",
     "retry": "Retry",
     "saved": "Settings saved.",
@@ -490,7 +491,9 @@
     "module": "Module",
     "origins": "Original entries in this consolidation",
     "originsError": "Unable to read the original entries.",
-    "originReversed": "This original entry has been reversed. Its detail is retained."
+    "originReversed": "This original entry has been reversed. Its detail is retained.",
+    "entry": "Entry",
+    "grouped": "Group of {{count}} entries"
   },
   "inventoryBins": {
     "intro": "A bin-managed warehouse tracks its stock bin by bin. With no bin chosen, a receipt goes to the item's fixed bin, otherwise to the receiving area; an issue takes the fixed bin first, then the stock that came in first.",
@@ -835,5 +838,10 @@
     "warning_authorized": "Over budget (authorised)",
     "action": "Authorise the overrun",
     "prompt": "Reason for authorising the budget overrun"
+  },
+  "ledger_grid": {
+    "clear": "Clear filters and sorting",
+    "by_account": "Total by account",
+    "lines": "Lines"
   }
 }

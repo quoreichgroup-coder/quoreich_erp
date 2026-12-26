@@ -1,8 +1,11 @@
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
-import { exportToCSV } from "@/lib/csv-export";
 import { ExportMenu } from "@/components/ExportMenu";
-import { exportTable } from "@/lib/table-export";
+import { GlEntryList } from "@/components/GlEntryList";
+import { usePostManualEntries } from "@/hooks/use-post-manual-entries";
+import { appConfirm } from "@/lib/app-dialogs";
+import { entryAmount, isPostableDraft, type GlEntry } from "@/lib/gl-entries";
+import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useState, useMemo, useRef, useEffect } from "react";
 import { format } from "date-fns";
 import { enGB, fr } from "date-fns/locale";
@@ -14,7 +17,7 @@ import { printSignatures, type GlDocumentSettings } from "@/lib/gl-books";
 import { entryStatusLabel, journalLabel, sourceLabel as glSourceLabel, statusLabel as glStatusLabel } from "@/lib/gl-labels";
 import { JournalEntryApproval } from "@/components/JournalEntryApproval";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
-import { CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, Upload, RotateCcw, ChevronLeft, ChevronRight as ChevronRightIcon, ChevronsLeft, ChevronsRight, ArrowUpDown, Filter, Loader2 } from "lucide-react";
+import { CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, RotateCcw, Filter, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { FiscalYearLabel, useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { journalKpis } from "@/lib/gl-dashboard-kpis";
@@ -74,7 +77,7 @@ function entryPrintout(e: JournalEntry, currency: string, journals: AccountingJo
 
 const JournalEntries = () => {
   // Charge le catalogue du grand livre (suspend jusqu'au chargement) et rerend la page au changement de langue.
-  useTranslation("gl");
+  useTranslation(["gl", "documents", "maintenance"]);
   const { data: entries = [], isPending: isLoading } = useJournalEntries();
   const { data: glAccounts = [] } = useGLAccounts();
   const createEntry = useCreateJournalEntry();
@@ -89,6 +92,11 @@ const JournalEntries = () => {
   const reverseEntry = useReverseJournalEntry();
   const { data: access } = useMyAccess();
   const canReverse = !!access?.permissions.includes("accounting.reverse_entry");
+  const canPost = !!access?.roles?.some((r) => r === "admin" || r === "accountant");
+  const postEntries = usePostManualEntries();
+  const postDraft = async (e: JournalEntry) => {
+    if (await appConfirm(tr("gl:entries.confirm_post", { count: 1, total: fmt(entryAmount(e as GlEntry, "debit")), currency }))) postEntries.mutate([e.id]);
+  };
   const currency = useTenantCurrency();
   const { data: journals = [] } = useAccountingJournals();
   const { data: settings } = useGlDocumentSettings();
@@ -103,11 +111,7 @@ const JournalEntries = () => {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterSource, setFilterSource] = useState("all");
-  const [sortField, setSortField] = useState<"date" | "id" | "debitTotal">("date");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
   const [showNewEntry, setShowNewEntry] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
 
   // New entry form state
   const [entryDate, setEntryDate] = useState<Date>(new Date());
@@ -131,38 +135,17 @@ const JournalEntries = () => {
   const totalCredit = lines.reduce((s, l) => s + (parseFloat(l.credit) || 0), 0);
   const isBalanced = totalDebit > 0 && cents(totalDebit) === cents(totalCredit);
 
-  // Derive display data from entries
-  const enriched = useMemo(() => entries.map(e => {
-    const debitTotal = (e.lines || []).reduce((s, l) => s + (l.debit || 0), 0);
-    const creditTotal = (e.lines || []).reduce((s, l) => s + (l.credit || 0), 0);
-    return { ...e, debitTotal, creditTotal };
-  }), [entries]);
-
-  // Filtering
-  const filtered = useMemo(() => enriched
-    .filter(e => {
-      const q = search.toLowerCase();
-      const matchSearch = !q || e.entry_number.toLowerCase().includes(q) || (e.piece_number ?? "").toLowerCase().includes(q) ||
-        (e.description || "").toLowerCase().includes(q) ||
-        glSourceLabel(e.source).toLowerCase().includes(q);
-      const matchStatus = filterStatus === "all" || e.status === filterStatus;
-      const matchSource = filterSource === "all" || e.source === filterSource;
-      return matchSearch && matchStatus && matchSource;
-    })
-    .sort((a, b) => {
-      const dir = sortDir === "asc" ? 1 : -1;
-      if (sortField === "date") return dir * a.entry_date.localeCompare(b.entry_date);
-      if (sortField === "id") return dir * a.entry_number.localeCompare(b.entry_number);
-      return dir * (a.debitTotal - b.debitTotal);
-    }), [enriched, search, filterStatus, filterSource, sortField, sortDir]);
-
-  const totalPages = Math.ceil(filtered.length / pageSize);
-  const paged = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
-  const toggleSort = (field: typeof sortField) => {
-    if (sortField === field) setSortDir(d => d === "asc" ? "desc" : "asc");
-    else { setSortField(field); setSortDir("desc"); }
-  };
+  // Recherche et boutons d'état ; les colonnes ajoutent leur tri et leurs filtres.
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return (entries as GlEntry[]).filter((e) => (filterStatus === "all" || e.status === filterStatus) && (filterSource === "all" || e.source === filterSource)
+      && (!q || [e.entry_number, e.piece_number, e.description, glSourceLabel(e.source)].some((v) => v?.toLowerCase().includes(q))))
+      .sort((a, b) => b.entry_date.localeCompare(a.entry_date));
+  }, [entries, search, filterStatus, filterSource]);
+  const exporter = (f: ExportFormat, list: GlEntry[]) => exportTable(f,
+    list.map((e) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: entryStatusLabel(e), debit: entryAmount(e, "debit"), credit: entryAmount(e, "credit") })),
+    [{ key: "piece", header: tr("gl:journal_entries.n_piece") }, { key: "journal", header: tr("gl:journal_entries.journal") }, { key: "numero", header: tr("gl:journal_entries.reference_interne") }, { key: "date", header: tr("gl:journal_entries.date") }, { key: "libelle", header: tr("gl:journal_entries.libelle") }, { key: "source", header: tr("gl:journal_entries.source") },
+      { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables");
 
   // KPIs
   // WP23 : bornés à l'exercice en cours (voir src/lib/gl-dashboard-kpis.ts).
@@ -362,10 +345,6 @@ const JournalEntries = () => {
 
       {/* Header */}
       <PageHeader title={tr("gl:journal_entries.ecritures")} description={<FiscalYearLabel prefix={tr("gl:journal_entries.grand_livre")} />} actions={<div className="flex flex-wrap items-center gap-2">
-          <ExportMenu variant="outline" size="sm" className="gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exportTable(f,
-            filtered.map((e: any) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: entryStatusLabel(e), debit: e.debitTotal, credit: e.creditTotal })),
-            [{ key: "piece", header: tr("gl:journal_entries.n_piece") }, { key: "journal", header: tr("gl:journal_entries.journal") }, { key: "numero", header: tr("gl:journal_entries.reference_interne") }, { key: "date", header: tr("gl:journal_entries.date") }, { key: "libelle", header: tr("gl:journal_entries.libelle") }, { key: "source", header: tr("gl:journal_entries.source") },
-             { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables")}><Download className="w-3.5 h-3.5" /> {tr("gl:journal_entries.exporter")}</ExportMenu>
           <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> {tr("gl:journal_entries.nouvelle_ecriture")}</Button>
         </div>} />
 
@@ -393,83 +372,31 @@ const JournalEntries = () => {
             <div className="p-3 border-b border-border flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                <input aria-label={tr("gl:journal_entries.rechercher_par_piece_libelle_origine")} type="text" placeholder={tr("gl:journal_entries.rechercher_par_piece_libelle_origine")} value={search} onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
+                <input aria-label={tr("gl:journal_entries.rechercher_par_piece_libelle_origine")} type="text" placeholder={tr("gl:journal_entries.rechercher_par_piece_libelle_origine")} value={search} onChange={e => { setSearch(e.target.value); }}
                   className="w-full h-8 pl-8 pr-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-1 focus:ring-ring" />
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 <Filter className="w-3 h-3 text-muted-foreground" />
                 {(["all", "draft", "posted", "reversed"] as const).map(s => (
-                  <Button variant="ghost" type="button" key={s} aria-pressed={filterStatus === s} onClick={() => { setFilterStatus(s); setCurrentPage(1); }}
+                  <Button variant="ghost" type="button" key={s} aria-pressed={filterStatus === s} onClick={() => { setFilterStatus(s); }}
                     className={cn("h-7 px-2.5 rounded text-xs font-medium transition-colors",
                       filterStatus === s ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-accent"
                     )}>{s === "all" ? tr("gl:journal_entries.tous_les_statuts") : statusLabel(s)}</Button>
                 ))}
               </div>
-              <select aria-label={tr("gl:journal_entries.origine")} value={filterSource} onChange={e => { setFilterSource(e.target.value); setCurrentPage(1); }}
+              <select aria-label={tr("gl:journal_entries.origine")} value={filterSource} onChange={e => { setFilterSource(e.target.value); }}
                 className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-xs">
                 <option value="all">{tr("gl:journal_entries.toutes_les_origines")}</option>
                 {sources.map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
               </select>
             </div>
 
-            {/* Table */}
-            <div className="overflow-x-auto">
-              {isLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-                </div>
-              ) : (
-                <Table aria-label={tr("gl:journal_entries.ecritures_comptables")} className="data-table">
-                  <thead>
-                    <tr>
-                      <th className="cursor-pointer" aria-sort={sortField === "id" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}><Button type="button" variant="ghost" onClick={() => toggleSort("id")} className="h-auto justify-start px-0 text-xs">
-                        <span className="flex items-center gap-1">{tr("gl:journal_entries.n_de_piece")} <ArrowUpDown className="w-3 h-3" /></span>
-                      </Button></th>
-                      <th className="cursor-pointer" aria-sort={sortField === "date" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}><Button type="button" variant="ghost" onClick={() => toggleSort("date")} className="h-auto justify-start px-0 text-xs">
-                        <span className="flex items-center gap-1">{tr("gl:journal_entries.date")} <ArrowUpDown className="w-3 h-3" /></span>
-                      </Button></th>
-                      <th>{tr("gl:journal_entries.libelle")}</th>
-                      <th>{tr("gl:journal_entries.origine")}</th>
-                      <th className="text-right cursor-pointer" aria-sort={sortField === "debitTotal" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}><Button type="button" variant="ghost" onClick={() => toggleSort("debitTotal")} className="h-auto justify-start px-0 text-xs">
-                        <span className="flex items-center justify-end gap-1">{tr("gl:journal_entries.total_debit")} <ArrowUpDown className="w-3 h-3" /></span>
-                      </Button></th>
-                      <th className="text-right">{tr("gl:journal_entries.total_credit")}</th>
-                      <th>{tr("gl:journal_entries.statut")}</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {paged.length === 0 ? (
-                      <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">{tr("gl:journal_entries.aucune_ecriture")}</td></tr>
-                    ) : paged.map(e => (
-                      <tr key={e.id} onClick={() => setSelectedEntry(e)}
-                        className={cn("cursor-pointer", selectedEntry?.id === e.id && "bg-muted/40")}>
-                        <td className="font-medium text-foreground tabular-nums" title={e.entry_number}><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelectedEntry(e); }}>{e.piece_number ?? e.entry_number}<span className="ml-1 text-[10px] text-muted-foreground">{e.journal_code}</span></Button></td>
-                        <td className="tabular-nums">{dateFr(e.entry_date)}</td>
-                        <td className="max-w-[200px] truncate">{e.description || "—"}</td>
-                        <td>
-                          <span className={cn("text-[10px] px-2 py-0.5 rounded font-medium", sourceColors[e.source] || "bg-muted text-muted-foreground")}>{sourceLabel(e.source)}</span>
-                        </td>
-                        <td className="text-right tabular-nums font-medium">{fmt(e.debitTotal)}</td>
-                        <td className="text-right tabular-nums font-medium">{fmt(e.creditTotal)}</td>
-                        <td><StatusBadge status={entryStatusLabel(e)} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </Table>
-              )}
-            </div>
-
-            {/* Pagination */}
-            <div className="p-3 border-t border-border flex flex-wrap items-center justify-between">
-              <p className="text-xs text-muted-foreground">{tr("gl:journal_entries.ecritures_page_sur", { n: filtered.length, page: currentPage, pages: totalPages || 1 })}</p>
-              <div className="flex flex-wrap items-center gap-1">
-                <Button aria-label={tr("gl:journal_entries.premiere_page")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage <= 1} onClick={() => setCurrentPage(1)}><ChevronsLeft className="w-3.5 h-3.5" /></Button>
-                <Button aria-label={tr("gl:journal_entries.page_precedente")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage <= 1} onClick={() => setCurrentPage(p => p - 1)}><ChevronLeft className="w-3.5 h-3.5" /></Button>
-                <Button aria-label={tr("gl:journal_entries.page_suivante")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(p => p + 1)}><ChevronRightIcon className="w-3.5 h-3.5" /></Button>
-                <Button aria-label={tr("gl:journal_entries.derniere_page")} variant="outline" size="icon" className="h-7 w-7" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(totalPages)}><ChevronsRight className="w-3.5 h-3.5" /></Button>
-              </div>
-            </div>
           </div>
+          {isLoading ? <p role="status" className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></p>
+            : <GlEntryList id="gl-journal" rows={filtered} currency={currency} label={tr("gl:journal_entries.ecritures_comptables")} empty={tr("gl:journal_entries.aucune_ecriture")}
+                scope={`${filterStatus}|${filterSource}|${search}`} withLot={false} compact={!!selectedEntry} activeId={selectedEntry?.id} rowTestId="gl-journal-row"
+                onOpen={(e) => setSelectedEntry(entries.find((x) => x.id === e.id) ?? null)}
+                tools={(grid, chosen) => <ExportMenu variant="outline" size="sm" className="ml-auto gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exporter(f, chosen.length ? chosen : grid.rows)}><Download className="w-3.5 h-3.5" /> {tr("gl:journal_entries.exporter")}</ExportMenu>} />}
         </div>
 
         {/* Detail Panel (Right) */}
@@ -499,6 +426,11 @@ const JournalEntries = () => {
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>
+                )}
+                {canPost && isPostableDraft(selectedEntry as GlEntry) && (
+                  <Button size="sm" className="h-7 text-[11px] gap-1" data-testid="je-post" disabled={postEntries.isPending} onClick={() => void postDraft(selectedEntry)}>
+                    {postEntries.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} {tr("gl:entries.post_draft")}
+                  </Button>
                 )}
                 <DocumentPrintButtons testId="je-print" build={() => entryPrintout(selectedEntry, currency, journals, settings)} />
                 <Button aria-label={tr("gl:journal_entries.fermer_le_detail")} variant="ghost" type="button" onClick={() => setSelectedEntry(null)} className="p-1 rounded hover:bg-muted"><X className="w-3.5 h-3.5 text-muted-foreground" /></Button>

@@ -143,9 +143,9 @@ class ReceptionsEtPaiementsIT {
         + "INSERT INTO payments (ap_invoice_id, amount, reference, tenant_id, payment_type, payment_date, created_by) VALUES"
         + " ('00000000-0000-0000-0000-00000000d302', 500, 'PAY-V34', '" + A + "', 'ap_payment', CURRENT_DATE - 4, '" + ADMIN + "')");
 
-    assertThat(compte("SELECT count(*) FROM journal_entries WHERE description = 'AR Receipt: ENC-V34'"
+    assertThat(compte("SELECT count(*) FROM journal_entries WHERE description LIKE 'Encaissement facture %, % (réf. ENC-V34)'"
         + " AND entry_date = CURRENT_DATE - 5 AND status = 'posted'")).isEqualTo(1);
-    assertThat(compte("SELECT count(*) FROM journal_entries WHERE description = 'AP Payment: PAY-V34'"
+    assertThat(compte("SELECT count(*) FROM journal_entries WHERE description LIKE 'Règlement facture FF-V34, % (réf. PAY-V34)'"
         + " AND entry_date = CURRENT_DATE - 4 AND status = 'posted'")).isEqualTo(1);
   }
 

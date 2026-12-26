@@ -13,7 +13,11 @@ test("finance : les onglets Radix et le détail du grand livre sont utilisables 
   await page.goto("/journal/transactions");
   const tabs = page.getByRole("tablist", { name: "Origines des écritures" });
   await tabs.getByRole("tab").first().focus();
+  // Livres auxiliaires → Lots → Écritures manuelles. Radix déplace le focus en différé : on l'attend avant la touche suivante.
   await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab").nth(1)).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab").nth(2)).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(tabs.getByRole("tab", { name: /Écritures manuelles/ })).toHaveAttribute("aria-selected", "true");
   const reference = page.getByRole("button", { name: entry.piece_number, exact: true });

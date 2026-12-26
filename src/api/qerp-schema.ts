@@ -3842,6 +3842,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gl/transfers/selection/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simuler le transfert d'écritures ou de lots choisis (V494) */
+        post: operations["previewGlSelectionTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gl/transfers/selection/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transférer les écritures ou les lots choisis, en entier ou pas du tout (V494) */
+        post: operations["postGlSelectionTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gl/recurring-entries": {
         parameters: {
             query?: never;
@@ -4078,6 +4112,23 @@ export interface paths {
         put?: never;
         /** Approuver (et comptabiliser) ou rejeter une écriture soumise (V361) */
         post: operations["decideJournalEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gl/journal-entries/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Comptabiliser des écritures manuelles en brouillon, chacune avec son résultat (V494) */
+        post: operations["postManualJournalEntries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10477,6 +10528,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ar/invoice-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lots de saisie des factures clients, avec leur état calculé et leurs lots du grand livre */
+        get: operations["listArInvoiceBatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ar/dunning/status": {
         parameters: {
             query?: never;
@@ -11488,6 +11556,13 @@ export interface components {
             currency?: string;
             /** @description Cours (1 unité de devise en devise de la société) ; vide = cours enregistré à la date de la facture */
             exchangeRate?: number;
+            /**
+             * Format: uuid
+             * @description Lot de saisie ; vide = lot du mois de la facture
+             */
+            entryBatchId?: string;
+            /** @description true : enregistrer en brouillon dans le lot, sans numéro légal ni écriture ; sinon la facture est émise */
+            draft?: boolean;
         };
         InvoiceAnalytic: {
             /** Format: uuid */
@@ -11663,6 +11738,16 @@ export interface components {
             currency?: string;
             exchangeRate?: number;
             fxTotal?: number;
+            /**
+             * Format: date-time
+             * @description Ordre de saisie : départage deux brouillons de même date à l'émission groupée
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description Lot de saisie (V492) ; absent pour une facture émise avant les lots
+             */
+            entryBatchId?: string;
         };
         ArPaymentView: {
             /** Format: uuid */
@@ -26711,6 +26796,102 @@ export interface operations {
             };
         };
     };
+    previewGlSelectionTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    postGlSelectionTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     listGlRecurringEntries: {
         parameters: {
             query?: never;
@@ -27504,6 +27685,54 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    postManualJournalEntries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody: {
@@ -46259,6 +46488,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ArCreditNoteView"][];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listArInvoiceBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
                 };
             };
             /** @description Jeton absent, expiré ou invalide. */

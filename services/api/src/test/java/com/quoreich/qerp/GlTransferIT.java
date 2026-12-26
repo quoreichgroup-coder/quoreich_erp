@@ -33,6 +33,9 @@ class GlTransferIT {
   }
 
   private void scenario(String body) {
+    scenario(body, "ROLLBACK");
+  }
+  private void scenario(String body, String end) {
     PostgresFixture.execute(PostgresFixture.urlOf(DB), "BEGIN; SELECT set_config('request.jwt.claim.sub','" + USER + "',true);"
         + "CREATE FUNCTION pg_temp.make_entry(_d date, _cost text DEFAULT NULL, _amount integer DEFAULT 100, _bank text DEFAULT '521') RETURNS uuid LANGUAGE plpgsql AS $f$ DECLARE e uuid; BEGIN "
         + "INSERT INTO journal_entries(tenant_id,entry_number,entry_date,source,status,created_by) VALUES ('" + A
@@ -40,7 +43,7 @@ class GlTransferIT {
         + "INSERT INTO journal_lines(entry_id,account_id,debit,credit,cost_center) SELECT e,id,greatest(_amount,0),greatest(-_amount,0),_cost FROM gl_accounts WHERE tenant_id='" + A + "' AND code='601';"
         + "INSERT INTO journal_lines(entry_id,account_id,debit,credit,cost_center) SELECT e,id,greatest(-_amount,0),greatest(_amount,0),_cost FROM gl_accounts WHERE tenant_id='" + A + "' AND code=_bank;"
         + "UPDATE journal_entries SET status='posted' WHERE id=e; RETURN e; END $f$;"
-        + "DO $test$ DECLARE e uuid; e2 uuid; r jsonb; n integer; BEGIN " + body + " END $test$; ROLLBACK;");
+        + "DO $test$ DECLARE e uuid; e2 uuid; r jsonb; n integer; BEGIN " + body + " END $test$; " + end + ";");
   }
   private static final String DEFER = "INSERT INTO gl_transfer_settings(tenant_id,module_code,timing) VALUES ('" + A
       + "','TREASURY','on_request') ON CONFLICT(tenant_id,module_code) DO UPDATE SET timing='on_request',consolidation='none';";
@@ -52,6 +55,18 @@ class GlTransferIT {
         + "BEGIN UPDATE gl_transfer_settings SET timing='on_post' WHERE tenant_id='" + A + "' AND module_code='TREASURY'; RAISE EXCEPTION 'allowed pending settings'; EXCEPTION WHEN SQLSTATE 'QG040' THEN NULL; END;"
         + "r:=create_gl_batch('TREASURY','2040-01-31'); IF (r->>'posted')::int<>1 THEN RAISE EXCEPTION 'transfer count'; END IF;"
         + "r:=create_gl_batch('TREASURY','2040-01-31'); IF (r->>'posted')::int<>0 THEN RAISE EXCEPTION 'duplicate'; END IF;");
+  }
+
+  /** V490 (audit 66, E5) : un lot montre ses écritures en attente, sans les compter comme comptabilisées. */
+  @Test void batchSummaryShowsPendingEntriesApart() {
+    String lot = "(SELECT entry_count||'/'||total_debit::int||'/'||pending_count||'/'||pending_debit::int||'/'||(first_piece IS NULL) FROM journal_batch_summary WHERE tenant_id='" + A
+        + "' AND batch_number='LOT-BQ-2041-01')";
+    scenario(DEFER + "e:=pg_temp.make_entry('2041-01-05'); e2:=pg_temp.make_entry('2041-01-06',NULL,250);"
+        + "IF " + lot + " IS DISTINCT FROM '0/0/2/350/true' THEN RAISE EXCEPTION 'avant transfert : %'," + lot + "; END IF;"
+        + "PERFORM reverse_journal_entry(e2,'2041-01-07','Annulation');"
+        + "IF " + lot + " IS DISTINCT FROM '0/0/1/100/true' THEN RAISE EXCEPTION 'après annulation : %'," + lot + "; END IF;"
+        + "PERFORM create_gl_batch('TREASURY','2041-01-31');"
+        + "IF " + lot + " IS DISTINCT FROM '1/100/0/0/false' THEN RAISE EXCEPTION 'après transfert : %'," + lot + "; END IF;");
   }
 
   @Test void pendingCannotBePromotedByDirectUpdateWithUnsetSessionFlag() {
@@ -189,5 +204,139 @@ class GlTransferIT {
     mvc.perform(put(path+"/settings").with(jwt().jwt(b->b.subject(USER))).contentType("application/json")
         .content("{\"timing\":\"on_post\",\"batch_mode\":\"append\",\"consolidation\":\"none\"}"))
         .andExpect(status().isOk());
+  }
+
+  // ─── V494 : transfert d'un lot ou d'écritures choisies ───
+
+  /** Écriture d'un autre module (encaissement client), au même journal de banque que la trésorerie. */
+  private static final String RECEIPT = "INSERT INTO gl_transfer_settings(tenant_id,module_code,timing) VALUES ('" + A
+      + "','AR','on_request') ON CONFLICT(tenant_id,module_code) DO UPDATE SET timing='on_request';"
+      + "INSERT INTO journal_entries(tenant_id,entry_number,entry_date,source,status,created_by) VALUES ('" + A
+      + "','REC-'||gen_random_uuid(),'2043-01-03','ar_receipt','draft','" + USER + "') RETURNING id INTO e2;"
+      + "INSERT INTO journal_lines(entry_id,account_id,debit,credit) SELECT e2,id,40,0 FROM gl_accounts WHERE tenant_id='" + A + "' AND code='521';"
+      + "INSERT INTO journal_lines(entry_id,account_id,debit,credit) SELECT e2,id,0,40 FROM gl_accounts WHERE tenant_id='" + A + "' AND code='411';"
+      + "UPDATE journal_entries SET status='posted' WHERE id=e2;";
+  private static String statusIs(String id, String expected) {
+    return "IF (SELECT status FROM journal_entries WHERE id=" + id + ") IS DISTINCT FROM '" + expected + "' THEN RAISE EXCEPTION '" + id
+        + " : % au lieu de " + expected + "',(SELECT status FROM journal_entries WHERE id=" + id + "); END IF;";
+  }
+
+  /** Le chemin de l'écran : une sélection porte soit des écritures, soit des lots ; l'autre liste arrive vide (null). */
+  @Test void selectionIsPreviewedAndTransferredThroughTheApi() throws Exception {
+    scenario(DEFER + "e:=pg_temp.make_entry('2044-01-05'); e2:=pg_temp.make_entry('2044-02-05');", "COMMIT");
+    try {
+      String entry = pending("2044-01-05", "id"), batch = pending("2044-02-05", "batch_id");
+      for (String choice : new String[] {"\"entries\":[\"" + entry + "\"],\"batches\":null", "\"entries\":null,\"batches\":[\"" + batch + "\"]"}) {
+        String preview = selection("preview", "{" + choice + "}");
+        assertThat(preview).contains("\"entry_count\":1");
+        String token = preview.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+        assertThat(selection("post", "{\"token\":\"" + token + "\"," + choice + "}")).contains("\"posted\":1");
+      }
+      assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM journal_entries WHERE status='pending'")).isZero();
+    } finally {
+      PostgresFixture.execute(PostgresFixture.urlOf(DB), "DELETE FROM gl_transfer_settings WHERE tenant_id='" + A + "' AND module_code='TREASURY'");
+    }
+  }
+  private static String pending(String date, String column) {
+    return PostgresFixture.textAsAdmin(DB, "SELECT " + column + "::text FROM journal_entries WHERE status='pending' AND entry_date='" + date + "'");
+  }
+  private String selection(String step, String body) throws Exception {
+    return mvc.perform(post("/api/v1/gl/transfers/selection/" + step).with(jwt().jwt(b -> b.subject(USER)))
+        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+  }
+
+  @Test void chosenEntryIsTransferredAloneAndOlderOnesAreAnnounced() {
+    scenario(DEFER + "e:=pg_temp.make_entry('2043-01-05'); e2:=pg_temp.make_entry('2043-01-20');"
+        + "r:=gl_transfer_selection_snapshot(ARRAY[e2]);"
+        + "IF (r->>'entry_count')::int<>1 OR jsonb_array_length(r->'rows')<>2 THEN RAISE EXCEPTION 'aperçu %',r; END IF;"
+        + "IF r->'older'->>'count'<>'1' OR r->'older'->>'oldest'<>'2043-01-05' THEN RAISE EXCEPTION 'plus anciennes %',r->'older'; END IF;"
+        + "r:=transfer_gl_selection(r->>'token',ARRAY[e2]); IF (r->>'posted')::int<>1 THEN RAISE EXCEPTION 'transfert %',r; END IF;"
+        + statusIs("e2", "posted") + statusIs("e", "pending")
+        // La plus ancienne passe ensuite : numéro suivant, sans trou ni doublon.
+        + "r:=gl_transfer_selection_snapshot(ARRAY[e]); IF r->'older'->>'count'<>'0' THEN RAISE EXCEPTION 'reste %',r->'older'; END IF;"
+        + "PERFORM transfer_gl_selection(r->>'token',ARRAY[e]);"
+        + "IF (SELECT right(a.piece_number,6)::int-right(b.piece_number,6)::int FROM journal_entries a,journal_entries b WHERE a.id=e AND b.id=e2)<>1 THEN RAISE EXCEPTION 'trou'; END IF;");
+  }
+
+  @Test void wholeBatchTransfersEveryModuleItContains() {
+    scenario(DEFER + "e:=pg_temp.make_entry('2043-01-05');" + RECEIPT
+        + "IF (SELECT count(DISTINCT batch_id) FROM journal_entries WHERE id IN (e,e2))<>1 THEN RAISE EXCEPTION 'même lot attendu'; END IF;"
+        + "r:=gl_transfer_selection_snapshot(NULL,ARRAY[(SELECT batch_id FROM journal_entries WHERE id=e)]);"
+        + "IF r->'modules'<>'[\"AR\",\"TREASURY\"]'::jsonb THEN RAISE EXCEPTION 'modules %',r->'modules'; END IF;"
+        + "r:=transfer_gl_selection(r->>'token',NULL,ARRAY[(SELECT batch_id FROM journal_entries WHERE id=e)]);"
+        + "IF (r->>'posted')::int<>2 OR jsonb_array_length(r->'batches')<>1 THEN RAISE EXCEPTION 'transfert %',r; END IF;"
+        + statusIs("e", "posted") + statusIs("e2", "posted"));
+  }
+
+  /** Le module entier se compense (rien à regrouper) ; la seule écriture choisie, elle, se regroupe : le calcul suit la sélection. */
+  @Test void groupingFollowsTheSelectionNotTheWholeModule() {
+    scenario(DEFER + "UPDATE gl_transfer_settings SET consolidation='account_period' WHERE tenant_id='" + A + "' AND module_code='TREASURY';"
+        + "e:=pg_temp.make_entry('2043-02-01'); e2:=pg_temp.make_entry('2043-02-02',NULL,-100);"
+        + "r:=gl_transfer_selection_snapshot(ARRAY[e]); IF jsonb_array_length(r->'rows')<>2 THEN RAISE EXCEPTION 'aperçu %',r->'rows'; END IF;"
+        + "r:=transfer_gl_selection(r->>'token',ARRAY[e]); IF (r->>'grouped')::int<>1 THEN RAISE EXCEPTION 'regroupement %',r; END IF;"
+        + statusIs("e", "consolidated") + statusIs("e2", "pending")
+        + "IF (SELECT sum(l.debit) FROM journal_lines l JOIN gl_transfer_links x ON x.consolidated_entry_id=l.entry_id WHERE x.source_entry_id=e)<>100 THEN RAISE EXCEPTION 'montant'; END IF;"
+        // Prises ensemble, deux écritures qui se compensent restent détaillées : pas de regroupement vide.
+        + "e:=pg_temp.make_entry('2043-02-03'); r:=gl_transfer_selection_snapshot(ARRAY[e,e2]);"
+        + "r:=transfer_gl_selection(r->>'token',ARRAY[e,e2]); IF (r->>'posted')::int<>2 THEN RAISE EXCEPTION 'détail %',r; END IF;");
+  }
+
+  @Test void selectionIsRefusedWhenStaleOrNotPending() {
+    scenario(DEFER + "e:=pg_temp.make_entry('2043-03-01'); e2:=pg_temp.make_entry('2043-03-02'); r:=gl_transfer_selection_snapshot(ARRAY[e]);"
+        // Un jeton vaut pour sa sélection, pas pour une autre.
+        + "BEGIN PERFORM transfer_gl_selection(r->>'token',ARRAY[e,e2]); RAISE EXCEPTION 'autre sélection acceptée'; EXCEPTION WHEN SQLSTATE 'QG040' THEN NULL; END;"
+        + "UPDATE gl_accounts SET reconcilable=NOT reconcilable WHERE tenant_id='" + A + "' AND code='521';"
+        + "UPDATE gl_transfer_settings SET batch_mode='append' WHERE false;"
+        + "PERFORM transfer_gl_selection(gl_transfer_selection_snapshot(ARRAY[e])->>'token',ARRAY[e]);"
+        + "BEGIN PERFORM gl_transfer_selection_snapshot(ARRAY[e,e2]); RAISE EXCEPTION 'écriture déjà transférée acceptée'; EXCEPTION WHEN SQLSTATE 'QG040' THEN NULL; END;"
+        + "BEGIN PERFORM gl_transfer_selection_snapshot(NULL,ARRAY[gen_random_uuid()]); RAISE EXCEPTION 'lot inconnu accepté'; EXCEPTION WHEN SQLSTATE 'QG040' THEN NULL; END;"
+        // Une autre société ne voit ni n'atteint l'écriture.
+        + "PERFORM test_support.grant_role('" + PostgresFixture.BETA_USER + "','admin',(SELECT tenant_id FROM profiles WHERE id='" + PostgresFixture.BETA_USER + "'));"
+        + "PERFORM set_config('request.jwt.claim.sub','" + PostgresFixture.BETA_USER + "',true);"
+        + "BEGIN PERFORM gl_transfer_selection_snapshot(ARRAY[e2]); RAISE EXCEPTION 'fuite entre sociétés'; EXCEPTION WHEN SQLSTATE 'QG040' OR insufficient_privilege THEN NULL; END;");
+  }
+
+  @Test void selectionIsAllOrNothing() {
+    scenario(DEFER + "e:=pg_temp.make_entry('2043-04-01');" + RECEIPT + "r:=gl_transfer_selection_snapshot(ARRAY[e,e2]);"
+        + "UPDATE tenant_modules SET status='inactive' WHERE tenant_id='" + A + "' AND module_name='Treasury';"
+        + "BEGIN PERFORM transfer_gl_selection(r->>'token',ARRAY[e,e2]); RAISE EXCEPTION 'module inactif transféré'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;"
+        + statusIs("e", "pending") + statusIs("e2", "pending"));
+  }
+
+  // ─── V494 : écritures manuelles en brouillon, comptabilisées ensemble ───
+
+  private static String draft(String target, int debit, int credit) {
+    return target + ":=(create_journal_entry(jsonb_build_object('entry_number','MAN-'||gen_random_uuid(),'entry_date','2043-05-10'),jsonb_build_array("
+        + "jsonb_build_object('account_id',(SELECT id FROM gl_accounts WHERE tenant_id='" + A + "' AND code='601'),'debit'," + debit + "),"
+        + "jsonb_build_object('account_id',(SELECT id FROM gl_accounts WHERE tenant_id='" + A + "' AND code='521'),'credit'," + credit + ")),false)->>'id')::uuid;";
+  }
+
+  @Test void manualDraftsPostTogetherAndRefusedOnesStayDraft() {
+    scenario("SET LOCAL ROLE authenticated;" + draft("e", 100, 100) + draft("e2", 100, 90)
+        + "IF (SELECT count(*) FROM post_manual_journal_entries(ARRAY[e,e2],true) x WHERE x.outcome='posted')<>1 THEN RAISE EXCEPTION 'vérification'; END IF;"
+        + statusIs("e", "draft")
+        + "SELECT jsonb_object_agg(x.entry_id,x.outcome) INTO r FROM post_manual_journal_entries(ARRAY[e,e2]) x;"
+        + "IF r->>e::text<>'posted' OR r->>e2::text<>'refused' THEN RAISE EXCEPTION 'résultat %',r; END IF;"
+        + statusIs("e", "posted") + statusIs("e2", "draft")
+        // Rejouer ne comptabilise pas deux fois.
+        + "IF (SELECT x.outcome FROM post_manual_journal_entries(ARRAY[e]) x)<>'refused' THEN RAISE EXCEPTION 'double'; END IF;");
+  }
+
+  @Test void manualDraftsAboveTheThresholdAreSubmittedNotPosted() {
+    scenario("INSERT INTO gl_control_settings(tenant_id,manual_approval,manual_approval_threshold) VALUES ('" + A + "',true,500)"
+        + " ON CONFLICT(tenant_id) DO UPDATE SET manual_approval=true,manual_approval_threshold=500; SET LOCAL ROLE authenticated;"
+        + draft("e", 100, 100) + draft("e2", 900, 900)
+        + "SELECT jsonb_object_agg(x.entry_id,x.outcome) INTO r FROM post_manual_journal_entries(ARRAY[e,e2]) x;"
+        + "IF r->>e::text<>'posted' OR r->>e2::text<>'submitted' THEN RAISE EXCEPTION 'résultat %',r; END IF;"
+        + statusIs("e2", "draft") + "IF (SELECT approval_status FROM journal_entries WHERE id=e2)<>'submitted' THEN RAISE EXCEPTION 'non soumise'; END IF;");
+  }
+
+  @Test void selectionRoutesFollowTheTransferRight() throws Exception {
+    String body = "{\"entries\":[\"" + java.util.UUID.randomUUID() + "\"]}";
+    for (String path : new String[] {"/api/v1/gl/transfers/selection/preview", "/api/v1/gl/journal-entries/post"}) {
+      mvc.perform(post(path).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+      mvc.perform(post(path).with(jwt().jwt(b -> b.subject(USER))).contentType("application/json").content(body)).andExpect(status().is(422));
+      mvc.perform(post(path).with(jwt().jwt(b -> b.subject(PostgresFixture.BETA_USER))).contentType("application/json").content(body)).andExpect(status().isForbidden());
+    }
   }
 }

@@ -34,7 +34,8 @@ import tools.jackson.databind.node.ObjectNode;
 @Tag(name = "Comptes clients (complément)", description = "Paramètres AR, brouillons, acomptes et crédits, lettrage, relevé, identité de la société")
 public class ReceivableController {
 
-  static final Set<String> ACTIONS = Set.of("record_customer_advance", "apply_customer_credit", "refund_customer_credit", "set_period_status");
+  static final Set<String> ACTIONS = Set.of("record_customer_advance", "apply_customer_credit", "refund_customer_credit", "set_period_status",
+      "create_ar_invoice_batch", "delete_ar_invoice_batch", "move_ar_invoices_to_batch", "post_ar_invoice_batch", "ar_invoice_batch_entries");
   static final Set<String> TERM = Set.of("code", "label", "days", "discount_percent", "is_active");
   static final Set<String> DUNNING = Set.of("level", "days_overdue", "action", "fee_amount", "template", "is_active");
   static final Set<String> NOTIFICATION = Set.of("trigger_condition", "channel", "recipients", "is_active");
@@ -148,6 +149,12 @@ public class ReceivableController {
   }
 
   // ─── Brouillons, encaissements, balances ───
+
+  @GetMapping("/api/v1/ar/invoice-batches")
+  @Operation(operationId = "listArInvoiceBatches", summary = "Lots de saisie des factures clients, avec leur état calculé et leurs lots du grand livre")
+  public JsonNode invoiceBatches() {
+    return sql.list("SELECT * FROM public.ar_invoice_batch_summary ORDER BY created_at DESC, batch_number DESC");
+  }
 
   @PostMapping("/api/v1/ar/drafts/{id}/emit")
   @Operation(operationId = "emitArDraft", summary = "Émettre une facture en brouillon (numéro définitif, comptabilisation)")

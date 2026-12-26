@@ -425,6 +425,8 @@ export interface ARInvoice {
   created_by: string;
   created_at: string;
   customer?: { id: string; name: string; credit_limit: number; payment_terms: number };
+  /** Lot de saisie (V492) ; vide pour une facture émise avant les lots. */
+  entry_batch_id?: string | null;
 }
 
 export interface Customer {
@@ -507,8 +509,12 @@ export function useCreateARInvoice() {
       /** Devise (V125) : prix saisis dans cette devise ; vide = devise de la société. Cours vide = cours du jour. */
       currency?: string | null;
       exchange_rate?: number | null;
+      /** Lot de saisie (V492) ; vide = lot du mois de la facture. */
+      entry_batch_id?: string | null;
+      /** Enregistrer en brouillon : ni numéro légal ni écriture avant la comptabilisation. */
+      draft?: boolean;
     }) => {
-      const { analytics: chosen = {}, lines = [], currency = null, exchange_rate = null, ...given } = inv;
+      const { analytics: chosen = {}, lines = [], currency = null, exchange_rate = null, draft: asDraft = false, ...given } = inv;
       // Numéro facultatif (V22) : en numérotation automatique, la base attribue le définitif à
       // l'émission ; un brouillon sans numéro reçoit un numéro provisoire unique.
       const fields = {
@@ -527,6 +533,8 @@ export function useCreateARInvoice() {
           taxAmount: inv.tax_amount,
           currency: currency || null,
           exchangeRate: currency ? exchange_rate : null,
+          entryBatchId: inv.entry_batch_id || null,
+          draft: asDraft,
           analytics: analytics.map(([axisId, valueId]) => ({ axisId, valueId })),
           ...(lines.length > 0 ? {
             lines: lines.map((l) => ({
@@ -566,6 +574,7 @@ export function useCreateARInvoice() {
             : { error: null };
         const { data: sent, error: sentError } = anaError
           ? { data: null, error: anaError }
+          : asDraft ? { data: draft, error: null }
           : await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", draft.id).select().single();
         if (anaError || sentError) {
           await supabase.from("ar_invoices").delete().eq("id", draft.id);
@@ -580,15 +589,15 @@ export function useCreateARInvoice() {
         ...(currency ? { fx_subtotal: given.subtotal, fx_tax_amount: given.tax_amount } : {}),
         tenant_id,
         created_by: user!.id,
-        status: "sent",
+        status: asDraft ? "draft" : "sent",
         amount_paid: 0,
       }).select().single();
       if (error) throw error;
       return data;
     },
-    onSuccess: () => {
+    onSuccess: (_data, inv) => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
-      toast.success("Facture créée");
+      toast.success(inv.draft ? "Brouillon enregistré dans le lot" : "Facture créée");
     },
     onError: (err: any) => toast.error(err.message),
   });

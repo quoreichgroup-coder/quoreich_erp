@@ -251,7 +251,8 @@ public class Sql {
   private static String cast(Column c, Object value) {
     if (c.array()) {
       String base = c.type();
-      return value == null ? "NULL::" + base : "ARRAY(SELECT jsonb_array_elements_text(?::jsonb))::" + base;
+      // Le « ? » reste même sans valeur : l'appelant lie toujours un paramètre par colonne ou argument.
+      return value == null ? "?::" + base : "ARRAY(SELECT jsonb_array_elements_text(?::jsonb))::" + base;
     }
     if (c.type().equals("jsonb") || c.type().equals("json")) return "?::" + c.type();
     return "?::" + c.type();

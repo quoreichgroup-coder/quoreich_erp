@@ -80,6 +80,19 @@ public class LedgerController {
     return sql.call("transfer_gl_snapshot", args("_module", module, "_to", body.get("to"), "_token", body.get("token")));
   }
 
+  /** V494 : écritures choisies et/ou lots entiers ; lecture seule, en POST parce que la sélection peut être longue. */
+  @PostMapping("/transfers/selection/preview")
+  @Operation(operationId = "previewGlSelectionTransfer", summary = "Simuler le transfert d'écritures ou de lots choisis (V494)")
+  public JsonNode previewSelection(@RequestBody Map<String, Object> body) {
+    return sql.call("gl_transfer_selection_snapshot", args("_entries", body.get("entries"), "_batches", body.get("batches")));
+  }
+
+  @PostMapping("/transfers/selection/post")
+  @Operation(operationId = "postGlSelectionTransfer", summary = "Transférer les écritures ou les lots choisis, en entier ou pas du tout (V494)")
+  public JsonNode postSelection(@RequestBody Map<String, Object> body) {
+    return sql.call("transfer_gl_selection", args("_token", body.get("token"), "_entries", body.get("entries"), "_batches", body.get("batches")));
+  }
+
   @GetMapping("/accounts")
   @Operation(operationId = "listGlAccounts", summary = "Plan de comptes (activeOnly pour les comptes imputables)")
   public JsonNode accounts(@RequestParam(defaultValue = "false") boolean activeOnly) {
@@ -173,7 +186,8 @@ public class LedgerController {
   @GetMapping("/journal-entries/{id}")
   @Operation(operationId = "getJournalEntry", summary = "Une écriture avec ses lignes (aperçu depuis une pièce)")
   public JsonNode entry(@PathVariable UUID id) {
-    return sql.one("SELECT e.entry_number, e.entry_date, e.status, e.piece_number, e.journal_code, coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description,"
+    return sql.one("SELECT e.entry_number, e.entry_date, e.status, e.piece_number, e.journal_code,"
+        + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch, coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description,"
         + " (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e WHERE e.id = ?::uuid", id.toString());
   }
@@ -181,8 +195,11 @@ public class LedgerController {
   @GetMapping("/transactions")
   @Operation(operationId = "listGlTransactions", summary = "Écritures du grand livre avec lot, journal, pièce et lignes (toutes)")
   public JsonNode transactions() {
-    return sql.list("SELECT e.id, e.entry_number, e.piece_number, e.journal_code, e.entry_date, e.description, e.source, e.status,"
+    return sql.list("SELECT e.id, e.entry_number, e.piece_number, e.journal_code, e.entry_date, e.description, e.source, e.status, e.approval_status,"
         + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch,"
+        // Lot de saisie d'origine (V492), même forme que la lecture Supabase.
+        + " (SELECT jsonb_agg(jsonb_build_object('entry_batch', (SELECT to_jsonb(b) FROM (SELECT id, batch_number FROM public.ar_invoice_batches WHERE id = i.entry_batch_id) b)))"
+        + " FROM public.ar_invoices i WHERE i.journal_entry_id = e.id) AS ar_invoices,"
         + " coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description, (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts"
         + " WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e ORDER BY e.entry_date DESC, e.piece_number DESC");
@@ -436,6 +453,12 @@ public class LedgerController {
   @Operation(operationId = "cancelGlEntryImport", summary = "Annuler un import d'écritures préparé")
   public JsonNode cancelEntryImport(@PathVariable UUID id) {
     return sql.call("cancel_gl_entry_import", args("_import_id", id));
+  }
+
+  @PostMapping("/journal-entries/post")
+  @Operation(operationId = "postManualJournalEntries", summary = "Comptabiliser des écritures manuelles en brouillon, chacune avec son résultat (V494)")
+  public JsonNode postManual(@RequestBody Map<String, Object> body) {
+    return sql.call("post_manual_journal_entries", args("_entries", body.get("entries"), "_simulate", Boolean.TRUE.equals(body.get("simulate"))));
   }
 
   @PostMapping("/journal-entries/{id}/submit")

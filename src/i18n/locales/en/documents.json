@@ -182,5 +182,33 @@
     "closed_at": "This document is closed at the sum of {{amount}}.",
     "pdf_error": "The PDF could not be generated",
     "pdf_error_unexpected": "Unexpected error - please retry."
+  },
+  "entry": {
+    "title": "Journal entry",
+    "caption": "Debited and credited accounts",
+    "journal": "Journal",
+    "piece": "Document no.",
+    "piece_later": "Given at transfer",
+    "piece_draft": "Given at posting",
+    "date": "Accounting date",
+    "period": "Period",
+    "status": "Status",
+    "gl_batch": "General ledger batch",
+    "account": "Account",
+    "name": "Account name",
+    "label": "Description",
+    "sections": "Analytic section",
+    "debit": "Debit",
+    "credit": "Credit",
+    "total": "Total",
+    "balanced": "Balanced",
+    "unbalanced": "Difference {{gap}}",
+    "preview": "Preview",
+    "preview_note": "Entry that posting will create. Nothing is recorded yet.",
+    "pending_note": "Entry waiting for transfer to the general ledger: it does not count in the balances yet.",
+    "refused": "This invoice cannot be posted: {{reason}}",
+    "none": "No journal entry is linked to this document.",
+    "loading": "Loading the entry…",
+    "unreadable": "The entry cannot be read."
   }
 }

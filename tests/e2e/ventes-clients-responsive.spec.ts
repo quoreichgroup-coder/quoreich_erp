@@ -90,7 +90,7 @@ async function measure(page: Page, where: string, failures: string[]) {
   if ((page.viewportSize()?.width ?? 1440) < 768) {
     // Cibles tactiles : 44 px sur téléphone (docs/design-system.md, « Densité »).
     const small = await page.locator('main button:visible, main a[href]:visible, main [role="tab"]:visible, main [role="checkbox"]:visible').evaluateAll(els => els
-      .map(el => ({ el, r: el.getBoundingClientRect() }))
+      .filter(el => el.isConnected).map(el => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ el, r }) => r.height < 43.5 && !(el.getAttribute("role") === "switch" && parseFloat(getComputedStyle(el, "::after").height) >= 43.5) && !el.closest("nav[aria-label*='Fil'], nav[aria-label*='fil']") && !el.closest("p, li > span"))
       .map(({ el, r }) => `${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 22)} ${Math.round(r.width)}×${Math.round(r.height)}`));
     if (small.length) failures.push(`${where} : ${small.length} cible(s) < 44 px : ${[...new Set(small)].slice(0, 8).join(" ; ")}`);
@@ -120,6 +120,8 @@ for (const width of [320, 390, 768, 1440]) for (const route of routes) {
       where = `${route} › ${next}`;
       const tab = page.locator('main [role="tab"]:visible').filter({ hasText: next }).first();
       try { await tab.click({ timeout: 5000 }); } catch { failures.push(`${where} : onglet non cliquable`); continue; }
+      // Sans cette attente, la mesure peut lire l'onglet précédent pendant qu'il disparaît (cibles « 0×0 »).
+      await expect(tab, where).toHaveAttribute("aria-selected", "true");
       await page.waitForLoadState("networkidle");
       await measure(page, where, failures);
     }

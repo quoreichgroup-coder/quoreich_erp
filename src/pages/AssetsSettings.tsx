@@ -9,6 +9,7 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 
 import { ArrowRight, Settings, BookOpen, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
 import { FixedAssetsRolesPanel } from "@/components/FixedAssetsRolesPanel";
 import { AssetCategoriesPanel, AssetSettingsCard } from "@/components/AssetAccountingPanels";
@@ -52,8 +53,8 @@ export default function AssetsSettings() {
 
       <TabsContent value="roles">{activeTab === "roles" && <FixedAssetsRolesPanel />}</TabsContent>
 
-      <TabsContent value="glposting">{activeTab === "glposting" && <ModulePostingSettings modules={["FA"]} extra={
-        <p className="text-xs text-muted-foreground">{t("settings.posting_note")}</p>} />}</TabsContent>
+      <TabsContent value="glposting">{activeTab === "glposting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["FA"]} extra={
+        <p className="text-xs text-muted-foreground">{t("settings.posting_note")}</p>} /><GlTransferPanel module="ASSETS" /></div>}</TabsContent>
 
 
       </Tabs>

@@ -4,6 +4,7 @@ import { Link2, Link2Off, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { amount, day, LedgerList } from "@/components/ledger-grid";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import { selectionSummary, toggleLine } from "@/lib/gl-lettering";
 import { tr } from "@/i18n";
 import { formatDate, formatNumber } from "@/lib/locale-format";
 const fmt = (n: number | null | undefined) => formatNumber(Number(n) || 0, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const side = (date: string, piece: string | null, label: string | null) => [dateFr(date), piece, label].filter(Boolean).join(" · ");
 const dateFr = (d: string | null) => (d ? formatDate(d) : "");
 
 /**
@@ -90,24 +92,13 @@ export function GlLettering() {
             <CardDescription>{tr("gl:lettering.un_debit_et_un_credit_non_lettres")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2">
-            <Table data-testid="lettering-proposals">
-              <TableHeader><TableRow>
-                <TableHead>{tr("gl:lettering.montant")}</TableHead><TableHead>{tr("gl:lettering.debit")}</TableHead><TableHead>{tr("gl:lettering.credit")}</TableHead><TableHead />
-              </TableRow></TableHeader>
-              <TableBody>
-                {proposals.map((p) => (
-                  <TableRow key={p.debit_line_id + p.credit_line_id}>
-                    <TableCell className="font-medium">{fmt(p.amount)}</TableCell>
-                    <TableCell className="text-xs">{dateFr(p.debit_date)} · {p.debit_piece} · {p.debit_label}</TableCell>
-                    <TableCell className="text-xs">{dateFr(p.credit_date)} · {p.credit_piece} · {p.credit_label}</TableCell>
-                    <TableCell className="text-right">
-                      <Button size="sm" variant="outline" disabled={readOnly || letter.isPending}
-                        onClick={() => letter.mutate({ lineIds: [p.debit_line_id, p.credit_line_id] })}>{tr("gl:lettering.lettrer")}</Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <LedgerList<(typeof proposals)[number]> id="gl-lettering-proposals" label={tr("gl:lettering.propositions_liste")} testId="lettering-proposals" empty="" scope={account ?? ""} rows={proposals} rowKey={(p) => p.debit_line_id + p.credit_line_id} columns={[
+              { key: "debit", label: tr("gl:lettering.debit"), kind: "primary", text: (p) => side(p.debit_date, p.debit_piece, p.debit_label), sort: (p) => p.debit_date, cell: (p) => side(p.debit_date, p.debit_piece, p.debit_label) },
+              { key: "credit", label: tr("gl:lettering.credit"), wide: true, text: (p) => side(p.credit_date, p.credit_piece, p.credit_label), sort: (p) => p.credit_date, cell: (p) => side(p.credit_date, p.credit_piece, p.credit_label) },
+              amount("amount", tr("gl:lettering.montant"), (p) => p.amount),
+              { key: "action", label: "", kind: "actions", pin: "end", cellClassName: "text-right", cell: (p) => <Button size="sm" variant="outline" disabled={readOnly || letter.isPending}
+                onClick={() => letter.mutate({ lineIds: [p.debit_line_id, p.credit_line_id] })}>{tr("gl:lettering.lettrer")}</Button> },
+            ]} />
             <Button size="sm" className="self-start" data-testid="lettering-accept-all" disabled={readOnly || running}
               onClick={() => void letterAllProposals()}>
               {running && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}{tr("gl:lettering.lettrer_toutes_les_propositions")}
@@ -125,28 +116,16 @@ export function GlLettering() {
             : error ? <p className="text-xs text-destructive">{(error as Error).message}</p>
             : items.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:lettering.compte_entierement_lettre")}</p>
             : (
-              <Table data-testid="lettering-open-items">
-                <TableHeader><TableRow>
-                  <TableHead className="w-8" /><TableHead>{tr("gl:lettering.date")}</TableHead><TableHead>{tr("gl:lettering.piece")}</TableHead><TableHead>{tr("gl:lettering.libelle")}</TableHead>
-                  <TableHead className="text-right">{tr("gl:lettering.debit")}</TableHead><TableHead className="text-right">{tr("gl:lettering.credit")}</TableHead><TableHead>{tr("gl:lettering.lettrage")}</TableHead>
-                </TableRow></TableHeader>
-                <TableBody>
-                  {items.map((l) => (
-                    <TableRow key={l.line_id}>
-                      <TableCell>
-                        <input type="checkbox" aria-label={tr("gl:lettering.selectionner_v0", { v0: l.piece_number ?? l.line_id })} disabled={readOnly}
-                          checked={selected.has(l.line_id)} onChange={() => setSelected(toggleLine(items, selected, l.line_id))} />
-                      </TableCell>
-                      <TableCell>{dateFr(l.entry_date)}</TableCell>
-                      <TableCell className="text-xs">{l.piece_number}</TableCell>
-                      <TableCell className="text-xs">{l.description}</TableCell>
-                      <TableCell className="text-right">{l.debit ? fmt(l.debit) : ""}</TableCell>
-                      <TableCell className="text-right">{l.credit ? fmt(l.credit) : ""}</TableCell>
-                      <TableCell className="text-xs">{l.lettering_code ? `${l.lettering_code} (reste ${fmt(l.group_residual)})` : ""}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <LedgerList<(typeof items)[number]> id="gl-lettering-items" label={tr("gl:lettering.lignes_non_soldees")} testId="lettering-open-items" empty="" scope={`${account}|${asOf}`} rows={items} rowKey={(l) => l.line_id} onFilter={() => setSelected(new Set())} columns={[
+                { key: "select", label: "", kind: "selection", pin: "start", cellClassName: "w-8", cell: (l) => <input type="checkbox" aria-label={tr("gl:lettering.selectionner_v0", { v0: l.piece_number ?? l.line_id })} disabled={readOnly}
+                  checked={selected.has(l.line_id)} onChange={() => setSelected(toggleLine(items, selected, l.line_id))} /> },
+                { key: "piece", label: tr("gl:lettering.piece"), kind: "primary", text: (l) => l.piece_number, cell: (l) => l.piece_number },
+                day("date", tr("gl:lettering.date"), (l) => l.entry_date),
+                { key: "label", label: tr("gl:lettering.libelle"), wide: true, text: (l) => l.description, cell: (l) => l.description },
+                amount("debit", tr("gl:lettering.debit"), (l) => l.debit, true),
+                amount("credit", tr("gl:lettering.credit"), (l) => l.credit, true),
+                { key: "code", label: tr("gl:lettering.lettrage"), filter: "values", text: (l) => l.lettering_code, cell: (l) => (l.lettering_code ? `${l.lettering_code} (reste ${fmt(l.group_residual)})` : "") },
+              ]} />
             )}
           {!readOnly && (
             <div className="flex flex-wrap items-center gap-3 border-t pt-2 text-xs" data-testid="lettering-footer">

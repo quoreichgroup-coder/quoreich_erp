@@ -69,7 +69,7 @@ class NumerotationFacturesIT {
     assertThat(emettre(PostgresFixture.ALPHA_USER, CLIENT_A, "2030-03-02", "INV-AUTRE")).isEqualTo("INV-2030-0002");
     assertThat(rows("SELECT je.description FROM ar_invoices i JOIN journal_entries je ON je.id = i.journal_entry_id"
             + " WHERE i.invoice_number = 'INV-2030-0002'"))
-        .containsExactly("AR Invoice: INV-2030-0002");
+        .containsExactly("Facture INV-2030-0002, Client Alpha 1");
   }
 
   @Test
@@ -122,7 +122,7 @@ class NumerotationFacturesIT {
     assertThat(emettre(PostgresFixture.BETA_USER, CLIENT_B, "2030-05-03", "X")).isEqualTo("FAC-2030-00500");
     assertThat(emettre(PostgresFixture.BETA_USER, CLIENT_B, "2030-05-04", "X")).isEqualTo("FAC-2030-00501");
     // Les compteurs d'Alpha n'ont pas bougé.
-    assertThat(rows("SELECT period || ':' || next_number FROM document_counters WHERE tenant_id = '" + A
+    assertThat(rows("SELECT period || ':' || next_number FROM document_counters WHERE doc_type = 'invoice' AND tenant_id = '" + A
             + "' ORDER BY period"))
         .containsExactly("2030:5", "2031:2");
   }

@@ -17909,6 +17909,118 @@
         }
       }
     },
+    "/api/v1/gl/transfers/selection/preview" : {
+      "post" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Simuler le transfert d'écritures ou de lots choisis (V494)",
+        "operationId" : "previewGlSelectionTransfer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/transfers/selection/post" : {
+      "post" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Transférer les écritures ou les lots choisis, en entier ou pas du tout (V494)",
+        "operationId" : "postGlSelectionTransfer",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/recurring-entries" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -18858,6 +18970,62 @@
             "format" : "uuid"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/journal-entries/post" : {
+      "post" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Comptabiliser des écritures manuelles en brouillon, chacune avec son résultat (V494)",
+        "operationId" : "postManualJournalEntries",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -41418,6 +41586,51 @@
         }
       }
     },
+    "/api/v1/ar/invoice-batches" : {
+      "get" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Lots de saisie des factures clients, avec leur état calculé et leurs lots du grand livre",
+        "operationId" : "listArInvoiceBatches",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ar/dunning/status" : {
       "get" : {
         "tags" : [ "Relances clients" ],
@@ -44469,6 +44682,15 @@
           "exchangeRate" : {
             "type" : "number",
             "description" : "Cours (1 unité de devise en devise de la société) ; vide = cours enregistré à la date de la facture"
+          },
+          "entryBatchId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Lot de saisie ; vide = lot du mois de la facture"
+          },
+          "draft" : {
+            "type" : "boolean",
+            "description" : "true : enregistrer en brouillon dans le lot, sans numéro légal ni écriture ; sinon la facture est émise"
           }
         }
       },
@@ -44920,9 +45142,19 @@
           },
           "fxTotal" : {
             "type" : "number"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "Ordre de saisie : départage deux brouillons de même date à l'émission groupée"
+          },
+          "entryBatchId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Lot de saisie (V492) ; absent pour une facture émise avant les lots"
           }
         },
-        "required" : [ "amountPaid", "balance", "customerId", "dueDate", "id", "invoiceDate", "invoiceNumber", "status", "subtotal", "taxAmount", "total" ]
+        "required" : [ "amountPaid", "balance", "createdAt", "customerId", "dueDate", "id", "invoiceDate", "invoiceNumber", "status", "subtotal", "taxAmount", "total" ]
       },
       "ArPaymentView" : {
         "type" : "object",
