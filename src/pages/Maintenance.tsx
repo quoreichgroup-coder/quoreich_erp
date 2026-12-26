@@ -59,10 +59,12 @@ function Dashboard({ tenantId, today, permissions }: { tenantId: string; today: 
     { key: "open", label: tr("maintenance:messages.ordres_a_executer"), value: String(counts.open), to: "/maintenance/transactions?tab=orders&status=draft,released" },
     { key: "progress", label: tr("maintenance:messages.ordres_en_cours"), value: String(counts.inProgress), to: "/maintenance/transactions?tab=orders&status=in_progress" },
   ];
+  const waits = (orders.data?.rows ?? []).filter((o) => o.waiting).length;
+  tiles.splice(reports && k ? 3 : tiles.length, 0, { key: "waiting", label: tr("maintenance:waits.tile"), value: String(waits), to: "/maintenance/transactions?tab=orders&waiting=1" });
   const loading = orders.isPending || (reports && kpi.isPending);
   return <div className="space-y-4">
     {kpi.error && <p role="alert" className="text-sm text-destructive">{kpi.error.message}</p>}
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className={`grid gap-3 sm:grid-cols-2 ${tiles.length === 9 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
       {tiles.map((t) => <Card key={t.key} data-testid={`kpi-maintenance-${t.key}`}>
         <CardHeader className="pb-1"><CardTitle className="text-sm font-medium text-muted-foreground">{t.label}</CardTitle></CardHeader>
         <CardContent className="text-2xl font-semibold">{loading ? "…" : t.to

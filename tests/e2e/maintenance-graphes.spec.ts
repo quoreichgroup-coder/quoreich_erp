@@ -81,9 +81,9 @@ test("tableau de bord : les tuiles mènent au détail de leur chiffre et la pér
   page.on("request", (r) => { if (/rpc\/maintenance/.test(r.url())) { const b = r.postDataJSON(); if (b._action === "read_kpis") lectures.push(b._data.from); } });
   await page.goto("/maintenance");
   const tuiles = page.locator("[data-testid^='kpi-maintenance-']:not([data-testid='kpi-maintenance-period'])");
-  await expect(tuiles).toHaveCount(8, { timeout: 30_000 });
+  await expect(tuiles).toHaveCount(9, { timeout: 30_000 });
   // Les plans en échec restent sans lien : aucun écran ne les liste.
-  await expect(tuiles.getByRole("link")).toHaveCount(7);
+  await expect(tuiles.getByRole("link")).toHaveCount(8);
   await expect(page.getByTestId("kpi-maintenance-failed-plans").getByRole("link")).toHaveCount(0);
   await expect(page.getByTestId("kpi-maintenance-period")).toContainText("mois en cours");
   // Un chiffre sans liste exacte mène au rapport qui le détaille, et le lien le dit.

@@ -13,7 +13,7 @@ export type EquipmentCondition = "serviceable" | "degraded" | "unserviceable";
 export type Criticality = "low" | "medium" | "high";
 export type Consequence = "safety" | "environment" | "production" | "cost";
 export type CriticalityAssessment = { [K in Consequence]: Criticality | null } & { criticality: Criticality; note: string | null; assessed_by_name: string | null; assessed_at: string };
-export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part" | "detection";
+export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part" | "detection" | "waiting_reason";
 
 export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
@@ -52,7 +52,9 @@ export type MaintenanceWriteAction =
   // V487 (lot H) : criticité par conséquences, pièces critiques, valeur de remplacement, objectifs.
   | "save_reliability_settings" | "assess_criticality" | "set_replacement_value" | "mark_critical_part"
   // V501 : relations logiques entre ordres.
-  | "save_order_link" | "delete_order_link" | "realign_successors";
+  | "save_order_link" | "delete_order_link" | "realign_successors"
+  // V503 : ordre en attente, reprise, réouverture après la clôture technique.
+  | "wait_order" | "resume_order" | "reopen_order";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -73,13 +75,15 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_reliability_settings" | "read_critical_parts" | "read_equipment_costs" | "read_schedule_weeks"
   // V489 : charge d'un poste, personne par personne.
   | "read_center_people"
+  // V503 : jours d'attente par motif.
+  | "read_order_waits"
   // V500 : prélèvement à part, sortie non prévue, semaine des ressources.
-  | "read_pick_orders" | "read_issue_stock" | "read_week_resources" | "read_order_links" | "read_successor_moves";
+  | "read_pick_orders" | "read_recent_issues" | "read_issue_stock" | "read_week_resources" | "read_order_links" | "read_successor_moves";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
   structure_id?: string | null }
-export interface MaintenanceReference { id: string; kind: ReferenceKind; code: string; label: string; active: boolean; version: number }
+export interface MaintenanceReference { id: string; kind: ReferenceKind; code: string; label: string; active: boolean; comment_required?: boolean; version: number }
 export interface MaintenanceEquipment {
   id: string; code: string; name: string; model: string | null; asset_code: string | null; location: string | null;
   condition: string | null; functional_location_id: string | null; parent_equipment_id: string | null;
@@ -169,6 +173,13 @@ export function desiredWindow(observed: string, priority: MaintenancePriority, d
   };
   return { start: shift(delay.start_days), end: shift(delay.end_days) };
 }
+/** V503 : attente en cours d'un ordre ; elle s'ajoute à son statut. */
+export interface OrderWait {
+  id: string; reason_id: string; reason_code: string; reason_label: string; note: string | null; expected_on: string | null; started_at: string; started_by_name: string;
+}
+/** Motifs de départ d'une société qui n'a pas encore les siens ; la base les crée à la première attente. */
+export const STANDARD_WAITING_REASONS = ["PIECES", "ARRET", "PRESTATAIRE", "PERSONNEL", "SECURITE"] as const;
+
 export interface MaintenanceOrderSummary {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string;
   equipment_code: string; equipment_name: string; notification_number: string | null; planned_start: string | null;
@@ -179,6 +190,7 @@ export interface MaintenanceOrderSummary {
   order_type?: "corrective" | "preventive" | "inspection";
   /** V462 : ordre supérieur (null = aucun), son numéro, et nombre de sous-ordres directs. */
   parent_id?: string | null; parent_number?: string | null; children?: number;
+  waiting?: OrderWait | null;
 }
 export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
@@ -218,7 +230,7 @@ export interface MaintenanceOrderListOperation {
 
 export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value" | "operations"> {
   description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
-  cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
+  cancel_reason: string | null; cause_id?: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
   /** V486 : ordre lancé en urgence, en un geste. */
   emergency?: boolean;
   /** V460 : motif saisi à la libération d'un ordre sur un équipement sous garantie. */
@@ -240,6 +252,7 @@ export interface MaintenanceOrderExtra {
   availability: { material_id: string; item_code: string; shortage: number; requested: number; residual: number }[];
   costs: MaintenanceCosts; analytic_code: string | null; labour_entry_piece: string | null;
   analytic_name?: string | null;
+  waiting?: OrderWait | null;
 }
 
 export interface MaintenanceOrderService {
@@ -251,7 +264,7 @@ export const PRIORITY_LABEL: Record<MaintenancePriority, string> = lazyValue(() 
 export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted"), closed: tr("maintenance:labels.notification_status.closed") }));
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
 export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
-export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part"), detection: tr("maintenance:labels.reference_kind.detection") }));
+export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part"), detection: tr("maintenance:labels.reference_kind.detection"), waiting_reason: tr("maintenance:labels.reference_kind.waiting_reason") }));
 export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
@@ -686,6 +699,7 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   update: tr("maintenance:labels.event.update"),
   release: tr("maintenance:labels.event.release"),
   confirm: tr("maintenance:labels.event.confirm"),
+  wait: tr("maintenance:labels.event.wait"), resume: tr("maintenance:labels.event.resume"), reopen: tr("maintenance:labels.event.reopen"),
   reverse_confirmation: tr("maintenance:labels.event.reverse_confirmation"),
   assign_operation: tr("maintenance:labels.event.assign_operation"),
   issue_parts: tr("maintenance:labels.event.issue_parts"),

@@ -28,6 +28,17 @@ describe("commandes d'un ordre", () => {
     expect(working.more).toContain("close");
     expect(bar({ status: "in_progress", confirmations: [final] })).toMatchObject({ primary: "close", blocked: {} });
   });
+  it("en attente : la reprise passe devant, la clôture attend, le temps reste possible", () => {
+    const b = bar({ status: "in_progress", confirmations: [final], extra: { waiting: { id: "w" }, availability: [] } });
+    expect(b).toMatchObject({ primary: "resume", blocked: { close: "waiting" } });
+    expect([...b.secondary, ...b.more]).toEqual(expect.arrayContaining(["confirm", "wait", "close"]));
+    expect(bar({ status: "released" }).more).toContain("wait");
+  });
+  it("clôturé techniquement : la réouverture reste discrète et suit le droit de clôture", () => {
+    expect(bar({ status: "technically_closed" }).more).toContain("reopen");
+    expect(bar({ status: "technically_closed", financially_closed_at: "2026-12-01" }).more).not.toContain("reopen");
+    expect(bar({ status: "technically_closed" }, "autre", { "maintenance.plan": true }).more).not.toContain("reopen");
+  });
   it("jamais plus de trois commandes à vue, aucune perdue ni répétée, annulation toujours discrète", () => {
     for (const status of ["draft", "released", "in_progress", "technically_closed", "cancelled"]) {
       const b = bar({ status, materials: [{ issued_quantity: 2, returned_quantity: 0 }], extra: { services: [{ id: "s" }], availability: [] } });
@@ -43,7 +54,7 @@ describe("commandes d'un ordre", () => {
   });
   it("sans droit, rien n'est proposé", () => {
     expect(bar({ status: "in_progress" }, "autre", {})).toEqual({ primary: null, secondary: [], more: [], blocked: {} });
-    expect(bar({ status: "in_progress" }, "autre", { "maintenance.execute": true })).toMatchObject({ primary: "confirm", secondary: ["unplanned"], blocked: {} });
+    expect(bar({ status: "in_progress" }, "autre", { "maintenance.execute": true })).toMatchObject({ primary: "confirm", secondary: ["unplanned", "wait"], blocked: {} });
   });
 });
 

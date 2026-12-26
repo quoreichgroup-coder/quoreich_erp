@@ -147,6 +147,81 @@ class MaintenanceAnnulationSortieIT {
     assertThat(PostgresFixture.textAsAdmin(DB, "SELECT count(*) FROM stock_batches WHERE item_id='" + grease + "'")).isEqualTo("2");
   }
 
+  @Test
+  @DisplayName("V502 : toute une sortie annulée en un geste, ou rien ; la sortie non prévue quitte l'ordre ; le temps contre-passé ne retient plus l'ordre")
+  void annulerToutUnPrelevement() throws Exception {
+    String equipment = equipment(planner, tenant, "Convoyeur"), belt = item("BANDE", "none"), rag = item("CHIFFON", "none"), warehouse = warehouse(false);
+    stock(belt, warehouse, null, null, null, 10, 50);
+    stock(rag, warehouse, null, null, null, 10, 2);
+    JsonNode order = order(equipment, belt, warehouse, 4, "2030-02-10");
+    // Quatre bandes prévues, une de plus et trois chiffons non prévus : une seule sortie, deux lignes.
+    ObjectNode extra = versioned(order).put("reason", "Bande abîmée à la pose");
+    var lines = extra.putArray("lines");
+    lines.add(JSON.createObjectNode().put("item_id", belt).put("warehouse_id", warehouse).put("quantity", 5));
+    lines.add(JSON.createObjectNode().put("item_id", rag).put("warehouse_id", warehouse).put("quantity", 3));
+    JsonNode issued = rpc(planner, "issue_unplanned", extra).path("order");
+    assertThat(issued.path("materials").size()).isEqualTo(2);
+
+    JsonNode recent = rpc(planner, "read_recent_issues", scope());
+    assertThat(recent.path("truncated").asBoolean()).isFalse();
+    assertThat(recent.path("picks").size()).isEqualTo(1);
+    JsonNode pick = recent.path("picks").get(0);
+    assertThat(pick.path("order_number").asString()).isEqualTo(order.path("number").asString());
+    assertThat(pick.path("lines").size()).isEqualTo(2);
+    for (JsonNode l : pick.path("lines")) assertThat(l.path("cancellable").asBoolean()).isTrue();
+    assertThat(rpc(stranger, "read_recent_issues", JSON.createObjectNode().put("expected_tenant_id", other)).path("picks").size()).isZero();
+    assertRefusal("22023", () -> rpc(planner, "read_recent_issues", scope().put("days", 0)));
+
+    String first = pick.path("lines").get(0).path("id").asString(), second = pick.path("lines").get(1).path("id").asString();
+    // Une ligne étrangère : rien ne bouge, pas même la bonne.
+    assertRefusal("QG050", () -> rpc(planner, "cancel_issue", many(issued, "Erreur", first, uuid())));
+    assertRefusal("42501", () -> rpc(viewer, "cancel_issue", many(issued, "Erreur", first, second)));
+    assertRefusal("22023", () -> rpc(planner, "cancel_issue", many(issued, "Erreur")));
+    assertThat(quantities(belt, rag)).isEqualTo("5 7");
+
+    JsonNode clean = rpc(planner, "cancel_issue", many(issued, "Mauvais ordre", first, second)).path("order");
+    assertThat(quantities(belt, rag)).isEqualTo("10 10");
+    assertThat(clean.path("status").asString()).isEqualTo("released");
+    // Le chiffon n'était pas prévu : il n'est plus demandé. Les quatre bandes prévues le restent.
+    assertThat(clean.path("materials").size()).isEqualTo(1);
+    assertThat(clean.path("materials").get(0).path("planned_quantity").decimalValue()).isEqualByComparingTo("4");
+    JsonNode waiting = rpc(planner, "read_pick_orders", scope()).path("orders");
+    assertThat(waiting.size()).isEqualTo(1);
+    assertThat(waiting.get(0).path("lines").asInt()).isEqualTo(1);
+    assertThat(PostgresFixture.textAsAdmin(DB, "SELECT bool_and(net=0) FROM (SELECT l.account_id,sum(l.debit-l.credit) net FROM stock_movements m JOIN journal_lines l"
+        + " ON l.entry_id=m.journal_entry_id WHERE m.reference_id='" + order.path("id").asString() + "' GROUP BY 1) x")).isEqualTo("t");
+    for (JsonNode l : rpc(planner, "read_recent_issues", scope()).path("picks").get(0).path("lines")) {
+      assertThat(l.path("cancelled").asBoolean()).isTrue();
+      assertThat(l.path("cancellable").asBoolean()).isFalse();
+    }
+
+    // La même pièce peut ressortir, prévue cette fois par une nouvelle sortie non prévue.
+    ObjectNode again = versioned(clean).put("reason", "Nettoyage");
+    again.putArray("lines").add(JSON.createObjectNode().put("item_id", rag).put("warehouse_id", warehouse).put("quantity", 1));
+    JsonNode back = rpc(planner, "issue_unplanned", again).path("order");
+    assertThat(back.path("materials").size()).isEqualTo(2);
+    JsonNode free = rpc(planner, "cancel_issue", many(back, "Inutile", live(back))).path("order");
+
+    // Un temps saisi par erreur puis contre-passé : l'ordre redevient libéré et peut être annulé.
+    JsonNode timed = rpc(planner, "confirm", versioned(free).put("operation_id", free.path("operations").get(0).path("id").asString()).put("hours", 1)).path("order");
+    assertThat(timed.path("status").asString()).isEqualTo("in_progress");
+    JsonNode reversed = rpc(planner, "reverse_confirmation", versioned(timed)
+        .put("confirmation_id", timed.path("confirmations").get(0).path("id").asString()).put("reason", "Mauvais ordre")).path("order");
+    assertThat(reversed.path("status").asString()).isEqualTo("released");
+    assertThat(rpc(planner, "cancel_order", versioned(reversed).put("reason", "Doublon")).path("order").path("status").asString()).isEqualTo("cancelled");
+  }
+
+  private ObjectNode many(JsonNode order, String reason, String... issues) {
+    ObjectNode data = versioned(order).put("reason", reason);
+    var ids = data.putArray("issue_ids");
+    for (String id : issues) ids.add(id);
+    return data;
+  }
+
+  private static String quantities(String first, String second) {
+    return PostgresFixture.textAsAdmin(DB, "SELECT string_agg(trim_scale(quantity_on_hand)::text,' ' ORDER BY (id='" + second + "')) FROM items WHERE id IN ('" + first + "','" + second + "')");
+  }
+
   /** Stock, emplacements et lots d'un article, en une ligne comparable avant et après. */
   private static String state(String item) {
     return PostgresFixture.textAsAdmin(DB, "SELECT 'stock='||trim_scale(i.quantity_on_hand)||'@'||trim_scale(i.average_cost)||' bins='||coalesce((SELECT string_agg(b.code||':'||trim_scale(s.quantity),' ' ORDER BY b.code)"

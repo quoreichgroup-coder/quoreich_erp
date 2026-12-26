@@ -861,5 +861,6 @@
     "clear": "Clear filters and sorting",
     "by_account": "Total by account",
     "lines": "Lines"
-  }
+  },
+  "toggle_menu": "Show or hide the menu"
 }

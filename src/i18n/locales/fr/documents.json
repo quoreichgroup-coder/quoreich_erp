@@ -210,5 +210,25 @@
     "none": "Aucune écriture comptable rattachée à cette pièce.",
     "loading": "Chargement de l'écriture…",
     "unreadable": "Écriture illisible."
+  },
+  "attachment": {
+    "title": "Pièces jointes",
+    "title_count": "Pièces jointes ({{n}})",
+    "none": "Aucune pièce jointe.",
+    "delete": "Supprimer",
+    "delete_reason": "Motif de la suppression de « {{name}} » (le fichier reste archivé) :",
+    "show_deleted": "Afficher les pièces jointes supprimées ({{n}})",
+    "hide_deleted": "Masquer les pièces jointes supprimées ({{n}})",
+    "deleted_on": "supprimée le {{date}} : {{reason}}",
+    "file": "Fichier à joindre",
+    "category": "Catégorie",
+    "comment": "Commentaire",
+    "submit": "Joindre",
+    "added": "Pièce jointe ajoutée",
+    "removed": "Pièce jointe supprimée (gardée en archive)",
+    "missing": "Fichier introuvable",
+    "size_b": "{{n}} o",
+    "size_kb": "{{n}} Ko",
+    "size_mb": "{{n}} Mo"
   }
 }

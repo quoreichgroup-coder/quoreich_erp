@@ -1,12 +1,12 @@
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
-import { formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { formatDate, formatHours, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { PickListDialog } from "@/components/maintenance/orders/PickList";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -36,7 +36,7 @@ const orderId = (o: MaintenanceOrderSummary) => o.id;
 const ORDER_EXPORT_COLUMNS: { key: keyof MaintenanceOrderSummary; header: string }[] = [
   { key: "number", header: "N°" }, { key: "title", header: tr("maintenance:messages.objet") }, { key: "equipment_code", header: tr("maintenance:messages.equipement") },
   { key: "parent_number", header: tr("maintenance:tree.export_parent") },
-  { key: "status", header: tr("maintenance:messages.statut") }, { key: "priority", header: tr("maintenance:messages.priorite") }, { key: "planned_start", header: tr("maintenance:messages.debut_prevu") },
+  { key: "status", header: tr("maintenance:messages.statut") }, { key: "waiting", header: tr("maintenance:waits.column") }, { key: "priority", header: tr("maintenance:messages.priorite") }, { key: "planned_start", header: tr("maintenance:messages.debut_prevu") },
   { key: "planned_hours", header: tr("maintenance:messages.heures_prevues") }, { key: "actual_hours", header: tr("maintenance:messages.heures_reelles") }, { key: "parts_value", header: tr("maintenance:messages.pieces_xof") },
 ];
 
@@ -47,8 +47,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const [filter, filterState] = useListFilter();
   // V464 : retard et période sur les dates prévues, filtrés par la base comme le statut et la recherche.
   const [late, setLate] = useState(false);
+  const [params] = useSearchParams();
+  const [waiting, setWaiting] = useState(() => params.get("waiting") === "1");
   const [planned, setPlanned] = useState({ from: "", to: "" });
-  const list = useMaintenanceOrderList(tenantId, { ...filter, late, plannedFrom: planned.from || undefined, plannedTo: planned.to || undefined });
+  const list = useMaintenanceOrderList(tenantId, { ...filter, late, waiting, plannedFrom: planned.from || undefined, plannedTo: planned.to || undefined });
   // Vue arborescente : les sous-ordres suivent leur ordre supérieur quand il est dans la liste, avec un retrait.
   const [asTree, setAsTree] = useState(false);
   const received = list.data?.rows;
@@ -58,6 +60,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     const ordered = treeOrder(flat);
     return { rows: ordered.map((x) => x.row), depth: new Map(ordered.map((x) => [x.row.id, x.depth])) };
   }, [received, asTree]);
+  const hasWaits = (received ?? []).some((o) => o.waiting);
   const hasTree = (received ?? []).some((o) => o.parent_id || (o.children ?? 0) > 0);
   const sel = useSelection(rows, orderId);
   const { run: runWithReply, busy: creating } = useMaintenanceRun(tenantId);
@@ -79,7 +82,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   // Audit S2 : l'export suit le droit maintenance.export, comme les garanties et les réclamations.
   const canExport = setup.permissions["maintenance.export"] === true;
   const exportRows = (format: ExportFormat, source: MaintenanceOrderSummary[] = sel.chosen) => exportTable(format,
-    source.map((o) => ({ ...o, status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
+    source.map((o) => ({ ...o, waiting: o.waiting?.reason_label ?? "", status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
     ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
   // À la fermeture (bouton ou Retour), le focus revient sur l'ordre quitté : le clavier reprend où il en était.
   const lastOpened = useRef<string | null>(null);
@@ -98,10 +101,11 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const operationsFilteredRef = useRef(false);
   const isOpenRef = (id: string) => operationsFilteredRef.current || expanded.has(id);
   // Situations : raccourcis du filtre de statut porté par la base, pas un second filtre.
-  const situations = [{ value: "", late: false, label: tr("maintenance:orders_list.tab_all") },
-    { value: "draft,released,in_progress", late: false, label: tr("maintenance:orders_list.tab_open") },
-    { value: "technically_closed", late: false, label: tr("maintenance:orders_list.tab_done") },
-    { value: "", late: true, label: tr("maintenance:orders_list.tab_late") }];
+  const situations = [{ value: "", late: false, waiting: false, label: tr("maintenance:orders_list.tab_all") },
+    { value: "draft,released,in_progress", late: false, waiting: false, label: tr("maintenance:orders_list.tab_open") },
+    { value: "technically_closed", late: false, waiting: false, label: tr("maintenance:orders_list.tab_done") },
+    { value: "", late: true, waiting: false, label: tr("maintenance:orders_list.tab_late") },
+    { value: "", late: false, waiting: true, label: tr("maintenance:waits.tab") }];
   const operationsText = (o: MaintenanceOrderSummary) => (o.operations ?? []).map((op) => `${op.description} ${op.work_center_code ?? ""}`).join(" · ");
   const grid = useGrid<MaintenanceOrderSummary>("orders", [
     { key: "select", label: "", kind: "selection", pin: "start",
@@ -127,6 +131,10 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
     { key: "status", label: tr("maintenance:transactions.statut"), text: (o) => ORDER_STATUS_LABEL[o.status],
       external: { value: filterState.status, set: filterState.setStatus, options: statuses },
       cell: (o) => <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} /> },
+    // La colonne n'apparaît que si un ordre de la liste attend.
+    ...(hasWaits ? [{ key: "waiting", label: tr("maintenance:waits.column"), filter: "values" as const, text: (o: MaintenanceOrderSummary) => o.waiting?.reason_label ?? "—",
+      cell: (o: MaintenanceOrderSummary) => o.waiting ? <><span className="font-medium">{o.waiting.reason_label}</span>
+        {o.waiting.expected_on && <span className="block text-xs text-muted-foreground">{tr("maintenance:waits.expected_on", { day: formatDate(o.waiting.expected_on) })}</span>}</> : "—" }] : []),
     { key: "operations", label: tr("maintenance:transactions.operations"), headClassName: selected ? "md:hidden" : "md:max-xl:hidden",
       cellClassName: selected ? "md:hidden" : "md:max-xl:hidden", text: operationsText, sort: (o) => o.operations?.length ?? 0,
       cell: (o) => o.operations ? o.operations.length : "—" },
@@ -179,9 +187,9 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       <CardContent className="overflow-x-auto p-0 pb-4">
         <LoadError query={list} className="px-6" />
         <div role="group" aria-label={tr("maintenance:orders_list.situation")} className="mb-3 flex flex-wrap gap-1 px-6" data-testid="eam-orders-situations">
-          {situations.map((s) => { const on = filterState.status === s.value && late === s.late;
+          {situations.map((s) => { const on = filterState.status === s.value && late === s.late && waiting === s.waiting;
             return <Button key={s.label} type="button" size="sm" variant={on ? "default" : "outline"}
-              aria-pressed={on} className="max-md:min-h-11" onClick={() => { setLate(s.late); filterState.setStatus(s.value); }}>{s.label}</Button>; })}
+              aria-pressed={on} className="max-md:min-h-11" onClick={() => { setLate(s.late); setWaiting(s.waiting); filterState.setStatus(s.value); }}>{s.label}</Button>; })}
         </div>
         <fieldset className="mb-3 flex flex-wrap items-end gap-3 px-6" data-testid="eam-orders-planned">
           <legend className="sr-only">{tr("maintenance:orders_list.planned_period")}</legend>
