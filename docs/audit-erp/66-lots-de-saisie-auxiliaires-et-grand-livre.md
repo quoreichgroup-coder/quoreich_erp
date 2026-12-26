@@ -306,3 +306,50 @@ Accord du propriétaire : « Construis-les ».
 **Écran** : Grand livre → Transactions → « Lots de saisie ». Depuis un lot, la saisie reste ouverte après chaque écriture, pour enchaîner. Le lot se choisit aussi dans la saisie ordinaire, et par « Ranger dans un lot… » sur des brouillons cochés.
 
 **Reste ouvert, à décider** : un brouillon enregistré ne se modifie pas et ne se supprime pas depuis l'écran, avant comme après ce lot de travaux. Une écriture refusée pour déséquilibre reste donc dans son lot. Le brouillon porte déjà un numéro de pièce : le supprimer laisserait un trou dans la numérotation. La règle est à confirmer par le propriétaire et l'expert-comptable.
+
+### 6.7 Corriger ou supprimer un brouillon manuel (règle proposée le 26/12/2026, non codée)
+
+**Constat, sondé sur la base d'essai dans une transaction annulée**
+
+| # | Constat | Effet |
+|---|---|---|
+| 1 | Aucune fonction ni aucun écran ne modifie un brouillon | Une écriture refusée pour déséquilibre reste bloquée dans son lot |
+| 2 | Le numéro de pièce est pris dès l'enregistrement du brouillon | Supprimer un brouillon laisse un trou |
+| 3 | Un administrateur peut déjà supprimer un brouillon par l'API Supabase, sans passer par l'écran | Le trou est possible aujourd'hui. La piste d'audit garde la trace de la suppression |
+| 4 | La date d'un brouillon se change par la même voie, le lot du grand livre ne suit pas | `OD-2026-000002` daté du 15/01/2027 restait dans `LOT-OD-2026-12` |
+| 5 | L'origine d'un brouillon manuel se change aussi (`ar_invoice` accepté) | Une écriture manuelle peut se présenter comme venant d'un livre auxiliaire |
+
+Production, lecture seule le 26/12/2026 : 0 brouillon, 0 série de pièces avec un trou. Aucune reprise de données à prévoir.
+
+**Références**
+- Règle interne R-TR-09 (`03-regles-metier.md`) : la numérotation légale est attribuée à la validation. Les factures clients la suivent (`BROUILLON-…`, puis numéro à l'émission). Les brouillons du grand livre non.
+- Sage 300, aide « Editing a Batch » et « Deleting a Batch » : un lot non comptabilisé se modifie et se supprime. L'aide des comptes fournisseurs précise que le numéro d'une écriture supprimée n'est pas réutilisé.
+- SAP, aide « Deleting Parked Documents » : le numéro d'une pièce préenregistrée supprimée n'est pas réutilisable. Le trou est donc admis par SAP.
+- Odoo (forum et module communautaire, pas la documentation officielle) : un brouillon n'a pas de numéro, il le reçoit à la comptabilisation.
+- AUDCIF, article 22 : lu seulement par des sources secondaires. La validation rend l'enregistrement définitif. Le texte officiel est à confirmer par l'expert-comptable.
+
+**Règle proposée**
+
+| # | Décision | Proposition |
+|---|---|---|
+| B1 | Quand donner le numéro de pièce d'une écriture manuelle | À la comptabilisation. Le brouillon porte un numéro provisoire `BR-OD-…`. Supprimer un brouillon ne laisse plus de trou |
+| B2 | Que peut-on modifier | Date, libellé, lignes, comptes, montants, sections, lot de saisie. Pas l'origine |
+| B3 | Jusqu'à quand | Tant que l'écriture est en brouillon ou rejetée. Une écriture soumise se corrige après rejet. Une écriture comptabilisée se contre-passe |
+| B4 | Qui | Administrateur et comptable, comme la saisie. La piste d'audit garde l'auteur de chaque modification |
+| B5 | Supprimer | Mêmes personnes, avec confirmation, sans motif. Un brouillon déjà numéroté avant cette règle se modifie mais ne se supprime pas |
+
+**Garde-fous**
+- Changer la date recalcule le lot du grand livre, sur tous les chemins.
+- L'origine d'une écriture ne change plus après sa création.
+- Deux personnes sur le même brouillon : la seconde est prévenue et ne remplace pas la première.
+- Un brouillon né d'un import ou d'un abonnement garde son lien : il se modifie, sa suppression est refusée avec un message clair.
+- Les pièces jointes d'un brouillon supprimé restent archivées, selon la règle des pièces jointes.
+- Les écritures des livres auxiliaires ne changent pas : même numéro, même moment.
+
+**Plan (V496)**
+1. Base : numéro provisoire, numéro à la comptabilisation, `update_journal_entry`, `delete_journal_entry`, gardes de date et d'origine.
+2. API : `PUT` et `DELETE /api/v1/gl/journal-entries/{id}`, contrat régénéré.
+3. Écran : « Modifier » et « Supprimer » dans le détail d'un brouillon et dans son lot. La saisie existante est réutilisée, préremplie.
+4. Tests : suite sans trou après suppression, changement de mois et d'année, écriture soumise, concurrence, droits, autre société, écrans de 320 à 1440 px, puis essai sur la base du propriétaire.
+
+**Risque principal** : le numéro de pièce est au cœur du grand livre. Le changement est limité aux écritures d'origine manuelle, et les états, exports et contrôles qui lisent ce numéro sont à rejouer.
