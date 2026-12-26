@@ -947,6 +947,8 @@ class SchemaMigrationIT {
           // V474 à V476 — budget : exercice, dérogation, notes de frais, états.
           "budget_year_bounds", "budget_year_of", "guard_budget_override", "check_budget_on_expense_report",
           "budget_open_commitments", "budget_gl_reconciliation", "budget_line_entries",
+          // V478 : concordance Maintenance / grand livre et ordres liés à une écriture (lecture).
+          "maintenance_gl_reconciliation", "journal_entry_maintenance_orders",
           // V450 — mesure de base de la saisie (WP31).
           "gl_automation_baseline",
           // V452 — grand livre et ventes : livré non facturé, livres auxiliaires sous leur propre nom.
@@ -1614,6 +1616,9 @@ class SchemaMigrationIT {
           "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
           // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
           "gl_accounts/trg_eam_follow_replaced_account",
+          // V479 : comptes de la Maintenance par rôles.
+          "tenant_posting_accounts/trg_maintenance_role_nature", "tenant_posting_accounts/trg_maintenance_role_to_settings",
+          "eam_settings/trg_maintenance_settings_to_roles",
           // V390 — échéance recalculée depuis la date de base tant que la facture n'est pas approuvée.
           "ap_invoices/trg_ap_invoice_terms_date", "ap_invoice_lines/trg_ap_invoice_lines_terms_date",
           "ap_invoices/trg_ap_invoice_lettering", "ap_invoices/trg_ap_invoice_paid_on", "goods_receipts/trg_ap_invoice_terms_date_on_receipt",

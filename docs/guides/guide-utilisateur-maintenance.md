@@ -17,13 +17,19 @@ Menu **Stocks → Maintenance** dans la barre latérale, organisé comme tous le
 | Entrée du menu | Adresse | Onglets | À quoi sert l'écran |
 |---|---|---|---|
 | Tableau de bord | `/maintenance` | — | Ordres dont le début prévu est dépassé. |
-| Transactions | `/maintenance/transactions` | Notifications, Ordres de travail, Préventif, Planification | Toutes les pièces du module : anomalies, ordres, plans préventifs, planning. `?tab=` ouvre un onglet. |
-| Données de base | `/maintenance/master-data` | Emplacements fonctionnels, Équipements, Postes de travail, Classes, Gammes, Calendriers | Structure technique et référentiels de préparation. |
-| Rapports | `/maintenance/reporting` | — | Indicateurs, coûts prévus et réels, fiabilité, Pareto des défaillances, liste des ordres exportable. |
+| Transactions | `/maintenance/transactions` | Notifications, Ordres de travail, Préventif, Planification, Mes travaux, Réclamations | Toutes les pièces du module : anomalies, ordres, plans préventifs, planning, travaux du technicien, réclamations de garantie. Un onglet n'apparaît qu'avec le droit correspondant. |
+| Données de base | `/maintenance/master-data` | Équipements, Emplacements fonctionnels, Postes de travail, Calendriers, Gammes, Classes, Équipes, Garanties, Pièces critiques | Structure technique et référentiels de préparation. |
+| Rapports | `/maintenance/reporting` | Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres | Une période, les indicateurs, puis un sujet par onglet avec ses graphes et ses tableaux. |
 | Contrôle | `/maintenance/control` | Ordres en retard, Avis non traités, Écarts d'heures, Séparation des tâches | Un contrôle par onglet, avec son nombre de cas. Chaque liste se trie, se filtre et s'exporte. |
-| Paramètres | `/maintenance/settings` | — | Libération, préventif, clôture, comptabilisation, temps d'ouverture, planning figé, référentiels. |
+| Paramètres | `/maintenance/settings` | Données de base, Ordres de travail, Exécution et préventif, Comptabilisation, Planification et équipes, Fiabilité et objectifs, Garanties | Les règles de la société, dans l'ordre où on les règle. |
 
 Le module doit être actif pour la société (**Administration → Modules**). Sinon, chaque écran l'indique et aucune opération n'est acceptée.
+
+**Tous les tableaux se lisent de la même façon.** Le menu de chaque en-tête trie, filtre ou masque la colonne. Les en-têtes se déplacent et s'élargissent. Les listes longues ont une recherche et des pages. Sur téléphone, une ligne devient une carte.
+
+**Disposition.** Sur les listes principales, le bouton « Disposition » garde sous un nom les colonnes, leur ordre, leur largeur, le tri et les filtres. Une disposition est personnelle, ou visible par toute la société si vous en avez le droit.
+
+**Codes.** Les numéros et les codes sont attribués à l'enregistrement, selon **Paramètres → Numérotation des pièces**. Un code saisi à la main reste accepté.
 
 ---
 
@@ -57,16 +63,18 @@ Séparation des tâches appliquée par la base de données :
 
 ## 3. Paramétrer le module (Paramètres)
 
-Droit `maintenance.settings`. Chaque bloc s'enregistre séparément.
+Droit `maintenance.settings`. L'écran a sept onglets. Chaque bloc s'enregistre séparément, et changer d'onglet garde la saisie commencée.
 
-1. **Libération des ordres** : « L'auteur d'un ordre ne peut pas le libérer ». Activé par défaut.
-2. **Préventif, clôture et comptabilisation** :
-   - contrôles de fin d'intervention obligatoires avant la clôture technique ;
-   - horizon d'appel par défaut et tolérance du préventif, en jours ;
-   - comptabiliser le coût de main-d'œuvre à la clôture financière : choisir un **compte de charge** et un **compte de contrepartie** (production immobilisée ou transfert de charges), distincts ;
-   - **compte des pièces consommées par les ordres** : vide = variation de stock (comportement par défaut). Changer ce compte exige aussi le droit `accounting.chart`. Un compte inactif ou de regroupement est refusé.
-3. **Disponibilité et planning figé** : heures d'ouverture par jour ouvré (plus de 0, au plus 24), calendrier d'ouverture, et « un planning figé doit être approuvé par une autre personne que son auteur ».
-4. **Référentiels** : symptômes, causes, dommages, parties d'objet, motifs de refus et de report. Aucun n'est prérempli. Un référentiel se désactive, il ne se supprime pas.
+1. **Données de base** : symptômes, causes, dommages, parties d'objet, motifs de refus et de report ; types d'avis avec le type d'ordre proposé ; délais par priorité. Un référentiel se désactive, il ne se supprime pas.
+2. **Ordres de travail** :
+   - « L'auteur d'un ordre ne peut pas le libérer ». Activé par défaut ;
+   - contrôles avant la libération et avant la clôture technique : pour chacun, ne pas contrôler, avertir ou bloquer ;
+   - nombre de niveaux de sous-ordres, de 1 à 5. Avec 1, les sous-ordres sont désactivés.
+3. **Exécution et préventif** : contrôles de fin d'intervention obligatoires, horizon d'appel et tolérance du préventif, calcul préventif automatique, tolérance de sortie des pièces, saisie du temps réservée à la personne affectée, comptabilisation du coût de main-d'œuvre et son moment.
+4. **Comptabilisation** : compte de charge et compte de contrepartie de la main-d'œuvre, compte des pièces consommées (vide = variation de stock), et passage des écritures au grand livre. Changer un compte exige aussi le droit `accounting.chart`. Un compte inactif ou de regroupement est refusé.
+5. **Planification et équipes** : heures d'ouverture par jour ouvré, calendrier d'ouverture, approbation d'un planning figé par une autre personne, prise en compte des jours fériés et des absences.
+6. **Fiabilité et objectifs** : conséquences qui donnent la criticité d'un équipement, et objectifs affichés sur les graphes. Sans objectif saisi, aucun jugement n'est affiché.
+7. **Garanties** : alerte avant la fin d'une garantie et délai de réclamation.
 
 Si le plan comptable remplace un compte choisi ici (remplacement de compte ou migration du plan), le paramétrage suit automatiquement le nouveau compte. L'opération est tracée dans l'historique.
 
@@ -74,10 +82,12 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 
 ## 4. Décrire les équipements (Données de base)
 
-1. **Emplacements fonctionnels** : arborescence du site (atelier, ligne, poste). Code, nom, emplacement parent. Import possible depuis Excel.
+1. **Emplacements fonctionnels** : arborescence du site (atelier, ligne, poste). Import possible depuis Excel. Un clic ouvre la **fiche de l'emplacement** : équipements installés, avis et ordres ouverts, plans, pièces propres à l'emplacement. « Structure et pièces » déplie les équipements et leurs composants jusqu'au dernier niveau.
 2. **Équipements** : la liste vient du registre Stocks. Pour chaque équipement :
    - **Décrire** : emplacement fonctionnel, équipement parent, criticité (faible, moyenne, élevée), classe ;
    - **Fiche** : mise en service, installation sur un emplacement, démontage, déclassement. Une installation ne peut pas chevaucher une autre ;
+   - **Évaluer la criticité** : une réponse par conséquence (sécurité, environnement, production, coût). Le niveau le plus haut l'emporte. Tant qu'il n'y a pas d'évaluation, la criticité choisie à la main reste valable ;
+   - **Valeur de remplacement** : elle sert à comparer le coût d'entretien au prix d'un équipement neuf ;
    - **Historique** : notifications, ordres et mouvements de garde ;
    - **Étiquettes QR** (sélection multiple) et **Identifier** : scanner ou saisir le code pour ouvrir l'équipement ;
    - **Importer** : modèle Excel des emplacements ou des équipements. Les en-têtes du modèle restent en français dans les deux langues.
@@ -85,6 +95,9 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 4. **Classes** : caractéristiques typées (texte, nombre, date, oui / non, liste de valeurs) héritées par les équipements de la classe.
 5. **Gammes** : opérations, heures prévues, contrôles de fin d'intervention, pièces. Une gamme est versionnée : seule une version libérée s'applique à un ordre.
 6. **Calendriers** : jours ouvrés et exceptions datées. Une exception remplace les heures du jour.
+7. **Équipes** : membres d'un poste et cycles de rotation, par exemple 14 jours à 12 h puis 14 jours de repos. La maintenance voit seulement « absent », jamais le motif.
+8. **Garanties** : couverture de chaque équipement, à une date ou à une valeur de compteur.
+9. **Pièces critiques** : pièces dont le manque arrête un équipement critique, avec leur stock et leurs seuils.
 
 ---
 
@@ -92,9 +105,13 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 
 ### 5.1 Notification
 
-Onglet **Notifications**, droit `maintenance.notify`. Saisir l'équipement, le symptôme, la priorité et la description. L'écran fonctionne sur téléphone.
+Onglet **Notifications**, droit `maintenance.notify`. Saisir le type d'avis, l'équipement, le symptôme, la priorité et la description. Le type d'avis dit quels champs sont attendus et propose le type d'ordre. L'écran fonctionne sur téléphone. Un clic sur une ligne ouvre la fiche de l'avis, avec son historique et l'impression.
 
-Le préparateur (`maintenance.plan`) **qualifie**, **refuse avec un motif**, ou **crée l'ordre**. L'ordre reprend le titre, la priorité et l'équipement ; la notification passe à « Ordre créé ».
+Le préparateur (`maintenance.plan`) **qualifie**, **refuse avec un motif**, ou **crée l'ordre**. L'ordre reprend le titre, la priorité et l'équipement ; la notification passe à « Ordre créé ». L'équipement ne change plus une fois l'ordre créé.
+
+Deux raccourcis :
+- **Urgence** : cocher « Urgence : créer et libérer l'ordre tout de suite » dans la déclaration, puis « Déclarer et lancer l'ordre ». Les contrôles de la société restent appliqués : si la libération est refusée, l'ordre reste en brouillon avec le motif ;
+- **Travail déjà fait** : petite intervention terminée, sans pièce ni coût à suivre. Elle est consignée avec ses heures, sans créer d'ordre.
 
 ### 5.2 Ordre de travail
 
@@ -102,8 +119,9 @@ Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → 
 
 1. **Préparer l'ordre** (`maintenance.plan`) : objet, priorité, début prévu, opérations et heures prévues, pièces prévues avec dépôt, prestations externes. Appliquer une gamme reprend ses opérations, contrôles et pièces.
 2. **Demander l'achat** : crée une demande d'achat brouillon pour les pièces manquantes et les prestations pas encore demandées. Il faut le module Achats actif et le droit de demande d'achat. Pas de doublon.
-3. **Libérer** (`maintenance.release`) : par une autre personne que l'auteur si la séparation des tâches est active.
+3. **Libérer** (`maintenance.release`) : par une autre personne que l'auteur si la séparation des tâches est active. « Libérer et imprimer » prépare aussitôt la job card. Un contrôle qui bloque ou qui avertit donne la liste des points à compléter.
 4. **Exécuter** (`maintenance.execute`) :
+   - **Liste de prélèvement** : le document du magasinier, voir 5.3 ;
    - **Sortir des pièces** du stock et **retourner** l'inutilisé. Chaque sortie crée un mouvement de stock et, en inventaire permanent, une écriture : stock crédité, compte des pièces (ou variation de stock) débité, avec la section analytique de l'ordre ;
    - **Saisir du temps** par opération ou pour l'ordre entier ; **contre-passer** un temps erroné ;
    - **Contrôles** de fin d'intervention : conforme ou non conforme avec constat ;
@@ -114,13 +132,33 @@ Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → 
 5. **Clôture technique** (`maintenance.close`) : compte rendu, cause, état de l'équipement (en état de marche, dégradé, hors d'usage). Elle ne touche ni la garde de l'équipement ni la comptabilité.
 6. **Clôture financière** (`maintenance.financial_close`) : fige les coûts prévus et réels. Si le paramètre est actif, elle comptabilise la main-d'œuvre sur les deux comptes choisis.
 
-Actions groupées : sélectionner plusieurs ordres pour les libérer ou les annuler en une fois. Chaque refus est indiqué.
+7. **Sous-ordres** : découper une grande intervention. Le coût complet compte chaque ordre une fois. L'ordre supérieur se clôture après ses sous-ordres.
 
-### 5.3 Préventif
+Actions groupées : cocher plusieurs ordres pour les libérer, les annuler, les exporter ou préparer une seule liste de prélèvement. Chaque refus est indiqué.
+
+### 5.3 Liste de prélèvement et mouvements de pièces
+
+La liste de prélèvement réunit les pièces à sortir du stock, par dépôt et par emplacement.
+
+1. Onglet **Ordres de travail**. Ouvrir un ordre **libéré ou en cours** auquel il reste des pièces à sortir, puis cliquer sur **Liste de prélèvement**. Pour plusieurs ordres, les cocher (50 au plus) et cliquer sur le même bouton dans la barre d'actions.
+2. Choisir un dépôt si les pièces viennent de plusieurs dépôts. Chaque ligne donne l'emplacement, la quantité à sortir et le stock. « Manque » signale un stock insuffisant.
+3. **Imprimer** la liste (PDF) ou l'exporter (Excel, CSV). Elle porte les signatures « Prélevé par » et « Reçu par ».
+4. Après le prélèvement, corriger au besoin la **Quantité sortie**, puis cliquer sur **Sortir du stock** (`maintenance.execute`). Un ordre refusé reste affiché avec son motif ; les autres sont servis.
+
+Pour corriger une sortie, ouvrir l'ordre, section **Mouvements de pièces** :
+- **Annuler la sortie** : erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Le motif est obligatoire ;
+- **Retourner des pièces** : pièces non utilisées, même en partie. Elles gardent leur lot et leur numéro de série, et vous choisissez l'emplacement de rangement.
+
+### 5.4 Mes travaux
+
+Le technicien (`maintenance.execute`) y voit les opérations qui lui sont affectées, en **cartes** ou en **lignes**. Il démarre, sort les pièces, saisit les contrôles et termine l'opération. Un filtre sépare les travaux à démarrer et démarrés. Un même travail se fait sur téléphone.
+
+### 5.5 Préventif
 
 Onglet **Préventif**, droit `maintenance.preventive` :
 - **Stratégies** : cycles (jours, semaines, mois, compteur) et paquets ;
 - **Plans** : calendaires ou au compteur. Pour chaque cycle, choisir la **gamme** : l'ordre créé reprend ses opérations, contrôles et pièces. Sans gamme, l'ordre naît vide et reste à préparer. Une gamme avec pièces exige le **dépôt de sortie** ;
+- **Prévision des appels** : avant d'enregistrer, le plan montre ses prochains appels et la date de création de chaque ordre. Vous pouvez aussi l'enregistrer sans le programmer ;
 - **Appel en avance** : nombre de jours avant l'échéance où l'ordre est créé (vide : réglage de la société) ;
 - **Détail d'un plan** : cliquer sur son code. On y voit la prochaine échéance, la dernière réalisation, l'erreur éventuelle avec « Relancer ce plan », et **tout l'historique des appels** ;
 - **Modifier** : nom, gamme, dépôt, priorité, nouveaux cycles. Une fois le plan appelé, le départ, le mode de calcul et l'intervalle des cycles appelés ne changent plus, et un cycle appelé ne se retire plus ;
@@ -131,7 +169,7 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 - **Relevés** (`maintenance.measure`) : un relevé de compteur peut créer l'ordre préventif dû, une seule fois ;
 - **Alertes** de seuil : prise en compte, convertie en notification ou écartée.
 
-### 5.4 Planification
+### 5.6 Planification
 
 Onglet **Planification** :
 - **Gantt** des ordres ; on déplace un ordre à la souris ou au clavier. La frise montre une période du calendrier : semaine, mois, trimestre ou semestre. « Période précédente » et « Période suivante » ajoutent la période voisine sans enlever celle affichée ;
@@ -143,11 +181,23 @@ Onglet **Planification** :
 - **charge des postes** : un encadré signale les heures prévues sans poste actif ou sans jour d'exécution, absentes de la charge, avec les ordres à compléter ;
 - **planning figé** (référence) : comparer le réalisé au planning approuvé, avec les heures réelles et les jours de travaux. L'approbation exige `maintenance.approve_baseline`.
 
+### 5.7 Réclamations de garantie
+
+Sur un équipement sous garantie, créer la réclamation depuis l'ordre. Les lignes viennent des coûts réels, selon la couverture, et restent modifiables avant l'envoi. Suivre ensuite la réponse du garant, le montant accordé et le retour de la pièce. Le stock n'est pas touché.
+
 ---
 
 ## 6. Suivre (Rapports et Contrôle)
 
-**Rapports** (`maintenance.reports`) : carnet d'ordres, respect du préventif (avec le nombre d'appels sautés, hors du taux), MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre (pièces, main-d'œuvre, prestations), Pareto des dommages, causes, symptômes et parties d'objet. Un indicateur sans données affiche « non disponible », jamais zéro. Export de la liste des ordres (`maintenance.export`).
+**Rapports** (`maintenance.reports`), un onglet par sujet :
+- **Coûts** : prévus et réels par ordre (pièces, main-d'œuvre, prestations), passage du prévu au réel, coût rapporté à la valeur de remplacement ;
+- **Conduite du travail** : carnet en semaines de travail, respect du planning, part du travail planifié ;
+- **Fiabilité** : MTTR, MTBF, disponibilité rapportée au temps d'ouverture, équipements les plus arrêtés, matrice de criticité, Pareto des dommages, causes, symptômes et parties d'objet ;
+- **Techniciens** : heures saisies par personne ;
+- **Garanties** : couvertures et réclamations ;
+- **Ordres** : la liste, exportable avec `maintenance.export`.
+
+Le respect du préventif compte à part les appels sautés. Un indicateur sans données affiche « non disponible », jamais zéro. Un objectif saisi dans les paramètres s'affiche sur le graphe.
 
 **Contrôle** : ordres en retard, notifications non traitées, écarts entre heures prévues et réelles des ordres clôturés, état de la séparation des tâches.
 

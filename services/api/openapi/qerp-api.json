@@ -34,11 +34,11 @@
     "name" : "Approvisionnement",
     "description" : "Demandes de prix, offres des fournisseurs et attribution"
   }, {
-    "name" : "Analytique",
-    "description" : "Axes, sections et règles analytiques de la société du porteur"
-  }, {
     "name" : "Paramétrage comptable",
     "description" : "Référentiel et comptes de comptabilisation de la société du porteur"
+  }, {
+    "name" : "Analytique",
+    "description" : "Axes, sections et règles analytiques de la société du porteur"
   }, {
     "name" : "Risques et conformité",
     "description" : "Registre des risques, évaluations, actions ; référentiels, contrôles, tests et constats"
@@ -6788,6 +6788,58 @@
               "application/json" : {
                 "schema" : {
                   "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Paramétrage comptable" ],
+        "summary" : "Retirer le compte d'un rôle facultatif",
+        "description" : "404 si le rôle est inconnu, 403 hors administrateur, 422 si le rôle est obligatoire ou encore utilisé.",
+        "operationId" : "clearPostingAccount",
+        "parameters" : [ {
+          "name" : "role",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccountingSetupView"
                 }
               }
             }
@@ -36535,6 +36587,60 @@
         }
       }
     },
+    "/api/v1/gl/journal-entries/{id}/maintenance-orders" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Ordres de maintenance liés à une écriture (V478)",
+        "operationId" : "listJournalEntryMaintenanceOrders",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/journal-entries/count" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -36927,6 +37033,66 @@
         "operationId" : "listTreasuryReconciliationGaps",
         "parameters" : [ {
           "name" : "asOf",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/controls/maintenance-reconciliation" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Concordance entre le coût réel des ordres de maintenance et le grand livre sur une période (V478)",
+        "operationId" : "listMaintenanceGlReconciliation",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "to",
           "in" : "query",
           "required" : true,
           "schema" : {
@@ -45131,7 +45297,7 @@
           },
           "complete" : {
             "type" : "boolean",
-            "description" : "Vrai si chaque rôle a un compte actif : aucune comptabilisation ne sera refusée pour paramétrage"
+            "description" : "Vrai si chaque rôle obligatoire a un compte actif : aucune comptabilisation ne sera refusée pour paramétrage"
           },
           "roles" : {
             "type" : "array",
@@ -45172,9 +45338,12 @@
           },
           "suggestedAccountCode" : {
             "type" : "string"
+          },
+          "optional" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "description", "label", "module", "ready", "roleCode" ]
+        "required" : [ "description", "label", "module", "optional", "ready", "roleCode" ]
       },
       "GlAccountOption" : {
         "type" : "object",

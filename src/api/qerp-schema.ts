@@ -1298,7 +1298,11 @@ export interface paths {
          */
         put: operations["assignPostingAccount"];
         post?: never;
-        delete?: never;
+        /**
+         * Retirer le compte d'un rôle facultatif
+         * @description 404 si le rôle est inconnu, 403 hors administrateur, 422 si le rôle est obligatoire ou encore utilisé.
+         */
+        delete: operations["clearPostingAccount"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8878,6 +8882,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gl/journal-entries/{id}/maintenance-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ordres de maintenance liés à une écriture (V478) */
+        get: operations["listJournalEntryMaintenanceOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gl/journal-entries/count": {
         parameters: {
             query?: never;
@@ -8989,6 +9010,23 @@ export interface paths {
         };
         /** Écritures et mouvements qui expliquent un écart de trésorerie à une date (V421) */
         get: operations["listTreasuryReconciliationGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gl/controls/maintenance-reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Concordance entre le coût réel des ordres de maintenance et le grand livre sur une période (V478) */
+        get: operations["listMaintenanceGlReconciliation"];
         put?: never;
         post?: never;
         delete?: never;
@@ -11769,7 +11807,7 @@ export interface components {
             framework?: components["schemas"]["AccountingFrameworkView"];
             /** @description Vrai si le porteur est administrateur de la société courante */
             canEdit: boolean;
-            /** @description Vrai si chaque rôle a un compte actif : aucune comptabilisation ne sera refusée pour paramétrage */
+            /** @description Vrai si chaque rôle obligatoire a un compte actif : aucune comptabilisation ne sera refusée pour paramétrage */
             complete: boolean;
             roles: components["schemas"]["PostingAccountView"][];
         };
@@ -11784,6 +11822,7 @@ export interface components {
             accountName?: string;
             ready: boolean;
             suggestedAccountCode?: string;
+            optional: boolean;
         };
         GlAccountOption: {
             /** Format: uuid */
@@ -17488,6 +17527,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    clearPostingAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                role: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountingSetupView"];
                 };
             };
             /** @description Jeton absent, expiré ou invalide. */
@@ -42164,6 +42247,50 @@ export interface operations {
             };
         };
     };
+    listJournalEntryMaintenanceOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     countPostedJournalEntries: {
         parameters: {
             query: {
@@ -42441,6 +42568,51 @@ export interface operations {
         parameters: {
             query: {
                 asOf: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listMaintenanceGlReconciliation: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
             };
             header?: never;
             path?: never;

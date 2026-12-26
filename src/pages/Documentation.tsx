@@ -761,11 +761,11 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
       <div className="space-y-6">
         <SubPageTable routes={[
           { path: "/maintenance", name: "Tableau de bord", desc: "Ordres dont le début prévu est dépassé" },
-          { path: "/maintenance/transactions", name: "Transactions", desc: "Onglets Notifications, Ordres de travail, Préventif (plans et stratégies, points de mesure, alertes, échéancier), Planification" },
-          { path: "/maintenance/master-data", name: "Données de base", desc: "Emplacements fonctionnels, équipements, postes de travail, classes, gammes, calendriers, équipes et cycles de rotation" },
-          { path: "/maintenance/reporting", name: "Rapports", desc: "Période et indicateurs (MTTR, MTBF, disponibilité), puis un onglet par rapport : Coûts, Fiabilité et Pareto, Tendances, Techniciens, Ordres" },
+          { path: "/maintenance/transactions", name: "Transactions", desc: "Onglets Notifications, Ordres de travail, Préventif (plans et stratégies, points de mesure, alertes, échéancier), Planification, Mes travaux, Réclamations" },
+          { path: "/maintenance/master-data", name: "Données de base", desc: "Emplacements fonctionnels, équipements, postes de travail, classes, gammes, calendriers, équipes et cycles de rotation, garanties, pièces critiques" },
+          { path: "/maintenance/reporting", name: "Rapports", desc: "Période et indicateurs (MTTR, MTBF, disponibilité), puis un onglet par sujet : Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres" },
           { path: "/maintenance/control", name: "Contrôle", desc: "Un onglet par contrôle, avec son nombre de cas : ordres en retard, avis non traités, écarts d'heures, séparation des tâches" },
-          { path: "/maintenance/settings", name: "Paramètres", desc: "Libération, préventif, clôture, comptabilisation, temps d'ouverture, planning figé, disponibilité des équipes, référentiels" },
+          { path: "/maintenance/settings", name: "Paramètres", desc: "Sept onglets : données de base, ordres de travail, exécution et préventif, comptabilisation, planification et équipes, fiabilité et objectifs, garanties" },
         ]} />
         <p className="text-muted-foreground">Le module doit être actif pour la société (Administration → Modules). Rien n'est prérempli : référentiels, calendriers, gammes et comptes sont saisis par la société. Les équipements viennent du registre Stocks → Données de base → Matériel ; la maintenance les décrit et en suit l'historique. Guide complet : <code>docs/guides/guide-utilisateur-maintenance.md</code> (anglais : <code>user-guide-maintenance.en.md</code>).</p>
         <DocSub id="maint-droits" title={"13.1 Droits"}>
@@ -787,7 +787,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         </DocSub>
         <DocSub id="maint-donnees" title={"13.3 Données de base"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
-            <li>Emplacements fonctionnels en arborescence, importables depuis Excel.</li>
+            <li>Emplacements fonctionnels en arborescence, importables depuis Excel. La fiche d'un emplacement montre ses équipements, ses avis, ses ordres, ses plans et ses pièces.</li>
             <li>Équipements : « Décrire » (emplacement, parent, criticité, classe), « Fiche » (mise en service, installation, démontage, déclassement), « Historique », étiquettes QR et « Identifier » par code.</li>
             <li>Postes de travail (effectif, heures par jour, taux horaire), classes et caractéristiques, gammes versionnées (seule une version libérée s'applique), calendriers et exceptions datées.</li>
           </ul>
@@ -797,18 +797,21 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Une anomalie se déclare depuis un poste ou un téléphone ; le préparateur la qualifie, la refuse avec un motif ou crée l'ordre.</li>
             <li>Ordre : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé avec motif. Préparation : opérations, heures, pièces, prestations ; une gamme peut être appliquée.</li>
             <li>« Demander l'achat » crée une demande d'achat brouillon pour les pièces manquantes et les prestations, sans doublon.</li>
+            <li><strong className="text-foreground">Liste de prélèvement</strong> : ouvrez un ordre libéré ou en cours, ou cochez plusieurs ordres, puis « Liste de prélèvement ». Imprimez, prélevez, corrigez la quantité sortie, puis « Sortir du stock ».</li>
+            <li>« Annuler la sortie » corrige une erreur : les pièces reviennent au même emplacement, avec le même lot et le même coût. « Retourner des pièces » sert aux pièces non utilisées.</li>
+            <li>Urgence : déclarer, créer et libérer l'ordre en un geste. « Travail déjà fait » consigne une petite intervention sans créer d'ordre.</li>
             <li>Exécution : sortie et retour de pièces (mouvement de stock et écriture avec la section analytique de l'ordre), temps réels et contre-passation, contrôles, pièces jointes, confirmation finale.</li>
             <li>Clôture technique (compte rendu, cause, état de l'équipement), puis clôture financière : coûts figés et, si paramétré, main-d'œuvre comptabilisée.</li>
           </ul>
         </DocSub>
         <DocSub id="maint-preventif" title={"13.5 Préventif et planification"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
-            <li>Stratégies et plans calendaires ou au compteur, simulation des appels ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
-            <li>Gantt des ordres (souris ou clavier), conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
+            <li>Stratégies et plans calendaires ou au compteur ; les prochains appels s'affichent avant l'enregistrement du plan ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
+            <li>Gantt par semaine, mois, trimestre ou semestre (souris ou clavier), charge des postes jusqu'aux techniciens, conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
           </ul>
         </DocSub>
         <DocSub id="maint-suivi" title={"13.6 Rapports et contrôle"}>
-          <p className="text-muted-foreground">Carnet d'ordres, respect du préventif, MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre, Pareto des défaillances. Un indicateur sans données affiche « non disponible », jamais zéro. Le contrôle liste les ordres en retard, les notifications non traitées et les écarts d'heures des ordres clôturés.</p>
+          <p className="text-muted-foreground">Carnet de travail en semaines, respect du planning et du préventif, criticité des équipements, MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre, Pareto des défaillances. Un indicateur sans données affiche « non disponible », jamais zéro. Le contrôle liste les ordres en retard, les notifications non traitées et les écarts d'heures des ordres clôturés.</p>
         </DocSub>
       </div>
     )

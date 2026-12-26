@@ -139,7 +139,6 @@
     "la_section_analytique_de_l_ordre_est_reportee": "The order's analytic section is carried to the expense.",
     "variation_de_stock_par_defaut": "Stock variation (default)",
     "compte_des_pieces_consommees_par_les_ordres": "Account for parts consumed by orders",
-    "les_deux_comptes_doivent_etre_distincts": "The two accounts must be different.",
     "choisir": "— Choose —",
     "compte_de_contrepartie_production_immobilisee": "Offsetting account (capitalised production or transfer)",
     "compte_de_charge": "Expense account",
@@ -147,7 +146,9 @@
     "tolerance_du_preventif_jours": "Preventive tolerance (days)",
     "horizon_d_appel_par_defaut_jours": "Default call horizon (days)",
     "controles_de_fin_d_intervention_obligatoires": "Completion checks required before technical completion",
-    "preventif_cloture_et_comptabilisation": "Preventive, closure and posting"
+    "accounts_required": "First choose the two labour accounts in the Posting section.",
+    "edit_accounts": "Edit accounts",
+    "preventif_cloture_et_comptabilisation": "Preventive and closure"
   },
   "baselines": {
     "aucun": "None.",
@@ -2279,8 +2280,10 @@
     "base_help": "What notifications and orders use: symptoms, causes, damages, reasons, notification types and delays by priority.",
     "orders": "Work orders",
     "orders_help": "Who releases an order, what is checked before release and closure, and sub-orders.",
-    "execution": "Execution, preventive and posting",
+    "execution": "Execution and preventive",
     "execution_help": "Time entry, end-of-job checks, preventive maintenance, part issues and posting to accounting.",
+    "posting": "Posting",
+    "posting_help": "Labour and parts accounts, and transfer of entries to the general ledger.",
     "planning": "Planning and crews",
     "planning_help": "Equipment availability, frozen schedule and people availability.",
     "warranties": "Warranties",

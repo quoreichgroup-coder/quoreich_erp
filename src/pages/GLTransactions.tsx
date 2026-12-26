@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DocumentDetail, DocumentPrintButtons, documentFileName } from "@/components/DocumentDetail";
+import { EntryMaintenanceOrders } from "@/components/MaintenanceGlConcordance";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -149,6 +150,7 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent className="max-w-3xl">
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
+        <EntryMaintenanceOrders entryId={entry.id} />
         <DocumentDetail
           title={title} fileName={documentFileName(title)} print={{ amountInWords: false, currency, subtitle: tr("gl:transactions.montants_en_currency", { currency: currency }), draft: entry.status === "draft", signatures: printSignatures(settings, "entry") }}
           attachments={{ docType: "journal_entry", docId: entry.id }}

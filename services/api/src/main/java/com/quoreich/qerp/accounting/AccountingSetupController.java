@@ -5,11 +5,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import com.quoreich.qerp.platform.DatabaseRefusalAdvice;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -89,6 +91,15 @@ public class AccountingSetupController {
     return ResponseEntity.ok(query.assign(role, body.glAccountId()));
   }
 
+  @DeleteMapping("/posting-accounts/{role}")
+  @Operation(
+      operationId = "clearPostingAccount",
+      summary = "Retirer le compte d'un rôle facultatif",
+      description = "404 si le rôle est inconnu, 403 hors administrateur, 422 si le rôle est obligatoire ou encore utilisé.")
+  public AccountingSetupView clear(@PathVariable String role) {
+    return query.clear(role);
+  }
+
   @GetMapping("/tax-codes")
   @Operation(operationId = "listTaxCodes", summary = "Lister les codes TVA de la société")
   public List<TaxCodeView> taxCodes() {
@@ -128,6 +139,10 @@ public class AccountingSetupController {
     String state = null;
     for (Throwable t = e; t != null && state == null; t = t.getCause()) {
       if (t instanceof SQLException sql) state = sql.getSQLState();
+    }
+    // Refus métier de la base (QGxxx) : son message dit quoi corriger, il est rendu tel quel.
+    if (state != null && state.startsWith("QG")) {
+      return refus(HttpStatus.valueOf(422), DatabaseRefusalAdvice.serverMessage(e.getMostSpecificCause().getMessage()));
     }
     return switch (state == null ? "" : state) {
       case "22023" -> refus(HttpStatus.NOT_FOUND, "Référentiel comptable inconnu");
