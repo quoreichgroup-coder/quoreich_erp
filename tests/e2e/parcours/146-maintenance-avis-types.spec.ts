@@ -15,7 +15,7 @@ const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-
 
 /** Séparation des tâches à la libération ; rend l'état trouvé. */
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible({ timeout: 30_000 });
   const avant = (await sod.getAttribute("aria-checked")) === "true";
@@ -137,6 +137,7 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   obs.etape("fiche de l'avis : historique, impression, modification avant traitement");
   await ligne.locator('[data-testid^="eam-notification-open-"]').click();
   const fiche = page.getByTestId("eam-notification-sheet");
+  await fiche.getByRole("tab", { name: /^Historique/ }).click();
   await expect(fiche.getByTestId("eam-notification-history")).toContainText("Création", { timeout: 30_000 });
   await fiche.getByTestId("eam-notification-print").getByRole("button", { name: "Exporter" }).click();
     const [pdf] = await Promise.all([page.waitForEvent("download"), page.getByTestId("btn-document-pdf-download").click()]);
@@ -144,10 +145,15 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   expect(octets.subarray(0, 4).toString()).toBe("%PDF");
   await fiche.getByTestId("eam-notification-sheet-actions").getByRole("button", { name: "Modifier", exact: true }).click();
   const edition = page.getByRole("dialog", { name: /Modifier l’avis/ });
+  // Lot B (V469) : dates souhaitées saisies dans la même fenêtre que le reste de la fiche.
+  await edition.getByLabel("Début souhaité").fill("2030-02-10");
+  await edition.getByLabel("Fin souhaitée").fill("2030-02-12");
   await edition.getByLabel("Description").fill(`Précision ${RUN}`);
   await edition.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(edition).toBeHidden();
+  await fiche.getByRole("tab", { name: "Avis", exact: true }).click();
   await expect(fiche).toContainText(`Précision ${RUN}`);
+  await fiche.getByRole("tab", { name: /^Historique/ }).click();
   await expect(fiche.getByTestId("eam-notification-history")).toContainText("Modification");
   await fiche.getByRole("button", { name: "Fermer", exact: true }).last().click();
   await expect(fiche).toBeHidden();

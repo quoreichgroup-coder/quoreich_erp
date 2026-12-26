@@ -166,6 +166,46 @@ class MaintenanceEquipesIT {
     assertThat(other.path("availability").path("state").asString()).isEqualTo("unknown");
   }
 
+  @Test
+  @DisplayName("V489 : charge par personne du poste ; même total que le poste, présence inconnue hors équipe, réservée au planificateur")
+  void chargeParPersonne() throws Exception {
+    String wc = workCenter("EQ4", 8, 1);
+    String awa = employee(tenant, "E6-301", "Awa", technician);
+    String rotation = rpc(planner, "save_rotation", request().put("code", "R10").put("name", "Dix heures")
+        .set("day_hours", JSON.valueToTree(new int[] {10}))).path("rotation").path("id").asString();
+    ObjectNode crew = request().put("code", "A").put("name", "Équipe A").put("work_center_id", wc).put("rotation_id", rotation).put("cycle_start", d.toString());
+    crew.putArray("members").add(member(awa, d, null));
+    rpc(planner, "save_crew", crew);
+
+    JsonNode order = releasedOrder(3);
+    String id = order.path("id").asString();
+    execute("UPDATE eam_work_order_operations SET scheduled_on='" + d + "',work_center_id='" + wc + "' WHERE work_order_id='" + id + "'");
+    String[] workers = {technician, colleague};
+    for (int i = 0; i < workers.length; i++) {
+      rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", order.path("operations").get(i).path("id").asString()).put("user_id", workers[i]));
+    }
+
+    ObjectNode window = scope().put("work_center_id", wc).put("from", d.minusDays(1).toString()).put("to", d.toString());
+    JsonNode r = rpc(planner, "read_center_people", window);
+    JsonNode member = r.path("people").get(0), outside = r.path("people").get(1);
+    assertThat(r.path("people").size()).isEqualTo(2);
+    assertThat(member.path("in_crew").asBoolean()).isTrue();
+    assertThat(outside.path("in_crew").asBoolean()).isFalse();
+    // La veille, Awa n'est pas encore dans l'équipe : présence inconnue, jamais zéro.
+    assertThat(member.path("days").get(0).path("capacity").isNull()).isTrue();
+    assertThat(member.path("days").get(1).path("capacity").asDouble()).isEqualTo(10);
+    assertThat(member.path("days").get(1).path("load").asDouble()).isEqualTo(2);
+    assertThat(outside.path("days").get(1).path("capacity").isNull()).isTrue();
+    assertThat(outside.path("days").get(1).path("load").asDouble()).isEqualTo(2);
+    // Une personne ou personne : la somme rejoint la charge du poste.
+    assertThat(r.path("unassigned").asDouble()).isEqualTo(2);
+    assertThat(capacity(wc, d, d).get(0).path("load").asDouble()).isEqualTo(6);
+
+    assertRefusal("22023", () -> rpc(planner, "read_center_people", scope().put("work_center_id", wc).put("from", d.toString()).put("to", d.plusDays(187).toString())));
+    assertRefusal("42501", () -> rpc(technician, "read_center_people", window));
+    assertRefusal("42501", () -> rpc(planner, "read_center_people", scope().put("work_center_id", uuid())));
+  }
+
   private JsonNode capacity(String wc, LocalDate from, LocalDate to) throws Exception {
     JsonNode load = rpc(planner, "read_planning", scope().put("from", from.toString()).put("to", to.toString())).path("work_centers");
     for (JsonNode row : load) if (row.path("work_center_id").asString().equals(wc)) return row.path("days");

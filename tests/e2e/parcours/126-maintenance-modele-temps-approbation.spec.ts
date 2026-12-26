@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, vuePlanning, fermerFiche } from "./maintenance-outils";
+import { chercherEquipement, vuePlanning, fermerFiche, voirPeriode, chercherOrdreOuvert } from "./maintenance-outils";
 
 /*
  * Maintenance V270 (module « en développement ») : modèle de temps de la disponibilité et approbation du planning figé,
@@ -15,7 +15,7 @@ const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-
 const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
 
 async function parametres(page: Page, choix: { calendrier: boolean; approbation: boolean; deuxieme?: boolean }) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=planning");
   await page.getByLabel("Temps d'ouverture des équipements").selectOption(choix.calendrier ? "calendar" : "continuous");
   if (choix.calendrier) {
     await page.getByLabel("Calendrier d'ouverture").selectOption("");
@@ -88,7 +88,8 @@ test("maintenance : modèle de temps et approbation du planning figé", async ({
   await page.locator("tr").filter({ hasText: objet }).getByRole("button", { name: "Créer l'ordre" }).click();
   await expect(page.locator("tr").filter({ hasText: objet })).toContainText(/OTM-\d{4}-\d{4}/);
   await page.goto("/maintenance/transactions?tab=planning&view=orders");
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
+  await voirPeriode(page, jour(81), "Trimestre");
+  await chercherOrdreOuvert(page, objet);
   const panneau = page.getByRole("tabpanel", { name: "Planification" });
   await panneau.locator("tr").filter({ hasText: objet }).getByRole("button", { name: "Planifier" }).click();
   d = page.getByRole("dialog");

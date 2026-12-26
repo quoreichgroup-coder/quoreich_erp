@@ -16,7 +16,7 @@ const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart
 
 /** Règle le contrôle de garantie et rend l'état trouvé, pour le remettre à la fin. */
 async function reglerGaranties(page: Page, controle: string, jours: string) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=warranties");
   const carte = page.getByTestId("eam-warranty-settings");
   const choix = carte.getByLabel("Contrôle de garantie"), delai = carte.getByLabel("Alerte avant la fin de garantie (jours)");
   await expect(choix).toBeVisible({ timeout: 30_000 });
@@ -33,7 +33,7 @@ async function reglerGaranties(page: Page, controle: string, jours: string) {
 
 /** Séparation des tâches à la libération ; rend l'état trouvé. */
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible({ timeout: 30_000 });
   const avant = (await sod.getAttribute("aria-checked")) === "true";

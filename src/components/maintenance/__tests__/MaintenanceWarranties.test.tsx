@@ -11,6 +11,8 @@ vi.mock("@/hooks/use-maintenance", () => ({
   useMaintenanceMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   maintenanceErrorMessage: (e: unknown) => String(e),
 }));
+// Le menu des dispositions a ses propres tests et demande une session.
+vi.mock("@/components/maintenance/common/grid-layouts", () => ({ GridLayoutMenu: () => null }));
 beforeEach(() => { io.reads = []; io.run = vi.fn().mockResolvedValue({}); });
 
 const row = (over: Record<string, unknown> = {}) => ({

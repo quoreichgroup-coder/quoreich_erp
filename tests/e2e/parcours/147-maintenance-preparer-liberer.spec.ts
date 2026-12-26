@@ -17,7 +17,7 @@ type Mode = (typeof MODES)[number];
 
 /** Règle un contrôle avant libération ; rend le réglage trouvé. */
 async function controle(page: Page, libelle: string, mode: Mode): Promise<Mode> {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const liste = page.getByTestId("eam-release-checks").getByLabel(`Rigueur du contrôle : ${libelle}`);
   await expect(liste).toBeEnabled({ timeout: 30_000 });
   const lu = (await liste.innerText()).trim();
@@ -33,7 +33,7 @@ async function controle(page: Page, libelle: string, mode: Mode): Promise<Mode> 
 
 /** Séparation des tâches à la libération ; rend l'état trouvé. */
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible({ timeout: 30_000 });
   const avant = (await sod.getAttribute("aria-checked")) === "true";

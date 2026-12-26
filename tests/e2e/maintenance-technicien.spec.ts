@@ -121,7 +121,7 @@ for (const largeur of [390, 1440]) {
 
 test("paramètres : les contrôles de clôture se règlent à part de ceux de la libération", async ({ page }) => {
   const inconnues = await seedMaintenance(page);
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const zone = page.getByTestId("eam-release-checks");
   await expect(zone.getByRole("heading", { name: "Avant la clôture technique" })).toBeVisible({ timeout: 30_000 });
   const panne = zone.getByLabel("Rigueur du contrôle : Dommage et cause renseignés pour une panne");
@@ -133,23 +133,52 @@ test("paramètres : les contrôles de clôture se règlent à part de ceux de la
 });
 
 for (const largeur of [390, 1440]) {
-  test(`paramètres à ${largeur}px : six rubriques numérotées, dans l'ordre de mise en route`, async ({ page }) => {
+  test(`paramètres à ${largeur}px : sept onglets, adresse gardée, saisie conservée en changeant d'onglet`, async ({ page }) => {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
     await page.goto("/maintenance/settings");
-    const sommaire = page.getByTestId("eam-settings-summary");
-    await expect(sommaire.getByRole("link")).toHaveText(["1. Données de base", "2. Ordres de travail", "3. Exécution et préventif",
-      "4. Comptabilisation", "5. Planification et équipes", "6. Garanties"], { timeout: 30_000 });
-    // Chaque carte est sous sa rubrique : les référentiels et les types d'avis d'abord, la libération avec les ordres.
-    const base = page.getByRole("region", { name: "1. Données de base" });
-    await expect(base.getByText("Référentiels", { exact: true })).toBeVisible();
-    await expect(base.getByTestId("eam-notice-types")).toBeVisible();
-    const ordres = page.getByRole("region", { name: "2. Ordres de travail" });
-    await expect(ordres.getByText("Libération des ordres", { exact: true })).toBeVisible();
-    await expect(ordres.getByTestId("eam-release-checks")).toBeVisible();
-    await sommaire.getByRole("link", { name: "6. Garanties" }).click();
-    await expect(page.getByRole("heading", { name: "6. Garanties" })).toBeInViewport();
+    const onglets = page.getByRole("tablist", { name: "Rubriques des paramètres" });
+    await expect(onglets.getByRole("tab")).toHaveText(["Données de base", "Ordres de travail", "Exécution et préventif", "Comptabilisation",
+      "Planification et équipes", "Fiabilité et objectifs", "Garanties"], { timeout: 30_000 });
+    // Un seul onglet à la fois : la libération n'est pas sous les données de base.
+    await expect(page.getByTestId("eam-notice-types")).toBeVisible();
+    await expect(page.getByTestId("eam-release-checks")).toBeHidden();
+    await page.locator("#eam-ref-code").fill("USURE");
+    await onglets.getByRole("tab", { name: "Ordres de travail" }).click();
+    await expect(page).toHaveURL(/settings\?tab=orders$/);
+    await expect(page.getByTestId("eam-release-checks")).toBeVisible();
+    await expect(page.getByTestId("eam-notice-types")).toBeHidden();
     expect(await debordement(page), "page sans débordement").toBeLessThanOrEqual(0);
+    await onglets.getByRole("tab", { name: "Données de base" }).click();
+    await expect(page.locator("#eam-ref-code")).toHaveValue("USURE");
+    expect(inconnues).toEqual([]);
+  });
+
+  test(`Mes travaux à ${largeur}px : cartes ou lignes, filtre, choix gardé au rechargement`, async ({ page }) => {
+    await page.setViewportSize({ width: largeur, height: 900 });
+    const inconnues = await seedMaintenance(page);
+    await page.goto(MES_TRAVAUX);
+    await expect(page.getByTestId("eam-my-work-item")).toHaveCount(4, { timeout: 30_000 });
+    await page.getByRole("button", { name: "Lignes", exact: true }).click();
+    const lignes = page.getByTestId("eam-my-work-row");
+    await expect(lignes).toHaveCount(4);
+    await expect(page.getByTestId("eam-my-work-item")).toHaveCount(0);
+    expect(await debordement(page), "lignes sans débordement").toBeLessThanOrEqual(0);
+
+    // Le filtre vaut pour les deux affichages ; une seule opération est démarrée.
+    await page.getByLabel("Travaux à afficher").selectOption({ label: "Démarrés" });
+    await expect(lignes).toHaveCount(1);
+    await expect(lignes).toContainText("OT-2026-0003");
+    await expect(lignes.getByRole("button", { name: "Terminer", exact: true })).toBeVisible();
+    await page.getByLabel("Travaux à afficher").selectOption({ label: "À démarrer" });
+    await expect(lignes).toHaveCount(3);
+    const [demarrage] = await Promise.all([envoi(page, "start_operation"), lignes.first().getByRole("button", { name: "Démarrer", exact: true }).click()]);
+    expect(demarrage).toMatchObject({ id: "o1", operation_id: "op1" });
+
+    await page.reload();
+    await expect(lignes).toHaveCount(4, { timeout: 30_000 });
+    await page.getByRole("button", { name: "Cartes", exact: true }).click();
+    await expect(page.getByTestId("eam-my-work-item")).toHaveCount(4);
     expect(inconnues).toEqual([]);
   });
 }

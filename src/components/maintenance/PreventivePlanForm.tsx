@@ -1,27 +1,35 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { useMaintenanceRead } from "@/hooks/use-maintenance";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { PlanForecastSection } from "@/components/maintenance/PlanForecast";
+import { TaskListDialog } from "@/components/maintenance/MaintenanceTaskLists";
+import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   CYCLE_UNIT_LABEL, PRIORITY_LABEL, applicableTaskLists, calledCycles, compatibleStrategies, cyclesInput, parseAmount, planCycleChecks,
-  type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy,
+  type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy, type MaintenanceTaskList,
   type PlanCycleDraft,
 } from "@/lib/maintenance";
+import { cyclesReady } from "@/lib/maintenance-plan-forecast";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const EMPTY_CYCLE: PlanCycleDraft = { label: "", interval: "", unit: "month", task_list_code: "" };
 const plain = (n: number) => formatNumber(Number(n), { useGrouping: false });
 
-/** Création et modification d'un plan : cycles, gamme de chaque cycle, dépôt des pièces, avance d'appel. */
+/**
+ * Création et modification d'un plan : cycles, gamme de chaque cycle, dépôt des pièces, avance d'appel. La prévision des
+ * appels suit la saisie : on voit le calendrier avant d'enregistrer, puis on programme le plan ou on le garde suspendu.
+ */
 export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, onClose, onSubmit }: {
   tenantId: string; setup: MaintenanceSetup; plan: MaintenancePlan | null; points: MaintenancePoint[]; strategies: MaintenanceStrategy[]; busy: boolean;
-  onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+  onClose: () => void; onSubmit: (data: Record<string, unknown>, schedule: boolean) => void;
 }) {
   const engineering = useMaintenanceRead<MaintenanceEngineering>(tenantId, "read_engineering");
+  const { run, busy: saving } = useMaintenanceRun(tenantId);
+  // Cycle pour lequel une gamme se crée sans quitter le plan.
+  const [newList, setNewList] = useState<number | null>(null);
   const [equipment, setEquipment] = useState(plan?.equipment_id ?? setup.equipment[0]?.id ?? "");
-  const [code, setCode] = useState(plan?.code ?? "");
   const [name, setName] = useState(plan?.name ?? "");
   const [kind, setKind] = useState<"time" | "counter">(plan?.kind ?? "time");
   const [point, setPoint] = useState("");
@@ -44,7 +52,7 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const chosen = usable.find((s) => s.id === strategy);
   const lists = applicableTaskLists(engineering.data?.task_lists ?? [], equipment);
   const checks = planCycleChecks(cycles, lists);
-  const ready = cycles.every((c) => (parseAmount(c.interval) ?? 0) > 0);
+  const ready = cyclesReady(cycles, kind);
   const byCounter = kind === "counter";
 
   const update = (i: number, part: Partial<PlanCycleDraft>) => setCycles((all) => all.map((c, n) => (n === i ? { ...c, ...part } : c)));
@@ -57,22 +65,46 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
     setCycles(s ? s.packages.map((p) => ({ label: p.label, interval: plain(p.interval_value), unit: s.unit, task_list_code: "" })) : [EMPTY_CYCLE]);
   };
 
-  return <FormDialog title={plan ? tr("maintenance:plan.edit_title", { code: plan.code }) : tr("maintenance:preventive.nouveau_plan_de_maintenance")}
+  // Calendrier du plan : seul ce qui fait bouger les dates part au calcul (ni nom, ni gamme, ni dépôt).
+  const timing = {
+    ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: parseAmount(horizon) }),
+    // Une fois le plan appelé, départ et mode de calcul ne changent plus : ils ne sont même pas envoyés.
+    ...(called ? {} : { scheduling, ...(byCounter ? { start_counter: parseAmount(startCounter) ?? 0 } : { start_date: start }) }),
+  };
+  const forecast = ready && equipment && (byCounter ? plan || point : start)
+    ? { ...(plan ? { id: plan.id } : { kind, equipment_id: equipment, ...(byCounter ? { point_id: point } : {}) }), ...timing,
+      cycles: cyclesInput(cycles, kind).map(({ task_list_code: _list, ...c }) => c) } : null;
+  const submit = (schedule: boolean) => onSubmit({
+    ...(plan ? { id: plan.id, expected_version: plan.version }
+      : { equipment_id: equipment, kind, ...(byCounter ? { point_id: point } : {}), ...(chosen ? { strategy_id: chosen.id } : {}),
+        status: schedule ? "active" : "inactive" }),
+    name, priority, warehouse_id: warehouse || null, cycles: cyclesInput(cycles, kind), ...timing,
+  }, schedule);
+
+  /** La gamme créée ici est libérée tout de suite : un plan n'applique qu'une gamme libérée. */
+  const createList = async (cycle: number, data: Record<string, unknown>) => {
+    const saved = await run("save_task_list", data) as { task_list?: MaintenanceTaskList } | null;
+    if (!saved?.task_list) return;
+    const { id, code, version } = saved.task_list;
+    const done = await run("release_task_list", { id, expected_version: version }, tr("maintenance:plan.list_created", { code }));
+    if (done) update(cycle, { task_list_code: code });
+    setNewList(null);
+  };
+  const canCreateList = setup.permissions["maintenance.engineering"] === true && Boolean(setup.equipment.find((e) => e.id === equipment));
+
+  return <><FormDialog title={plan ? tr("maintenance:plan.edit_title", { code: plan.code }) : tr("maintenance:preventive.nouveau_plan_de_maintenance")}
     busy={busy} onClose={onClose}
-    canSubmit={Boolean(equipment && code.trim() && name.trim() && ready && (!byCounter || plan || point) && (!checks.parts || warehouse))}
-    onSubmit={() => onSubmit({
-      ...(plan ? { id: plan.id, expected_version: plan.version }
-        : { code, equipment_id: equipment, kind, ...(byCounter ? { point_id: point } : {}), ...(chosen ? { strategy_id: chosen.id } : {}) }),
-      name, priority, warehouse_id: warehouse || null, cycles: cyclesInput(cycles, kind),
-      ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: parseAmount(horizon) }),
-      // Une fois le plan appelé, départ et mode de calcul ne changent plus : ils ne sont même pas envoyés.
-      ...(called ? {} : { scheduling, ...(byCounter ? { start_counter: parseAmount(startCounter) ?? 0 } : { start_date: start }) }),
-    })}>
+    canSubmit={Boolean(equipment && name.trim() && ready && (!byCounter || plan || point) && (!checks.parts || warehouse))}
+    onSubmit={() => submit(!plan)} submitLabel={plan ? undefined : tr("maintenance:plan.save_and_schedule")}
+    secondary={plan ? undefined : { label: tr("maintenance:plan.save_only"), onClick: () => submit(false) }}
+    aside={<PlanForecastSection tenantId={tenantId} prefix="eam-plan" data={forecast}
+      unit={plan?.point_unit ?? counters.find((p) => p.id === point)?.unit}
+      note={plan ? undefined : tr("maintenance:plan.forecast_help")} />}>
     {plan ? <p className="text-sm text-muted-foreground">{plan.equipment_code} — {plan.equipment_name}</p> : <>
       <FieldSelect id="eam-plan-equipment" label={tr("maintenance:preventive.equipement")} value={equipment}
         onChange={(v) => { setEquipment(v); setPoint(""); setCycles((all) => all.map((c) => ({ ...c, task_list_code: "" }))); }}
         options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-      <TextField id="eam-plan-code" label={tr("maintenance:preventive.code")} value={code} onChange={setCode} required />
+      <CodeField id="eam-plan-code" />
     </>}
     <TextField id="eam-plan-name" label={tr("maintenance:preventive.nom")} value={name} onChange={setName} required />
     {!plan && <>
@@ -107,10 +139,11 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
               {!byCounter && <FieldSelect id={`eam-plan-unit${suffix(i)}`} label={numbered(tr("maintenance:preventive.unite"), i)} value={c.unit}
                 onChange={(v) => update(i, { unit: v as CycleUnit })} options={(["day", "week", "month"] as const).map((u) => ({ value: u, label: CYCLE_UNIT_LABEL[u] }))} />}
             </>}
-          <div className="min-w-0 sm:col-span-2"><FieldSelect id={`eam-plan-list${suffix(i)}`} label={numbered(tr("maintenance:plan.task_list"), i)}
+          <div className="min-w-0 space-y-1 sm:col-span-2"><FieldSelect id={`eam-plan-list${suffix(i)}`} label={numbered(tr("maintenance:plan.task_list"), i)}
             value={c.task_list_code} onChange={(v) => update(i, { task_list_code: v })} placeholder={tr("maintenance:plan.no_task_list")}
             options={[...(orphan ? [{ value: c.task_list_code, label: tr("maintenance:plan.list_unavailable", { code: c.task_list_code }) }] : []),
-              ...lists.map((t) => ({ value: t.code, label: `${t.code} — ${t.name}${t.class_code ? ` (${t.class_code})` : ""}` }))]} /></div>
+              ...lists.map((t) => ({ value: t.code, label: `${t.code} — ${t.name}${t.class_code ? ` (${t.class_code})` : ""}` }))]} />
+            {canCreateList && <Button type="button" size="sm" variant="link" className="h-auto p-0 max-md:min-h-11" onClick={() => setNewList(i)}>{numbered(tr("maintenance:plan.new_list"), i)}</Button>}</div>
           {!fixed && cycles.length > 1 && <Button type="button" size="sm" variant="ghost" className="justify-self-start"
             onClick={() => setCycles((all) => all.filter((_, n) => n !== i))}>{tr("maintenance:plan.remove_cycle", { n: i + 1 })}</Button>}
         </div>;
@@ -118,6 +151,7 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
       {!chosen && <Button type="button" size="sm" variant="outline" disabled={cycles.length >= 50}
         onClick={() => setCycles((all) => [...all, EMPTY_CYCLE])}>{tr("maintenance:plan.add_cycle")}</Button>}
       {locked.size > 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.cycle_locked")}</p>}
+      <p className="text-xs text-muted-foreground">{tr("maintenance:plan.task_list_help")}</p>
       {checks.withoutList && <p className="text-xs text-muted-foreground" data-testid="eam-plan-no-list">{tr("maintenance:plan.no_list_warning")}</p>}
       {engineering.error && <p role="alert" className="text-xs text-destructive">{engineering.error.message}</p>}
     </fieldset>
@@ -133,5 +167,8 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
     {called && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.start_locked")}</p>}
     <FieldSelect id="eam-plan-priority" label={tr("maintenance:preventive.priorite_des_ordres")} value={priority} onChange={setPriority}
       options={Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
-  </FormDialog>;
+  </FormDialog>
+  {newList !== null && <TaskListDialog setup={setup} centers={(engineering.data?.work_centers ?? []).filter((c) => c.active)} list={null} busy={saving} submitLabel={tr("maintenance:plan.create_and_use")}
+    equipmentId={(setup.equipment.find((e) => e.id === equipment)?.object_version ?? 0) > 0 ? equipment : undefined}
+    onClose={() => setNewList(null)} onSubmit={(data) => { void createList(newList, data); }} />}</>;
 }

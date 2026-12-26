@@ -10,11 +10,14 @@ export type MaintenancePriority = "low" | "medium" | "high" | "urgent";
 export type NotificationStatus = "new" | "qualified" | "rejected" | "converted" | "closed";
 export type OrderStatus = "draft" | "released" | "in_progress" | "technically_closed" | "cancelled";
 export type EquipmentCondition = "serviceable" | "degraded" | "unserviceable";
-export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part";
+export type Criticality = "low" | "medium" | "high";
+export type Consequence = "safety" | "environment" | "production" | "cost";
+export type CriticalityAssessment = { [K in Consequence]: Criticality | null } & { criticality: Criticality; note: string | null; assessed_by_name: string | null; assessed_at: string };
+export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part" | "detection";
 
 export type MaintenanceWriteAction =
   | "save_settings" | "save_location" | "save_object" | "save_reference" | "notify" | "qualify_notification"
-  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "return_parts"
+  | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "issue_unplanned" | "return_parts" | "cancel_issue" | "save_object_bom"
   | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
   // V231–V269 : postes de travail, préventif, planification, approvisionnement, coûts.
   | "save_work_center" | "save_measuring_point" | "record_measurement" | "handle_alert" | "save_plan" | "run_scheduling"
@@ -41,7 +44,15 @@ export type MaintenanceWriteAction =
   // V462 (après MVP, lot E4) : sous-ordre créé depuis son ordre supérieur, rattachement et détachement d'un ordre.
   | "create_sub_order" | "set_order_parent"
   // V466 (gestion des travaux, lot WM-1) : types d'avis, délais par priorité, clôture d'un avis sans ordre.
-  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check" | "start_operation";
+  | "save_notification_type" | "save_priority_delay" | "close_notification" | "update_notification" | "save_release_check" | "start_operation"
+  // V481 (lot C) : dispositions nommées des listes.
+  | "save_layout" | "delete_layout" | "choose_layout"
+  // V486 (lot G) : urgence en un geste, travail mineur sans ordre.
+  | "emergency_order" | "record_minor_work"
+  // V487 (lot H) : criticité par conséquences, pièces critiques, valeur de remplacement, objectifs.
+  | "save_reliability_settings" | "assess_criticality" | "set_replacement_value" | "mark_critical_part"
+  // V501 : relations logiques entre ordres.
+  | "save_order_link" | "delete_order_link" | "realign_successors";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -55,7 +66,15 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   | "read_equipment_detail" | "read_measurements" | "read_baseline" | "read_trends"
   | "read_technicians" | "read_my_work" | "read_technician_hours" | "read_job_card" | "read_crews" | "read_crew_calendar"
   | "read_warranties" | "read_warranty_claims" | "read_claim_proposal" | "read_order_tree"
-  | "read_notification_types" | "read_notification" | "read_release_checks";
+  | "read_notification_types" | "read_notification" | "read_release_checks"
+  // V480 (lot E) : prévision des appels d'un plan, enregistré ou non.
+  | "read_plan_forecast" | "read_layouts" | "read_pick_list" | "read_part_moves"
+  | "read_location" | "read_structure" | "read_assembly" | "read_work_kpis"
+  | "read_reliability_settings" | "read_critical_parts" | "read_equipment_costs" | "read_schedule_weeks"
+  // V489 : charge d'un poste, personne par personne.
+  | "read_center_people"
+  // V500 : prélèvement à part, sortie non prévue, semaine des ressources.
+  | "read_pick_orders" | "read_issue_stock" | "read_week_resources" | "read_order_links" | "read_successor_moves";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -104,14 +123,22 @@ export interface MaintenanceNotification {
   work_order_id: string | null; work_order_number: string | null; version: number;
   /** V269 : qualification de la défaillance (alimente MTTR, disponibilité et Pareto). */
   damage_id?: string | null; object_part_id?: string | null; breakdown?: boolean;
+  /** V487 : comment la panne a été découverte. */
+  detection_id?: string | null;
   breakdown_start?: string | null; breakdown_end?: string | null;
   /** V466 : type de l'avis, dates souhaitées calculées par les délais de la priorité, clôture. */
   type_id?: string | null; type_code?: string | null; type_name?: string | null; type_category?: NotificationCategory | null;
   desired_start?: string | null; desired_end?: string | null; closed_at?: string | null; closing_note?: string | null;
+  /** V469 : champs attendus par le type et encore vides ; « block » retient la qualification et l'ordre, sauf urgence. */
+  missing_fields?: NoticeField[]; required_mode?: "warn" | "block" | null;
+  /** V486 : heures d'un travail mineur consigné sans ordre. */
+  activity_hours?: number | null;
 }
+export type NoticeField = "description" | "symptom" | "desired_dates" | "damage" | "object_part";
+export const NOTICE_FIELDS: readonly NoticeField[] = ["description", "symptom", "desired_dates", "damage", "object_part"];
 /** V466 : fiche d'un avis, avec les libellés de ses références et son historique. */
 export interface MaintenanceNotificationDetail extends MaintenanceNotification {
-  symptom_label?: string | null; cause_label?: string | null; damage_label?: string | null; object_part_label?: string | null;
+  symptom_label?: string | null; cause_label?: string | null; damage_label?: string | null; object_part_label?: string | null; detection_label?: string | null;
   location_code?: string | null; location_name?: string | null; events: MaintenanceEvent[];
 }
 export type NotificationCategory = "request" | "malfunction" | "activity";
@@ -120,7 +147,7 @@ export type MaintenanceOrderType = "corrective" | "preventive" | "inspection";
 export interface MaintenanceNotificationType {
   id: string; code: string; name: string; category: NotificationCategory; default_order_type: MaintenanceOrderType | null;
   breakdown_default: boolean; closes_with_order: boolean; is_default: boolean; active: boolean; sort_order: number;
-  version: number; used?: boolean;
+  version: number; used?: boolean; required_fields?: NoticeField[]; required_mode?: "warn" | "block";
 }
 /** V466 : délais d'une priorité, en jours après le constat. Aucune ligne = aucune date souhaitée calculée. */
 export interface MaintenancePriorityDelay { priority: MaintenancePriority; start_days: number | null; end_days: number | null; version: number }
@@ -192,9 +219,13 @@ export interface MaintenanceOrderListOperation {
 export interface MaintenanceOrder extends Omit<MaintenanceOrderSummary, "planned_hours" | "actual_hours" | "parts_value" | "operations"> {
   description: string | null; closing_notes: string | null; equipment_condition: EquipmentCondition | null;
   cancel_reason: string | null; operations: MaintenanceOperation[]; materials: MaintenanceMaterial[];
+  /** V486 : ordre lancé en urgence, en un geste. */
+  emergency?: boolean;
   /** V460 : motif saisi à la libération d'un ordre sur un équipement sous garantie. */
   warranty_reason?: string | null;
   confirmations: MaintenanceConfirmation[]; events: MaintenanceEvent[];
+  /** Sorties et retours de pièces ; leur détail lisible vient de read_part_moves (V483). */
+  issues?: { id: string; kind: "issue" | "return" }[];
   /** V269 : date de clôture financière ; null tant que l'ordre est ouvert en coûts. */
   financially_closed_at?: string | null;
   /** V233–V269 : planification, demandes d'achat, disponibilité des pièces et coûts. Absent avant V268. */
@@ -220,7 +251,7 @@ export const PRIORITY_LABEL: Record<MaintenancePriority, string> = lazyValue(() 
 export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = lazyValue(() => ({ new: tr("maintenance:labels.notification_status.new"), qualified: tr("maintenance:labels.notification_status.qualified"), rejected: tr("maintenance:labels.notification_status.rejected"), converted: tr("maintenance:labels.notification_status.converted"), closed: tr("maintenance:labels.notification_status.closed") }));
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
 export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
-export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part") }));
+export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part"), detection: tr("maintenance:labels.reference_kind.detection") }));
 export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
@@ -230,6 +261,8 @@ export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_b
   const open = order.status === "released" || order.status === "in_progress";
   return {
     edit: order.status === "draft" && can("plan"),
+    // V469 : libéré, l'ordre garde un en-tête corrigeable (objet, description, priorité) jusqu'à la clôture technique.
+    header: open && can("plan"),
     release: order.status === "draft" && can("release") && !(secondPerson && order.created_by === me),
     releaseBlockedBySod: order.status === "draft" && secondPerson && order.created_by === me,
     issue: open && can("execute"),
@@ -469,9 +502,12 @@ export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: s
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
-  shutdown_id?: string | null; operations?: { work_center_id: string | null; planned_hours?: number; scheduled_on?: string | null }[];
+  shutdown_id?: string | null; operations?: { id?: string; seq?: number; description?: string; work_center_id: string | null; work_center_code?: string | null;
+    planned_hours?: number; scheduled_on?: string | null }[];
   /** V462 : ordre supérieur, pour montrer les sous-ordres sous lui. */
   parent_id?: string | null; parent_number?: string | null;
+  /** V465 : réalisé d'après les confirmations de temps (premier et dernier jour travaillés, heures nettes). */
+  actual_start?: string | null; actual_end?: string | null; actual_hours?: number;
 }
 export type ShutdownStatus = "planned" | "in_progress" | "completed" | "cancelled";
 export interface MaintenanceShutdown {
@@ -514,12 +550,14 @@ export function shiftDates(start: string, end: string | null, days: number): { s
 /** Déplacement horizontal en pixels → jours entiers de la fenêtre (arrondi au plus proche). */
 export const dragDays = (dx: number, width: number, total: number) => (width > 0 ? Math.round((dx / width) * total) : 0) || 0;
 export interface MaintenanceConflict {
-  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage" | "outside_parent";
+  kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage" | "outside_parent" | "relation";
   work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;
   equipment_code?: string; item_code?: string; shortage?: number;
 }
 export interface MaintenancePlanning {
   from: string; to: string; orders: MaintenancePlanningOrder[]; conflicts: MaintenanceConflict[];
+  /** V465, avec with_done : ordres techniquement clôturés de la fenêtre, hors charge et hors conflits. */
+  done_orders?: MaintenancePlanningOrder[];
   work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }
@@ -614,7 +652,7 @@ export interface MaintenanceReliability {
   equipment: { equipment_id: string; equipment_code: string; equipment_name: string; criticality: string | null; failures: number;
     operating_hours?: number | null; operating_downtime_hours?: number | null; time_model?: "company" | "equipment";
     downtime_hours: number; mttr_hours: number | null; mtbf_hours: number | null; availability_pct: number | null; risk_score: number | null }[];
-  pareto: { cause: MaintenanceParetoRow[]; damage: MaintenanceParetoRow[]; symptom: MaintenanceParetoRow[]; object_part: MaintenanceParetoRow[];
+  pareto: { cause: MaintenanceParetoRow[]; damage: MaintenanceParetoRow[]; symptom: MaintenanceParetoRow[]; object_part: MaintenanceParetoRow[]; detection?: MaintenanceParetoRow[];
     unqualified: number };
 }
 export interface MaintenancePeriodKpis {
@@ -628,11 +666,22 @@ export interface MaintenancePeriodKpis {
   preventive_skipped?: number;
 }
 
+/** V486 : conduite du travail. Un ratio sans donnée est null, jamais 0. */
+export interface WorkCenterBacklog { id: string; code: string; name: string; hours: number; weekly_capacity: number; weeks: number | null }
+export interface WorkKpis {
+  backlog_hours: number; weekly_capacity: number; backlog_weeks: number | null; backlog_without_center: number; operations_without_hours: number;
+  work_centers: WorkCenterBacklog[]; schedule_compliance_pct: number | null; scheduled_operations: number; scheduled_done: number; postponed_orders: number;
+  planned_work_pct: number | null; planned_hours: number; total_hours: number; emergency_hours: number; minor_hours: number; minor_works: number;
+}
+
 export type CycleUnit = "day" | "week" | "month" | "counter";
 export const CYCLE_UNIT_LABEL: Record<CycleUnit, string> = lazyValue(() => ({ day: tr("maintenance:labels.cycle_unit.day"), week: tr("maintenance:labels.cycle_unit.week"), month: tr("maintenance:labels.cycle_unit.month"), counter: tr("maintenance:labels.cycle_unit.counter") }));
 export const ALERT_STATUS_LABEL: Record<MaintenanceAlert["status"], string> = lazyValue(() => ({ open: tr("maintenance:labels.alert_status.open"), acknowledged: tr("maintenance:labels.alert_status.acknowledged"), converted: tr("maintenance:labels.alert_status.converted"), dismissed: tr("maintenance:labels.alert_status.dismissed") }));
 /** Journal des ordres et des équipements : libellé de l'action ; un code inconnu s'affiche tel quel plutôt que rien. */
 const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
+  assess_criticality: tr("maintenance:labels.event.assess_criticality"), clear_criticality: tr("maintenance:labels.event.clear_criticality"),
+  replacement_value: tr("maintenance:labels.event.replacement_value"),
+  issue_unplanned: tr("maintenance:labels.event.issue_unplanned"), save_order_link: tr("maintenance:labels.event.save_order_link"), delete_order_link: tr("maintenance:labels.event.delete_order_link"),
   create: tr("maintenance:labels.event.create"),
   update: tr("maintenance:labels.event.update"),
   release: tr("maintenance:labels.event.release"),
@@ -641,6 +690,7 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   assign_operation: tr("maintenance:labels.event.assign_operation"),
   issue_parts: tr("maintenance:labels.event.issue_parts"),
   return_parts: tr("maintenance:labels.event.return_parts"),
+  cancel_issue: tr("maintenance:labels.event.cancel_issue"),
   close_technical: tr("maintenance:labels.event.close_technical"),
   cancel: tr("maintenance:labels.event.cancel"),
   record_checks: tr("maintenance:labels.event.record_checks"),
@@ -660,6 +710,7 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   install: tr("maintenance:labels.event.install"),
   dismantle: tr("maintenance:labels.event.dismantle"),
   sub_order: tr("maintenance:labels.event.sub_order"),
+  emergency: tr("maintenance:labels.event.emergency"),
   set_parent: tr("maintenance:labels.event.set_parent"),
   qualify: tr("maintenance:labels.event.qualify"), reject: tr("maintenance:labels.event.reject"), convert: tr("maintenance:labels.event.convert"),
   close: tr("maintenance:labels.event.close"), qualify_failure: tr("maintenance:labels.event.qualify_failure"),
@@ -668,7 +719,7 @@ export const eventLabel = (action: string) => EVENT_LABEL[action] ?? action;
 /** Nom d'une personne : un profil sans nom est renvoyé par la base sous forme d'identifiant, illisible à l'écran. */
 export const personName = (name: string | null | undefined) =>
   name && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(name) ? tr("maintenance:labels.unnamed_user") : name ?? "";
-export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage"), outside_parent: tr("maintenance:labels.conflict.outside_parent") }));
+export const CONFLICT_LABEL: Record<MaintenanceConflict["kind"], string> = lazyValue(() => ({ overload: tr("maintenance:labels.conflict.overload"), outside_window: tr("maintenance:labels.conflict.outside_window"), equipment_overlap: tr("maintenance:labels.conflict.equipment_overlap"), shutdown_missing: tr("maintenance:labels.conflict.shutdown_missing"), material_shortage: tr("maintenance:labels.conflict.material_shortage"), outside_parent: tr("maintenance:labels.conflict.outside_parent"), relation: tr("maintenance:links.conflict") }));
 
 /** Texte d'un conflit de planification, sans valeur inventée : les champs absents ne sont pas affichés. */
 const conflictDay = (c: MaintenanceConflict) => (c.day ? formatDate(c.day) : "");
@@ -680,6 +731,7 @@ export function conflictText(c: MaintenanceConflict): string {
     case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
     case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
     case "outside_parent": return tr("maintenance:lib.conflict_outside_parent", { order: c.order_number, other: c.other_number });
+    case "relation": return tr("maintenance:links.conflict_text", { order: c.order_number, other: c.other_number, day: conflictDay(c) });
   }
 }
 
@@ -720,7 +772,11 @@ export interface MaintenanceEquipmentDetail {
   equipment: MaintenanceEquipment & { commissioned_on: string | null; decommissioned_on: string | null; manufacturer_serial: string | null };
   object: { version: number; technical_status: string; commissioned_on: string | null; decommissioned_on: string | null;
     decommission_reason: string | null; class_id: string | null; analytic_value_id?: string | null; class_code: string | null; class_name: string | null;
-    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null } | null;
+    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null;
+    /** V487 : absente sans droit sur les rapports ou les données de base. */
+    criticality?: Criticality; replacement_value?: number | null; replacement_value_on?: string | null } | null;
+  /** V487 : évaluation en cours ; null = criticité choisie à la main. */
+  assessment?: CriticalityAssessment | null;
   characteristics: { characteristic_id: string; code: string; label: string; unit: string | null; data_type: CharacteristicType; value: unknown }[];
   bom?: MaintenanceBomLine[];
   /** V463 : version de la nomenclature, renvoyée à l'enregistrement (0 = jamais enregistrée). */

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -11,7 +12,7 @@ import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms
 import { PRIORITIES, useRun } from "@/components/maintenance/common/lists";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
-  PRIORITY_LABEL, type MaintenanceNotificationType, type MaintenanceOrderType, type MaintenancePriority, type MaintenancePriorityDelay,
+  NOTICE_FIELDS, PRIORITY_LABEL, type NoticeField, type MaintenanceNotificationType, type MaintenanceOrderType, type MaintenancePriority, type MaintenancePriorityDelay,
   type MaintenanceSetup, type NotificationCategory, type NotificationTypesData,
 } from "@/lib/maintenance";
 import { tr } from "@/i18n";
@@ -61,7 +62,9 @@ export function NotificationTypesSettings({ tenantId, setup }: { tenantId: strin
           <TableBody>
             {types.map((t) => <TableRow key={t.id}>
               <TableCell className="font-mono text-xs">{t.code}</TableCell>
-              <TableCell>{t.name}</TableCell>
+              <TableCell>{t.name}
+                {(t.required_fields ?? []).length > 0 && <div className="text-xs text-muted-foreground">
+                  {tr(`maintenance:notice_types.expected_${t.required_mode ?? "warn"}`, { fields: NOTICE_FIELDS.filter((f) => t.required_fields?.includes(f)).map((f) => tr(`maintenance:notice_types.need_${f}`)).join(", ") })}</div>}</TableCell>
               <TableCell>{categoryLabel(t.category)}</TableCell>
               <TableCell>{orderTypeLabel(t.default_order_type)}</TableCell>
               <TableCell>{t.closes_with_order ? tr("maintenance:notice_types.with_order") : tr("maintenance:notice_types.by_hand")}</TableCell>
@@ -131,6 +134,8 @@ function TypeDialog({ type, busy, onClose, onSubmit }: {
   const [isDefault, setIsDefault] = useState(type?.is_default ?? false);
   const [active, setActive] = useState(type?.active ?? true);
   const [sort, setSort] = useState(String(type?.sort_order ?? 0));
+  const [fields, setFields] = useState<NoticeField[]>(type?.required_fields ?? []);
+  const [mode, setMode] = useState<string>(type?.required_mode ?? "warn");
   const frozen = type?.used === true;
   const codeOk = /^[A-Za-z0-9_]{1,10}$/.test(code.trim());
   const valid = codeOk && name.trim() !== "" && DAYS.test(sort) && (!isDefault || active);
@@ -139,7 +144,7 @@ function TypeDialog({ type, busy, onClose, onSubmit }: {
       ...(type ? { id: type.id, expected_version: type.version } : {}),
       code: code.trim().toUpperCase(), name: name.trim(), category, default_order_type: orderType || null,
       breakdown_default: category === "malfunction" && breakdown, closes_with_order: closes, is_default: isDefault, active,
-      sort_order: Number(sort),
+      sort_order: Number(sort), required_fields: fields, required_mode: mode,
     })}>
     {frozen && <p className="text-xs text-muted-foreground">{tr("maintenance:notice_types.used_hint")}</p>}
     <div className="grid gap-3 sm:grid-cols-2">
@@ -154,6 +159,16 @@ function TypeDialog({ type, busy, onClose, onSubmit }: {
       options={ORDER_TYPES.map((t) => ({ value: t, label: orderTypeLabel(t) }))} />
     {category === "malfunction" && <div className="flex items-center gap-2"><Switch id="eam-type-breakdown" checked={breakdown} onCheckedChange={setBreakdown} />
       <Label htmlFor="eam-type-breakdown">{tr("maintenance:notice_types.breakdown_default")}</Label></div>}
+    <fieldset className="space-y-2 rounded-md border border-border p-3" data-testid="eam-type-expected">
+      <legend className="px-1 text-sm font-medium">{tr("maintenance:notice_types.expected_title")}</legend>
+      <p className="text-xs text-muted-foreground">{tr("maintenance:notice_types.expected_hint")}</p>
+      <div className="grid gap-2 sm:grid-cols-2">{NOTICE_FIELDS.map((f) => <div key={f} className="flex items-center gap-2">
+        <Checkbox id={`eam-type-need-${f}`} checked={fields.includes(f)}
+          onCheckedChange={(on) => setFields(on === true ? [...fields, f] : fields.filter((x) => x !== f))} />
+        <Label htmlFor={`eam-type-need-${f}`} className="font-normal first-letter:uppercase">{tr(`maintenance:notice_types.need_${f}`)}</Label></div>)}</div>
+      {fields.length > 0 && <FieldSelect id="eam-type-mode" label={tr("maintenance:notice_types.expected_mode")} value={mode} onChange={setMode}
+        options={["warn", "block"].map((m) => ({ value: m, label: tr(`maintenance:notice_types.mode_${m}`) }))} />}
+    </fieldset>
     <div className="flex items-center gap-2"><Switch id="eam-type-closes" checked={closes} onCheckedChange={setCloses} />
       <Label htmlFor="eam-type-closes">{tr("maintenance:notice_types.closes_with_order")}</Label></div>
     <div className="flex items-center gap-2"><Switch id="eam-type-default" checked={isDefault} onCheckedChange={setIsDefault} />

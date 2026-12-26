@@ -1,15 +1,16 @@
 import { test, expect, type Locator, type Page } from "./fixtures/test";
-import { seedMaintenance } from "./fixtures/maintenance";
+import { ongletOrdre, seedMaintenance } from "./fixtures/maintenance";
 
 // Écrans Maintenance aux quatre largeurs de la recette (UAT-EAM-23), avec des listes longues simulées.
 const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
 const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`, `${T}my-work`,
   `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
-  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`,
+  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`, `${D}critical-parts`,
   `${T}preventive&section=points`, `${T}preventive&section=alerts`, `${T}preventive&section=forecast`,
-  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends", "/maintenance/reporting?tab=technicians",
-  "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings"];
+  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=work", "/maintenance/reporting?tab=technicians",
+  "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
+  ...["orders", "execution", "planning", "reliability", "warranties"].map((x) => `/maintenance/settings?tab=${x}`)];
 
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
@@ -57,11 +58,11 @@ for (const width of [...LARGEURS, 1024]) test(`aucun débordement à ${width}px`
   expect(inconnues).toEqual([]);
 });
 
-// Lot E1 : graphiques de tendance dessinés, dans l'écran, empilés au téléphone (tableau de bord : 4 ; Rapports : 6).
+// Lot E1 : graphiques de tendance dessinés, dans l'écran, empilés au téléphone (tableau de bord : 4 ; dans chaque rapport, ceux de son sujet).
 for (const width of LARGEURS) test(`tendances à ${width}px : graphiques dessinés sans débordement`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
-  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting?tab=trends", "full", 6]] as const) {
+  for (const [chemin, variante, nombre] of [["/maintenance", "dashboard", 4], ["/maintenance/reporting?tab=trends", "work", 2], ["/maintenance/reporting?tab=reliability", "reliability", 4], ["/maintenance/reporting", "costs", 1]] as const) {
     await page.goto(chemin);
     const zone = page.getByTestId(`eam-trends-${variante}`);
     await expect(zone.locator(".recharts-surface")).toHaveCount(nombre, { timeout: 30_000 });
@@ -260,7 +261,8 @@ for (const width of [320, 390]) test(`ordre à ${width}px : les actions restent 
   await page.setViewportSize({ width, height: 844 });
   await seedMaintenance(page);
   await page.goto(`${T}orders&order=o2`);
-  await page.getByRole("heading", { name: "Historique" }).scrollIntoViewIfNeeded();
+  await ongletOrdre(page, "Historique");
+  await page.getByText(/Awa Traoré · Temps saisi/).scrollIntoViewIfNeeded();
   await dansLEcran(page, page.getByRole("button", { name: "Saisir les contrôles" }), "action principale après défilement");
   const barre = await cadre(page.getByTestId("eam-order-actions"));
   expect(Math.round(barre.y + barre.height), "rien ne dépasse sous la barre").toBe(844);
@@ -277,7 +279,9 @@ test("ordre : prévu, réel et reste en tableau, avec leur total et un historiqu
   const operations = page.getByRole("table", { name: "Opérations" });
   await expect(operations.getByRole("columnheader")).toHaveText(["Opération", "Prévu", "Réel", "Reste"]);
   await expect(operations.locator("tbody tr").last()).toHaveText(/Total.*8 h.*2 h.*6 h/);
+  await ongletOrdre(page, "Coûts et prestations");
   await expect(page.getByRole("table", { name: "Coûts" }).locator("tbody tr")).toHaveCount(4);
+  await ongletOrdre(page, "Historique");
   await expect(page.getByText(/Awa Traoré · Pièces sorties/)).toBeVisible();
   expect(await tableauxCoupes(page)).toEqual([]);
 });
@@ -324,7 +328,7 @@ test("tableau de bord et contrôle : chaque lien ouvre la liste déjà filtrée"
   // Aucune liste ne montre exactement ces ordres : le chiffre mène aux rapports qui le détaillent, jamais à une autre liste.
   await expect(page.getByTestId("kpi-maintenance-overdue")).toContainText("9");
   await expect(page.getByTestId("kpi-maintenance-overdue").getByRole("link")).toHaveAttribute("href", /^\/maintenance\/reporting\?from=\d{4}-\d{2}-01&to=\d{4}-\d{2}-\d{2}$/);
-  await page.goto("/maintenance/control");
+  await page.goto("/maintenance/control?tab=notices");
   await page.getByRole("link", { name: "AVM-2026-0001", exact: true }).click();
   await expect(page.locator("#eam-notifications-search")).toHaveValue("AVM-2026-0001");
   await page.goto(`${T}planning`);
@@ -396,6 +400,10 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
   await expect(page).toHaveURL(/plan=p0/);
   const panneau = page.getByTestId("eam-plan-panel");
   await expect(panneau.getByText("30 jours avant l'échéance (réglage de la société)")).toBeVisible();
+  // Fiche en panneau à côté de la liste, comme un ordre ou un avis : pas une fenêtre par-dessus.
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const liste = page.getByRole("table", { name: "Plans de maintenance" });
+  if (width >= 1280) await expect(liste).toBeVisible(); else await expect(liste).toBeHidden();
   const historique = panneau.getByTestId("eam-plan-history");
   for (let i = 0; i < 5; i++) await expect(historique.getByRole("link", { name: `OTM-2026-010${i}` })).toBeVisible();
   await expect(historique.getByText("Usine à l'arrêt")).toBeVisible();
@@ -426,7 +434,7 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
   await d.getByRole("button", { name: "Ajouter un cycle" }).click();
   await expect(d.getByTestId("eam-plan-no-list")).toBeVisible();
   await d.getByLabel("Intervalle 2 *").fill("6");
-  await d.getByLabel("Gamme 2").selectOption("G-VID");
+  await d.getByLabel(/^Gamme .*2$/).selectOption("G-VID");
   await d.getByLabel("Dépôt de sortie des pièces *").selectOption("");
   await expect(d.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
   await d.getByLabel("Dépôt de sortie des pièces *").selectOption("w1");
@@ -438,6 +446,11 @@ for (const width of [390, 1440]) test(`lot B à ${width}px : plan détaillé, ap
     { interval_value: 6, unit: "month", task_list_code: "G-VID" }]);
   expect(donnees).not.toHaveProperty("start_date");
   expect(donnees).not.toHaveProperty("scheduling");
+  // « Fermer » rend la liste et remet le focus sur le plan cliqué.
+  await panneau.getByRole("button", { name: "Fermer", exact: true }).click();
+  await expect(panneau).toHaveCount(0);
+  await expect(liste).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ouvrir le plan PL-0" })).toBeFocused();
 });
 
 for (const width of [390, 1440]) test(`lot C à ${width}px : charge incomplète signalée, comparatif au réel, période choisie, sauts visibles`, async ({ page }) => {
@@ -529,7 +542,7 @@ for (const width of LARGEURS) test(`équipes et rotations à ${width}px : cycle 
   await page.setViewportSize({ width, height: 900 });
   const inconnues = await seedMaintenance(page);
   // R5 : la règle de disponibilité reste un paramètre ; équipes et cycles sont un onglet des Données de base.
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=planning");
   await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
   await page.getByRole("link", { name: "Ouvrir l'onglet Équipes" }).click();
   await expect(page).toHaveURL(/master-data\?tab=crews/);

@@ -3,13 +3,13 @@ import type { MaintenanceOrder } from "@/lib/maintenance";
 
 /** V467 : contrôles avant libération. Sans ligne pour un contrôle, la société ne le fait pas. */
 export type ReleaseCheckCode = "dates" | "work_center" | "scheduled_day" | "assignee" | "parts"
-  | "close_parts" | "close_purchases" | "close_failure";
+  | "close_parts" | "close_purchases" | "close_failure" | "description" | "planned_hours" | "crew_size";
 export type ReleaseMode = "warn" | "block";
 export interface ReleaseCheck { check: ReleaseCheckCode; mode: ReleaseMode; version: number }
 export interface ReleaseFinding { check: ReleaseCheckCode; mode: ReleaseMode; message: string }
 export interface ReleaseChecksData { checks: ReleaseCheck[]; findings: ReleaseFinding[]; close_findings?: ReleaseFinding[] }
 
-export const RELEASE_CHECKS: readonly ReleaseCheckCode[] = ["dates", "work_center", "scheduled_day", "assignee", "parts"];
+export const RELEASE_CHECKS: readonly ReleaseCheckCode[] = ["description", "dates", "planned_hours", "crew_size", "work_center", "scheduled_day", "assignee", "parts"];
 
 /** Constats rangés par conséquence : ce qui bloque la libération, ce qui demande seulement une confirmation. */
 export function releaseVerdict(findings: ReleaseFinding[]) {

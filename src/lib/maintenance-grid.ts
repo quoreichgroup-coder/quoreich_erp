@@ -13,6 +13,8 @@ export const ORDER_OPS: readonly GridOp[] = ["equals", "gt", "lt", "contains", "
  */
 export type GridFilter = { text?: string; op?: GridOp; text2?: string; op2?: GridOp; join?: "and" | "or"; values?: string[] };
 export type GridFilters = Record<string, GridFilter>;
+/** Largeur d'une colonne, en pixels. */
+export const GRID_WIDTH = { min: 60, max: 800, step: 40 };
 
 export interface GridColumnLogic<T> {
   key: string;
@@ -181,22 +183,34 @@ const level = (raw: unknown): GridSortLevel | null => {
   return s && typeof s.key === "string" && (s.direction === "asc" || s.direction === "desc") ? { key: s.key, direction: s.direction } : null;
 };
 
+export interface GridPrefs {
+  order?: unknown; sort?: GridSort; sorts?: GridSortLevel[]; hidden?: string[]; widths?: Record<string, number>;
+  /** Disposition nommée affichée (repère) ; « » : système choisi ; absent : jamais choisie. */
+  layout?: string;
+}
+
 /** `sorts` : niveaux de tri dans l'ordre. Une préférence d'avant le tri multiple (`sort` seul) est relue comme un niveau. */
-export function readGridPrefs(userId: string | undefined, listId: string): { order?: unknown; sort?: GridSort; sorts?: GridSortLevel[] } {
+export function readGridPrefs(userId: string | undefined, listId: string): GridPrefs {
   try {
     const raw = JSON.parse(window.localStorage.getItem(storageKey(userId, listId)) ?? "{}");
     const sort = level(raw?.sort);
     const listed = Array.isArray(raw?.sorts) ? (raw.sorts as unknown[]).map(level).filter((s): s is GridSortLevel => s !== null) : [];
     const sorts = (listed.length ? listed : sort ? [sort] : []).filter((s, i, all) => all.findIndex((o) => o.key === s.key) === i);
-    return { order: raw?.order, sort: sorts[0] ?? null, sorts };
+    const widths = raw?.widths && typeof raw.widths === "object" ? Object.fromEntries(Object.entries(raw.widths as Record<string, unknown>)
+      .filter((e): e is [string, number] => typeof e[1] === "number" && e[1] >= GRID_WIDTH.min && e[1] <= GRID_WIDTH.max)) : {};
+    const hidden = Array.isArray(raw?.hidden) ? (raw.hidden as unknown[]).filter((k): k is string => typeof k === "string") : [];
+    return { order: raw?.order, sort: sorts[0] ?? null, sorts, ...(hidden.length ? { hidden } : {}), ...(Object.keys(widths).length ? { widths } : {}),
+      ...(typeof raw?.layout === "string" ? { layout: raw.layout } : {}) };
   } catch { return {}; }
 }
 
-export function writeGridPrefs(userId: string | undefined, listId: string, prefs: { order: string[] | null; sort: GridSort; sorts?: GridSortLevel[] }) {
+export function writeGridPrefs(userId: string | undefined, listId: string, prefs: Omit<GridPrefs, "order"> & { order: string[] | null }) {
   try {
     const sorts = prefs.sorts ?? (prefs.sort ? [prefs.sort] : []);
-    if (!prefs.order && sorts.length === 0) window.localStorage.removeItem(storageKey(userId, listId));
+    const extra = { ...(prefs.hidden?.length ? { hidden: prefs.hidden } : {}), ...(Object.keys(prefs.widths ?? {}).length ? { widths: prefs.widths } : {}),
+      ...(prefs.layout !== undefined ? { layout: prefs.layout } : {}) };
+    if (!prefs.order && sorts.length === 0 && Object.keys(extra).length === 0) window.localStorage.removeItem(storageKey(userId, listId));
     // `sort` reste écrit : un onglet resté sur l'ancienne version relit au moins le premier niveau.
-    else window.localStorage.setItem(storageKey(userId, listId), JSON.stringify({ order: prefs.order, sort: sorts[0] ?? null, sorts }));
+    else window.localStorage.setItem(storageKey(userId, listId), JSON.stringify({ order: prefs.order, sort: sorts[0] ?? null, sorts, ...extra }));
   } catch { /* stockage indisponible (navigation privée, quota) : l'ordre vaut pour la séance */ }
 }

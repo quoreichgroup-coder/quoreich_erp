@@ -22,7 +22,7 @@ test("maintenance : classes, caractéristiques et valeurs d'un équipement", asy
   await page.goto("/maintenance/master-data?tab=classes");
   await page.getByRole("button", { name: "Nouvelle caractéristique" }).click();
   let d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(puissance);
+  await d.getByLabel("Code (automatique si vide)").fill(puissance);
   await d.getByLabel("Libellé *").fill(`Puissance ${suffixe}`);
   await d.getByLabel("Type").selectOption("number");
   await d.getByLabel("Unité").fill("kW");
@@ -30,7 +30,7 @@ test("maintenance : classes, caractéristiques et valeurs d'un équipement", asy
   await expect(d).toBeHidden();
   await page.getByRole("button", { name: "Nouvelle caractéristique" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(energie);
+  await d.getByLabel("Code (automatique si vide)").fill(energie);
   await d.getByLabel("Libellé *").fill(`Énergie ${suffixe}`);
   await d.getByLabel("Type").selectOption("choice");
   await d.getByLabel("Valeurs (séparées par ;) *").fill("Diesel; Électrique");
@@ -40,7 +40,7 @@ test("maintenance : classes, caractéristiques et valeurs d'un équipement", asy
 
   await page.getByRole("button", { name: "Nouvelle classe" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(classe);
+  await d.getByLabel("Code (automatique si vide)").fill(classe);
   await d.getByLabel("Nom *").fill(`Pompes ${suffixe}`);
   await d.getByRole("button", { name: "Ajouter une caractéristique" }).click();
   await d.getByLabel("Caractéristique 1").selectOption({ label: `${puissance} — Puissance ${suffixe}` });

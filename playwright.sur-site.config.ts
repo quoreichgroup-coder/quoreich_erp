@@ -74,6 +74,13 @@ export default defineConfig({
       testMatch: /grand-livre\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     }] : []),
+    // Maintenance de A à Z dans une société de démonstration aux noms plausibles (scripts/e2e/societe-demonstration-maintenance.sql).
+    // E2E_DEMONSTRATION=1 npx playwright test -c playwright.sur-site.config.ts --project maintenance-demonstration
+    ...(process.env.E2E_DEMONSTRATION === "1" ? [{
+      name: "maintenance-demonstration",
+      testDir: "tests/e2e/demonstration",
+      use: { ...devices["Desktop Chrome"] },
+    }] : []),
     // Pilote Downtime : comptes et société neufs à chaque exécution, donc activation explicite.
     // E2E_DOWNTIME=1 npx playwright test -c playwright.sur-site.config.ts --project downtime-pilote
     ...(process.env.E2E_DOWNTIME === "1" ? [{

@@ -2,6 +2,7 @@ import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -11,7 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate, formatMoment, useTabsInView, LoadError } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -45,9 +46,37 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
   const asked = params.get("section");
   const section = (SECTIONS as readonly string[]).includes(asked ?? "") ? asked! : "plans";
   useTabsInView(`${section}|${Boolean(data.data)}`);
-  const pagedPoints = usePaged(data.data?.points ?? []);
-  const pagedAlerts = usePaged(data.data?.alerts ?? []);
-  const pagedDues = usePaged(simulation.data?.dues ?? []);
+  const gridPoints = useGrid<MaintenancePoint>("measuring-points", [
+    { key: "equipment", label: tr("maintenance:preventive.equipement"), kind: "primary", text: (p) => p.equipment_code, cell: (p) => <>{p.equipment_code}</> },
+    { key: "point", label: tr("maintenance:preventive.point"), text: (p) => `${p.code} — ${p.label}`, cell: (p) => <>{p.code} — {p.label}</> },
+    { key: "type", label: tr("maintenance:preventive.type"), filter: "values", text: (p) => p.kind === "counter" ? tr("maintenance:preventive.compteur") : tr("maintenance:preventive.mesure"), cell: (p) => <>{p.kind === "counter" ? tr("maintenance:preventive.compteur") : tr("maintenance:preventive.mesure")} ({p.unit})</> },
+    { key: "limits", label: tr("maintenance:preventive.seuils"), text: (p) => limits(p), cell: (p) => <>{limits(p)}</> },
+    { key: "last", label: tr("maintenance:preventive.dernier_releve"), text: (p) => p.last ? formatMoment(p.last.reading_at) : "", sort: (p) => p.last?.reading_at, cell: (p) => <>{p.last ? `${formatNumber(Number(p.kind === "counter" ? p.last.total_value ?? p.last.value : p.last.value))} ${p.unit} · ${formatMoment(p.last.reading_at)}` : "—"}</> },
+    { key: "actions", label: tr("maintenance:preventive.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "space-x-1 whitespace-nowrap md:text-right", cell: (p) => <><Button size="sm" variant="outline" disabled={!can("measure") || !p.active}
+        onClick={() => setDialog({ reading: p })}>{tr("maintenance:preventive.saisir_un_releve")}</Button>
+        <Button size="sm" variant="ghost" onClick={() => setReadings(p)}>{tr("maintenance:preventive.releves")}</Button></> },
+  ], data.data?.points ?? []);
+  const pagedPoints = usePaged(gridPoints.rows);
+  const gridAlerts = useGrid<MaintenanceAlert>("threshold-alerts", [
+    { key: "reading", label: tr("maintenance:preventive.releve"), kind: "primary", text: (a) => formatMoment(a.reading_at), sort: (a) => a.reading_at, cell: (a) => <>{formatMoment(a.reading_at)}</> },
+    { key: "equipment", label: tr("maintenance:preventive.equipement"), text: (a) => a.equipment_code, cell: (a) => <>{a.equipment_code}</> },
+    { key: "point", label: tr("maintenance:preventive.point"), text: (a) => `${a.point_code} — ${a.point_label}`, cell: (a) => <>{a.point_code} — {a.point_label}</> },
+    { key: "value", label: tr("maintenance:preventive.valeur"), text: (a) => formatNumber(Number(a.value)), sort: (a) => Number(a.value), cell: (a) => <>{formatNumber(Number(a.value))} {a.unit} ({a.direction === "above" ? tr("maintenance:preventive.au_dessus_de") : tr("maintenance:preventive.en_dessous_de")} {formatNumber(Number(a.limit_value))})</> },
+    { key: "status", label: tr("maintenance:preventive.statut"), filter: "values", text: (a) => ALERT_STATUS_LABEL[a.status], cell: (a) => <><MaintenanceStatus status={a.status} label={ALERT_STATUS_LABEL[a.status]} /></> },
+    { key: "actions", label: tr("maintenance:preventive.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (a) => <>{(a.status === "open" || a.status === "acknowledged") &&
+        <Button size="sm" variant="outline" disabled={!can("notify") && !can("plan")} onClick={() => setDialog({ alert: a })}>{tr("maintenance:preventive.traiter")}</Button>}</> },
+  ], data.data?.alerts ?? []);
+  const pagedAlerts = usePaged(gridAlerts.rows);
+  const gridDues = useGrid<MaintenanceDue>("forecast-dues", [
+    { key: "due", label: tr("maintenance:preventive.echeance"), kind: "primary", text: (d) => d.waiting_completion ? tr("maintenance:plan.waiting") : d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) }), sort: (d) => d.due_date, cell: (d) => <>{d.waiting_completion ? tr("maintenance:plan.waiting")
+        : d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}
+        {d.due_date && d.due_counter != null &&
+        <span className="text-xs text-muted-foreground"> · {tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}</span>}
+        {d.estimated && !d.waiting_completion && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}</> },
+    { key: "plan", label: tr("maintenance:preventive.plan"), text: (d) => `${d.plan_code} — ${d.plan_name}`, cell: (d) => <>{d.plan_code} — {d.plan_name}</> },
+    { key: "cycle", label: tr("maintenance:preventive.cycle"), filter: "values", text: (d) => d.cycle ?? "", cell: (d) => <>{d.cycle ?? "—"}</> },
+  ], simulation.data?.dues ?? []);
+  const pagedDues = usePaged(gridDues.rows);
 
   if (data.isPending) return <p className="text-sm text-muted-foreground">{tr("maintenance:preventive.chargement")}</p>;
   if (!data.data) return <p role="alert" className="text-sm text-destructive">{data.error?.message}</p>;
@@ -78,22 +107,14 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
           {tr("maintenance:preventive.nouveau_point")}</Button>
       </CardHeader>
       <CardContent className="overflow-x-auto">
+        <GridStatus grid={gridPoints} />
         {pagedPoints.search}
-        <Table aria-label={tr("maintenance:preventive.points_de_mesure_et_compteurs")} mobileColumns={[{ label: tr("maintenance:preventive.equipement"), kind: "primary" }, { label: tr("maintenance:preventive.point") }, { label: tr("maintenance:preventive.type") }, { label: tr("maintenance:preventive.seuils") }, { label: tr("maintenance:preventive.dernier_releve") }, { label: tr("maintenance:preventive.actions"), kind: "actions" }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.equipement")}</TableHead><TableHead>{tr("maintenance:preventive.point")}</TableHead><TableHead>{tr("maintenance:preventive.type")}</TableHead>
-            <TableHead>{tr("maintenance:preventive.seuils")}</TableHead><TableHead>{tr("maintenance:preventive.dernier_releve")}</TableHead><TableHead className="md:text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:preventive.points_de_mesure_et_compteurs")} mobileColumns={gridPoints.mobileColumns}>
+          <TableHeader><TableRow>{gridPoints.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedPoints.rows.map((p) => <TableRow key={p.id}>
-              <TableCell>{p.equipment_code}</TableCell>
-              <TableCell>{p.code} — {p.label}</TableCell>
-              <TableCell>{p.kind === "counter" ? tr("maintenance:preventive.compteur") : tr("maintenance:preventive.mesure")} ({p.unit})</TableCell>
-              <TableCell>{limits(p)}</TableCell>
-              <TableCell>{p.last ? `${formatNumber(Number(p.kind === "counter" ? p.last.total_value ?? p.last.value : p.last.value))} ${p.unit} · ${formatMoment(p.last.reading_at)}` : "—"}</TableCell>
-              <TableCell className="space-x-1 whitespace-nowrap md:text-right"><Button size="sm" variant="outline" disabled={!can("measure") || !p.active}
-                onClick={() => setDialog({ reading: p })}>{tr("maintenance:preventive.saisir_un_releve")}</Button>
-                <Button size="sm" variant="ghost" onClick={() => setReadings(p)}>{tr("maintenance:preventive.releves")}</Button></TableCell>
-            </TableRow>)}
-            {points.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucun_point_de_mesure")}</TableCell></TableRow>}
+            {pagedPoints.rows.map((p) => <TableRow key={p.id}>{gridPoints.cells(p)}</TableRow>)}
+            <GridNoMatch grid={gridPoints} />
+            {points.length === 0 && <TableRow><TableCell colSpan={gridPoints.span} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucun_point_de_mesure")}</TableCell></TableRow>}
           </TableBody>
         </Table>
         {pagedPoints.bar}
@@ -105,20 +126,14 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:preventive.alertes_de_seuil_2")}{openAlerts.length} {tr("maintenance:preventive.a_traiter")}</CardTitle></CardHeader>
       <CardContent className="overflow-x-auto">
+        <GridStatus grid={gridAlerts} />
         {pagedAlerts.search}
-        <Table aria-label={tr("maintenance:preventive.alertes_de_seuil")} mobileColumns={[{ label: tr("maintenance:preventive.releve"), kind: "primary" }, { label: tr("maintenance:preventive.equipement") }, { label: tr("maintenance:preventive.point") }, { label: tr("maintenance:preventive.valeur") }, { label: tr("maintenance:preventive.statut") }, { label: tr("maintenance:preventive.actions"), kind: "actions" }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.releve")}</TableHead><TableHead>{tr("maintenance:preventive.equipement")}</TableHead><TableHead>{tr("maintenance:preventive.point")}</TableHead>
-            <TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:preventive.actions")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:preventive.alertes_de_seuil")} mobileColumns={gridAlerts.mobileColumns}>
+          <TableHeader><TableRow>{gridAlerts.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedAlerts.rows.map((a) => <TableRow key={a.id}>
-              <TableCell>{formatMoment(a.reading_at)}</TableCell><TableCell>{a.equipment_code}</TableCell>
-              <TableCell>{a.point_code} — {a.point_label}</TableCell>
-              <TableCell>{formatNumber(Number(a.value))} {a.unit} ({a.direction === "above" ? tr("maintenance:preventive.au_dessus_de") : tr("maintenance:preventive.en_dessous_de")} {formatNumber(Number(a.limit_value))})</TableCell>
-              <TableCell><MaintenanceStatus status={a.status} label={ALERT_STATUS_LABEL[a.status]} /></TableCell>
-              <TableCell className="md:text-right">{(a.status === "open" || a.status === "acknowledged") &&
-                <Button size="sm" variant="outline" disabled={!can("notify") && !can("plan")} onClick={() => setDialog({ alert: a })}>{tr("maintenance:preventive.traiter")}</Button>}</TableCell>
-            </TableRow>)}
-            {alerts.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucune_alerte")}</TableCell></TableRow>}
+            {pagedAlerts.rows.map((a) => <TableRow key={a.id}>{gridAlerts.cells(a)}</TableRow>)}
+            <GridNoMatch grid={gridAlerts} />
+            {alerts.length === 0 && <TableRow><TableCell colSpan={gridAlerts.span} className="text-center text-muted-foreground">{tr("maintenance:preventive.aucune_alerte")}</TableCell></TableRow>}
           </TableBody>
         </Table>
         {pagedAlerts.bar}
@@ -135,19 +150,14 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
         {simulation.data?.truncated && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_truncated")}</p>}
         <LoadError query={simulation} />
+        <GridStatus grid={gridDues} />
         {pagedDues.search}
-        <Table aria-label={tr("maintenance:load.forecast")} mobileColumns={[{ label: tr("maintenance:preventive.echeance"), kind: "primary" }, { label: tr("maintenance:preventive.plan") }, { label: tr("maintenance:preventive.cycle") }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.echeance")}</TableHead><TableHead>{tr("maintenance:preventive.plan")}</TableHead><TableHead>{tr("maintenance:preventive.cycle")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:load.forecast")} mobileColumns={gridDues.mobileColumns}>
+          <TableHeader><TableRow>{gridDues.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedDues.rows.map((d, i) => <TableRow key={i}>
-              <TableCell>{d.waiting_completion ? tr("maintenance:plan.waiting")
-                : d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}
-                {d.due_date && d.due_counter != null &&
-                  <span className="text-xs text-muted-foreground"> · {tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}</span>}
-                {d.estimated && !d.waiting_completion && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}</TableCell>
-              <TableCell>{d.plan_code} — {d.plan_name}</TableCell><TableCell>{d.cycle ?? "—"}</TableCell>
-            </TableRow>)}
-            {simulation.data?.dues.length === 0 && <TableRow><TableCell colSpan={3} className="text-center text-muted-foreground">
+            {pagedDues.rows.map((d, i) => <TableRow key={i}>{gridDues.cells(d)}</TableRow>)}
+            <GridNoMatch grid={gridDues} />
+            {simulation.data?.dues.length === 0 && <TableRow><TableCell colSpan={gridDues.span} className="text-center text-muted-foreground">
               {tr("maintenance:preventive.aucune_echeance_prevue_sur_la_periode")}</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -186,7 +196,6 @@ function PointDialog({ setup, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const [equipment, setEquipment] = useState(setup.equipment[0]?.id ?? "");
-  const [code, setCode] = useState("");
   const [label, setLabel] = useState("");
   const [kind, setKind] = useState<"measurement" | "counter">("measurement");
   const [unit, setUnit] = useState("");
@@ -194,14 +203,14 @@ function PointDialog({ setup, busy, onClose, onSubmit }: {
   const [upper, setUpper] = useState("");
   const [estimate, setEstimate] = useState("");
   return <FormDialog title={tr("maintenance:preventive.nouveau_point_de_mesure")} busy={busy} onClose={onClose}
-    canSubmit={Boolean(equipment && code.trim() && label.trim() && unit.trim())}
+    canSubmit={Boolean(equipment && label.trim() && unit.trim())}
     onSubmit={() => onSubmit({
-      equipment_id: equipment, code, label, kind, unit,
+      equipment_id: equipment, label, kind, unit,
       ...(kind === "measurement" ? { lower_limit: parseAmount(lower), upper_limit: parseAmount(upper) } : { annual_estimate: parseAmount(estimate) }),
     })}>
     <FieldSelect id="eam-point-equipment" label={tr("maintenance:preventive.equipement")} value={equipment} onChange={setEquipment}
       options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
-    <TextField id="eam-point-code" label={tr("maintenance:preventive.code")} value={code} onChange={setCode} required />
+    <CodeField id="eam-point-code" />
     <TextField id="eam-point-label" label={tr("maintenance:preventive.libelle")} value={label} onChange={setLabel} required />
     <FieldSelect id="eam-point-kind" label={tr("maintenance:preventive.type")} value={kind} onChange={(v) => setKind(v as "measurement" | "counter")}
       options={[{ value: "measurement", label: tr("maintenance:messages.mesure_temperature_pression") }, { value: "counter", label: tr("maintenance:messages.compteur_heures_kilometres") }]} />

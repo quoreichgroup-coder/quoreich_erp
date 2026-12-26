@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, ongletOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance après MVP, lot E4 (V462) : ordres multiniveaux. Un sous-ordre se crée depuis son ordre supérieur, qui le
@@ -49,6 +49,7 @@ test("maintenance : sous-ordre créé, rangé sous son ordre supérieur, puis d�
   obs.etape("sous-ordre créé depuis l'ordre supérieur");
   await page.goto("/maintenance/transactions?tab=orders");
   await page.locator("tr").filter({ hasText: objet }).click();
+  await ongletOrdre(page, "Relations");
   const arbre = page.getByTestId("eam-order-tree");
   await expect(arbre.getByTestId("eam-order-parent")).toContainText("Aucun", { timeout: 30_000 });
   await arbre.getByTestId("eam-sub-order-create").click();
@@ -76,6 +77,7 @@ test("maintenance : sous-ordre créé, rangé sous son ordre supérieur, puis d�
 
   obs.etape("le sous-ordre cite son ordre supérieur, puis s'en détache avec un motif");
   await page.locator("tr").filter({ hasText: sousObjet }).click();
+  await ongletOrdre(page, "Relations");
   await expect(arbre.getByTestId("eam-order-parent")).toContainText(numero, { timeout: 30_000 });
   await arbre.getByTestId("eam-order-detach").click();
   d = page.getByRole("dialog");
@@ -92,6 +94,7 @@ test("maintenance : sous-ordre créé, rangé sous son ordre supérieur, puis d�
   obs.etape("l'ordre supérieur n'a plus de sous-ordre");
   await page.goto("/maintenance/transactions?tab=orders");
   await page.locator("tr").filter({ hasText: objet }).click();
+  await ongletOrdre(page, "Relations");
   await expect(arbre).toContainText("Aucun sous-ordre.", { timeout: 30_000 });
 
   await obs.joindre(testInfo);

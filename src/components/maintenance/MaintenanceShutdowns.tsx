@@ -2,15 +2,16 @@ import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import {
   SHUTDOWN_STATUS_LABEL, groupableOrders,
   type MaintenancePlanningOrder, type MaintenanceSetup, type MaintenanceShutdown, type ShutdownStatus,
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 type Run = (action: "save_shutdown" | "group_shutdown", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
@@ -25,29 +26,31 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
   const [editing, setEditing] = useState<MaintenanceShutdown | "new" | null>(null);
   const [grouping, setGrouping] = useState<MaintenanceShutdown | null>(null);
   const open = (s: MaintenanceShutdown) => s.status === "planned" || s.status === "in_progress";
-  const pagedShutdowns = usePaged(shutdowns);
+  const grid = useGrid<MaintenanceShutdown>("shutdowns", [
+    { key: "code", label: tr("maintenance:shutdowns.code_2"), kind: "primary", text: (s) => s.code, cellClassName: "font-mono text-xs", cell: (s) => <>{s.code}</> },
+    { key: "name", label: tr("maintenance:shutdowns.nom_2"), text: (s) => s.name, cell: (s) => <>{s.name}</> },
+    { key: "start", label: tr("maintenance:shutdowns.du"), text: (s) => formatDate(s.start_date), sort: (s) => s.start_date, cell: (s) => <>{formatDate(s.start_date)}</> },
+    { key: "end", label: tr("maintenance:shutdowns.au"), text: (s) => formatDate(s.end_date), sort: (s) => s.end_date, cell: (s) => <>{formatDate(s.end_date)}</> },
+    { key: "status", label: tr("maintenance:shutdowns.statut"), filter: "values", text: (s) => SHUTDOWN_STATUS_LABEL[s.status], cell: (s) => <><MaintenanceStatus status={s.status} label={SHUTDOWN_STATUS_LABEL[s.status]} /></> },
+    { key: "orders", label: tr("maintenance:shutdowns.ordres"), text: (s) => String(s.orders), sort: (s) => Number(s.orders), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (s) => <>{s.orders}</> },
+    { key: "actions", label: tr("maintenance:shutdowns.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "space-x-1 whitespace-nowrap md:text-right", cell: (s) => <><Button size="sm" variant="outline" disabled={!canPlan || !open(s)} onClick={() => setGrouping(s)}>{tr("maintenance:shutdowns.regrouper_des_ordres")}</Button>
+        <Button size="sm" variant="ghost" disabled={!canPlan || !open(s)} onClick={() => setEditing(s)}>{tr("maintenance:shutdowns.modifier")}</Button></> },
+  ], shutdowns);
+  const pagedShutdowns = usePaged(grid.rows);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:shutdowns.arrets_planifies")}</CardTitle>
       <Button disabled={!canPlan} onClick={() => setEditing("new")}>{tr("maintenance:shutdowns.nouvel_arret")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
+      <GridStatus grid={grid} />
       {pagedShutdowns.search}
-      <Table aria-label={tr("maintenance:shutdowns.arrets_planifies")} mobileColumns={[{ label: tr("maintenance:shutdowns.code_2"), kind: "primary" }, { label: tr("maintenance:shutdowns.nom_2") }, { label: tr("maintenance:shutdowns.du") }, { label: tr("maintenance:shutdowns.au") }, { label: tr("maintenance:shutdowns.statut") }, { label: tr("maintenance:shutdowns.ordres") }, { label: tr("maintenance:shutdowns.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:shutdowns.code_2")}</TableHead><TableHead>{tr("maintenance:shutdowns.nom_2")}</TableHead><TableHead>{tr("maintenance:shutdowns.du")}</TableHead><TableHead>{tr("maintenance:shutdowns.au")}</TableHead>
-          <TableHead>{tr("maintenance:shutdowns.statut")}</TableHead><TableHead className="md:text-right">{tr("maintenance:shutdowns.ordres")}</TableHead><TableHead className="md:text-right">{tr("maintenance:shutdowns.actions")}</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:shutdowns.arrets_planifies")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {pagedShutdowns.rows.map((s) => <TableRow key={s.id}>
-            <TableCell className="font-mono text-xs">{s.code}</TableCell><TableCell>{s.name}</TableCell>
-            <TableCell>{formatDate(s.start_date)}</TableCell><TableCell>{formatDate(s.end_date)}</TableCell>
-            <TableCell><MaintenanceStatus status={s.status} label={SHUTDOWN_STATUS_LABEL[s.status]} /></TableCell>
-            <TableCell className="md:text-right">{s.orders}</TableCell>
-            <TableCell className="space-x-1 whitespace-nowrap md:text-right">
-              <Button size="sm" variant="outline" disabled={!canPlan || !open(s)} onClick={() => setGrouping(s)}>{tr("maintenance:shutdowns.regrouper_des_ordres")}</Button>
-              <Button size="sm" variant="ghost" disabled={!canPlan || !open(s)} onClick={() => setEditing(s)}>{tr("maintenance:shutdowns.modifier")}</Button>
-            </TableCell>
-          </TableRow>)}
-          {shutdowns.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{tr("maintenance:shutdowns.aucun_arret_planifie")}</TableCell></TableRow>}
+          {pagedShutdowns.rows.map((s) => <TableRow key={s.id}>{grid.cells(s)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {shutdowns.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{tr("maintenance:shutdowns.aucun_arret_planifie")}</TableCell></TableRow>}
         </TableBody>
       </Table>
       {pagedShutdowns.bar}
@@ -65,7 +68,6 @@ export function ShutdownsCard({ setup, shutdowns, orders, canPlan, busy, run }: 
 function ShutdownDialog({ setup, item, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; item: MaintenanceShutdown | null; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
 }) {
-  const [code, setCode] = useState(item?.code ?? "");
   const [name, setName] = useState(item?.name ?? "");
   const [location, setLocation] = useState(item?.functional_location_id ?? "");
   const [start, setStart] = useState(item?.start_date ?? "");
@@ -73,12 +75,12 @@ function ShutdownDialog({ setup, item, busy, onClose, onSubmit }: {
   const [status, setStatus] = useState<ShutdownStatus>(item?.status ?? "planned");
   const [notes, setNotes] = useState(item?.notes ?? "");
   return <FormDialog title={item ? tr("maintenance:tpl.shutdown_code", { code: item.code }) : tr("maintenance:shutdowns.nouvel_arret")} busy={busy}
-    canSubmit={Boolean(code.trim() && name.trim() && start && end && end >= start)} onClose={onClose}
+    canSubmit={Boolean(name.trim() && start && end && end >= start)} onClose={onClose}
     onSubmit={() => onSubmit({
-      ...(item ? { id: item.id, expected_version: item.version, status } : { code }),
+      ...(item ? { id: item.id, expected_version: item.version, status } : {}),
       name, functional_location_id: location || null, start_date: start, end_date: end, notes: notes.trim() || null,
     })}>
-    <TextField id="eam-shutdown-code" label={tr("maintenance:shutdowns.code")} value={code} onChange={setCode} disabled={Boolean(item)} />
+    <CodeField id="eam-shutdown-code" code={item?.code} />
     <TextField id="eam-shutdown-name" label={tr("maintenance:shutdowns.nom")} value={name} onChange={setName} />
     <FieldSelect id="eam-shutdown-location" label={tr("maintenance:shutdowns.emplacement_fonctionnel")} value={location} onChange={setLocation} placeholder="—"
       options={setup.locations.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />

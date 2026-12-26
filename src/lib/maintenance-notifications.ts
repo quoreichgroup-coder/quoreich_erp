@@ -1,4 +1,5 @@
 import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 import type { DocumentPdf } from "@/lib/document-pdf";
 import {
   eventLabel, NOTIFICATION_STATUS_LABEL, personName, PRIORITY_LABEL, type MaintenanceNotification, type MaintenanceNotificationDetail,
@@ -29,6 +30,12 @@ export function desiredText(n: Pick<MaintenanceNotification, "desired_start" | "
   return `${n.desired_start ? dateFr(n.desired_start) : "—"} → ${n.desired_end ? dateFr(n.desired_end) : "—"}`;
 }
 
+/** Champs attendus et vides, en clair ; vide quand la fiche est complète ou l'avis déjà clos. */
+export function missingText(n: Pick<MaintenanceNotification, "missing_fields" | "status">): string {
+  if (n.status === "closed" || n.status === "rejected") return "";
+  return (n.missing_fields ?? []).map((f) => t(`need_${f}`)).join(", ");
+}
+
 /** Avis imprimable : en-tête, historique en lignes, description et motifs en notes. */
 export function notificationDocument(n: MaintenanceNotificationDetail): Omit<DocumentPdf, "company"> {
   const notes = [
@@ -49,6 +56,8 @@ export function notificationDocument(n: MaintenanceNotificationDetail): Omit<Doc
     [t("field_stoppage"), breakdownText(n) || "—"],
     [t("field_symptom"), n.symptom_label ?? "—"],
     [t("field_cause"), n.cause_label ?? "—"],
+    ...(n.detection_label ? [[tr("maintenance:reliability.detection"), n.detection_label] as [string, string]] : []),
+    ...(n.activity_hours ? [[tr("maintenance:quick_work.minor_hours"), `${formatNumber(Number(n.activity_hours), { maximumFractionDigits: 2 })} h`] as [string, string]] : []),
     [t("field_order"), n.work_order_number ?? t("no_order")],
   ];
   return {

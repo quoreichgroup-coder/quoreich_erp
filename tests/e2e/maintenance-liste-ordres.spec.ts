@@ -90,17 +90,17 @@ test("ordres : « En retard » et la période prévue sont demandés à la base,
   await expect(page.getByLabel("Prévu à partir du")).toHaveValue("");
 });
 
-test("fiche de l'ordre : onglets comptés qui mènent à chaque partie", async ({ page }) => {
+test("fiche de l'ordre : vrais onglets, comptés", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await seedMaintenance(page);
   await page.goto(`${ORDRES}&order=o3`);
   const onglets = page.getByTestId("eam-order-sections");
   await expect(onglets).toBeVisible({ timeout: 30_000 });
-  await expect(onglets.getByRole("button", { name: "Opérations (4)" })).toBeVisible();
-  await expect(onglets.getByRole("button", { name: "Pièces (2)" })).toBeVisible();
-  await expect(onglets.getByRole("button", { name: /Historique \(4\)/ })).toBeVisible();
-  // Rien n'est masqué : chaque partie reste dans la page, l'onglet y mène.
-  await onglets.getByRole("button", { name: /Historique/ }).click();
-  await expect(page.locator("#eam-order-sec-history")).toBeInViewport();
-  await expect(page.getByTestId("eam-order-operations")).toBeAttached();
+  await expect(onglets.getByRole("tab", { name: "Opérations 4" })).toBeVisible();
+  await expect(onglets.getByRole("tab", { name: "Composants 2" })).toBeVisible();
+  await expect(onglets.getByRole("tab", { name: "Historique 4" })).toBeVisible();
+  await expect(page.getByTestId("eam-order-operations")).toBeVisible();
+  await onglets.getByRole("tab", { name: /Historique/ }).click();
+  await expect(page.getByTestId("eam-order-history")).toBeVisible();
+  await expect(page.getByTestId("eam-order-operations")).toBeHidden();
 });

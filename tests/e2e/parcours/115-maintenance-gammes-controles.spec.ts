@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, actionOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance V231–V267 (module « en développement ») : gamme avec contrôles, libération, application à un ordre,
@@ -12,7 +12,7 @@ test.skip(!identifiants(), "identifiants du compte de test absents");
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible();
   if ((await sod.getAttribute("aria-checked")) === String(active)) return;
@@ -23,7 +23,7 @@ async function separationDesTaches(page: Page, active: boolean) {
 
 test("maintenance : gamme, contrôles de fin d'intervention et versions", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const equipement = `Convoyeur ${RUN}`, gamme = `GA${RUN}`.slice(0, 30), objet = `Bruit anormal ${RUN}`;
+  const equipement = `Convoyeur ${RUN}`, objet = `Bruit anormal ${RUN}`;
 
   obs.etape("équipement décrit");
   await page.goto("/");
@@ -48,7 +48,6 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   await page.goto("/maintenance/master-data?tab=task-lists");
   await page.getByRole("button", { name: "Nouvelle gamme" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(gamme);
   await d.getByLabel("Nom *").fill(`Révision convoyeur ${RUN}`);
   await d.getByLabel("Opération 1 *").fill("Contrôler la courroie");
   await d.getByLabel("Heures").fill("1");
@@ -62,6 +61,7 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   await d.getByLabel("Contrôle 2 *").fill("Absence de fuite");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const gamme = await codeAttribue(page, `Révision convoyeur ${RUN}`, /GAM-\d+/);
   const v1 = page.locator("tr").filter({ hasText: `${gamme} v1` });
   await expect(v1).toContainText("2 contrôle(s)");
   await expect(v1).toContainText("En préparation");

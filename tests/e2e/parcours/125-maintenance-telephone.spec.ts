@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, actionOrdre, ongletOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance (module « en développement ») à la largeur d'un téléphone (390 px) : aucune page ni aucun onglet ne
@@ -20,8 +20,9 @@ const PAGES = [
   "/maintenance/master-data?tab=crews",
   "/maintenance/transactions?tab=preventive&section=points", "/maintenance/transactions?tab=preventive&section=alerts",
   "/maintenance/transactions?tab=preventive&section=forecast",
-  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=trends",
+  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=work",
   "/maintenance/reporting?tab=technicians", "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
+  ...["orders", "execution", "planning", "warranties"].map((x) => `/maintenance/settings?tab=${x}`),
 ];
 
 /** Largeur de la page et, si elle déborde, les éléments les plus profonds qui dépassent l'écran (pour corriger). */
@@ -73,15 +74,12 @@ const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-
 async function contenuDansLEcran(page: Page, nom: string | RegExp) {
   const d = page.getByRole("dialog", { name: nom });
   await expect(d).toBeVisible();
-  await page.waitForTimeout(300);
-  const boite = await d.boundingBox();
-  expect(boite!.x, `dialogue « ${nom} »`).toBeGreaterThanOrEqual(0);
-  expect(boite!.x + boite!.width, `dialogue « ${nom} »`).toBeLessThanOrEqual(LARGEUR);
+  await expect.poll(async () => { const b = await d.boundingBox(); return b !== null && b.x >= 0 && b.x + b.width <= LARGEUR; }, { message: `dialogue « ${nom} »` }).toBe(true);
   return d;
 }
 
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible();
   if ((await sod.getAttribute("aria-checked")) === String(active)) return;
@@ -92,7 +90,7 @@ async function separationDesTaches(page: Page, active: boolean) {
 
 test("maintenance : déclarer, saisir les contrôles et joindre une preuve au téléphone", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const equipement = `Pompe terrain ${RUN}`, gamme = `GT${RUN}`.slice(0, 30), objet = `Vibration pompe ${RUN}`;
+  const equipement = `Pompe terrain ${RUN}`, objet = `Vibration pompe ${RUN}`;
 
   obs.etape("préparation au bureau : équipement et gamme avec un contrôle, libérée");
   await page.goto("/");
@@ -115,7 +113,6 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   await page.goto("/maintenance/master-data?tab=task-lists");
   await page.getByRole("button", { name: "Nouvelle gamme" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(gamme);
   await d.getByLabel("Nom *").fill(`Ronde pompe ${RUN}`);
   await d.getByLabel("Opération 1 *").fill("Contrôler les vibrations");
   await d.getByLabel("Heures").fill("1");
@@ -123,6 +120,7 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
   await d.getByLabel("Contrôle 1 *").fill("Fixations serrées");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const gamme = await codeAttribue(page, `Ronde pompe ${RUN}`, /GAM-\d+/);
   const v1 = page.locator("tr").filter({ hasText: `${gamme} v1` });
   await v1.getByRole("button", { name: "Libérer" }).click();
   await expect(v1).toContainText("Libérée");
@@ -170,6 +168,7 @@ test("maintenance : déclarer, saisir les contrôles et joindre une preuve au t�
     await expect(page.getByTestId("eam-order-checks")).toContainText("Fixations serrées : conforme");
 
     obs.etape("au téléphone : photo jointe à l'ordre comme preuve");
+    await ongletOrdre(page, "Pièces jointes");
     const pj = page.getByTestId("attachments");
     await pj.getByTestId("attachment-file").setInputFiles({ name: `preuve-${RUN}.png`, mimeType: "image/png",
       buffer: Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010806000000" + "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082", "hex") });

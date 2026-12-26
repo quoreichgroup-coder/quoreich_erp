@@ -34,6 +34,7 @@ async function assurerCompte(page: Page, c: (typeof COMPTES)[number]) {
 
 /** Choisit un compte par son code (« » = aucun) ; rend l'identifiant trouvé avant. */
 async function choisirCompte(page: Page, role: string, option: { code: string } | { id: string }) {
+  await page.goto("/maintenance/settings?tab=posting");
   const section = page.getByTestId("eam-settings-posting-section");
   const liste = section.getByLabel(`Compte pour ${role}`, { exact: true });
   await expect(liste).toBeEnabled({ timeout: 30_000 });
@@ -49,7 +50,7 @@ async function choisirCompte(page: Page, role: string, option: { code: string } 
 }
 
 async function interrupteur(page: Page, selecteur: string, active: boolean, bouton: string) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=execution");
   const s = page.locator(selecteur);
   await expect(s).toBeVisible({ timeout: 30_000 });
   const avant = (await s.getAttribute("aria-checked")) === "true";
@@ -63,7 +64,7 @@ async function interrupteur(page: Page, selecteur: string, active: boolean, bout
 const MAIN_OEUVRE = ["#eam-settings-post", "Enregistrer le préventif et la comptabilisation"] as const;
 
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible({ timeout: 30_000 });
   const avant = (await sod.getAttribute("aria-checked")) === "true";
@@ -78,7 +79,7 @@ async function separationDesTaches(page: Page, active: boolean) {
 test("GL + Maintenance : comptes, ordre, pièces, temps, journal et concordance", async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   const obs = surveiller(page);
-  const piece = `ROUL-${RUN}`, depot = `GLM-${RUN}`, equipement = `Broyeur ${RUN}`, objet = `Roulement ${RUN}`;
+  const piece = `ROUL-${RUN}`, depot = `GLM-${RUN}`, equipement = `Broyeur GL ${RUN}`, objet = `Roulement ${RUN}`;
   const poste = `PG${RUN.replace(/[^A-Za-z0-9]/g, "").slice(-8)}`;
 
   obs.etape("comptes du plan");

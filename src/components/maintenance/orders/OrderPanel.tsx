@@ -35,20 +35,30 @@ import { useRun } from "@/components/maintenance/common/lists";
 import { AssignDialog, useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
 import { technicianName, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 import { JobCardButtons } from "@/components/maintenance/JobCard";
+import { UnplannedIssuePanel } from "@/components/maintenance/orders/Picking";
+import { PickListDialog } from "@/components/maintenance/orders/PickList";
+import { PartMovesSection, ReturnDialog } from "@/components/maintenance/orders/PartMoves";
+import { PartTabs } from "@/components/maintenance/orders/LineTabs";
+import { OrderLinks, WaitingNotice, useOrderLinks } from "@/components/maintenance/orders/OrderLinks";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
-  PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
+  OrderHeaderDialog, PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
+
+const AFTER: Partial<Record<MaintenanceWriteAction, string>> = { issue_parts: "parts", issue_unplanned: "parts", return_parts: "parts", request_purchase: "parts", save_services: "costs", set_order_analytics: "costs",
+  apply_task_list: "operations", record_checks: "operations" };
 
 export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onStarted }: {
   tenantId: string; setup: MaintenanceSetup; id: string; onClose: () => void;
   /** Commande demandée depuis la ligne de la liste (« Modifier ») : la fenêtre s'ouvre dès que l'ordre est lu. */
-  startWith?: "edit" | null; onStarted?: () => void;
+  startWith?: "edit" | "header" | null; onStarted?: () => void;
 }) {
   const { user } = useAuth();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
+  const [tab, setTab] = useState("operations");
+  const [picking, setPicking] = useState(false);
   // V460 : motif de libération d'un ordre sur un équipement sous garantie, quand la société l'exige.
   const [releasing, setReleasing] = useState(false);
   // V467 : constats des contrôles de la société, montrés avant de libérer ; « Libérer et imprimer » ouvre la job card.
@@ -85,6 +95,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const warranty = useEquipmentWarranties(tenantId, order.data?.equipment_id);
   // Même lecture que le bloc des pièces jointes (même clé de cache) : elle donne le compte de l'onglet.
   const attachments = useAttachments("eam_work_order", id);
+  const links = useOrderLinks(tenantId, id);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
   if (!order.data) return <Card><CardContent role="alert" className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -92,21 +103,24 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const base = { id: o.id, expected_version: o.version };
   const close = () => setDialog(null);
   const submit = async (action: MaintenanceWriteAction, data: Record<string, unknown>, done: string) => {
-    if (await run(action, { ...base, ...data }, done)) close();
+    if (!await run(action, { ...base, ...data }, done)) return;
+    close();
+    // L'onglet suit l'action : on voit tout de suite ce qu'elle a changé.
+    if (AFTER[action]) setTab(AFTER[action]);
   };
 
   const COMMAND: Record<OrderCommand, string> = {
-    edit: tr("maintenance:transactions.preparer"), release: tr("maintenance:transactions.liberer"), apply: tr("maintenance:transactions.appliquer_une_gamme"),
+    edit: tr("maintenance:transactions.preparer"), header: tr("maintenance:order_header.command"), release: tr("maintenance:transactions.liberer"), apply: tr("maintenance:transactions.appliquer_une_gamme"),
     add: tr("maintenance:audit.add_lines"), checks: tr("maintenance:transactions.saisir_les_controles"), services: tr("maintenance:transactions.prestations"),
     analytics: tr("maintenance:transactions.section_analytique"), issue: tr("maintenance:transactions.sortir_des_pieces"),
-    return: tr("maintenance:transactions.retourner_des_pieces"), confirm: tr("maintenance:transactions.saisir_du_temps"),
+    unplanned: tr("maintenance:pick.unplanned"), return: tr("maintenance:transactions.retourner_des_pieces"), confirm: tr("maintenance:transactions.saisir_du_temps"),
     reverse: tr("maintenance:transactions.contre_passer_un_temps"), close: tr("maintenance:transactions.cloture_technique"),
     cancel: tr("maintenance:transactions.annuler_l_ordre"), purchase: tr("maintenance:transactions.demander_l_achat"),
     financial_close: tr("maintenance:transactions.cloture_financiere"),
   };
   // Demande d'achat et clôture financière ne se défont pas depuis cet écran : une confirmation avant d'écrire.
   const confirmed = async (question: string, action: MaintenanceWriteAction, done: string) => {
-    if (await appConfirm(question)) await run(action, base, done);
+    if (await appConfirm(question)) await submit(action, {}, done);
   };
   const release = async (extra: Record<string, unknown> = {}) => {
     const done = await run("release_order", { ...base, ...extra }, tr("maintenance:messages.ordre_libere"));
@@ -143,20 +157,22 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
           <MaintenanceStatus status={o.status} label={ORDER_STATUS_LABEL[o.status]} />
+          {o.emergency && <span className="font-medium text-destructive" data-testid="eam-order-emergency">{tr("maintenance:quick_work.emergency")}</span>}
           <Link className="underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center" to={`/maintenance/master-data?tab=equipment&equipment=${o.equipment_id}`}>{o.equipment_code} {o.equipment_name}</Link>
           <span>{tr("maintenance:ui.priority")} {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? tr("maintenance:tpl.from_notification", { number: o.notification_number }) : ""}</span>
         </p>
         <div className="flex flex-wrap items-center gap-1">
           <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
           <JobCardButtons tenantId={tenantId} order={o} openSignal={printSignal} />
+          {(o.status === "released" || o.status === "in_progress") && o.materials.some((m) => Number(m.planned_quantity) > returnable(m)) && <Button type="button" size="sm" variant="outline"
+            className="text-xs max-md:min-h-11" onClick={() => setPicking(true)} data-testid="eam-order-pick">{tr("maintenance:pick.button")}</Button>}
           <Button variant="ghost" size="sm" onClick={onClose}>{tr("maintenance:transactions.fermer")}</Button>
         </div>
       </div>
     </CardHeader>
     <CardContent className="space-y-5 max-md:pb-36">
       <OrderStepsBar order={o} />
-      <OrderSections o={o} attachments={attachments.data?.length} />
-            {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires.
+      {/* Au téléphone, la barre reste fixée en bas : l'action principale et le menu, qui reprend les deux secondaires.
           Au bureau elle reste en tête de fiche : la page défile en entier, une barre collante en bas n'y tiendrait pas. */}
       {(bar.primary || inMenu.length > 0) && <div role="group" aria-label={tr("maintenance:ui.order_actions")} data-testid="eam-order-actions"
         className="flex flex-wrap gap-2 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:!mb-0 max-md:z-20 max-md:border-t max-md:bg-card max-md:p-3">
@@ -185,17 +201,29 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       {o.status === "cancelled" && <p className="text-sm">{tr("maintenance:transactions.annule")} {o.cancel_reason}</p>}
       {["draft", "released", "in_progress"].includes(o.status) && <WarrantyNotice tenantId={tenantId} equipmentId={o.equipment_id} />}
       {o.warranty_reason && <p className="text-sm" data-testid="eam-warranty-reason">{tr("maintenance:warranties.release_reason_shown")} {o.warranty_reason}</p>}
-      <OrderLines o={o} people={people.data?.technicians}
-        onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
-          ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
-            day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} />
-      <OrderTree tenantId={tenantId} setup={setup} order={o} />
-      <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
-        orderClaimable={["released", "in_progress", "technically_closed"].includes(o.status)} />
-      <div id="eam-order-sec-attachments" className="scroll-mt-24"><Attachments docType="eam_work_order" docId={o.id} /></div>
-      <div id="eam-order-sec-history" className="scroll-mt-24"><Section title={tr("maintenance:transactions.historique")}>
-        <ul className="space-y-0.5 text-sm">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul>
-      </Section></div>
+      <WaitingNotice tenantId={tenantId} order={o} />
+      <PartTabs label={tr("maintenance:order_sections.label")} testId="eam-order-sections" value={tab} onValueChange={setTab} tabs={[
+        { key: "operations", label: tr("maintenance:transactions.operations"), count: o.operations.length, content: <>
+          <OrderOperationLines o={o} people={people.data?.technicians}
+            onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
+              ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
+                day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} /></> },
+        { key: "parts", label: tr("maintenance:order_sections.components"), count: o.materials.length, content: <>
+          <OrderPartLines o={o} />
+          <PartMovesSection tenantId={tenantId} order={o} canExecute={perms["maintenance.execute"] === true} busy={busy}
+            onCancelIssue={async (issueId, reason) => Boolean(await run("cancel_issue", { ...base, issue_id: issueId, reason }, tr("maintenance:part_moves.cancel_done")))} /></> },
+        { key: "times", label: tr("maintenance:transactions.temps_saisis"), count: o.confirmations.length, content: <OrderTimeLines o={o} /> },
+        { key: "costs", label: tr("maintenance:order_sections.costs"), content: <>
+          <OrderCostLines o={o} />
+          <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
+            orderClaimable={["released", "in_progress", "technically_closed"].includes(o.status)} /></> },
+        { key: "relations", label: tr("maintenance:links.tab"), count: links.data?.links.length, content: <>
+          <OrderLinks tenantId={tenantId} setup={setup} order={o} />
+          <OrderTree tenantId={tenantId} setup={setup} order={o} /></> },
+        { key: "attachments", label: tr("maintenance:order_sections.attachments"), count: attachments.data?.length, content: <Attachments docType="eam_work_order" docId={o.id} /> },
+        { key: "history", label: tr("maintenance:transactions.historique"), count: o.events.length, content:
+          <ul className="space-y-0.5 text-sm" data-testid="eam-order-history">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul> },
+      ]} />
     </CardContent>
 
     {dialog === "add" && <AddLinesDialog tenantId={tenantId} setup={setup} busy={busy} onClose={close}
@@ -206,9 +234,15 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       onSubmit={(data) => submit("save_services", data, tr("maintenance:messages.prestations_enregistrees"))} />}
     {dialog === "edit" && <PrepareDialog tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("save_order", data, tr("maintenance:messages.ordre_prepare"))} />}
-    {(dialog === "issue" || dialog === "return") && <PartsDialog order={o} mode={dialog} busy={busy} onClose={close}
-      onSubmit={(data) => submit(dialog === "issue" ? "issue_parts" : "return_parts", data,
-        dialog === "issue" ? tr("maintenance:messages.pieces_sorties_du_stock") : tr("maintenance:messages.pieces_retournees_au_stock"))} />}
+    {dialog === "header" && <OrderHeaderDialog order={o} busy={busy} onClose={close} onAdd={bar.more.includes("add") || bar.secondary.includes("add") ? () => setDialog("add") : undefined}
+      onSubmit={(data) => submit("save_order", data, tr("maintenance:order_header.saved"))} />}
+    {picking && <PickListDialog tenantId={tenantId} ids={[o.id]} canIssue={setup.permissions["maintenance.execute"] === true} onClose={() => setPicking(false)} />}
+    {dialog === "issue" && <PartsDialog order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("issue_parts", data, tr("maintenance:messages.pieces_sorties_du_stock"))} />}
+    {dialog === "unplanned" && <UnplannedIssuePanel tenantId={tenantId} setup={setup} order={o} busy={busy} onClose={close}
+      onSubmit={(_order, data) => submit("issue_unplanned", data, tr("maintenance:pick.unplanned_done"))} />}
+    {dialog === "return" && <ReturnDialog tenantId={tenantId} order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("return_parts", data, tr("maintenance:messages.pieces_retournees_au_stock"))} />}
     {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} day={assigning.day} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
       onSubmit={async (userId) => {
         if (await run("assign_operation", { ...base, operation_id: assigning.id, user_id: userId }, tr("maintenance:technicians.assigned_done"))) setAssigning(null);
@@ -238,33 +272,16 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   </Card>;
 }
 
-/** Onglets comptés de la fiche : ils mènent à chaque partie sans rien masquer, la fiche reste lisible d'un seul tenant. */
-function OrderSections({ o, attachments }: { o: MaintenanceOrder; attachments: number | undefined }) {
-  const tabs: [string, string, number | undefined][] = [
-    ["operations", tr("maintenance:transactions.operations"), o.operations.length], ["parts", tr("maintenance:transactions.pieces"), o.materials.length],
-    ["times", tr("maintenance:transactions.temps_saisis"), o.confirmations.length], ["attachments", tr("maintenance:order_sections.attachments"), attachments],
-    ["history", tr("maintenance:transactions.historique"), o.events.length]];
-  return <nav aria-label={tr("maintenance:order_sections.label")} data-testid="eam-order-sections"
-    className="-mx-6 flex gap-1 overflow-x-auto border-b px-6 pb-2">
-    {tabs.map(([key, label, n]) => <Button key={key} type="button" size="sm" variant="ghost" className="shrink-0 max-md:min-h-11"
-      onClick={() => { const el = document.getElementById(`eam-order-sec-${key}`); el?.scrollIntoView({ block: "start" }); el?.querySelector<HTMLElement>("h3,h4,[tabindex]")?.focus?.(); }}>
-      {label}{n === undefined ? "" : ` (${n})`}</Button>)}
-  </nav>;
-}
+const sum = (values: (number | string)[]) => values.reduce<number>((total, v) => total + Number(v), 0);
+const figure = () => ({ planned: { label: tr("maintenance:ui.planned"), numeric: true }, actual: { label: tr("maintenance:ui.actual"), numeric: true } });
 
-/** Lignes de l'ordre : prévu, réel et reste côte à côte, total en dernière ligne. */
-function OrderLines({ o, people, onAssign }: {
+/** Opérations : prévu, réel et reste côte à côte, total en dernière ligne. */
+function OrderOperationLines({ o, people, onAssign }: {
   o: MaintenanceOrder; people?: MaintenanceTechnician[]; onAssign?: (op: MaintenanceOrder["operations"][number]) => void;
 }) {
-  const sum = (values: (number | string)[]) => values.reduce<number>((total, v) => total + Number(v), 0);
-  const left = (planned: number, actual: number) => Math.max(0, Number(planned) - Number(actual));
-  const hours = plannedBreakdown(o.operations);
-  const services = o.extra?.services ?? [];
-  const costs = o.extra?.costs;
-  const shortages = (o.extra?.availability ?? []).filter((a) => Number(a.shortage) > 0);
-  const col = { planned: { label: tr("maintenance:ui.planned"), numeric: true }, actual: { label: tr("maintenance:ui.actual"), numeric: true } };
+  const hours = plannedBreakdown(o.operations), col = figure();
   return <>
-    <div id="eam-order-sec-operations" className="scroll-mt-24"><Section title={tr("maintenance:transactions.operations")}>
+    <Section title={tr("maintenance:transactions.operations")}>
       <LinesTable label={tr("maintenance:transactions.operations")} testId="eam-order-operations" empty={tr("maintenance:transactions.aucune_operation_preparez_l_ordre")}
         columns={[{ label: tr("maintenance:ui.operation"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.remaining"), numeric: true }]}
         rows={o.operations.map((op) => ({ key: op.id, cells: [<>
@@ -287,27 +304,34 @@ function OrderLines({ o, people, onAssign }: {
       {o.operations.length > 0 && <p className="mt-1 text-xs text-muted-foreground" data-testid="eam-order-hours">
         {tr("maintenance:ui.hours_breakdown", { initial: formatHours(hours.initial), added: formatHours(hours.added), revised: formatHours(hours.revised),
           variance: `${hours.variance > 0 ? "+" : ""}${formatHours(hours.variance)}` })}</p>}
-    </Section></div>
-    <div id="eam-order-sec-parts" className="scroll-mt-24"><Section title={tr("maintenance:transactions.pieces")}>
+    </Section>
+  </>;
+}
+
+/** Pièces prévues et sorties, puis ce qui manque et ce qui est déjà demandé à l'achat. */
+function OrderPartLines({ o }: { o: MaintenanceOrder }) {
+  const left = (planned: number, actual: number) => Math.max(0, Number(planned) - Number(actual)), col = figure();
+  const shortages = (o.extra?.availability ?? []).filter((a) => Number(a.shortage) > 0);
+  return <>
+    <Section title={tr("maintenance:transactions.pieces")}>
       <LinesTable label={tr("maintenance:transactions.pieces")} testId="eam-order-parts" empty={tr("maintenance:transactions.aucune_piece_prevue")}
         columns={[{ label: tr("maintenance:ui.part"), primary: true }, col.planned, { label: tr("maintenance:ui.issued"), numeric: true }, { label: tr("maintenance:ui.returned"), numeric: true },
           { label: tr("maintenance:ui.to_issue"), numeric: true }, { label: tr("maintenance:ui.available"), numeric: true }]}
         rows={o.materials.map((m) => ({ key: m.id, cells: [<>{m.item_code} {m.item_name}<div className="text-xs font-normal text-muted-foreground">{m.warehouse_name}</div></>,
           formatQuantity(m.planned_quantity), formatQuantity(m.issued_quantity), formatQuantity(m.returned_quantity), formatQuantity(left(m.planned_quantity, returnable(m))), formatQuantity(m.available)] }))} />
-    </Section></div>
-    <Section title={tr("maintenance:transactions.prestations_externes")}>
-      <LinesTable label={tr("maintenance:transactions.prestations_externes")} testId="eam-order-services" empty={tr("maintenance:transactions.aucune_prestation")}
-        columns={[{ label: tr("maintenance:ui.service"), primary: true }, { label: tr("maintenance:ui.supplier") }, { label: tr("maintenance:ui.quantity"), numeric: true },
-          { label: tr("maintenance:ui.unit_cost"), numeric: true }, { label: tr("maintenance:ui.amount"), numeric: true }]}
-        rows={services.map((v) => ({ key: v.id, cells: [v.description, v.supplier_name ?? "—", formatQuantity(v.quantity), formatMoney(v.estimated_unit_cost), formatMoney(v.quantity * v.estimated_unit_cost)] }))}
-        total={[tr("maintenance:ui.total"), null, null, null, formatMoney(sum(services.map((v) => v.quantity * v.estimated_unit_cost)))]} />
     </Section>
     {o.extra && (shortages.length > 0 || o.extra.requisitions.length > 0) && <Section title={tr("maintenance:ui.supply")}>
       <ul className="space-y-0.5 text-sm">
         {shortages.map((a) => <li key={a.material_id}>{a.item_code} {tr("maintenance:transactions.manque")} {a.shortage}{tr("maintenance:transactions.deja_demande")} {a.requested}{tr("maintenance:transactions.reste_a_demander")} {a.residual}</li>)}
-        {o.extra.requisitions.map((r) => <li key={r.id}>{tr("maintenance:transactions.demande_d_achat")} {r.pr_number} ({r.status})</li>)}
+        {o.extra.requisitions.map((r) => <li key={r.id}>{tr("maintenance:transactions.demande_d_achat")} {r.pr_number} ({tr(`maintenance:pr_status.${r.status}`, { defaultValue: r.status })})</li>)}
       </ul>
     </Section>}
+  </>;
+}
+
+function OrderCostLines({ o }: { o: MaintenanceOrder }) {
+  const services = o.extra?.services ?? [], costs = o.extra?.costs, col = figure();
+  return <>
     {costs && <Section title={tr("maintenance:ui.costs")}>
       <LinesTable label={tr("maintenance:ui.costs")} testId="eam-order-costs" empty="—"
         columns={[{ label: tr("maintenance:ui.cost"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.variance"), numeric: true }]}
@@ -318,12 +342,24 @@ function OrderLines({ o, people, onAssign }: {
       {o.financially_closed_at && <p className="mt-1 text-sm">{tr("maintenance:transactions.cloture_financiere_le")} {formatDate(o.financially_closed_at)}
         {o.extra?.labour_entry_piece ? tr("maintenance:tpl.entry_piece", { piece: o.extra.labour_entry_piece }) : ""}</p>}
     </Section>}
-    <div id="eam-order-sec-times" className="scroll-mt-24"><Section title={tr("maintenance:transactions.temps_saisis")}>
+    <Section title={tr("maintenance:transactions.prestations_externes")}>
+      <LinesTable label={tr("maintenance:transactions.prestations_externes")} testId="eam-order-services" empty={tr("maintenance:transactions.aucune_prestation")}
+        columns={[{ label: tr("maintenance:ui.service"), primary: true }, { label: tr("maintenance:ui.supplier") }, { label: tr("maintenance:ui.quantity"), numeric: true },
+          { label: tr("maintenance:ui.unit_cost"), numeric: true }, { label: tr("maintenance:ui.amount"), numeric: true }]}
+        rows={services.map((v) => ({ key: v.id, cells: [v.description, v.supplier_name ?? "—", formatQuantity(v.quantity), formatMoney(v.estimated_unit_cost), formatMoney(v.quantity * v.estimated_unit_cost)] }))}
+        total={[tr("maintenance:ui.total"), null, null, null, formatMoney(sum(services.map((v) => v.quantity * v.estimated_unit_cost)))]} />
+    </Section>
+  </>;
+}
+
+function OrderTimeLines({ o }: { o: MaintenanceOrder }) {
+  return <>
+    <Section title={tr("maintenance:transactions.temps_saisis")}>
       <LinesTable label={tr("maintenance:transactions.temps_saisis")} testId="eam-order-times" empty={tr("maintenance:transactions.aucun_temps_saisi")}
         columns={[{ label: tr("maintenance:ui.date"), whole: true, wide: true }, { label: tr("maintenance:ui.technician"), primary: true }, { label: tr("maintenance:ui.note"), wide: true }, { label: tr("maintenance:ui.hours"), numeric: true }]}
         rows={o.confirmations.map((c) => ({ key: c.id, cells: [formatDate(c.work_date), c.technician_name,
           [c.is_final && tr("maintenance:ui.final"), c.reversal_of && tr("maintenance:ui.reversal"), c.notes].filter(Boolean).join(" · ") || "—", formatHours(c.hours)] }))}
         total={[null, tr("maintenance:ui.total"), null, formatHours(sum(o.confirmations.map((c) => c.hours)))]} />
-    </Section></div>
+    </Section>
   </>;
 }

@@ -14,8 +14,10 @@ vi.mock("@/hooks/use-maintenance", () => ({
   useMaintenanceMutation: () => ({ mutateAsync: vi.fn(), isPending: false }),
   maintenanceErrorMessage: (e: unknown) => String(e),
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" } }), useOptionalAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/components/DocumentDetail", () => ({ DocumentPrintButtons: () => null }));
+// Le menu des dispositions a ses propres tests et demande une session.
+vi.mock("@/components/maintenance/common/grid-layouts", () => ({ GridLayoutMenu: () => null }));
 beforeEach(() => { io.reads = []; io.results = {}; io.run = vi.fn().mockResolvedValue({}); });
 
 const line = (over: Record<string, unknown> = {}) => ({

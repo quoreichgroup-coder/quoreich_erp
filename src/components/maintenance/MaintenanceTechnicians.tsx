@@ -1,4 +1,4 @@
-import { TechnicianChart } from "@/components/maintenance/charts-lazy";
+import { TechnicianChart } from "@/components/maintenance/MaintenanceCharts";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,12 +10,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButtons } from "@/components/ExportButtons";
 import { FieldSelect, formatDate, formatHours, formatMoment, LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { useRun } from "@/components/maintenance/common/lists";
 import { useMaintenanceOrder, useMaintenanceRead, useMaintenanceSetup } from "@/hooks/use-maintenance";
 import { appConfirm } from "@/lib/app-dialogs";
 import { toLocalInput } from "@/lib/maintenance";
 import { EMPTY_SPAN, spanHours, spanPayload, type WorkSpan } from "@/lib/maintenance-release";
 import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
+import { MinorWorkButton } from "@/components/maintenance/notifications/MinorWork";
 import { PartsDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { JobCardPreview } from "@/components/maintenance/JobCard";
@@ -24,6 +26,7 @@ import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-tr
 import {
   groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
+import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
 import { tr } from "@/i18n";
 import { usePaged } from "@/components/maintenance/common/lists";
@@ -69,6 +72,18 @@ export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, o
  * « Mes travaux » (onglet de Transactions) : cartes empilées, pensées d'abord pour le téléphone. Ni taux ni coût (D-D).
  * La saisie du temps reprend l'action « confirm » de l'ordre, sur l'opération affectée.
  */
+const MY_WORK_VIEW = "qerp.maintenance.my-work-view";
+/** Cartes par défaut ; le choix « lignes » est gardé dans ce navigateur. */
+function useMyWorkView(): ["cards" | "rows", (next: "cards" | "rows") => void] {
+  const [view, setView] = useState<"cards" | "rows">(() => {
+    try { return window.localStorage.getItem(MY_WORK_VIEW) === "rows" ? "rows" : "cards"; } catch { return "cards"; }
+  });
+  return [view, (next) => {
+    setView(next);
+    try { window.localStorage.setItem(MY_WORK_VIEW, next); } catch { /* préférence non gardée : sans effet sur l'écran */ }
+  }];
+}
+
 export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrder: (id: string) => void }) {
   const q = useMaintenanceRead<{ items: MyWorkItem[] }>(tenantId, "read_my_work");
   const { run, busy } = useRun(tenantId);
@@ -80,15 +95,70 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
   const items = q.data?.items ?? [];
   const start = (item: MyWorkItem) => void run("start_operation", { id: item.order_id, expected_version: item.order_version,
     operation_id: item.operation_id }, tr("maintenance:work.started"));
+  /** Les mêmes gestes en carte et en ligne. */
+  const actions = (item: MyWorkItem) => <div className="space-y-2">
+    <div className="flex flex-wrap gap-2">
+      {/* Une seule action mise en avant : démarrer, puis terminer. */}
+      {item.started_at
+        ? <Button className="min-h-11" disabled={busy} onClick={() => setEntry({ item, finish: true })}>{tr("maintenance:work.finish")}</Button>
+        : <Button className="min-h-11" disabled={busy} onClick={() => start(item)}>{tr("maintenance:work.start")}</Button>}
+      <Button className="min-h-11" variant="outline" onClick={() => setEntry({ item, finish: false })}>{tr("maintenance:technicians.enter_time")}</Button>
+      <Button className="min-h-11" variant="outline" onClick={() => onOpenOrder(item.order_id)}>{tr("maintenance:technicians.open_order")}</Button>
+    </div>
+    <div role="group" aria-label={tr("maintenance:work.tools", { number: item.order_number, seq: item.seq })} className="flex flex-wrap gap-2" data-testid="eam-my-work-tools">
+      {Number(item.parts_to_issue) > 0 && <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "parts" })}>
+        {tr("maintenance:work.issue_parts", { count: Number(item.parts_to_issue) })}</Button>}
+      {Number(item.pending_checks) > 0 && <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "checks" })}>
+        {tr("maintenance:work.enter_checks", { count: Number(item.pending_checks) })}</Button>}
+      <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "card" })}>{tr("maintenance:work.job_card")}</Button>
+    </div>
+  </div>;
+  const [view, setView] = useMyWorkView();
+  const [state, setState] = useState("");
+  const shown = items.filter((x) => state === "to_start" ? !x.started_at : state === "started" ? Boolean(x.started_at) : state === "breakdown" ? x.breakdown_open === true : true);
+  const grid = useGrid<MyWorkItem>("my-work", [
+    { key: "order", label: tr("maintenance:work.col_order"), kind: "primary", text: (x) => `${x.order_number} · ${x.seq}`, cellClassName: "font-mono text-xs",
+      cell: (x) => <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => onOpenOrder(x.order_id)}>{x.order_number} · {x.seq}</button> },
+    { key: "operation", label: tr("maintenance:work.col_operation"), wide: true, text: (x) => x.description, cell: (x) => <>{x.description}
+      {x.breakdown_open && <div className="text-xs font-semibold">{tr("maintenance:work.breakdown")}</div>}
+      {isUnavailable(x.availability) && <div className="text-xs font-medium">{tr("maintenance:crews.my_work_warning", { state: availabilityLabel(x.availability) })}</div>}</> },
+    { key: "equipment", label: tr("maintenance:work.col_equipment"), text: (x) => [x.equipment_code, x.equipment_name].filter(Boolean).join(" ") },
+    { key: "day", label: tr("maintenance:work.col_day"), text: (x) => x.scheduled_on ? formatDate(x.scheduled_on) : tr("maintenance:technicians.no_date"), sort: (x) => x.scheduled_on ?? "9999" },
+    { key: "started", label: tr("maintenance:work.col_started"), text: (x) => x.started_at ? formatMoment(x.started_at) : "—", sort: (x) => x.started_at ?? "" },
+    { key: "remaining", label: tr("maintenance:technicians.remaining"), text: (x) => formatHours(remainingPlanned(x)), sort: (x) => remainingPlanned(x),
+      headClassName: "md:text-right", cellClassName: "md:text-right" },
+    { key: "actions", label: tr("maintenance:transactions.actions"), kind: "actions", pin: "end", cell: actions },
+  ], shown);
+  const paged = usePaged(view === "rows" ? grid.rows : shown);
   return <section aria-labelledby="eam-my-work-title" className="space-y-3" data-testid="eam-my-work">
-    <div>
+    <div className="flex flex-wrap items-start justify-between gap-2"><div>
       <h2 id="eam-my-work-title" className="text-lg font-semibold">{tr("maintenance:technicians.title")}</h2>
       <p className="text-sm text-muted-foreground">{tr("maintenance:technicians.subtitle")}</p>
-    </div>
+    </div>{setup.data && <MinorWorkButton tenantId={tenantId} setup={setup.data} />}</div>
     <LoadError query={q} />
     {q.isPending && <p className="text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</p>}
     {q.data && items.length === 0 && <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tr("maintenance:technicians.empty")}</p>}
-    {groupByDay(items).map((g) => <div key={g.day ?? "none"} className="space-y-2">
+    {items.length > 0 && <div className="flex flex-wrap items-end justify-between gap-3" data-testid="eam-my-work-toolbar">
+      <div className="w-full max-w-xs"><FieldSelect id="eam-my-work-state" label={tr("maintenance:work.filter")} value={state} onChange={setState}
+        placeholder={tr("maintenance:work.filter_all")} options={(["to_start", "started", "breakdown"] as const).map((value) => ({ value, label: tr(`maintenance:work.filter_${value}`) }))} /></div>
+      <div role="group" aria-label={tr("maintenance:work.view")} className="flex gap-1">
+        {(["cards", "rows"] as const).map((v) => <Button key={v} type="button" size="sm" className="max-md:min-h-11" variant={view === v ? "default" : "outline"}
+          aria-pressed={view === v} onClick={() => setView(v)}>{tr(`maintenance:work.view_${v}`)}</Button>)}
+      </div>
+    </div>}
+    {items.length > 0 && shown.length === 0 && <p className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">{tr("maintenance:work.no_match")}</p>}
+    {paged.search}
+    {view === "rows" && shown.length > 0 && <Card><CardContent className="overflow-x-auto pt-4">
+      <GridStatus grid={grid} />
+      <Table aria-label={tr("maintenance:technicians.title")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
+        <TableBody>
+          {paged.rows.map((item) => <TableRow key={item.operation_id} data-testid="eam-my-work-row">{grid.cells(item)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+        </TableBody>
+      </Table>
+    </CardContent></Card>}
+    {view === "cards" && groupByDay(paged.rows).map((g) => <div key={g.day ?? "none"} className="space-y-2">
       <h3 className="text-sm font-medium text-muted-foreground">{g.day ? formatDate(g.day) : tr("maintenance:technicians.no_date")}</h3>
       <ul className="grid gap-3 md:grid-cols-2">{g.items.map((item) => <li key={item.operation_id}>
         <Card data-testid="eam-my-work-item">
@@ -111,25 +181,12 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
               <div><dt className="text-xs text-muted-foreground">{tr("maintenance:technicians.mine")}</dt><dd>{formatHours(item.my_hours)}</dd></div>
               <div><dt className="text-xs text-muted-foreground">{tr("maintenance:technicians.remaining")}</dt><dd>{formatHours(remainingPlanned(item))}</dd></div>
             </dl>
-            <div className="flex flex-wrap gap-2">
-              {/* Une seule action mise en avant : démarrer, puis terminer. */}
-              {item.started_at
-                ? <Button className="min-h-11" disabled={busy} onClick={() => setEntry({ item, finish: true })}>{tr("maintenance:work.finish")}</Button>
-                : <Button className="min-h-11" disabled={busy} onClick={() => start(item)}>{tr("maintenance:work.start")}</Button>}
-              <Button className="min-h-11" variant="outline" onClick={() => setEntry({ item, finish: false })}>{tr("maintenance:technicians.enter_time")}</Button>
-              <Button className="min-h-11" variant="outline" onClick={() => onOpenOrder(item.order_id)}>{tr("maintenance:technicians.open_order")}</Button>
-            </div>
-            <div role="group" aria-label={tr("maintenance:work.tools", { number: item.order_number, seq: item.seq })} className="flex flex-wrap gap-2" data-testid="eam-my-work-tools">
-              {Number(item.parts_to_issue) > 0 && <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "parts" })}>
-                {tr("maintenance:work.issue_parts", { count: Number(item.parts_to_issue) })}</Button>}
-              {Number(item.pending_checks) > 0 && <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "checks" })}>
-                {tr("maintenance:work.enter_checks", { count: Number(item.pending_checks) })}</Button>}
-              <Button className="min-h-11" size="sm" variant="ghost" onClick={() => setTool({ item, kind: "card" })}>{tr("maintenance:work.job_card")}</Button>
-            </div>
+            {actions(item)}
           </CardContent>
         </Card>
       </li>)}</ul>
     </div>)}
+    {paged.bar}
     {entry && <MyTimeDialog item={entry.item} finish={entry.finish} busy={busy} onClose={() => setEntry(null)} onSubmit={async (data) => {
       const { item } = entry;
       if (!await run("confirm", { id: item.order_id, expected_version: item.order_version, operation_id: item.operation_id, ...data },
@@ -151,7 +208,7 @@ function MyWorkTool({ tenantId, item, kind, onClose }: { tenantId: string; item:
   const o = order.data;
   const base = { id: o.id, expected_version: o.version };
   if (kind === "card") return <JobCardPreview tenantId={tenantId} order={o} onClose={onClose} />;
-  if (kind === "parts") return <PartsDialog order={o} mode="issue" busy={busy} onClose={onClose} onSubmit={async (data) => {
+  if (kind === "parts") return <PartsDialog order={o} busy={busy} onClose={onClose} onSubmit={async (data) => {
     if (await run("issue_parts", { ...base, ...data }, tr("maintenance:messages.pieces_sorties_du_stock"))) onClose();
   }} />;
   return <ChecksDialog order={o} busy={busy} onClose={onClose} onSubmit={async (data) => {
@@ -173,32 +230,23 @@ function MyTimeDialog({ item, finish = false, busy, onClose, onSubmit }: {
   const extra = spanPayload(span, final);
   const parsed = fromSpan !== null ? fromSpan : hours.trim() === "" && final ? 0 : Number(hours.replace(",", "."));
   const valid = extra !== null && Number.isFinite(parsed) && parsed >= 0 && parsed <= 24 && (parsed > 0 || (final && notes.trim() !== ""));
-  return <GuardedDialog busy={busy} onClose={onClose}>
-    <DialogContent>
-      <DialogHeader><DialogTitle>{tr(finish ? "maintenance:work.finish_title" : "maintenance:technicians.time_title", { number: item.order_number, seq: item.seq })}</DialogTitle></DialogHeader>
-      <div className="max-h-[70vh] space-y-3 overflow-y-auto">
-        <WorkSpanFields id="eam-my-span" span={span} onChange={setSpan} final={final} />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label htmlFor="eam-my-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
-            <Input id="eam-my-hours" inputMode="decimal" className="text-base" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
-          <div className="space-y-1"><Label htmlFor="eam-my-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
-            <Input id="eam-my-date" type="date" className="text-base" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
-        </div>
-        <div className="space-y-1"><Label htmlFor="eam-my-notes">{tr("maintenance:transactions.notes")}</Label>
-          <Textarea id="eam-my-notes" className="text-base" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
-        <div className="flex items-center gap-2"><Switch id="eam-my-final" checked={final} onCheckedChange={setFinal} />
-          <Label htmlFor="eam-my-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
-        {final && parsed === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
-      </div>
-      <DialogError />
-      <DialogFooter>
-        <GuardedCancel>{tr("maintenance:transactions.annuler")}</GuardedCancel>
-        <Button disabled={busy || !valid} onClick={() => onSubmit({ ...(fromSpan !== null ? {} : { hours: parsed }), work_date: workDate || null,
+  return <SidePanel busy={busy} onClose={onClose} title={tr(finish ? "maintenance:work.finish_title" : "maintenance:technicians.time_title", { number: item.order_number, seq: item.seq })}
+    footer={<Button disabled={busy || !valid} onClick={() => onSubmit({ ...(fromSpan !== null ? {} : { hours: parsed }), work_date: workDate || null,
           notes: notes || null, final, ...extra })}>
-          {tr("maintenance:transactions.enregistrer")}</Button>
-      </DialogFooter>
-    </DialogContent>
-  </GuardedDialog>;
+          {tr("maintenance:transactions.enregistrer")}</Button>}>
+    <WorkSpanFields id="eam-my-span" span={span} onChange={setSpan} final={final} />
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1"><Label htmlFor="eam-my-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
+        <Input id="eam-my-hours" inputMode="decimal" className="text-base" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
+      <div className="space-y-1"><Label htmlFor="eam-my-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
+        <Input id="eam-my-date" type="date" className="text-base" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
+    </div>
+    <div className="space-y-1"><Label htmlFor="eam-my-notes">{tr("maintenance:transactions.notes")}</Label>
+      <Textarea id="eam-my-notes" className="text-base" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
+    <div className="flex items-center gap-2"><Switch id="eam-my-final" checked={final} onCheckedChange={setFinal} />
+      <Label htmlFor="eam-my-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
+    {final && parsed === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
+  </SidePanel>;
 }
 
 /** Rapports : heures par technicien et par mois (droit des rapports, vérifié par la base). */

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "496";
+  private static final String DERNIERE_MIGRATION = "501";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -228,6 +228,14 @@ class SchemaMigrationIT {
           "eam_notification_types", "eam_priority_delays",
           // V467 — Maintenance WM-2 : contrôles avant libération.
           "eam_release_checks",
+          // V481 — Maintenance lot C : dispositions nommées des listes.
+          "eam_list_layouts", "eam_list_layout_choices",
+          // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
+          "eam_object_bom",
+          // V501 — Maintenance : relations logiques entre ordres.
+          "eam_order_links",
+          // V487 — Maintenance lot H : fiabilité.
+          "eam_reliability_settings", "eam_criticality_assessments", "eam_critical_parts",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "hr_payroll_templates", "hr_payroll_template_revisions", "payroll_salary_advance_settings", "payroll_salary_advances", "payroll_salary_advance_recoveries", "payroll_salary_advance_limits", "hr_contract_settings", "hr_employee_contracts", "hr_exit_settings", "hr_exit_settlements",
 
@@ -1023,6 +1031,13 @@ class SchemaMigrationIT {
           "eam_notification_types/Lecture société", "eam_priority_delays/Lecture société",
           // V467 — Maintenance WM-2 : contrôles avant libération.
           "eam_release_checks/Lecture société",
+          // V481 — Maintenance lot C : dispositions nommées des listes.
+          "eam_list_layouts/Lecture société", "eam_list_layout_choices/Lecture société",
+          // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
+          "eam_object_bom/Lecture société",
+          "eam_order_links/Lecture société",
+          // V487 — Maintenance lot H : fiabilité.
+          "eam_reliability_settings/Lecture société", "eam_criticality_assessments/Lecture société", "eam_critical_parts/Lecture société",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "payroll_runs/payroll_sensitive_read", "payroll_lines/payroll_sensitive_read", "payroll_run_variables/payroll_sensitive_read", "payroll_component_lines/payroll_sensitive_read", "hr_payroll_components/payroll_sensitive_read", "hr_employee_payroll_components/payroll_sensitive_read", "hr_payroll_component_history/payroll_sensitive_read", "hr_payroll_settings/payroll_sensitive_read", "payroll_rule_versions/payroll_sensitive_read", "payroll_contributions/payroll_sensitive_read", "payroll_run_audit/payroll_sensitive_read", "payroll_run_prechecks/payroll_sensitive_read", "hr_payroll_templates/hr_payroll_templates_read", "hr_payroll_template_revisions/hr_payroll_template_revisions_read", "payroll_salary_advance_settings/payroll_salary_advance_settings_read", "payroll_salary_advances/payroll_salary_advances_read", "payroll_salary_advance_recoveries/payroll_salary_advance_recoveries_read", "payroll_salary_advance_limits/payroll_salary_advance_limits_read", "hr_employee_contracts/hr_contracts_read", "hr_contract_settings/hr_contract_settings_read", "hr_exit_settings/hr_exit_settings_read", "hr_exit_settlements/hr_exit_settlements_read",
 
@@ -1393,7 +1408,7 @@ class SchemaMigrationIT {
           // V325 — une commande ne cite plus une ligne de demande annulée ou rejetée.
           "po_lines/trg_po_line_requisition_status",
           // V266–V269 (ex-V231–V234) — maintenance : équipement actif, contrôles finaux, appels du préventif, clôture financière, pièces jointes.
-          "document_attachments/trg_eam_attachment_guard", "eam_work_orders/trg_eam_guard_order_parent", "eam_work_orders/trg_eam_guard_order_tree", "document_attachments/trg_dt_attachment_guard", "eam_confirmations/trg_eam_closed_confirmations", "eam_confirmations/trg_eam_final_requires_checks", "eam_notifications/trg_eam_notification_active_equipment", "eam_work_order_issues/trg_eam_closed_issues", "eam_work_order_materials/trg_eam_closed_materials", "eam_work_order_services/trg_eam_closed_services", "eam_work_orders/trg_eam_call_follow_order", "eam_work_orders/trg_eam_guard_financial_close", "eam_work_orders/trg_eam_order_active_equipment",
+          "eam_technical_objects/trg_eam_guard_assessed_criticality", "document_attachments/trg_eam_attachment_guard", "eam_work_orders/trg_eam_guard_order_parent", "eam_work_orders/trg_eam_guard_order_tree", "document_attachments/trg_dt_attachment_guard", "eam_confirmations/trg_eam_closed_confirmations", "eam_confirmations/trg_eam_final_requires_checks", "eam_notifications/trg_eam_notification_active_equipment", "eam_work_order_issues/trg_eam_closed_issues", "eam_work_order_materials/trg_eam_closed_materials", "eam_work_order_services/trg_eam_closed_services", "eam_work_orders/trg_eam_call_follow_order", "eam_work_orders/trg_eam_guard_financial_close", "eam_work_orders/trg_eam_order_active_equipment",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "employees/aa_payroll_source_lock", "employees/zz_payroll_source_changed", "employee_movements/aa_payroll_source_lock", "employee_movements/zz_payroll_source_changed", "hr_employee_payroll_components/aa_payroll_source_lock", "hr_employee_payroll_components/zz_payroll_source_changed", "hr_payroll_components/aa_payroll_source_lock", "hr_payroll_components/zz_payroll_source_changed", "payroll_run_variables/aa_payroll_source_lock", "payroll_run_variables/zz_payroll_source_changed", "hr_time_requests/aa_payroll_source_lock", "hr_time_requests/zz_payroll_source_changed", "hr_time_types/aa_payroll_source_lock", "hr_time_types/zz_payroll_source_changed", "hr_payroll_settings/aa_payroll_source_lock", "hr_payroll_settings/zz_payroll_source_changed", "payroll_rule_versions/aa_payroll_source_lock", "payroll_rule_versions/zz_payroll_source_changed", "payroll_contributions/aa_payroll_source_lock", "payroll_contributions/zz_payroll_source_changed", "payroll_bases/aa_payroll_source_lock", "payroll_bases/zz_payroll_source_changed", "payroll_run_prechecks/aa_payroll_precheck_revision", "payroll_runs/aa_payroll_calculation_gate", "payroll_runs/aa_payroll_history", "payroll_lines/aa_payroll_history", "payroll_component_lines/aa_payroll_history", "tenant_posting_accounts/payroll_salary_advance_account_mapping_guard", "hr_payroll_components/payroll_salary_advance_component_guard", "hr_employee_contracts/hr_contract_history_guard", "payroll_runs/trg_hr_exit_settlement_on_run_status", "document_attachments/hr_contract_attachment_guard",
 

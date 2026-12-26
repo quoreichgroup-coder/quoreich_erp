@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
+import { CriticalitySection } from "@/components/maintenance/reliability/CriticalitySection";
+import { StructureTree } from "@/components/maintenance/equipment/StructureTree";
+import type { Structure } from "@/lib/maintenance-structure";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { FieldSelect, formatDate, formatHours, formatMoment, formatQuantity } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, formatDate, formatHours, formatMoment, formatQuantity, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceCalendars, useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { BomDialog } from "@/components/maintenance/MaintenanceServicesBom";
@@ -38,6 +41,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
   const detail = useMaintenanceRead<MaintenanceEquipmentDetail>(tenantId, "read_equipment_detail", { id });
   const { run, busy } = useMaintenanceRun(tenantId);
   const [step, setStep] = useState<Step | null>(null);
+  const structure = useMaintenanceRead<Structure>(tenantId, "read_structure", { equipment_id: id });
   const [bom, setBom] = useState(false);
   const canEngineer = setup.permissions["maintenance.engineering"] === true;
   const canEdit = setup.permissions["maintenance.master_data"] === true;
@@ -54,8 +58,8 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
   const shown = d?.equipment.id;
   useEffect(() => { if (shown) title.current?.focus(); }, [shown]);
   const sections = d?.object ? [
-    ["eam-sheet-status", tr("maintenance:ui.identity")], ["eam-sheet-orders", tr("maintenance:equipment_sheet.ordres_de_travail")],
-    ["eam-sheet-notifications", tr("maintenance:equipment_sheet.notifications")], ["eam-sheet-bom", tr("maintenance:equipment_sheet.nomenclature")],
+    ["eam-sheet-status", tr("maintenance:ui.identity")], ["eam-sheet-criticality", tr("maintenance:reliability.section")], ["eam-sheet-orders", tr("maintenance:equipment_sheet.ordres_de_travail")],
+    ["eam-sheet-notifications", tr("maintenance:equipment_sheet.notifications")], ["eam-sheet-bom", tr("maintenance:equipment_sheet.nomenclature")], ["eam-sheet-structure", tr("maintenance:structure.title")],
     ["eam-sheet-warranties", tr("maintenance:warranties.title")],
     ["eam-sheet-installations", tr("maintenance:equipment_sheet.installations")], ["eam-sheet-log", tr("maintenance:equipment_sheet.journal")],
   ] : [];
@@ -92,6 +96,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
             {d!.children.length > 0 && <div><h4 className="font-medium">{tr("maintenance:equipment_sheet.sous_equipements_installes")}</h4>
               <ul>{d!.children.map((x) => <li key={x.id}><Link className={link} to={{ search: `?tab=equipment&equipment=${x.id}` }}>{x.code}</Link> — {x.name}</li>)}</ul></div>}
           </div></Section>
+          <CriticalitySection tenantId={tenantId} detail={d!} canEdit={canEdit} />
           <Section id="eam-sheet-orders" title={tr("maintenance:equipment_sheet.ordres_de_travail")}>
             <LinesTable label={tr("maintenance:equipment_sheet.ordres_de_travail")} empty={tr("maintenance:equipment_sheet.aucun")}
               columns={[{ label: tr("maintenance:ui.number"), whole: true, wide: true }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.actual"), numeric: true }]}
@@ -109,6 +114,10 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
             <LinesTable label={tr("maintenance:equipment_sheet.nomenclature")} testId="eam-equipment-bom" empty={tr("maintenance:equipment_sheet.aucune_piece")}
               columns={[{ label: tr("maintenance:ui.part"), primary: true }, { label: tr("maintenance:ui.quantity"), numeric: true }, { label: tr("maintenance:ui.note"), wide: true }]}
               rows={(d!.bom ?? []).map((b) => ({ key: b.item_id, cells: [`${b.item_code} — ${b.item_name}`, `${formatQuantity(b.quantity)}${b.unit ? ` ${b.unit}` : ""}`, b.note || "—"] }))} />
+          </Section>
+          <Section id="eam-sheet-structure" title={tr("maintenance:structure.title")}>
+            <LoadError query={structure} />
+            {structure.data && <StructureTree tenantId={tenantId} setup={setup} structure={structure.data} />}
           </Section>
           <MaintenanceWarranties tenantId={tenantId} setup={setup} equipmentId={id} />
           <MaintenanceClaims tenantId={tenantId} setup={setup} equipmentId={id} />

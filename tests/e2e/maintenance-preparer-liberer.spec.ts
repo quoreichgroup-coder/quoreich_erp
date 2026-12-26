@@ -95,10 +95,10 @@ for (const largeur of [390, 1440]) {
   test(`paramètres à ${largeur}px : chaque contrôle se règle seul (ne pas contrôler, avertir, bloquer)`, async ({ page }) => {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
-    await page.goto("/maintenance/settings");
+    await page.goto("/maintenance/settings?tab=orders");
     const zone = page.getByTestId("eam-release-checks");
     await expect(zone).toBeVisible({ timeout: 30_000 });
-    await expect(zone.getByRole("combobox")).toHaveCount(8);
+    await expect(zone.getByRole("combobox")).toHaveCount(11);
     // Réglages de la société : affectation bloquante, dates en avertissement, le reste non contrôlé.
     await expect(zone.getByLabel("Rigueur du contrôle : Personne affectée à chaque opération")).toContainText("Bloquer");
     await expect(zone.getByLabel("Rigueur du contrôle : Début et fin prévus saisis")).toContainText("Avertir");
@@ -115,7 +115,7 @@ for (const largeur of [390, 1440]) {
 
 test("sans le droit de paramétrer, les contrôles se lisent mais ne se règlent pas", async ({ page }) => {
   const inconnues = await seedMaintenance(page, ["maintenance.settings"]);
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const zone = page.getByTestId("eam-release-checks");
   await expect(zone).toBeVisible({ timeout: 30_000 });
   for (const liste of await zone.getByRole("combobox").all()) await expect(liste).toBeDisabled();

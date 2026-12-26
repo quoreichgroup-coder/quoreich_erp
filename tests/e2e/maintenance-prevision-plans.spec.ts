@@ -1,0 +1,78 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
+import { seedMaintenance } from "./fixtures/maintenance";
+
+const PLANS = "/maintenance/transactions?tab=preventive";
+const ecriture = (page: Page, action: string) => page.waitForRequest((r) => r.url().includes("/rpc/maintenance") && r.postDataJSON()?._action === action)
+  .then((r) => r.postDataJSON()._data);
+const tenue = async (page: Page, quoi: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), quoi).toBeLessThanOrEqual(1);
+
+for (const width of [390, 1440]) test(`lot E à ${width}px : la prévision suit la saisie, puis le plan se programme`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(PLANS);
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  const d = page.getByRole("dialog");
+  const prevision = d.getByTestId("eam-plan-forecast");
+  await expect(prevision).toContainText("les prochains appels s’affichent ici");
+  await expect(d.getByRole("button", { name: "Enregistrer et programmer" })).toBeDisabled();
+
+  await d.getByLabel("Intervalle *").fill("1");
+  await expect(d.getByTestId("eam-plan-forecast-now")).toHaveText("1 ordre(s) créé(s) dès la programmation du plan.");
+  await expect(prevision.locator("tbody tr")).toHaveCount(12);
+  await expect(prevision.locator("tbody tr").nth(2)).toContainText("Mensuel + Trimestriel");
+  const avant = await prevision.locator("tbody tr").nth(1).innerText();
+  // Le code et le nom ne sont pas nécessaires pour voir le calendrier ; l'intervalle change les dates.
+  const lecture = ecriture(page, "read_plan_forecast");
+  await d.getByLabel("Intervalle *").fill("2");
+  expect((await lecture).cycles).toEqual([{ interval_value: 2, unit: "month" }]);
+  await expect(prevision.locator("tbody tr").nth(1)).not.toHaveText(avant);
+  await tenue(page, "formulaire");
+  const largeur = await d.evaluate((e) => e.scrollWidth - e.clientWidth);
+  expect(largeur, "fenêtre : débordement horizontal").toBeLessThanOrEqual(1);
+  if (width >= 1024) {
+    const [champ, liste] = [await d.getByLabel("Nom *").boundingBox(), await prevision.boundingBox()];
+    expect(liste!.x, "prévision à côté du formulaire").toBeGreaterThan(champ!.x + champ!.width);
+  }
+
+  await d.getByLabel("Nom *").fill("Graissage");
+  const envoi = ecriture(page, "save_plan");
+  await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
+  expect(await envoi).toMatchObject({ name: "Graissage", status: "inactive" });
+  await expect(d).toBeHidden();
+});
+
+test("lot E : enregistrer et programmer appelle le seul plan créé", async ({ page }) => {
+  await seedMaintenance(page);
+  await page.goto(PLANS);
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Nom *").fill("Graissage");
+  await d.getByLabel("Intervalle *").fill("1");
+  const [plan, lancement] = [ecriture(page, "save_plan"), ecriture(page, "run_scheduling")];
+  await d.getByRole("button", { name: "Enregistrer et programmer" }).click();
+  expect(await plan).toMatchObject({ status: "active" });
+  expect((await lancement).plan_id).toBeTruthy();
+});
+
+test("lot E : actions groupées sur les plans, prévision dans la fiche", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  await page.goto(PLANS);
+  await page.getByLabel("Sélectionner le plan PL-1").check();
+  await page.getByLabel("Sélectionner le plan PL-2").check();
+  const barre = page.getByTestId("eam-plans-bulk");
+  await expect(barre.getByRole("button", { name: "Réactiver" })).toHaveCount(0);
+  const envoi = ecriture(page, "save_plan");
+  await barre.getByRole("button", { name: "Suspendre (2)" }).click();
+  expect(await envoi).toMatchObject({ id: "p1", status: "inactive", expected_version: 1 });
+  await expect(barre).toHaveCount(0);
+
+  await page.getByLabel("Sélectionner le plan PL-1").check();
+  const telechargement = page.waitForEvent("download");
+  await page.getByTestId("eam-plans-export").getByRole("button", { name: "Exporter les lignes cochées (1)" }).click();
+  expect((await telechargement).suggestedFilename()).toContain("plans-de-maintenance");
+
+  await page.getByRole("button", { name: "Ouvrir le plan PL-0" }).click();
+  await expect(page.getByTestId("eam-plan-panel").getByTestId("eam-plan-forecast").locator("tbody tr")).toHaveCount(12);
+});

@@ -1,13 +1,15 @@
 import { OrderDepthSettingsCard } from "@/components/maintenance/orders/OrderTree";
+import { ReliabilitySettingsCards } from "@/components/maintenance/reliability/ReliabilitySettings";
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, MaintenancePage } from "@/components/maintenance/MaintenanceCommon";
 import { MaintenanceAdvancedSettings } from "@/components/maintenance/MaintenanceAdvancedSettings";
 import { NotificationTypesSettings } from "@/components/maintenance/notifications/NotificationTypes";
@@ -21,11 +23,12 @@ import { ModulePostingSettings } from "@/components/AccountSets";
 import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { ClaimSettingsCard } from "@/components/maintenance/MaintenanceClaims";
 import { maintenanceErrorMessage, useMaintenanceMutation } from "@/hooks/use-maintenance";
-import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind } from "@/lib/maintenance";
+import { REFERENCE_KIND_LABEL, type MaintenanceSetup, type ReferenceKind, type MaintenanceReference } from "@/lib/maintenance";
 
 import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 export default function MaintenanceSettings() {
   // Charge le catalogue Maintenance (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -92,28 +95,32 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
       return false;
     }
   };
-  const pagedSetupReferences = usePaged(setup.references);
-  // Six rubriques, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
+  const gridReferences = useGrid<MaintenanceReference>("references", [
+    { key: "kind", label: tr("maintenance:settings.type"), kind: "primary", filter: "values", text: (r) => REFERENCE_KIND_LABEL[r.kind], cell: (r) => <>{REFERENCE_KIND_LABEL[r.kind]}</> },
+    { key: "code", label: tr("maintenance:settings.code"), text: (r) => r.code, cellClassName: "font-mono text-xs", cell: (r) => <>{r.code}</> },
+    { key: "label", label: tr("maintenance:settings.libelle"), text: (r) => r.label, cell: (r) => <>{r.label}</> },
+    { key: "state", label: tr("maintenance:settings.etat"), filter: "values", text: (r) => r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive"), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (r) => <><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
+        onClick={() => run("save_reference", { id: r.id, expected_version: r.version, label: r.label, active: !r.active },
+        r.active ? tr("maintenance:messages.reference_desactivee") : tr("maintenance:messages.reference_reactivee"))}>
+        <Badge variant="outline">{r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive")}</Badge></Button></> },
+  ], setup.references);
+  const pagedSetupReferences = usePaged(gridReferences.rows);
+  const [params, setParams] = useSearchParams();
+  // Sept onglets, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
   const sections: { id: string; title: string; help: string; cards: ReactNode }[] = [
     { id: "base", title: tr("maintenance:settings_nav.base"), help: tr("maintenance:settings_nav.base_help"), cards: <>
     <Card>
       <CardHeader><CardTitle>{tr("maintenance:settings.referentiels")}</CardTitle></CardHeader>
       <CardContent className="space-y-3">
         <UnsavedZone className="" version="references"><ReferenceForm canEdit={canEdit} busy={mutation.isPending} run={run} /></UnsavedZone>
+        <GridStatus grid={gridReferences} />
         {pagedSetupReferences.search}
-        <Table aria-label={tr("maintenance:settings.referentiels")} mobileColumns={[{ label: tr("maintenance:settings.type"), kind: "primary" }, { label: tr("maintenance:settings.code") }, { label: tr("maintenance:settings.libelle") }, { label: tr("maintenance:settings.etat") }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:settings.type")}</TableHead><TableHead>{tr("maintenance:settings.code")}</TableHead><TableHead>{tr("maintenance:settings.libelle")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:settings.etat")}</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("maintenance:settings.referentiels")} mobileColumns={gridReferences.mobileColumns}>
+          <TableHeader><TableRow>{gridReferences.heads()}</TableRow></TableHeader>
           <TableBody>
-            {pagedSetupReferences.rows.map((r) => <TableRow key={r.id}>
-              <TableCell>{REFERENCE_KIND_LABEL[r.kind]}</TableCell><TableCell className="font-mono text-xs">{r.code}</TableCell>
-              <TableCell>{r.label}</TableCell>
-              <TableCell className="md:text-right"><Button size="sm" variant="ghost" disabled={!canEdit || mutation.isPending}
-                onClick={() => run("save_reference", { id: r.id, expected_version: r.version, label: r.label, active: !r.active },
-                  r.active ? tr("maintenance:messages.reference_desactivee") : tr("maintenance:messages.reference_reactivee"))}>
-                <Badge variant="outline">{r.active ? tr("maintenance:settings.active") : tr("maintenance:settings.inactive")}</Badge></Button></TableCell>
-            </TableRow>)}
-            {setup.references.length === 0 && <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">
+            {pagedSetupReferences.rows.map((r) => <TableRow key={r.id}>{gridReferences.cells(r)}</TableRow>)}
+            <GridNoMatch grid={gridReferences} />
+            {setup.references.length === 0 && <TableRow><TableCell colSpan={gridReferences.span} className="text-center text-muted-foreground">
               {tr("maintenance:settings.aucune_reference_rien_n_est_prerempli_ajoutez")}</TableCell></TableRow>}
           </TableBody>
         </Table>
@@ -139,26 +146,22 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
     </> },
+    { id: "reliability", title: tr("maintenance:settings_nav.reliability"), help: tr("maintenance:settings_nav.reliability_help"),
+      cards: <ReliabilitySettingsCards tenantId={tenantId} canEdit={canEdit} /> },
     { id: "warranties", title: tr("maintenance:settings_nav.warranties"), help: tr("maintenance:settings_nav.warranties_help"), cards: <>
     <UnsavedZone version={version}><WarrantySettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><ClaimSettingsCard tenantId={tenantId} setup={setup} /></UnsavedZone>
     </> },
   ];
-  return <div className="space-y-6">
-    <nav aria-label={tr("maintenance:settings_nav.summary")} data-testid="eam-settings-summary" className="rounded-md border border-border bg-card p-3">
-      <p className="mb-2 text-sm font-medium">{tr("maintenance:settings_nav.summary_help")}</p>
-      <ol className="flex flex-wrap gap-2 text-sm">
-        {sections.map((x, i) => <li key={x.id}>
-          <a href={`#eam-settings-${x.id}`} className="inline-flex min-h-9 items-center rounded-full border border-border px-3 underline-offset-4 hover:underline max-md:min-h-11">
-            {i + 1}. {x.title}</a></li>)}
-      </ol>
-    </nav>
-    {sections.map((x, i) => <section key={x.id} id={`eam-settings-${x.id}`} aria-labelledby={`eam-settings-${x.id}-title`} className="scroll-mt-4 space-y-3">
-      <div>
-        <h2 id={`eam-settings-${x.id}-title`} className="text-lg font-semibold">{i + 1}. {x.title}</h2>
-        <p className="text-sm text-muted-foreground">{x.help}</p>
-      </div>
+  const tab = sections.some((x) => x.id === params.get("tab")) ? params.get("tab")! : "base";
+  return <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
+    <TabsList aria-label={tr("maintenance:settings_nav.summary")}>
+      {sections.map((x) => <TabsTrigger key={x.id} value={x.id}>{x.title}</TabsTrigger>)}
+    </TabsList>
+    {/* Les onglets restent montés : une saisie commencée dans l'un n'est pas perdue en passant à l'autre. */}
+    {sections.map((x) => <TabsContent key={x.id} value={x.id} forceMount className="space-y-3 data-[state=inactive]:hidden">
+      <p className="text-sm text-muted-foreground">{x.help}</p>
       <div className="grid gap-4 lg:grid-cols-2">{x.cards}</div>
-    </section>)}
-  </div>;
+    </TabsContent>)}
+  </Tabs>;
 }

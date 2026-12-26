@@ -153,6 +153,88 @@ class MaintenancePreventifIT {
   }
 
   @Test
+  @DisplayName("Lot E : la prévision d'un plan non enregistré annonce exactement les appels du plan enregistré, sans rien écrire")
+  void previsionAvantEnregistrement() throws Exception {
+    taskList("G-PREV", 1, false, false);
+    LocalDate start = LocalDate.now().minusDays(20);
+    ObjectNode draft = scope().put("kind", "time").put("equipment_id", equipment).put("scheduling", "fixed")
+        .put("start_date", start.toString()).put("call_horizon_days", 5);
+    draft.putArray("cycles").add(cycle(30, null)).add(cycle(90, null));
+    String before = observe("SELECT count(*)||'/'||(SELECT count(*) FROM eam_plan_cycles) FROM eam_maintenance_plans");
+    JsonNode reply = rpc(planner, "read_plan_forecast", draft);
+    JsonNode calls = reply.path("calls");
+    assertThat(observe("SELECT count(*)||'/'||(SELECT count(*) FROM eam_plan_cycles) FROM eam_maintenance_plans")).isEqualTo(before);
+    // 30 jours sur douze mois : douze appels ; le cycle de 90 jours tombe sur le troisième, un seul ordre pour les deux.
+    assertThat(calls.size()).isEqualTo(12);
+    assertThat(calls.get(0).path("due_date").asString()).isEqualTo(start.plusDays(30).toString());
+    assertThat(calls.get(0).path("call_date").asString()).isEqualTo(start.plusDays(25).toString());
+    assertThat(calls.get(0).path("cycles").size()).isEqualTo(1);
+    assertThat(calls.get(2).path("due_date").asString()).isEqualTo(start.plusDays(90).toString());
+    assertThat(calls.get(2).path("cycles").size()).isEqualTo(2);
+
+    // Enregistré suspendu : rien n'est appelé tant qu'il n'est pas programmé.
+    ObjectNode saved = planData("PL-PREV", start, "fixed").put("call_horizon_days", 15).put("status", "inactive");
+    saved.putArray("cycles").add(cycle(30, "G-PREV")).add(cycle(90, "G-PREV"));
+    JsonNode plan = rpc(planner, "save_plan", saved).path("plan");
+    assertThat(plan.path("status").asString()).isEqualTo("inactive");
+    assertThat(launch(plan)).isZero();
+    // Une avance modifiée dans le formulaire se voit avant d'enregistrer ; le plan, lui, ne bouge pas.
+    ObjectNode edited = scope().put("id", plan.path("id").asString()).put("call_horizon_days", 2);
+    assertThat(rpc(planner, "read_plan_forecast", edited).path("calls").get(0).path("call_date").asString())
+        .isEqualTo(start.plusDays(28).toString());
+    JsonNode forecast = rpc(planner, "read_plan_forecast", scope().put("id", plan.path("id").asString())).path("calls").get(0);
+    assertThat(forecast.path("call_date").asString()).isEqualTo(LocalDate.now().toString());
+
+    rpc(planner, "save_plan", versioned(plan).put("status", "active"));
+    assertThat(launch(plan)).isEqualTo(1);
+    assertThat(calls(plan, "due_date::text")).isEqualTo(forecast.path("due_date").asString());
+    // L'appel réel compte dans la prévision suivante, même quand le formulaire renvoie tous les cycles.
+    ObjectNode after = scope().put("id", plan.path("id").asString());
+    after.putArray("cycles").add(cycle(30, "G-PREV")).add(cycle(90, "G-PREV"));
+    assertThat(rpc(planner, "read_plan_forecast", after).path("calls").get(0).path("due_date").asString())
+        .isEqualTo(start.plusDays(60).toString());
+  }
+
+  @Test
+  @DisplayName("Lot E : prévision d'un cycle long toujours visible, compteur sans rythme sans date, saisies impossibles refusées")
+  void previsionCasLimites() throws Exception {
+    ObjectNode draft = scope().put("kind", "time").put("equipment_id", equipment).put("scheduling", "from_completion")
+        .put("start_date", LocalDate.now().toString()).put("call_horizon_days", 0);
+    draft.putArray("cycles").add(cycle(800, null));
+    JsonNode calls = rpc(planner, "read_plan_forecast", draft).path("calls");
+    assertThat(calls.size()).isEqualTo(1);
+    assertThat(calls.get(0).path("due_date").asString()).isEqualTo(LocalDate.now().plusDays(800).toString());
+
+    draft.putArray("cycles").add(cycle(0, null));
+    assertRefusal("QG050", () -> rpc(planner, "read_plan_forecast", draft));
+    draft.putArray("cycles").add(cycle(30, null));
+    assertRefusal("22023", () -> rpc(planner, "read_plan_forecast", draft.put("months", 61)));
+    draft.put("months", 12).put("equipment_id", uuid());
+    assertRefusal("QG050", () -> rpc(planner, "read_plan_forecast", draft));
+    assertRefusal("42501", () -> rpc(planner, "read_plan_forecast", scope().put("id", uuid())));
+
+    String point = rpc(planner, "save_measuring_point", request().put("equipment_id", equipment).put("code", "HP")
+        .put("label", "Heures").put("kind", "counter").put("unit", "h")).path("point").path("id").asString();
+    ObjectNode counter = scope().put("kind", "counter").put("equipment_id", equipment).put("point_id", point).put("start_counter", 0)
+        .put("counter_call_offset", 20);
+    counter.putArray("cycles").add(JSON.createObjectNode().put("interval_value", 250).put("unit", "counter"));
+    JsonNode unknown = rpc(planner, "read_plan_forecast", counter).path("calls");
+    assertThat(unknown.size()).isEqualTo(1);
+    assertThat(unknown.get(0).path("due_counter").decimalValue()).isEqualByComparingTo("250");
+    assertThat(unknown.get(0).path("due_date").isNull()).isTrue();
+    assertThat(unknown.get(0).path("call_date").isNull()).isTrue();
+
+    // 3 650 h par an, soit 10 h par jour : 250 h dans 15 jours, appel 20 h avant, donc dans 13 jours.
+    execute("UPDATE eam_measuring_points SET annual_estimate=3650 WHERE id='" + point + "'");
+    reading(point, 100, 0);
+    JsonNode known = rpc(planner, "read_plan_forecast", counter).path("calls");
+    assertThat(known.size()).isEqualTo(12);
+    assertThat(known.get(0).path("due_date").asString()).isEqualTo(LocalDate.now().plusDays(15).toString());
+    assertThat(known.get(0).path("call_date").asString()).isEqualTo(LocalDate.now().plusDays(13).toString());
+    assertThat(known.get(0).path("estimated").asBoolean()).isTrue();
+  }
+
+  @Test
   @DisplayName("REM-T15 : compteur 240/250/260 → un appel ; saut de seuil → une seule échéance ; rythme inconnu → aucune date")
   void compteur() throws Exception {
     taskList("G-H", 1, false, false);

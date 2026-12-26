@@ -24,7 +24,7 @@ for (const viewport of [{ name: "ordinateur", width: 1440, height: 900 }, { name
 
     await maintenance.click();
     // Téléphone : les écrans du module en cartes lisibles (le tableau à trois colonnes coupait la colonne « Contenu »).
-    const screens = page.getByRole("region", { name: /13\. Maintenance/ }).getByText("Ordres en retard, notifications non traitées, écarts d'heures, séparation des tâches");
+    const screens = page.getByRole("region", { name: /13\. Maintenance/ }).getByText("Un onglet par contrôle, avec son nombre de cas : ordres en retard, avis non traités, écarts d'heures, séparation des tâches");
     await expect(screens.locator("visible=true")).toHaveCount(1);
     if (viewport.name === "telephone") {
       await screens.locator("visible=true").scrollIntoViewIfNeeded();

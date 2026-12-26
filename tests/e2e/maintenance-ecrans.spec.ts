@@ -10,12 +10,12 @@ for (const largeur of [390, 1440]) {
     await page.setViewportSize({ width: largeur, height: 900 });
     const inconnues = await seedMaintenance(page);
     await page.goto("/maintenance/reporting?from=2026-03-01&to=2026-03-31");
-    await expect(page.getByRole("tab")).toHaveText(["Coûts", "Fiabilité", "Tendances", "Techniciens", "Garanties", "Ordres"], { timeout: 30_000 });
+    await expect(page.getByRole("tab")).toHaveText(["Coûts", "Conduite du travail", "Fiabilité", "Techniciens", "Garanties", "Ordres"], { timeout: 30_000 });
     await expect(page.getByRole("tab", { name: "Coûts" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByRole("table", { name: "Coûts par ordre" })).toBeVisible();
     // Un seul rapport à l'écran : les autres ne sont plus empilés dessous.
     await expect(page.getByRole("table", { name: "Pareto des défaillances" })).toHaveCount(0);
-    for (const [onglet, cle, tableau] of [["Fiabilité", "reliability", "Pareto des défaillances"], ["Techniciens", "technicians", "Heures par technicien"], ["Ordres", "orders", "Ordres de travail"]] as const) {
+    for (const [onglet, cle, tableau] of [["Conduite du travail", "work", "Carnet par poste de travail"], ["Fiabilité", "reliability", "Pareto des défaillances"], ["Techniciens", "technicians", "Heures par technicien"], ["Ordres", "orders", "Ordres de travail"]] as const) {
       await page.getByRole("tab", { name: onglet }).click();
       await expect(page).toHaveURL(new RegExp(`from=2026-03-01&to=2026-03-31&tab=${cle}`));
       await expect(page.getByRole("table", { name: tableau })).toBeVisible({ timeout: 30_000 });
@@ -63,7 +63,7 @@ for (const largeur of [390, 1440]) {
     // Au téléphone la barre d'onglets défile : l'onglet ouvert par l'adresse est amené à l'écran.
     await expect(page.getByRole("tab", { name: "Équipes" })).toBeInViewport({ ratio: 0.9 });
     expect(await debordement(page)).toBeLessThanOrEqual(0);
-    await page.goto("/maintenance/settings");
+    await page.goto("/maintenance/settings?tab=planning");
     await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId("eam-crews")).toHaveCount(0);
     expect(await debordement(page)).toBeLessThanOrEqual(0);

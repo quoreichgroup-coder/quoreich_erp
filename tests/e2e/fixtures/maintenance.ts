@@ -16,6 +16,27 @@ const setup = { tenant_id: "t-1", today: day(0), settings: { release_second_pers
 const ST = ["draft","released","in_progress","technically_closed","released","in_progress"], PR = ["low","medium","high","urgent"];
 const TI = ["Remplacement roulement côté accouplement","Vidange et filtres 500 h","Contrôle alignement laser","Fuite presse-étoupe","Révision générale annuelle"];
 const orders: Row[] = Array.from({ length: 48 }, (_, i) => ({ id: `o${i}`, number: `OT-2026-${String(i + 1).padStart(4, "0")}`, title: TI[i % 5], status: ST[i % 6], priority: PR[i % 4], equipment_id: `e${i % 60}`, equipment_code: equipment[i].code, equipment_name: equipment[i].name, notification_number: `AVM-2026-${String(i + 1).padStart(4, "0")}`, planned_start: i % 7 === 6 ? null : day(i % 9 - 3 + Math.floor(i / 3)), planned_end: i % 7 === 6 ? null : day(i % 9 - 3 + Math.floor(i / 3) + (i % 5)), created_by: E2E_USER_ID, created_by_name: "Awa Traoré", created_at: ts(-10), closed_at: null, version: 1, planned_hours: 4 + i % 12, actual_hours: i % 9, parts_value: 12500 * (i % 7), order_type: i % 2 ? "preventive" : "corrective" }));
+/** V487 : arrêts et disponibilité de quelques équipements ; EQ-0005 n'a pas de criticité. */
+const FIABILITE: Row[] = ([[2, "high", 4, 62, 91.4], [0, "medium", 2, 18.5, 97.4], [1, "low", 1, 6, 99.2], [3, "high", 1, 9, 98.7], [4, null, 0, 0, null]] as const).map(([i, criticality, failures, downtime, availability]) => ({
+  equipment_id: `e${i}`, equipment_code: equipment[i].code, equipment_name: equipment[i].name, criticality, failures, operating_hours: 720, downtime_hours: downtime,
+  mttr_hours: failures ? downtime / failures : null, mtbf_hours: failures ? 700 / failures : null, availability_pct: availability, risk_score: criticality ? failures * 3 : null }));
+/** V485 : un emplacement (ou rien), un équipement, son sous-équipement, une pièce et ses composants. */
+const structure = (equipmentId: string | null, place?: Row) => {
+  const noeuds: Row[] = [];
+  const ajoute = (parent: string | null, kind: string, id: string, code: string, name: string, x: Row = {}) => {
+    const key = parent ? `${parent}/${id}` : id;
+    noeuds.push({ key, parent_key: parent, depth: key.split("/").length - 1, kind, id, code, name, status: null, criticality: null, quantity: null, total: null, unit: null, on_hand: null, note: null, assembly: false, ...x });
+    return key;
+  };
+  const lieu = place ? ajoute(null, "location", place.id, place.code, place.name, { status: "active" }) : null;
+  if (lieu) ajoute(lieu, "item", "i3", "LAMPE", "Lampe d'éclairage", { quantity: 4, total: 4, unit: "U", on_hand: 9 });
+  const e = equipment.find((x) => x.id === equipmentId) ?? equipment[0];
+  const machine = ajoute(lieu, "equipment", e.id, e.code, e.name, { status: "in_service", criticality: "high" });
+  const moteur = ajoute(machine, "equipment", "e51", equipment[51].code, "Moteur d'entraînement", { status: "in_service", criticality: "medium" });
+  const roulement = ajoute(moteur, "item", "i1", "ROUL-6310", "Roulement 6310", { quantity: 2, total: 2, unit: "U", on_hand: 1, assembly: true });
+  ajoute(roulement, "item", "i2", "BILLE-08", "Bille 8 mm", { quantity: 8, total: 16, unit: "U", on_hand: 200 });
+  return { total: noeuds.length, nodes: noeuds };
+};
 /** V466 : les trois types de départ d'une société, et un délai paramétré pour la seule priorité urgente. */
 const NOTICE_TYPES = [
   { id: "ty-dem", code: "DEM", name: "Demande de travaux", category: "request", default_order_type: "corrective", breakdown_default: false, closes_with_order: true, is_default: true, active: true, sort_order: 10, version: 1, used: true },
@@ -27,6 +48,9 @@ const notifications: Row[] = Array.from({ length: 22 }, (_, i) => ({ id: `n${i}`
   // V466 : type de l'avis, dates souhaitées pour les urgents.
   type_id: NOTICE_TYPES[i % 3].id, type_code: NOTICE_TYPES[i % 3].code, type_name: NOTICE_TYPES[i % 3].name, type_category: NOTICE_TYPES[i % 3].category,
   desired_start: i % 4 === 0 ? day(-i) : null, desired_end: i % 4 === 0 ? day(2 - i) : null }));
+// V469 : AVM-0002 attend une description et un symptôme avant son ordre ; le type « Compte rendu » attend une description.
+Object.assign(notifications[1], { missing_fields: ["description", "symptom"], required_mode: "block" });
+Object.assign(NOTICE_TYPES[2], { required_fields: ["description"], required_mode: "warn" });
 // V462 : OT-0005 (daté dans la fenêtre de planification) porte deux sous-ordres, OT-0008 et OT-0009 ; les autres ordres sont sans arborescence.
 Object.assign(orders[4], { children: 2 });
 for (const i of [7, 8]) Object.assign(orders[i], { parent_id: "o4", parent_number: orders[4].number });
@@ -42,12 +66,16 @@ const fullOrder = (id: string): Row => { const o = orders.find((x) => x.id === i
  operations: [1,2,3,4].map((s) => ({ id: `op${s}`, seq: s * 10, description: ["Consigner et isoler l'équipement","Déposer le palier et extraire le roulement","Remonter, aligner et graisser","Essai à vide et déconsignation"][s - 1], planned_hours: 2, actual_hours: s === 1 ? 2 : 0, work_center_code: "MEC", crew_size: s === 2 ? 2 : s === 3 ? 3 : null, instructions: s === 1 ? "Cadenas personnel obligatoire. Vérifier l'absence de tension." : null, assigned_to: s === 1 ? "u-issa" : s === 2 ? E2E_USER_ID : null, checks: s === 4 ? [{ id: "k1", seq: 1, label: "Vibration", kind: "value", unit: "mm/s", min_value: 0, max_value: 4.5, result: null, measured_value: null, out_of_range: null, notes: null, recorded_by_name: null }] : [] })),
  materials: [1,2].map((m) => ({ id: `m${m}`, item_id: "i1", item_code: m === 1 ? "ROUL-6310" : "GRAISSE-EP2", item_name: m === 1 ? "Roulement 6310" : "Graisse EP2", unit: "U", warehouse_id: "w1", warehouse_name: "Magasin central", planned_quantity: 2, issued_quantity: 2 - (m - 1), returned_quantity: 0, issued_value: 45000, returned_value: 0, available: 12 })),
  confirmations: [{ id: "c1", operation_id: "op1", work_date: day(-1), hours: 2, is_final: false, technician_name: "Issa Ouédraogo", technician_id: "u-issa", notes: "Consigné", reversal_of: null, created_at: ts(-1) }],
+ issues: [{ id: "i1", kind: "issue" }, { id: "i2", kind: "issue" }, { id: "i3", kind: "return" }],
  events: ["create","release","issue_parts","confirm"].map((a, i) => ({ seq: i + 1, action: a, actor_name: "Awa Traoré", occurred_at: ts(-5 + i), data: {} })), financially_closed_at: null,
  extra: { planned_end: o.planned_end, requires_shutdown: false, shutdown_code: null, requisitions: [], services: [{ id: "s1", description: "Rebobinage moteur", supplier_id: null, supplier_name: "ELECTRO SERVICE", quantity: 1, estimated_unit_cost: 250000 }], availability: [{ material_id: "m2", item_code: "GRAISSE-EP2", shortage: 1, requested: 0, residual: 1 }], costs: { planned: { labour: 80000, parts: 90000, services: 250000 }, actual: { labour: 20000, parts: 45000, services: 0 }, planned_total: 420000, actual_total: 65000, variance: -355000, committed: 0 }, analytic_code: "MAINT-BRO", analytic_name: "Broyage", labour_entry_piece: null } }; };
 const planning = (d: Row): Row => { const from = d.from, to = d.to, n = Math.round((Date.parse(to) - Date.parse(from)) / 864e5) + 1;
- return { from, to, orders: orders.filter((o) => ["draft","released","in_progress"].includes(o.status)).map((o, i) => ({ ...o, operations: [{ id: `${o.id}-op`, seq: 10, description: "Intervenir", planned_hours: o.planned_hours, work_center_id: ["MEC", "ELE", "INS"][i % 3], work_center_code: ["MEC", "ELE", "INS"][i % 3], scheduled_on: o.planned_start }], requires_shutdown: o.id === "o4", shutdown_id: null })),
+ return { from, to, orders: orders.filter((o) => ["draft","released","in_progress"].includes(o.status)).map((o, i) => ({ ...o, operations: [{ id: `${o.id}-op`, seq: 10, description: "Intervenir", planned_hours: o.planned_hours, work_center_id: ["MEC", "ELE", "INS"][i % 3], work_center_code: ["MEC", "ELE", "INS"][i % 3], scheduled_on: o.planned_start }], requires_shutdown: o.id === "o4", shutdown_id: null,
+  actual_start: i % 3 === 0 ? o.planned_start : null, actual_end: i % 3 === 0 ? o.planned_start : null, actual_hours: i % 3 === 0 ? 1.5 : 0 })),
+ done_orders: d.with_done ? [{ id: "o-fini", number: "OT-2026-0900", title: "Révision terminée", status: "technically_closed", priority: "medium", equipment_id: "e0", equipment_code: "EQ-0001",
+  planned_start: from, planned_end: from, planned_hours: 4, version: 3, requires_shutdown: false, shutdown_id: null, parent_id: null, actual_start: from, actual_end: day(1), actual_hours: 6 }] : [],
  conflicts: Array.from({ length: 9 }, (_, i) => i % 3 === 0 ? { kind: "overload", work_center_code: "MEC", day: day(i), capacity: 16, load: 22 } : i % 3 === 1 ? { kind: "equipment_overlap", equipment_code: "EQ-0004", order_number: `OT-2026-00${10 + i}`, other_number: `OT-2026-00${20 + i}` } : { kind: "material_shortage", order_number: `OT-2026-00${10 + i}`, item_code: "ROUL-6310", shortage: 2 }),
- work_centers: ["MEC","ELE","INS"].map((c, k) => ({ work_center_id: c, code: c, name: ["Mécanique","Électricité","Instrumentation"][k], days: Array.from({ length: n }, (_, i) => ({ day: day(i), capacity: 16, load: (i * 5 + k * 3) % 22 })) })),
+ work_centers: ["MEC","ELE","INS"].map((c, k) => ({ work_center_id: c, code: c, name: ["Mécanique","Électricité","Instrumentation"][k], days: Array.from({ length: n }, (_, i) => ({ day: new Date(Date.parse(`${d.from}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10), capacity: 16, load: (i * 5 + k * 3) % 22 })) })),
  shutdowns: [{ id: "sh1", code: "ARR-01", name: "Arrêt annuel broyage", functional_location_id: "l1", start_date: day(9), end_date: day(13), status: "planned", notes: null, version: 1, orders: 3 }], calendars: [{ id: "cal1", code: "PROD", name: "Production", working_days: [1,2,3,4,5], active: true, version: 1, exceptions: [] }], baselines: [{ id: "ref1", name: "Semaine type", period_from: day(-14), period_to: day(-7), created_by_name: "Awa Traoré", created_at: ts(-15), orders: 2, status: "approved", decision_comment: null }] }; };
 /** Plan avec cinq appels : le plus récent se saute (ordre en brouillon), le suivant non (ordre libéré). */
 const planComplet: Row = { id: "p0", code: "PL-0", name: "Vidange 500 h", kind: "time", status: "active", scheduling: "from_completion", equipment_id: "e0", equipment_code: "EQ-0001",
@@ -74,19 +102,60 @@ const claimRows: Row[] = [claimRow(1, 1, "draft"), claimRow(2, 2, "sent", { sent
  claimRow(4, 3, "settled", { sent_on: day(-40), decided_on: day(-30), settled_on: day(-12), settlement_mode: "credit_note", settlement_ref: "AV-F-0092", granted_total: 350000,
   lines: [claimLine("l4a", "parts", "FLT-220 Filtre hydraulique", 200000, { granted_amount: 200000 }), claimLine("l4b", "labour", "Main-d'œuvre", 150000, { granted_amount: 150000 })] })];
 const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, read_notifications: () => ({ notifications, total: 22, limit: 500 }), read_orders: () => ({ orders, total: 48, limit: 500 }), read_order: (d) => ({ order: fullOrder(d.id) }), read_planning: planning,
+ // V489 : deux membres de l'équipe et une personne affectée hors équipe, dont la présence n'est pas connue.
+ read_center_people: (d) => { const n = Math.round((Date.parse(String(d.to)) - Date.parse(String(d.from))) / 864e5) + 1;
+  const days = (capacity: number | null, load: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ day: new Date(Date.parse(`${d.from}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10), capacity, load: load(i) }));
+  return { from: d.from, to: d.to, unassigned: 12, people: [{ id: "p1", name: "Awa Traoré", in_crew: true, days: days(8, (i) => (i * 3) % 11) }, { id: "p2", name: "Issa Ouédraogo", in_crew: true, days: days(8, () => 0) },
+   { id: "p3", name: "Moussa Kaboré", in_crew: false, days: days(null, (i) => (i % 5 === 0 ? 4 : 0)) }] }; },
  read_engineering: () => ({ work_centers: [{ id: "MEC", code: "MEC", name: "Mécanique", hours_per_day: 8, headcount: 2, hourly_rate: 5000, active: true, version: 1, calendar_id: "cal1" }], task_lists: [{ id: "g1", code: "G-VID", revision: 1, name: "Vidange moteur", kind: "generic", status: "released", equipment_id: null, class_id: null, class_code: null, planned_hours: 2, version: 1, operations: [], materials: [{ item_id: "i1", quantity: 1 }] }], classes: [], characteristics: [] }),
+ // V483 : une sortie de deux lots encore annulable, une sortie déjà annulée avec son motif.
+ cancel_issue: (d) => ({ order: fullOrder(String(d.id)) }), return_parts: (d) => ({ order: fullOrder(String(d.id)) }),
+ read_part_moves: () => { const m = (id: string, x: Row): Row => ({ id, kind: "issue", material_id: "m1", item_code: "ROUL-6310", item_name: "Roulement 6310", quantity: 2, movement_date: day(-1), created_at: ts(-1),
+  reason: null, reversal_of: null, by: "Awa Traoré", cancelled: false, cancellable: false, bins: ["A-01"], batches: [], serials: [], ...x });
+  return { moves: [m("i1", { cancellable: true, bins: ["A-01", "Z-09"], batches: ["LOT-A", "LOT-B"] }), m("i3", { kind: "return", material_id: "m2", item_code: "GRAISSE-EP2", item_name: "Graisse EP2", quantity: 1, reason: "Mauvais ordre", reversal_of: "i2" }),
+   m("i2", { material_id: "m2", item_code: "GRAISSE-EP2", item_name: "Graisse EP2", quantity: 1, cancelled: true })],
+  returnable: [{ material_id: "m1", tracking_mode: "batch", batches: [{ id: "b1", number: "LOT-A", expiry_date: "2031-01-31", quantity: 1 }, { id: "b2", number: "LOT-B", expiry_date: null, quantity: 1 }], serials: [], bins: [{ id: "bin1", code: "A-01" }, { id: "bin2", code: "Z-09" }] },
+   { material_id: "m2", tracking_mode: "serial", batches: [], serials: ["SN-1", "SN-2"], bins: [] }] }; },
+ // V500 et V501 : ordres à servir, stock d'un dépôt, semaine des ressources, relations entre ordres (o0 puis o1, trop tôt).
+ read_pick_orders: () => ({ today: day(0), orders: [2, 8].map((i, n) => ({ ...orders[i], status: "released", lines: 2, short: n, warehouses: n ? "MAG, MAG2" : "MAG" })) }),
+ read_issue_stock: () => ({ items: [{ id: "i1", code: "ROUL-6310", name: "Roulement 6310", unit: "U", tracking_mode: "none", on_hand: 6, reserved: 2 }, { id: "i2", code: "CHIF-01", name: "Chiffons d'atelier", unit: "KG", tracking_mode: "none", on_hand: 25, reserved: 0 }] }),
+ issue_unplanned: (d) => ({ order: fullOrder(String(d.id)) }),
+ read_week_resources: (d) => { const from = String(d.week ?? day(0)), at = (i: number) => new Date(Date.parse(from) + i * 864e5).toISOString().slice(0, 10);
+  const jours = (cap: number | null, planned: number[]) => planned.map((h, i) => ({ day: at(i), state: cap === null ? "unknown" : i > 4 ? "rest" : "work", capacity: cap === null ? null : i > 4 ? 0 : cap, planned: h, actual: i < 2 ? h : 0 }));
+  return { from, to: at(6), today: day(0), unassigned: 6, days: [16, 16, 16, 16, 16, 0, 0].map((available, i) => ({ day: at(i), available, planned: [12, 14, 20, 8, 6, 0, 0][i], done: [12, 9, 0, 0, 0, 0, 0][i], operations: 3, operations_done: i < 2 ? 2 : 0, actual: [13, 11, 0, 0, 0, 0, 0][i], extra: [2, 0, 0, 0, 0, 0, 0][i] })),
+   people: [{ id: "p1", name: "Awa Traoré", in_crew: true, days: jours(8, [6, 8, 12, 4, 6, 0, 0]) }, { id: "p2", name: "Issa Ouédraogo", in_crew: false, days: jours(null, [6, 6, 8, 4, 0, 0, 0]) }],
+   pending: [{ id: "x1", order_id: "o2", number: "OT-2026-0003", title: "Graissage", seq: 10, description: "Graisser les paliers", day: at(1), hours: 5, center: "MEC", person: "Awa Traoré" }],
+   reasons: [{ label: "Pièce en attente", orders: 4 }, { label: "Équipement indisponible", orders: 2 }, { label: null, orders: 1 }] }; },
+ read_order_links: (d) => { const l = (i: number) => ({ id: orders[i].id, number: orders[i].number, title: orders[i].title, status: orders[i].status, equipment_code: orders[i].equipment_code, planned_start: orders[i].planned_start, planned_end: orders[i].planned_end });
+  const links = [{ id: "r1", kind: "finish_start", lag_days: 1, predecessor: l(0), successor: l(1), earliest: day(3), conflict: true, waiting: true }, { id: "r2", kind: "start_start", lag_days: 0, predecessor: l(1), successor: l(7), earliest: orders[1].planned_start, conflict: false, waiting: true }];
+  return { links: d.id ? links.filter((x) => x.predecessor.id === d.id || x.successor.id === d.id) : links }; },
+ save_order_link: () => ({ id: "r9" }), delete_order_link: () => ({ id: "r1" }),
+ read_successor_moves: () => ({ moves: [{ id: "o1", number: "OT-2026-0002", title: "Vidange", version: 1, old_start: day(-2), old_end: day(-1), new_start: day(3), new_end: day(4) }] }),
+ realign_successors: () => ({ moves: 1 }),
+ // V482 : la première pièce est entièrement disponible, la seconde manque d'une unité.
+ read_pick_list: (d) => { const ids = d.ids as string[]; return { today: day(0),
+  orders: ids.map((id) => ({ id, number: `OT-2026-${String(Number(id.slice(1)) + 1).padStart(4, "0")}`, title: "Graissage", status: "released", priority: "medium", version: 1, planned_start: day(1), equipment_code: "EQ-0001", equipment_name: "Pompe", pickable: true })),
+  lines: ids.slice(0, 2).flatMap((id, i) => [{ material_id: `pm${i}`, order_id: id, order_number: `OT-2026-${String(Number(id.slice(1)) + 1).padStart(4, "0")}`, item_code: i ? "GRAISSE-EP2" : "ROUL-6310", item_name: i ? "Graisse EP2" : "Roulement 6310", unit: "U", tracking_mode: "none", warehouse_id: `w${i + 1}`, warehouse_code: i ? "MAG2" : "MAG", warehouse_name: i ? "Annexe" : "Magasin central", planned_quantity: 3, to_pick: 3, on_hand: 3 - i, proposed: 3 - i, bins: i ? [] : [{ code: "A-01", quantity: 2 }, { code: "B-03", quantity: 1 }] }]) }; },
+ // V481 : aucune disposition enregistrée ; maintenance-dispositions.spec.ts tient les siennes.
+ read_layouts: () => ({ can_publish: true, chosen: false, opening_id: null, layouts: [] }),
+ choose_layout: (d) => ({ opening_id: d.layout_id ?? null }),
+ save_plan: (d) => ({ plan: { ...planComplet, id: d.id ?? "p-neuf", status: d.status ?? "active" } }),
+ // Lot E : douze appels à l'intervalle du premier cycle ; le premier est déjà dans la fenêtre d'appel.
+ read_plan_forecast: (d) => { const n = Number((d.cycles as { interval_value: number }[] | undefined)?.[0]?.interval_value ?? 1);
+  return { months: d.months, today: day(0), more: true, calls: Array.from({ length: 12 }, (_, i) => ({ due_date: day(5 + 30 * n * i), due_counter: null, call_date: day(i === 0 ? 0 : 30 * n * i - 9),
+   estimated: i > 0 && d.scheduling === "from_completion", waiting_completion: false, cycles: i === 2 ? ["Mensuel", "Trimestriel"] : ["Mensuel"] })) }; },
  read_preventive: () => ({ plans: [planComplet, ...[1,2].map((i) => ({ id: `p${i}`, code: `PL-${i}`, name: "Vidange 500 h", kind: "time", status: "active", scheduling: "fixed", equipment_code: "EQ-0001", equipment_name: NAMES[0], point_code: null, point_unit: null, current_counter: null, version: 1, cycles: [{ id: "c", label: "Mensuel", interval_value: 1, unit: "month" }], calls: [{ id: "k", due_date: day(6), due_counter: null, status: "planned", order_number: null }] }))], points: [], alerts: [], strategies: [] }), read_simulation: (d) => ({ dues: [{ plan_id: "p1", plan_code: "PL-1", plan_name: `Vidange sur ${d.days} jours`, cycle: "Mensuel", due_date: day(20), estimated: false }], truncated: false }),
  read_baseline: () => ({ baseline: { id: "ref1", name: "Semaine type" }, added: [], items: [
   { work_order_id: "o1", number: "OT-2026-0002", baseline_start: day(-14), baseline_end: null, baseline_hours: 4, current_start: day(-14), current_end: null, current_status: "technically_closed", shift_days: 0, actual_hours: 5.5, actual_start: day(-14), actual_end: day(-13) },
   { work_order_id: "o2", number: "OT-2026-0003", baseline_start: day(-10), baseline_end: null, baseline_hours: 2, current_start: day(-8), current_end: null, current_status: "released", shift_days: 2, actual_hours: 0, actual_start: null, actual_end: null }] }), read_costs: () => ({ orders: Array.from({ length: 12 }, (_, i) => ({ id: `o${i}`, number: `OT-2026-${String(i + 1).padStart(4, "0")}`, title: TI[i % 5], order_type: "corrective", status: ST[i % 6], equipment_code: `EQ-000${i % 9 + 1}`, equipment_name: "Pompe",
    planned: { labour: 40000 + i * 5000, parts: 20000, services: 0 }, actual: { labour: 30000 + i * 9000, parts: 25000, services: i % 3 ? 0 : 15000 }, planned_total: 60000 + i * 5000, actual_total: 55000 + i * 9000 + (i % 3 ? 0 : 15000), variance: i * 4000 - 5000 + (i % 3 ? 0 : 15000), analytic_code: null, financially_closed_at: null })) }),
- read_reliability: () => ({ period_hours: 720, equipment: [], pareto: { cause: [], damage: [["FUI", "Fuite", 9, 14, 45], ["USU", "Usure", 6, 30, 75], ["CAS", "Casse", 3, 8, 90], ["COR", "Corrosion", 2, 2, 100]].map(([code, label, events, hours, cumulative_pct]) => ({ code, label, events, hours, cumulative_pct })), symptom: [], object_part: [], unqualified: 2 } }),
+ read_reliability: () => ({ period_hours: 720, equipment: FIABILITE, pareto: { detection: [], cause: [], damage: [["FUI", "Fuite", 9, 14, 45], ["USU", "Usure", 6, 30, 75], ["CAS", "Casse", 3, 8, 90], ["COR", "Corrosion", 2, 2, 100]].map(([code, label, events, hours, cumulative_pct]) => ({ code, label, events, hours, cumulative_pct })), symptom: [], object_part: [], unqualified: 2 } }),
  read_trends: (d) => ({ months: d.months, today: day(0), points: Array.from({ length: Number(d.months ?? 12) }, (_, i) => {
   const n = Number(d.months ?? 12), m = new Date(); m.setUTCDate(1); m.setUTCMonth(m.getUTCMonth() - (n - 1 - i)); const month = m.toISOString().slice(0, 7);
   return { month, from: `${month}-01`, to: `${month}-28`, partial: i === n - 1, backlog_orders: 30 + i, created_orders: 8 + (i % 3), closed_orders: 6 + (i % 4),
    preventive_compliance_pct: i % 4 === 1 ? null : 70 + i, preventive_due: 10, preventive_on_time: 8, preventive_skipped: 1, preventive_hours: 20, corrective_hours: 12,
    failures: i % 4 === 1 ? 0 : 2, mttr_hours: i % 4 === 1 ? null : 4 + i / 2, mtbf_hours: i % 4 === 1 ? null : 300 - i * 5, availability_pct: i % 4 === 1 ? null : 96 + (i % 3),
-   availability_equipment_count: 3, costs: { labour: 400000 + i * 10000, parts: 150000, services: i % 2 ? 90000 : 0, total: 0, labour_hours_without_rate: i === 2 ? 3 : 0 } };
+   availability_equipment_count: 3, costs: { labour: 400000 + i * 10000, parts: 150000, services: i % 2 ? 90000 : 0, total: 550000 + i * 10000 + (i % 2 ? 90000 : 0), labour_hours_without_rate: i === 2 ? 3 : 0 } };
  }) }),
  // Lot E2 : techniciens, « Mes travaux » (deux jours et une opération sans date), heures par technicien.
  read_technicians: (d) => ({ technicians: [{ id: E2E_USER_ID, name: "Awa Traoré" }, { id: "u-issa", name: "Issa Ouédraogo" }, { id: "u-mariam", name: "Mariam Kaboré" }]
@@ -171,8 +240,33 @@ const REPONSES: Record<string, (d: Row) => Row> = { read_setup: () => setup, rea
  qualify_notification: (d) => ({ notification: { ...(notifications.find((x) => x.id === d.id) ?? notifications[0]), status: "qualified" } }),
  reject_notification: (d) => ({ notification: { ...(notifications.find((x) => x.id === d.id) ?? notifications[0]), status: "rejected" } }),
  create_order: () => ({ order: { id: "o0" } }), cancel_order: (d) => ({ order: fullOrder(d.id) }),
+ // V486 : urgence en un geste, travail mineur, conduite du travail.
+ emergency_order: (d) => ({ order: { ...fullOrder("o1"), emergency: true }, released: d.title !== "Bruit", release_refusal: d.title === "Bruit" ? "Séparation des tâches : l'auteur de l'ordre ne peut pas le libérer" : null }),
+ record_minor_work: (d) => ({ notification: { ...notifications[2], status: "closed", activity_hours: d.hours } }),
+ // V487 (lot H) : objectifs, coûts sur valeur de remplacement, planning tenu, pièces critiques.
+ read_reliability_settings: () => ({ version: 2, targets: { compliance: 90, availability: 95, backlog_weeks: 3, cost_ratio: 3 }, criteria: Object.fromEntries(["safety", "environment", "production", "cost"].map((k) => [k,
+  { active: k !== "environment", low: null, medium: null, high: k === "production" ? "Usine arrêtée plus d'une journée" : null }])) }),
+ read_equipment_costs: () => ({ from: day(-364), to: day(0), total_cost: 5600000, equipment_count: 3, valued_count: 2, valued_cost: 5300000, replacement_value: 145000000, ratio_pct: 3.66, equipment: [
+  { equipment_id: "e2", equipment_code: "EQ-0003", equipment_name: NAMES[2], criticality: "high", labour: 2000000, parts: 2500000, services: 0, hours_without_rate: 0, total: 4500000, replacement_value: 120000000, replacement_value_on: day(-90), ratio_pct: 3.75 },
+  { equipment_id: "e0", equipment_code: "EQ-0001", equipment_name: NAMES[0], criticality: "medium", labour: 300000, parts: 500000, services: 0, hours_without_rate: 0, total: 800000, replacement_value: 25000000, replacement_value_on: day(-90), ratio_pct: 3.2 },
+  { equipment_id: "e1", equipment_code: "EQ-0002", equipment_name: NAMES[1], criticality: "low", labour: 300000, parts: 0, services: 0, hours_without_rate: 0, total: 300000, replacement_value: null, replacement_value_on: null, ratio_pct: null }] }),
+ read_schedule_weeks: () => ({ weeks: Array.from({ length: 12 }, (_, i) => ({ week: day(-7 * (12 - i)), scheduled: i === 3 ? 0 : 12 + (i % 5), done: i === 3 ? 0 : 7 + (i % 6) })) }),
+ read_critical_parts: () => ({ parts: [
+  { item_id: "i1", item_code: "ROUL-6310", item_name: "Roulement 6310", unit: "U", marked: true, reason: "Seul fournisseur, délai de trois mois", marked_by_name: "Awa Traoré", marked_at: ts(-3), on_hand: 1, threshold: 4, lead_time_days: 90, equipment_count: 2, equipment_codes: "EQ-0001, EQ-0052", status: "low" },
+  { item_id: "i7", item_code: "COUR-B120", item_name: "Courroie B120", unit: "U", marked: false, reason: null, marked_by_name: null, marked_at: null, on_hand: 0, threshold: 2, lead_time_days: null, equipment_count: 1, equipment_codes: "EQ-0003", status: "out" },
+  { item_id: "i8", item_code: "JOINT-40", item_name: "Joint torique 40 mm", unit: "U", marked: true, reason: "Arrêt du broyeur sans ce joint", marked_by_name: "Awa Traoré", marked_at: ts(-3), on_hand: 30, threshold: 10, lead_time_days: 12, equipment_count: 1, equipment_codes: "EQ-0003", status: "ok" }] }),
+ read_work_kpis: () => ({ backlog_hours: 312, weekly_capacity: 120, backlog_weeks: 2.6, backlog_without_center: 18, operations_without_hours: 4,
+  work_centers: [{ id: "wc1", code: "MEC", name: "Atelier mécanique", hours: 200, weekly_capacity: 40, weeks: 5 }, { id: "wc2", code: "ELE", name: "Atelier électrique", hours: 94, weekly_capacity: 80, weeks: 1.2 }, { id: "wc3", code: "SOU", name: "Soudure", hours: 0, weekly_capacity: 0, weeks: null }],
+  schedule_compliance_pct: null, scheduled_operations: 0, scheduled_done: 0, postponed_orders: 3, planned_work_pct: 72.5, planned_hours: 145, total_hours: 200, emergency_hours: 40, minor_hours: 15, minor_works: 12 }),
  read_kpis: () => ({ backlog: { orders: 40, hours: 312, overdue: 9 }, open_notifications: 11, open_alerts: 2, preventive_compliance_pct: 82.5, preventive_due: 40, preventive_on_time: 33, preventive_skipped: 4, preventive_share_pct: 55, failures: 5, mttr_hours: 6.4, mtbf_hours: 310, availability_pct: 97.9, costs: { planned: 4200000, actual: 3900000, committed: 100000 }, failed_plans: 1, availability_equipment_count: 12 }),
- read_equipment_detail: (d) => ({ bom_version: 0, equipment: equipment.find((e) => e.id === d.id) ?? equipment[0], object: { technical_status: "in_service", version: 1, commissioned_on: day(-400), decommissioned_on: null, decommission_reason: null, availability_calendar_id: null, availability_hours_per_day: null, criticality: "high" }, installations: d.id === "e4" ? [] : [{ id: "x", location_code: "SITE-BRO-L1", location_name: "Ligne 1", parent_code: null, parent_name: null, installed_at: ts(-300), installed_by_name: "Awa Traoré", removed_at: null, removed_by_name: null, removal_reason: null, install_reason: null }], children: equipment.slice(51, 54), orders: orders.slice(0, 8), notifications: notifications.slice(0, 6), bom: [{ item_id: "i1", item_code: "ROUL-6310", item_name: "Roulement 6310", unit: "U", quantity: 2, note: null }], events: [{ seq: 1, action: "commission", actor_name: "Awa Traoré", occurred_at: ts(-300) }], characteristics: [] }) };
+ // V485 : arborescence dépliée, une pièce étant elle-même un ensemble.
+ read_structure: (d) => structure(d.equipment_id), read_assembly: () => ({ version: 1, lines: [{ item_id: "i2", item_code: "BILLE-08", item_name: "Bille 8 mm", unit: "U", quantity: 8, note: null }] }),
+ save_object_bom: () => ({ version: 2, lines: [] }), save_location: () => ({ location: { id: "l2" } }), install: () => ({}),
+ read_location: (d) => { const l = locations.find((x) => x.id === d.id) ?? locations[0]; return { location: { ...l, version: 1, active: true }, path: l.id === "l0" ? [] : [{ id: "l0", code: "SITE", name: "Site minier" }],
+   structure: structure(null, l), bom: { version: 1, lines: [{ item_id: "i1", item_code: "ROUL-6310", item_name: "Roulement 6310", unit: "U", quantity: 2, note: "Réserve" }] },
+   counts: { locations: 1, equipment: 2, open_orders: 3, open_notifications: 1 }, orders: orders.slice(0, 3), notifications: notifications.slice(0, 2),
+   plans: [{ id: "p1", code: "PM-00001", name: "Graissage mensuel", status: "active", equipment_code: "EQ-0001" }], events: [{ seq: 1, action: "save_bom", actor_name: "Awa Traoré", occurred_at: ts(-2) }] }; },
+ read_equipment_detail: (d) => ({ bom_version: 0, assessment: d.id === "e2" ? { safety: "low", environment: null, production: "high", cost: "medium", criticality: "high", note: "Aucun broyeur de secours", assessed_by_name: "Awa Traoré", assessed_at: ts(-20) } : null, equipment: equipment.find((e) => e.id === d.id) ?? equipment[0], object: { technical_status: "in_service", version: 1, commissioned_on: day(-400), decommissioned_on: null, decommission_reason: null, availability_calendar_id: null, availability_hours_per_day: null, criticality: "high", replacement_value: d.id === "e2" ? 120000000 : null, replacement_value_on: d.id === "e2" ? day(-90) : null }, installations: d.id === "e4" ? [] : [{ id: "x", location_code: "SITE-BRO-L1", location_name: "Ligne 1", parent_code: null, parent_name: null, installed_at: ts(-300), installed_by_name: "Awa Traoré", removed_at: null, removed_by_name: null, removal_reason: null, install_reason: null }], children: equipment.slice(51, 54), orders: orders.slice(0, 8), notifications: notifications.slice(0, 6), bom: [{ item_id: "i1", item_code: "ROUL-6310", item_name: "Roulement 6310", unit: "U", quantity: 2, note: null }], events: [{ seq: 1, action: "commission", actor_name: "Awa Traoré", occurred_at: ts(-300) }], characteristics: [] }) };
 
 /** Simule la fonction `maintenance` ; renvoie les actions demandées que ce jeu ne connaît pas. */
 export async function seedMaintenance(page: Page, droitsRetires: string[] = []) {
@@ -202,3 +296,6 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
   });
   return inconnues;
 }
+
+/** Onglet d'une fiche d'ordre : « Pièces », « Relations », « Coûts et prestations »… */
+export const ongletOrdre = (page: Page, nom: string) => page.getByTestId("eam-order-sections").getByRole("tab", { name: new RegExp(`^${nom}`) }).click();

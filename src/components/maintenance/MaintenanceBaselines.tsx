@@ -15,6 +15,7 @@ import {
 } from "@/lib/maintenance";
 
 import { tr } from "@/i18n";
+import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
 type Run = (action: "create_baseline" | "decide_baseline", data: Record<string, unknown>, done: string) => Promise<unknown>;
 
@@ -31,30 +32,33 @@ export function BaselinesCard({ tenantId, baselines, from, to, canPlan, busy, ru
   const [creating, setCreating] = useState(false);
   const [rejecting, setRejecting] = useState<MaintenanceBaseline | null>(null);
   const [comparing, setComparing] = useState<MaintenanceBaseline | null>(null);
-  const pagedBaselines = usePaged(baselines);
+  const grid = useGrid<MaintenanceBaseline>("baselines", [
+    { key: "name", label: tr("maintenance:baselines.nom_2"), kind: "primary", text: (b) => b.name, cell: (b) => <>{b.name}</> },
+    { key: "period", label: tr("maintenance:baselines.periode"), text: (b) => `${formatDate(b.period_from)} → ${formatDate(b.period_to)}`, sort: (b) => b.period_from, cell: (b) => <>{formatDate(b.period_from)} → {formatDate(b.period_to)}</> },
+    { key: "orders", label: tr("maintenance:baselines.ordres"), text: (b) => String(b.orders), sort: (b) => Number(b.orders), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (b) => <>{b.orders}</> },
+    { key: "frozen", label: tr("maintenance:baselines.figee_par"), text: (b) => `${personName(b.created_by_name)}, ${formatDate(b.created_at)}`, sort: (b) => b.created_at, cell: (b) => <>{personName(b.created_by_name)}, {formatDate(b.created_at)}</> },
+    { key: "state", label: tr("maintenance:baselines.etat"), cell: (b) => <><DecisionState b={b} /></> },
+    { key: "actions", label: tr("maintenance:baselines.actions"), kind: "actions", pin: "end", headClassName: "md:text-right", cellClassName: "md:text-right", cell: (b) => <><div className="flex flex-wrap justify-end gap-2">
+        <DecisionButtons b={b} decision={baselineDecision(b, user?.id, permissions, secondPerson)} busy={busy}
+        onApprove={() => run("decide_baseline", { id: b.id, approve: true }, tr("maintenance:messages.planning_fige_approuve"))}
+        onReject={() => setRejecting(b)} />
+        <Button size="sm" variant="outline" onClick={() => setComparing(b)}>{tr("maintenance:baselines.comparer")}</Button></div></> },
+  ], baselines);
+  const pagedBaselines = usePaged(grid.rows);
   return <Card>
     <CardHeader className="flex flex-row items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:baselines.references_de_planning")}</CardTitle>
       <Button variant="outline" disabled={!canPlan} onClick={() => setCreating(true)}>{tr("maintenance:baselines.figer_le_planning")}</Button>
     </CardHeader>
     <CardContent className="overflow-x-auto">
+      <GridStatus grid={grid} />
       {pagedBaselines.search}
-      <Table aria-label={tr("maintenance:baselines.references_de_planning")} mobileColumns={[{ label: tr("maintenance:baselines.nom_2"), kind: "primary" }, { label: tr("maintenance:baselines.periode") }, { label: tr("maintenance:baselines.ordres") }, { label: tr("maintenance:baselines.figee_par") }, { label: tr("maintenance:baselines.etat") }, { label: tr("maintenance:baselines.actions"), kind: "actions" }]}>
-        <TableHeader><TableRow><TableHead>{tr("maintenance:baselines.nom_2")}</TableHead><TableHead>{tr("maintenance:baselines.periode")}</TableHead><TableHead className="md:text-right">{tr("maintenance:baselines.ordres")}</TableHead>
-          <TableHead>{tr("maintenance:baselines.figee_par")}</TableHead><TableHead>{tr("maintenance:baselines.etat")}</TableHead><TableHead className="md:text-right">{tr("maintenance:baselines.actions")}</TableHead></TableRow></TableHeader>
+      <Table aria-label={tr("maintenance:baselines.references_de_planning")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
         <TableBody>
-          {pagedBaselines.rows.map((b) => <TableRow key={b.id}>
-            <TableCell>{b.name}</TableCell><TableCell>{formatDate(b.period_from)} → {formatDate(b.period_to)}</TableCell>
-            <TableCell className="md:text-right">{b.orders}</TableCell>
-            <TableCell>{personName(b.created_by_name)}, {formatDate(b.created_at)}</TableCell>
-            <TableCell><DecisionState b={b} /></TableCell>
-            <TableCell className="md:text-right"><div className="flex flex-wrap justify-end gap-2">
-              <DecisionButtons b={b} decision={baselineDecision(b, user?.id, permissions, secondPerson)} busy={busy}
-                onApprove={() => run("decide_baseline", { id: b.id, approve: true }, tr("maintenance:messages.planning_fige_approuve"))}
-                onReject={() => setRejecting(b)} />
-              <Button size="sm" variant="outline" onClick={() => setComparing(b)}>{tr("maintenance:baselines.comparer")}</Button></div></TableCell>
-          </TableRow>)}
-          {baselines.length === 0 && <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground">
+          {pagedBaselines.rows.map((b) => <TableRow key={b.id}>{grid.cells(b)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {baselines.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">
             {tr("maintenance:baselines.aucune_reference_figez_le_planning_pour_suivre")}</TableCell></TableRow>}
         </TableBody>
       </Table>

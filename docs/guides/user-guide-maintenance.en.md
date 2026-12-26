@@ -17,13 +17,19 @@ Sidebar menu **Inventory → Equipment maintenance**, laid out like every module
 | Menu entry | Address | Tabs | Purpose |
 |---|---|---|---|
 | Dashboard | `/maintenance` | — | Orders whose planned start has passed. |
-| Transactions | `/maintenance/transactions` | Notifications, Work orders, Preventive, Planning | Every document of the module: problem reports, orders, preventive plans, schedule. `?tab=` opens a tab. |
-| Master data | `/maintenance/master-data` | Functional locations, Equipment, Work centers, Classes, Task lists, Calendars | Technical structure and preparation references. |
-| Reports | `/maintenance/reporting` | — | Indicators, planned and actual costs, reliability, failure Pareto, exportable list of orders. |
-| Control | `/maintenance/control` | — | Late orders, untreated notifications, hour variances, segregation-of-duties state. |
-| Settings | `/maintenance/settings` | — | Release, preventive, closure, posting, operating time, frozen schedule, references. |
+| Transactions | `/maintenance/transactions` | Notifications, Work orders, Picking, Preventive, Planning, My work, Claims | Every document of the module: problem reports, orders, preventive plans, schedule, the technician's work, warranty claims. A tab only shows with the matching right. |
+| Master data | `/maintenance/master-data` | Equipment, Functional locations, Work centers, Calendars, Task lists, Classes, Crews, Warranties, Critical parts | Technical structure and preparation references. |
+| Reports | `/maintenance/reporting` | Costs, Work management, Reliability, Technicians, Warranties, Orders | A period, the indicators, then one subject per tab with its charts and tables. |
+| Control | `/maintenance/control` | Late orders, Unhandled notifications, Hour variances, Segregation of duties | One check per tab, with its number of cases. Every list can be sorted, filtered and exported. |
+| Settings | `/maintenance/settings` | Base data, Work orders, Execution and preventive, Posting, Planning and crews, Reliability and targets, Warranties | The company's rules, in the order you set them. |
 
 The module must be active for the company (**Administration → Modules**). Otherwise every screen says so and no operation is accepted.
+
+**All tables work the same way.** Each header's menu sorts, filters or hides the column. Headers can be moved and resized. Long lists have a search box and pages. On a phone, a row becomes a card.
+
+**Layout.** On the main lists, the "Layout" button keeps the columns, their order, width, sorting and filters under a name. A layout is personal, or visible to the whole company if you have the right.
+
+**Codes.** Numbers and codes are assigned when you save, from **Settings → Document numbering**. A code typed by hand is still accepted.
 
 ---
 
@@ -57,16 +63,18 @@ Segregation of duties enforced by the database:
 
 ## 3. Configure the module (Settings)
 
-Right `maintenance.settings`. Each block is saved separately.
+Right `maintenance.settings`. The screen has seven tabs. Each block is saved separately, and changing tabs keeps what you have started to type.
 
-1. **Order release**: « An order's author cannot release it ». On by default.
-2. **Preventive, closure and posting**:
-   - completion checks required before technical completion;
-   - default call horizon and preventive tolerance, in days;
-   - post labour cost at financial closure: choose an **expense account** and an **offsetting account** (capitalised production or transfer), different from each other;
-   - **account for parts consumed by orders**: empty = stock variation (default behaviour). Changing it also requires the `accounting.chart` right. An inactive or header account is refused.
-3. **Availability and frozen schedule**: operating hours per working day (more than 0, at most 24), operating calendar, and « a frozen schedule must be approved by someone other than its author ».
-4. **References**: symptoms, causes, damages, object parts, rejection and postponement reasons. None is pre-filled. A reference is deactivated, never deleted.
+1. **Base data**: symptoms, causes, damages, object parts, rejection and postponement reasons; notification types with the order type they suggest; times per priority. A reference is deactivated, never deleted.
+2. **Work orders**:
+   - "An order's author cannot release it". On by default;
+   - checks before release and before technical completion: for each one, do not check, warn or block;
+   - number of sub-order levels, from 1 to 5. With 1, sub-orders are off.
+3. **Execution and preventive**: required completion checks, call horizon and preventive tolerance, automatic preventive run, parts issue tolerance, time entry reserved for the assigned person, labour cost posting and its timing.
+4. **Posting**: labour expense account and offsetting account, account for consumed parts (empty = stock variation), and transfer of entries to the general ledger. Changing an account also requires the `accounting.chart` right. An inactive or header account is refused.
+5. **Planning and crews**: operating hours per working day, operating calendar, approval of a frozen schedule by someone else, public holidays and absences.
+6. **Reliability and targets**: the consequences that give an asset's criticality, and the targets shown on the charts. Without a target, no judgement is shown.
+7. **Warranties**: alert before a warranty ends, and time allowed for a claim.
 
 When the chart of accounts replaces an account chosen here (account replacement or chart migration), the settings follow the new account automatically. The change is recorded in the history.
 
@@ -74,10 +82,12 @@ When the chart of accounts replaces an account chosen here (account replacement 
 
 ## 4. Describe the equipment (Master data)
 
-1. **Functional locations**: the site tree (workshop, line, station). Code, name, parent location. Excel import available.
+1. **Functional locations**: the site tree (workshop, line, station). Excel import available. Click one to open the **location sheet**: installed equipment, open notifications and orders, plans, parts of the location itself. "Structure and parts" expands the equipment and its components down to the last level.
 2. **Equipment**: the list comes from the Inventory register. For each item:
    - **Describe**: functional location, parent equipment, criticality (low, medium, high), class;
    - **Sheet**: commission, install on a location, dismantle, decommission. Installations cannot overlap;
+   - **Assess criticality**: one answer per consequence (safety, environment, production, cost). The highest level wins. Until it is assessed, the criticality chosen by hand still applies;
+   - **Replacement value**: used to compare maintenance cost with the price of new equipment;
    - **History**: notifications, orders and custody movements;
    - **QR labels** (multiple selection) and **Identify**: scan or type the code to open the equipment;
    - **Import**: Excel template for locations or equipment. The template headers stay in French in both languages.
@@ -85,6 +95,9 @@ When the chart of accounts replaces an account chosen here (account replacement 
 4. **Classes**: typed characteristics (text, number, date, yes / no, list of values) inherited by the class's equipment.
 5. **Task lists**: operations, planned hours, completion checks, parts. A task list is versioned: only a released version applies to an order.
 6. **Calendars**: working days and dated exceptions. An exception replaces that day's hours.
+7. **Crews**: members of a work center and rotation cycles, for example 14 days at 12 h then 14 days off. Maintenance only sees "absent", never the reason.
+8. **Warranties**: cover for each asset, until a date or a counter value.
+9. **Critical parts**: parts whose shortage stops critical equipment, with their stock and thresholds.
 
 ---
 
@@ -92,18 +105,25 @@ When the chart of accounts replaces an account chosen here (account replacement 
 
 ### 5.1 Notification
 
-Tab **Notifications**, right `maintenance.notify`. Enter the equipment, symptom, priority and description. The screen works on a phone.
+Tab **Notifications**, right `maintenance.notify`. Enter the notification type, equipment, symptom, priority and description. The type says which fields are expected and suggests the order type. The screen works on a phone. Click a row to open the notification sheet, with its tabs (notification, operations, components, attachments, history) and printing. "Edit" opens a side panel: the sheet stays visible behind it.
 
-The planner (`maintenance.plan`) **qualifies** it, **rejects it with a reason**, or **creates the order**. The order takes the title, priority and equipment; the notification becomes « Order created ».
+The planner (`maintenance.plan`) **qualifies** it, **rejects it with a reason**, or **creates the order**. The order takes the title, priority and equipment; the notification becomes "Order created". The equipment can no longer change once the order exists.
+
+Two shortcuts:
+- **Emergency**: tick the emergency box in the report form, then "Report and launch the order". The company's checks still apply: if release is refused, the order stays a draft and the reason is shown;
+- **Work already done**: a small finished job, with no parts and no cost to follow. It is recorded with its hours, without creating an order.
 
 ### 5.2 Work order
 
 Tab **Work orders**. Statuses: Draft → Released → In progress → Technically completed, or Cancelled (reason required).
 
+The order sheet has a header and tabs: Operations, Components, Times, Costs and services, Relationships, Attachments, History. "Edit" opens a panel with the header, the Operations tab and the Components tab.
+
 1. **Prepare the order** (`maintenance.plan`): object, priority, planned start, operations and planned hours, planned parts with warehouse, external services. Applying a task list copies its operations, checks and parts.
 2. **Request purchase**: creates a draft purchase requisition for missing parts and services not yet requested. Requires the Purchasing module and the requisition right. No duplicates.
-3. **Release** (`maintenance.release`): by someone other than the author when segregation of duties is on.
+3. **Release** (`maintenance.release`): by someone other than the author when segregation of duties is on. "Release and print" prepares the job card at once. A check that blocks or warns lists what is still missing.
 4. **Execute** (`maintenance.execute`):
+   - **Pick list**: the storekeeper's document, see 5.3;
    - **Issue parts** from stock and **return** what was not used. Each issue creates a stock movement and, in perpetual inventory, an entry: stock credited, parts account (or stock variation) debited, with the order's analytic section;
    - **Record time** per operation or for the whole order; **reverse** a wrong time;
    - **Completion checks**: pass, or fail with a finding;
@@ -114,13 +134,42 @@ Tab **Work orders**. Statuses: Draft → Released → In progress → Technicall
 5. **Technical completion** (`maintenance.close`): report, cause, equipment condition (serviceable, degraded, unserviceable). It changes neither the equipment's custody nor the accounts.
 6. **Financial closure** (`maintenance.financial_close`): freezes planned and actual costs. When the setting is on, it posts labour on the two chosen accounts.
 
-Bulk actions: select several orders to release or cancel them at once. Each refusal is reported.
+7. **Sub-orders**: split a large job. The full cost counts each order once. The parent order is completed after its sub-orders.
 
-### 5.3 Preventive
+**Logical relationships** between orders (tab **Relationships**, right `maintenance.plan`):
+- **Finish → start**: the successor starts when the predecessor is finished. **Start → start**: it may start as soon as the predecessor has started. Add a lag in days if needed;
+- enter the relationship in the tab, or draw it in the Gantt: drag from the circle at the end of a bar to the row of the other order;
+- a relationship **blocks nothing** and **moves nothing** by itself. An order planned too early is flagged on its sheet, in the Gantt and in the conflicts;
+- **Realign successors** shows the new dates before applying them. A postponement reason is asked for. An order already started does not move;
+- a loop is refused.
+
+Bulk actions: tick several orders to release, cancel or export them, or to prepare a single pick list. Each refusal is reported.
+
+### 5.3 Pick list and parts movements
+
+The pick list gathers the parts to take from stock, by warehouse and by bin.
+
+1. Tab **Picking**: it lists every order that is **released or in progress** and waiting for parts, with the stock status. Click **Prepare**, or tick several orders (50 at most) then **Prepare the list**. The **Pick list** button of an order opens the same list.
+2. Choose a warehouse if the parts come from several. Each line gives the bin, the quantity to pick and the stock. "Short by" marks insufficient stock.
+3. **Print** the list (PDF) or export it (Excel, CSV). It has signature boxes "Picked by" and "Received by".
+4. After picking, correct the issued quantity if needed, then click **Issue from stock** (`maintenance.execute`). A refused order stays on screen with its reason; the others are served.
+
+**Unplanned issue** (consumable, forgotten spare part): tab **Picking** or the order menu, button **Unplanned issue**. Choose the open order, the warehouse, the items and quantities, then write the reason. The order carries the cost. If the item was already planned, what was still planned is served first. For workshop consumables without a specific job, open a standing order (for example "Workshop consumables, January") and issue the items to it.
+
+To correct an issue, open the order, tab **Components**, part **Parts movements**:
+- **Cancel issue**: data entry mistake. The parts go back to the same bin, with the same batch, serial number and cost. A reason is required;
+- **Return parts**: unused parts, even some of them. They keep their batch and serial number, and you choose the storage bin.
+
+### 5.4 My work
+
+The technician (`maintenance.execute`) sees the operations assigned to them, as **cards** or as **rows**. They start, issue parts, enter the checks and finish the operation. A filter separates work to start from work in progress. The same work can be done on a phone.
+
+### 5.5 Preventive
 
 Tab **Preventive**, right `maintenance.preventive`:
 - **Strategies**: cycles (days, weeks, months, counter units) and packages;
-- **Plans**: calendar-based or counter-based. For each cycle, choose the **task list**: the created order takes its operations, checks and parts. Without a task list the order is created empty and must be prepared. A task list with parts requires the **issue warehouse**;
+- **Plans**: calendar-based or counter-based. For each cycle, choose the **task list**: the created order takes its operations, checks and parts. Without a task list the order is created empty and must be prepared. A task list with parts requires the **issue warehouse**. If the task list does not exist yet, **Create a task list** opens it without leaving the plan; it is released then selected (`maintenance.engineering`);
+- **Call forecast**: before you save, the plan shows its next calls and the day each order will be created. You can also save it without scheduling it;
 - **Call in advance**: number of days before the due date when the order is created (empty: company setting);
 - **Plan details**: click its code. It shows the next due date, the last completion, any error with "Run this plan again", and the **full call history**;
 - **Edit**: name, task list, warehouse, priority, new cycles. Once the plan has been called, its start, its calculation mode and the interval of called cycles no longer change, and a called cycle can no longer be removed;
@@ -131,21 +180,36 @@ Tab **Preventive**, right `maintenance.preventive`:
 - **Readings** (`maintenance.measure`): a counter reading can create the due preventive order, once;
 - threshold **alerts**: acknowledged, converted to a notification, or dismissed.
 
-### 5.4 Planning
+### 5.6 Planning
 
 Tab **Planning**:
-- **Gantt** of orders; move an order with the mouse or the keyboard;
+- **Gantt** of orders; move an order with the mouse or the keyboard. The timeline shows a calendar period: week, month, quarter or half-year. "Previous period" and "Next period" add the neighbouring period and keep the current one;
+- **below the Gantt**, the Resources tab gives the load and capacity of each work center per day, then of each technician when you expand the work center. The Indicators tab gives orders, hours, load rate and shutdowns;
+- **Week**: available, planned, completed, actual and added hours per day; who works when, with overloads; what was planned and is not completed; postponement reasons. The load target is set in Settings, Reliability;
+- **load table**: sorted and filtered like the others. A work center opens its load over time and the operations behind it;
 - capacity and calendar conflicts reported with their cause;
 - **postponement with a reason**;
 - **planned shutdowns**: group the orders that need the equipment stopped;
 - **work center load**: a box reports planned hours without an active work center or without an execution day, which the load leaves out, with the orders to complete;
 - **frozen schedule** (baseline): compare actual work with the approved schedule, with actual hours and working days. Approval requires `maintenance.approve_baseline`.
 
+### 5.7 Warranty claims
+
+On equipment under warranty, create the claim from the order. The lines come from the actual costs, according to the cover, and can be changed before sending. Then follow the guarantor's answer, the amount granted and the return of the part. Stock is not affected.
+
 ---
 
 ## 6. Follow up (Reports and Control)
 
-**Reports** (`maintenance.reports`): order backlog, preventive compliance (with the number of skipped calls, left out of the rate), MTTR, MTBF, availability relative to operating time, planned and actual costs per order (parts, labour, services), Pareto of damages, causes, symptoms and object parts. An indicator without data shows « not available », never zero. Order list export (`maintenance.export`).
+**Reports** (`maintenance.reports`), one tab per subject:
+- **Costs**: planned and actual per order (parts, labour, services), from planned to actual, cost against replacement value;
+- **Work management**: backlog in weeks of work, schedule compliance, share of planned work;
+- **Reliability**: MTTR, MTBF, availability relative to operating time, equipment stopped the longest, criticality matrix, Pareto of damages, causes, symptoms and object parts;
+- **Technicians**: hours recorded per person;
+- **Warranties**: cover and claims;
+- **Orders**: the list, exportable with `maintenance.export`.
+
+Preventive compliance counts skipped calls separately. An indicator without data shows "not available", never zero. A target entered in the settings appears on the chart.
 
 **Control**: late orders, untreated notifications, planned versus actual hours of closed orders, segregation-of-duties state.
 

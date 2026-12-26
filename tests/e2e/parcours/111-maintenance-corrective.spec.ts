@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, actionOrdre } from "./maintenance-outils";
+import { chercherEquipement, actionOrdre, ongletOrdre } from "./maintenance-outils";
 
 /*
  * Maintenance corrective (V265, module « en développement ») : activation du module, équipement du registre
@@ -26,7 +26,7 @@ async function activerMaintenance(page: Page) {
 }
 
 async function separationDesTaches(page: Page, active: boolean) {
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=orders");
   const sod = page.getByRole("switch", { name: /ne peut pas le libérer/ });
   await expect(sod).toBeVisible();
   if ((await sod.getAttribute("aria-checked")) === String(active)) return;
@@ -109,6 +109,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await ligneOrdre.click();
 
   obs.etape("photo de la fuite jointe à l'ordre (document technique)");
+  await ongletOrdre(page, "Pièces jointes");
   const pjOrdre = page.getByTestId("attachments");
   await pjOrdre.getByTestId("attachment-file").setInputFiles({ name: `fuite-${RUN}.pdf`, mimeType: "application/pdf",
     buffer: Buffer.from("%PDF-1.4\n% constat de fuite E2E\n") });
@@ -122,6 +123,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");
   await d.getByLabel("Heures prévues 1").fill("2");
+  await d.getByRole("tab", { name: /^Composants/ }).click();
   await d.getByRole("button", { name: "Ajouter une pièce" }).click();
   await d.getByLabel("Article 1").selectOption({ label: await d.getByLabel("Article 1").locator("option", { hasText: piece }).innerText() });
   await d.getByLabel("Dépôt").selectOption({ label: `Magasin ${depot}` });
@@ -139,22 +141,48 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await actionOrdre(page, "Libérer");
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Ordre libéré" })).toBeVisible();
 
-    obs.etape("pièces sorties puis une retournée");
+    // V483 : une sortie saisie par erreur s'annule avec son motif ; le stock et l'état de l'ordre reviennent comme avant.
+    obs.etape("sortie annulée");
     await actionOrdre(page, "Sortir des pièces");
     d = page.getByRole("dialog");
-    await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("2");
+    await d.getByLabel(new RegExp(`${piece}.*disponible 10`)).fill("3");
     await d.getByRole("button", { name: "Sortir" }).click();
     await expect(d).toBeHidden();
+    await page.getByTestId("eam-order-part-moves").getByRole("button", { name: /Annuler la sortie/ }).click();
+    d = page.getByRole("dialog");
+    await d.getByLabel("Motif").fill("Mauvaise quantité");
+    await d.getByRole("button", { name: "Confirmer" }).click();
+    await expect(d).toBeHidden();
+    await expect(page.getByTestId("eam-order-part-moves")).toContainText("Mauvaise quantité");
+    await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti0", "Retourné0", "Reste à sortir3", "Disponible10"]);
+
+    // V482 : la liste de prélèvement dit quoi prendre et où ; elle s'imprime, puis la même fenêtre sort les pièces.
+    obs.etape("liste de prélèvement imprimée, pièces sorties, puis une retournée");
+    const adresseOrdre = page.url();
+    await page.goto("/maintenance/transactions?tab=orders");
+    await page.locator("tr").filter({ hasText: `Fuite ${RUN}` }).getByRole("checkbox").check();
+    await page.getByTestId("eam-orders-bulk").getByRole("button", { name: "Liste de prélèvement (1)" }).click();
+    const liste = page.getByTestId("eam-pick-list");
+    await expect(liste).toContainText(piece);
+    const [papier] = await Promise.all([page.waitForEvent("download"), liste.getByRole("button", { name: "Exporter" }).click().then(() => page.getByTestId("btn-document-pdf-download").click())]);
+    await papier.saveAs(testInfo.outputPath("liste-de-prelevement.pdf"));
+    await testInfo.attach("liste-de-prelevement.pdf", { path: testInfo.outputPath("liste-de-prelevement.pdf"), contentType: "application/pdf" });
+    await liste.getByLabel(/^Quantité sortie/).fill("2");
+    await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();
+    await expect(liste).toBeHidden();
+    await page.goto(adresseOrdre);
+    await ongletOrdre(page, "Composants");
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné0", "Reste à sortir1", "Disponible8"]);
     await actionOrdre(page, "Retourner des pièces");
     d = page.getByRole("dialog");
-    await d.getByLabel(new RegExp(`${piece}.*retournable 2`)).fill("1");
+    await d.getByRole("group", { name: new RegExp(piece) }).getByLabel(/Quantité retournée \(2 au plus\)/).fill("1");
     await d.getByRole("button", { name: "Retourner" }).click();
     await expect(d).toBeHidden();
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti2", "Retourné1", "Reste à sortir2", "Disponible9"]);
 
     // Lot E2 : l'opération affectée à soi-même apparaît dans « Mes travaux », puis le temps se saisit depuis l'ordre.
     obs.etape("affectation et Mes travaux");
+    await ongletOrdre(page, "Opérations");
     await page.getByRole("button", { name: /^Affecter / }).first().click();
     d = page.getByRole("dialog");
     const moi = (await d.locator("option", { hasText: "(Moi)" }).textContent())!;

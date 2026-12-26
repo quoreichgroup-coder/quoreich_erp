@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { voirPeriode, capacitePoste } from "./maintenance-outils";
 
 /*
  * Maintenance après MVP, lot E6 (V443) : cycle de rotation 14/14, équipe d'un poste de travail, calendrier de l'équipe.
@@ -22,7 +23,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   obs.etape("cycle 14 jours à 12 h puis 14 jours de repos");
   await page.goto("/");
   await verifierSocieteE2E(page);
-  await page.goto("/maintenance/settings");
+  await page.goto("/maintenance/settings?tab=planning");
   await expect(page.getByLabel("Retirer les jours fériés RH de la capacité des équipes")).toBeChecked({ timeout: 30_000 });
   // R5 : équipes et cycles sont un onglet des Données de base ; le lien des Paramètres y mène.
   await page.getByRole("link", { name: "Ouvrir l'onglet Équipes" }).click();
@@ -30,7 +31,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   const zone = page.getByTestId("eam-crews");
   await zone.getByRole("button", { name: "Nouveau cycle" }).click();
   let d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(cycle);
+  await d.getByLabel("Code (automatique si vide)").fill(cycle);
   await d.getByLabel("Nom *").fill(`Quatorze-quatorze ${suffixe}`);
   await d.getByLabel("Jours du cycle (heures par jour) *").fill("14x12, 14x0");
   await expect(d.getByText("14 j à 12 h, 14 j de repos (28 jours)")).toBeVisible();
@@ -44,7 +45,7 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(poste);
+  await d.getByLabel("Code (automatique si vide)").fill(poste);
   await d.getByLabel("Nom *").fill(`Équipes ${suffixe}`);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
@@ -52,16 +53,14 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
 
   obs.etape("capacité du poste avant l'équipe : ancienne règle");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
-  const charge = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: poste });
-  await expect(charge.locator("td").nth(1)).not.toHaveText("0 h");
+  await voirPeriode(page, iso(lundi), "Semaine");
+  await expect(await capacitePoste(page, poste)).not.toHaveText("0 h");
 
   obs.etape("équipe active sans membre sur ce poste");
   await page.goto("/maintenance/master-data?tab=crews");
   await zone.getByRole("button", { name: "Nouvelle équipe" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(equipe);
+  await d.getByLabel("Code (automatique si vide)").fill(equipe);
   await d.getByLabel("Nom *").fill(`Équipe ${suffixe}`);
   await d.getByLabel("Poste de travail").selectOption({ label: `${poste} · Équipes ${suffixe}` });
   await d.getByLabel("Cycle de rotation").selectOption({ label: `${cycle} · Quatorze-quatorze ${suffixe}` });
@@ -79,9 +78,8 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
 
   obs.etape("capacité du poste avec l'équipe : somme des membres, donc nulle");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
-  await expect(charge.locator("td").nth(1)).toHaveText("0 h", { useInnerText: true });
+  await voirPeriode(page, iso(lundi), "Semaine");
+  await expect(await capacitePoste(page, poste)).toHaveText("0 h", { useInnerText: true });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

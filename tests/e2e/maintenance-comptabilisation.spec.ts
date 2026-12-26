@@ -32,10 +32,9 @@ for (const width of [1440, 390]) {
       return r.fulfill(json([{ role_code: "MAINTENANCE_PARTS" }]));
     });
     await page.setViewportSize({ width, height: 900 });
-    await page.goto("/maintenance/settings");
+    await page.goto("/maintenance/settings?tab=posting");
 
     const section = page.getByTestId("eam-settings-posting-section");
-    await section.scrollIntoViewIfNeeded();
     // Seuls les rôles de la Maintenance ; sans compte, un rôle facultatif n'est pas « manquant ».
     await expect(section.getByTestId("posting-role-MAINTENANCE_LABOUR")).toContainText("Facultatif");
     await expect(section.getByTestId("posting-role-MAINTENANCE_PARTS")).toContainText("Prêt");
@@ -52,15 +51,22 @@ for (const width of [1440, 390]) {
     expect(written.at(-1)?.url).toContain("role_code=eq.MAINTENANCE_PARTS");
     await expect(section.getByTestId("posting-role-MAINTENANCE_PARTS")).toContainText("Facultatif");
 
+    // La liste reste lisible au téléphone : elle ne se réduit pas à la largeur d'une flèche.
+    const boite = await section.getByLabel("Compte pour Main-d'œuvre de maintenance").boundingBox();
+    expect(boite!.width).toBeGreaterThan(200);
+
+    await page.getByRole("tab", { name: "Exécution et préventif" }).click();
     // La carte du préventif montre les comptes sans les saisir ; activer la main-d'œuvre sans comptes est bloqué et expliqué.
     await expect(page.getByTestId("eam-settings-accounts")).toContainText("Variation de stock");
     await page.locator("#eam-settings-post").click();
     await expect(page.getByText("Choisissez d'abord les deux comptes de main-d'œuvre")).toBeVisible();
     await expect(page.getByRole("button", { name: "Enregistrer le préventif et la comptabilisation" })).toBeDisabled();
 
-    // La liste reste lisible au téléphone : elle ne se réduit pas à la largeur d'une flèche.
-    const boite = await section.getByLabel("Compte pour Main-d'œuvre de maintenance").boundingBox();
-    expect(boite!.width).toBeGreaterThan(200);
+    // « Modifier les comptes » ouvre l'onglet des comptes, et la saisie commencée n'est pas perdue.
+    await page.getByRole("button", { name: "Modifier les comptes" }).click();
+    await expect(section).toBeVisible();
+    await page.getByRole("tab", { name: "Exécution et préventif" }).click();
+    await expect(page.locator("#eam-settings-post")).toBeChecked();
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(1);

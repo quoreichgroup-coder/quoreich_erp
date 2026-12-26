@@ -10,6 +10,7 @@ import { EquipmentTab } from "@/components/maintenance/equipment/EquipmentTab";
 import { LocationsTab } from "@/components/maintenance/equipment/LocationsTab";
 import { MaintenanceCrews } from "@/components/maintenance/MaintenanceCrews";
 import { MaintenanceWarranties } from "@/components/maintenance/MaintenanceWarranties";
+import { CriticalPartsTab } from "@/components/maintenance/reliability/CriticalPartsTab";
 import { WorkCentersTab } from "@/components/maintenance/equipment/WorkCentersTab";
 
 export default function MaintenanceMasterData() {
@@ -17,7 +18,7 @@ export default function MaintenanceMasterData() {
   useTranslation("maintenance");
   const [params, setParams] = useSearchParams();
   const requested = params.get("tab");
-  const tab = ["locations", "work-centers", "calendars", "task-lists", "classes", "crews", "warranties"].includes(requested ?? "") ? requested! : "equipment";
+  const tab = ["locations", "work-centers", "calendars", "task-lists", "classes", "crews", "warranties", "critical-parts"].includes(requested ?? "") ? requested! : "equipment";
   return <MaintenancePage title={tr("maintenance:master_data.donnees_de_base_de_maintenance")}
     description={tr("maintenance:master_data.les_equipements_viennent_du_registre_stocks")}>
     {({ tenantId, setup }) => <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
@@ -30,6 +31,7 @@ export default function MaintenanceMasterData() {
         <TabsTrigger value="classes">{tr("maintenance:master_data.classes")}</TabsTrigger>
         <TabsTrigger value="crews">{tr("maintenance:master_data.equipes")}</TabsTrigger>
         <TabsTrigger value="warranties">{tr("maintenance:master_data.garanties")}</TabsTrigger>
+        <TabsTrigger value="critical-parts">{tr("maintenance:reliability.parts_title")}</TabsTrigger>
       </TabsList>
       <TabsContent value="equipment"><EquipmentTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="locations"><LocationsTab tenantId={tenantId} setup={setup} /></TabsContent>
@@ -39,6 +41,7 @@ export default function MaintenanceMasterData() {
       <TabsContent value="classes"><ClassesTab tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="crews"><MaintenanceCrews tenantId={tenantId} setup={setup} /></TabsContent>
       <TabsContent value="warranties"><MaintenanceWarranties tenantId={tenantId} setup={setup} /></TabsContent>
+      <TabsContent value="critical-parts"><CriticalPartsTab tenantId={tenantId} setup={setup} /></TabsContent>
     </Tabs>}
   </MaintenancePage>;
 }

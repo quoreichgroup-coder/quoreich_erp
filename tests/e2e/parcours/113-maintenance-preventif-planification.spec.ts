@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, chercherOrdreOuvert } from "./maintenance-outils";
 
 /*
  * Maintenance V231–V269 (module « en développement ») : poste de travail, point de compteur et plan préventif,
@@ -38,8 +38,7 @@ async function releve(page: Page, point: string, valeur: string) {
 
 test("maintenance préventive : compteur, plan, alerte, planification, indicateurs", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const equipement = `Groupe électrogène ${RUN}`, poste = `EL${RUN}`.slice(0, 20), compteur = `H${RUN}`.slice(0, 20),
-    sonde = `T${RUN}`.slice(0, 20), plan = `PL${RUN}`.slice(0, 20);
+  const equipement = `Groupe électrogène ${RUN}`, libelle = `Heures moteur ${RUN}`, chaleur = `Température ${RUN}`;
 
   obs.etape("module actif et équipement décrit");
   await page.goto("/");
@@ -66,12 +65,11 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(poste);
   await d.getByLabel("Nom *").fill(`Électricité ${RUN}`);
   await d.getByLabel("Taux horaire (XOF)").fill("5000");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  await expect(page.locator("tr").filter({ hasText: poste })).toContainText("5");
+  await expect(page.locator("tr").filter({ hasText: `Électricité ${RUN}` })).toContainText("5");
 
   obs.etape("compteur, plan préventif et ordre déclenché par un relevé");
   // R5 : une rubrique du préventif par sous-onglet.
@@ -80,26 +78,29 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
-  await d.getByLabel("Code *").fill(compteur);
-  await d.getByLabel("Libellé *").fill("Heures moteur");
+  await d.getByLabel("Libellé *").fill(libelle);
   await d.getByLabel("Type").selectOption("counter");
   await d.getByLabel("Unité *").fill("h");
   await d.getByLabel("Utilisation annuelle estimée").fill("2000");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const compteur = await codeAttribue(page, libelle, /PTM-\d+/);
   await releve(page, compteur, "100");
 
   await rubrique("Plans et stratégies");
   await page.getByRole("button", { name: "Nouveau plan" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
-  await d.getByLabel("Code *").fill(plan);
   await d.getByLabel("Nom *").fill(`Vidange 250 h ${RUN}`);
   await d.getByLabel("Déclenchement").selectOption("counter");
   await choisir(d.getByLabel("Compteur", { exact: true }), compteur);
   await d.getByLabel("Intervalle (unités du compteur) *").fill("250");
-  await d.getByRole("button", { name: "Enregistrer" }).click();
+  // Lot E : la prévision se lit avant d'enregistrer (relevé à 100, 2 000 h par an, appel à 250).
+  await expect(d.getByTestId("eam-plan-forecast")).toContainText("250 h");
+  await expect(d.getByTestId("eam-plan-forecast-now")).toHaveText("Aucun ordre à créer tout de suite.");
+  await d.getByRole("button", { name: "Enregistrer et programmer" }).click();
   await expect(d).toBeHidden();
+  const plan = await codeAttribue(page, `Vidange 250 h ${RUN}`, /PM-\d+/);
   // Ligne du tableau des plans (l’échéancier répète le code du plan).
   const lignePlan = page.locator("tr").filter({ hasText: plan }).filter({ hasText: "Actif" });
   await expect(lignePlan).toContainText("250 unités du compteur");
@@ -118,7 +119,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(detail.getByRole("heading", { name: new RegExp(`Vidange 250 heures ${RUN}`) })).toBeVisible();
   await expect(detail.getByTestId("eam-plan-history").getByRole("link", { name: /^OTM-/ })).toHaveCount(1);
-  await page.keyboard.press("Escape");
+  await detail.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(detail).toBeHidden();
 
   obs.etape("seuil franchi : alerte convertie en notification");
@@ -126,12 +127,12 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await page.getByRole("button", { name: "Nouveau point" }).click();
   d = page.getByRole("dialog");
   await choisir(d.getByLabel("Équipement"), equipement);
-  await d.getByLabel("Code *").fill(sonde);
-  await d.getByLabel("Libellé *").fill("Température");
+  await d.getByLabel("Libellé *").fill(chaleur);
   await d.getByLabel("Unité *").fill("°C");
   await d.getByLabel("Seuil haut").fill("80");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
+  const sonde = await codeAttribue(page, chaleur, /PTM-\d+/);
   await releve(page, sonde, "95");
   await expect(toast(page, "Seuil franchi")).toBeVisible();
   // Le nombre d'alertes à traiter reste lisible sur l'onglet.
@@ -148,16 +149,16 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   obs.etape("motif de report puis report de l'ordre préventif");
   const motif = `Pièce attendue ${RUN}`;
   await page.goto("/maintenance/settings");
-  await page.getByLabel("Type").selectOption("postponement_reason");
+  await page.getByLabel("Type", { exact: true }).selectOption("postponement_reason");
   await page.getByLabel("Code", { exact: true }).fill(`RP${RUN}`.slice(0, 30));
   await page.getByLabel("Libellé", { exact: true }).fill(motif);
-  await page.getByRole("button", { name: "Ajouter" }).click();
+  await page.getByRole("button", { name: "Ajouter", exact: true }).click();
   await expect(toast(page, "Référence ajoutée")).toHaveCount(1);
   const ajouterReference = async (kind: string, code: string, libelle: string) => {
-    await page.getByLabel("Type").selectOption(kind);
+    await page.getByLabel("Type", { exact: true }).selectOption(kind);
     await page.getByLabel("Code", { exact: true }).fill(code.slice(0, 30));
     await page.getByLabel("Libellé", { exact: true }).fill(libelle);
-    await page.getByRole("button", { name: "Ajouter" }).click();
+    await page.getByRole("button", { name: "Ajouter", exact: true }).click();
     await expect(page.locator("tr").filter({ hasText: libelle })).toBeVisible();
   };
   const dommage = `Usure ${RUN}`, partie = `Roulement ${RUN}`;
@@ -165,6 +166,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await ajouterReference("object_part", `OP${RUN}`, partie);
 
   obs.etape("paramètres du préventif");
+  await page.getByRole("tab", { name: "Exécution et préventif" }).click();
   await page.getByLabel("Tolérance du préventif (jours)").fill("2");
   await page.getByLabel("Horizon d'appel par défaut (jours)").fill("21");
   await page.getByRole("button", { name: "Enregistrer le préventif et la comptabilisation" }).click();
@@ -190,6 +192,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(avis).toContainText("Panne");
 
   await page.goto("/maintenance/transactions?tab=planning&view=orders");
+  await chercherOrdreOuvert(page, `Vidange 250 h ${RUN}`);
   // L'ordre préventif arrive daté de son échéance : le reporter exige un motif.
   const ordre = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: `Vidange 250 h ${RUN}` });
   await expect(ordre).toContainText(/OTM-\d{4}-\d{4}/);
@@ -212,9 +215,9 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(page.locator("tr").filter({ hasText: equipement })).toBeVisible();
   await expect(page.getByText("Pareto des défaillances", { exact: true })).toBeVisible();
   await expect(page.locator("tr").filter({ hasText: dommage })).toBeVisible();
-  await page.getByRole("tab", { name: "Tendances" }).click();
+  await page.getByRole("tab", { name: "Conduite du travail" }).click();
   // Lot E1 : tendances calculées par la base (12 mois), carnet dessiné, tableau des données ouvert.
-  const tendances = page.getByTestId("eam-trends-full");
+  const tendances = page.getByTestId("eam-trends-work");
   await expect(tendances.getByTestId("eam-trend-backlog").locator(".recharts-surface")).toBeVisible({ timeout: 30_000 });
   await tendances.getByText("Voir les données").click();
   await expect(tendances.getByRole("table", { name: "Tendances" }).locator("tbody tr")).toHaveCount(12);

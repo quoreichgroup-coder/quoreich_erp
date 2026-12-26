@@ -7,6 +7,7 @@ import type {
   MaintenancePlanning,
 } from "@/lib/maintenance";
 import { RequestIds, requestKey } from "@/lib/maintenance-audit";
+import type { PlanForecast } from "@/lib/maintenance-plan-forecast";
 
 import { clearDialogError, notifyDone, notifyRefused } from "@/lib/maintenance-feedback";
 import { tr } from "@/i18n";
@@ -89,14 +90,14 @@ function listData(filter: MaintenanceListFilter): Record<string, unknown> {
   return data;
 }
 
-export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter) {
+export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter, enabled = true) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? "", filter.late === true, filter.plannedFrom ?? "", filter.plannedTo ?? ""],
     queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
       const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", listData(filter));
       return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };
     },
-    enabled: Boolean(tenantId),
+    enabled: Boolean(tenantId) && enabled,
     placeholderData: keepPreviousData,
     retry: false,
   });
@@ -137,11 +138,25 @@ export function useMaintenanceEquipment(tenantId: string | undefined, id: string
 
 /** Lecture V231–V269 ; la clé suit l'action et ses paramètres, et toute écriture du module la rafraîchit. */
 export function useMaintenanceRead<T>(tenantId: string | undefined, action: MaintenanceReadAction, data: Record<string, unknown> = {},
-  enabled = true) {
+  enabled = true, /** La réponse précédente reste affichée pendant la nouvelle lecture. */ keep = false) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), action, JSON.stringify(data)],
     queryFn: () => call<T>(tenantId!, action, data),
     enabled: Boolean(tenantId) && enabled,
+    placeholderData: keep ? keepPreviousData : undefined,
+    retry: false,
+  });
+}
+
+/** Prévision d'un plan en cours de saisie : l'ancienne reste affichée pendant le nouveau calcul. */
+export function usePlanForecast(tenantId: string, data: Record<string, unknown> | null) {
+  return useQuery({
+    queryKey: [...key(tenantId), "read_plan_forecast", JSON.stringify(data)],
+    queryFn: async () => {
+      try { return await call<PlanForecast>(tenantId, "read_plan_forecast", data!); } catch (error) { throw new Error(maintenanceErrorMessage(error)); }
+    },
+    enabled: Boolean(tenantId) && data !== null,
+    placeholderData: keepPreviousData,
     retry: false,
   });
 }
@@ -174,7 +189,7 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
       if (error instanceof MaintenanceError && error.code === "40001") void client.invalidateQueries({ queryKey: key(tenantId ?? "") });
     },
     onSuccess: async (_reply, { action }) => {
-      if (action === "issue_parts" || action === "return_parts") {
+      if (action === "issue_parts" || action === "return_parts" || action === "cancel_issue") {
         void client.invalidateQueries({ queryKey: ["stock-movements"] });
         void client.invalidateQueries({ queryKey: ["items"] });
       }

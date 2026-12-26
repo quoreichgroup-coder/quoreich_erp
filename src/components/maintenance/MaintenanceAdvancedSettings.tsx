@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -19,6 +20,7 @@ import { tr } from "@/i18n";
  */
 export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const { run, busy } = useMaintenanceRun(tenantId);
+  const [, setParams] = useSearchParams();
   const zone = useUnsavedZone();
   const s = setup.settings;
   const canEdit = setup.permissions["maintenance.settings"] === true;
@@ -76,7 +78,9 @@ export function MaintenanceAdvancedSettings({ tenantId, setup }: { tenantId: str
             .map(([label, id, none]) => <div key={label} className="flex flex-wrap gap-x-2">
               <dt className="text-muted-foreground">{tr(`maintenance:advanced_settings.${label}`)}</dt><dd>{accountName(id, none)}</dd></div>)}
         </dl>
-        <a href="#eam-settings-posting" className="text-xs underline">{tr("maintenance:advanced_settings.edit_accounts")}</a>
+        {/* Un bouton, pas un lien : changer d'onglet garde la saisie, la garde de sortie n'a donc rien à demander. */}
+        <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => setParams({ tab: "posting" }, { replace: true })}>
+          {tr("maintenance:advanced_settings.edit_accounts")}</Button>
         <p className="text-xs text-muted-foreground">{tr("maintenance:advanced_settings.la_section_analytique_de_l_ordre_est_reportee")}</p>
       </div>
       <div className="md:col-span-2">

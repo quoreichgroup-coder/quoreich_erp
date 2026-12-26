@@ -107,7 +107,19 @@
       "bin_transfer": "Transfert entre emplacements",
       "batch": "Lot",
       "serial": "Numéro de série",
-      "stock_type_change": "Changement de type de stock"
+      "stock_type_change": "Changement de type de stock",
+      "eam_warranty_claim": "Réclamation de garantie",
+      "eam_plan": "Plan de maintenance",
+      "eam_task_list": "Gamme de maintenance",
+      "eam_measuring_point": "Point de mesure",
+      "eam_shutdown": "Arrêt planifié",
+      "eam_strategy": "Stratégie de maintenance",
+      "eam_class": "Classe d’équipement",
+      "eam_characteristic": "Caractéristique",
+      "eam_work_center": "Poste de travail",
+      "eam_calendar": "Calendrier de maintenance",
+      "eam_crew": "Équipe de maintenance",
+      "eam_rotation": "Cycle d’équipe"
     }
   },
   "structures": {

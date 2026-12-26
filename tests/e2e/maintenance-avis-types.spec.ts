@@ -148,10 +148,11 @@ for (const largeur of [390, 1440]) {
     if (largeur >= 1280) await expect(liste).toBeVisible(); else await expect(liste).toBeHidden();
     await expect(fiche).toContainText("BRY — Broyage");
     await expect(fiche).toContainText("Demande de travaux");
+    await expect(fiche).toContainText("Un avis ne se supprime pas");
+    await fiche.getByRole("tab", { name: /^Historique/ }).click();
     const historique = fiche.getByTestId("eam-notification-history");
     await expect(historique).toContainText("Création");
     await expect(historique).toContainText("Qualification");
-    await expect(fiche).toContainText("Un avis ne se supprime pas");
     expect(await debordement(page)).toBeLessThanOrEqual(0);
 
     // Impression : le fichier porte le numéro de l'avis et c'est un vrai PDF.
