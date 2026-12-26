@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ApiHttpError, apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { ApiSchemas } from "@/api";
 import { toARInvoice } from "@/lib/ar-api-mapping";
+import type { ARAgingDocument, ARLedger } from "@/lib/ar-aging";
 
 // ============================================================
 //  AR CONFIG HOOKS — DB-driven (no mocks)
@@ -273,6 +274,8 @@ export function useTogglePeriodLock() {
 
 // ─── AR General Settings ───
 export interface ARGeneralSettings {
+  /** Seuil de retard « élevé » en jours (V425). */
+  risk_high_days?: number;
   tenant_id: string;
   default_payment_term_code: string;
   default_currency: string;
@@ -461,9 +464,24 @@ export interface Payment {
   /** V42 : une annulation est une ligne négative liée au règlement d'origine. */
   reversal_of?: string | null;
   reversal_reason?: string | null;
+  /** V124 : montant encaissé au cours du paiement ; `amount` est la part de facture réglée au cours de la facture. */
+  cash_amount?: number | null;
+  currency?: string | null;
 }
 
 // tenant_id is now fetched dynamically via fetchTenantId()
+
+/** Toutes les pages : Supabase plafonne une réponse à 1 000 lignes, un total calculé sur la première serait faux. */
+async function allPages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) throw error;
+    const rows = (data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
 
 // ─── AR Invoices ───
 export function useARInvoices() {
@@ -480,12 +498,10 @@ export function useARInvoices() {
         const byId = new Map(customers.map((c) => [c.id, c]));
         return invoices.map((i) => toARInvoice(i, byId)) as ARInvoice[];
       }
-      const { data, error } = await supabase
+      return await allPages<any>((from, to) => supabase
         .from("ar_invoices")
         .select("*, customer:customers(id, name, credit_limit, payment_terms, address, tax_id, phone, email)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as ARInvoice[];
+        .order("created_at", { ascending: false }).order("id").range(from, to)) as ARInvoice[];
     },
   });
 }
@@ -694,11 +710,11 @@ export function useARPayments(invoiceId?: string) {
     queryKey: ["ar-payments", invoiceId],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<Payment[]>(`/api/v1/ar/payments${invoiceId ? `?invoiceId=${invoiceId}` : ""}`);
-      let q = supabase.from("payments").select("*").eq("payment_type", "ar_receipt");
-      if (invoiceId) q = q.eq("ar_invoice_id", invoiceId);
-      const { data, error } = await q.order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as Payment[];
+      return await allPages<any>((from, to) => {
+        let q = supabase.from("payments").select("*").eq("payment_type", "ar_receipt");
+        if (invoiceId) q = q.eq("ar_invoice_id", invoiceId);
+        return q.order("created_at", { ascending: false }).order("id").range(from, to);
+      }) as Payment[];
     },
     enabled: !!invoiceId || invoiceId === undefined,
   });
@@ -1013,33 +1029,36 @@ export function useDeleteCustomer() {
   });
 }
 
-// ─── AR Aging (server-side via view) ───
-export interface ARAgingRow {
-  tenant_id: string;
-  invoice_id: string;
-  invoice_number: string;
-  customer_id: string;
-  customer_name: string | null;
-  invoice_date: string;
-  due_date: string;
-  total: number;
-  amount_paid: number;
-  outstanding: number;
-  days_overdue: number;
-  bucket: "current" | "1-30" | "31-60" | "61-90" | "90+";
-  status: string;
+// ─── Balance âgée à date ───
+const agingNumbers = (r: any): ARAgingDocument => ({ ...r, total: Number(r.total), settled: Number(r.settled), outstanding: Number(r.outstanding), days_overdue: Number(r.days_overdue) });
+
+/** Balance âgée clients à une date (V497) : factures émises, avoirs et acomptes non utilisés, règlements datés jusqu'à ce jour. */
+export function useARAgingAt(asOf: string) {
+  return useQuery({
+    queryKey: ["ar-aging", asOf],
+    enabled: !!asOf,
+    retry: false,
+    queryFn: async () => isApiEnabled()
+      ? (await apiGet<any[]>(`/api/v1/ar/aging/at?asOf=${encodeURIComponent(asOf)}`)).map(agingNumbers)
+      : (await allPages<any>((from, to) => (supabase as any).rpc("ar_aging_at", { _as_of: asOf }).order("kind").order("document_id").range(from, to))).map(agingNumbers),
+  });
 }
 
-export function useARAging() {
+/** Comptes clients et avances clients au grand livre à la même date (V497) ; null quand le grand livre n'est pas actif. */
+export function useARLedgerAt(asOf: string) {
   return useQuery({
-    queryKey: ["ar-aging"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/ar/aging"), error: null } : await (supabase as any)
-        .from("ar_aging_view")
-        .select("*")
-        .order("days_overdue", { ascending: false });
-      if (error) throw error;
-      return (data || []) as ARAgingRow[];
+    queryKey: ["ar-aging", "ledger", asOf],
+    enabled: !!asOf,
+    retry: false,
+    queryFn: async (): Promise<ARLedger | null> => {
+      let row: any;
+      if (isApiEnabled()) row = (await apiGet<any[]>(`/api/v1/ar/aging/ledger?asOf=${encodeURIComponent(asOf)}`))[0];
+      else {
+        const { data, error } = await (supabase as any).rpc("ar_ledger_at", { _as_of: asOf });
+        if (error) throw error;
+        row = data?.[0];
+      }
+      return row ? { receivable: Number(row.receivable), receivable_pending: Number(row.receivable_pending), advances: Number(row.advances), advances_pending: Number(row.advances_pending) } : null;
     },
   });
 }

@@ -37,6 +37,21 @@ export function useAdvanceOrderOptions(customerId: string) {
   });
 }
 
+/** Tous les acomptes reçus, utilisés ou non : l'argent est entré à leur date de réception. */
+export function useCustomerAdvancesReceived() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["customer-credits", tenantId, "received"],
+    enabled: !!tenantId,
+    queryFn: async (): Promise<{ received_date: string; amount: number }[]> => {
+      if (isApiEnabled()) return (await apiGet<{ advances: any[] }>("/api/v1/ar/customer-credits")).advances;
+      const { data, error } = await sb.from("ar_customer_advances").select("received_date, amount").eq("tenant_id", tenantId).order("received_date", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
 export function useCustomerCredits(customerId?: string) {
   const { data: tenantId } = useTenantId();
   return useQuery({
