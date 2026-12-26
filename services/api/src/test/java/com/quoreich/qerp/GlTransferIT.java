@@ -33,6 +33,9 @@ class GlTransferIT {
   }
 
   private void scenario(String body) {
+    scenario(body, "ROLLBACK");
+  }
+  private void scenario(String body, String end) {
     PostgresFixture.execute(PostgresFixture.urlOf(DB), "BEGIN; SELECT set_config('request.jwt.claim.sub','" + USER + "',true);"
         + "CREATE FUNCTION pg_temp.make_entry(_d date, _cost text DEFAULT NULL, _amount integer DEFAULT 100, _bank text DEFAULT '521') RETURNS uuid LANGUAGE plpgsql AS $f$ DECLARE e uuid; BEGIN "
         + "INSERT INTO journal_entries(tenant_id,entry_number,entry_date,source,status,created_by) VALUES ('" + A
@@ -40,7 +43,7 @@ class GlTransferIT {
         + "INSERT INTO journal_lines(entry_id,account_id,debit,credit,cost_center) SELECT e,id,greatest(_amount,0),greatest(-_amount,0),_cost FROM gl_accounts WHERE tenant_id='" + A + "' AND code='601';"
         + "INSERT INTO journal_lines(entry_id,account_id,debit,credit,cost_center) SELECT e,id,greatest(-_amount,0),greatest(_amount,0),_cost FROM gl_accounts WHERE tenant_id='" + A + "' AND code=_bank;"
         + "UPDATE journal_entries SET status='posted' WHERE id=e; RETURN e; END $f$;"
-        + "DO $test$ DECLARE e uuid; e2 uuid; r jsonb; n integer; BEGIN " + body + " END $test$; ROLLBACK;");
+        + "DO $test$ DECLARE e uuid; e2 uuid; r jsonb; n integer; BEGIN " + body + " END $test$; " + end + ";");
   }
   private static final String DEFER = "INSERT INTO gl_transfer_settings(tenant_id,module_code,timing) VALUES ('" + A
       + "','TREASURY','on_request') ON CONFLICT(tenant_id,module_code) DO UPDATE SET timing='on_request',consolidation='none';";
@@ -216,6 +219,30 @@ class GlTransferIT {
   private static String statusIs(String id, String expected) {
     return "IF (SELECT status FROM journal_entries WHERE id=" + id + ") IS DISTINCT FROM '" + expected + "' THEN RAISE EXCEPTION '" + id
         + " : % au lieu de " + expected + "',(SELECT status FROM journal_entries WHERE id=" + id + "); END IF;";
+  }
+
+  /** Le chemin de l'écran : une sélection porte soit des écritures, soit des lots ; l'autre liste arrive vide (null). */
+  @Test void selectionIsPreviewedAndTransferredThroughTheApi() throws Exception {
+    scenario(DEFER + "e:=pg_temp.make_entry('2044-01-05'); e2:=pg_temp.make_entry('2044-02-05');", "COMMIT");
+    try {
+      String entry = pending("2044-01-05", "id"), batch = pending("2044-02-05", "batch_id");
+      for (String choice : new String[] {"\"entries\":[\"" + entry + "\"],\"batches\":null", "\"entries\":null,\"batches\":[\"" + batch + "\"]"}) {
+        String preview = selection("preview", "{" + choice + "}");
+        assertThat(preview).contains("\"entry_count\":1");
+        String token = preview.replaceAll(".*\"token\":\"([^\"]+)\".*", "$1");
+        assertThat(selection("post", "{\"token\":\"" + token + "\"," + choice + "}")).contains("\"posted\":1");
+      }
+      assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM journal_entries WHERE status='pending'")).isZero();
+    } finally {
+      PostgresFixture.execute(PostgresFixture.urlOf(DB), "DELETE FROM gl_transfer_settings WHERE tenant_id='" + A + "' AND module_code='TREASURY'");
+    }
+  }
+  private static String pending(String date, String column) {
+    return PostgresFixture.textAsAdmin(DB, "SELECT " + column + "::text FROM journal_entries WHERE status='pending' AND entry_date='" + date + "'");
+  }
+  private String selection(String step, String body) throws Exception {
+    return mvc.perform(post("/api/v1/gl/transfers/selection/" + step).with(jwt().jwt(b -> b.subject(USER)))
+        .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
   }
 
   @Test void chosenEntryIsTransferredAloneAndOlderOnesAreAnnounced() {
