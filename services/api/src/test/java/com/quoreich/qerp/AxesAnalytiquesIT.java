@@ -164,12 +164,13 @@ class AxesAnalytiquesIT {
     String e = UUID.randomUUID().toString();
     String l1 = UUID.randomUUID().toString();
     String l2 = UUID.randomUUID().toString();
+    String entete = "INSERT INTO journal_entries (id, tenant_id, entry_number, entry_date, description, source,"
+        + " status, created_by) VALUES ('" + e + "', '" + A + "', 'OD-" + e.substring(0, 8)
+        + "', '2030-05-03', 'Écriture de test', '" + source + "', 'draft', '" + COMPTABLE + "')";
+    // Une écriture de module vient du code de la base (V496) : un utilisateur n'insère que l'origine manuelle.
+    if (source.equals("manual")) asUser(COMPTABLE, entete); else owner(entete);
     asUser(COMPTABLE,
-        "INSERT INTO journal_entries (id, tenant_id, entry_number, entry_date, description, source,"
-            + " status, created_by) VALUES ('" + e + "', get_user_tenant_id(auth.uid()), 'OD-"
-            + e.substring(0, 8) + "', '2030-05-03', 'Écriture de test', '" + source
-            + "', 'draft', auth.uid());"
-            + "INSERT INTO journal_lines (id, entry_id, account_id, debit, credit) VALUES ('" + l1
+        "INSERT INTO journal_lines (id, entry_id, account_id, debit, credit) VALUES ('" + l1
             + "', '" + e + "', '" + compte(A, debit) + "', 100, 0), ('" + l2 + "', '" + e + "', '"
             + compte(A, credit) + "', 0, 100)");
     return new String[] {e, l1, l2};

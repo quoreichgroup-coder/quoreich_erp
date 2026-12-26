@@ -187,8 +187,10 @@ public class LedgerController {
   @GetMapping("/journal-entries/{id}")
   @Operation(operationId = "getJournalEntry", summary = "Une écriture avec ses lignes (aperçu depuis une pièce)")
   public JsonNode entry(@PathVariable UUID id) {
-    return sql.one("SELECT e.entry_number, e.entry_date, e.status, e.piece_number, e.journal_code,"
+    return sql.one("SELECT e.id, e.entry_number, e.entry_date, e.status, e.piece_number, e.journal_code, e.description, e.source, e.approval_status, e.entry_batch_id, e.revision,"
         + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch, coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description,"
+        + " l.account_id, l.cost_center, l.department, l.project, coalesce((SELECT jsonb_agg(jsonb_build_object('axis_id', a.axis_id, 'value_id', a.value_id))"
+        + " FROM public.journal_line_analytics a WHERE a.line_id = l.id), '[]'::jsonb) AS journal_line_analytics,"
         + " (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e WHERE e.id = ?::uuid", id.toString());
   }
@@ -205,6 +207,19 @@ public class LedgerController {
         + " coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description, (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts"
         + " WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e ORDER BY e.entry_date DESC, e.piece_number DESC");
+  }
+
+  @PutMapping("/journal-entries/{id}")
+  @Operation(operationId = "updateJournalEntry", summary = "Corriger un brouillon d'écriture manuelle, en-tête et lignes, puis le comptabiliser au besoin (V496)")
+  public JsonNode updateEntry(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return entries.update(id, body);
+  }
+
+  @DeleteMapping("/journal-entries/{id}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(operationId = "deleteJournalEntry", summary = "Supprimer un brouillon d'écriture manuelle (V496)")
+  public void deleteEntry(@PathVariable UUID id) {
+    sql.call("delete_journal_entry", args("_id", id));
   }
 
   @GetMapping("/journal-entries/{id}/maintenance-orders")
