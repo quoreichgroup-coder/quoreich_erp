@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { GLBatchesByModule, GLBatchHistory, GLPostingKPIs, type GLBatch } from "@/components/GLPostingConfig";
 
 const lot = (extra: Partial<GLBatch>): GLBatch => ({
-  id: "LOT-VT-2025-03", period: "2025-03", module: "AR", journalLabel: "Ventes", pieces: "VT-2025-000001 → VT-2025-000002", entries: 2, pending: 0,
+  id: "LOT-VT-2025-03", period: "2025-03", module: "AR", journalLabel: "Ventes", pieces: "VT-2025-000001 → VT-2025-000002", entries: 2, pending: 0, drafts: 0,
   totalDebit: 1_180_000, totalCredit: 1_180_000, journal: "VT", closed: true, ...extra,
 });
 const lots = [lot({}), lot({ id: "LOT-BQ-2025-04", period: "2025-04", module: "Treasury", journal: "BQ", journalLabel: "Banque", entries: 3, totalDebit: 20_000, closed: false })];
@@ -14,7 +14,7 @@ describe("lots du grand livre", () => {
     render(<GLBatchHistory batches={lots} />, { wrapper: MemoryRouter });
     const table = screen.getByRole("table", { name: "Lots comptables" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent))
-      .toEqual(["N° de lot", "Période", "Journal", "Pièces", "Écritures", "En attente", "Total débit", "Total crédit", "Clôture"]);
+      .toEqual(["N° de lot", "Période", "Journal", "Pièces", "Écritures", "En attente", "Brouillons", "Total débit", "Total crédit", "Clôture"]);
     expect(screen.queryByText(/Validé|Rejeté|Contre-passer|Comptabiliser/)).toBeNull();
     fireEvent.change(screen.getByLabelText("Filtrer les lots par état de la période"), { target: { value: "open" } });
     expect(within(table).queryByText("LOT-VT-2025-03")).toBeNull();
@@ -30,9 +30,11 @@ describe("lots du grand livre", () => {
   });
 
   it("ouvre un lot par son numéro et montre ses écritures en attente de transfert", () => {
-    render(<GLBatchHistory batches={[lot({ entries: 0, pending: 4, pieces: null, totalDebit: 0, totalCredit: 0 })]} />, { wrapper: MemoryRouter });
+    render(<GLBatchHistory batches={[lot({ entries: 0, pending: 4, drafts: 2, pieces: null, totalDebit: 0, totalCredit: 0 })]} />, { wrapper: MemoryRouter });
     expect(screen.getByRole("link", { name: "Ouvrir le lot LOT-VT-2025-03" })).toHaveAttribute("href", "/journal/transactions?lot=LOT-VT-2025-03");
     const row = screen.getByRole("row", { name: /LOT-VT-2025-03/ });
     expect(within(row).getByTestId("batch-pending")).toHaveTextContent("4");
+    // Un lot qui ne contient que des brouillons ne se lit plus comme vide.
+    expect(within(row).getByTestId("batch-drafts")).toHaveTextContent("2");
   });
 });

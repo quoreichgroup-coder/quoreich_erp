@@ -30,7 +30,7 @@ public class JournalEntries {
     List<Map<String, Object>> lines = (List<Map<String, Object>>) body.get("lines");
     if (lines == null || lines.size() < 2) throw new ApiRefusal(422, "Une écriture comporte au moins deux lignes");
     Map<String, Object> entry = new LinkedHashMap<>();
-    for (String k : List.of("entry_number", "entry_date", "description")) entry.put(k, body.get(k));
+    for (String k : List.of("entry_number", "entry_date", "description", "entry_batch_id")) entry.put(k, body.get(k));
     Object requestId = body.get("request_id");
     return sql.call("create_journal_entry", Sql.args(
         "_entry", entry,

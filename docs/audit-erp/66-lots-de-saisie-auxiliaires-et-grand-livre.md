@@ -255,10 +255,10 @@ Demande du propriétaire : « le GL, tu n'as pas appliqué les principes de [lot
 - Un lot se lit de deux façons : par écriture, ou par débits et crédits avec un total par compte.
 - Pas encore repris : plan comptable, contrôles, rapports, livres, paramètres.
 
-**Suite proposée, non construite : lots de saisie pour les écritures manuelles**
+**Suite : lots de saisie pour les écritures manuelles**
 - Aujourd'hui, les écritures manuelles vont dans le lot automatique du journal et du mois.
 - Sage 300 (guide du grand livre, chapitre « Entering and Posting General Ledger Transactions ») groupe les écritures dans un lot nommé avant de les comptabiliser.
-- Proposition : reprendre le modèle des factures clients (V492) pour ces écritures, sans statut imposé. Décision du propriétaire attendue.
+- Accord du propriétaire le 26/12/2026 : réalisé, voir § 6.6.
 
 ## 7. Décisions du propriétaire
 
@@ -281,4 +281,28 @@ l'ordre) et D13 (audit séparé). La PR #145 (V479) attend l'accord de fusion. L
 - L'essai par l'API a trouvé un défaut du socle Java : un argument de type liste laissé vide décalait les paramètres (`Sql.call`). Il bloquait tout transfert par sélection sur site. Corrigé, avec un test par l'API (`GlTransferIT`).
 - La simulation lit les écritures dans l'ordre des dates, celui des numéros de pièce.
 - Un regroupement et ses origines cochés ensemble ne comptent qu'une fois dans le total de la sélection.
-- Constat ouvert : la liste des lots compte les écritures comptabilisées et en attente, pas les brouillons. Un lot `LOT-OD` qui ne contient que des brouillons affiche 0 écriture.
+- Constat : la liste des lots comptait les écritures comptabilisées et en attente, pas les brouillons. Un lot `LOT-OD` de brouillons affichait 0 écriture. Corrigé par V495 : colonne « Brouillons », hors des totaux.
+
+### 6.6 Lots de saisie des écritures manuelles (V495, 26/12/2026)
+
+Accord du propriétaire : « Construis-les ».
+
+**Deux lots, deux rôles**
+
+| Lot | Qui le crée | Rôle |
+|---|---|---|
+| Lot du grand livre `LOT-OD-2026-12` | La base, par journal et par mois | Rangement comptable, inchangé |
+| Lot de saisie `LS-GL-000001` | L'utilisateur, avec une description | Travail en cours : saisir, vérifier, comptabiliser |
+
+**Règles**
+- Le lot de saisie est facultatif. Une écriture sans lot se comporte comme avant. Pas de second lot automatique : le mois est déjà donné par le lot du grand livre.
+- Le lot n'a pas de statut (G-11). Son état est calculé : vide, à comptabiliser, en partie, comptabilisé.
+- « Comptabiliser le lot » emploie la fonction existante `post_manual_journal_entries`. Chaque écriture garde ses contrôles : équilibre, comptes, sections, période, seuil d'approbation. Une écriture refusée reste en brouillon avec son motif, les autres passent.
+- « Vérifier le lot » fait la même opération, puis l'annule.
+- Un brouillon change de lot ou en sort. Une écriture soumise ou comptabilisée n'en change plus, même par une écriture directe en base.
+- Seules les écritures manuelles entrent dans ces lots : celles des livres auxiliaires suivent leur pièce.
+- Droits : administrateur et comptable, comme la saisie. Un lecteur voit les lots.
+
+**Écran** : Grand livre → Transactions → « Lots de saisie ». Depuis un lot, la saisie reste ouverte après chaque écriture, pour enchaîner. Le lot se choisit aussi dans la saisie ordinaire, et par « Ranger dans un lot… » sur des brouillons cochés.
+
+**Reste ouvert, à décider** : un brouillon enregistré ne se modifie pas et ne se supprime pas depuis l'écran, avant comme après ce lot de travaux. Une écriture refusée pour déséquilibre reste donc dans son lot. Le brouillon porte déjà un numéro de pièce : le supprimer laisserait un trou dans la numérotation. La règle est à confirmer par le propriétaire et l'expert-comptable.

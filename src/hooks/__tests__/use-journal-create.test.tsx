@@ -56,7 +56,7 @@ describe("useCreateJournalEntry (V360)", () => {
     expect(fn).toBe("create_journal_entry");
     expect(args._post).toBe(true);
     expect(args._request_id).toBe("req-1");
-    expect(args._entry).toEqual({ entry_number: "OD-1", entry_date: "2030-01-10", description: "Test" });
+    expect(args._entry).toEqual({ entry_number: "OD-1", entry_date: "2030-01-10", description: "Test", entry_batch_id: null });
     // Une section vide n'est pas envoyée.
     expect(args._lines[0].analytics).toEqual({ dept: "com" });
     expect(args._lines[1].analytics).toEqual({});

@@ -12,6 +12,9 @@ export interface GlEntry {
   status: string;
   approval_status?: string | null;
   batch?: { batch_number: string } | null;
+  /** Lot de saisie d'une écriture manuelle (V495). */
+  entry_batch_id?: string | null;
+  entry_batch?: { id: string; batch_number: string; description: string } | null;
   lines: EntryLine[];
   /** Lot de saisie de la facture client d'origine (V492). */
   ar_invoices?: { entry_batch: { id: string; batch_number: string } | null }[] | null;

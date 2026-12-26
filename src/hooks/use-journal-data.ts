@@ -24,6 +24,7 @@ export interface JournalEntry {
   submitted_by?: string | null;
   decided_by?: string | null;
   approval_comment?: string | null;
+  entry_batch_id?: string | null;
   lines: JournalLine[];
 }
 
@@ -95,6 +96,8 @@ export function useCreateJournalEntry() {
       status: string;
       /** Clé de requête (V360) : une relance avec la même clé rend l'écriture déjà créée, sans doublon. */
       request_id?: string;
+      /** Lot de saisie nommé (V495), facultatif. */
+      entry_batch_id?: string | null;
       /** analytics : section par axe ({ axisId: valueId }), contrôlée à la comptabilisation (QG002). */
       lines: { account_id: string; description: string; debit: number; credit: number; analytics?: Record<string, string> }[];
     }) => {
@@ -107,7 +110,7 @@ export function useCreateJournalEntry() {
         analytics: Object.fromEntries(Object.entries(analytics ?? {}).filter(([, valueId]) => Boolean(valueId))),
       }));
       const { data, error } = await (supabase as any).rpc("create_journal_entry", {
-        _entry: { entry_number: entry.entry_number, entry_date: entry.entry_date, description: entry.description },
+        _entry: { entry_number: entry.entry_number, entry_date: entry.entry_date, description: entry.description, entry_batch_id: entry.entry_batch_id ?? null },
         _lines: lines,
         _post: entry.status === "posted",
         _request_id: entry.request_id ?? null,
@@ -116,7 +119,7 @@ export function useCreateJournalEntry() {
       return data;
     },
     onSuccess: (data: any) => {
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
+      for (const k of [...AFTER_DECISION, "gl-batches"]) qc.invalidateQueries({ queryKey: [k] });
       toast.success(data?.replayed ? `Écriture ${data.entry_number} déjà enregistrée : aucun doublon créé`
         : data?.approval_status === "submitted" ? `Écriture ${data.entry_number} soumise à approbation` : "Écriture comptable créée");
     },
