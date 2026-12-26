@@ -98,10 +98,12 @@ function TransferContent({ module, actionOnly = false }: { module: TransferModul
 type DialogPreview = Pick<TransferPreview, "entry_count" | "rows">;
 
 /** Simulation d'un transfert : comptes débités et crédités, puis confirmation. Commune au module entier et à une sélection. */
-export function TransferDialog({ preview, error, busy, trigger, description, notice, entryName, onClose, onResimulate, onConfirm }: {
+export function TransferDialog({ preview, error, busy, trigger, description, notice, entryName, entryRank, onClose, onResimulate, onConfirm }: {
   preview: DialogPreview | null; error: string | null; busy: boolean; trigger: RefObject<HTMLButtonElement | null>; description: string; notice?: ReactNode;
   /** Nom d'une écriture transférée telle quelle ; absent, la colonne « Écriture » n'est pas montrée. */
   entryName?: (id: string) => string | undefined;
+  /** Rang d'une écriture dans la sélection (ordre des dates, celui des numéros de pièce). */
+  entryRank?: (id: string) => number;
   onClose: () => void; onResimulate: () => void; onConfirm: () => void;
 }) {
   const { t } = useTranslation("common");
@@ -109,7 +111,7 @@ export function TransferDialog({ preview, error, busy, trigger, description, not
   const total = (side: "debit" | "credit") => fmt(preview?.rows.reduce((s, r) => s + Number(r[side]), 0) ?? 0);
   // Débits puis crédits de chaque écriture, l'ordre de lecture habituel.
   const rows = preview?.rows.map((row, n) => ({ row, n })).sort((a, b) => a.row.period.localeCompare(b.row.period) || a.row.journal_code.localeCompare(b.row.journal_code)
-    || a.row.group_key.localeCompare(b.row.group_key) || Number(!Number(a.row.debit)) - Number(!Number(b.row.debit)) || a.n - b.n).map(({ row }) => row) ?? [];
+    || (entryRank?.(a.row.group_key) ?? 0) - (entryRank?.(b.row.group_key) ?? 0) || a.row.group_key.localeCompare(b.row.group_key) || Number(!Number(a.row.debit)) - Number(!Number(b.row.debit)) || a.n - b.n).map(({ row }) => row) ?? [];
   const heads: { key: string; right?: boolean }[] = [{ key: "period" }, { key: "journal" }, ...(entryName ? [{ key: "entry" }] : []), { key: "account" }, { key: "analytics" }, { key: "debit", right: true }, { key: "credit", right: true }];
   return <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
     <DialogContent returnFocusRef={trigger} className="sm:max-w-4xl" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>

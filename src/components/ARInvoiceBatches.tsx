@@ -249,7 +249,7 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
   const canTransfer = !!access.data?.permissions.includes("accounting.transfer");
   // Écritures du lot qui attendent leur passage au grand livre : aucune tant que le module comptabilise directement.
   const { data: booked = [] } = useARBatchEntries(batch.id, rows.filter((i) => i.status !== "draft").map((i) => i.id), seesAccounts && canTransfer);
-  const waiting = booked.filter((e) => e.status === "pending" && e.entry_id).map((e) => ({ id: e.entry_id!, entry_number: byId.get(e.invoice_id)?.invoice_number ?? "", description: byId.get(e.invoice_id)?.customer?.name ?? null }));
+  const waiting = booked.filter((e) => e.status === "pending" && e.entry_id).map((e) => ({ id: e.entry_id!, entry_number: byId.get(e.invoice_id)?.invoice_number ?? "", entry_date: byId.get(e.invoice_id)?.invoice_date ?? "", description: byId.get(e.invoice_id)?.customer?.name ?? null }));
   const [view, setView] = useState<"invoices" | "entries">("invoices");
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const unfold = (id: string) => setUnfolded((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });

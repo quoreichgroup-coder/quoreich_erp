@@ -275,3 +275,10 @@ Demande du propriétaire : « le GL, tu n'as pas appliqué les principes de [lot
 
 Ce plan rouvre le couple GL + Clients. Le couple GL + Maintenance garde deux points : D9 (écritures visibles sur
 l'ordre) et D13 (audit séparé). La PR #145 (V479) attend l'accord de fusion. Le Scope Freeze n'est pas prononcé.
+
+### 6.5 Essai sur la base du propriétaire (26/12/2026)
+
+- L'essai par l'API a trouvé un défaut du socle Java : un argument de type liste laissé vide décalait les paramètres (`Sql.call`). Il bloquait tout transfert par sélection sur site. Corrigé, avec un test par l'API (`GlTransferIT`).
+- La simulation lit les écritures dans l'ordre des dates, celui des numéros de pièce.
+- Un regroupement et ses origines cochés ensemble ne comptent qu'une fois dans le total de la sélection.
+- Constat ouvert : la liste des lots compte les écritures comptabilisées et en attente, pas les brouillons. Un lot `LOT-OD` qui ne contient que des brouillons affiche 0 écriture.

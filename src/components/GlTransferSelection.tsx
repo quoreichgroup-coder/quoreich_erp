@@ -11,7 +11,7 @@ import { tr } from "@/i18n";
 
 type Props = {
   /** Écritures en attente choisies, ou lots du grand livre dont on transfère tout ce qui attend. */
-  entries?: Pick<GlEntry, "id" | "entry_number" | "piece_number" | "description">[];
+  entries?: Pick<GlEntry, "id" | "entry_number" | "piece_number" | "description" | "entry_date">[];
   batches?: string[];
   label: string; onDone?: () => void; prominent?: boolean; testId?: string;
 };
@@ -39,10 +39,11 @@ export function GlTransferSelection({ entries, batches, label, onDone, prominent
   };
   const load = async () => { setPreview(await simulate.mutateAsync(choice)); };
   const names = new Map(entries?.map((e) => [e.id, [entryLabel(e).startsWith("ATT-") ? null : entryLabel(e), e.description].filter(Boolean).join(" · ") || e.entry_number]));
+  const ranks = new Map([...(entries ?? [])].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || a.entry_number.localeCompare(b.entry_number)).map((e, n) => [e.id, n]));
   return <>
     <Button ref={trigger} type="button" size="sm" variant={prominent ? "default" : "outline"} className="h-7 gap-1.5 text-xs" data-testid={testId}
       disabled={simulate.isPending || transfer.isPending} onClick={() => void run(load, false)}><Send className="h-3.5 w-3.5" /> {label}</Button>
-    <TransferDialog preview={preview} error={error} busy={simulate.isPending || transfer.isPending} trigger={trigger} entryName={entries && ((id) => names.get(id))}
+    <TransferDialog preview={preview} error={error} busy={simulate.isPending || transfer.isPending} trigger={trigger} entryName={entries && ((id) => names.get(id))} entryRank={(id) => ranks.get(id) ?? -1}
       description={tr("gl:entries.transfer_description", { count: preview?.entry_count ?? 0 })}
       notice={preview && <>
         <p className="text-sm text-muted-foreground">{tr("gl:entries.all_or_nothing")}</p>
