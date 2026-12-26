@@ -67,12 +67,12 @@ export function BulkBar({ count, onClear, children, testId = "bulk-bar" }: { cou
 }
 
 /** Bouton d'action groupée : n'apparaît que si au moins une pièce sélectionnée est concernée. */
-export function BulkButton({ count, label, onClick, disabled, danger }: {
-  count: number; label: string; onClick: () => void; disabled?: boolean; danger?: boolean;
+export function BulkButton({ count, label, onClick, disabled, danger, title }: {
+  count: number; label: string; onClick: () => void; disabled?: boolean; danger?: boolean; title?: string;
 }) {
   if (count === 0) return null;
   return (
-    <Button size="sm" variant={danger ? "ghost" : "outline"} className={`h-7 text-xs ${danger ? "text-destructive" : ""}`} disabled={disabled} onClick={onClick}>
+    <Button size="sm" variant={danger ? "ghost" : "outline"} className={`h-7 text-xs ${danger ? "text-destructive" : ""}`} disabled={disabled} title={title} onClick={onClick}>
       {label} ({count})
     </Button>
   );

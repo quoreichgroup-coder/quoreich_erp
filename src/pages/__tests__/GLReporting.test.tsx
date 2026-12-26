@@ -47,7 +47,7 @@ describe("rapports du grand livre : compte de résultat et bilan par période", 
   });
 
   it("compte de résultat : de l'ouverture de l'exercice à la fin du mois, sans la clôture, dates dans le titre et l'export", async () => {
-    await open("Compte de Résultat");
+    await open("Compte de résultat");
     expect(balance.calls.at(-1)).toEqual(["2025-07-01", "2026-02-28", false]);
     expect(screen.getByRole("table", { name: "Compte de résultat du 01/07/2025 au 28/02/2026" })).toBeInTheDocument();
     await userEvent.click(screen.getByTestId("btn-export-gl-1"));
@@ -80,7 +80,7 @@ describe("rapports du grand livre : compte de résultat et bilan par période", 
     await open("Bilan");
     expect(screen.getByRole("status")).toHaveTextContent("Chargement des soldes");
     balance.result = { data: undefined, isPending: false, error: new Error("délai dépassé") };
-    await userEvent.click(screen.getByRole("tab", { name: "Compte de Résultat" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Compte de résultat" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Soldes non chargés : délai dépassé");
     expect(screen.getByLabelText("Période fin")).toBeInTheDocument();
   });

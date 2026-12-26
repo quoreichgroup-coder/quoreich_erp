@@ -69,9 +69,9 @@ for (const mode of ["on_post", "on_request"] as const) {
     await verifier("acompte reçu", 550_000, 550_000);
     await api("post", "/api/v1/ar/actions/apply_customer_credit", { _invoice_id: facture.id, _source_type: "advance", _source_id: acompte, _amount: 100_000, _apply_date: jour(5) });
     await verifier("acompte imputé", 550_000, 550_000);
-    const cheque = await api<{ id: string }>("post", `/api/v1/ar/invoices/${facture.id}/payments`, { amount: 200_000, paymentDate: jour(8), paymentMethod: "check", reference: "Chèque 118" });
+    await api("post", `/api/v1/ar/invoices/${facture.id}/payments`, { amount: 200_000, paymentDate: jour(8), paymentMethod: "check", reference: "Chèque 118" });
     await verifier("chèque reçu", 350_000, 350_000);
-    const chequeId = cheque.id ?? (await api<Array<{ id: string; reference: string }>>("get", `/api/v1/ar/invoices/${facture.id}/payments`)).find((p) => p.reference?.includes("118"))!.id;
+    const chequeId = (await api<Array<{ id: string; reference: string }>>("get", `/api/v1/ar/invoices/${facture.id}/payments`)).find((p) => p.reference?.includes("118"))!.id;
     await api("post", `/api/v1/ar/invoices/${facture.id}/payments/${chequeId}/reversal`, { reason: "Chèque impayé", reversalDate: jour(3) });
     // Sept jours plus tôt, le chèque était encore en banque : les deux dates doivent rester justes.
     await verifier("chèque impayé", 550_000, 350_000);

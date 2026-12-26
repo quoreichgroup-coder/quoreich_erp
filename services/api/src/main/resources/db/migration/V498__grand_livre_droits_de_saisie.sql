@@ -136,7 +136,8 @@ DECLARE
 BEGIN
   PERFORM public.require_company_module('GL');
   IF auth.uid() IS NULL OR _tenant IS NULL
-     OR NOT public.has_permission(auth.uid(), 'accounting.entry') THEN
+     -- Comptabiliser soumet d'abord les écritures qui exigent une approbation : ce droit suffit aussi.
+     OR NOT (public.has_permission(auth.uid(), 'accounting.entry') OR public.has_permission(auth.uid(), 'accounting.post_entry')) THEN
     RAISE EXCEPTION 'Droit requis : saisir les écritures manuelles (accounting.entry)' USING ERRCODE = '42501';
   END IF;
   SELECT * INTO _e FROM public.journal_entries WHERE id = _entry_id AND tenant_id = _tenant FOR UPDATE;

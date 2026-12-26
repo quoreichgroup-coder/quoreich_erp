@@ -24,7 +24,7 @@ test("balance âgée : solde net, acompte déduit, concordance avec les comptes 
   const table = page.getByRole("table", { name: "Balance âgée par client" });
   await expect(table).toContainText("Clinique Sainte-Anne");
   await expect(table).toContainText(montant("2 040 000"));
-  await expect(page.getByText("concordant", { exact: true })).toBeVisible();
+  await expect(page.locator("main")).toContainText(/Écart 0 XOF · concordant/);
   await page.getByLabel("Date de la balance").fill("2026-10-15");
   await expect.poll(() => dates.at(-1), "la date choisie part à la base").toBe("2026-10-15");
 });
@@ -33,14 +33,15 @@ test("balance âgée : un écart avec le grand livre se voit", async ({ page }) 
   await seed(page, { ...comptes, receivable: 3_440_000 });
   await page.goto("/receivables/aging", { waitUntil: "networkidle" });
   await expect(page.getByRole("table", { name: "Balance âgée par client" })).toBeVisible();
-  await expect(page.getByText("concordant", { exact: true })).toHaveCount(0);
-  await expect(page.locator("main")).toContainText(montant("100 000"));
+  await expect(page.locator("main")).toContainText(/Écart -?100\s000 XOF/);
+  await expect(page.locator("main")).not.toContainText("· concordant");
 });
 
 test("tableau de bord et rapports : mêmes montants que la balance âgée", async ({ page }) => {
   await seed(page);
   for (const route of ["/receivables", "/receivables/reporting"]) {
     await page.goto(route, { waitUntil: "networkidle" });
+    if (route.endsWith("reporting")) await page.getByRole("button", { name: "Balance âgée", exact: true }).click();
     await expect(page.locator("main"), route).toContainText(montant("3 540 000"));
   }
   await page.goto("/receivables", { waitUntil: "networkidle" });

@@ -10,7 +10,7 @@ import { roleLabel } from "@/lib/accounting-setup";
  */
 const sources = import.meta.glob<string>(
   ["../../pages/JournalEntries.tsx", "../../pages/GL*.tsx", "../../pages/ChartFrameworks.tsx", "../../components/Gl*.tsx",
-    "../../components/GL*.tsx", "../../components/Chart*.tsx", "../../components/AnnexNotesPanel.tsx",
+    "../../components/GL*.tsx", "../../components/Chart*.tsx", "../../components/RecentTransactions.tsx", "../../components/AnnexNotesPanel.tsx",
     "../../components/FinancialStatementPanel.tsx", "../../components/JournalEntryApproval.tsx", "../../components/StatementDrilldown.tsx",
     "../../components/PostingAccountsPanel.tsx", "../../hooks/use-accounting-setup.ts", "../../pages/Index.tsx"],
   { eager: true, query: "?raw", import: "default" },

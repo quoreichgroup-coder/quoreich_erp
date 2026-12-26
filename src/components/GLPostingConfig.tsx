@@ -29,6 +29,7 @@ export interface GLBatch {
   entries: number;
   /** Écritures du module non encore transférées au grand livre (hors totaux). */
   pending: number;
+  pendingDebit?: number;
   /** Brouillons rangés dans le lot (hors totaux). */
   drafts: number;
   totalDebit: number;

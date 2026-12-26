@@ -19,7 +19,7 @@ async function seed(page: Page, { over = {}, role = "accountant", conflict = fal
     const one = r.request().url().includes("id=eq.d1");
     return r.fulfill({ json: one ? entries[0] : entries, headers: { "content-range": `0-0/${entries.length}`, "access-control-expose-headers": "content-range" } });
   });
-  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [role], permissions: ["accounting.view"] } }));
+  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [role], permissions: ["accounting.view", ...(role === "viewer" ? [] : ["accounting.entry", "accounting.post_entry"])] } }));
   await page.route("**/rest/v1/rpc/update_journal_entry", (r) => {
     const body = r.request().postDataJSON(); calls.push({ name: "update", body });
     if (conflict) return r.fulfill({ status: 400, json: { code: "QG071", message: "Écriture BR-OD-7F3A21C9 modifiée entre-temps : rouvrez-la avant de la corriger" } });

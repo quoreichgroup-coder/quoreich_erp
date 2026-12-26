@@ -26,6 +26,11 @@ export interface ARPaymentTerm {
   is_active: boolean;
 }
 
+/** Supabase ne signale pas une écriture filtrée par les droits : zéro ligne touchée est un refus, pas un succès. */
+function assertTouched(rows: unknown[] | null) {
+  if (!rows?.length) throw new Error("Droit insuffisant, ou ligne modifiée entre-temps : rien n'a été enregistré.");
+}
+
 export function useARPaymentTerms() {
   return useQuery({
     queryKey: ["ar-payment-terms"],
@@ -103,8 +108,9 @@ export function useUpdateARNumberingSeries() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<ARNumberingSeries> & { id: string }) => {
       if (isApiEnabled()) { await apiPatch(`/api/v1/ar/numbering/${id}`, updates); return; }
-      const { error } = await sb.from("ar_numbering_series").update(updates).eq("id", id);
+      const { data: touched, error } = await sb.from("ar_numbering_series").update(updates).eq("id", id).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-numbering-series"] }); toast.success("Série mise à jour"); },
     onError: (e: any) => toast.error(e.message),
@@ -190,8 +196,9 @@ export function useToggleARNotificationRule() {
   return useMutation({
     mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
       if (isApiEnabled()) { await apiPut("/api/v1/ar/settings/notification-rules", { id, is_active }); return; }
-      const { error } = await sb.from("ar_notification_rules").update({ is_active }).eq("id", id);
+      const { data: touched, error } = await sb.from("ar_notification_rules").update({ is_active }).eq("id", id).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ar-notification-rules"] }),
     onError: (e: any) => toast.error(e.message),
@@ -405,8 +412,9 @@ export function useDeleteReportTemplate() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiDelete(`/api/v1/report-templates/${id}`); return; }
-      const { error } = await sb.from("report_templates").delete().eq("id", id);
+      const { data: touched, error } = await sb.from("report_templates").delete().eq("id", id).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["report-templates"] }); toast.success("Modèle supprimé"); },
     onError: (e: any) => toast.error(e.message),
@@ -626,8 +634,9 @@ export function useEmitARInvoice() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiPost(`/api/v1/ar/drafts/${id}/emit`, {}); return; }
-      const { error } = await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", id).eq("status", "draft");
+      const { data: touched, error } = await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", id).eq("status", "draft").select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
@@ -643,8 +652,9 @@ export function useDeleteARDraft() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiDelete(`/api/v1/ar/drafts/${id}`); return; }
-      const { error } = await supabase.from("ar_invoices").delete().eq("id", id).eq("status", "draft");
+      const { data: touched, error } = await supabase.from("ar_invoices").delete().eq("id", id).eq("status", "draft").select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
@@ -694,8 +704,9 @@ export function useSetARDraftLineTax() {
   return useMutation({
     mutationFn: async ({ lineId, taxCodeId }: { lineId: string; taxCodeId: string | null }) => {
       if (isApiEnabled()) { await apiPatch(`/api/v1/ar/draft-lines/${lineId}/tax`, { tax_code_id: taxCodeId }); return; }
-      const { error } = await (supabase as any).from("ar_invoice_lines").update({ tax_code_id: taxCodeId }).eq("id", lineId);
+      const { data: touched, error } = await (supabase as any).from("ar_invoice_lines").update({ tax_code_id: taxCodeId }).eq("id", lineId).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });

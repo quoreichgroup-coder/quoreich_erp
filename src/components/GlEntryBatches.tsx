@@ -9,7 +9,8 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { amount, LedgerList } from "@/components/ledger-grid";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { useCreateGlEntryBatch, useDeleteGlEntryBatch, useGlEntryBatches } from "@/hooks/use-gl-entry-batches";
-import { useMyAccess } from "@/hooks/use-my-access";
+import { MissingRight } from "@/components/GlEntryScope";
+import { useEntryRights } from "@/hooks/use-entry-rights";
 import { usePostManualEntries, type ManualPosting } from "@/hooks/use-post-manual-entries";
 import { appConfirm } from "@/lib/app-dialogs";
 import { dateFr } from "@/lib/document-pdf";
@@ -46,20 +47,19 @@ type Props = { entries: GlEntry[]; currency: string; openId: string | null; onOp
 
 export function GlEntryBatches(props: Props) {
   const { data: batches = [], isPending, error } = useGlEntryBatches();
-  const { data: access } = useMyAccess();
-  const canWrite = !!access?.roles.some((r) => r === "admin" || r === "accountant");
+  const { canEnter } = useEntryRights();
   const [creating, setCreating] = useState(false);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const create = useCreateGlEntryBatch();
   if (error) return <p role="alert" className="p-4 text-sm text-destructive">{(error as Error).message}</p>;
   if (isPending) return <p role="status" className="p-4 text-sm text-muted-foreground">{tr("gl:batches.loading")}</p>;
   const open = batches.find((b) => b.id === props.openId);
-  if (open) return <BatchDetail key={open.id} batch={open} canWrite={canWrite} {...props} />;
+  if (open) return <BatchDetail key={open.id} batch={open} {...props} />;
   return (
     <div className="space-y-3">
       <div className="card-elevated flex flex-wrap items-center gap-3 p-3">
         <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">{tr("gl:entry_batches.hint")}</p>
-        {canWrite && <Button ref={trigger} size="sm" className="gap-1.5 text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" /> {tr("gl:entry_batches.new")}</Button>}
+        {canEnter && <Button ref={trigger} size="sm" className="gap-1.5 text-xs" onClick={() => setCreating(true)}><Plus className="h-3.5 w-3.5" /> {tr("gl:entry_batches.new")}</Button>}
       </div>
       <div className="card-elevated min-w-0">
         <LedgerList<GlEntryBatch> id="gl-entry-batches" rows={batches} rowKey={idOf} rowTestId="gl-entry-batch-row" onRow={(b) => props.onOpen(b.id)}
@@ -85,7 +85,8 @@ export function GlEntryBatches(props: Props) {
 
 const VIEWS = [["entries", FileText, "gl:entries.view_entries"], ["lines", BookOpen, "gl:entries.view_lines"]] as const;
 
-function BatchDetail({ batch, entries, currency, canWrite, onOpen, onEntry }: Props & { batch: GlEntryBatch; canWrite: boolean }) {
+function BatchDetail({ batch, entries, currency, onOpen, onEntry }: Props & { batch: GlEntryBatch }) {
+  const { canEnter, canPost } = useEntryRights();
   const rows = entries.filter((e) => e.entry_batch_id === batch.id);
   const drafts = rows.filter(isPostableDraft);
   const post = usePostManualEntries();
@@ -111,12 +112,13 @@ function BatchDetail({ batch, entries, currency, canWrite, onOpen, onEntry }: Pr
           {!!batch.gl_batches?.length && <><span className="text-xs text-muted-foreground">{tr("gl:entry_batches.gl_lots")} : </span><span className="text-xs"><GlLots batch={batch} /></span></>}
         </div>
         <div className="flex flex-wrap gap-2">
-          {canWrite && <Button asChild size="sm" variant="outline" className="gap-1.5 text-xs"><Link to={newEntryInBatchPath(batch.id)}><Plus className="h-3.5 w-3.5" /> {tr("gl:entry_batches.add_entry")}</Link></Button>}
-          {canWrite && drafts.length > 0 && <>
-            <Button size="sm" variant="outline" className="gap-1.5 text-xs" disabled={post.isPending} onClick={() => void run(true)}><CheckCircle className="h-3.5 w-3.5" /> {tr("gl:entry_batches.check")}</Button>
-            <Button size="sm" className="gap-1.5 text-xs" disabled={post.isPending} onClick={() => void run(false)}><Send className="h-3.5 w-3.5" /> {tr("gl:entry_batches.post_all", { count: drafts.length })}</Button>
+          {canEnter && <Button asChild size="sm" variant="outline" className="gap-1.5 text-xs"><Link to={newEntryInBatchPath(batch.id)}><Plus className="h-3.5 w-3.5" /> {tr("gl:entry_batches.add_entry")}</Link></Button>}
+          {(canEnter || canPost) && drafts.length > 0 && <>
+            <Button size="sm" variant="outline" className="gap-1.5 text-xs" disabled={post.isPending || !canPost} title={canPost ? undefined : tr("gl:scope.missing_post_right")} onClick={() => void run(true)}><CheckCircle className="h-3.5 w-3.5" /> {tr("gl:entry_batches.check")}</Button>
+            <Button size="sm" className="gap-1.5 text-xs" disabled={post.isPending || !canPost} title={canPost ? undefined : tr("gl:scope.missing_post_right")} onClick={() => void run(false)}><Send className="h-3.5 w-3.5" /> {tr("gl:entry_batches.post_all", { count: drafts.length })}</Button>
+            {!canPost && <MissingRight />}
           </>}
-          {canWrite && rows.length === 0 && Number(batch.entry_count) === 0 && <Button size="sm" variant="ghost" className="gap-1.5 text-xs text-destructive" disabled={remove.isPending}
+          {canEnter && rows.length === 0 && Number(batch.entry_count) === 0 && <Button size="sm" variant="ghost" className="gap-1.5 text-xs text-destructive" disabled={remove.isPending}
             onClick={async () => { if (await appConfirm(tr("gl:entry_batches.confirm_delete", { number: batch.batch_number }))) remove.mutate(batch.id, { onSuccess: () => onOpen(null) }); }}>
             <Trash2 className="h-3.5 w-3.5" /> {tr("gl:entry_batches.delete")}</Button>}
         </div>

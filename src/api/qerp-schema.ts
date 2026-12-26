@@ -4075,7 +4075,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Écritures avec leurs lignes et comptes */
+        /** Écritures avec leurs lignes et comptes ; toutes sans paramètre, sinon par mois, lot, écriture ou recherche */
         get: operations["listJournalEntries"];
         put?: never;
         /** Écriture manuelle : brouillon, lignes, sections, comptabilisation, en une transaction */
@@ -8722,7 +8722,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Écritures du grand livre avec lot, journal, pièce et lignes (toutes) */
+        /** Écritures du grand livre avec lot, journal, pièce et lignes ; toutes sans paramètre, sinon par mois, lot, écriture ou recherche */
         get: operations["listGlTransactions"];
         put?: never;
         post?: never;
@@ -8979,6 +8979,23 @@ export interface paths {
         };
         /** Ordres de maintenance liés à une écriture (V478) */
         get: operations["listJournalEntryMaintenanceOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gl/journal-entries/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nombre et totaux des écritures de la société par origine, statut et approbation, toutes dates et sur une plage (V499) */
+        get: operations["summarizeJournalEntries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10657,7 +10674,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Avoirs, acomptes et remboursements d'un client (relevé de compte) */
+        /** Encaissements, avoirs, acomptes et remboursements d'un client (relevé de compte) */
         get: operations["getCustomerStatementSources"];
         put?: never;
         post?: never;
@@ -10744,6 +10761,40 @@ export interface paths {
         };
         /** Balance âgée clients */
         get: operations["listArAging"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/aging/ledger": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comptes clients et avances clients au grand livre à une date, vide si le grand livre n'est pas actif (V497) */
+        get: operations["listArLedgerAt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ar/aging/at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Balance âgée clients à une date : factures émises, avoirs et acomptes non utilisés (V497) */
+        get: operations["listArAgingAt"];
         put?: never;
         post?: never;
         delete?: never;
@@ -27686,7 +27737,14 @@ export interface operations {
     };
     listJournalEntries: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+                lot?: string;
+                batch?: string;
+                entry?: string;
+                q?: string;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -42115,7 +42173,14 @@ export interface operations {
     };
     listGlTransactions: {
         parameters: {
-            query?: never;
+            query?: {
+                period?: string;
+                lot?: string;
+                batch?: string;
+                entry?: string;
+                q?: string;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -42767,6 +42832,51 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    summarizeJournalEntries: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -47235,6 +47345,94 @@ export interface operations {
     listArAging: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listArLedgerAt: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listArAgingAt: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

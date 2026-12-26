@@ -170,11 +170,24 @@ public class LedgerController {
   // ─── Écritures ───
 
   @GetMapping("/journal-entries")
-  @Operation(operationId = "listJournalEntries", summary = "Écritures avec leurs lignes et comptes")
-  public JsonNode journalEntries() {
+  @Operation(operationId = "listJournalEntries", summary = "Écritures avec leurs lignes et comptes ; toutes sans paramètre, sinon par mois, lot, écriture ou recherche")
+  public JsonNode journalEntries(@RequestParam(required = false) String period, @RequestParam(required = false) UUID lot,
+      @RequestParam(required = false) String batch, @RequestParam(required = false) UUID entry, @RequestParam(required = false) String q,
+      @RequestParam(required = false) Integer limit) {
+    EntryScope scope = new EntryScope(period, lot, batch, entry, q, limit);
+    if (!scope.isEmpty()) {
+      EntryScope.Query scoped = scope.entries();
+      return sql.list(scoped.sql(), scoped.args());
+    }
     return sql.list("SELECT e.*, coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.*, (SELECT to_jsonb(a) FROM (SELECT id, code, name FROM public.gl_accounts"
         + " WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e ORDER BY e.entry_date DESC");
+  }
+
+  @GetMapping("/journal-entries/summary")
+  @Operation(operationId = "summarizeJournalEntries", summary = "Nombre et totaux des écritures de la société par origine, statut et approbation, toutes dates et sur une plage (V499)")
+  public JsonNode entrySummary(@RequestParam(required = false) String from, @RequestParam(required = false) String to) {
+    return sql.list("SELECT * FROM public.gl_entry_summary(?::date, ?::date)", from, to);
   }
 
   @PostMapping("/journal-entries")
@@ -196,8 +209,15 @@ public class LedgerController {
   }
 
   @GetMapping("/transactions")
-  @Operation(operationId = "listGlTransactions", summary = "Écritures du grand livre avec lot, journal, pièce et lignes (toutes)")
-  public JsonNode transactions() {
+  @Operation(operationId = "listGlTransactions", summary = "Écritures du grand livre avec lot, journal, pièce et lignes ; toutes sans paramètre, sinon par mois, lot, écriture ou recherche")
+  public JsonNode transactions(@RequestParam(required = false) String period, @RequestParam(required = false) UUID lot,
+      @RequestParam(required = false) String batch, @RequestParam(required = false) UUID entry, @RequestParam(required = false) String q,
+      @RequestParam(required = false) Integer limit) {
+    EntryScope scope = new EntryScope(period, lot, batch, entry, q, limit);
+    if (!scope.isEmpty()) {
+      EntryScope.Query scoped = scope.transactions();
+      return sql.list(scoped.sql(), scoped.args());
+    }
     return sql.list("SELECT e.id, e.entry_number, e.piece_number, e.journal_code, e.entry_date, e.description, e.source, e.status, e.approval_status,"
         + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch,"
         // Lot de saisie d'origine (V492), même forme que la lecture Supabase.
