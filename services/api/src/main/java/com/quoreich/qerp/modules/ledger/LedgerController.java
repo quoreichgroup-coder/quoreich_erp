@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -199,7 +200,8 @@ public class LedgerController {
         + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch,"
         // Lot de saisie d'origine (V492), même forme que la lecture Supabase.
         + " (SELECT jsonb_agg(jsonb_build_object('entry_batch', (SELECT to_jsonb(b) FROM (SELECT id, batch_number FROM public.ar_invoice_batches WHERE id = i.entry_batch_id) b)))"
-        + " FROM public.ar_invoices i WHERE i.journal_entry_id = e.id) AS ar_invoices,"
+        + " FROM public.ar_invoices i WHERE i.journal_entry_id = e.id) AS ar_invoices, e.entry_batch_id,"
+        + " (SELECT to_jsonb(b) FROM (SELECT id, batch_number, description FROM public.gl_entry_batches WHERE id = e.entry_batch_id) b) AS entry_batch,"
         + " coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description, (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts"
         + " WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"
         + " FROM public.journal_entries e ORDER BY e.entry_date DESC, e.piece_number DESC");
@@ -459,6 +461,32 @@ public class LedgerController {
   @Operation(operationId = "postManualJournalEntries", summary = "Comptabiliser des écritures manuelles en brouillon, chacune avec son résultat (V494)")
   public JsonNode postManual(@RequestBody Map<String, Object> body) {
     return sql.call("post_manual_journal_entries", args("_entries", body.get("entries"), "_simulate", Boolean.TRUE.equals(body.get("simulate"))));
+  }
+
+  @GetMapping("/entry-batches")
+  @Operation(operationId = "listGlEntryBatches", summary = "Lots de saisie des écritures manuelles, avec leur état calculé (V495)")
+  public JsonNode entryBatches() {
+    return sql.list("SELECT * FROM public.gl_entry_batch_summary ORDER BY created_at DESC, batch_number DESC");
+  }
+
+  @PostMapping("/entry-batches")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createGlEntryBatch", summary = "Créer un lot de saisie nommé (V495)")
+  public JsonNode createEntryBatch(@RequestBody Map<String, Object> body) {
+    return sql.call("create_gl_entry_batch", args("_description", body.get("description")));
+  }
+
+  @DeleteMapping("/entry-batches/{id}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(operationId = "deleteGlEntryBatch", summary = "Supprimer un lot de saisie vide (V495)")
+  public void deleteEntryBatch(@PathVariable UUID id) {
+    sql.call("delete_gl_entry_batch", args("_batch", id));
+  }
+
+  @PostMapping("/journal-entries/move")
+  @Operation(operationId = "moveJournalEntriesToBatch", summary = "Ranger des brouillons dans un lot de saisie, ou les en sortir (V495)")
+  public JsonNode moveEntries(@RequestBody Map<String, Object> body) {
+    return sql.call("move_journal_entries_to_batch", args("_entries", body.get("entries"), "_batch", body.get("batch")));
   }
 
   @PostMapping("/journal-entries/{id}/submit")

@@ -12,5 +12,5 @@ export function lotSummary(entries: readonly LotEntry[]) {
   const debit = (list: readonly LotEntry[]) => list.reduce((t, e) => t + e.lines.reduce((s, l) => s + Number(l.debit), 0), 0);
   const booked = entries.filter((e) => e.status === "posted" || e.status === "reversed");
   const pending = entries.filter((e) => e.status === "pending");
-  return { booked: booked.length, debit: debit(booked), pending: pending.length, pendingDebit: debit(pending) };
+  return { booked: booked.length, debit: debit(booked), pending: pending.length, pendingDebit: debit(pending), drafts: entries.filter((e) => e.status === "draft").length };
 }

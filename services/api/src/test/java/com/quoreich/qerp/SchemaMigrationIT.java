@@ -159,6 +159,8 @@ class SchemaMigrationIT {
   private static final Set<String> CLES_AUTH_AJOUTEES = Set.of(
       // V492 — auteur du lot de saisie.
       "ar_invoice_batches/ar_invoice_batches_created_by_fkey",
+      // V495 — auteur du lot de saisie d'écritures.
+      "gl_entry_batches/gl_entry_batches_created_by_fkey",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "hr_employee_contracts/hr_employee_contracts_recorded_by_fkey",
 "hr_payroll_settings/hr_payroll_settings_rules_validated_by_fkey",
@@ -403,6 +405,8 @@ class SchemaMigrationIT {
           "expense_cancellations",
           // V492 — lots de saisie des factures clients.
           "ar_invoice_batches",
+          // V495 — lots de saisie des écritures manuelles.
+          "gl_entry_batches",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -973,7 +977,9 @@ class SchemaMigrationIT {
           // V493 — comptes débités et crédités des factures d'un lot.
           "ar_invoice_batch_entries",
           // V494 — transfert d'un lot ou d'écritures choisies, comptabilisation groupée des brouillons manuels.
-          "gl_transfer_selection_snapshot", "transfer_gl_selection", "post_manual_journal_entries");
+          "gl_transfer_selection_snapshot", "transfer_gl_selection", "post_manual_journal_entries",
+          // V495 — lots de saisie des écritures manuelles.
+          "guard_gl_entry_batch", "create_gl_entry_batch", "delete_gl_entry_batch", "move_journal_entries_to_batch");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1345,7 +1351,9 @@ class SchemaMigrationIT {
           // V470 — journal des annulations des notes de frais.
           "expense_cancellations/Lecture habilitée",
           // V492 — lots de saisie des factures clients.
-          "ar_invoice_batches/Lecture société");
+          "ar_invoice_batches/Lecture société",
+          // V495 — lots de saisie des écritures manuelles.
+          "gl_entry_batches/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1654,7 +1662,9 @@ class SchemaMigrationIT {
           "ap_invoices/trg_guard_budget_override", "expense_reports/trg_guard_budget_override",
           "expense_reports/trg_check_budget_on_expense_report",
           // V492 — lot de saisie attribué par la base.
-          "ar_invoices/trg_ar_invoice_batch");
+          "ar_invoices/trg_ar_invoice_batch",
+          // V495 — lot de saisie d'une écriture manuelle.
+          "journal_entries/trg_guard_gl_entry_batch");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
@@ -1673,7 +1683,9 @@ class SchemaMigrationIT {
       // V390 — échéance et retard des factures fournisseurs à la date du jour.
       "ap_invoice_due_status",
       // V492 — état calculé des lots de saisie.
-      "ar_invoice_batch_summary");
+      "ar_invoice_batch_summary",
+      // V495 — état calculé des lots de saisie d'écritures.
+      "gl_entry_batch_summary");
 
   /** Référence moins les retraits déclarés, chacun devant exister dans la référence. */
   private static Set<String> sans(Set<String> reference, Set<String> retraits) {

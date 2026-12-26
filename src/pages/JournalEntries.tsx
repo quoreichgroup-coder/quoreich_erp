@@ -7,6 +7,9 @@ import { appConfirm } from "@/lib/app-dialogs";
 import { entryAmount, isPostableDraft, type GlEntry } from "@/lib/gl-entries";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useState, useMemo, useRef, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useGlEntryBatches } from "@/hooks/use-gl-entry-batches";
+import { entryBatchPath } from "@/lib/gl-entry-batches";
 import { format } from "date-fns";
 import { enGB, fr } from "date-fns/locale";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
@@ -17,7 +20,7 @@ import { printSignatures, type GlDocumentSettings } from "@/lib/gl-books";
 import { entryStatusLabel, journalLabel, sourceLabel as glSourceLabel, statusLabel as glStatusLabel } from "@/lib/gl-labels";
 import { JournalEntryApproval } from "@/components/JournalEntryApproval";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
-import { CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, RotateCcw, Filter, Loader2 } from "lucide-react";
+import { ArrowLeft, CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, RotateCcw, Filter, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { FiscalYearLabel, useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { journalKpis } from "@/lib/gl-dashboard-kpis";
@@ -95,7 +98,7 @@ const JournalEntries = () => {
   const canPost = !!access?.roles?.some((r) => r === "admin" || r === "accountant");
   const postEntries = usePostManualEntries();
   const postDraft = async (e: JournalEntry) => {
-    if (await appConfirm(tr("gl:entries.confirm_post", { count: 1, total: fmt(entryAmount(e as GlEntry, "debit")), currency }))) postEntries.mutate([e.id]);
+    if (await appConfirm(tr("gl:entries.confirm_post", { count: 1, total: fmt(entryAmount(e as GlEntry, "debit")), currency }))) postEntries.mutate({ ids: [e.id] });
   };
   const currency = useTenantCurrency();
   const { data: journals = [] } = useAccountingJournals();
@@ -111,7 +114,15 @@ const JournalEntries = () => {
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterSource, setFilterSource] = useState("all");
-  const [showNewEntry, setShowNewEntry] = useState(false);
+  // Saisie ouverte depuis un lot : /journal?new=1&batch=<id>. Elle reste ouverte après chaque écriture, pour enchaîner.
+  const [params, setParams] = useSearchParams();
+  const fromBatch = params.get("batch");
+  const showNewEntry = params.get("new") === "1";
+  const setShowNewEntry = (on: boolean) => setParams(on ? { new: "1" } : {});
+  const { data: entryBatches = [] } = useGlEntryBatches();
+  const [chosenBatch, setChosenBatch] = useState("");
+  const batchId = fromBatch ?? chosenBatch;
+  const batch = entryBatches.find((b) => b.id === batchId);
 
   // New entry form state
   const [entryDate, setEntryDate] = useState<Date>(new Date());
@@ -179,6 +190,7 @@ const JournalEntries = () => {
       entry_date: isoDate(entryDate),
       description: entryDesc,
       source: "manual",
+      entry_batch_id: batchId || null,
       status,
       request_id: requestId.current,
       lines: lines.filter(l => l.account_id).map(l => ({
@@ -193,7 +205,7 @@ const JournalEntries = () => {
       return; // refus déjà affiché par la mutation ; la saisie reste ouverte
     }
     requestId.current = crypto.randomUUID();
-    setShowNewEntry(false);
+    if (!fromBatch) setShowNewEntry(false);
     setLines([
       { id: 1, account_id: "", label: "", debit: "", credit: "", analytics: {} },
       { id: 2, account_id: "", label: "", debit: "", credit: "", analytics: {} },
@@ -207,12 +219,17 @@ const JournalEntries = () => {
       <PageShell>
         <Breadcrumb items={[{ label: tr("gl:journal_entries.finance"), href: "/" }, { label: "GL", href: "/journal" }, { label: tr("gl:journal_entries.ecritures"), href: "/journal" }, { label: tr("gl:journal_entries.nouvelle_ecriture") }]} />
 
-        <PageHeader title={tr("gl:journal_entries.nouvelle_ecriture")} description={<p className="text-xs text-muted-foreground">{tr("gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={<Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs">
+        <PageHeader title={tr("gl:journal_entries.nouvelle_ecriture")} description={<p className="text-xs text-muted-foreground">{tr("gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={fromBatch
+          ? <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs"><Link to={entryBatchPath(fromBatch)}><ArrowLeft className="w-3.5 h-3.5" /> {tr("gl:entry_batches.back_to", { number: batch?.batch_number ?? "" })}</Link></Button>
+          : <Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs">
             <X className="w-3.5 h-3.5" /> {tr("gl:journal_entries.annuler")}
           </Button>} />
 
+        {fromBatch && batch && <p role="status" data-testid="je-batch-banner" className="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+          <span className="font-mono font-medium">{batch.batch_number}</span> · {batch.description} · {tr("gl:entry_batches.count", { count: Number(batch.entry_count) })}</p>}
+
         <div className="card-elevated p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label className="block text-xs font-medium text-foreground mb-1.5 uppercase tracking-wider">{tr("gl:journal_entries.date")}</label>
               <Popover>
@@ -239,6 +256,13 @@ const JournalEntries = () => {
             <label>
               <span className="block text-xs font-medium text-foreground mb-1.5 uppercase tracking-wider">{tr("gl:journal_entries.description")}</span>
               <Input className="h-9 text-xs" placeholder={tr("gl:journal_entries.libelle_de_l_ecriture")} value={entryDesc} onChange={(e) => setEntryDesc(e.target.value)} />
+            </label>
+            <label>
+              <span className="block text-xs font-medium text-foreground mb-1.5 uppercase tracking-wider">{tr("gl:transactions.lot_saisie")}</span>
+              <select className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-70" value={batchId} disabled={!!fromBatch} onChange={(e) => setChosenBatch(e.target.value)}>
+                <option value="">{tr("gl:entry_batches.no_batch")}</option>
+                {entryBatches.map((b) => <option key={b.id} value={b.id}>{b.batch_number} · {b.description}</option>)}
+              </select>
             </label>
           </div>
         </div>
@@ -443,6 +467,8 @@ const JournalEntries = () => {
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:journal_entries.origine")}</p><p className="text-sm"><span className={cn("text-[10px] px-2 py-0.5 rounded font-medium", sourceColors[selectedEntry.source])}>{sourceLabel(selectedEntry.source)}</span></p></div>
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:journal_entries.statut")}</p><StatusBadge status={entryStatusLabel(selectedEntry)} /></div>
                 <div className="col-span-1 sm:col-span-2"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:journal_entries.libelle")}</p><p className="text-sm">{selectedEntry.description || "—"}</p></div>
+                {entryBatches.filter((b) => b.id === selectedEntry.entry_batch_id).map((b) => <div key={b.id} className="col-span-1 sm:col-span-2"><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:transactions.lot_saisie")}</p>
+                  <Link className="text-sm text-primary underline-offset-2 hover:underline" to={entryBatchPath(b.id)}>{b.batch_number} · {b.description}</Link></div>)}
               </div>
               <JournalEntryApproval entry={selectedEntry} />
 

@@ -1130,7 +1130,9 @@
     "jl": "Jl",
     "selectionner_v0": "Sélectionner {{v0}}",
     "import_d_ecritures": "Import d'écritures",
-    "a_approuver": "À approuver"
+    "a_approuver": "À approuver",
+    "lot_drafts_one": "{{count}} brouillon",
+    "lot_drafts_other": "{{count}} brouillons"
   },
   "journal_entries": {
     "nouvelle_ecriture": "Nouvelle écriture",
@@ -1468,7 +1470,8 @@
       "total": "Total"
     },
     "select": "Sélectionner le lot {{batch}}",
-    "select_all": "Sélectionner les lots en attente"
+    "select_all": "Sélectionner les lots en attente",
+    "drafts": "Brouillons"
   },
   "posting_panel": {
     "not_used": "— Non utilisé —",
@@ -1839,6 +1842,49 @@
     "submitted_one": "{{count}} écriture soumise à approbation",
     "submitted_other": "{{count}} écritures soumises à approbation",
     "refused_one": "{{count}} écriture refusée, elle reste en brouillon",
-    "refused_other": "{{count}} écritures refusées, elles restent en brouillon"
+    "refused_other": "{{count}} écritures refusées, elles restent en brouillon",
+    "can_post_one": "{{count}} écriture peut être comptabilisée",
+    "can_post_other": "{{count}} écritures peuvent être comptabilisées",
+    "would_submit_one": "{{count}} écriture partira à l'approbation",
+    "would_submit_other": "{{count}} écritures partiront à l'approbation"
+  },
+  "entry_batches": {
+    "tab": "Lots de saisie",
+    "new": "Nouveau lot",
+    "new_hint": "Donnez un nom clair au lot, puis ajoutez-y vos écritures. Rien n'est comptabilisé avant votre demande.",
+    "placeholder": "Régularisations de décembre, inventaire annuel…",
+    "create": "Créer le lot",
+    "cancel": "Annuler",
+    "hint": "Un lot regroupe plusieurs écritures manuelles. Vous comptabilisez tout le lot, une sélection ou une seule écriture. Le lot est facultatif : une écriture peut rester sans lot.",
+    "list": "Lots de saisie des écritures",
+    "none": "Aucun lot. Créez le premier, puis ajoutez-y vos écritures.",
+    "description": "Description",
+    "created": "Créé le",
+    "dates": "Dates des écritures",
+    "drafts": "À comptabiliser",
+    "submitted": "À approuver",
+    "state": "État",
+    "gl_lots": "Lots du grand livre",
+    "state_empty": "Vide",
+    "state_to_post": "À comptabiliser",
+    "state_partial": "{{posted}} sur {{count}} comptabilisées",
+    "state_posted": "Comptabilisé",
+    "back": "Retour aux lots",
+    "back_to": "Retour au lot {{number}}",
+    "add_entry": "Nouvelle écriture dans ce lot",
+    "check": "Vérifier le lot",
+    "post_all": "Comptabiliser le lot ({{count}})",
+    "effect": "Un brouillon ne change aucun solde. La comptabilisation contrôle chaque écriture : équilibre, comptes, sections et période ouverte. Une écriture refusée reste en brouillon avec son motif, les autres passent. Au-dessus du seuil d'approbation, l'écriture part à l'approbation d'une autre personne.",
+    "empty": "Ce lot est vide. Ajoutez une écriture.",
+    "entries_of": "Écritures du lot {{number}}",
+    "print_title": "Lot de saisie {{number}}",
+    "delete": "Supprimer le lot vide",
+    "confirm_delete": "Supprimer le lot {{number}} ?",
+    "move": "Ranger dans un lot…",
+    "no_batch": "Sans lot",
+    "moved_one": "{{count}} écriture déplacée",
+    "moved_other": "{{count}} écritures déplacées",
+    "count_one": "{{count}} écriture",
+    "count_other": "{{count}} écritures"
   }
 }
