@@ -37,6 +37,7 @@ class ProcessusClientsGrandLivreIT {
   private static final String COMPTABLE = "aaaaaaaa-0497-0000-0000-000000000002";
   private static final String SAISIE = "aaaaaaaa-0497-0000-0000-000000000003";
   private static final String LECTEUR = "aaaaaaaa-0497-0000-0000-000000000004";
+  private static final String VALIDEUR = "aaaaaaaa-0497-0000-0000-000000000005";
 
   @DynamicPropertySource
   static void proprietes(DynamicPropertyRegistry registry) {
@@ -47,7 +48,7 @@ class ProcessusClientsGrandLivreIT {
   void preparer() {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     PostgresFixture.applySyscohada(DATABASE, A);
-    for (String u : new String[] {COMPTABLE, SAISIE, LECTEUR}) {
+    for (String u : new String[] {COMPTABLE, SAISIE, LECTEUR, VALIDEUR}) {
       owner("INSERT INTO auth.users (id) VALUES ('" + u + "') ON CONFLICT DO NOTHING;"
           + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + u + "', '" + A + "', 'Membre') ON CONFLICT (id) DO NOTHING");
     }
@@ -184,6 +185,24 @@ class ProcessusClientsGrandLivreIT {
     assertThat(texte("SELECT status FROM journal_entries WHERE id = '" + e + "'")).isEqualTo("posted");
     assertThatThrownBy(() -> ecriture(LECTEUR, "2043-01-11")).hasMessageContaining("row-level security");
     assertThatThrownBy(() -> asUser(LECTEUR, "SELECT create_gl_entry_batch('Lot du lecteur')::text")).hasMessageContaining("accounting.entry");
+  }
+
+  @Test
+  @DisplayName("V498 : comptabiliser sans saisir ; une écriture qui exige une approbation part en approbation au lieu de bloquer le lot")
+  void comptabiliserSansSaisir() throws SQLException {
+    owner("INSERT INTO erp_roles (id, tenant_id, name) VALUES ('aaaaaaaa-0497-0000-0000-0000000000bb', '" + A + "', 'Valideur comptable') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO erp_role_permissions (role_id, permission_code) VALUES ('aaaaaaaa-0497-0000-0000-0000000000bb', 'accounting.post_entry') ON CONFLICT DO NOTHING;"
+        + "INSERT INTO user_role_assignments (tenant_id, user_id, role_id) VALUES ('" + A + "', '" + VALIDEUR + "', 'aaaaaaaa-0497-0000-0000-0000000000bb') ON CONFLICT DO NOTHING");
+    String libre = ecriture(COMPTABLE, "2043-02-10"), soumise = ecriture(COMPTABLE, "2043-02-11");
+    assertThat(asUser(VALIDEUR, "SELECT outcome FROM post_manual_journal_entries(ARRAY['" + libre + "']::uuid[], false)")).isEqualTo("posted");
+    assertThatThrownBy(() -> ecriture(VALIDEUR, "2043-02-12")).hasMessageContaining("row-level security");
+    owner("INSERT INTO gl_control_settings (tenant_id, manual_approval) VALUES ('" + A + "', true) ON CONFLICT (tenant_id) DO UPDATE SET manual_approval = true");
+    try {
+      assertThat(asUser(VALIDEUR, "SELECT outcome FROM post_manual_journal_entries(ARRAY['" + soumise + "']::uuid[], false)")).isEqualTo("submitted");
+      assertThat(texte("SELECT status FROM journal_entries WHERE id = '" + soumise + "'")).isEqualTo("draft");
+    } finally {
+      owner("UPDATE gl_control_settings SET manual_approval = false WHERE tenant_id = '" + A + "'");
+    }
   }
 
   private static String ecriture(String user, String date) throws SQLException {

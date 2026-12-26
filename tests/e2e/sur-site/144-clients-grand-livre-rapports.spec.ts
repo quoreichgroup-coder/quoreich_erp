@@ -28,20 +28,32 @@ async function client(page: Page) {
 type Doc = { customer_id: string; outstanding: number };
 type Comptes = { receivable: number; receivable_pending: number; advances: number; advances_pending: number };
 
+const REGLAGES = "/api/v1/gl/transfers/AR/settings";
+type Api = Awaited<ReturnType<typeof client>>;
+/** Envoie au grand livre tout ce qui attend, jusqu'à aujourd'hui. */
+async function transferer(api: Api) {
+  const s = await api<{ token: string }>("get", `/api/v1/gl/transfers/AR/preview?to=${jour(0)}`);
+  return api<{ posted: number }>("post", "/api/v1/gl/transfers/AR/post", { to: jour(0), token: s.token });
+}
+
+// Même après un échec, la société revient au transfert à la validation : les autres parcours en dépendent.
+test.afterEach(async ({ page }) => {
+  if (!ids) return;
+  const api = await client(page);
+  const s = await api<Record<string, unknown>>("get", REGLAGES);
+  if (s.timing !== "on_request") return;
+  await transferer(api);
+  await api("put", REGLAGES, { timing: "on_post", batch_mode: s.batch_mode, consolidation: s.consolidation });
+});
+
 for (const mode of ["on_post", "on_request"] as const) {
   test(`du brouillon aux rapports, transfert ${mode}`, async ({ page }, info) => {
     test.skip(!ids, "identifiants du compte de test absents");
     const obs = surveiller(page);
     const api = await client(page);
     const avant = await api<Record<string, unknown>>("get", "/api/v1/gl/transfers/AR/settings");
-    // Rien ne doit attendre avant de changer de mode : la base le refuse, et le parcours mesure des écarts.
-    const transferer = async () => {
-      const s = await api<{ token: string }>("get", `/api/v1/gl/transfers/AR/preview?to=${jour(0)}`);
-      return api<{ posted: number }>("post", "/api/v1/gl/transfers/AR/post", { to: jour(0), token: s.token });
-    };
-    if (avant.timing === "on_request") await transferer();
-    const reglage = (timing: unknown) => api("put", "/api/v1/gl/transfers/AR/settings", { timing, batch_mode: avant.batch_mode, consolidation: avant.consolidation });
-    await reglage(mode);
+    if (avant.timing === "on_request") await transferer(api);
+    await api("put", REGLAGES, { timing: mode, batch_mode: avant.batch_mode, consolidation: avant.consolidation });
 
     const nom = `${NOMS[new Date().getMinutes() % NOMS.length]} ${new Date().toISOString().slice(5, 19).replace(/\D/g, "")}`;
     const c = (await api<{ id: string }>("post", "/api/v1/customers", { name: nom, creditLimit: 5_000_000, paymentTerms: 30 })).id;
@@ -77,7 +89,7 @@ for (const mode of ["on_post", "on_request"] as const) {
     await verifier("chèque impayé", 550_000, 350_000);
 
     if (mode === "on_request") {
-      expect((await transferer()).posted, "écritures transférées").toBeGreaterThan(0);
+      expect((await transferer(api)).posted, "écritures transférées").toBeGreaterThan(0);
       await verifier("après transfert", 550_000, 350_000);
     }
     const [l] = await api<Comptes[]>("get", `/api/v1/ar/aging/ledger?asOf=${jour(0)}`);
@@ -105,7 +117,6 @@ for (const mode of ["on_post", "on_request"] as const) {
     }
     await expect(page.getByTestId("gl-balance-sheet")).toContainText("Équilibré");
 
-    if (mode !== avant.timing) await reglage(avant.timing);
     await obs.joindre(info);
     expect(obs.inattendus(), "aucun refus, erreur ni accès au nuage").toEqual([]);
   });
