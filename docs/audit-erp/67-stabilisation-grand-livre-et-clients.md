@@ -52,3 +52,57 @@ Base jetable, poste chargé, sécurité par ligne active, `scripts/volume/`.
 Les deux dernières dépassent 2 s. La chaîne d'audit recalcule une empreinte par événement : l'échantillonner la viderait de son sens.
 Sur site, la compilation à la volée de PostgreSQL est coupée, comme sur Supabase : elle coûtait plus que les lectures.
 
+## 4. Écrans : même standard que Maintenance
+
+Demande du propriétaire du 26/12 : tableaux, panneaux, tablette et téléphone, champs de date.
+
+- **Tableaux.** Les listes du Grand livre, des Clients et des Fournisseurs utilisent le tableau commun : tri et filtre sur chaque
+  colonne, colonnes à choisir, pagination. Totaux et exports suivent les lignes filtrées.
+- **Panneau ou fenêtre.** Une pièce ou une fiche consultée, créée ou modifiée s'ouvre en panneau latéral. Une confirmation, un
+  motif ou une décision de trois champs au plus reste une fenêtre. La règle est écrite dans `docs/design-system.md`.
+- **États ordonnés.** Bilan, compte de résultat, SIG, états SYSCOHADA et lignes d'une pièce gardent leur ordre : ils ne se filtrent pas.
+
+Mesure automatique sur la société de démonstration, tous les onglets et formulaires, à 1440, 1024, 768 et 390 px :
+
+| Défaut | Avant | Après |
+|---|---|---|
+| Champs qui se chevauchent | 12 | 0 |
+| Champs de date ou de mois trop étroits | 12 | 0 |
+| Dates au format technique | 1 | 0 |
+| Tableaux hors standard | 60 | 12, tous ordonnés ou de saisie |
+| Tableaux qui défilent de côté | 100 | 66, en tablette pour l'essentiel |
+
+Un tableau large défile dans son cadre en tablette ; la page, elle, ne déborde jamais. Au téléphone il devient une suite de fiches.
+
+## 5. Tests
+
+| Contrôle | Résultat le 26-27/12/2026 |
+|---|---|
+| Tests unitaires de l'interface | 2 017 sur 2 017 : 2 015 au passage complet, 2 simulations incomplètes corrigées puis rejouées |
+| Navigateur, réponses simulées | 840 réussis, 18 ignorés (ils exigent une vraie session), 0 échec |
+| Toutes les routes à 320, 390, 768 et 1440 px | 4 sur 4 |
+| Vraie API et vraie base : Achats, Fournisseurs, Clients, Ventes, Trésorerie, Grand livre | 31 parcours réussis |
+| Java et PostgreSQL | une quarantaine de classes vertes sur ce lot ; aucun code Java ni SQL modifié depuis |
+
+Quatre parcours lisaient l'ancienne mise en page et un cinquième un texte traduit depuis : leurs repères ont été adaptés,
+les contrôles de montants sont inchangés. La suite Java complète sera rejouée par la CI à l'ouverture de la PR.
+
+## 6. Limites connues
+
+- Contrôle d'intégrité et préparation de clôture dépassent 2 s à 100 000 écritures (§ 3).
+- En anglais, les écrans Clients affichent encore le bandeau « écran non traduit ». Quelques textes restent en français seul :
+  retenues à la source, reprise des dettes, cours et réévaluation des devises.
+- Changer la date d'une facture ne recalcule pas son échéance.
+- Le référentiel SYSCOHADA et les règles de TVA attendent la validation de l'expert-comptable.
+- `demonstration` et les parcours du nuage ne sont pas rejoués : le nuage n'a pas V497 à V499.
+
+## 7. Présenter
+
+Démonstration : http://127.0.0.1:8197, société « Sahel Équipements SARL (démonstration) ».
+
+1. Comptes clients → Transactions : ouvrir une facture, puis filtrer la colonne « Client ».
+2. Comptes clients → Analyse d'âge : le total est comparé aux comptes 411 et 4191, écart nul.
+3. Comptes clients → Transactions → Lots : un lot, plusieurs factures, comptes débités et crédités.
+4. Grand livre → Transactions → Livres auxiliaires : transférer les factures en attente.
+5. Grand livre → Rapports : balance générale, grand livre, bilan.
+6. Grand livre → Contrôle : concordance des livres, intégrité, piste d'audit.
