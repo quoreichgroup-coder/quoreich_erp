@@ -68,7 +68,8 @@ test("coûts par ordre : le tri suit le montant, pas le texte", async ({ page })
   await tete(page, "order-costs", "actual").click();
   await menu(page, "order-costs", "actual").getByRole("button", { name: "Décroissant" }).click();
   await page.keyboard.press("Escape");
-  const premiers = page.locator("main tbody tr td:first-child");
+  // La page porte aussi le tableau du graphique : on lit celui des ordres.
+  const premiers = page.getByRole("table").filter({ has: tete(page, "order-costs", "actual") }).locator("tbody tr td:first-child");
   await expect(premiers.first()).toContainText("OT-2026-0012");
 });
 
