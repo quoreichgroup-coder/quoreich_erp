@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
@@ -81,12 +82,12 @@ export function CustomerStatementDialog({ open, onClose }: { open: boolean; onCl
   const money = (n: number) => `${fmt(n)} ${currency}`;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-4xl">
+      <SidePanelContent size="wide" readOnly>
         <DialogHeader><DialogTitle className="text-sm">{L("title")}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="statement-customer">{tr("receivables:common.client")}</Label>
-            <select id="statement-customer" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
+            <select id="statement-customer" className="w-full min-w-0 h-8 px-2 rounded-md border border-input bg-background text-xs" value={customerId} onChange={(e) => setCustomerId(e.target.value)}>
               <option value="">{L("choose")}</option>
               {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -116,7 +117,7 @@ export function CustomerStatementDialog({ open, onClose }: { open: boolean; onCl
               [L(st.closing >= 0 ? "due" : "in_favour"), money(Math.abs(st.closing)), true]]}
           />
         )}
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }

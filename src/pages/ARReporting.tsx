@@ -10,7 +10,9 @@ import { ExportMenu } from "@/components/ExportMenu";
 import { useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { day, LedgerList, RIGHT, text, TotalBar } from "@/components/ledger-grid";
+import { ARListState } from "@/components/ARListState";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ARReconciliation } from "@/pages/ARAgingAnalysis";
 import {
@@ -34,12 +36,12 @@ const fmt = (n: number) => formatNumber(Number(n || 0));
 const compact = (n: number) => formatNumber(n, { notation: "compact", maximumFractionDigits: 1 });
 const L = (key: string, values?: Record<string, unknown>) => tr(`receivables:report.${key}`, values);
 const SOURCES = Object.keys(REPORT_COLUMNS) as ReportSource[];
-const field = "h-11 w-full rounded-md border border-input bg-background px-2 text-xs sm:h-8";
+const field = "h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs sm:h-8";
 const chip = (on: boolean) => cn("h-11 rounded-md border px-3 text-xs sm:h-8", on ? "border-primary bg-primary/5 text-primary" : "border-border text-muted-foreground");
 const known = (key: string, fallback: string) => { const t = tr(key); return t === key || t === key.split(":")[1] ? fallback : t; };
 
 export default function ARReporting() {
-  const { i18n } = useTranslation("receivables");
+  const { i18n } = useTranslation(["receivables", "maintenance"]);
   useTranslation("payables");
   const currency = useTenantCurrency();
   const today = new Date().toISOString().slice(0, 10);
@@ -62,7 +64,7 @@ export default function ARReporting() {
   const exposures = useARCreditExposure();
   const agingAt = useARAgingAt(asOf);
   const agingToday = useARAgingAt(today);
-  const { data: templates = [] } = useReportTemplates("ar");
+  const { data: templates = [], isLoading: loadingTemplates, error: errorTemplates } = useReportTemplates("ar");
   const saveTemplate = useSaveReportTemplate();
   const deleteTemplate = useDeleteReportTemplate();
 
@@ -115,11 +117,12 @@ export default function ARReporting() {
     setGroupBy(REPORT_GROUPINGS[s].includes("client") ? "client" : "none");
     setFilters((f) => ({ from: f.from, to: f.to }));
   };
-  const exportReport = (format: Parameters<typeof exportTable>[0]) => {
+  /** `only` : lignes filtrées dans le tableau sans regroupement ; sinon tout le rapport, sous-totaux compris. */
+  const exportReport = (format: Parameters<typeof exportTable>[0], only?: ReportRow[]) => {
     const line = (r: ReportRow) => Object.fromEntries(cols.map((x) => [x.id, x.type === "amount" ? r[x.id] : display(x, r) === "—" ? "" : display(x, r)]));
     const sum = (name: string, t: Record<string, number>) => Object.fromEntries(cols.map((x, i) => [x.id, x.type === "amount" ? t[x.id] : i === 0 ? name : ""]));
-    const out = groups.flatMap((g) => [...g.rows.map(line), ...(groupBy === "none" ? [] : [sum(L("subtotal", { name: groupName(g.key) }), g.totals)])]);
-    exportTable(format, [...out, sum(tr("receivables:common.total"), totals)], cols.map((x) => ({ key: x.id, header: `${L(`c_${x.id}`)}${x.type === "amount" ? ` (${currency})` : ""}` })),
+    const out = only ? only.map(line) : groups.flatMap((g) => [...g.rows.map(line), ...(groupBy === "none" ? [] : [sum(L("subtotal", { name: groupName(g.key) }), g.totals)])]);
+    exportTable(format, [...out, sum(tr("receivables:common.total"), only ? reportTotals(source, only) : totals)], cols.map((x) => ({ key: x.id, header: `${L(`c_${x.id}`)}${x.type === "amount" ? ` (${currency})` : ""}` })),
       `rapport-clients-${source.replace("_", "-")}`, `${L("title")} : ${L(`src_${source}`)}`);
   };
   const save = async () => {
@@ -141,6 +144,10 @@ export default function ARReporting() {
     { id: "aging", title: L("chart_aging"), data: labels.map((name, i) => ({ name, amount: agingCustomerTotals(agingRows, limits).buckets[i] })) },
     { id: "top", title: L("chart_top"), data: agingRows.filter((r) => r.total > 0).slice(0, 5).map((r) => ({ name: r.customer_name, amount: r.total })) },
   ];
+  const numeric = (x: ReportColumn) => x.type === "amount" || x.type === "days";
+  const exportButton = (count: number, only?: ReportRow[]) => <ExportMenu size="sm" variant="outline" className="h-11 gap-1 text-xs sm:h-7" disabled={count === 0 || cols.length === 0} onPick={(f) => exportReport(f, only)}><Download className="h-3 w-3" />{L("export")}</ExportMenu>;
+  const totalBar = (t: Record<string, number>) => <TotalBar testId="report-total" label={tr("receivables:common.total")} values={cols.filter((x) => x.type === "amount").map((x) => [L(`c_${x.id}`), fmt(t[x.id])])} />;
+  const none = <ARListState loading={loading && !error} error={error}>{L("none")}</ARListState>;
   const position = source === "aging" || source === "customers";
 
   return (
@@ -206,27 +213,34 @@ export default function ARReporting() {
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" className="h-11 gap-1 text-xs sm:h-7" onClick={save} disabled={saveTemplate.isPending}><Save className="h-3 w-3" />{L("save")}</Button>
-                <ExportMenu size="sm" variant="outline" className="h-11 gap-1 text-xs sm:h-7" disabled={shown.length === 0 || cols.length === 0} onPick={exportReport}><Download className="h-3 w-3" />{L("export")}</ExportMenu>
+                {groupBy !== "none" && exportButton(shown.length)}
               </div>
             </div>
             {cols.length === 0 ? <p className="p-6 text-center text-xs text-muted-foreground">{L("no_column")}</p> : (
-              <div className="max-h-[36rem] overflow-auto">
-                <Table aria-label={L("title")} className="w-full text-xs">
-                  <thead><tr className="border-b border-border bg-muted/30">{cols.map((x) => <th key={x.id} className={cn("whitespace-nowrap px-3 py-2 font-medium text-muted-foreground", x.type === "amount" || x.type === "days" ? "text-right" : "text-left")}>{L(`c_${x.id}`)}</th>)}</tr></thead>
+              groupBy === "none" ? (
+                <LedgerList<ReportRow> key={source} id={`ar-report-${source}`} label={L("title")} rows={shown} rowKey={(r) => String(shown.indexOf(r))} rowTestId="report-row" empty={none}
+                  scope={JSON.stringify([filters, asOf])} tools={(list) => <div className="px-3 py-2">{exportButton(list.length, list)}</div>} total={(list) => totalBar(reportTotals(source, list))}
+                  columns={cols.map((x, i) => ({ key: x.id, label: L(`c_${x.id}`), kind: i === 0 ? "primary" as const : undefined, ...(numeric(x) ? RIGHT : {}),
+                    ...(["status", "bucket", "kind", "method"].includes(x.type) ? { filter: "values" as const } : {}), text: (r: ReportRow) => display(x, r),
+                    sort: (r: ReportRow) => (numeric(x) || x.type === "bucket" ? Number(r[x.id] ?? 0) : x.type === "date" ? String(r[x.id] ?? "") : display(x, r)) }))} />
+              ) : <>
+              <div className="md:max-h-[36rem] md:overflow-auto">
+                {/* Rapport regroupé : l'ordre des lignes porte les sous-totaux, il ne se trie pas par colonne. */}
+                <Table aria-label={L("title")} className="text-xs" mobileColumns={cols.map((x, i) => ({ label: L(`c_${x.id}`), kind: i === 0 ? "primary" as const : undefined }))}>
+                  <TableHeader><TableRow>{cols.map((x) => <TableHead key={x.id} className={cn("h-9 whitespace-nowrap px-3", numeric(x) && "text-right")}>{L(`c_${x.id}`)}</TableHead>)}</TableRow></TableHeader>
                   {groups.map((g) => (
-                    <tbody key={g.key}>
+                    <TableBody key={g.key}>
                       {g.rows.map((r, i) => (
-                        <tr key={i} className="border-b border-border/50 hover:bg-muted/20">{cols.map((x) => <td key={x.id} className={cn("px-3 py-2", (x.type === "amount" || x.type === "days") && "text-right tabular-nums")}>{display(x, r)}</td>)}</tr>
+                        <TableRow key={i}>{cols.map((x) => <TableCell key={x.id} className={cn("px-3 py-2", numeric(x) && "text-right tabular-nums max-md:text-left")}>{display(x, r)}</TableCell>)}</TableRow>
                       ))}
-                      {groupBy !== "none" && <tr className="border-b border-border bg-muted/20 font-medium" data-testid="report-subtotal">{cols.map((x, i) => <td key={x.id} className={cn("px-3 py-2", x.type === "amount" && "text-right tabular-nums")}>{x.type === "amount" ? fmt(g.totals[x.id]) : i === 0 ? L("subtotal", { name: groupName(g.key) }) : ""}</td>)}</tr>}
-                    </tbody>
+                      <TableRow className="bg-muted/20 font-medium max-md:border-primary/40" data-testid="report-subtotal">{cols.map((x, i) => <TableCell key={x.id} className={cn("px-3 py-2", x.type === "amount" ? "text-right tabular-nums max-md:text-left" : i > 0 && "max-md:hidden")}>{x.type === "amount" ? fmt(g.totals[x.id]) : i === 0 ? L("subtotal", { name: groupName(g.key) }) : ""}</TableCell>)}</TableRow>
+                    </TableBody>
                   ))}
-                  {shown.length === 0 && <tbody><tr><td colSpan={cols.length} className="py-6 text-center text-muted-foreground">
-                    {error ? <span role="alert">{tr("receivables:common.unavailable", { message: error.message })}</span> : loading ? tr("receivables:common.loading") : L("none")}
-                  </td></tr></tbody>}
-                  {shown.length > 0 && <tfoot><tr className="border-t-2 border-border font-semibold" data-testid="report-total">{cols.map((x, i) => <td key={x.id} className={cn("px-3 py-2", x.type === "amount" && "text-right tabular-nums")}>{x.type === "amount" ? fmt(totals[x.id]) : i === 0 ? tr("receivables:common.total") : ""}</td>)}</tr></tfoot>}
+                  {shown.length === 0 && <TableBody><TableRow><TableCell colSpan={cols.length} className="py-6 text-center text-muted-foreground">{none}</TableCell></TableRow></TableBody>}
                 </Table>
               </div>
+              {shown.length > 0 && totalBar(totals)}
+              </>
             )}
           </div>
 
@@ -253,24 +267,21 @@ export default function ARReporting() {
           <div className="card-elevated min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
               <h3 className="text-sm font-semibold">{L("templates")}</h3>
-              <Input aria-label={L("search")} placeholder={L("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 w-56 text-xs sm:h-8" />
+              <Input aria-label={L("search")} placeholder={L("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="h-11 w-full text-xs sm:h-8 sm:w-56" />
             </div>
-            <div className="overflow-x-auto"><Table aria-label={L("templates")} className="w-full text-xs">
-              <thead><tr className="border-b border-border bg-muted/30">{["t_name", "source", "t_columns", "t_created", "t_actions"].map((h) => <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{L(h)}</th>)}</tr></thead>
-              <tbody>
-                {templates.filter((t) => t.name.toLowerCase().includes(search.toLowerCase())).map((t) => (
-                  <tr key={t.id} className="border-b border-border">
-                    <td className="px-3 py-2 font-medium">{t.name}</td><td className="px-3 py-2">{isReportSource(t.data_source) ? L(`src_${t.data_source}`) : t.data_source}</td>
-                    <td className="px-3 py-2 tabular-nums">{(t.columns ?? []).length}</td><td className="px-3 py-2">{formatDate(String((t as { created_at?: string }).created_at ?? "").slice(0, 10))}</td>
-                    <td className="px-3 py-2"><div className="flex gap-1">
-                      <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-7 sm:w-7" aria-label={L("load", { name: t.name })} onClick={() => load(t)}><Eye className="h-3.5 w-3.5" /></Button>
-                      <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-7 sm:w-7" aria-label={L("remove", { name: t.name })} onClick={() => deleteTemplate.mutate(t.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
-                    </div></td>
-                  </tr>
-                ))}
-                {templates.length === 0 && <tr><td colSpan={5} className="py-6 text-center text-muted-foreground">{L("no_template")}</td></tr>}
-              </tbody>
-            </Table></div>
+            <LedgerList<ReportTemplate> id="ar-report-templates" label={L("templates")} scope={search} rowKey={(t) => t.id} rowTestId="report-template-row"
+              rows={errorTemplates ? [] : templates.filter((t) => t.name.toLowerCase().includes(search.toLowerCase()))}
+              empty={<ARListState loading={loadingTemplates} error={errorTemplates}>{L("no_template")}</ARListState>}
+              columns={[
+                text("name", L("t_name"), (t) => t.name, { kind: "primary", cellClassName: "font-medium" }),
+                text("source", L("source"), (t) => (isReportSource(t.data_source) ? L(`src_${t.data_source}`) : t.data_source), { filter: "values" }),
+                { key: "columns", label: L("t_columns"), ...RIGHT, text: (t) => String((t.columns ?? []).length), sort: (t) => (t.columns ?? []).length },
+                day("created", L("t_created"), (t) => String((t as { created_at?: string }).created_at ?? "").slice(0, 10) || null),
+                { key: "actions", label: L("t_actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (t) => <div className="flex justify-end gap-1">
+                  <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-7 sm:w-7" aria-label={L("load", { name: t.name })} onClick={() => load(t)}><Eye className="h-3.5 w-3.5" /></Button>
+                  <Button variant="ghost" size="icon" className="h-11 w-11 sm:h-7 sm:w-7" aria-label={L("remove", { name: t.name })} onClick={() => deleteTemplate.mutate(t.id)}><Trash2 className="h-3.5 w-3.5" /></Button>
+                </div> },
+              ]} />
           </div>
         </TabsContent>
       </Tabs>

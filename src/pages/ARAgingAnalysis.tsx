@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, Download } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
@@ -8,11 +8,13 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { ExportMenu } from "@/components/ExportMenu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, LedgerList, RIGHT, TotalBar } from "@/components/ledger-grid";
+import { ARListState } from "@/components/ARListState";
 import { useARAgingAt, useARLedgerAt } from "@/hooks/use-ar-data";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { agingLabels, DEFAULT_AGING_LIMITS, parseAgingLimits } from "@/lib/ap-aging";
-import { agingByCustomer, agingCustomerTotals, ledgerGap, receivablesSummary } from "@/lib/ar-aging";
+import { agingByCustomer, agingCustomerTotals, ledgerGap, receivablesSummary, type ARAgingCustomerRow, type ARAgingDocument } from "@/lib/ar-aging";
 import { exportTable } from "@/lib/table-export";
 import { formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
@@ -42,8 +44,28 @@ export function ARReconciliation({ asOf }: { asOf: string }) {
   );
 }
 
+const kind = (k: string) => tr(`receivables:common.kind_${k}`);
+
+/** Pièces ouvertes d'un client, sous sa ligne ; en fiches au téléphone. */
+function CustomerDocuments({ name, docs }: { name: string | null; docs: ARAgingDocument[] }) {
+  const columns = ["col_type", "col_document", "col_date", "col_due", "col_total", "col_settled", "col_outstanding", "col_days"].map((c) => tr(`receivables:aging.${c}`));
+  const number = "px-2 py-1 text-right tabular-nums";
+  return (
+    <Table aria-label={tr("receivables:aging.open_customer", { name })} className="text-xs" mobileColumns={columns.map((label, i) => ({ label, kind: i === 1 ? "primary" as const : undefined }))}>
+      <TableHeader><TableRow>{columns.map((c, i) => <TableHead key={c} className={cn("h-8 px-2", i > 3 && "text-right")}>{c}</TableHead>)}</TableRow></TableHeader>
+      <TableBody>{docs.map((d) => (
+        <TableRow key={d.document_id}>
+          <TableCell className="px-2 py-1">{kind(d.kind)}</TableCell><TableCell className="px-2 py-1 font-medium">{d.document_number}</TableCell>
+          <TableCell className="px-2 py-1">{formatDate(d.document_date)}</TableCell><TableCell className="px-2 py-1">{d.kind === "invoice" ? formatDate(d.due_date) : "—"}</TableCell>
+          <TableCell className={number}>{fmt(d.total)}</TableCell><TableCell className={number}>{fmt(d.settled)}</TableCell>
+          <TableCell className={cn(number, "font-medium")}>{fmt(d.outstanding)}</TableCell><TableCell className={number}>{d.days_overdue || "—"}</TableCell>
+        </TableRow>))}</TableBody>
+    </Table>
+  );
+}
+
 export default function ARAgingAnalysis() {
-  const { i18n } = useTranslation("receivables");
+  const { i18n } = useTranslation(["receivables", "maintenance"]);
   useTranslation("payables");
   const currency = useTenantCurrency();
   const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
@@ -55,10 +77,9 @@ export default function ARAgingAnalysis() {
   const { data, isPending, error } = useARAgingAt(asOf);
   const docs = useMemo(() => data ?? [], [data]);
   const rows = useMemo(() => agingByCustomer(docs, limits), [docs, limits]);
-  const totals = useMemo(() => agingCustomerTotals(rows, limits), [rows, limits]);
   const sum = useMemo(() => receivablesSummary(docs), [docs]);
-  const kind = (k: string) => tr(`receivables:common.kind_${k}`);
-  const columns = [tr("receivables:common.client"), ...labels, tr("receivables:aging.col_balance", { currency }), tr("receivables:aging.col_max_days")];
+  const balance = tr("receivables:aging.col_balance", { currency }), maxDays = tr("receivables:aging.col_max_days");
+  const toggle = (id: string) => setOpen((current) => (current === id ? null : id));
 
   return (
     <PageShell>
@@ -92,68 +113,36 @@ export default function ARAgingAnalysis() {
       </div>
 
       <div className="card-elevated min-w-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-3">
-          <h3 className="text-sm font-semibold text-foreground">{tr("receivables:aging.export_title", { date: formatDate(asOf) })}</h3>
-          <div className="flex flex-wrap gap-2">
-            <ExportMenu size="sm" variant="outline" className="h-11 gap-1 text-xs sm:h-7" disabled={rows.length === 0}
-              onPick={(f) => exportTable(f, [...rows.map((r) => ({ client: r.customer_name, ...Object.fromEntries(r.buckets.map((v, i) => [`b${i}`, v])), total: r.total, days: r.max_days_overdue })),
+        <h3 className="border-b border-border p-3 text-sm font-semibold text-foreground">{tr("receivables:aging.export_title", { date: formatDate(asOf) })}</h3>
+        {/* Cinquante clients par page : la balance se lit d'un bloc. */}
+        <LedgerList<ARAgingCustomerRow> id="ar-aging" label={tr("receivables:aging.by_customer")} rows={rows} rowKey={(r) => r.customer_id} rowTestId="ar-aging-row" pageSize={50}
+          onRow={(r) => toggle(r.customer_id)}
+          empty={<ARListState loading={isPending && !error} error={error}>{tr("receivables:aging.none")}</ARListState>}
+          columns={[
+            { key: "client", label: tr("receivables:common.client"), kind: "primary", cellClassName: "font-medium", text: (r) => r.customer_name, cell: (r) => (
+              <Button variant="ghost" size="sm" className="h-auto min-h-11 max-w-full justify-start gap-1 whitespace-normal px-1 text-left md:min-h-7" aria-expanded={open === r.customer_id} aria-label={tr("receivables:aging.open_customer", { name: r.customer_name })}
+                onClick={(event) => { event.stopPropagation(); toggle(r.customer_id); }}>
+                {open === r.customer_id ? <ChevronDown className="h-3.5 w-3.5 shrink-0" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0" />}{r.customer_name}
+              </Button>) },
+            ...labels.map((label, i) => ({ ...amount<ARAgingCustomerRow>(`b${i}`, label, (r) => r.buckets[i]),
+              cell: (r: ARAgingCustomerRow) => <span className={cn(i === labels.length - 1 && r.buckets[i] > 0 && "text-destructive")}>{fmt(r.buckets[i])}</span> })),
+            { ...amount<ARAgingCustomerRow>("total", balance, (r) => r.total), cellClassName: cn(RIGHT.cellClassName, "font-semibold") },
+            { key: "days", label: maxDays, ...RIGHT, text: (r) => String(r.max_days_overdue), sort: (r) => r.max_days_overdue },
+          ]}
+          tools={(shown) => <div className="flex flex-wrap gap-2 p-3">
+            <ExportMenu size="sm" variant="outline" className="h-11 gap-1 text-xs sm:h-7" disabled={shown.length === 0}
+              onPick={(f) => { const totals = agingCustomerTotals(shown, limits); exportTable(f, [...shown.map((r) => ({ client: r.customer_name, ...Object.fromEntries(r.buckets.map((v, i) => [`b${i}`, v])), total: r.total, days: r.max_days_overdue })),
                 { client: tr("receivables:common.total"), ...Object.fromEntries(totals.buckets.map((v, i) => [`b${i}`, v])), total: totals.total, days: "" }] as Record<string, unknown>[],
-                [{ key: "client", header: columns[0] }, ...labels.map((l, i) => ({ key: `b${i}`, header: l })), { key: "total", header: tr("receivables:aging.col_balance", { currency }) }, { key: "days", header: tr("receivables:aging.col_max_days") }],
-                `balance-agee-clients-${asOf}`, tr("receivables:aging.export_title", { date: formatDate(asOf) }))}><Download className="h-3 w-3" />{tr("receivables:aging.export")}</ExportMenu>
-            <ExportMenu size="sm" variant="outline" className="h-11 gap-1 text-xs sm:h-7" disabled={docs.length === 0}
-              onPick={(f) => exportTable(f, docs.map((d) => ({ ...d, kind: kind(d.kind) })) as unknown as Record<string, unknown>[],
+                [{ key: "client", header: tr("receivables:common.client") }, ...labels.map((l, i) => ({ key: `b${i}`, header: l })), { key: "total", header: balance }, { key: "days", header: maxDays }],
+                `balance-agee-clients-${asOf}`, tr("receivables:aging.export_title", { date: formatDate(asOf) })); }}><Download className="h-3 w-3" />{tr("receivables:aging.export")}</ExportMenu>
+            <ExportMenu size="sm" variant="outline" className="h-11 gap-1 text-xs sm:h-7" disabled={shown.length === 0}
+              onPick={(f) => { const ids = new Set(shown.map((r) => r.customer_id)); exportTable(f, docs.filter((d) => ids.has(d.customer_id)).map((d) => ({ ...d, kind: kind(d.kind) })) as unknown as Record<string, unknown>[],
                 [{ key: "customer_name", header: tr("receivables:common.client") }, { key: "kind", header: tr("receivables:aging.col_type") }, { key: "document_number", header: tr("receivables:aging.col_document") }, { key: "document_date", header: tr("receivables:aging.col_date") },
                   { key: "due_date", header: tr("receivables:aging.col_due") }, { key: "total", header: tr("receivables:aging.col_total") }, { key: "settled", header: tr("receivables:aging.col_settled") }, { key: "outstanding", header: tr("receivables:aging.col_outstanding") }, { key: "days_overdue", header: tr("receivables:aging.col_days") }],
-                `pieces-ouvertes-clients-${asOf}`, tr("receivables:aging.export_detail_title", { date: formatDate(asOf) }))}><Download className="h-3 w-3" />{tr("receivables:aging.export_detail")}</ExportMenu>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <Table aria-label={tr("receivables:aging.by_customer")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {columns.map((h, i) => <th key={h} className={cn("whitespace-nowrap px-3 py-2 font-medium text-muted-foreground", i === 0 ? "text-left" : "text-right")}>{h}</th>)}
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <Fragment key={r.customer_id}>
-                  <tr className="border-b border-border hover:bg-muted/20">
-                    <td className="px-1 py-1 font-medium">
-                      <Button variant="ghost" size="sm" className="h-11 justify-start gap-1 px-2 text-xs sm:h-7" aria-expanded={open === r.customer_id} aria-label={tr("receivables:aging.open_customer", { name: r.customer_name })}
-                        onClick={() => setOpen(open === r.customer_id ? null : r.customer_id)}>
-                        {open === r.customer_id ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{r.customer_name}
-                      </Button>
-                    </td>
-                    {r.buckets.map((v, i) => <td key={i} className={cn("px-3 py-2 text-right tabular-nums", i === r.buckets.length - 1 && v > 0 && "text-destructive")}>{fmt(v)}</td>)}
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmt(r.total)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">{r.max_days_overdue}</td>
-                  </tr>
-                  {open === r.customer_id && (
-                    <tr className="border-b border-border bg-muted/10"><td colSpan={columns.length} className="p-3">
-                      <Table aria-label={tr("receivables:aging.open_customer", { name: r.customer_name })} className="w-full text-xs">
-                        <thead><tr>{["col_type", "col_document", "col_date", "col_due", "col_total", "col_settled", "col_outstanding", "col_days"].map((c, i) =>
-                          <th key={c} className={cn("px-2 py-1 font-medium text-muted-foreground", i > 3 ? "text-right" : "text-left")}>{tr(`receivables:aging.${c}`)}</th>)}</tr></thead>
-                        <tbody>{docs.filter((d) => d.customer_id === r.customer_id).map((d) => (
-                          <tr key={d.document_id} className="border-t border-border/50">
-                            <td className="px-2 py-1">{kind(d.kind)}</td><td className="px-2 py-1 font-medium">{d.document_number}</td>
-                            <td className="px-2 py-1">{formatDate(d.document_date)}</td><td className="px-2 py-1">{d.kind === "invoice" ? formatDate(d.due_date) : "—"}</td>
-                            <td className="px-2 py-1 text-right tabular-nums">{fmt(d.total)}</td><td className="px-2 py-1 text-right tabular-nums">{fmt(d.settled)}</td>
-                            <td className="px-2 py-1 text-right font-medium tabular-nums">{fmt(d.outstanding)}</td><td className="px-2 py-1 text-right tabular-nums">{d.days_overdue || "—"}</td>
-                          </tr>))}</tbody>
-                      </Table>
-                    </td></tr>
-                  )}
-                </Fragment>
-              ))}
-              {rows.length === 0 && <tr><td colSpan={columns.length} className="py-6 text-center text-muted-foreground">
-                {error ? <span role="alert">{tr("receivables:common.unavailable", { message: (error as Error).message })}</span> : isPending ? tr("receivables:common.loading") : tr("receivables:aging.none")}
-              </td></tr>}
-            </tbody>
-            {rows.length > 0 && <tfoot><tr className="border-t-2 border-border font-semibold">
-              <td className="px-3 py-2">{tr("receivables:common.total")}</td>
-              {totals.buckets.map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums">{fmt(v)}</td>)}
-              <td className="px-3 py-2 text-right tabular-nums" data-testid="ar-aging-total">{fmt(totals.total)}</td><td />
-            </tr></tfoot>}
-          </Table>
-        </div>
+                `pieces-ouvertes-clients-${asOf}`, tr("receivables:aging.export_detail_title", { date: formatDate(asOf) })); }}><Download className="h-3 w-3" />{tr("receivables:aging.export_detail")}</ExportMenu>
+          </div>}
+          total={(shown) => { const totals = agingCustomerTotals(shown, limits); return <TotalBar testId="ar-aging-total" label={tr("receivables:common.total")} values={[...labels.map((l, i): [string, string] => [l, fmt(totals.buckets[i])]), [balance, fmt(totals.total)]]} />; }}
+          detail={(r) => open === r.customer_id && <CustomerDocuments name={r.customer_name} docs={docs.filter((d) => d.customer_id === r.customer_id)} />} />
       </div>
     </PageShell>
   );

@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { amount, day, LedgerList, RIGHT, text, TotalBar } from "@/components/ledger-grid";
+import { ARListState } from "@/components/ARListState";
 import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
@@ -13,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
   ShieldCheck, AlertTriangle, Clock, Search, Eye, Lock,
-  Bell, Mail, Smartphone, CreditCard, Loader2,
+  Bell, Mail, Smartphone, CreditCard,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PieChart, Pie, Cell, Legend, ResponsiveContainer, Tooltip } from "recharts";
@@ -22,10 +23,11 @@ import {
   useARNotificationRules, useToggleARNotificationRule,
   useARNotificationLog,
   usePeriodLocks, useTogglePeriodLock, useARAuditTrail, useARGeneralSettings,
+  type ARCreditExposureRow, type ARNotificationLogEntry, type ARNotificationRule, type PeriodLock,
 } from "@/hooks/use-ar-data";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+import { formatDateTime, formatMonth, formatNumber } from "@/lib/locale-format";
 import { ARDunningPanel } from "@/components/ARDunningPanel";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTenantProfiles } from "@/hooks/use-rbac-data";
@@ -44,20 +46,32 @@ const fmt = (n: number) => formatNumber(n);
 // Paliers du score calculé par ar_credit_exposure_view (V425) : 95 limite dépassée, 80 / 60 / 40 retard, 15 à jour.
 const riskTone = (score: number) => (score >= 80 ? "bg-destructive/10 text-destructive" : score >= 40 ? "bg-warning/10 text-warning" : "bg-success/10 text-success");
 
+type Exposure = NonNullable<ReturnType<typeof useARCreditExposure>["data"]>[number];
+const usageOf = (c: Exposure) => (c.credit_limit > 0 ? Math.round((c.outstanding / c.credit_limit) * 100) : 0);
+const breached = (c: Exposure) => c.credit_limit > 0 && c.outstanding > c.credit_limit;
+const sentLabel = (status: string) => tr(`receivables:control.sent_${["failed", "pending"].includes(status) ? status : "ok"}`);
+/** Canal d'une notification ; une valeur inconnue reste lisible telle quelle. */
+const channelLabel = (channel: string) => (channel === "in-app" ? tr("receivables:control.channel_in_app") : channel === "email" ? tr("receivables:control.channel_email") : channel.toUpperCase());
+const Channel = ({ channel }: { channel: string }) => (
+  <span className="inline-flex items-center gap-1 text-muted-foreground">
+    {channel.includes("email") && <Mail aria-hidden className="h-3 w-3" />}{channel.includes("sms") && <Smartphone aria-hidden className="h-3 w-3" />}{channelLabel(channel)}
+  </span>
+);
+
 export default function ARControl() {
-  useTranslation("receivables");
+  useTranslation(["receivables", "maintenance"]);
   const [activeTab, setActiveTab] = useState("credit");
   const [search, setSearch] = useState("");
   const [notifView, setNotifView] = useState<"rules" | "log">("rules");
 
-  const { data: exposures = [], isLoading: loadingExp } = useARCreditExposure();
-  const { data: notifRules = [] } = useARNotificationRules();
-  const { data: notifLog = [] } = useARNotificationLog(50);
-  const { data: locks = [] } = usePeriodLocks("AR");
+  const { data: exposures = [], isLoading: loadingExp, error: errorExp } = useARCreditExposure();
+  const { data: notifRules = [], isLoading: loadingRules, error: errorRules } = useARNotificationRules();
+  const { data: notifLog = [], isLoading: loadingLog, error: errorLog } = useARNotificationLog(50);
+  const { data: locks = [], isLoading: loadingLocks, error: errorLocks } = usePeriodLocks("AR");
   const toggleRule = useToggleARNotificationRule();
   const toggleLock = useTogglePeriodLock();
 
-  const { data: auditTrail = [] } = useARAuditTrail(100);
+  const { data: auditTrail = [], isLoading: loadingAudit, error: errorAudit } = useARAuditTrail(100);
   const { data: settings } = useARGeneralSettings();
   const { data: profiles = [] } = useTenantProfiles();
   const currency = useTenantCurrency();
@@ -134,55 +148,42 @@ export default function ARControl() {
       <TabsContent value="credit">{activeTab === "credit" && (
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
           <div className="min-w-0 rounded-lg border border-border bg-card lg:col-span-2">
-            <div className="p-3 border-b border-border flex flex-wrap justify-between items-center">
+            <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-semibold text-foreground">{tr("receivables:control.exposure_title")}</h3>
                 <p className="text-[11px] text-muted-foreground">{tr("receivables:control.exposure_hint")}</p>
               </div>
-              <div className="relative w-48">
+              <div className="relative w-full sm:w-48">
                 <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
                 <Input aria-label={tr("receivables:control.search_customer")} placeholder={tr("receivables:control.search_customer")} className="pl-8 h-8 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
               </div>
             </div>
-            <div className="overflow-x-auto">
-              <Table aria-label={tr("receivables:control.exposure_title")} className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-muted/30">
-                  {[tr("receivables:control.col_customer"), tr("receivables:control.col_limit"), tr("receivables:control.col_outstanding"), tr("receivables:control.col_usage"), tr("receivables:control.col_overdue"), tr("receivables:control.col_age"), tr("receivables:control.col_risk")].map(h => (
-                    <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr></thead>
-                <tbody>
-                  {loadingExp ? (
-                    <tr><td colSpan={7} className="p-6 text-center"><Loader2 className="w-4 h-4 animate-spin mx-auto" /></td></tr>
-                  ) : exposures.length === 0 ? (
-                    <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("receivables:control.no_customer")}</td></tr>
-                  ) : exposures.filter(c => !search || c.customer_name.toLowerCase().includes(search.toLowerCase())).map(c => {
-                    const usage = c.credit_limit > 0 ? Math.round((c.outstanding / c.credit_limit) * 100) : 0;
-                    const breached = c.credit_limit > 0 && c.outstanding > c.credit_limit;
-                    return (
-                      <tr key={c.customer_id} className={cn("border-b border-border hover:bg-muted/20", breached && "bg-destructive/5")}>
-                        <td className="px-3 py-2 font-medium">{c.customer_name}</td>
-                        <td className="px-3 py-2 font-mono text-right">{fmt(c.credit_limit)}</td>
-                        <td className={cn("px-3 py-2 font-mono text-right", breached && "text-destructive font-semibold")}>{fmt(c.outstanding)}</td>
-                        <td className="px-3 py-2 w-28">
-                          {c.credit_limit > 0 ? (
-                            <div className="flex items-center gap-2">
-                              <Progress value={Math.min(usage, 100)} className={cn("h-1.5", usage >= 100 ? "[&>div]:bg-destructive" : usage >= 80 ? "[&>div]:bg-warning" : "")} />
-                              <span className={cn("text-[10px] font-medium tabular-nums", usage >= 100 ? "text-destructive" : usage >= 80 ? "text-warning" : "text-muted-foreground")}>{usage}%</span>
-                            </div>
-                          ) : <span className="text-[10px] text-muted-foreground">—</span>}
-                        </td>
-                        <td className={cn("px-3 py-2 font-mono text-right", c.overdue > 0 && "text-destructive")}>{c.overdue > 0 ? fmt(c.overdue) : "—"}</td>
-                        <td className={cn("px-3 py-2 text-center", c.dso > highDays ? "text-destructive" : c.dso > mediumDays ? "text-warning" : "")}>{tr("receivables:control.days", { count: c.dso })}</td>
-                        <td className="px-3 py-2">
-                          <div className={cn("inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full", riskTone(c.risk_score))}>{c.risk_score}/100</div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-            </div>
+            <LedgerList<ARCreditExposureRow> id="ar-exposure" label={tr("receivables:control.exposure_title")} scope={search} rowKey={(c) => c.customer_id} rowTestId="ar-exposure-row"
+              rows={errorExp ? [] : exposures.filter(c => !search || c.customer_name.toLowerCase().includes(search.toLowerCase()))}
+              rowClass={(c) => (breached(c) ? "bg-destructive/5" : undefined)}
+              empty={<ARListState loading={loadingExp} error={errorExp}>{tr("receivables:control.no_customer")}</ARListState>}
+              total={(rows) => <TotalBar testId="ar-exposure-total" label={tr("receivables:common.total")} values={[
+                [tr("receivables:control.col_outstanding"), fmt(rows.reduce((s, c) => s + c.outstanding, 0))], [tr("receivables:control.col_overdue"), fmt(rows.reduce((s, c) => s + c.overdue, 0))]]} />}
+              columns={[
+                text("customer", tr("receivables:control.col_customer"), (c) => c.customer_name, { kind: "primary", cellClassName: "font-medium" }),
+                amount("limit", tr("receivables:control.col_limit"), (c) => c.credit_limit),
+                { ...amount<Exposure>("outstanding", tr("receivables:control.col_outstanding"), (c) => c.outstanding),
+                  cell: (c) => <span className={cn(breached(c) && "font-semibold text-destructive")}>{fmt(c.outstanding)}</span> },
+                { key: "usage", label: tr("receivables:control.col_usage"), text: (c) => (c.credit_limit > 0 ? `${usageOf(c)}%` : ""), sort: (c) => (c.credit_limit > 0 ? usageOf(c) : null), cell: (c) => {
+                  const usage = usageOf(c);
+                  return c.credit_limit > 0 ? (
+                    <div className="flex min-w-20 items-center gap-2">
+                      <Progress value={Math.min(usage, 100)} className={cn("h-1.5", usage >= 100 ? "[&>div]:bg-destructive" : usage >= 80 ? "[&>div]:bg-warning" : "")} />
+                      <span className={cn("text-xs font-medium tabular-nums", usage >= 100 ? "text-destructive" : usage >= 80 ? "text-warning" : "text-muted-foreground")}>{usage}%</span>
+                    </div>
+                  ) : <span className="text-muted-foreground">—</span>;
+                } },
+                { ...amount<Exposure>("overdue", tr("receivables:control.col_overdue"), (c) => c.overdue), cell: (c) => <span className={cn(c.overdue > 0 && "text-destructive")}>{c.overdue > 0 ? fmt(c.overdue) : "—"}</span> },
+                { key: "age", label: tr("receivables:control.col_age"), ...RIGHT, text: (c) => tr("receivables:control.days", { count: c.dso }), sort: (c) => c.dso,
+                  cell: (c) => <span className={cn(c.dso > highDays ? "text-destructive" : c.dso > mediumDays && "text-warning")}>{tr("receivables:control.days", { count: c.dso })}</span> },
+                { key: "risk", label: tr("receivables:control.col_risk"), text: (c) => `${c.risk_score}/100`, sort: (c) => c.risk_score,
+                  cell: (c) => <span className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold", riskTone(c.risk_score))}>{c.risk_score}/100</span> },
+              ]} />
           </div>
 
           <div className="min-w-0 rounded-lg border border-border bg-card p-4">
@@ -216,68 +217,36 @@ export default function ARControl() {
             <Button size="sm" variant={notifView === "log" ? "default" : "outline"} className="h-7 text-xs" onClick={() => setNotifView("log")}>{tr("receivables:control.log")}</Button>
           </div>
           {notifView === "rules" && (
-            <div className="bg-card border border-border rounded-lg">
+            <div className="min-w-0 bg-card border border-border rounded-lg">
               <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{tr("receivables:control.rules_title")}</h3></div>
-              <Table aria-label={tr("receivables:control.rules_title")} className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-muted/30">
-                  {[tr("receivables:control.col_trigger"), tr("receivables:control.col_channel"), tr("receivables:control.col_recipients"), tr("receivables:control.col_status"), tr("receivables:control.col_last"), tr("receivables:control.col_count"), tr("receivables:control.col_actions")].map(h => (
-                    <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr></thead>
-                <tbody>
-                  {notifRules.length === 0 ? (
-                    <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("receivables:control.no_rules")}</td></tr>
-                  ) : notifRules.map(r => (
-                    <tr key={r.id} className="border-b border-border hover:bg-muted/20">
-                      <td className="px-3 py-2 font-medium">{r.trigger_condition}</td>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1">
-                          {r.channel.includes("email") && <Mail className="w-3 h-3 text-muted-foreground" />}
-                          {r.channel.includes("sms") && <Smartphone className="w-3 h-3 text-muted-foreground" />}
-                          <span className="text-muted-foreground">{r.channel === "in-app" ? tr("receivables:control.channel_in_app") : r.channel === "email" ? tr("receivables:control.channel_email") : r.channel.toUpperCase()}</span>
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.recipients}</td>
-                      <td className="px-3 py-2"><StatusBadge status={r.is_active ? "success" : "warning"} label={r.is_active ? tr("receivables:control.active") : tr("receivables:control.paused")} /></td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.last_triggered_at ? formatDate(r.last_triggered_at) : "—"}</td>
-                      <td className="px-3 py-2 text-center font-mono">{r.trigger_count}</td>
-                      <td className="px-3 py-2">
-                        <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => toggleRule.mutate({ id: r.id, is_active: !r.is_active })}>{r.is_active ? tr("receivables:control.pause") : tr("receivables:control.resume")}</Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
+              <LedgerList<ARNotificationRule> id="ar-notification-rules" label={tr("receivables:control.rules_title")} rows={errorRules ? [] : notifRules} rowKey={(r) => r.id} rowTestId="ar-control-rule-row"
+                empty={<ARListState loading={loadingRules} error={errorRules}>{tr("receivables:control.no_rules")}</ARListState>}
+                columns={[
+                  text("trigger", tr("receivables:control.col_trigger"), (r) => r.trigger_condition, { kind: "primary", cellClassName: "font-medium" }),
+                  { key: "channel", label: tr("receivables:control.col_channel"), filter: "values", text: (r) => channelLabel(r.channel), cell: (r) => <Channel channel={r.channel} /> },
+                  text("recipients", tr("receivables:control.col_recipients"), (r) => r.recipients, { wide: true, cellClassName: "text-muted-foreground" }),
+                  { key: "status", label: tr("receivables:control.col_status"), filter: "values", text: (r) => tr(`receivables:control.${r.is_active ? "active" : "paused"}`),
+                    cell: (r) => <StatusBadge status={r.is_active ? "success" : "warning"} label={r.is_active ? tr("receivables:control.active") : tr("receivables:control.paused")} /> },
+                  day("last", tr("receivables:control.col_last"), (r) => r.last_triggered_at?.slice(0, 10) ?? null),
+                  amount("count", tr("receivables:control.col_count"), (r) => r.trigger_count),
+                  { key: "actions", label: tr("receivables:control.col_actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right",
+                    cell: (r) => <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => toggleRule.mutate({ id: r.id, is_active: !r.is_active })}>{r.is_active ? tr("receivables:control.pause") : tr("receivables:control.resume")}</Button> },
+                ]} />
             </div>
           )}
           {notifView === "log" && (
-            <div className="bg-card border border-border rounded-lg">
+            <div className="min-w-0 bg-card border border-border rounded-lg">
               <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{tr("receivables:control.log_title")}</h3></div>
-              <Table aria-label={tr("receivables:control.log_title")} className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-muted/30">
-                  {[tr("receivables:control.col_sent"), tr("receivables:control.col_customer"), tr("receivables:control.col_channel"), tr("receivables:control.col_detail"), tr("receivables:control.col_status")].map(h => (
-                    <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                  ))}
-                </tr></thead>
-                <tbody>
-                  {notifLog.length === 0 ? (
-                    <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{tr("receivables:control.no_log")}</td></tr>
-                  ) : notifLog.map(n => (
-                    <tr key={n.id} className="border-b border-border hover:bg-muted/20">
-                      <td className="px-3 py-2 font-mono text-muted-foreground">{formatDateTime(n.sent_at)}</td>
-                      <td className="px-3 py-2 font-medium">{n.customer_name || "—"}</td>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1">
-                          {n.channel.includes("email") && <Mail className="w-3 h-3 text-muted-foreground" />}
-                          {n.channel.includes("sms") && <Smartphone className="w-3 h-3 text-muted-foreground" />}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 text-muted-foreground max-w-xs truncate">{n.detail}</td>
-                      <td className="px-3 py-2"><StatusBadge status={n.status === "failed" ? "error" : n.status === "pending" ? "warning" : "success"} label={tr(`receivables:control.sent_${["failed", "pending"].includes(n.status) ? n.status : "ok"}`)} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
+              <LedgerList<ARNotificationLogEntry> id="ar-notification-log" label={tr("receivables:control.log_title")} rows={errorLog ? [] : notifLog} rowKey={(n) => n.id} rowTestId="ar-notification-row"
+                empty={<ARListState loading={loadingLog} error={errorLog}>{tr("receivables:control.no_log")}</ARListState>}
+                columns={[
+                  { key: "sent", label: tr("receivables:control.col_sent"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (n) => formatDateTime(n.sent_at), sort: (n) => n.sent_at },
+                  text("customer", tr("receivables:control.col_customer"), (n) => n.customer_name, { kind: "primary", cellClassName: "font-medium" }),
+                  { key: "channel", label: tr("receivables:control.col_channel"), filter: "values", text: (n) => channelLabel(n.channel), cell: (n) => <Channel channel={n.channel} /> },
+                  text("detail", tr("receivables:control.col_detail"), (n) => n.detail, { wide: true, cellClassName: "text-muted-foreground" }),
+                  { key: "status", label: tr("receivables:control.col_status"), filter: "values", text: (n) => sentLabel(n.status),
+                    cell: (n) => <StatusBadge status={n.status === "failed" ? "error" : n.status === "pending" ? "warning" : "success"} label={sentLabel(n.status)} /> },
+                ]} />
             </div>
           )}
         </div>
@@ -287,76 +256,53 @@ export default function ARControl() {
 
       {/* AUDIT */}
       <TabsContent value="audit">{activeTab === "audit" && (
-        <div className="bg-card border border-border rounded-lg">
+        <div className="min-w-0 bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border">
             <h3 className="text-sm font-semibold text-foreground">{tr("receivables:control.audit_title")}</h3>
             <p className="text-[11px] text-muted-foreground">{tr("receivables:control.audit_hint")}</p>
           </div>
-          <div className="overflow-x-auto">
-          <Table aria-label={tr("receivables:control.audit_title")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("receivables:control.col_date"), tr("receivables:control.col_user"), tr("receivables:control.col_action"), tr("receivables:control.col_batch"), tr("receivables:control.col_detail")].map(h => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {auditTrail.length === 0 ? (
-                <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{tr("receivables:control.no_audit")}</td></tr>
-              ) : auditTrail.map((a: any) => (
-                <tr key={a.id} className="border-b border-border hover:bg-muted/20">
-                  <td className="px-3 py-2 font-mono text-muted-foreground whitespace-nowrap">{formatDateTime(a.created_at)}</td>
-                  <td className="px-3 py-2 font-medium">{person(a.user_name)}</td>
-                  <td className="px-3 py-2"><StatusBadge status={a.action === "Posted" ? "success" : a.action === "Rejected" ? "error" : "info"} label={auditActionLabel(a.action)} /></td>
-                  <td className="px-3 py-2 font-mono whitespace-nowrap">{a.batch_id}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{auditDetail(a)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-          </div>
+          <LedgerList<any> id="ar-audit" label={tr("receivables:control.audit_title")} rows={errorAudit ? [] : auditTrail} rowKey={(a) => a.id} rowTestId="ar-audit-row"
+            empty={<ARListState loading={loadingAudit} error={errorAudit}>{tr("receivables:control.no_audit")}</ARListState>}
+            columns={[
+              { key: "date", label: tr("receivables:control.col_date"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (a) => formatDateTime(a.created_at), sort: (a) => a.created_at },
+              text("user", tr("receivables:control.col_user"), (a) => person(a.user_name), { cellClassName: "font-medium" }),
+              { key: "action", label: tr("receivables:control.col_action"), filter: "values", text: (a) => auditActionLabel(a.action),
+                cell: (a) => <StatusBadge status={a.action === "Posted" ? "success" : a.action === "Rejected" ? "error" : "info"} label={auditActionLabel(a.action)} /> },
+              text("batch", tr("receivables:control.col_batch"), (a) => a.batch_id, { kind: "primary", cellClassName: "font-mono md:whitespace-nowrap" }),
+              text("detail", tr("receivables:control.col_detail"), (a) => auditDetail(a), { wide: true, cellClassName: "text-muted-foreground" }),
+            ]} />
         </div>
       )}</TabsContent>
 
       {/* PERIOD LOCKS */}
       <TabsContent value="locks">{activeTab === "locks" && (
-        <div className="bg-card border border-border rounded-lg">
-          <div className="p-3 border-b border-border flex flex-wrap justify-between items-center">
+        <div className="min-w-0 bg-card border border-border rounded-lg">
+          <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-foreground">{tr("receivables:control.locks_title")}</h3>
             <div className="flex min-w-0 flex-wrap items-center gap-3">
               <PeriodLockCreate />
               <Link to="/settings?tab=fiscal" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline sm:min-h-0">{tr("receivables:control.calendar_link")}</Link>
             </div>
           </div>
-          <Table aria-label={tr("receivables:control.locks_title")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("receivables:control.col_period"), tr("receivables:control.col_status"), tr("receivables:control.col_closed_by"), tr("receivables:control.col_closed_at"), tr("receivables:control.col_action")].map(h => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {locks.length === 0 ? (
-                <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{tr("receivables:control.no_locks")}</td></tr>
-              ) : locks.map(p => (
-                <tr key={p.id} className="border-b border-border hover:bg-muted/20">
-                  <td className="px-3 py-2 font-medium">{p.period}</td>
-                  <td className="px-3 py-2"><StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? tr("receivables:control.closed") : tr("receivables:control.open")} /></td>
-                  <td className="px-3 py-2 text-muted-foreground">{person(p.closed_by)}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{p.closed_at ? formatDate(p.closed_at) : "—"}</td>
-                  <td className="px-3 py-2">
-                    {p.status === "open" ? (
-                      <Button size="sm" variant="outline" className="h-6 text-[10px]" disabled={toggleLock.isPending}
-                        onClick={() => toggleLock.mutate({ period: p.period, module: "AR", close: true })}>
-                        {tr("receivables:control.close")}
-                      </Button>
-                    ) : (
-                      // Réouverture : motif obligatoire, dans le calendrier central.
-                      <Link to="/settings?tab=fiscal" className="text-[10px] text-primary hover:underline">{tr("receivables:control.reopen")}</Link>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<PeriodLock> id="ar-period-locks" label={tr("receivables:control.locks_title")} rows={errorLocks ? [] : locks} rowKey={(p) => p.id} rowTestId="ar-period-row"
+            empty={<ARListState loading={loadingLocks} error={errorLocks}>{tr("receivables:control.no_locks")}</ARListState>}
+            columns={[
+              { key: "period", label: tr("receivables:control.col_period"), kind: "primary", cellClassName: "font-medium", text: (p) => formatMonth(p.period), sort: (p) => p.period },
+              { key: "status", label: tr("receivables:control.col_status"), filter: "values", text: (p) => tr(`receivables:control.${p.status === "closed" ? "closed" : "open"}`),
+                cell: (p) => <StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? tr("receivables:control.closed") : tr("receivables:control.open")} /> },
+              text("closed_by", tr("receivables:control.col_closed_by"), (p) => person(p.closed_by), { cellClassName: "text-muted-foreground" }),
+              day("closed_at", tr("receivables:control.col_closed_at"), (p) => p.closed_at?.slice(0, 10) ?? null),
+              { key: "action", label: tr("receivables:control.col_action"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right",
+                cell: (p) => p.status === "open" ? (
+                  <Button size="sm" variant="outline" className="h-7 text-xs" disabled={toggleLock.isPending}
+                    onClick={() => toggleLock.mutate({ period: p.period, module: "AR", close: true })}>
+                    {tr("receivables:control.close")}
+                  </Button>
+                ) : (
+                  // Réouverture : motif obligatoire, dans le calendrier central.
+                  <Link to="/settings?tab=fiscal" className="inline-flex min-h-11 items-center text-xs text-primary hover:underline md:min-h-0">{tr("receivables:control.reopen")}</Link>
+                ) },
+            ]} />
         </div>
       )}</TabsContent>
 
@@ -370,8 +316,8 @@ function PeriodLockCreate() {
   const toggle = useTogglePeriodLock();
   return (
     <div className="flex flex-wrap gap-2 items-center">
-      <Input type="month" className="h-7 text-xs w-36" value={period} onChange={e => setPeriod(e.target.value)} aria-label={tr("receivables:control.period_to_close")} />
-      <Button size="sm" variant="outline" className="h-7 text-xs" disabled={toggle.isPending || !period}
+      <Input type="month" className="h-8 text-xs" value={period} onChange={e => setPeriod(e.target.value)} aria-label={tr("receivables:control.period_to_close")} />
+      <Button size="sm" variant="outline" className="h-8 text-xs" disabled={toggle.isPending || !period}
         onClick={() => toggle.mutate({ period, module: "AR", close: true })}>{tr("receivables:control.close_period")}</Button>
     </div>
   );

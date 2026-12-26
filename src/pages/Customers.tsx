@@ -1,7 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { Attachments } from "@/components/Attachments";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AccountSetSelect } from "@/components/AccountSets";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
@@ -12,7 +12,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { amount, ClearGrid, LedgerTable, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
+import { ARListState } from "@/components/ARListState";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Pencil, Trash2, Users, Loader2 } from "lucide-react";
@@ -28,8 +32,10 @@ const emptyForm: { name: string; email: string; phone: string; address: string; 
 /** Libellé du statut ; la valeur stockée (active / inactive) ne change pas. */
 const statusLabel = (s: string) => s === "active" ? tr("receivables:customers.status_active") : s === "inactive" ? tr("receivables:customers.status_inactive") : s;
 
+const idOf = (c: Customer) => c.id;
+
 const Customers = () => {
-  useTranslation("receivables");
+  useTranslation(["receivables", "maintenance"]);
   const currency = useTenantCurrency();
   const { data: customers = [], isLoading, error } = useCustomers();
   const createCustomer = useCreateCustomer();
@@ -41,8 +47,6 @@ const Customers = () => {
   const deleteCustomer = useDeleteCustomer();
   // Actions groupées : sélection de fiches, export, activation / désactivation.
   const setStatus = useSetCustomersStatus();
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const toggle = (id: string) => setSelected((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -55,6 +59,34 @@ const Customers = () => {
     c.name.toLowerCase().includes(search.toLowerCase()) ||
     (c.email || "").toLowerCase().includes(search.toLowerCase())
   );
+
+  // Les limites de crédit sont tenues dans la devise de la société, quelle que soit la devise du client.
+  const formatCurrency = (value: number) => formatMoney(value, currency);
+  const sel = useSelection<Customer>(customers, idOf);
+  const grid = useGrid<Customer>("ar-customers", [
+    { key: "select", label: tr("receivables:transactions.col_selection"), kind: "selection", pin: "start",
+      render: (c) => <SelectCell sel={sel} id={c.id} label={tr("receivables:customers.select", { name: c.name })} /> },
+    text("name", tr("receivables:customers.col_name"), (c) => c.name, { kind: "primary", cellClassName: "font-medium text-foreground" }),
+    text("email", tr("receivables:customers.email"), (c) => c.email, { wide: true, cellClassName: "text-muted-foreground" }),
+    text("phone", tr("receivables:customers.col_phone"), (c) => c.phone, { cellClassName: "text-muted-foreground md:whitespace-nowrap" }),
+    text("tax_id", tr("receivables:customers.col_tax_id"), (c) => c.tax_id, { cellClassName: "font-mono text-muted-foreground" }),
+    { key: "status", label: tr("receivables:customers.col_status"), filter: "values", text: (c) => statusLabel(c.status),
+      cell: (c) => <Badge variant={c.status === "active" ? "default" : "secondary"} className={c.status === "active" ? "bg-success/10 text-success hover:bg-success/10" : ""}>{statusLabel(c.status)}</Badge> },
+    { ...amount<Customer>("limit", tr("receivables:customers.col_limit"), (c) => c.credit_limit || 0), cell: (c) => <span className="font-medium">{formatCurrency(c.credit_limit || 0)}</span> },
+    { key: "actions", label: tr("receivables:customers.col_actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right",
+      cell: (c) => <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+        <Button variant="ghost" size="icon" className="h-11 w-11 md:h-8 md:w-8" aria-label={tr("receivables:customers.edit_label", { name: c.name })} onClick={() => openEdit(c)}>
+          <Pencil className="w-4 h-4 text-muted-foreground" />
+        </Button>
+        <Button variant="ghost" size="icon" className="h-11 w-11 md:h-8 md:w-8" aria-label={tr("receivables:customers.delete_label", { name: c.name })} onClick={() => { setDeletingCustomer(c); setDeleteDialogOpen(true); }}>
+          <Trash2 className="w-4 h-4 text-destructive" />
+        </Button>
+      </div> },
+  ], error ? [] : filtered);
+  const page = useLedgerPage(grid, search);
+  // Un client masqué par la recherche ou un filtre ne reste pas dans une action groupée.
+  const { clear } = sel, view = `${grid.filterKey}|${search}`;
+  useEffect(() => { clear(); }, [view, clear]);
 
   // Une nouvelle fiche part des valeurs par défaut de la société (Paramètres → Général) ; chacune reste modifiable.
   const openCreate = () => {
@@ -111,9 +143,6 @@ const Customers = () => {
     }
   };
 
-  // Les limites de crédit sont tenues dans la devise de la société, quelle que soit la devise du client.
-  const formatCurrency = (amount: number) => formatMoney(amount, currency);
-
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("receivables:customers.crumb_sales") }, { label: tr("receivables:common.module"), href: "/receivables" }, { label: tr("receivables:customers.crumb_master") }]} />
@@ -157,11 +186,11 @@ const Customers = () => {
                 </div>
               </CardHeader>
               <CardContent className="p-0">
-                {selected.size > 0 && (
+                {sel.chosen.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-border bg-muted/30 text-xs" data-testid="customers-bulk-bar">
-                    <span className="font-medium">{tr("receivables:customers.selected", { n: selected.size })}</span>
+                    <span className="font-medium">{tr("receivables:customers.selected", { n: sel.chosen.length })}</span>
                     <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f,
-                      customers.filter((c) => selected.has(c.id)).map((c) => ({ nom: c.name, email: c.email ?? "", telephone: c.phone ?? "",
+                      sel.chosen.map((c) => ({ nom: c.name, email: c.email ?? "", telephone: c.phone ?? "",
                         identifiant_fiscal: c.tax_id ?? "", adresse: c.address ?? "", limite_credit: c.credit_limit ?? 0,
                         delai_paiement: c.payment_terms ?? "", statut: statusLabel(c.status) })),
                       [{ key: "nom", header: tr("receivables:customers.col_name") }, { key: "email", header: tr("receivables:customers.col_email") }, { key: "telephone", header: tr("receivables:customers.col_phone") },
@@ -169,85 +198,25 @@ const Customers = () => {
                         { key: "limite_credit", header: tr("receivables:customers.col_limit") }, { key: "delai_paiement", header: tr("receivables:customers.col_terms") },
                         { key: "statut", header: tr("receivables:customers.col_status") }], tr("receivables:customers.file_selection"), tr("receivables:customers.export_title"))}>{tr("receivables:customers.export_selection")}</ExportMenu>
                     <Button size="sm" variant="outline" className="h-7 text-xs" disabled={setStatus.isPending}
-                      onClick={() => setStatus.mutate({ ids: [...selected], status: "inactive" }, { onSuccess: () => setSelected(new Set()) })}>{tr("receivables:customers.deactivate")}</Button>
+                      onClick={() => setStatus.mutate({ ids: sel.chosen.map(idOf), status: "inactive" }, { onSuccess: clear })}>{tr("receivables:customers.deactivate")}</Button>
                     <Button size="sm" variant="outline" className="h-7 text-xs" disabled={setStatus.isPending}
-                      onClick={() => setStatus.mutate({ ids: [...selected], status: "active" }, { onSuccess: () => setSelected(new Set()) })}>{tr("receivables:customers.reactivate")}</Button>
-                    <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelected(new Set())}>{tr("receivables:customers.clear_selection")}</Button>
+                      onClick={() => setStatus.mutate({ ids: sel.chosen.map(idOf), status: "active" }, { onSuccess: clear })}>{tr("receivables:customers.reactivate")}</Button>
+                    <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={clear}>{tr("receivables:customers.clear_selection")}</Button>
                   </div>
                 )}
-                <div className="overflow-x-auto">
-                  <Table aria-label={tr("receivables:customers.directory")}>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="w-10">
-                          <input type="checkbox" aria-label={tr("receivables:customers.select_all")} className="rounded border-input"
-                            checked={filtered.length > 0 && filtered.every((c) => selected.has(c.id))}
-                            onChange={(e) => setSelected(e.target.checked ? new Set(filtered.map((c) => c.id)) : new Set())} />
-                        </TableHead>
-                        <TableHead>{tr("receivables:customers.col_name")}</TableHead>
-                        <TableHead className="hidden md:table-cell">{tr("receivables:customers.email")}</TableHead>
-                        <TableHead className="hidden lg:table-cell">{tr("receivables:customers.col_phone")}</TableHead>
-                        <TableHead className="hidden lg:table-cell">{tr("receivables:customers.col_tax_id")}</TableHead>
-                        <TableHead>{tr("receivables:customers.col_status")}</TableHead>
-                        <TableHead className="text-right">{tr("receivables:customers.col_limit")}</TableHead>
-                        <TableHead className="text-right">{tr("receivables:customers.col_actions")}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {isLoading ? (
-                        <TableRow>
-                          <TableCell colSpan={8} className="text-center py-8">
-                            <Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" />
-                          </TableCell>
-                        </TableRow>
-                      ) : error ? (
-                        <TableRow>
-                          <TableCell colSpan={8} role="alert" className="text-center py-8 text-destructive">{tr("receivables:common.unavailable", { message: (error as Error).message })}</TableCell>
-                        </TableRow>
-                      ) : filtered.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">{tr("receivables:customers.none")}</TableCell>
-                        </TableRow>
-                      ) : (
-                        filtered.map(customer => (
-                          <TableRow key={customer.id}>
-                            <TableCell>
-                              <input type="checkbox" aria-label={tr("receivables:customers.select", { name: customer.name })} className="rounded border-input"
-                                checked={selected.has(customer.id)} onChange={() => toggle(customer.id)} />
-                            </TableCell>
-                            <TableCell className="font-medium text-foreground">{customer.name}</TableCell>
-                            <TableCell className="hidden md:table-cell text-muted-foreground">{customer.email}</TableCell>
-                            <TableCell className="hidden lg:table-cell text-muted-foreground">{customer.phone}</TableCell>
-                            <TableCell className="hidden lg:table-cell font-mono text-xs text-muted-foreground">{customer.tax_id}</TableCell>
-                            <TableCell>
-                              <Badge variant={customer.status === "active" ? "default" : "secondary"} className={customer.status === "active" ? "bg-success/10 text-success hover:bg-success/10" : ""}>
-                                {statusLabel(customer.status)}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-right font-medium">{formatCurrency(customer.credit_limit || 0)}</TableCell>
-                            <TableCell className="text-right">
-                              <div className="flex flex-wrap items-center justify-end gap-1">
-                                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("receivables:customers.edit_label", { name: customer.name })} onClick={() => openEdit(customer)}>
-                                  <Pencil className="w-4 h-4 text-muted-foreground" />
-                                </Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={tr("receivables:customers.delete_label", { name: customer.name })} onClick={() => { setDeletingCustomer(customer); setDeleteDialogOpen(true); }}>
-                                  <Trash2 className="w-4 h-4 text-destructive" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                {(grid.activeFilters > 0 || grid.sorts.length > 0) && <div className="flex justify-end px-4 pb-2"><ClearGrid grid={grid} /></div>}
+                <LedgerTable grid={grid} page={page} label={tr("receivables:customers.directory")} rowKey={idOf} rowTestId="customer-row" onRow={openEdit}
+                  heads={{ select: <SelectAllHead sel={sel} pageIds={grid.rows.map(idOf)} label={tr("receivables:customers.select_all")} /> }}
+                  empty={<ARListState loading={isLoading} error={error}>{tr("receivables:customers.none")}</ARListState>} />
+                {grid.rows.length > 0 && <TotalBar testId="ar-customers-total" label={`${tr("receivables:customers.kpi_count")} : ${grid.rows.length}`}
+                  values={[[tr("receivables:customers.col_limit"), formatCurrency(grid.rows.reduce((s, c) => s + (c.credit_limit || 0), 0))]]} />}
               </CardContent>
             </Card>
           </div>
 
       {/* Create/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg">
+        <SidePanelContent size="form">
           <DialogHeader>
             <DialogTitle>{editingCustomer ? tr("receivables:customers.edit_title") : tr("receivables:customers.new_title")}</DialogTitle>
           </DialogHeader>
@@ -286,7 +255,7 @@ const Customers = () => {
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="customer-currency">{tr("receivables:customers.field_currency")}</Label>
-              <select id="customer-currency" className="h-9 px-3 rounded-md border border-input bg-background text-sm"
+              <select id="customer-currency" className="h-9 w-full min-w-0 px-3 rounded-md border border-input bg-background text-sm"
                 value={form.currency || baseCurrency} onChange={(e) => setForm(f => ({ ...f, currency: e.target.value === baseCurrency ? "" : e.target.value }))}>
                 {currencyChoices(baseCurrency, rates, form.currency || null).map((c) => <option key={c} value={c}>{c === baseCurrency ? tr("receivables:customers.company_currency", { currency: c }) : c}</option>)}
               </select>
@@ -303,7 +272,7 @@ const Customers = () => {
               {(createCustomer.isPending || updateCustomer.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editingCustomer ? tr("receivables:customers.save") : tr("receivables:customers.create")}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </SidePanelContent>
       </Dialog>
 
       {/* Delete Confirmation */}

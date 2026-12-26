@@ -1,8 +1,11 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appConfirm } from "@/lib/app-dialogs";
-import { Table } from "@/components/ui/table";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { amount, LedgerList, RIGHT, text } from "@/components/ledger-grid";
+import { ARListState } from "@/components/ARListState";
 import { PageHeader } from "@/components/PageHeader";
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -66,6 +69,32 @@ function ActiveField({ checked, onChange }: { checked: boolean; onChange: (activ
 const ActiveState = ({ active }: { active: boolean }) => (
   <span className={active ? "text-success" : "text-muted-foreground"}>● {active ? tr("receivables:settings.active") : tr("receivables:settings.inactive")}</span>
 );
+
+const select = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-xs";
+
+/** Actions d'une ligne de réglage. */
+const RowActions = ({ children }: { children: ReactNode }) => <div className="flex flex-wrap justify-end gap-1 [&_button]:h-7 [&_button]:text-xs max-md:[&_button]:min-h-11">{children}</div>;
+const ACTIONS = { kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right" } as const;
+
+/** Saisie d'une ligne de réglage : la liste reste visible derrière. */
+function EditPanel({ title, error, disabled, onSave, onClose, children }: {
+  title: string; error?: string | false; disabled: boolean; onSave: () => void; onClose: () => void; children: ReactNode;
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+      <SidePanelContent size="form">
+        <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
+        <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 [&_label:not(.flex)]:space-y-1.5 [&_label]:text-xs">{children}</div>
+        {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
+        <DialogFooter>
+          <Button size="sm" variant="outline" onClick={onClose}>{tr("receivables:settings.cancel")}</Button>
+          <Button size="sm" disabled={disabled} onClick={onSave}>{tr("receivables:settings.save")}</Button>
+        </DialogFooter>
+      </SidePanelContent>
+    </Dialog>
+  );
+}
+const editTitle = (name: string) => `${tr("receivables:settings.edit")} · ${name}`;
 
 function GeneralTab() {
   const { data, isPending, error } = useARGeneralSettings();
@@ -153,7 +182,7 @@ function GeneralTab() {
 
 export function PaymentTermsTab() {
   // Affiché aussi dans les paramètres centraux : l'onglet charge lui-même ses traductions.
-  useTranslation("receivables");
+  useTranslation(["receivables", "maintenance"]);
   const remove = useDeleteARPaymentTerm();
   const { data: terms = [], isLoading, error } = useARPaymentTerms();
   const upsert = useUpsertARPaymentTerm();
@@ -161,45 +190,34 @@ export function PaymentTermsTab() {
   // L'enregistrement se fait par code : une création avec un code existant remplacerait l'autre condition sans le dire.
   const duplicate = editing && terms.some(t => t.id !== editing.id && t.code.trim().toLowerCase() === editing.code.trim().toLowerCase());
   return (
-    <div className="bg-card border border-border rounded-lg">
-      <div className="p-3 border-b border-border flex flex-wrap justify-between items-center">
+    <div className="min-w-0 bg-card border border-border rounded-lg">
+      <div className="p-3 border-b border-border flex flex-wrap gap-2 justify-between items-center">
         <h3 className="text-sm font-semibold text-foreground">{tr("receivables:settings.tab_payment")}</h3>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditing({ code: "", label: "", days: 30, discount_percent: 0, is_active: true })}>+ {tr("receivables:settings.add_term")}</Button>
       </div>
-      {isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : error ? <LoadError error={error as Error} /> : (
-        <Table aria-label={tr("receivables:settings.tab_payment")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30">
-            {[tr("receivables:settings.col_code"), tr("receivables:settings.col_label"), tr("receivables:settings.col_days"), tr("receivables:settings.col_discount"), tr("receivables:settings.active"), tr("receivables:settings.col_actions")].map(h => <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {terms.map(t => (
-              <tr key={t.id} className="border-b border-border hover:bg-muted/20">
-                <td className="px-3 py-2 font-mono">{t.code}</td>
-                <td className="px-3 py-2 font-medium">{t.label}</td>
-                <td className="px-3 py-2">{t.days}</td>
-                <td className="px-3 py-2">{formatNumber(Number(t.discount_percent))} %</td>
-                <td className="px-3 py-2"><ActiveState active={t.is_active} /></td>
-                <td className="px-3 py-2 flex flex-wrap gap-1"><Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditing(t)}>{tr("receivables:settings.edit")}</Button>
-                  <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={remove.isPending}
-                    onClick={async () => { if ((await appConfirm(tr("receivables:settings.confirm_delete_term", { code: t.code })))) remove.mutate(t.id); }}>{tr("receivables:settings.delete")}</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+      <LedgerList<any> id="ar-payment-terms" label={tr("receivables:settings.tab_payment")} rows={error ? [] : terms} rowKey={(t) => t.id} rowTestId="ar-term-row"
+        empty={<ARListState loading={isLoading} error={error}>{tr("receivables:settings.no_term")}</ARListState>}
+        columns={[
+          text("code", tr("receivables:settings.col_code"), (t) => t.code, { kind: "primary", cellClassName: "font-mono" }),
+          text("label", tr("receivables:settings.col_label"), (t) => t.label, { wide: true, cellClassName: "font-medium" }),
+          amount("days", tr("receivables:settings.col_days"), (t) => t.days),
+          { key: "discount", label: tr("receivables:settings.col_discount"), ...RIGHT, text: (t) => `${formatNumber(Number(t.discount_percent))} %`, sort: (t) => Number(t.discount_percent) },
+          { key: "active", label: tr("receivables:settings.active"), filter: "values", text: (t) => (t.is_active ? tr("receivables:settings.active") : tr("receivables:settings.inactive")), cell: (t) => <ActiveState active={t.is_active} /> },
+          { key: "actions", label: tr("receivables:settings.col_actions"), ...ACTIONS, cell: (t) => <RowActions>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(t)}>{tr("receivables:settings.edit")}</Button>
+            <Button size="sm" variant="ghost" className="text-destructive" disabled={remove.isPending}
+              onClick={async () => { if ((await appConfirm(tr("receivables:settings.confirm_delete_term", { code: t.code })))) remove.mutate(t.id); }}>{tr("receivables:settings.delete")}</Button>
+          </RowActions> },
+        ]} />
       {editing && (
-        <div className="p-4 border-t border-border bg-muted/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2 items-end">
-          <label><span className="text-[10px]">{tr("receivables:settings.col_code")}</span><Input className="h-8 text-xs" value={editing.code} onChange={e => setEditing({ ...editing, code: e.target.value })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_label")}</span><Input className="h-8 text-xs" value={editing.label} onChange={e => setEditing({ ...editing, label: e.target.value })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_days")}</span><Input type="number" className="h-8 text-xs" value={editing.days} onChange={e => setEditing({ ...editing, days: parseInt(e.target.value) || 0 })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_discount")}</span><Input type="number" step="0.1" className="h-8 text-xs" value={editing.discount_percent} onChange={e => setEditing({ ...editing, discount_percent: parseFloat(e.target.value) || 0 })} /></label>
+        <EditPanel title={editing.id ? editTitle(editing.code) : tr("receivables:settings.add_term")} error={duplicate && tr("receivables:settings.duplicate_term")}
+          disabled={upsert.isPending || Boolean(duplicate) || !editing.code.trim()} onClose={() => setEditing(null)} onSave={() => upsert.mutate(editing, { onSuccess: () => setEditing(null) })}>
+          <label><span>{tr("receivables:settings.col_code")}</span><Input value={editing.code} onChange={e => setEditing({ ...editing, code: e.target.value })} /></label>
+          <label><span>{tr("receivables:settings.col_label")}</span><Input value={editing.label} onChange={e => setEditing({ ...editing, label: e.target.value })} /></label>
+          <label><span>{tr("receivables:settings.col_days")}</span><Input type="number" value={editing.days} onChange={e => setEditing({ ...editing, days: parseInt(e.target.value) || 0 })} /></label>
+          <label><span>{tr("receivables:settings.col_discount")}</span><Input type="number" step="0.1" value={editing.discount_percent} onChange={e => setEditing({ ...editing, discount_percent: parseFloat(e.target.value) || 0 })} /></label>
           <ActiveField checked={editing.is_active !== false} onChange={is_active => setEditing({ ...editing, is_active })} />
-          <div className="flex flex-wrap gap-1">
-            <Button size="sm" className="h-7 text-xs" disabled={upsert.isPending || Boolean(duplicate) || !editing.code.trim()} onClick={() => upsert.mutate(editing, { onSuccess: () => setEditing(null) })}>{tr("receivables:settings.save")}</Button>
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(null)}>{tr("receivables:settings.cancel")}</Button>
-          </div>
-          {duplicate && <p role="alert" className="col-span-full text-[11px] text-destructive">{tr("receivables:settings.duplicate_term")}</p>}
-        </div>
+        </EditPanel>
       )}
     </div>
   );
@@ -224,42 +242,27 @@ function NumberingTab() {
         <p className="text-[11px] text-muted-foreground">{tr("receivables:settings.numbering_hint")}{" "}
           <Link className="text-primary underline" to="/settings?tab=numbering">{tr("receivables:settings.numbering_link")}</Link></p>
       </div>
-      {isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : error ? <LoadError error={error as Error} /> : (
-        <Table aria-label={tr("receivables:settings.numbering_title")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30">
-            {[tr("receivables:settings.col_type"), tr("receivables:settings.col_prefix"), tr("receivables:settings.col_format"), tr("receivables:settings.col_next"), tr("receivables:settings.col_reset"), tr("receivables:settings.col_actions")].map(h => <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {series.map(n => editId === n.id ? (
-              <tr key={n.id} className="border-b border-border bg-muted/10">
-                <td className="px-3 py-2 font-medium">{typeLabel(n.doc_type)}</td>
-                <td className="px-3 py-2"><Input aria-label={tr("receivables:settings.col_prefix")} className="h-7 text-xs font-mono" value={draft.prefix} onChange={e => setDraft({ ...draft, prefix: e.target.value })} /></td>
-                <td className="px-3 py-2"><Input aria-label={tr("receivables:settings.field_format")} className="h-7 text-xs font-mono" value={draft.format} aria-invalid={Boolean(issue)} onChange={e => setDraft({ ...draft, format: e.target.value })} />
-                  {issue && <p role="alert" className="mt-1 text-[11px] text-destructive">{tr(`settings:numbering.issues.${issue}`)}</p>}</td>
-                <td className="px-3 py-2"><Input aria-label={tr("receivables:settings.field_next")} type="number" className="h-7 text-xs" value={draft.next_number} onChange={e => setDraft({ ...draft, next_number: parseInt(e.target.value) || 0 })} /></td>
-                <td className="px-3 py-2">
-                  <select aria-label={tr("receivables:settings.field_reset")} className="h-7 text-xs border border-input rounded px-2 bg-background" value={draft.reset_frequency} onChange={e => setDraft({ ...draft, reset_frequency: e.target.value })}>
-                    {Object.entries(RESETS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
-                </td>
-                <td className="px-3 py-2 flex flex-wrap gap-1">
-                  <Button size="sm" className="h-6 text-[10px]" disabled={update.isPending || Boolean(issue)}
-                    onClick={() => update.mutate({ id: n.id, ...draft }, { onSuccess: () => { setEditId(null); void qc.invalidateQueries({ queryKey: ["numbering-registry"] }); } })}>{tr("receivables:settings.save")}</Button>
-                  <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditId(null)}>{tr("receivables:settings.cancel")}</Button>
-                </td>
-              </tr>
-            ) : (
-              <tr key={n.id} className="border-b border-border hover:bg-muted/20">
-                <td className="px-3 py-2 font-medium">{typeLabel(n.doc_type)}</td>
-                <td className="px-3 py-2 font-mono">{n.prefix}</td>
-                <td className="px-3 py-2 font-mono text-muted-foreground">{n.format}</td>
-                <td className="px-3 py-2 font-mono">{nextNumber(n.doc_type, n.next_number)}</td>
-                <td className="px-3 py-2">{RESETS[n.reset_frequency] ?? n.reset_frequency}</td>
-                <td className="px-3 py-2"><Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => { setEditId(n.id); setDraft(n); }}>{tr("receivables:settings.edit")}</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+      <LedgerList<any> id="ar-numbering" label={tr("receivables:settings.numbering_title")} rows={error ? [] : series} rowKey={(n) => n.id} rowTestId="ar-series-row"
+        empty={<ARListState loading={isLoading} error={error}>{tr("receivables:settings.no_series")}</ARListState>}
+        columns={[
+          text("type", tr("receivables:settings.col_type"), (n) => typeLabel(n.doc_type), { kind: "primary", cellClassName: "font-medium" }),
+          text("prefix", tr("receivables:settings.col_prefix"), (n) => n.prefix, { cellClassName: "font-mono" }),
+          text("format", tr("receivables:settings.col_format"), (n) => n.format, { cellClassName: "font-mono text-muted-foreground" }),
+          { key: "next", label: tr("receivables:settings.col_next"), ...RIGHT, text: (n) => String(nextNumber(n.doc_type, n.next_number)), sort: (n) => Number(nextNumber(n.doc_type, n.next_number)) },
+          text("reset", tr("receivables:settings.col_reset"), (n) => RESETS[n.reset_frequency] ?? n.reset_frequency, { filter: "values" }),
+          { key: "actions", label: tr("receivables:settings.col_actions"), ...ACTIONS, cell: (n) => <RowActions><Button size="sm" variant="ghost" onClick={() => { setEditId(n.id); setDraft(n); }}>{tr("receivables:settings.edit")}</Button></RowActions> },
+        ]} />
+      {editId && (
+        <EditPanel title={editTitle(typeLabel(draft.doc_type))} error={issue && tr(`settings:numbering.issues.${issue}`)} disabled={update.isPending || Boolean(issue)} onClose={() => setEditId(null)}
+          onSave={() => update.mutate({ id: editId, ...draft }, { onSuccess: () => { setEditId(null); void qc.invalidateQueries({ queryKey: ["numbering-registry"] }); } })}>
+          <label><span>{tr("receivables:settings.col_prefix")}</span><Input className="font-mono" value={draft.prefix} onChange={e => setDraft({ ...draft, prefix: e.target.value })} /></label>
+          <label><span>{tr("receivables:settings.field_format")}</span><Input className="font-mono" value={draft.format} aria-invalid={Boolean(issue)} onChange={e => setDraft({ ...draft, format: e.target.value })} /></label>
+          <label><span>{tr("receivables:settings.field_next")}</span><Input type="number" value={draft.next_number} onChange={e => setDraft({ ...draft, next_number: parseInt(e.target.value) || 0 })} /></label>
+          <label><span>{tr("receivables:settings.field_reset")}</span>
+            <select className={select} value={draft.reset_frequency} onChange={e => setDraft({ ...draft, reset_frequency: e.target.value })}>
+              {Object.entries(RESETS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select></label>
+        </EditPanel>
       )}
     </div>
   );
@@ -274,47 +277,36 @@ function DunningTab() {
   // Même règle que les conditions : l'enregistrement se fait par niveau, un doublon remplacerait l'existant.
   const duplicate = editing && rules.some(d => d.id !== editing.id && d.level === editing.level);
   return (
-    <div className="bg-card border border-border rounded-lg">
-      <div className="p-3 border-b border-border flex flex-wrap justify-between">
+    <div className="min-w-0 bg-card border border-border rounded-lg">
+      <div className="p-3 border-b border-border flex flex-wrap gap-2 justify-between">
         <h3 className="text-sm font-semibold text-foreground">{tr("receivables:settings.dunning_title")}</h3>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditing({ level: Math.max(0, ...rules.map(d => d.level)) + 1, days_overdue: 0, action: "", fee_amount: 0, template: "", is_active: true })}>+ {tr("receivables:settings.add_level")}</Button>
       </div>
-      {isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : error ? <LoadError error={error as Error} /> : (
-        <Table aria-label={tr("receivables:settings.dunning_title")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30">
-            {[tr("receivables:settings.col_level"), tr("receivables:settings.col_days_overdue"), tr("receivables:settings.col_action"), tr("receivables:settings.col_late_fee", { currency }), tr("receivables:settings.col_template"), tr("receivables:settings.active"), tr("receivables:settings.col_actions")].map(h => <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {rules.map(d => (
-              <tr key={d.id} className="border-b border-border hover:bg-muted/20">
-                <td className="px-3 py-2 font-medium">{tr("receivables:settings.level", { level: d.level })}</td>
-                <td className="px-3 py-2">{d.days_overdue}+</td>
-                <td className="px-3 py-2">{d.action}</td>
-                <td className="px-3 py-2 font-mono">{formatNumber(Number(d.fee_amount))}</td>
-                <td className="px-3 py-2 text-muted-foreground">{d.template}</td>
-                <td className="px-3 py-2"><ActiveState active={d.is_active} /></td>
-                <td className="px-3 py-2 flex flex-wrap gap-1"><Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditing(d)}>{tr("receivables:settings.edit")}</Button>
-                  <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={remove.isPending}
-                    onClick={async () => { if ((await appConfirm(tr("receivables:settings.confirm_delete_level", { level: d.level })))) remove.mutate(d.id); }}>{tr("receivables:settings.delete")}</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      )}
+      <LedgerList<any> id="ar-dunning-rules" label={tr("receivables:settings.dunning_title")} rows={error ? [] : rules} rowKey={(d) => d.id} rowTestId="ar-dunning-rule-row"
+        empty={<ARListState loading={isLoading} error={error}>{tr("receivables:settings.no_level")}</ARListState>}
+        columns={[
+          { key: "level", label: tr("receivables:settings.col_level"), kind: "primary", cellClassName: "font-medium", text: (d) => tr("receivables:settings.level", { level: d.level }), sort: (d) => d.level },
+          { key: "days", label: tr("receivables:settings.col_days_overdue"), ...RIGHT, text: (d) => `${d.days_overdue}+`, sort: (d) => d.days_overdue },
+          text("action", tr("receivables:settings.col_action"), (d) => d.action, { wide: true }),
+          amount("fee", tr("receivables:settings.col_late_fee", { currency }), (d) => Number(d.fee_amount)),
+          text("template", tr("receivables:settings.col_template"), (d) => d.template, { wide: true, cellClassName: "text-muted-foreground" }),
+          { key: "active", label: tr("receivables:settings.active"), filter: "values", text: (d) => (d.is_active ? tr("receivables:settings.active") : tr("receivables:settings.inactive")), cell: (d) => <ActiveState active={d.is_active} /> },
+          { key: "actions", label: tr("receivables:settings.col_actions"), ...ACTIONS, cell: (d) => <RowActions>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(d)}>{tr("receivables:settings.edit")}</Button>
+            <Button size="sm" variant="ghost" className="text-destructive" disabled={remove.isPending}
+              onClick={async () => { if ((await appConfirm(tr("receivables:settings.confirm_delete_level", { level: d.level })))) remove.mutate(d.id); }}>{tr("receivables:settings.delete")}</Button>
+          </RowActions> },
+        ]} />
       {editing && (
-        <div className="p-4 border-t border-border bg-muted/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2 items-end">
-          <label><span className="text-[10px]">{tr("receivables:settings.col_level")}</span><Input type="number" className="h-8 text-xs" value={editing.level} onChange={e => setEditing({ ...editing, level: parseInt(e.target.value) || 1 })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_days_overdue")}</span><Input type="number" className="h-8 text-xs" value={editing.days_overdue} onChange={e => setEditing({ ...editing, days_overdue: parseInt(e.target.value) || 0 })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_action")}</span><Input className="h-8 text-xs" value={editing.action} onChange={e => setEditing({ ...editing, action: e.target.value })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_fee", { currency })}</span><Input type="number" className="h-8 text-xs" value={editing.fee_amount} onChange={e => setEditing({ ...editing, fee_amount: parseFloat(e.target.value) || 0 })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_template")}</span><Input className="h-8 text-xs" value={editing.template || ""} onChange={e => setEditing({ ...editing, template: e.target.value })} /></label>
+        <EditPanel title={editing.id ? editTitle(tr("receivables:settings.level", { level: rules.find(d => d.id === editing.id)?.level ?? editing.level })) : tr("receivables:settings.add_level")} error={duplicate && tr("receivables:settings.duplicate_level")}
+          disabled={upsert.isPending || Boolean(duplicate)} onClose={() => setEditing(null)} onSave={() => upsert.mutate(editing, { onSuccess: () => setEditing(null) })}>
+          <label><span>{tr("receivables:settings.col_level")}</span><Input type="number" value={editing.level} onChange={e => setEditing({ ...editing, level: parseInt(e.target.value) || 1 })} /></label>
+          <label><span>{tr("receivables:settings.col_days_overdue")}</span><Input type="number" value={editing.days_overdue} onChange={e => setEditing({ ...editing, days_overdue: parseInt(e.target.value) || 0 })} /></label>
+          <label className="sm:col-span-2"><span>{tr("receivables:settings.col_action")}</span><Input value={editing.action} onChange={e => setEditing({ ...editing, action: e.target.value })} /></label>
+          <label><span>{tr("receivables:settings.col_fee", { currency })}</span><Input type="number" value={editing.fee_amount} onChange={e => setEditing({ ...editing, fee_amount: parseFloat(e.target.value) || 0 })} /></label>
           <ActiveField checked={editing.is_active !== false} onChange={is_active => setEditing({ ...editing, is_active })} />
-          <div className="flex flex-wrap gap-1">
-            <Button size="sm" className="h-7 text-xs" disabled={upsert.isPending || Boolean(duplicate)} onClick={() => upsert.mutate(editing, { onSuccess: () => setEditing(null) })}>{tr("receivables:settings.save")}</Button>
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(null)}>{tr("receivables:settings.cancel")}</Button>
-          </div>
-          {duplicate && <p role="alert" className="col-span-full text-[11px] text-destructive">{tr("receivables:settings.duplicate_level")}</p>}
-        </div>
+          <label className="sm:col-span-2"><span>{tr("receivables:settings.col_template")}</span><Input value={editing.template || ""} onChange={e => setEditing({ ...editing, template: e.target.value })} /></label>
+        </EditPanel>
       )}
     </div>
   );
@@ -327,51 +319,42 @@ function NotificationsTab() {
   const toggle = useToggleARNotificationRule();
   const [editing, setEditing] = useState<any>(null);
   return (
-    <div className="bg-card border border-border rounded-lg">
-      <div className="p-3 border-b border-border flex flex-wrap justify-between">
+    <div className="min-w-0 bg-card border border-border rounded-lg">
+      <div className="p-3 border-b border-border flex flex-wrap gap-2 justify-between">
         <h3 className="text-sm font-semibold text-foreground">{tr("receivables:settings.notifications_title")}</h3>
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setEditing({ trigger_condition: "", channel: "email", recipients: "", is_active: true })}>+ {tr("receivables:settings.add_rule")}</Button>
       </div>
-      {isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : error ? <LoadError error={error as Error} /> : (
-        <div className="divide-y divide-border">
-          {rules.length === 0 && <p className="p-4 text-xs text-muted-foreground text-center">{tr("receivables:settings.no_rule")}</p>}
-          {rules.map(r => (
-            <div key={r.id} className="px-4 py-3 flex flex-wrap items-center justify-between">
-              <div>
-                <div className="text-xs font-medium text-foreground">{r.trigger_condition}</div>
-                <div className="text-[10px] text-muted-foreground">{CHANNELS[r.channel] ?? r.channel} → {r.recipients} · {tr("receivables:settings.triggered", { count: r.trigger_count })}</div>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => toggle.mutate({ id: r.id, is_active: !r.is_active })}>{r.is_active ? tr("receivables:settings.pause") : tr("receivables:settings.resume")}</Button>
-                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditing(r)}>{tr("receivables:settings.edit")}</Button>
-                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={remove.isPending}
-                  onClick={async () => { if ((await appConfirm(tr("receivables:settings.confirm_delete_rule")))) remove.mutate(r.id); }}>{tr("receivables:settings.delete")}</Button>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <LedgerList<any> id="ar-settings-notifications" label={tr("receivables:settings.notifications_title")} rows={error ? [] : rules} rowKey={(r) => r.id} rowTestId="ar-notification-rule-row"
+        empty={<ARListState loading={isLoading} error={error}>{tr("receivables:settings.no_rule")}</ARListState>}
+        columns={[
+          text("trigger", tr("receivables:settings.col_trigger"), (r) => r.trigger_condition, { kind: "primary", cellClassName: "font-medium" }),
+          text("channel", tr("receivables:settings.col_channel"), (r) => CHANNELS[r.channel] ?? r.channel, { filter: "values" }),
+          text("recipients", tr("receivables:settings.col_recipients"), (r) => r.recipients, { wide: true, cellClassName: "text-muted-foreground" }),
+          { key: "count", label: tr("receivables:control.col_count"), ...RIGHT, text: (r) => tr("receivables:settings.triggered", { count: r.trigger_count }), sort: (r) => r.trigger_count },
+          { key: "active", label: tr("receivables:settings.active"), filter: "values", text: (r) => (r.is_active ? tr("receivables:settings.active") : tr("receivables:settings.inactive")), cell: (r) => <ActiveState active={r.is_active} /> },
+          { key: "actions", label: tr("receivables:settings.col_actions"), ...ACTIONS, cell: (r) => <RowActions>
+            <Button size="sm" variant="ghost" onClick={() => toggle.mutate({ id: r.id, is_active: !r.is_active })}>{r.is_active ? tr("receivables:settings.pause") : tr("receivables:settings.resume")}</Button>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(r)}>{tr("receivables:settings.edit")}</Button>
+            <Button size="sm" variant="ghost" className="text-destructive" disabled={remove.isPending}
+              onClick={async () => { if ((await appConfirm(tr("receivables:settings.confirm_delete_rule")))) remove.mutate(r.id); }}>{tr("receivables:settings.delete")}</Button>
+          </RowActions> },
+        ]} />
       {editing && (
-        <div className="p-4 border-t border-border bg-muted/10 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
-          <label className="block col-span-1 sm:col-span-2"><span className="text-[10px]">{tr("receivables:settings.col_trigger")}</span><Input className="h-8 text-xs" value={editing.trigger_condition} onChange={e => setEditing({ ...editing, trigger_condition: e.target.value })} /></label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_channel")}</span>
-            <select className="w-full h-8 text-xs border border-input rounded px-2 bg-background" value={editing.channel} onChange={e => setEditing({ ...editing, channel: e.target.value })}>
+        <EditPanel title={editing.id ? editTitle(tr("receivables:settings.notifications_title")) : tr("receivables:settings.add_rule")} disabled={upsert.isPending} onClose={() => setEditing(null)} onSave={() => upsert.mutate(editing, { onSuccess: () => setEditing(null) })}>
+          <label className="sm:col-span-2"><span>{tr("receivables:settings.col_trigger")}</span><Input value={editing.trigger_condition} onChange={e => setEditing({ ...editing, trigger_condition: e.target.value })} /></label>
+          <label><span>{tr("receivables:settings.col_channel")}</span>
+            <select className={select} value={editing.channel} onChange={e => setEditing({ ...editing, channel: e.target.value })}>
               {Object.entries(CHANNELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label><span className="text-[10px]">{tr("receivables:settings.col_recipients")}</span><Input className="h-8 text-xs" value={editing.recipients} onChange={e => setEditing({ ...editing, recipients: e.target.value })} /></label>
-          <div className="col-span-1 sm:col-span-4 flex flex-wrap gap-1">
-            <Button size="sm" className="h-7 text-xs" disabled={upsert.isPending} onClick={() => upsert.mutate(editing, { onSuccess: () => setEditing(null) })}>{tr("receivables:settings.save")}</Button>
-            <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setEditing(null)}>{tr("receivables:settings.cancel")}</Button>
-          </div>
-        </div>
+            </select></label>
+          <label><span>{tr("receivables:settings.col_recipients")}</span><Input value={editing.recipients} onChange={e => setEditing({ ...editing, recipients: e.target.value })} /></label>
+        </EditPanel>
       )}
     </div>
   );
 }
 
 export default function ARSettings() {
-  useTranslation(["receivables", "settings"]);
+  useTranslation(["receivables", "settings", "maintenance"]);
   const currency = useTenantCurrency();
   const [activeTab, setActiveTab] = useState("general");
   return (

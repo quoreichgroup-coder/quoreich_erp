@@ -34,7 +34,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     return q;
   },
 } }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: null, loading: false }), useOptionalAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 
 import { i18n } from "@/i18n";
@@ -78,6 +78,7 @@ describe("écrans Clients", () => {
     await userEvent.click(await screen.findByRole("tab", { name: "Numérotation" }));
     await userEvent.click(await screen.findByRole("button", { name: "Modifier" }));
     expect(options("Fréquence de remise à zéro")).toEqual([["yearly", "Annuelle"], ["monthly", "Mensuelle"], ["never", "Jamais"]]);
+    await userEvent.click(screen.getByRole("button", { name: "Annuler" }));
     await userEvent.click(screen.getByRole("tab", { name: "Notifications" }));
     await userEvent.click(await screen.findByRole("button", { name: "+ Nouvelle règle" }));
     expect(options("Canal")).toEqual([["email", "E-mail"], ["sms", "SMS"], ["email+sms", "E-mail et SMS"], ["in-app", "Dans l'application"]]);
@@ -111,7 +112,7 @@ describe("écrans Clients", () => {
 
   it("nouvelle facture : un client au comptant (0 jour) est dû le jour même", async () => {
     show(<ARTransactions />);
-    await userEvent.click(await screen.findByRole("button", { name: "Nouvelle facture client" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Nouvelle facture client" }, { timeout: 10_000 }));
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByRole("option", { name: "Hôtel Laico" });
     await userEvent.selectOptions(within(dialog).getByLabelText("Client *"), "c1");

@@ -1,6 +1,11 @@
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { appConfirm } from "@/lib/app-dialogs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { amount, ClearGrid, day, LedgerTable, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
+import { ARListState } from "@/components/ARListState";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
@@ -63,69 +68,6 @@ import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { emptyLine, invoiceTotals, type DraftLine } from "@/lib/invoice-lines";
 import { decimalWireValue, documentPricesReady } from "@/lib/document-item-price";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
-
-
-const financeMobileColumns = lazyValue(() => ({
-  "invoices": [
-    {
-      "label": tr("receivables:transactions.col_selection"),
-      "kind": "selection"
-    },
-    {
-      "label": tr("receivables:transactions.col_invoice_no"),
-      "kind": "primary"
-    },
-    {
-      "label": tr("receivables:transactions.col_client"),
-      "wide": true
-    },
-    {
-      "label": tr("receivables:transactions.col_date")
-    },
-    {
-      "label": tr("receivables:transactions.col_due")
-    },
-    {
-      "label": tr("receivables:transactions.col_total")
-    },
-    {
-      "label": tr("receivables:transactions.col_remaining")
-    },
-    {
-      "label": tr("receivables:transactions.col_status")
-    },
-    {
-      "label": tr("receivables:transactions.col_lettering")
-    }
-  ],
-  "receipts": [
-    {
-      "label": tr("receivables:transactions.col_date")
-    },
-    {
-      "label": tr("receivables:transactions.col_reference"),
-      "kind": "primary"
-    },
-    {
-      "label": tr("receivables:transactions.col_client"),
-      "wide": true
-    },
-    {
-      "label": tr("receivables:transactions.col_invoice"),
-      "wide": true
-    },
-    {
-      "label": tr("receivables:transactions.col_method")
-    },
-    {
-      "label": tr("receivables:transactions.col_amount")
-    },
-    {
-      "label": tr("receivables:transactions.col_state"),
-      "wide": true
-    }
-  ]
-} satisfies Record<string, MobileTableColumn[]>));
 
 /* ──────── HELPERS ──────── */
 const fmt = (n: number) => formatNumber(n);
@@ -221,7 +163,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent returnFocusRef={returnFocusRef} className="min-w-0 max-w-3xl">
+      <SidePanelContent returnFocusRef={returnFocusRef} size="document">
         <DialogHeader>
           <DialogTitle className="text-sm">{tr("receivables:transactions.new_invoice")}</DialogTitle>
         </DialogHeader>
@@ -303,7 +245,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
             {createInvoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : tr("receivables:transactions.create")}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -326,16 +268,18 @@ function InvoicePayments({ inv, canReverse }: { inv: ARInvoice; canReverse: bool
   return (
     <section aria-label={tr("receivables:transactions.payments")} className="space-y-2">
       <h3 className="text-xs font-semibold text-foreground">{tr("receivables:transactions.payments")}</h3>
-      <Table aria-label={tr("receivables:transactions.payments")} className="w-full text-xs">
-        <thead><tr className="text-muted-foreground"><th className="text-left">{tr("receivables:transactions.col_date")}</th><th className="text-left">{tr("receivables:transactions.col_reference")}</th>
-          <th className="text-right">{tr("receivables:transactions.col_amount")}</th><th /></tr></thead>
-        <tbody>
+      <Table aria-label={tr("receivables:transactions.payments")} className="text-xs" mobileColumns={[
+        { label: tr("receivables:transactions.col_date") }, { label: tr("receivables:transactions.col_reference"), wide: true },
+        { label: tr("receivables:transactions.col_amount") }, { label: "", kind: "actions" }]}>
+        <TableHeader><TableRow><TableHead className="h-9 px-3">{tr("receivables:transactions.col_date")}</TableHead><TableHead className="h-9 px-3">{tr("receivables:transactions.col_reference")}</TableHead>
+          <TableHead className="h-9 px-3 text-right">{tr("receivables:transactions.col_amount")}</TableHead><TableHead className="h-9 px-3"><span className="sr-only">{tr("receivables:transactions.col_state")}</span></TableHead></TableRow></TableHeader>
+        <TableBody>
           {payments.map((p) => (
-            <tr key={p.id} data-testid="ar-payment-row" className={cn(p.reversal_of && "text-muted-foreground")}>
-              <td className="tabular-nums">{formatDate(p.payment_date)}</td>
-              <td>{p.reference || "—"}{p.reversal_reason ? ` · ${p.reversal_reason}` : ""}</td>
-              <td className="text-right tabular-nums">{fmt(Number(p.amount))}</td>
-              <td className="text-right">
+            <TableRow key={p.id} data-testid="ar-payment-row" className={cn(p.reversal_of && "text-muted-foreground")}>
+              <TableCell className="px-3 py-2 tabular-nums md:whitespace-nowrap">{formatDate(p.payment_date)}</TableCell>
+              <TableCell className="px-3 py-2">{p.reference || "—"}{p.reversal_reason ? ` · ${p.reversal_reason}` : ""}</TableCell>
+              <TableCell className="px-3 py-2 text-right tabular-nums">{fmt(Number(p.amount))}</TableCell>
+              <TableCell className="px-3 py-2 text-right">
                 {p.payment_type === "ar_credit" ? <span>{tr("receivables:transactions.credit_note")}</span>
                   : p.payment_type === "ar_advance" ? <span>{tr("receivables:transactions.advance")}</span>
                   : p.reversal_of ? <span>{tr("receivables:transactions.reversal")}</span>
@@ -344,10 +288,10 @@ function InvoicePayments({ inv, canReverse }: { inv: ARInvoice; canReverse: bool
                     <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive"
                       onClick={() => { setTarget(p); setReason(""); setDate(localIsoDate()); }}>{tr("receivables:transactions.cancel")}</Button>
                   ) : null}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
+        </TableBody>
       </Table>
       <Dialog open={!!target} onOpenChange={(o) => { if (!o) setTarget(null); }}>
         <DialogContent className="max-w-md">
@@ -396,9 +340,9 @@ function DraftActions({ inv, onDone }: { inv: ARInvoice; onDone: () => void }) {
         {tr("receivables:transactions.draft_hint")}
       </p>
       {(lines.data ?? []).map((l) => (
-        <div key={l.id ?? l.line_no} className="flex items-center gap-2 text-xs">
-          <span className="flex-1 truncate">{l.line_no}. {l.description}</span>
-          <select aria-label={tr("receivables:transactions.vat_line", { line: l.line_no })} className="h-7 rounded border border-input bg-background px-2 text-xs"
+        <div key={l.id ?? l.line_no} className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="min-w-0 basis-full break-words sm:flex-1 sm:basis-0">{l.line_no}. {l.description}</span>
+          <select aria-label={tr("receivables:transactions.vat_line", { line: l.line_no })} className="h-8 w-full min-w-0 rounded border border-input bg-background px-2 text-xs sm:w-56"
             value={l.tax_code_id ?? ""} disabled={!l.id || setTax.isPending}
             onChange={(e) => l.id && setTax.mutate({ lineId: l.id, taxCodeId: e.target.value || null })}>
             <option value="">{tr("receivables:transactions.no_vat")}</option>
@@ -506,7 +450,21 @@ function ReceiptsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
   const receiptState = (r: any) => r.reversal_of ? tr("receivables:transactions.reversal") : reversed.has(r.id) ? tr("receivables:transactions.reversed") : tr("receivables:transactions.recorded");
   const q = search.trim().toLowerCase();
   const shown = rows.filter((r) => !q || `${r.reference ?? ""} ${r.invoice?.invoice_number ?? ""} ${r.invoice?.customer?.name ?? ""}`.toLowerCase().includes(q));
-  const total = shown.reduce((s2, r) => s2 + Number(r.amount), 0);
+  const grid = useGrid<any>("ar-receipts", [
+    day("date", tr("receivables:transactions.col_date"), (r) => r.payment_date),
+    text("reference", tr("receivables:transactions.col_reference"), (r) => r.reference, { kind: "primary" }),
+    text("client", tr("receivables:transactions.col_client"), (r) => r.invoice?.customer?.name, { wide: true }),
+    { key: "invoice", label: tr("receivables:transactions.col_invoice"), wide: true, cellClassName: "font-mono", text: (r) => r.invoice?.invoice_number,
+      cell: (r) => <Button type="button" variant="link" disabled={!r.ar_invoice_id} title={tr("receivables:transactions.open_invoice")} className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
+        onClick={(event) => { event.stopPropagation(); if (r.ar_invoice_id) onOpenInvoice(r.ar_invoice_id, event.currentTarget); }}>{r.invoice?.invoice_number ?? "—"}</Button> },
+    text("method", tr("receivables:transactions.col_method"), (r) => METHOD_LABELS[r.payment_method] ?? r.payment_method, { filter: "values" }),
+    { ...amount<any>("amount", tr("receivables:transactions.col_amount"), (r) => Number(r.amount)),
+      cell: (r) => <span className={cn(Number(r.amount) < 0 && "text-destructive")}>{fmt(Number(r.amount))}</span> },
+    { key: "state", label: tr("receivables:transactions.col_state"), wide: true, filter: "values", cellClassName: "text-muted-foreground", text: receiptState,
+      cell: (r) => <>{receiptState(r)}{r.reversal_of && r.reversal_reason ? ` · ${r.reversal_reason}` : ""}</> },
+  ], error ? [] : shown);
+  const page = useLedgerPage(grid, q);
+  const total = grid.rows.reduce((s2, r) => s2 + Number(r.amount), 0);
   return (
     <div className="space-y-3">
       <div className="card-elevated p-3 flex items-center gap-3 flex-wrap">
@@ -515,7 +473,7 @@ function ReceiptsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
           <input type="text" aria-label={tr("receivables:transactions.search_receipt")} placeholder={tr("receivables:transactions.search_receipt_ph")}
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" onPick={(f) => exportTable(f, shown.map((r) => ({
+        <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" onPick={(f) => exportTable(f, grid.rows.map((r) => ({
           date: r.payment_date, reference: r.reference ?? "", client: r.invoice?.customer?.name ?? "", facture: r.invoice?.invoice_number ?? "",
           montant: Number(r.amount), mode: METHOD_LABELS[r.payment_method] ?? r.payment_method,
           etat: receiptState(r),
@@ -523,40 +481,21 @@ function ReceiptsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
           { key: "facture", header: tr("receivables:transactions.col_invoice") }, { key: "montant", header: tr("receivables:transactions.col_amount") }, { key: "mode", header: tr("receivables:transactions.col_method") }, { key: "etat", header: tr("receivables:transactions.col_state") }], "encaissements-clients", tr("receivables:transactions.receipts_title"))}>
           <Download className="w-3.5 h-3.5" /> {tr("receivables:transactions.export")}
         </ExportMenu>
-        <span className="text-xs text-muted-foreground ml-auto tabular-nums">{tr("receivables:transactions.receipts_total", { count: shown.length, amount: withCurrency(total, currency) })}</span>
+        <ClearGrid grid={grid} />
       </div>
       {rows.length >= RECEIPTS_LIMIT && <p role="status" className="text-xs text-warning">{tr("receivables:transactions.receipts_truncated", { limit: formatNumber(RECEIPTS_LIMIT) })}</p>}
-      <div className="card-elevated overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table className="data-table" mobileColumns={financeMobileColumns.receipts} aria-label={tr("receivables:transactions.receipts_title")}>
-            <TableHeader><TableRow><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_date")}</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_reference")}</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_client")}</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_invoice")}</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_method")}</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case text-right">{tr("receivables:transactions.col_amount")}</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_state")}</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="max-md:border-b-0 px-4 py-2.5 text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-              ) : error ? (
-                <TableRow><TableCell colSpan={7} role="alert" className="max-md:border-b-0 px-4 text-center py-8 text-destructive">{tr("receivables:common.unavailable", { message: (error as Error).message })}</TableCell></TableRow>
-              ) : shown.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="max-md:border-b-0 px-4 py-2.5 text-center py-8 text-muted-foreground">{tr("receivables:transactions.no_receipt")}</TableCell></TableRow>
-              ) : shown.map((r) => (
-                <TableRow key={r.id} data-testid="receipt-row" className="cursor-pointer" title={tr("receivables:transactions.open_invoice")} onClick={() => r.ar_invoice_id && onOpenInvoice(r.ar_invoice_id)}>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 tabular-nums md:whitespace-nowrap">{formatDate(r.payment_date)}</TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 md:whitespace-nowrap">{r.reference || "—"}</TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5"><span className="block md:max-w-64 md:truncate" title={r.invoice?.customer?.name ?? "—"}>{r.invoice?.customer?.name ?? "—"}</span></TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 font-mono"><Button type="button" variant="link" disabled={!r.ar_invoice_id} className="h-auto min-h-11 max-w-full md:min-h-0 md:whitespace-nowrap whitespace-normal break-words p-0 text-left font-mono" onClick={event => { event.stopPropagation(); if (r.ar_invoice_id) onOpenInvoice(r.ar_invoice_id, event.currentTarget); }}>{r.invoice?.invoice_number ?? "—"}</Button></TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5">{METHOD_LABELS[r.payment_method] ?? r.payment_method}</TableCell>
-                  <TableCell className={cn("max-md:border-b-0 px-4 py-2.5", cn("text-right tabular-nums", Number(r.amount) < 0 && "text-destructive"))}>{fmt(Number(r.amount))}</TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 text-xs text-muted-foreground">{receiptState(r)}{r.reversal_of && r.reversal_reason ? ` · ${r.reversal_reason}` : ""}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      <div className="card-elevated min-w-0">
+        <LedgerTable grid={grid} page={page} label={tr("receivables:transactions.receipts_title")} rowKey={(r) => r.id} rowTestId="receipt-row" onRow={(r) => { if (r.ar_invoice_id) onOpenInvoice(r.ar_invoice_id); }}
+          empty={<ARListState loading={isLoading} error={error}>{tr("receivables:transactions.no_receipt")}</ARListState>} />
+        {grid.rows.length > 0 && <TotalBar testId="ar-receipts-total" label={tr("receivables:transactions.receipts_total", { count: grid.rows.length, amount: withCurrency(total, currency) })} values={[]} />}
       </div>
     </div>
   );
 }
 
 /* ──────── MAIN ──────── */
+const idOf = (i: ARInvoice) => i.id;
+const remaining = (i: ARInvoice) => i.total - i.amount_paid;
 export default function ARTransactions() {
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
@@ -571,7 +510,6 @@ export default function ARTransactions() {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedInv, setSelectedInv] = useState<ARInvoice | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [settlementOpen, setSettlementOpen] = useState(false);
   const [paymentInv, setPaymentInv] = useState<ARInvoice | null>(null);
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
@@ -603,6 +541,31 @@ export default function ARTransactions() {
     return true;
   });
 
+  const sel = useSelection<ARInvoice>(invoices, idOf);
+  const grid = useGrid<ARInvoice>("ar-invoices", [
+    { key: "select", label: tr("receivables:transactions.col_selection"), kind: "selection", pin: "start",
+      render: (i) => <SelectCell sel={sel} id={i.id} label={tr("receivables:transactions.select_invoice", { number: i.invoice_number })} /> },
+    { key: "number", label: tr("receivables:transactions.invoice_no"), kind: "primary", cellClassName: "font-medium text-foreground tabular-nums", text: (i) => i.invoice_number,
+      cell: (i) => <Button type="button" variant="link" ref={(element) => { if (element && requestedInvoiceId === i.id && !selectedInv) invoiceTrigger.current = element; }}
+        className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-medium md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); openInvoice(i, event.currentTarget); }}>{i.invoice_number}</Button> },
+    text("client", tr("receivables:transactions.col_client"), (i) => i.customer?.name, { wide: true }),
+    day("date", tr("receivables:transactions.col_date"), (i) => i.invoice_date),
+    { ...day<ARInvoice>("due", tr("receivables:transactions.col_due"), (i) => i.due_date),
+      cell: (i) => <span className={cn(i.status === "overdue" && "font-medium text-destructive")}>{i.due_date ? formatDate(i.due_date) : "—"}</span> },
+    amount("total", tr("receivables:transactions.col_total"), (i) => i.total),
+    { ...amount<ARInvoice>("remaining", tr("receivables:transactions.col_remaining"), remaining),
+      cell: (i) => <span className={cn("font-medium", remaining(i) === 0 && "text-success")}>{fmt(remaining(i))}</span> },
+    { key: "status", label: tr("receivables:transactions.col_status"), filter: "values", text: (i) => statusLabel(i.status), cell: (i) => <StatusBadge status={statusType(i.status)} label={statusLabel(i.status)} /> },
+    { key: "lettering", label: tr("receivables:transactions.col_lettering"), text: (i) => letterings?.get(i.id)?.code,
+      render: (i) => <TableCell className="font-mono text-xs text-muted-foreground" data-testid="ar-lettering" title={tr("receivables:transactions.lettering_hint")}>{letterings?.get(i.id)?.code ?? ""}</TableCell> },
+  ], error ? [] : filtered);
+  const page = useLedgerPage(grid, `${search}|${statusFilter}`);
+  // Une facture masquée par la recherche ou un filtre ne reste pas dans une action groupée.
+  const { clear } = sel, view = `${grid.filterKey}|${search}|${statusFilter}`;
+  useEffect(() => { clear(); }, [view, clear]);
+  // Un brouillon ou une facture annulée n'est pas une créance.
+  const totalOutstanding = grid.rows.filter((i) => !["draft", "cancelled"].includes(i.status)).reduce((s, i) => s + remaining(i), 0);
+
   // Avec l'API, l'export est celui du serveur (périmètre société garanti côté serveur, AR-REC) :
   // il couvre toutes les factures visibles, pas seulement le filtre affiché. Sans API, on
   // exporte les lignes filtrées déjà chargées.
@@ -613,7 +576,7 @@ export default function ARTransactions() {
         return;
       }
       exportTable(f,
-        filtered.map((i) => ({
+        grid.rows.map((i) => ({
           invoice_number: i.invoice_number,
           customer: i.customer?.name ?? "",
           invoice_date: i.invoice_date,
@@ -639,22 +602,6 @@ export default function ARTransactions() {
       toast.error(e instanceof Error ? e.message : tr("receivables:transactions.export_failed"));
     }
   };
-
-  const toggleSelect = (id: string) => {
-    const next = new Set(selectedIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedIds(next);
-  };
-  // Par appartenance, pas par nombre : un filtre changé peut montrer autant de lignes, mais pas les mêmes.
-  const allSelected = filtered.length > 0 && filtered.every(i => selectedIds.has(i.id));
-  const toggleAll = () => {
-    if (allSelected) setSelectedIds(new Set());
-    else setSelectedIds(new Set(filtered.map(i => i.id)));
-  };
-
-  // Un brouillon ou une facture annulée n'est pas une créance.
-  const totalOutstanding = filtered.filter(i => !["draft", "cancelled"].includes(i.status)).reduce((s, i) => s + (i.total - i.amount_paid), 0);
 
   return (
     <PageShell>
@@ -696,12 +643,12 @@ export default function ARTransactions() {
         <select aria-label={tr("receivables:transactions.status_filter")} className="h-9 px-3 rounded-md border border-input bg-background text-sm" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
           {statusOptions.map(s => <option key={s} value={s}>{s === "all" ? tr("receivables:transactions.all") : statusLabel(s)}</option>)}
         </select>
-        <span className="text-xs text-muted-foreground ml-auto tabular-nums">{tr("receivables:transactions.invoices_total", { count: filtered.length, amount: withCurrency(totalOutstanding, currency) })}</span>
+        <ClearGrid grid={grid} />
       </div>
 
       {/* Actions groupées sur la sélection */}
-      {selectedIds.size > 0 && (() => {
-        const choix = invoices.filter((i) => selectedIds.has(i.id));
+      {sel.chosen.length > 0 && (() => {
+        const choix = sel.chosen;
         const brouillons = emissionOrder(choix.filter((i) => i.status === "draft"));
         return (
           <div className="flex flex-wrap items-center gap-2 mb-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs" data-testid="ar-bulk-bar">
@@ -717,72 +664,26 @@ export default function ARTransactions() {
             {isWriter && brouillons.length > 0 && (
               <>
                 <Button size="sm" variant="outline" className="h-7 text-xs" disabled={bulk.isPending}
-                  onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_issue", { n: brouillons.length })))) bulk.mutate({ ids: brouillons, action: "emit" }, { onSuccess: () => setSelectedIds(new Set()) }); }}>
+                  onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_issue", { n: brouillons.length })))) bulk.mutate({ ids: brouillons, action: "emit" }, { onSuccess: () => clear() }); }}>
                   {tr("receivables:transactions.issue_drafts", { n: brouillons.length })}
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={bulk.isPending}
-                  onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_delete", { n: brouillons.length })))) bulk.mutate({ ids: brouillons, action: "delete" }, { onSuccess: () => setSelectedIds(new Set()) }); }}>
+                  onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_delete", { n: brouillons.length })))) bulk.mutate({ ids: brouillons, action: "delete" }, { onSuccess: () => clear() }); }}>
                   {tr("receivables:transactions.delete_drafts", { n: brouillons.length })}
                 </Button>
               </>
             )}
             <span className="text-muted-foreground">{tr("receivables:transactions.bulk_hint")}</span>
-            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelectedIds(new Set())}>{tr("receivables:transactions.clear_selection")}</Button>
+            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => clear()}>{tr("receivables:transactions.clear_selection")}</Button>
           </div>
         );
       })()}
 
-      {/* Data Table */}
-      <div className="card-elevated overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table className="data-table" mobileColumns={financeMobileColumns.invoices} aria-label={tr("receivables:transactions.invoices_title")}>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case w-10"><input type="checkbox" aria-label={tr("receivables:transactions.select_all")} className="rounded border-input" checked={allSelected} onChange={toggleAll} /></TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.invoice_no")}</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_client")}</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_date")}</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_due")}</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case text-right">{tr("receivables:transactions.col_total")}</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case text-right">{tr("receivables:transactions.col_remaining")}</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_status")}</TableHead>
-                <TableHead title={tr("receivables:transactions.lettering_hint")} className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">{tr("receivables:transactions.col_lettering")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={9} className="max-md:border-b-0 px-4 py-2.5 text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-              ) : error ? (
-                <TableRow><TableCell colSpan={9} role="alert" className="max-md:border-b-0 px-4 text-center py-8 text-destructive">{tr("receivables:common.unavailable", { message: (error as Error).message })}</TableCell></TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow><TableCell colSpan={9} className="max-md:border-b-0 px-4 py-2.5 text-center py-8 text-muted-foreground">
-                  {invoices.length === 0 ? tr("receivables:transactions.empty") : tr("receivables:transactions.no_result")}
-                </TableCell></TableRow>
-              ) : (
-                filtered.map(inv => {
-                  const outstanding = inv.total - inv.amount_paid;
-                  return (
-                    <TableRow key={inv.id} className="cursor-pointer" onClick={() => openInvoice(inv)}>
-                      <TableCell onClick={e => e.stopPropagation()} className="max-md:border-b-0 px-4 py-2.5">
-                        <input type="checkbox" aria-label={tr("receivables:transactions.select_invoice", { number: inv.invoice_number })} className="rounded border-input" checked={selectedIds.has(inv.id)} onChange={() => toggleSelect(inv.id)} />
-                      </TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 font-medium text-foreground tabular-nums"><Button type="button" variant="link" ref={element => { if (element && requestedInvoiceId === inv.id && !selectedInv) invoiceTrigger.current = element; }} className="h-auto min-h-11 max-w-full md:min-h-0 md:whitespace-nowrap whitespace-normal break-words p-0 text-left font-medium" onClick={event => { event.stopPropagation(); openInvoice(inv, event.currentTarget); }}>{inv.invoice_number}</Button></TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5"><span className="block md:max-w-64 md:truncate" title={inv.customer?.name || "—"}>{inv.customer?.name || "—"}</span></TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 tabular-nums text-muted-foreground md:whitespace-nowrap">{formatDate(inv.invoice_date)}</TableCell>
-                      <TableCell className={cn("md:whitespace-nowrap", cn("max-md:border-b-0 px-4 py-2.5", cn("tabular-nums", inv.status === "overdue" ? "text-destructive font-medium" : "text-muted-foreground")))}>{formatDate(inv.due_date)}</TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 text-right tabular-nums">{fmt(inv.total)}</TableCell>
-                      <TableCell className={cn("max-md:border-b-0 px-4 py-2.5", cn("text-right tabular-nums font-medium", outstanding === 0 ? "text-success" : "text-foreground"))}>{fmt(outstanding)}</TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5">
-                        <StatusBadge status={statusType(inv.status)} label={statusLabel(inv.status)} />
-                      </TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 font-mono text-xs text-muted-foreground" data-testid="ar-lettering">{letterings?.get(inv.id)?.code ?? ""}</TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
+      <div className="card-elevated min-w-0">
+        <LedgerTable grid={grid} page={page} label={tr("receivables:transactions.invoices_title")} rowKey={idOf} rowTestId="ar-invoice-row" onRow={(i) => openInvoice(i)}
+          heads={{ select: <SelectAllHead sel={sel} pageIds={grid.rows.map(idOf)} label={tr("receivables:transactions.select_all")} /> }}
+          empty={<ARListState loading={isLoading} error={error}>{invoices.length === 0 ? tr("receivables:transactions.empty") : tr("receivables:transactions.no_result")}</ARListState>} />
+        {grid.rows.length > 0 && <TotalBar testId="ar-invoices-total" label={tr("receivables:transactions.invoices_total", { count: grid.rows.length, amount: withCurrency(totalOutstanding, currency) })} values={[]} />}
       </div>
 
         </TabsContent>
@@ -799,13 +700,13 @@ export default function ARTransactions() {
         </TabsContent>
 
         <TabsContent value="credit-notes">
-          <div className="rounded-md border border-border bg-card p-4">
+          <div className="card-elevated min-w-0 p-4">
             <CreditNotesList title={tr("receivables:transactions.credit_notes_title")} />
           </div>
         </TabsContent>
 
         <TabsContent value="credits">
-          <div className="rounded-md border border-border bg-card p-4">
+          <div className="card-elevated min-w-0 p-4">
             <CustomerCreditsList canRefund={(access?.permissions ?? []).includes("ar.refund")} />
           </div>
         </TabsContent>
