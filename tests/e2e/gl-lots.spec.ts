@@ -154,8 +154,9 @@ for (const width of [1440, 768, 390, 320]) {
     await expect(dialog.getByTestId("gl-transfer-older")).toContainText("2 écritures plus anciennes");
     await expect(dialog).toContainText("en entier ou pas du tout");
     // Le débit se lit avant le crédit, quel que soit l'ordre rendu par la base.
-    await expect(dialog.getByRole("row").nth(1)).toContainText("601000");
-    await expect(dialog.getByRole("row").nth(1)).toContainText("Écriture 000005");
+    const legs = dialog.getByRole("row").filter({ hasText: "2026-12" });
+    await expect(legs.first()).toContainText("601000");
+    await expect(legs.first()).toContainText("Écriture 000005");
     await contained(page);
     await info.attach(`transfert-lot-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     await dialog.getByRole("button", { name: /Confirmer/ }).click();
@@ -186,9 +187,10 @@ test("la sélection ne transfère que les écritures en attente, un filtre la vi
   await page.goto("/journal/transactions?lot=LOT-OD-2026-12");
   await page.getByRole("checkbox", { name: "Sélectionner toutes les écritures" }).check();
   const bar = page.getByTestId("bulk-bar-gl");
+  await expect(bar).toContainText(/2.990 XOF/); // le regroupement et ses origines ne comptent qu'une fois
   await bar.getByRole("button", { name: "Transférer au grand livre (1)" }).click();
   await expect(page.getByRole("dialog").getByTestId("gl-transfer-older")).toHaveCount(0);
-  await page.getByRole("dialog").getByRole("button", { name: "Annuler" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Fermer" }).first().click();
   expect(calls.map((c) => c.name)).toEqual(["simuler"]);
   await page.getByLabel("Rechercher une écriture").fill("000005");
   await expect(bar).toHaveCount(0);

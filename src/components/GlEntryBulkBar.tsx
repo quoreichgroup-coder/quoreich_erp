@@ -10,7 +10,7 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { dateFr } from "@/lib/document-pdf";
 import { printSignatures } from "@/lib/gl-books";
-import { entryAmount, entryLabel, isPostableDraft, type GlEntry } from "@/lib/gl-entries";
+import { entryAmount, entryLabel, isPostableDraft, selectionCounted, type GlEntry } from "@/lib/gl-entries";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
@@ -27,12 +27,13 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
   const currency = useTenantCurrency();
   const { data: settings } = useGlDocumentSettings();
   const { data: access } = useMyAccess();
-  const docs = sel.chosen;
+  // Un regroupement et ses origines cochés ensemble : montants et brouillard ne les comptent qu'une fois.
+  const docs = selectionCounted(sel.chosen);
   const canReverse = !!access?.permissions.includes("accounting.reverse_entry");
   const canPost = !!access?.roles.some((r) => r === "admin" || r === "accountant");
   const reversible = docs.filter((e) => e.source === "manual" && e.status === "posted");
   const drafts = docs.filter(isPostableDraft);
-  const pending = docs.filter((e) => e.status === "pending");
+  const pending = sel.chosen.filter((e) => e.status === "pending");
   const debit = docs.reduce((t, e) => t + entryAmount(e, "debit"), 0);
   const credit = docs.reduce((t, e) => t + entryAmount(e, "credit"), 0);
   const dates = docs.map((e) => e.entry_date).sort();
@@ -48,7 +49,7 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
   };
 
   return (
-    <BulkBar count={docs.length} onClear={sel.clear} testId="bulk-bar-gl">
+    <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-gl">
       <span className="text-muted-foreground tabular-nums">{fmt(debit)} {currency}</span>
       {pending.length > 0 && <GlTransferSelection entries={pending} label={tr("gl:entries.transfer_selection", { count: pending.length })} onDone={sel.clear} />}
       {canPost && <BulkButton count={drafts.length} label={tr("gl:entries.post_drafts")} disabled={post.isPending} onClick={() => void postDrafts()} />}

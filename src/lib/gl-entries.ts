@@ -24,6 +24,12 @@ export const entryLabel = (e: Pick<GlEntry, "piece_number" | "entry_number">) =>
 export const countedOnce = <T extends { status: string }>(entries: readonly T[]): T[] =>
   entries.filter((e) => e.status !== "cancelled" && e.status !== "consolidated");
 
+/** Écritures d'une sélection à totaliser : un regroupement et ses origines cochés ensemble ne comptent qu'une fois. */
+export const selectionCounted = <T extends { status: string }>(chosen: readonly T[]): T[] => {
+  const once = countedOnce(chosen);
+  return once.length ? once : [...chosen];
+};
+
 /** Brouillon manuel que « Comptabiliser » accepte : ni soumis à approbation, ni issu d'un livre auxiliaire. */
 export const isPostableDraft = (e: Pick<GlEntry, "source" | "status" | "approval_status">) =>
   e.source === "manual" && e.status === "draft" && e.approval_status !== "submitted";
