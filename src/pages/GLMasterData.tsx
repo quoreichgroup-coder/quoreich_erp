@@ -163,9 +163,9 @@ export default function GLMasterData() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
         {/* Arborescence : au téléphone et sur tablette, la recherche et les filtres de la liste la remplacent. */}
-        <div className="hidden min-w-0 card-elevated lg:col-span-3 lg:block">
+        <div className="hidden min-w-0 card-elevated xl:col-span-3 xl:block">
           <div className="max-h-[640px] overflow-y-auto p-2">
             <Button variant="ghost" type="button" aria-pressed={!branch} onClick={() => setBranch(null)}
               className={cn("w-full justify-start px-2 py-1.5 text-xs", !branch && "bg-primary/10 font-medium text-primary")}>{tr("gl:master_data.tous_les_comptes")}</Button>
@@ -185,7 +185,7 @@ export default function GLMasterData() {
           </div>
         </div>
 
-        <section aria-label={tr("gl:master_data.repertoire_des_comptes")} className="min-w-0 card-elevated lg:col-span-9">
+        <section aria-label={tr("gl:master_data.repertoire_des_comptes")} className="min-w-0 card-elevated xl:col-span-9">
           <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
             <h3 className="text-sm font-medium text-foreground">{tr("gl:master_data.repertoire_des_comptes")}</h3>
             <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">

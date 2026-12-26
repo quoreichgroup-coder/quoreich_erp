@@ -44,12 +44,12 @@ export function CommercialLinesEditor({
           { label: t("lines.vat") }, { label: t("lines.net"), wide: true }, { label: "", kind: "actions" }]}>
           <TableHeader>
             <TableRow>
-              <TableHead className="h-8 px-0 pr-2 font-medium">{t("lines.description")}</TableHead>
-              <TableHead className="h-8 px-0 pr-2 font-medium text-right w-20">{t("lines.quantity")}</TableHead>
-              <TableHead className="h-8 px-0 pr-2 font-medium text-right w-28">{t("lines.unit_price")}</TableHead>
+              <TableHead className="h-8 px-0 pr-2 font-medium md:min-w-40">{t("lines.description")}</TableHead>
+              <TableHead className="h-8 px-0 pr-2 font-medium text-right w-16 lg:w-20">{t("lines.quantity")}</TableHead>
+              <TableHead className="h-8 px-0 pr-2 font-medium text-right w-24 lg:w-28">{t("lines.unit_price")}</TableHead>
               <TableHead className="h-8 px-0 pr-2 font-medium text-right w-20">{t("lines.discount")}</TableHead>
-              <TableHead className="h-8 px-0 pr-2 font-medium w-32">{t("lines.vat")}</TableHead>
-              <TableHead className="h-8 px-0 pr-2 font-medium text-right w-28">{t("lines.net")}</TableHead>
+              <TableHead className="h-8 px-0 pr-2 font-medium w-28 lg:w-32">{t("lines.vat")}</TableHead>
+              <TableHead className="h-8 px-0 pr-2 font-medium text-right w-20 lg:w-28">{t("lines.net")}</TableHead>
               <TableHead className="h-8 w-8 px-0"><span className="sr-only">{t("lines.remove")}</span></TableHead>
             </TableRow>
           </TableHeader>

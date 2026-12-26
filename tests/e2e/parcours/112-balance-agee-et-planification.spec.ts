@@ -47,9 +47,9 @@ test("balance âgée à date rapprochée du 401 et planification des paiements s
 
   obs.etape("planification : trésorerie réelle, factures approuvées, règlement avec les modes paramétrés");
   await page.goto("/payables/payment-planning");
-  await expect(page.getByTestId("ap-planning-cash")).toContainText(/compte\(s\) actif\(s\)/);
+  await expect(page.getByTestId("ap-planning-cash")).toContainText(/comptes? actifs? en XOF/);
   await expect(page.getByTestId("ap-planning-cash")).not.toContainText("18 500 000");
-  const lignes = page.getByRole("table", { name: "Échéancier de paiement" }).locator("tbody tr");
+  const lignes = page.getByRole("table", { name: /^Échéancier/ }).locator("tbody tr");
   await expect(lignes.first()).toBeVisible();
   const payer = page.getByRole("button", { name: "Payer" }).first();
   if (await payer.count()) {

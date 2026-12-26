@@ -198,7 +198,7 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
         </>}
       </div>
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-        <LedgerList<(typeof shown)[number]> id="gl-chart-mapping-lines" rows={shown} rowKey={(r) => `${r.source_account_id}-${r.line_id ?? r.target_code ?? ""}`} testId="mapping-lines" rowTestId="mapping-line" scope={filter} onFilter={() => setChecked(new Set())}
+        <LedgerList<(typeof shown)[number]> id="gl-chart-mapping-lines" rows={shown} rowKey={(r) => `${r.source_account_id}-${r.line_id ?? r.target_code ?? ""}`} testId="mapping-lines" rowTestId="mapping-line" pageSize={100} scope={filter} onFilter={() => setChecked(new Set())}
           label={tr("gl:chart_mappings.detail_de_la_correspondance")} empty="—"
           columns={[
             { key: "select", label: "", kind: "selection", pin: "start", render: (r) => <TableCell className="w-8">{r.line_id && decidable.includes(r.line_id) && <input type="checkbox" aria-label={tr("gl:chart_mappings.selectionner_source_code_target_code", { source_code: r.source_code, target_code: r.target_code })}
@@ -225,7 +225,7 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
               { key: "credit", header: tr("gl:chart_mappings.credit"), width: 16 }, { key: "balance", header: tr("gl:chart_mappings.solde"), width: 16 }, { key: "sources", header: tr("gl:chart_mappings.comptes_source"), width: 30 }]} />
         </div>
         {period.show && (isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-          <LedgerList<(typeof balance)[number]> id="gl-mapped-balance" rows={balance} rowKey={(b) => b.target_code} testId="mapped-balance" rowTestId="mapped-balance-line" pageSize={50}
+          <LedgerList<(typeof balance)[number]> id="gl-mapped-balance" rows={balance} rowKey={(b) => b.target_code} testId="mapped-balance" rowTestId="mapped-balance-line" pageSize={100}
             label={tr("gl:chart_mappings.balance_convertie_lignes_validees")} empty="—"
             columns={[
               { key: "account", label: tr("gl:chart_mappings.compte"), kind: "primary", text: (b) => `${b.target_code} ${b.target_name}`, cell: (b) => <><span className="font-mono">{b.target_code}</span> {b.target_name}</> },

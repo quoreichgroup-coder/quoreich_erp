@@ -43,7 +43,7 @@ test("journal des écritures et états comptables : affichage et exports", async
   expect(fichier.suggestedFilename()).toMatch(/^balance-generale.*\.csv$/);
   testInfo.annotations.push({ type: "export", description: fichier.suggestedFilename() });
   // V157 : balance à six colonnes équilibrée, grand livre par compte, réglages d'impression en base.
-  await expect(page.locator("tfoot").filter({ hasText: "Total" }).first()).not.toContainText("déséquilibrée");
+  await expect(page.getByTestId("gl-balance-total")).not.toContainText("déséquilibrée");
   await page.getByRole("tab", { name: "Grand livre" }).click();
   await expect(page.getByTestId("gl-ledger-account").first()).toBeVisible();
   await page.goto("/journal/settings?tab=print");
@@ -111,16 +111,17 @@ test("plan comptable : attributs de compte, historique ; bilan SYSCOHADA équili
   await page.goto("/journal/reporting");
   await page.getByRole("tab", { name: "États SYSCOHADA (rubriques)" }).click();
   await page.getByLabel("État", { exact: true }).selectOption("BILAN_SYSCOHADA");
-  const montant = async (ref: string) => (await page.getByTestId("statement-line").filter({ hasText: new RegExp(`^${ref}`) }).locator("td").nth(2).innerText()).trim();
-  await expect(page.getByTestId("statement-line").filter({ hasText: /^BZ/ })).toBeVisible();
+  const rubrique = (ref: string) => page.getByTestId("statement-line").filter({ has: page.getByRole("button", { name: ref, exact: true }) });
+  const montant = async (ref: string) => (await rubrique(ref).locator("td").nth(2).innerText()).trim();
+  await expect(rubrique("BZ")).toBeVisible();
   const actif = await montant("BZ"), passif = await montant("DZ");
   testInfo.annotations.push({ type: "bilan", description: `actif ${actif} / passif ${passif}` });
   expect(actif, "total actif = total passif").toBe(passif);
   await page.getByLabel("État", { exact: true }).selectOption("CR_SYSCOHADA");
-  await expect(page.getByTestId("statement-line").filter({ hasText: /^XI/ })).toBeVisible();
+  await expect(rubrique("XI")).toBeVisible();
   // V122 : tableau des flux de trésorerie, trésorerie calculée rapprochée de celle du bilan.
   await page.getByLabel("État", { exact: true }).selectOption("TFT_SYSCOHADA");
-  await expect(page.getByTestId("statement-line").filter({ hasText: /^ZH/ })).toBeVisible();
+  await expect(rubrique("ZH")).toBeVisible();
   await expect(page.getByTestId("cash-flow-balanced").or(page.getByTestId("cash-flow-controls"))).toBeVisible();
   testInfo.annotations.push({ type: "tft", description: `ZH ${await montant("ZH")} / bilan ${await montant("ZK")} / écart ${await montant("ZX")}` });
 
