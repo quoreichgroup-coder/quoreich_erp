@@ -24,7 +24,7 @@ import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { workOrderDocument } from "@/lib/maintenance-audit";
 import { maintenanceRead, useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
-  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, closingBlock, eventLabel, operationIsFinal, pendingChecks, plannedBreakdown, remainingHours, returnable,
+  CONDITION_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, closingBlock, eventLabel, operationIsFinal, pendingChecks, plannedBreakdown, remainingHours, returnable, shiftDates, windowDays,
   type MaintenanceOrder, type MaintenanceSetup, type MaintenanceWriteAction,
   personName,
 } from "@/lib/maintenance";
@@ -39,6 +39,8 @@ import { UnplannedIssuePanel } from "@/components/maintenance/orders/Picking";
 import { PickListDialog } from "@/components/maintenance/orders/PickList";
 import { PartMovesSection, ReturnDialog } from "@/components/maintenance/orders/PartMoves";
 import { PartTabs } from "@/components/maintenance/orders/LineTabs";
+import { PartsSupply, PartStatusBadge } from "@/components/maintenance/orders/PartsSupply";
+import { ScheduleDialog } from "@/components/maintenance/planning/ScheduleDialog";
 import { ReopenPanel, WaitBanner, WaitPanel } from "@/components/maintenance/orders/OrderWaits";
 import { OrderLinks, WaitingNotice, useOrderLinks } from "@/components/maintenance/orders/OrderLinks";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
@@ -46,7 +48,7 @@ import {
   OrderHeaderDialog, PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
 } from "@/components/maintenance/orders/OrderDialogs";
 
-const AFTER: Partial<Record<MaintenanceWriteAction, string>> = { issue_parts: "parts", issue_unplanned: "parts", return_parts: "parts", request_purchase: "parts", save_services: "costs", set_order_analytics: "costs",
+const AFTER: Partial<Record<MaintenanceWriteAction, string>> = { issue_parts: "parts", issue_unplanned: "parts", return_parts: "parts", request_purchase: "parts", schedule_order: "parts", save_services: "costs", set_order_analytics: "costs",
   apply_task_list: "operations", record_checks: "operations" };
 
 export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onStarted }: {
@@ -60,6 +62,9 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
   const [tab, setTab] = useState("operations");
   const [picking, setPicking] = useState(false);
+  // V504 : attente ou report proposés depuis les pièces, à la date de livraison.
+  const [waitParts, setWaitParts] = useState<{ expected: string | null } | null>(null);
+  const [moveTo, setMoveTo] = useState<string | null>(null);
   // V460 : motif de libération d'un ordre sur un équipement sous garantie, quand la société l'exige.
   const [releasing, setReleasing] = useState(false);
   // V467 : constats des contrôles de la société, montrés avant de libérer ; « Libérer et imprimer » ouvre la job card.
@@ -75,7 +80,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
     if (closable) setDialog("close");
   }, [proposeClose, closable, order.isFetching]);
   // Lot E2 : opération à affecter (droit de planifier), et liste des techniciens pour lire les noms.
-  const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null; day: string | null } | null>(null);
+  const [assigning, setAssigning] = useState<{ id: string; seq: number; current: string | null; day: string | null; center: string | null } | null>(null);
   const perms = setup.permissions;
   const people = useTechnicians(tenantId, ["plan", "execute", "reports"].some((c) => perms[`maintenance.${c}`] === true));
   // L'ordre ouvert prend le focus : au téléphone il remplace la liste, au clavier et au lecteur d'écran il est annoncé.
@@ -102,7 +107,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const o = order.data;
   const bar = orderCommandBar(o, user?.id, setup.permissions, setup.settings.release_second_person);
   const base = { id: o.id, expected_version: o.version };
-  const close = () => setDialog(null);
+  const close = () => { setDialog(null); setWaitParts(null); setMoveTo(null); };
   const submit = async (action: MaintenanceWriteAction, data: Record<string, unknown>, done: string) => {
     if (!await run(action, { ...base, ...data }, done)) return;
     close();
@@ -210,13 +215,15 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
         { key: "operations", label: tr("maintenance:transactions.operations"), count: o.operations.length, content: <>
           <OrderOperationLines o={o} people={people.data?.technicians}
             onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
-              ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null,
+              ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null, center: op.work_center_id ?? null,
                 day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} /></> },
         { key: "parts", label: tr("maintenance:order_sections.components"), count: o.materials.length, content: <>
-          <OrderPartLines o={o} />
+          <OrderPartLines o={o} today={setup.today}
+            onWait={bar.more.includes("wait") || bar.secondary.includes("wait") ? (expected) => { setWaitParts({ expected }); setDialog("wait"); } : undefined}
+            onReschedule={perms["maintenance.plan"] === true ? setMoveTo : undefined} />
           <PartMovesSection tenantId={tenantId} order={o} canExecute={perms["maintenance.execute"] === true} busy={busy}
             onCancelIssue={async (issue_ids, reason) => Boolean(await run("cancel_issue", { ...base, issue_ids, reason }, tr("maintenance:part_moves.cancel_done")))} /></> },
-        { key: "times", label: tr("maintenance:transactions.temps_saisis"), count: o.confirmations.length, content: <OrderTimeLines o={o} /> },
+        { key: "times", label: tr("maintenance:transactions.temps_saisis"), count: o.confirmations.length, content: <OrderTimeLines o={o} people={people.data?.technicians} /> },
         { key: "costs", label: tr("maintenance:order_sections.costs"), content: <>
           <OrderCostLines o={o} />
           <MaintenanceClaims tenantId={tenantId} setup={setup} orderId={o.id}
@@ -247,7 +254,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       onSubmit={(_order, data) => submit("issue_unplanned", data, tr("maintenance:pick.unplanned_done"))} />}
     {dialog === "return" && <ReturnDialog tenantId={tenantId} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("return_parts", data, tr("maintenance:messages.pieces_retournees_au_stock"))} />}
-    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} day={assigning.day} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
+    {assigning && <AssignDialog tenantId={tenantId} seq={assigning.seq} center={assigning.center} day={assigning.day} current={assigning.current} me={user?.id} busy={busy} onClose={() => setAssigning(null)}
       onSubmit={async (userId) => {
         if (await run("assign_operation", { ...base, operation_id: assigning.id, user_id: userId }, tr("maintenance:technicians.assigned_done"))) setAssigning(null);
       }} />}
@@ -271,8 +278,12 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       onSubmit={async (reason) => { if (await release({ warranty_reason: reason })) setReleasing(false); }} />}
     {findings && <ReleaseFindingsDialog number={o.number} findings={findings} busy={busy} onClose={() => setFindings(null)}
       onRelease={releaseOrAskReason} />}
-    {dialog === "wait" && <WaitPanel order={o} setup={setup} busy={busy} onClose={close}
+    {dialog === "wait" && <WaitPanel order={o} setup={setup} busy={busy} parts={waitParts} onClose={close}
       onSubmit={(data) => submit("wait_order", data, tr("maintenance:waits.done"))} />}
+    {moveTo && <ScheduleDialog setup={setup} busy={busy} onClose={close}
+      order={{ number: o.number, planned_start: o.planned_start, planned_end: o.extra?.planned_end ?? null, requires_shutdown: o.extra?.requires_shutdown ?? false }}
+      {...shiftDates(o.planned_start ?? moveTo, o.extra?.planned_end ?? null, o.planned_start ? windowDays(o.planned_start, moveTo) - 1 : 0)}
+      onSubmit={(data) => submit("schedule_order", data, tr("maintenance:messages.ordre_planifie"))} />}
     {dialog === "reopen" && <ReopenPanel tenantId={tenantId} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("reopen_order", data, tr("maintenance:waits.reopened"))} />}
     {dialog === "cancel" && <ReasonDialog title={tr("maintenance:tpl.cancel_order", { number: o.number })} busy={busy} onClose={close}
@@ -317,23 +328,25 @@ function OrderOperationLines({ o, people, onAssign }: {
 }
 
 /** Pièces prévues et sorties, puis ce qui manque et ce qui est déjà demandé à l'achat. */
-function OrderPartLines({ o }: { o: MaintenanceOrder }) {
+function OrderPartLines({ o, today, onWait, onReschedule }: {
+  o: MaintenanceOrder; today: string; onWait?: (expected: string | null) => void; onReschedule?: (day: string) => void;
+}) {
   const left = (planned: number, actual: number) => Math.max(0, Number(planned) - Number(actual)), col = figure();
-  const shortages = (o.extra?.availability ?? []).filter((a) => Number(a.shortage) > 0);
+  const open = ["draft", "released", "in_progress"].includes(o.status), availability = open ? o.extra?.availability ?? [] : [];
+  // Disponible pour cet ordre : ce que les autres ordres libérés et les ventes ne réservent pas.
+  const available = (m: MaintenanceOrder["materials"][number]) => availability.find((a) => a.material_id === m.id)?.available ?? m.available;
   return <>
     <Section title={tr("maintenance:transactions.pieces")}>
       <LinesTable label={tr("maintenance:transactions.pieces")} testId="eam-order-parts" empty={tr("maintenance:transactions.aucune_piece_prevue")}
-        columns={[{ label: tr("maintenance:ui.part"), primary: true }, col.planned, { label: tr("maintenance:ui.issued"), numeric: true }, { label: tr("maintenance:ui.returned"), numeric: true },
+        columns={[{ label: tr("maintenance:ui.part"), primary: true }, ...(open ? [{ label: tr("maintenance:supply.column") }] : []), col.planned, { label: tr("maintenance:ui.issued"), numeric: true }, { label: tr("maintenance:ui.returned"), numeric: true },
           { label: tr("maintenance:ui.to_issue"), numeric: true }, { label: tr("maintenance:ui.available"), numeric: true }]}
         rows={o.materials.map((m) => ({ key: m.id, cells: [<>{m.item_code} {m.item_name}<div className="text-xs font-normal text-muted-foreground">{m.warehouse_name}</div></>,
-          formatQuantity(m.planned_quantity), formatQuantity(m.issued_quantity), formatQuantity(m.returned_quantity), formatQuantity(left(m.planned_quantity, returnable(m))), formatQuantity(m.available)] }))} />
+          ...(open ? [<PartStatusBadge key="status" availability={availability} id={m.id} />] : []), formatQuantity(m.planned_quantity), formatQuantity(m.issued_quantity), formatQuantity(m.returned_quantity), formatQuantity(left(m.planned_quantity, returnable(m))), formatQuantity(available(m))] }))} />
     </Section>
-    {o.extra && (shortages.length > 0 || o.extra.requisitions.length > 0) && <Section title={tr("maintenance:ui.supply")}>
-      <ul className="space-y-0.5 text-sm">
-        {shortages.map((a) => <li key={a.material_id}>{a.item_code} {tr("maintenance:transactions.manque")} {a.shortage}{tr("maintenance:transactions.deja_demande")} {a.requested}{tr("maintenance:transactions.reste_a_demander")} {a.residual}</li>)}
-        {o.extra.requisitions.map((r) => <li key={r.id}>{tr("maintenance:transactions.demande_d_achat")} {r.pr_number} ({tr(`maintenance:pr_status.${r.status}`, { defaultValue: r.status })})</li>)}
-      </ul>
-    </Section>}
+    <PartsSupply availability={availability} plannedStart={o.planned_start} today={today} waiting={Boolean(o.extra?.waiting)} onWait={onWait} onReschedule={onReschedule} />
+    {/* Demandes de l'ordre entier, prestations comprises : elles ne sont pas toutes liées à une pièce. */}
+    {(o.extra?.requisitions.length ?? 0) > 0 && <Section title={tr("maintenance:supply.requisitions")}><ul className="space-y-0.5 text-sm">
+      {o.extra!.requisitions.map((r) => <li key={r.id}>{r.pr_number} · {tr(`maintenance:pr_status.${r.status}`, { defaultValue: r.status })}</li>)}</ul></Section>}
   </>;
 }
 
@@ -360,12 +373,12 @@ function OrderCostLines({ o }: { o: MaintenanceOrder }) {
   </>;
 }
 
-function OrderTimeLines({ o }: { o: MaintenanceOrder }) {
+function OrderTimeLines({ o, people }: { o: MaintenanceOrder; people?: MaintenanceTechnician[] }) {
   return <>
     <Section title={tr("maintenance:transactions.temps_saisis")}>
       <LinesTable label={tr("maintenance:transactions.temps_saisis")} testId="eam-order-times" empty={tr("maintenance:transactions.aucun_temps_saisi")}
         columns={[{ label: tr("maintenance:ui.date"), whole: true, wide: true }, { label: tr("maintenance:ui.technician"), primary: true }, { label: tr("maintenance:ui.note"), wide: true }, { label: tr("maintenance:ui.hours"), numeric: true }]}
-        rows={o.confirmations.map((c) => ({ key: c.id, cells: [formatDate(c.work_date), c.technician_name,
+        rows={o.confirmations.map((c) => ({ key: c.id, cells: [formatDate(c.work_date), [people?.find((p) => p.id === c.technician_id)?.matricule, c.technician_name].filter(Boolean).join(" · "),
           [c.is_final && tr("maintenance:ui.final"), c.reversal_of && tr("maintenance:ui.reversal"), c.notes].filter(Boolean).join(" · ") || "—", formatHours(c.hours)] }))}
         total={[null, tr("maintenance:ui.total"), null, formatHours(sum(o.confirmations.map((c) => c.hours)))]} />
     </Section>

@@ -24,7 +24,7 @@ import { JobCardPreview } from "@/components/maintenance/JobCard";
 import { getFormatLocale } from "@/lib/locale-format";
 import { TREND_MONTHS, monthLabel, type TrendMonths } from "@/lib/maintenance-trends";
 import {
-  groupByDay, remainingPlanned, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
+  groupByDay, remainingPlanned, technicianOptions, technicianTitle, type MaintenanceTechnician, type MyWorkItem, type TechnicianHours, personLabel } from "@/lib/maintenance-technicians";
 import { DialogError, GuardedCancel, GuardedDialog } from "@/components/maintenance/common/unsaved";
 import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
@@ -37,24 +37,21 @@ export function useTechnicians(tenantId: string, enabled = true, day?: string | 
 }
 
 /** Affecter une opération à un technicien, ou retirer l'affectation (« Personne »). */
-export function AssignDialog({ tenantId, seq, day, current, me, busy, onClose, onSubmit }: {
-  tenantId: string; seq: number; day?: string | null; current: string | null; me?: string; busy: boolean; onClose: () => void;
+export function AssignDialog({ tenantId, seq, center, day, current, me, busy, onClose, onSubmit }: {
+  tenantId: string; seq: number; center?: string | null; day?: string | null; current: string | null; me?: string; busy: boolean; onClose: () => void;
   onSubmit: (userId: string | null) => void;
 }) {
   // E6 : avec le jour prévu, la base renvoie l'état de chacun (absent, repos, férié) à qui planifie ; jamais le motif.
   const people = useTechnicians(tenantId, true, day);
   const [user, setUser] = useState(current ?? "");
   const chosen = people.data?.technicians.find((t) => t.id === user);
-  const optionLabel = (t: MaintenanceTechnician) => {
-    const base = t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name);
-    return isUnavailable(t.availability) ? `${base} · ${availabilityLabel(t.availability)}` : base;
-  };
   return <GuardedDialog busy={busy} onClose={onClose}>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("maintenance:technicians.assign_title", { seq })}</DialogTitle></DialogHeader>
       <FieldSelect id="eam-assign-user" label={tr("maintenance:technicians.assignee")} value={user} onChange={setUser}
         placeholder={tr("maintenance:technicians.nobody")}
-        options={(people.data?.technicians ?? []).map((t) => ({ value: t.id, label: optionLabel(t) }))} />
+        options={technicianOptions(people.data?.technicians, { center, me })} />
+      <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.list_help")}</p>
       {day && <p className="text-xs text-muted-foreground">{tr("maintenance:crews.assign_day", { day: formatDate(day) })}</p>}
       {chosen && isUnavailable(chosen.availability) && <p role="alert" className="rounded-md border border-destructive/40 p-2 text-sm" data-testid="eam-assign-unavailable">
         {tr("maintenance:crews.assign_warning", { name: personLabel(chosen.name), state: availabilityLabel(chosen.availability) })}</p>}
@@ -259,7 +256,7 @@ export function TechnicianHoursReport({ tenantId, canExport }: { tenantId: strin
   const points = q.data?.points ?? [];
   const labels = points.map((p) => monthLabel(p.month, locale) + (p.partial ? "*" : ""));
   const people = q.data?.technicians ?? [];
-  const name = (r: TechnicianHours["technicians"][number]) => r.attributed ? personLabel(r.name) : `${r.name} (${tr("maintenance:technicians.unattributed")})`;
+  const name = (r: TechnicianHours["technicians"][number]) => r.attributed ? technicianTitle(r) : `${r.name} (${tr("maintenance:technicians.unattributed")})`;
   const data = people.map((r) => Object.fromEntries([["technicien", name(r)], ...labels.map((l, i) => [`m${i}`, Number(r.hours[i])]), ["total", Number(r.total)]]));
   const columns = [{ key: "technicien", header: tr("maintenance:technicians.hours_person") },
     ...labels.map((l, i) => ({ key: `m${i}`, header: l })), { key: "total", header: tr("maintenance:technicians.hours_total") }];

@@ -113,9 +113,10 @@ export function ganttSituation(o: { status: string; planned_start: string | null
   return o.status === "in_progress" ? "in_progress" : o.status === "released" ? "released" : "draft";
 }
 
-/** Niveau de charge sur une période : rien, chargé, presque plein (80 %), en surcharge ; inconnu sans capacité connue. */
-export function loadLevel(load: number, capacity: number | null): "none" | "ok" | "full" | "over" {
-  return load <= 0 || capacity === null ? "none" : load > capacity ? "over" : load >= capacity * 0.8 ? "full" : "ok";
+export type LoadLevel = "none" | "under" | "ok" | "over";
+/** Niveau de charge : sous-chargé avant le seuil bas (en %), normal jusqu'à 100 %, en surcharge au-delà ; inconnu sans capacité connue. */
+export function loadLevel(load: number, capacity: number | null, low = 80): LoadLevel {
+  return load <= 0 || capacity === null ? "none" : load > capacity ? "over" : load * 100 >= capacity * low ? "ok" : "under";
 }
 
 /** Indicateurs de la sélection, colonne par colonne : charge et capacité des postes, ordres présents, jours d'arrêt planifié. */

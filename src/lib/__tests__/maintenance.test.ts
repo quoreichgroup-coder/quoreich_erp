@@ -132,3 +132,14 @@ describe("maintenance — charge incomplète (R07)", () => {
     expect(found.orders.map((x) => x.id)).toEqual(["a", "b"]);
   });
 });
+
+describe("charge restante (V505)", () => {
+  it("ne compte plus une opération finie, et prend la date de l'ordre à défaut de jour", () => {
+    const op = { id: "1", seq: 10, planned_hours: 8, work_center_id: "MEC", scheduled_on: null };
+    const order = (planned_start: string | null, operation: object) => ({ planned_start, operations: [operation] }) as never;
+    const at = (o: never) => uncountedLoad([o], [{ work_center_id: "MEC" }]);
+    expect(at(order("2027-01-04", { ...op, remaining_hours: 8 })).orders).toHaveLength(0);
+    expect(at(order(null, { ...op, remaining_hours: 3 })).noDate).toEqual({ operations: 1, hours: 3 });
+    expect(at(order(null, { ...op, remaining_hours: 0 })).orders).toHaveLength(0);
+  });
+});

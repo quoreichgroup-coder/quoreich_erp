@@ -206,6 +206,156 @@ class MaintenanceEquipesIT {
     assertRefusal("42501", () -> rpc(planner, "read_center_people", scope().put("work_center_id", uuid())));
   }
 
+  @Test
+  @DisplayName("V506 : technicien choisi par matricule et poste, même sans compte ; affectation, confirmation, charge et heures le suivent")
+  void technicienSansCompte() throws Exception {
+    String wc = workCenter("EQ7", 8, 1);
+    String salif = employee(tenant, "E6-701", "Salif", null), hors = employee(tenant, "E6-702", "Fatou", null);
+    String ailleurs = employee(other, "E6-703", "Étranger", null);
+    LocalDate today = LocalDate.now();
+    ObjectNode crew = request().put("code", "ELEC").put("name", "Électriciens").put("work_center_id", wc);
+    crew.putArray("members").add(member(salif, today.minusDays(30), null));
+    rpc(planner, "save_crew", crew);
+
+    JsonNode row = technicianRow(scope(), salif);
+    assertThat(row.path("matricule").asString()).isEqualTo("E6-701");
+    assertThat(row.path("name").asString()).isEqualTo("Salif E6");
+    assertThat(row.path("work_centers").get(0).path("code").asString()).isEqualTo("EQ7");
+    // La charge du jour n'est donnée qu'à qui planifie ; un employé hors équipe n'est pas un technicien.
+    assertThat(row.has("load")).isFalse();
+    assertThat(technicianRow(scope(), hors)).isNull();
+
+    JsonNode order = releasedOrder(2);
+    String id = order.path("id").asString();
+    String op1 = order.path("operations").get(0).path("id").asString(), op2 = order.path("operations").get(1).path("id").asString();
+    execute("UPDATE eam_work_order_operations SET scheduled_on='" + today + "',work_center_id='" + wc + "' WHERE work_order_id='" + id + "'");
+    execute("UPDATE eam_work_orders SET planned_start='" + today + "',planned_end='" + today + "' WHERE id='" + id + "'");
+    assertRefusal("QG050", () -> rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", op1).put("user_id", hors)));
+    assertRefusal("QG050", () -> rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", op1).put("user_id", ailleurs)));
+    rpc(planner, "assign_operation", versioned(fresh(id)).put("operation_id", op1).put("user_id", salif));
+    assertThat(technicianRow(scope().put("day", today.toString()), salif).path("load").asDouble()).isEqualTo(2);
+    JsonNode people = rpc(planner, "read_center_people", scope().put("work_center_id", wc).put("from", today.toString()).put("to", today.toString()));
+    assertThat(people.path("people").size()).isEqualTo(1);
+    assertThat(people.path("people").get(0).path("days").get(0).path("load").asDouble()).isEqualTo(2);
+    assertThat(rpc(planner, "read_job_card", scope().put("id", id)).path("assignees").path(op1).asString()).isEqualTo("Salif E6");
+
+    // Le superviseur confirme pour Salif : son nom vient de sa fiche, il ne se tape plus.
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(fresh(id)).put("operation_id", op1).put("hours", 1).put("technician_name", "Salif")));
+    assertRefusal("QG050", () -> rpc(planner, "confirm", versioned(fresh(id)).put("operation_id", op1).put("hours", 1).put("technician_id", hors)));
+    rpc(planner, "confirm", versioned(fresh(id)).put("operation_id", op1).put("hours", 1.5).put("technician_id", salif));
+    assertThat(observe("SELECT technician_id||'|'||technician_name FROM eam_confirmations WHERE work_order_id='" + id + "'")).isEqualTo(salif + "|Salif E6");
+
+    // Salif reçoit un compte : son travail passé et prévu le suit, sans reprise.
+    execute("UPDATE employees SET user_id='" + colleague + "' WHERE id='" + salif + "'");
+    assertThat(rpc(colleague, "read_my_work", scope()).path("items").get(0).path("my_hours").asDouble()).isEqualTo(1.5);
+    rpc(planner, "confirm", versioned(fresh(id)).put("operation_id", op2).put("hours", 0.5).put("technician_id", salif));
+    int seen = 0;
+    for (JsonNode p : rpc(planner, "read_technician_hours", scope().put("months", 3)).path("technicians")) {
+      if (!"E6-701".equals(p.path("matricule").asString())) continue;
+      seen++;
+      assertThat(p.path("total").asDouble()).isEqualTo(2);
+    }
+    assertThat(seen).isEqualTo(1);
+  }
+
+  private JsonNode technicianRow(ObjectNode data, String id) throws Exception {
+    for (JsonNode p : rpc(planner, "read_technicians", data).path("technicians")) if (id.equals(p.path("id").asString())) return p;
+    return null;
+  }
+
+  @Test
+  @DisplayName("V505 : rotation 7/7 par effectif, deux équipes qui se relaient ; charge restante répartie sur les jours travaillés, surcharge visible")
+  void rotationParEffectifEtCharge() throws Exception {
+    String wc = workCenter("EQ5", 8, 1);
+    int[] cycle = {12, 12, 12, 12, 12, 12, 12, 0, 0, 0, 0, 0, 0, 0};
+    String rotation = rpc(planner, "save_rotation", request().put("code", "R77").put("name", "Sept sur sept")
+        .set("day_hours", JSON.valueToTree(cycle))).path("rotation").path("id").asString();
+    ObjectNode a = request().put("code", "A").put("name", "Équipe A").put("work_center_id", wc).put("rotation_id", rotation)
+        .put("cycle_start", d.toString()).put("headcount", 3);
+    rpc(planner, "save_crew", a);
+    assertRefusal("QG050", () -> rpc(planner, "save_crew", request().put("code", "Z").put("name", "Zéro").put("work_center_id", wc).put("headcount", 0)));
+    // Une seule équipe : sept jours à 36 h, puis rien.
+    assertThat(capacities(capacity(wc, d.plusDays(5), d.plusDays(8)))).containsExactly("36", "36", "0", "0");
+    // La relève suit le même cycle, décalé de sept jours : le poste est couvert tous les jours.
+    rpc(planner, "save_crew", request().put("code", "B").put("name", "Équipe B").put("work_center_id", wc).put("rotation_id", rotation)
+        .put("cycle_start", d.plusDays(7).toString()).put("headcount", 2));
+    assertThat(capacities(capacity(wc, d.plusDays(5), d.plusDays(8)))).containsExactly("36", "36", "24", "24");
+    JsonNode shift = rpc(planner, "read_crew_calendar", scope().put("crew_id", crewId("A")).put("month", d.toString().substring(0, 7))).path("shift");
+    assertThat(shift.get(d.getDayOfMonth() - 1).path("hours").asDouble()).isEqualTo(12);
+    assertThat(shift.get(d.getDayOfMonth() + 6).path("state").asString()).isEqualTo("rest");
+    // Un membre nommé remplace l'effectif de son équipe, il ne s'y ajoute pas.
+    String moussa = employee(tenant, "E6-501", "Moussa", technician);
+    ObjectNode named = request().put("id", crewId("A")).put("expected_version", 1);
+    named.putArray("members").add(member(moussa, d, d));
+    rpc(planner, "save_crew", named);
+    assertThat(capacities(capacity(wc, d, d.plusDays(1)))).containsExactly("12", "36");
+
+    // Quarante heures, sans jour propre, sur un ordre de D+4 à D+8 : 12 + 12 + 12 + 4, équipes A puis B.
+    String id = planned(wc, 40, d.plusDays(4), d.plusDays(8));
+    assertThat(loads(capacity(wc, d.plusDays(4), d.plusDays(8)))).containsExactly("12", "12", "12", "4", "0");
+    // La fenêtre coupée au milieu garde la même répartition.
+    assertThat(loads(capacity(wc, d.plusDays(6), d.plusDays(7)))).containsExactly("12", "4");
+    // Dix heures faites : il en reste trente. Un reste déclaré l'emporte.
+    JsonNode order = fresh(id);
+    String op = order.path("operations").get(0).path("id").asString();
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", op).put("hours", 10)).path("order");
+    assertThat(loads(capacity(wc, d.plusDays(4), d.plusDays(8)))).containsExactly("12", "12", "6", "0", "0");
+    order = rpc(planner, "confirm", versioned(order).put("operation_id", op).put("hours", 2).put("remaining_hours", 5)).path("order");
+    assertThat(loads(capacity(wc, d.plusDays(4), d.plusDays(8)))).containsExactly("5", "0", "0", "0", "0");
+    rpc(planner, "confirm", versioned(order).put("operation_id", op).put("hours", 5).put("final", true));
+    assertThat(loads(capacity(wc, d.plusDays(4), d.plusDays(8)))).containsExactly("0", "0", "0", "0", "0");
+
+    // Ce qui ne tient pas avant la fin reste sur le dernier jour : 12 puis 88 h pour 36 h, la surcharge se voit.
+    planned(wc, 100, d.plusDays(2), d.plusDays(3));
+    assertThat(loads(capacity(wc, d.plusDays(2), d.plusDays(4)))).containsExactly("12", "88", "0");
+    assertThat(rpc(planner, "read_planning", scope().put("from", d.toString()).put("to", d.plusDays(5).toString())).path("conflicts").toString())
+        .contains("\"overload\"");
+  }
+
+  @Test
+  @DisplayName("V505 : la personne affectée charge ses propres jours travaillés ; un ordre dépassé est compté en retard")
+  void rotationDeLaPersonneEtRetard() throws Exception {
+    String wc = workCenter("EQ6", 8, 1);
+    String rotation = rpc(planner, "save_rotation", request().put("code", "R12").put("name", "Un jour sur deux")
+        .set("day_hours", JSON.valueToTree(new int[] {12, 0}))).path("rotation").path("id").asString();
+    String awa = employee(tenant, "E6-601", "Awa", technician);
+    ObjectNode crew = request().put("code", "A").put("name", "Équipe A").put("work_center_id", wc).put("rotation_id", rotation).put("cycle_start", d.toString());
+    crew.putArray("members").add(member(awa, d.minusDays(90), null));
+    rpc(planner, "save_crew", crew);
+    rpc(planner, "save_crew", request().put("code", "B").put("name", "Équipe B").put("work_center_id", wc).put("rotation_id", rotation)
+        .put("cycle_start", d.plusDays(1).toString()).put("headcount", 1));
+    String id = planned(wc, 20, d, d.plusDays(3));
+    assertThat(loads(capacity(wc, d, d.plusDays(3)))).containsExactly("12", "8", "0", "0");
+    JsonNode order = fresh(id);
+    rpc(planner, "assign_operation", versioned(order).put("operation_id", order.path("operations").get(0).path("id").asString()).put("user_id", technician));
+    assertThat(loads(capacity(wc, d, d.plusDays(3)))).containsExactly("12", "0", "8", "0");
+    JsonNode person = rpc(planner, "read_center_people", scope().put("work_center_id", wc).put("from", d.toString()).put("to", d.plusDays(3).toString())).path("people").get(0);
+    assertThat(loads(person.path("days"))).containsExactly("12", "0", "8", "0");
+
+    LocalDate past = LocalDate.now().minusDays(20);
+    execute("UPDATE eam_work_orders SET planned_start='" + past + "',planned_end='" + past + "' WHERE id='" + id + "'");
+    JsonNode centers = rpc(planner, "read_planning", scope().put("from", d.toString()).put("to", d.plusDays(3).toString())).path("work_centers");
+    for (JsonNode row : centers) if (row.path("work_center_id").asString().equals(wc)) {
+      assertThat(row.path("late_hours").asDouble()).isEqualTo(20);
+      assertThat(row.path("crews").size()).isEqualTo(2);
+      assertThat(loads(row.path("days"))).containsExactly("0", "0", "0", "0");
+    }
+  }
+
+  /** Ordre libéré d'une opération sans jour propre, prévu du premier au dernier jour. */
+  private String planned(String wc, int hours, LocalDate from, LocalDate to) throws Exception {
+    String id = releasedOrder(1).path("id").asString();
+    execute("UPDATE eam_work_order_operations SET planned_hours=" + hours + ",work_center_id='" + wc + "' WHERE work_order_id='" + id + "'");
+    execute("UPDATE eam_work_orders SET planned_start='" + from + "',planned_end='" + to + "' WHERE id='" + id + "'");
+    return id;
+  }
+
+  private static java.util.List<String> loads(JsonNode days) {
+    java.util.List<String> out = new java.util.ArrayList<>();
+    days.forEach(x -> out.add(trim(x.path("load").asString())));
+    return out;
+  }
+
   private JsonNode capacity(String wc, LocalDate from, LocalDate to) throws Exception {
     JsonNode load = rpc(planner, "read_planning", scope().put("from", from.toString()).put("to", to.toString())).path("work_centers");
     for (JsonNode row : load) if (row.path("work_center_id").asString().equals(wc)) return row.path("days");

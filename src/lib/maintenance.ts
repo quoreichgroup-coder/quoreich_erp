@@ -1,3 +1,4 @@
+import type { OrderParts, PartAvailability } from "@/lib/maintenance-parts";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatDate } from "@/lib/locale-format";
@@ -191,6 +192,8 @@ export interface MaintenanceOrderSummary {
   /** V462 : ordre supérieur (null = aucun), son numéro, et nombre de sous-ordres directs. */
   parent_id?: string | null; parent_number?: string | null; children?: number;
   waiting?: OrderWait | null;
+  /** V504 : disponibilité des pièces encore à sortir ; null = aucune. */
+  parts?: OrderParts | null;
 }
 export interface MaintenanceOperation {
   id: string; seq: number; description: string; planned_hours: number; actual_hours: number;
@@ -249,7 +252,7 @@ export interface MaintenanceOrderExtra {
   planned_end: string | null; requires_shutdown: boolean; shutdown_code: string | null;
   requisitions: { id: string; pr_number: string; status: string }[];
   services?: MaintenanceOrderService[];
-  availability: { material_id: string; item_code: string; shortage: number; requested: number; residual: number }[];
+  availability: PartAvailability[];
   costs: MaintenanceCosts; analytic_code: string | null; labour_entry_piece: string | null;
   analytic_name?: string | null;
   waiting?: OrderWait | null;
@@ -516,7 +519,8 @@ export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
   planned_start: string | null; planned_end: string | null; planned_hours: number; version: number; requires_shutdown: boolean;
   shutdown_id?: string | null; operations?: { id?: string; seq?: number; description?: string; work_center_id: string | null; work_center_code?: string | null;
-    planned_hours?: number; scheduled_on?: string | null }[];
+    planned_hours?: number; scheduled_on?: string | null;
+    /** V505 : heures encore à faire ; zéro pour une opération terminée. */ remaining_hours?: number }[];
   /** V462 : ordre supérieur, pour montrer les sous-ordres sous lui. */
   parent_id?: string | null; parent_number?: string | null;
   /** V465 : réalisé d'après les confirmations de temps (premier et dernier jour travaillés, heures nettes). */
@@ -565,26 +569,34 @@ export const dragDays = (dx: number, width: number, total: number) => (width > 0
 export interface MaintenanceConflict {
   kind: "overload" | "outside_window" | "equipment_overlap" | "shutdown_missing" | "material_shortage" | "outside_parent" | "relation";
   work_center_code?: string; day?: string; capacity?: number; load?: number; order_number?: string; other_number?: string;
-  equipment_code?: string; item_code?: string; shortage?: number;
+  equipment_code?: string; item_code?: string; shortage?: number; expected_on?: string | null;
 }
 export interface MaintenancePlanning {
   from: string; to: string; orders: MaintenancePlanningOrder[]; conflicts: MaintenanceConflict[];
   /** V465, avec with_done : ordres techniquement clôturés de la fenêtre, hors charge et hors conflits. */
   done_orders?: MaintenancePlanningOrder[];
-  work_centers: { work_center_id: string; code: string; name: string; days: { day: string; capacity: number; load: number }[] }[];
+  work_centers: { work_center_id: string; code: string; name: string;
+    /** V505 : règle de capacité du poste et heures d'ordres dont la fin est passée, à replanifier. */
+    hours_per_day?: number; headcount?: number; late_hours?: number;
+    crews?: { code: string; name: string; day_hours: number[] | null; headcount: number | null; members: number }[];
+    days: { day: string; capacity: number; load: number }[] }[];
   shutdowns?: MaintenanceShutdown[]; calendars?: MaintenanceCalendar[]; baselines?: MaintenanceBaseline[];
 }
-/** Heures prévues que la charge ne peut pas compter : sans poste actif, ou sans jour d'exécution. */
+/** Heures d'une opération qui restent à faire, et son jour : le sien, sinon le début de l'ordre (même règle qu'en base, V505). */
+export const openHours = (op: { planned_hours?: number; remaining_hours?: number }) => Number(op.remaining_hours ?? op.planned_hours ?? 0);
+export const operationDay = (order: { planned_start: string | null }, op: { scheduled_on?: string | null }) => op.scheduled_on ?? order.planned_start ?? null;
+
+/** Heures restantes que la charge ne peut pas compter : sans poste actif, ou sans jour ni date d'ordre. */
 export function uncountedLoad(orders: MaintenancePlanningOrder[], centers: { work_center_id: string }[]) {
   const active = new Set(centers.map((c) => c.work_center_id));
   const result = { noCenter: { operations: 0, hours: 0 }, noDate: { operations: 0, hours: 0 }, orders: [] as MaintenancePlanningOrder[] };
   for (const order of orders) {
     let missing = false;
     for (const op of order.operations ?? []) {
-      const kind = !op.work_center_id || !active.has(op.work_center_id) ? result.noCenter : !op.scheduled_on ? result.noDate : null;
-      if (!kind) continue;
+      const kind = !op.work_center_id || !active.has(op.work_center_id) ? result.noCenter : !operationDay(order, op) ? result.noDate : null;
+      if (!kind || (op.remaining_hours !== undefined && openHours(op) <= 0)) continue;
       kind.operations += 1;
-      kind.hours = round2(kind.hours + Number(op.planned_hours ?? 0));
+      kind.hours = round2(kind.hours + openHours(op));
       missing = true;
     }
     if (missing) result.orders.push(order);
@@ -743,7 +755,8 @@ export function conflictText(c: MaintenanceConflict): string {
     case "outside_window": return tr("maintenance:lib.conflict_outside_window", { order: c.order_number, day: conflictDay(c) });
     case "equipment_overlap": return tr("maintenance:lib.conflict_equipment_overlap", { equipment: c.equipment_code, order: c.order_number, other: c.other_number });
     case "shutdown_missing": return tr("maintenance:lib.conflict_shutdown_missing", { order: c.order_number });
-    case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code });
+    case "material_shortage": return tr("maintenance:lib.conflict_material_shortage", { order: c.order_number, shortage: c.shortage, item: c.item_code })
+      + (c.expected_on ? tr("maintenance:supply.conflict_expected", { day: formatDate(c.expected_on) }) : "");
     case "outside_parent": return tr("maintenance:lib.conflict_outside_parent", { order: c.order_number, other: c.other_number });
     case "relation": return tr("maintenance:links.conflict_text", { order: c.order_number, other: c.other_number, day: conflictDay(c) });
   }

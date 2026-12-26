@@ -11,13 +11,15 @@ export interface RotationPattern { id: string; code: string; name: string; day_h
 export interface CrewMember { employee_id: string; valid_from: string; valid_to: string | null; name: string; matricule: string | null }
 export interface Crew {
   id: string; code: string; name: string; work_center_id: string; work_center_code: string; work_center_name: string;
-  rotation_id: string | null; cycle_start: string | null; active: boolean; version: number; members: CrewMember[];
+  rotation_id: string | null; cycle_start: string | null; headcount?: number | null; active: boolean; version: number; members: CrewMember[];
 }
 export interface CrewEmployee { id: string; matricule: string | null; name: string; has_user: boolean }
 export interface CrewsData { rotations: RotationPattern[]; crews: Crew[]; employees: CrewEmployee[] }
 export interface CrewCalendarDay { day: string; state: AvailabilityState; hours: number | null }
 export interface CrewCalendar {
   crew_id: string; month: string; from: string; to: string;
+  /** V505 : journée de l'équipe elle-même, sans les congés. */
+  shift?: CrewCalendarDay[];
   members: { employee_id: string; name: string; days: CrewCalendarDay[] }[];
 }
 
@@ -100,6 +102,23 @@ export function describeCycle(hours: number[]): string {
       : tr("maintenance:crews.run_work", { count: Number(count), hours: h });
   });
   return tr("maintenance:crews.cycle_summary", { runs: runs.join(", "), days: hours.length });
+}
+
+/** Cycles courants proposés à la saisie ; chaque société garde le sien ou écrit le sien. */
+export const CYCLE_PRESETS = ["7x12, 7x0", "14x12, 14x0", "21x12, 21x0", "2x12, 2x0", "5x8, 2x0"] as const;
+
+/** Nom courant d'un cycle « travail / repos » : « 7/7 à 12 h ». */
+export function presetLabel(cycle: string): string {
+  const hours = parseCycle(cycle) ?? [], worked = hours.filter((h) => h > 0);
+  return tr("maintenance:crews.preset", { worked: worked.length, rest: hours.length - worked.length, hours: String(worked[0] ?? 0) });
+}
+
+/** Ce que suit la capacité d'un poste : ses équipes et leurs cycles, sinon son effectif et son calendrier. */
+export function capacityBasis(center: { hours_per_day?: number; headcount?: number;
+  crews?: { code: string; name: string; day_hours: number[] | null; headcount: number | null; members: number }[] }): string {
+  if (center.crews?.length) return center.crews.map((c) => tr("maintenance:crews.basis_crew", { name: c.name, count: c.members || c.headcount || 0,
+    cycle: c.day_hours ? describeCycle(c.day_hours) : tr("maintenance:crews.basis_calendar") })).join(" · ");
+  return center.headcount === undefined ? "" : tr("maintenance:crews.basis_center", { count: center.headcount, hours: String(Number(center.hours_per_day)).replace(".", ",") });
 }
 
 /** Rattachements qui se chevauchent dans la liste saisie (la base refuse aussi ceux d'autres équipes). */

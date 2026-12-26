@@ -1,6 +1,8 @@
 import type { OrderWait } from "@/lib/maintenance";
 /** Maintenance après MVP, lot E2 (V441) : techniciens, « Mes travaux » et heures par technicien. */
 import { tr } from "@/i18n";
+import { availabilityLabel, isUnavailable } from "@/lib/maintenance-crews";
+import { formatNumber } from "@/lib/locale-format";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** La base renvoie l'identifiant quand le profil n'a pas de nom (comme l'historique) : on montre un libellé lisible. */
@@ -9,7 +11,28 @@ export function personLabel(name: string): string {
 }
 
 /** `availability` (V443) : état au jour demandé, renvoyé seulement à qui planifie ; jamais le motif d'une absence. */
-export interface MaintenanceTechnician { id: string; name: string; availability?: string }
+export interface MaintenanceTechnician {
+  id: string; name: string; availability?: string;
+  /** V506 : matricule de l'employé, postes de ses équipes au jour demandé, charge et présence de ce jour (à qui planifie). */
+  matricule?: string | null; work_centers?: { id: string; code: string; name: string }[]; load?: number; capacity?: number | null;
+}
+
+/** « Matricule · Nom » : deux homonymes se distinguent, et la personne se retrouve dans les RH. */
+export const technicianTitle = (t: Pick<MaintenanceTechnician, "name" | "matricule">) => [t.matricule, personLabel(t.name)].filter(Boolean).join(" · ");
+
+/** Choix d'un technicien : ceux du poste de l'opération d'abord, puis les autres (une autre équipe peut aider). */
+export function technicianOptions(list: MaintenanceTechnician[] | undefined, { center, me }: { center?: string | null; me?: string } = {}) {
+  const h = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 1 });
+  const inside = (t: MaintenanceTechnician) => Boolean(center && t.work_centers?.some((c) => c.id === center));
+  const all = list ?? [], mine = all.filter(inside), code = mine[0]?.work_centers?.find((c) => c.id === center)?.code;
+  return [...mine, ...all.filter((t) => !inside(t))].map((t) => ({
+    value: t.id,
+    label: [technicianTitle(t) + (t.id === me ? ` (${tr("maintenance:technicians.worker_me")})` : ""), t.work_centers?.map((c) => c.code).join(", "),
+      isUnavailable(t.availability) && availabilityLabel(t.availability),
+      t.capacity ? tr("maintenance:technicians.day_load", { load: h(t.load ?? 0), capacity: h(t.capacity) }) : null].filter(Boolean).join(" · "),
+    ...(mine.length ? { group: inside(t) ? tr("maintenance:technicians.of_center", { code }) : tr("maintenance:technicians.others") } : {}),
+  }));
+}
 
 export interface MyWorkItem {
   order_id: string; order_number: string; order_version: number; order_status: "released" | "in_progress";
@@ -24,7 +47,7 @@ export interface MyWorkItem {
   breakdown_open?: boolean; waiting?: OrderWait | null; pending_checks?: number; parts_to_issue?: number; open_operations?: number;
 }
 
-export interface TechnicianHoursRow { technician_id: string | null; name: string; attributed: boolean; hours: number[]; total: number }
+export interface TechnicianHoursRow { technician_id: string | null; matricule?: string | null; name: string; attributed: boolean; hours: number[]; total: number }
 export interface TechnicianHours {
   months: number; today: string;
   points: { month: string; from: string; to: string; partial: boolean }[];
@@ -35,8 +58,8 @@ export interface TechnicianHours {
 /** Nom d'un technicien connu, sinon null (l'écran montre alors « Non affectée »). */
 export function technicianName(list: MaintenanceTechnician[] | undefined, id: string | null | undefined): string | null {
   if (!id) return null;
-  const name = list?.find((t) => t.id === id)?.name;
-  return name ? personLabel(name) : null;
+  const found = list?.find((t) => t.id === id);
+  return found ? technicianTitle(found) : null;
 }
 
 /** Reste prévu de l'opération, jamais négatif. */

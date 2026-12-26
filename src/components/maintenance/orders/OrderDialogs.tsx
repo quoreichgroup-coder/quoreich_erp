@@ -23,7 +23,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
 import { EMPTY_SPAN, liveCloseFindings, releaseVerdict, spanHours, spanPayload, type ReleaseChecksData, type WorkSpan } from "@/lib/maintenance-release";
 import { useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
-import { personLabel } from "@/lib/maintenance-technicians";
+import { technicianOptions, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 
 /** Poste de travail et consignes d'une opération : saisis à la préparation, lus par l'exécutant sur l'ordre. */
 function OperationDetails({ tenantId, id, n, center, instructions, onCenter, onInstructions }: {
@@ -144,8 +144,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
             <FieldSelect id={`eam-op-${i}-person`} label={tr("maintenance:release.person_n", { n: i + 1 })} value={op.person}
               placeholder={tr("maintenance:release.nobody")}
               onChange={(v) => setOperations(operations.map((x, j) => (j === i ? { ...x, person: v } : x)))}
-              options={(people.data?.technicians ?? []).map((t) => ({ value: t.id,
-                label: t.id === me ? `${personLabel(t.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(t.name) }))} />
+              options={technicianOptions(people.data?.technicians, { center: op.work_center_id, me })} />
           </div>
         </div>)}
         <Button variant="outline" size="sm" onClick={() => setOperations([...operations, { description: "", hours: "", crew: "", checks: 0, day: "", person: "" }])}>{tr("maintenance:transactions.ajouter_une_operation")}</Button>
@@ -193,17 +192,18 @@ export function PartsDialog({ order, busy, onClose, onSubmit }: {
 export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assigneeOnly = false }: {
   order: MaintenanceOrder; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
   /** Lot E2 : utilisateur connecté, techniciens de la société, réglage « seul l'affecté saisit son temps ». */
-  me?: string; people?: { id: string; name: string }[]; assigneeOnly?: boolean;
+  me?: string; people?: MaintenanceTechnician[]; assigneeOnly?: boolean;
 }) {
   const choice = confirmOperationChoice(order);
   const [operation, setOperation] = useState(choice.initial);
   const assignee = (id: string) => order.operations.find((op) => op.id === id)?.assigned_to ?? null;
   // Réglage actif : sur une opération affectée, le temps va à l'affecté.
   const locked = assigneeOnly && operation !== "" && assignee(operation) !== null;
-  const [chosen, setChosen] = useState(me ?? "");
-  const worker = locked ? assignee(operation)! : chosen;
+  const [chosen, setChosen] = useState<string | null>(null);
+  // Proposé : la personne affectée si on peut la choisir, sinon moi.
+  const planned = people?.some((p) => p.id === assignee(operation)) ? assignee(operation) : null;
+  const worker = locked ? assignee(operation)! : chosen ?? planned ?? me ?? "";
   const [hours, setHours] = useState("");
-  const [technician, setTechnician] = useState("");
   const [workDate, setWorkDate] = useState("");
   const [final, setFinal] = useState(false);
   const [notes, setNotes] = useState("");
@@ -219,7 +219,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
   const parsed = fromSpan !== null ? fromSpan : noHours ? 0 : parsePositive(hours);
   return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.saisir_du_temps_reel")}
     footer={<Button disabled={busy || extra === null || parsed === null || parsed > 24 || (noHours && fromSpan === null && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
-          operation_id: operation || null, ...(fromSpan !== null ? {} : { hours: parsed }), ...extra, technician_name: technician || null, work_date: workDate || null,
+          operation_id: operation || null, ...(fromSpan !== null ? {} : { hours: parsed }), ...extra, work_date: workDate || null,
           ...(worker && worker !== me ? { technician_id: worker } : {}),
           final: isFinal, notes: notes || null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
@@ -234,11 +234,9 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
         <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
     </div>
     <WorkSpanFields id="eam-confirm-span" span={span} onChange={setSpan} final={isFinal} />
-    {people && people.length > 0 && <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
-      disabled={locked} options={people.map((p) => ({ value: p.id, label: p.id === me ? `${personLabel(p.name)} (${tr("maintenance:technicians.worker_me")})` : personLabel(p.name) }))} />}
+    <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
+      disabled={locked || !people} options={technicianOptions(people, { center: order.operations.find((op) => op.id === operation)?.work_center_id, me })} />
     {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
-    <div className="space-y-1"><Label htmlFor="eam-confirm-tech">{people && people.length > 0 ? tr("maintenance:technicians.display_name") : tr("maintenance:transactions.technicien")}</Label>
-      <Input id="eam-confirm-tech" value={technician} maxLength={200} placeholder={tr("maintenance:transactions.vous_par_defaut")} onChange={(e) => setTechnician(e.target.value)} /></div>
     <div className="space-y-1"><Label htmlFor="eam-confirm-notes">{tr("maintenance:transactions.notes")}</Label>
       <Textarea id="eam-confirm-notes" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
     <div className="flex items-center gap-2"><Switch id="eam-confirm-final" checked={isFinal} disabled={done} onCheckedChange={setFinal} />

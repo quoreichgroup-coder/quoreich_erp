@@ -1,16 +1,16 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject, type WheelEvent } from "react";
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { formatNumber } from "@/lib/locale-format";
-import type { MaintenancePlanning, MaintenancePlanningOrder, MaintenanceShutdown } from "@/lib/maintenance";
-import { addDaysIso, loadLevel, periodFigures, personLoads, segmentLoads, type CenterPerson } from "@/lib/maintenance-gantt";
+import { uncountedLoad, type MaintenancePlanning, type MaintenancePlanningOrder, type MaintenanceShutdown } from "@/lib/maintenance";
+import { LOAD_CLASS, LoadLegend, loadText, useLoadFloor } from "@/components/maintenance/planning/LoadLegend";
+import { addDaysIso, loadLevel, periodFigures, personLoads, segmentLoads, type CenterPerson, type LoadLevel } from "@/lib/maintenance-gantt";
+import { capacityBasis } from "@/lib/maintenance-crews";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
 
-/** Charge d'une cellule. La couleur double toujours les chiffres « prévu / capacité », elle ne les remplace jamais. */
-export const LOAD_CLASS = { none: "", ok: "bg-success/30", full: "bg-warning/50 dark:bg-warning/35", over: "bg-destructive/30 font-semibold" } as const;
 const pct = (days: number, total: number) => `${(days / total) * 100}%`;
 const short = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 1 });
 type Tab = "resources" | "figures";
@@ -18,21 +18,26 @@ const TABS: Tab[] = ["resources", "figures"];
 type Segment = { offset: number; span: number; load: number; capacity: number | null };
 
 /** Bloc du bas du Gantt, sur le même axe du temps : postes de travail et techniciens, ou indicateurs de la sélection. */
-export function GanttResources({ tenantId, from, to, total, ticks, weekends, inner, frameRef, onScroll, centers, orders, shutdowns, allCenters, canExpand, onExtend }: {
-  tenantId: string; from: string; to: string; total: number; ticks: { offset: number; day: string }[]; weekends: number[];
+export function GanttResources({ tenantId, from, to, total, ticks, tickLabel, weekends, inner, frameRef, onScroll, onSideScroll, centers, orders, shutdowns, allCenters, onAllCenters, canExpand, onExtend }: {
+  tenantId: string; from: string; to: string; total: number; ticks: { offset: number; day: string }[]; tickLabel: (day: string) => string; weekends: number[];
   inner: CSSProperties; frameRef: RefObject<HTMLDivElement>; onScroll: () => void;
+  /** Un seul ascenseur horizontal, celui des ordres : la molette d'ici le fait avancer. */
+  onSideScroll: (dx: number) => void;
   centers: MaintenancePlanning["work_centers"]; orders: MaintenancePlanningOrder[]; shutdowns: MaintenanceShutdown[];
-  allCenters: boolean; canExpand: boolean; onExtend?: { before?: () => void; after?: () => void };
+  allCenters: boolean; onAllCenters: (all: boolean) => void; canExpand: boolean; onExtend?: { before?: () => void; after?: () => void };
 }) {
   const [tab, setTab] = useState<Tab>("resources");
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const toggle = (id: string) => setOpen((old) => { const next = new Set(old); if (!next.delete(id)) next.add(id); return next; });
   // Par défaut, les seuls postes chargés : la place va aux ordres. Les autres se demandent dans les réglages.
-  const shown = allCenters ? centers : centers.filter((c) => c.days.some((d) => Number(d.load) > 0));
+  const busy = centers.filter((c) => c.days.some((d) => Number(d.load) > 0)), idle = centers.filter((c) => !busy.includes(c));
+  const shown = allCenters ? [...busy, ...idle] : busy;
+  const missing = uncountedLoad(orders, centers), late = centers.reduce((s, c) => s + Number(c.late_hours ?? 0), 0);
+  const side = (e: WheelEvent) => { const dx = e.deltaX || (e.shiftKey ? e.deltaY : 0); if (dx) onSideScroll(dx); };
   const tabs = useRef<Record<Tab, HTMLButtonElement | null>>({ resources: null, figures: null });
   const arrows = (e: KeyboardEvent) => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault(); const next = tab === "resources" ? "figures" : "resources"; setTab(next); tabs.current[next]?.focus(); };
-  const axis = { from, total, weekends };
+  const low = useLoadFloor(tenantId), axis = { from, total, weekends, low };
   return <div className="border-t-2 border-border" data-testid="eam-gantt-bottom">
     <div className="flex flex-wrap items-center gap-2 border-b border-border bg-muted px-2 py-1.5">
       <div role="tablist" aria-label={tr("maintenance:gantt.bottom_block")} className="grid w-[calc(var(--gl)-1rem)] grid-cols-2 rounded-md bg-card p-0.5" onKeyDown={arrows}>
@@ -44,35 +49,44 @@ export function GanttResources({ tenantId, from, to, total, ticks, weekends, inn
         <Button type="button" size="sm" variant="outline" className="h-8" disabled={!onExtend?.after} onClick={onExtend?.after}>{tr("maintenance:gantt.period_after")}<ArrowRight className="ml-1 h-4 w-4" aria-hidden /></Button>
       </div>
     </div>
-    <div ref={frameRef} onScroll={onScroll} className="max-h-56 overflow-auto [scrollbar-gutter:stable]" id="eam-gantt-bottom-panel" role="tabpanel" tabIndex={0} aria-labelledby={`eam-gantt-tab-${tab}`}>
+    <div ref={frameRef} onScroll={onScroll} onWheel={side} className="max-h-56 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable]" id="eam-gantt-bottom-panel" role="tabpanel" tabIndex={0} aria-labelledby={`eam-gantt-tab-${tab}`}>
       <div style={inner}>
         <div className="sticky top-0 z-20 flex border-b border-border bg-muted text-xs font-medium text-muted-foreground">
           <Left className="bg-muted" total={tr("maintenance:ui.total")}><span className="truncate">{tr(tab === "resources" ? "maintenance:gantt.resources_head" : "maintenance:gantt.figures_head")}</span></Left>
-          <div className="relative h-7 flex-1">{ticks.map((t, i) => <span key={t.offset} aria-hidden className="absolute inset-y-0 border-l border-border"
-            style={{ left: pct(t.offset, total), width: pct((ticks[i + 1]?.offset ?? total) - t.offset, total) }} />)}</div>
+          <div className="relative h-7 flex-1">{ticks.map((t, i) => <span key={t.offset} className={cn("absolute inset-y-0 overflow-hidden whitespace-nowrap border-l border-border text-center leading-7", weekends.includes(t.offset) && "bg-primary/15")}
+            style={{ left: pct(t.offset, total), width: pct((ticks[i + 1]?.offset ?? total) - t.offset, total) }}>{tickLabel(t.day)}</span>)}</div>
         </div>
         {tab === "resources" ? <div data-testid="eam-gantt-load">
-          {shown.length === 0 && <p className="sticky left-0 w-fit px-3 py-2 text-xs text-muted-foreground">{tr(centers.length === 0 ? "maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans" : "maintenance:gantt.resources_none")}</p>}
+          {shown.length === 0 && <div className="sticky left-0 w-fit space-y-1 px-3 py-2 text-xs" data-testid="eam-gantt-load-empty">
+            <p className="font-medium">{tr(centers.length === 0 ? "maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans" : "maintenance:gantt.resources_none")}</p>
+            {centers.length > 0 && missing.noCenter.operations > 0 && <p className="text-muted-foreground">{tr("maintenance:load.no_center", { n: missing.noCenter.operations, hours: formatHours(missing.noCenter.hours) })}</p>}
+            {centers.length > 0 && missing.noDate.operations > 0 && <p className="text-muted-foreground">{tr("maintenance:load.no_date", { n: missing.noDate.operations, hours: formatHours(missing.noDate.hours) })}</p>}
+          </div>}
           {shown.map((c) => { const isOpen = open.has(c.work_center_id);
             const load = c.days.reduce((s, d) => s + Number(d.load), 0), capacity = c.days.reduce((s, d) => s + Number(d.capacity), 0);
             return <div key={c.work_center_id}>
-              <Row testid="eam-gantt-load-row" code={c.code} segments={segmentLoads(c.days, from, total, ticks)} total={ratio(load, capacity)} level={loadLevel(load, capacity)} axis={axis}>
+              <Row testid="eam-gantt-load-row" code={c.code} segments={segmentLoads(c.days, from, total, ticks)} total={ratio(load, capacity)} level={loadLevel(load, capacity, axis.low)} axis={axis}>
                 {canExpand ? <Button type="button" variant="ghost" size="icon" className="size-5 shrink-0" aria-expanded={isOpen} aria-label={tr(isOpen ? "maintenance:gantt.people_hide" : "maintenance:gantt.people_show", { code: c.code })}
                   onClick={() => toggle(c.work_center_id)}>{isOpen ? <ChevronDown className="h-4 w-4" aria-hidden /> : <ChevronRight className="h-4 w-4" aria-hidden />}</Button> : null}
-                <span className="truncate" title={`${c.code} — ${c.name}`}><span className="font-semibold">{c.name}</span> <span className="font-mono text-muted-foreground">{c.code}</span></span>
+                <span className="truncate" title={[`${c.code} — ${c.name}`, capacityBasis(c)].filter(Boolean).join("\n")}><span className="font-semibold">{c.name}</span> <span className="font-mono text-muted-foreground">{c.code}</span></span>
               </Row>
+              {isOpen && <p className="sticky left-0 w-fit px-8 py-1 text-xs text-muted-foreground" data-testid="eam-gantt-basis">{tr("maintenance:crews.basis", { text: capacityBasis(c) })}</p>}
               {isOpen && <People tenantId={tenantId} center={c.work_center_id} from={from} to={to} ticks={ticks} axis={axis} />}
             </div>; })}
+          {late > 0 && <p className="sticky left-0 w-fit px-3 py-1.5 text-xs font-medium text-destructive" data-testid="eam-gantt-late">{tr("maintenance:load.late", { hours: formatHours(late) })}</p>}
+          {idle.length > 0 && <Button type="button" size="sm" variant="link" className="sticky left-0 h-8 px-3 text-xs" data-testid="eam-gantt-idle" onClick={() => onAllCenters(!allCenters)}>
+            {tr(allCenters ? "maintenance:gantt.idle_hide" : "maintenance:gantt.idle_show", { n: idle.length })}</Button>}
         </div> : <Figures figures={periodFigures({ centers, orders, shutdowns, from, total, ticks })} axis={axis} />}
       </div>
     </div>
+    <LoadLegend low={low} className="border-t border-border bg-muted px-3 py-2" />
   </div>;
 }
 
-type Axis = { from: string; total: number; weekends: number[] };
+type Axis = { from: string; total: number; weekends: number[]; low: number };
 const ratio = (load: number, capacity: number | null) => `${short(load)}/${capacity === null ? "—" : short(capacity)}`;
 
-function Left({ children, total, className, level = "none" }: { children: React.ReactNode; total: string; className?: string; level?: keyof typeof LOAD_CLASS }) {
+function Left({ children, total, className, level = "none" }: { children: React.ReactNode; total: string; className?: string; level?: LoadLevel }) {
   return <div className={cn("sticky left-0 z-10 flex w-[var(--gl)] shrink-0 bg-card text-xs", className)}>
     <div className="flex min-w-0 flex-1 items-center gap-1 px-2">{children}</div>
     <span className={cn("flex w-24 shrink-0 items-center justify-end border-x border-border px-2 tabular-nums", LOAD_CLASS[level])} data-testid="eam-gantt-bottom-total">{total}</span>
@@ -80,17 +94,17 @@ function Left({ children, total, className, level = "none" }: { children: React.
 }
 
 /** Une ligne du bloc : libellé figé, total, puis une cellule « prévu / capacité » par colonne. */
-function Row({ children, segments, total, level, axis, code, testid }: {
-  children: React.ReactNode; segments: Segment[]; total: string; level: keyof typeof LOAD_CLASS; axis: Axis; code: string; testid: string;
+function Row({ children, segments, total, level: sum, axis, code, testid }: {
+  children: React.ReactNode; segments: Segment[]; total: string; level: LoadLevel; axis: Axis; code: string; testid: string;
 }) {
   return <div className="flex items-stretch border-b border-border/60" data-testid={testid}>
-    <Left total={total} level={level}>{children}</Left>
+    <Left total={total} level={sum}>{children}</Left>
     <div className="relative h-7 flex-1">{segments.map((g) => {
-      const first = addDaysIso(axis.from, g.offset), last = addDaysIso(axis.from, g.offset + g.span - 1), off = !g.capacity && g.load <= 0;
-      return <span key={g.offset} data-testid={off ? undefined : "eam-gantt-load-cell"} data-level={off ? undefined : loadLevel(g.load, g.capacity)}
-        className={cn("absolute inset-y-0 overflow-hidden whitespace-nowrap border-l border-border/60 text-center text-[11px] leading-7 tabular-nums", off ? axis.weekends.includes(g.offset) && "bg-primary/[0.07]" : LOAD_CLASS[loadLevel(g.load, g.capacity)])}
+      const first = addDaysIso(axis.from, g.offset), last = addDaysIso(axis.from, g.offset + g.span - 1), off = !g.capacity && g.load <= 0, level = loadLevel(g.load, g.capacity, axis.low);
+      return <span key={g.offset} data-testid={off ? undefined : "eam-gantt-load-cell"} data-level={off ? undefined : level}
+        className={cn("absolute inset-y-0 overflow-hidden whitespace-nowrap border-l border-border/60 text-center text-[11px] leading-7 tabular-nums", g.load <= 0 && "text-muted-foreground", off ? axis.weekends.includes(g.offset) && "bg-primary/[0.07]" : LOAD_CLASS[level])}
         style={{ left: pct(g.offset, axis.total), width: pct(g.span, axis.total) }}
-        title={off ? undefined : `${code} · ${formatDate(first)}${last > first ? ` → ${formatDate(last)}` : ""} : ${formatHours(g.load)} / ${g.capacity === null ? "—" : formatHours(g.capacity)}`}>{off ? "" : ratio(g.load, g.capacity)}</span>; })}</div>
+        title={off ? undefined : `${code} · ${formatDate(first)}${last > first ? ` → ${formatDate(last)}` : ""} : ${formatHours(g.load)} / ${g.capacity === null ? "—" : formatHours(g.capacity)}${level === "none" ? "" : ` · ${loadText(level, axis.low)}`}`}>{off ? "" : ratio(g.load, g.capacity)}</span>; })}</div>
   </div>;
 }
 
@@ -104,7 +118,7 @@ function People({ tenantId, center, from, to, ticks, axis }: { tenantId: string;
   return <div data-testid="eam-gantt-people">
     {people.map((p) => { const known = p.days.filter((d) => d.capacity !== null), load = p.days.reduce((s, d) => s + Number(d.load), 0);
       const capacity = known.length ? known.reduce((s, d) => s + Number(d.capacity), 0) : null;
-      return <Row key={p.id} testid="eam-gantt-person" code={p.name} segments={personLoads(p, axis.from, axis.total, ticks)} total={ratio(load, capacity)} level={loadLevel(load, capacity)} axis={axis}>
+      return <Row key={p.id} testid="eam-gantt-person" code={p.name} segments={personLoads(p, axis.from, axis.total, ticks)} total={ratio(load, capacity)} level={loadLevel(load, capacity, axis.low)} axis={axis}>
         <span className="truncate pl-7" title={p.name}>{p.name}{!p.in_crew && <span className="text-muted-foreground"> · {tr("maintenance:gantt.people_outside")}</span>}</span></Row>; })}
     {people.length === 0 && note(tr("maintenance:gantt.people_none"))}
     {Number(unassigned) > 0 && note(tr("maintenance:gantt.people_unassigned", { hours: formatHours(unassigned) }))}
@@ -118,7 +132,7 @@ function Figures({ figures, axis }: { figures: ReturnType<typeof periodFigures>;
     { key: "orders", value: (c) => String(c.orders) }, { key: "load", value: (c) => short(c.load) }, { key: "capacity", value: (c) => short(c.capacity) },
     { key: "rate", value: (c) => (c.rate === null ? "" : `${c.rate} %`), level: true }, { key: "stopped", value: (c) => String(c.stopped) },
   ];
-  const level = (c: Cell) => loadLevel(c.load, c.capacity);
+  const level = (c: Cell) => loadLevel(c.load, c.capacity, axis.low);
   return <div data-testid="eam-gantt-figures">{rows.map((r) => <div key={r.key} className="flex items-stretch border-b border-border/60" data-testid={`eam-gantt-figure-${r.key}`}>
     <Left total={r.value(figures.total)} level={r.level ? level(figures.total) : "none"}><span className="truncate">{tr(`maintenance:gantt.figure_${r.key}`)}</span></Left>
     <div className="relative h-7 flex-1">{figures.columns.map((c) => <span key={c.offset}

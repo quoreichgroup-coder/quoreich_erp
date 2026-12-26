@@ -305,9 +305,6 @@
     "legend_operation": "Dated operation",
     "legend_operation_undated": "Operation without execution day",
     "operation_undated": "no execution day",
-    "legend_load_free": "Work centre loaded",
-    "legend_load_full": "Work centre almost full",
-    "legend_load_over": "Work centre overloaded",
     "resize_labels": "Width of the orders table",
     "week_n": "W{{n}} · {{day}}",
     "quarter_n": "Q{{n}}",
@@ -321,7 +318,7 @@
     "col_equipment": "Equipment",
     "col_status": "Status",
     "resources": "Resources",
-    "resources_none": "No work centre is loaded in this window.",
+    "resources_none": "No work center has planned hours in this period.",
     "plan": "Plan",
     "actual": "Actual",
     "legend_actual": "Actual (days worked)",
@@ -351,7 +348,9 @@
     "figure_load": "Planned hours",
     "figure_capacity": "Capacity (hours)",
     "figure_rate": "Load rate",
-    "figure_stopped": "Planned shutdown days"
+    "figure_stopped": "Planned shutdown days",
+    "idle_show": "Also show the {{n}} work center(s) without planned hours",
+    "idle_hide": "Hide the {{n}} work center(s) without planned hours"
   },
   "identify": {
     "ouvrir_la_fiche": "Open the sheet",
@@ -1420,9 +1419,9 @@
     "list_created": "Task list {{code}} created and used by the plan"
   },
   "load": {
-    "title": "Planned hours missing from this load",
+    "title": "Remaining hours missing from this load",
     "no_center": "{{n}} operation(s) without an active work center: {{hours}}",
-    "no_date": "{{n}} operation(s) without an execution day: {{hours}}",
+    "no_date": "{{n}} operation(s) without a day, in an order without dates: {{hours}}",
     "orders": "See the {{n}} order(s) to complete",
     "actual_hours": "Actual hours",
     "actual_days": "Work done",
@@ -1445,7 +1444,17 @@
     "over": "Above capacity",
     "operations": "Operations of the work center",
     "operations_none": "No operation over the period.",
-    "day": "Day"
+    "day": "Day",
+    "late": "{{hours}} on orders whose end date has passed: not in the upcoming load until they are rescheduled.",
+    "level": "Average level",
+    "level_none": "Nothing planned",
+    "level_under": "Underloaded",
+    "level_ok": "Normal",
+    "level_over": "Overloaded",
+    "legend": "Load colours",
+    "legend_under": "Blue: underloaded, below {{low}}%",
+    "legend_ok": "Green: normal load, {{low}} to 100%",
+    "legend_over": "Red: overloaded, above 100%"
   },
   "trends": {
     "title": "Trends",
@@ -1508,7 +1517,6 @@
     "worker": "Person who did the work",
     "worker_me": "Me",
     "worker_assignee_only": "Company setting: only the assigned person's time can be entered on this operation.",
-    "display_name": "Display name (optional)",
     "setting_assignee_only": "On an assigned operation, only the assigned person's time can be entered",
     "setting_assignee_only_hint": "Off: anyone who executes can enter their own time or a colleague's. On: time goes to the assigned person, and entering it for them needs the planning right.",
     "hours_title": "Hours per technician",
@@ -1519,7 +1527,11 @@
     "unnamed": "Unnamed member ({{short}})",
     "unattributed_note": "\"not linked\": time entered before per-technician tracking, under its free-text name.",
     "hours_empty": "No time entered in the period.",
-    "hours_export": "Hours per technician"
+    "hours_export": "Hours per technician",
+    "of_center": "Technicians of work center {{code}}",
+    "others": "Other technicians",
+    "day_load": "{{load}} h of {{capacity}} h",
+    "list_help": "The work center comes from the technician’s crew (Master data, Crews). Hours are those already planned that day."
   },
   "unsaved": {
     "close_dialog": "Your input is not saved. Close this window and lose it?",
@@ -1653,7 +1665,17 @@
     "my_work_warning": "You are shown as {{state}} on the planned day: check with your planner.",
     "save_rules": "Save availability",
     "moved": "Crews and rotation cycles are managed in Master data.",
-    "open_tab": "Open the Crews tab"
+    "open_tab": "Open the Crews tab",
+    "basis": "Capacity: {{text}}",
+    "basis_crew": "{{name}}, {{count}} people, {{cycle}}",
+    "basis_calendar": "work center calendar",
+    "basis_center": "{{count}} people × {{hours}} h, work center calendar (no rotation)",
+    "presets": "Common cycles:",
+    "headcount": "Headcount, without naming people",
+    "headcount_help": "Optional. It counts on days when the crew has no assigned member. Two crews in relay: same cycle, shifted first day.",
+    "headcount_only": "{{count}} (headcount)",
+    "shift_row": "{{name}} (rotation)",
+    "preset": "{{worked}}/{{rest}} at {{hours}} h"
   },
   "pick": {
     "button": "Pick list",
@@ -2638,9 +2660,6 @@
     "week_n": "Week {{n}}",
     "load": "Load",
     "load_hint": "{{planned}} planned for {{available}} available",
-    "load_over": "Above capacity",
-    "target_met": "Target {{target}} met",
-    "target_missed": "Target {{target}} not met",
     "completed": "Planned work completed",
     "completed_hint": "{{done}} completed out of {{planned}}",
     "extra": "Added work",
@@ -2724,5 +2743,38 @@
     "col_average": "Average per wait",
     "col_orders": "Orders",
     "col_open": "Still waiting"
+  },
+  "supply": {
+    "column": "Availability",
+    "tab": "Parts to follow up",
+    "short": "Short",
+    "expected": "Expected delivery",
+    "expected_on": "Delivery on {{day}}",
+    "purchase": "Purchase",
+    "elsewhere": "Other warehouses",
+    "none": "No request",
+    "to_request": "{{n}} still to request",
+    "overdue": "Overdue",
+    "requisitions": "Purchase requisitions",
+    "wait": "Put on hold",
+    "reschedule": "Reschedule to {{day}}",
+    "conflict_expected": ", delivery expected on {{day}}",
+    "status": {
+      "done": "All issued",
+      "stock": "In stock",
+      "delivery": "Delivery on time",
+      "at_risk": "Delivery at risk",
+      "requested": "Requested",
+      "missing": "To request"
+    },
+    "po_status": {
+      "draft": "Draft order",
+      "pending_approval": "Order pending approval",
+      "rejected": "Order rejected",
+      "approved": "Order approved",
+      "ordered": "Ordered",
+      "partially_received": "Partly received",
+      "received": "Received"
+    }
   }
 }

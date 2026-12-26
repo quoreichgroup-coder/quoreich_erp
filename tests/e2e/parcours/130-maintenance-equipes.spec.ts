@@ -74,12 +74,26 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   obs.etape("calendrier de l'équipe");
   const calendrier = page.getByTestId("eam-crew-calendar");
   await calendrier.getByLabel("Équipe", { exact: true }).selectOption({ label: `${equipe} · Équipe ${suffixe}` });
-  await expect(calendrier.getByText("Aucun membre ce mois-ci.")).toBeVisible();
+  // Sans personne nommée, la rotation de l'équipe se lit déjà.
+  await expect(calendrier.locator("tbody tr")).toHaveCount(1);
+  await expect(calendrier.locator("tbody tr").first()).toContainText(`Équipe ${suffixe} (rotation)`);
 
   obs.etape("capacité du poste avec l'équipe : somme des membres, donc nulle");
   await page.goto("/maintenance/transactions?tab=planning");
   await voirPeriode(page, iso(lundi), "Semaine");
   await expect(await capacitePoste(page, poste)).toHaveText("0 h", { useInnerText: true });
+
+  obs.etape("effectif de quatre personnes sans les nommer : sept jours à 48 h");
+  await page.goto("/maintenance/master-data?tab=crews");
+  await zone.getByRole("table", { name: "Équipes" }).locator("tr").filter({ hasText: equipe }).getByRole("button", { name: "Modifier" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Effectif, sans nommer les personnes").fill("4");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await expect(zone.getByRole("table", { name: "Équipes" }).locator("tr").filter({ hasText: equipe })).toContainText("4 (effectif)");
+  await page.goto("/maintenance/transactions?tab=planning");
+  await voirPeriode(page, iso(lundi), "Semaine");
+  await expect(await capacitePoste(page, poste)).toHaveText("336 h", { useInnerText: true });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
