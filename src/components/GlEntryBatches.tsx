@@ -108,7 +108,7 @@ function BatchDetail({ batch, entries, currency, canWrite, onOpen, onEntry }: Pr
           <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => onOpen(null)}><ArrowLeft className="h-3.5 w-3.5" /> {tr("gl:entry_batches.back")}</Button>
           <Layers className="h-4 w-4 text-primary" /><h2 className="min-w-0 break-words text-sm font-semibold"><span className="font-mono">{batch.batch_number}</span> · {batch.description}</h2>
           <State batch={batch} />
-          <span className="text-xs text-muted-foreground">{tr("gl:entry_batches.gl_lots")} : </span><span className="text-xs"><GlLots batch={batch} /></span>
+          {!!batch.gl_batches?.length && <><span className="text-xs text-muted-foreground">{tr("gl:entry_batches.gl_lots")} : </span><span className="text-xs"><GlLots batch={batch} /></span></>}
         </div>
         <div className="flex flex-wrap gap-2">
           {canWrite && <Button asChild size="sm" variant="outline" className="gap-1.5 text-xs"><Link to={newEntryInBatchPath(batch.id)}><Plus className="h-3.5 w-3.5" /> {tr("gl:entry_batches.add_entry")}</Link></Button>}
