@@ -142,13 +142,14 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                   <label className="block sr-only" htmlFor={`account-${r.roleCode}`}>{tr("gl:posting_panel.account_for", { role: roleLabel(r) })}</label>
                   <select
                     id={`account-${r.roleCode}`}
+                    title={r.accountCode ? `${r.accountCode} ${r.accountName ?? ""}` : undefined}
                     value={r.glAccountId ?? ""}
                     disabled={!data.canEdit || assign.isPending || clear.isPending}
                     onChange={(e) => {
                       if (e.target.value) assign.mutate({ role: r.roleCode, glAccountId: e.target.value });
                       else if (r.optional && r.glAccountId) clear.mutate(r.roleCode);
                     }}
-                    className="h-8 w-full min-w-48 rounded-md lg:min-w-80 border border-input bg-background px-2 text-xs disabled:opacity-70"
+                    className="h-8 w-full min-w-48 rounded-md lg:min-w-96 border border-input bg-background px-2 text-xs disabled:opacity-70"
                   >
                     <option value="">{tr(r.optional ? "gl:posting_panel.not_used" : "gl:posting_panel.not_set")}</option>
                     {/* Le compte actuel reste affiché même s'il est devenu inactif, pour que l'écart se voie. */}

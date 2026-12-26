@@ -1,5 +1,7 @@
-import { Table } from "@/components/ui/table";
-import { useState } from "react";
+import { tr } from "@/i18n";
+import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
+import { dateFr } from "@/lib/document-pdf";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -26,9 +28,9 @@ export function WithholdingSelect({ id, value, onChange, label = "Retenue à la 
 }) {
   const { data: rates = [] } = useAPWithholdingRates();
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 gap-1.5">
       <Label htmlFor={id} className="text-xs">{label}</Label>
-      <select id={id} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
+      <select id={id} className="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">Aucune</option>
         {(rates as any[]).filter((r) => (r.is_active && (!r.valid_to || r.valid_to >= today())) || r.id === value).map((r) => (
           <option key={r.id} value={r.id}>{r.category} — {r.rate_pct} % ({r.base === "gross" ? "TTC" : "HT"}){validity(r)}</option>))}
@@ -37,7 +39,7 @@ export function WithholdingSelect({ id, value, onChange, label = "Retenue à la 
   );
 }
 
-const validity = (r: any) => (r.valid_from || r.valid_to ? ` · ${r.valid_from ? `du ${r.valid_from}` : ""}${r.valid_to ? ` au ${r.valid_to}` : ""}` : "");
+const validity = (r: any) => (r.valid_from || r.valid_to ? ` · ${r.valid_from ? `du ${dateFr(r.valid_from)}` : ""}${r.valid_to ? ` au ${dateFr(r.valid_to)}` : ""}` : "");
 const blank = { category: "", rate_pct: "", base: "net", gl_account: "", min_base: "", valid_from: "", valid_to: "" };
 const num = (v: string) => (v.trim() === "" ? null : Number(v.replace(/\s/g, "").replace(",", ".")));
 
@@ -98,29 +100,20 @@ export function WithholdingRatesPanel() {
         <p className="text-xs text-muted-foreground">Prélevée au paiement des factures des fournisseurs de la catégorie, créditée sur son compte, reversée à
           l'administration. Saisissez les taux de la loi fiscale de votre pays.</p>
       </div>
-      <Table aria-label="Taux de retenue à la source" className="w-full text-xs">
-        <thead><tr className="border-b border-border bg-muted/30">
-          {["Catégorie", "Taux (%)", "Base", "Seuil", "Validité", "Compte", "Actif", "Actions"].map((h) => <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-        </tr></thead>
-        <tbody>
-          {(rates as any[]).map((w) => (
-            <tr key={w.id} className="border-b border-border hover:bg-muted/20">
-              <td className="px-3 py-2 font-medium">{w.category}</td>
-              <td className="px-3 py-2">{w.rate_pct} %</td>
-              <td className="px-3 py-2">{w.base === "gross" ? "TTC" : "HT"}</td>
-              <td className="px-3 py-2">{w.min_base != null ? fmt(w.min_base) : "—"}</td>
-              <td className="px-3 py-2">{validity(w).replace(" · ", "") || "permanente"}</td>
-              <td className="px-3 py-2 font-mono">{w.gl_account}</td>
-              <td className="px-3 py-2">{w.is_active ? "Oui" : "Non"}</td>
-              <td className="px-3 py-2 space-x-1">
-                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => { setEditing(w.id); setForm({ category: w.category, rate_pct: String(w.rate_pct), base: w.base ?? "net", gl_account: w.gl_account ?? "",
-                  min_base: w.min_base != null ? String(w.min_base) : "", valid_from: w.valid_from ?? "", valid_to: w.valid_to ?? "" }); }}>Modifier</Button>
-                <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => save.mutate({ id: w.id, is_active: !w.is_active })}>{w.is_active ? "Désactiver" : "Activer"}</Button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+      <LedgerList<any> id="ap-withholding-rates" rows={rates as any[]} rowKey={(w) => w.id} label="Taux de retenue à la source" empty={tr("payables:withholding.no_category")} pageSize={100}
+        columns={[
+          text("category", "Catégorie", (w) => w.category, { kind: "primary", cellClassName: "font-medium" }),
+          { ...amount<any>("rate", "Taux (%)", (w) => Number(w.rate_pct)), cell: (w) => `${w.rate_pct} %` },
+          text("base", "Base", (w) => (w.base === "gross" ? "TTC" : "HT"), { filter: "values" }),
+          { ...amount<any>("min", "Seuil", (w) => Number(w.min_base ?? 0)), cell: (w) => (w.min_base != null ? fmt(w.min_base) : "—") },
+          text("validity", "Validité", (w) => validity(w).replace(" · ", "") || "permanente", { wide: true }),
+          text("account", "Compte", (w) => w.gl_account, { cellClassName: "font-mono" }),
+          text("active", "Actif", (w) => (w.is_active ? "Oui" : "Non"), { filter: "values" }),
+          { key: "actions", label: "Actions", kind: "actions", pin: "end", cell: (w) => <div className="flex flex-wrap gap-1">
+            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => { setEditing(w.id); setForm({ category: w.category, rate_pct: String(w.rate_pct), base: w.base ?? "net", gl_account: w.gl_account ?? "",
+              min_base: w.min_base != null ? String(w.min_base) : "", valid_from: w.valid_from ?? "", valid_to: w.valid_to ?? "" }); }}>Modifier</Button>
+            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => save.mutate({ id: w.id, is_active: !w.is_active })}>{w.is_active ? "Désactiver" : "Activer"}</Button></div> },
+        ]} />
       <div className="p-3 flex flex-wrap items-end gap-2 border-t border-border">
         <div className="space-y-1"><Label className="text-xs" htmlFor="wh-category">Catégorie</Label>
           <Input id="wh-category" className="h-8 text-xs w-48" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} /></div>
@@ -160,8 +153,8 @@ export function WithholdingStatement() {
       return data ?? [];
     },
   });
-  const rows = q.data ?? [];
-  const total = rows.reduce((s, r) => s + Number(r.withheld ?? 0), 0);
+  // Une ligne par paiement, sans identifiant propre : son rang dans l'état la désigne.
+  const rows = useMemo(() => (q.data ?? []).map((r, i) => ({ ...r, key: String(i) })), [q.data]);
   return (
     <div className="bg-card border border-border rounded-lg p-3 space-y-2" data-testid="withholding-statement">
       <div className="flex flex-wrap items-end gap-2 justify-between">
@@ -172,25 +165,27 @@ export function WithholdingStatement() {
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1"><Label className="text-xs" htmlFor="wh-from">Du</Label><Input id="wh-from" type="date" className="h-8 text-xs" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
           <div className="space-y-1"><Label className="text-xs" htmlFor="wh-to">Au</Label><Input id="wh-to" type="date" className="h-8 text-xs" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-          <ExportButtons label="Exporter l'état" filename={`retenues-a-la-source-${from}-${to}`} sheetName="Retenues"
-            rows={rows.map((r) => ({ date: r.payment_date, fournisseur: r.supplier_name, ifu: r.supplier_tax_id ?? "", facture: r.invoice_number, categorie: r.category ?? "",
+        </div>
+      </div>
+      <LedgerList<any> id="ap-withholding-statement" rows={rows} rowKey={(r) => r.key} scope={`${from}|${to}`} label="État des retenues à la source" empty="Aucune retenue prélevée sur la période."
+        columns={[
+          day("date", "Date", (r) => r.payment_date),
+          text("supplier", "Fournisseur", (r) => r.supplier_name, { kind: "primary" }),
+          text("tax_id", "IFU", (r) => r.supplier_tax_id),
+          text("invoice", "Facture", (r) => r.invoice_number),
+          text("category", "Catégorie", (r) => (r.category ? `${r.category} (${r.rate_pct} %)` : null), { wide: true }),
+          amount("base", "Base", (r) => Number(r.base_amount ?? 0)),
+          amount("withheld", "Retenue", (r) => Number(r.withheld ?? 0)),
+          text("account", "Compte", (r) => r.gl_account, { cellClassName: "font-mono" }),
+        ]}
+        tools={(shown) => <ExportButtons label="Exporter l'état" filename={`retenues-a-la-source-${from}-${to}`} sheetName="Retenues"
+            rows={shown.map((r) => ({ date: r.payment_date, fournisseur: r.supplier_name, ifu: r.supplier_tax_id ?? "", facture: r.invoice_number, categorie: r.category ?? "",
               taux: Number(r.rate_pct ?? 0), base: Number(r.base_amount ?? 0), retenue: Number(r.withheld ?? 0), compte: r.gl_account ?? "", reference: r.reference ?? "" }))}
             columns={[{ key: "date", header: "Date" }, { key: "fournisseur", header: "Fournisseur" }, { key: "ifu", header: "IFU" }, { key: "facture", header: "Facture" },
               { key: "categorie", header: "Catégorie" }, { key: "taux", header: "Taux (%)" }, { key: "base", header: "Base" }, { key: "retenue", header: "Retenue" },
-              { key: "compte", header: "Compte" }, { key: "reference", header: "Référence" }]} />
-        </div>
-      </div>
-      {rows.length === 0 ? <p className="text-xs text-muted-foreground">Aucune retenue prélevée sur la période.</p> : (
-        <Table aria-label="État des retenues à la source" className="w-full text-xs">
-          <thead className="text-muted-foreground"><tr><th className="text-left">Date</th><th className="text-left">Fournisseur</th><th className="text-left">IFU</th>
-            <th className="text-left">Facture</th><th className="text-left">Catégorie</th><th className="text-right">Base</th><th className="text-right">Retenue</th><th className="text-left">Compte</th></tr></thead>
-          <tbody>{rows.map((r, i) => (
-            <tr key={i} className="border-t border-border/50"><td>{r.payment_date}</td><td>{r.supplier_name}</td><td>{r.supplier_tax_id}</td><td>{r.invoice_number}</td>
-              <td>{r.category} ({r.rate_pct} %)</td><td className="text-right tabular-nums">{fmt(r.base_amount)}</td><td className="text-right tabular-nums">{fmt(r.withheld)}</td>
-              <td className="font-mono">{r.gl_account}</td></tr>))}
-            <tr className="border-t border-border font-medium"><td colSpan={6}>Total</td><td className="text-right tabular-nums">{fmt(total)}</td><td /></tr></tbody>
-        </Table>
-      )}
+              { key: "compte", header: "Compte" }, { key: "reference", header: "Référence" }]} />}
+        total={(shown) => <TotalBar testId="ap-withholding-statement-total" label={tr("payables:transactions.col_total")} values={[["Base", fmt(shown.reduce((s, r) => s + Number(r.base_amount ?? 0), 0))],
+          ["Retenue", fmt(shown.reduce((s, r) => s + Number(r.withheld ?? 0), 0))]]} />} />
     </div>
   );
 }

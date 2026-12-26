@@ -55,7 +55,7 @@ function TreeItem({ account, depth = 0, selectedId, onSelect }: {
       <Button aria-expanded={hasChildren ? open : undefined} aria-pressed={isSelected} variant="ghost" type="button"
         onClick={() => { onSelect(account); if (hasChildren) setOpen(!open); }}
         className={cn(
-          "w-full flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors rounded-sm",
+          "w-full flex items-center justify-start gap-1.5 px-2 py-1.5 text-xs transition-colors rounded-sm",
           isSelected ? "bg-primary/10 text-primary font-medium" : "text-foreground hover:bg-muted/50"
         )}
         style={{ paddingLeft: `${8 + depth * 16}px` }}
