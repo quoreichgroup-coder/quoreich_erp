@@ -560,7 +560,8 @@
     "motif_du_delettrage": "Motif du délettrage",
     "proposition_de_meme_montant": "Proposition de même montant",
     "done_lettrage_s_passe_s_sur_length": "{{done}} lettrage(s) passé(s) sur {{length}} proposition(s)",
-    "selectionner_v0": "Sélectionner {{v0}}"
+    "selectionner_v0": "Sélectionner {{v0}}",
+    "propositions_liste": "Propositions de lettrage"
   },
   "opening_import": {
     "reprise_des_soldes_d_ouverture": "Reprise des soldes d'ouverture",
@@ -1077,7 +1078,7 @@
     "journal": "Journal",
     "tous_les_journaux": "Tous les journaux",
     "periode": "Période",
-    "exporter": "Exporter",
+    "exporter": "Exporter la liste",
     "ecritures_du_grand_livre": "Écritures du grand livre",
     "selectionner_toutes_les_ecritures": "Sélectionner toutes les écritures",
     "n_piece": "N° pièce",
@@ -1465,7 +1466,9 @@
       "Payroll": "Paie",
       "GL": "Opérations diverses",
       "total": "Total"
-    }
+    },
+    "select": "Sélectionner le lot {{batch}}",
+    "select_all": "Sélectionner les lots en attente"
   },
   "posting_panel": {
     "not_used": "— Non utilisé —",
@@ -1803,5 +1806,39 @@
     "total": "Total",
     "manual_share": "Part manuelle",
     "not_available": "non calculée"
+  },
+  "entries": {
+    "accounts": "Comptes",
+    "show_accounts": "Voir les comptes",
+    "hide_accounts": "Masquer les comptes",
+    "accounts_of": "{{action}} de {{number}}",
+    "view": "Présentation du lot",
+    "view_entries": "Écritures",
+    "view_lines": "Débits et crédits",
+    "total_one": "Total, {{count}} écriture ({{currency}})",
+    "total_other": "Total, {{count}} écritures ({{currency}})",
+    "lines_of": "Lignes du lot {{lot}}",
+    "lines_total_one": "Total, {{count}} ligne ({{currency}})",
+    "lines_total_other": "Total, {{count}} lignes ({{currency}})",
+    "transfer_selection": "Transférer au grand livre ({{count}})",
+    "transfer_lot": "Transférer le lot ({{count}})",
+    "transfer_batches": "Transférer les lots ({{count}})",
+    "transfer_description_one": "{{count}} écriture choisie. Vérifiez les comptes débités et crédités, puis confirmez.",
+    "transfer_description_other": "{{count}} écritures choisies. Vérifiez les comptes débités et crédités, puis confirmez.",
+    "all_or_nothing": "Le transfert passe en entier ou pas du tout. Chaque écriture reçoit alors son numéro de pièce définitif.",
+    "older_pending_one": "{{count}} écriture plus ancienne du même journal reste en attente (depuis le {{date}}). Elle recevra un numéro de pièce plus grand, sans trou.",
+    "older_pending_other": "{{count}} écritures plus anciennes du même journal restent en attente (depuis le {{date}}). Elles recevront un numéro de pièce plus grand, sans trou.",
+    "transferred_one": "{{count}} écriture transférée au grand livre : {{batches}}",
+    "transferred_other": "{{count}} écritures transférées au grand livre : {{batches}}",
+    "post_drafts": "Comptabiliser les brouillons",
+    "post_draft": "Comptabiliser",
+    "confirm_post_one": "Comptabiliser {{count}} écriture manuelle, {{total}} {{currency}} ? Une écriture comptabilisée ne se modifie plus : elle se contre-passe.",
+    "confirm_post_other": "Comptabiliser {{count}} écritures manuelles, {{total}} {{currency}} ? Une écriture comptabilisée ne se modifie plus : elle se contre-passe.",
+    "posted_one": "{{count}} écriture comptabilisée",
+    "posted_other": "{{count}} écritures comptabilisées",
+    "submitted_one": "{{count}} écriture soumise à approbation",
+    "submitted_other": "{{count}} écritures soumises à approbation",
+    "refused_one": "{{count}} écriture refusée, elle reste en brouillon",
+    "refused_other": "{{count}} écritures refusées, elles restent en brouillon"
   }
 }

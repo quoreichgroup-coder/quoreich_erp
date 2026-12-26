@@ -3,9 +3,9 @@ import { Check, Download, Loader2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { amount, day, LedgerList } from "@/components/ledger-grid";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
@@ -19,6 +19,8 @@ import { lazyValue } from "@/i18n/lazy-value";
 
 const fmt = (n: number) => formatNumber(Number(n) || 0, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const STATUS: Record<Run["status"], string> = lazyValue(() => ({ prepared: tr("gl:entry_import.prepare"), validated: tr("gl:entry_import.importe"), cancelled: tr("gl:entry_import.annule") }));
+
+const control = (r: Run) => (r.status === "prepared" ? r.blocking ?? tr("gl:entry_import.pret_a_valider") : "");
 
 /**
  * V420 (WP32) — import d'écritures courantes depuis un fichier, colonnes détectées sans profil :
@@ -98,63 +100,45 @@ export function GlEntryImport() {
             : error ? <p className="text-xs text-destructive">{(error as Error).message}</p>
             : runs.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:entry_import.aucun_import")}</p>
             : (
-              <Table aria-label={tr("gl:entry_import.imports")}>
-                <TableHeader><TableRow>
-                  <TableHead>{tr("gl:entry_import.prepare_le")}</TableHead><TableHead>{tr("gl:entry_import.fichier")}</TableHead><TableHead>{tr("gl:entry_import.etat")}</TableHead>
-                  <TableHead className="text-right">{tr("gl:entry_import.pieces")}</TableHead><TableHead className="text-right">{tr("gl:entry_import.debit")}</TableHead>
-                  <TableHead>{tr("gl:entry_import.controle")}</TableHead><TableHead />
-                </TableRow></TableHeader>
-                <TableBody>
-                  {runs.map((r) => {
-                    const own = r.created_by === user?.id;
-                    return (
-                      <TableRow key={r.id} data-testid="entry-import-run" className={r.id === current?.id ? "bg-muted/50" : undefined} onClick={() => setSelected(r.id)}>
-                        <TableCell>{formatDate(r.created_at)}</TableCell>
-                        <TableCell className="text-xs">{r.file_name ?? "—"}</TableCell>
-                        <TableCell><Badge variant={r.status === "validated" ? "default" : "secondary"}>{STATUS[r.status]}</Badge></TableCell>
-                        <TableCell className="text-right">{r.piece_count}</TableCell>
-                        <TableCell className="text-right">{fmt(r.total_debit)}</TableCell>
-                        <TableCell className="text-xs">{r.status === "prepared" ? (r.blocking ?? tr("gl:entry_import.pret_a_valider")) : ""}</TableCell>
-                        <TableCell className="flex justify-end gap-1">
-                          {r.status === "prepared" && canValidate && !r.blocking && (
-                            <Button size="sm" data-testid="entry-import-validate" disabled={own || decide.isPending}
-                              title={own ? tr("gl:entry_import.une_autre_personne_valide") : undefined}
-                              onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
-                              <Check className="mr-1 h-4 w-4" />{tr("gl:entry_import.valider")}
-                            </Button>
-                          )}
-                          {r.status === "prepared" && (canPrepare || canValidate) && (
-                            <Button size="sm" variant="outline" data-testid="entry-import-cancel" disabled={decide.isPending}
-                              onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "cancel" }); }}>
-                              <X className="mr-1 h-4 w-4" />{tr("gl:entry_import.annuler")}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <LedgerList<Run> id="gl-entry-imports" label={tr("gl:entry_import.imports")} empty="" rows={runs} rowKey={(r) => r.id} rowTestId="entry-import-run" onRow={(r) => setSelected(r.id)} rowClass={(r) => (r.id === current?.id ? "bg-muted/50" : undefined)} columns={[
+                { key: "file", label: tr("gl:entry_import.fichier"), kind: "primary", text: (r) => r.file_name, cell: (r) => r.file_name ?? "—" },
+                { key: "date", label: tr("gl:entry_import.prepare_le"), text: (r) => formatDate(r.created_at), sort: (r) => r.created_at, cell: (r) => formatDate(r.created_at) },
+                { key: "state", label: tr("gl:entry_import.etat"), filter: "values", text: (r) => STATUS[r.status], cell: (r) => <Badge variant={r.status === "validated" ? "default" : "secondary"}>{STATUS[r.status]}</Badge> },
+                amount("pieces", tr("gl:entry_import.pieces"), (r) => r.piece_count),
+                amount("debit", tr("gl:entry_import.debit"), (r) => r.total_debit),
+                { key: "check", label: tr("gl:entry_import.controle"), wide: true, text: control, cell: control },
+                { key: "action", label: "", kind: "actions", pin: "end", cell: (r) => {
+                  const own = r.created_by === user?.id;
+                  return <div className="flex justify-end gap-1">
+                    {r.status === "prepared" && canValidate && !r.blocking && (
+                      <Button size="sm" data-testid="entry-import-validate" disabled={own || decide.isPending}
+                        title={own ? tr("gl:entry_import.une_autre_personne_valide") : undefined}
+                        onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
+                        <Check className="mr-1 h-4 w-4" />{tr("gl:entry_import.valider")}
+                      </Button>
+                    )}
+                    {r.status === "prepared" && (canPrepare || canValidate) && (
+                      <Button size="sm" variant="outline" data-testid="entry-import-cancel" disabled={decide.isPending}
+                        onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "cancel" }); }}>
+                        <X className="mr-1 h-4 w-4" />{tr("gl:entry_import.annuler")}
+                      </Button>
+                    )}
+                  </div>;
+                } },
+              ]} />
             )}
           {current && lines.length > 0 && (
-            <Table data-testid="entry-import-rows" aria-label={tr("gl:entry_import.lignes")}>
-              <TableHeader><TableRow>
-                <TableHead>{tr("gl:entry_import.ligne")}</TableHead><TableHead>{tr("gl:entry_import.piece")}</TableHead><TableHead>{tr("gl:entry_import.date")}</TableHead>
-                <TableHead>{tr("gl:entry_import.compte")}</TableHead><TableHead>{tr("gl:entry_import.libelle")}</TableHead>
-                <TableHead className="text-right">{tr("gl:entry_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:entry_import.credit")}</TableHead>
-                <TableHead>{tr("gl:entry_import.controle")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {lines.map((l) => (
-                  <TableRow key={l.id} className={l.status === "error" ? "text-destructive" : l.status === "ignored" ? "text-muted-foreground" : undefined}>
-                    <TableCell>{l.row_no}</TableCell><TableCell>{l.piece ?? "—"}</TableCell><TableCell>{l.entry_date ? formatDate(l.entry_date) : "—"}</TableCell>
-                    <TableCell>{l.account_code ?? "—"}</TableCell><TableCell>{l.label ?? ""}</TableCell>
-                    <TableCell className="text-right">{fmt(l.debit)}</TableCell><TableCell className="text-right">{fmt(l.credit)}</TableCell>
-                    <TableCell className="text-xs">{l.message ?? "OK"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <LedgerList<(typeof lines)[number]> id="gl-entry-import-rows" label={tr("gl:entry_import.lignes")} testId="entry-import-rows" empty="" scope={current.id} rows={lines} rowKey={(l) => l.id}
+              rowClass={(l) => (l.status === "error" ? "text-destructive" : l.status === "ignored" ? "text-muted-foreground" : undefined)} columns={[
+                { key: "row", label: tr("gl:entry_import.ligne"), kind: "primary", text: (l) => String(l.row_no), sort: (l) => l.row_no, cell: (l) => l.row_no },
+                { key: "piece", label: tr("gl:entry_import.piece"), filter: "values", text: (l) => l.piece, cell: (l) => l.piece ?? "—" },
+                day("date", tr("gl:entry_import.date"), (l) => l.entry_date),
+                { key: "account", label: tr("gl:entry_import.compte"), filter: "values", text: (l) => l.account_code, cell: (l) => l.account_code ?? "—" },
+                { key: "label", label: tr("gl:entry_import.libelle"), wide: true, text: (l) => l.label, cell: (l) => l.label ?? "" },
+                amount("debit", tr("gl:entry_import.debit"), (l) => l.debit),
+                amount("credit", tr("gl:entry_import.credit"), (l) => l.credit),
+                { key: "check", label: tr("gl:entry_import.controle"), wide: true, text: (l) => l.message ?? "OK", cell: (l) => l.message ?? "OK" },
+              ]} />
           )}
         </CardContent>
       </Card>

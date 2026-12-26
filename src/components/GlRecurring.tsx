@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { amount, day, LedgerList } from "@/components/ledger-grid";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
@@ -31,6 +32,11 @@ const blank = (): RecurringInput => ({
   auto_reverse: false, active: true,
   lines: [{ account_id: "", description: "", debit: 0, credit: 0 }, { account_id: "", description: "", debit: 0, credit: 0 }],
 });
+
+const next = (t: RecurringEntry) => (t.next_run_date ? dateFr(t.next_run_date) : tr("gl:recurring.termine"));
+const reversed = (t: RecurringEntry) => (t.auto_reverse ? tr("gl:recurring.oui") : tr("gl:recurring.non"));
+const activeLabel = (t: RecurringEntry) => (t.active ? tr("gl:recurring.actif") : tr("gl:recurring.suspendu"));
+const reversalPiece = (r: { reversal_piece_number: string | null; reverse_on: string | null }) => r.reversal_piece_number ?? (r.reverse_on ? tr("gl:recurring.a_venir") : "—");
 
 /**
  * Écritures d'abonnement et extournes automatiques (V365). On simule d'abord : la simulation n'écrit rien ;
@@ -90,44 +96,28 @@ export function GlRecurring() {
           <h3 className="text-sm font-semibold">{tr("gl:recurring.modeles_d_abonnement")}</h3>
           <Button size="sm" className="h-8 text-xs" disabled={!can} onClick={() => setEditing(blank())}><Plus className="w-3.5 h-3.5 mr-1" /> {tr("gl:recurring.nouveau_modele")}</Button>
         </div>
-        <Table aria-label={tr("gl:recurring.modeles_d_abonnement")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {[tr("gl:recurring.code"), tr("gl:recurring.libelle"), tr("gl:recurring.frequence"), tr("gl:recurring.prochaine_echeance"), tr("gl:recurring.extourne"), tr("gl:recurring.montant"), tr("gl:recurring.etat"), ""].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {(templates.data ?? []).length === 0 && <tr><td colSpan={8} className="p-4 text-center text-muted-foreground">{tr("gl:recurring.aucun_modele_creez_en_un_pour_les")}</td></tr>}
-            {(templates.data ?? []).map((t) => (
-              <tr key={t.id} className="border-b border-border/50">
-                <td className="px-3 py-2 font-mono">{t.code}</td><td>{t.description}</td><td>{FREQUENCY_LABELS[t.frequency]}</td>
-                <td>{t.next_run_date ? dateFr(t.next_run_date) : tr("gl:recurring.termine")}</td><td>{t.auto_reverse ? tr("gl:recurring.oui") : tr("gl:recurring.non")}</td>
-                <td className="tabular-nums">{fmt(t.lines.reduce((s, l) => s + Number(l.debit || 0), 0))}</td>
-                <td><StatusBadge status={t.active ? "success" : "info"} label={t.active ? tr("gl:recurring.actif") : tr("gl:recurring.suspendu")} /></td>
-                <td className="text-right pr-3">
-                  <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!can} aria-label={tr("gl:recurring.modifier_code", { code: t.code })}
-                    onClick={() => setEditing(fromEntry(t))}><Pencil className="w-3.5 h-3.5" /></Button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<RecurringEntry> id="gl-recurring-templates" label={tr("gl:recurring.modeles_d_abonnement")} empty={tr("gl:recurring.aucun_modele_creez_en_un_pour_les")} rows={templates.data ?? []} rowKey={(t) => t.id} columns={[
+          { key: "code", label: tr("gl:recurring.code"), kind: "primary", cellClassName: "font-mono", text: (t) => t.code, cell: (t) => t.code },
+          { key: "label", label: tr("gl:recurring.libelle"), wide: true, text: (t) => t.description, cell: (t) => t.description },
+          { key: "frequency", label: tr("gl:recurring.frequence"), filter: "values", text: (t) => FREQUENCY_LABELS[t.frequency], cell: (t) => FREQUENCY_LABELS[t.frequency] },
+          { key: "next", label: tr("gl:recurring.prochaine_echeance"), text: next, sort: (t) => t.next_run_date, cell: next },
+          { key: "reverse", label: tr("gl:recurring.extourne"), filter: "values", text: reversed, cell: reversed },
+          amount("amount", tr("gl:recurring.montant"), (t) => t.lines.reduce((s, l) => s + Number(l.debit || 0), 0)),
+          { key: "state", label: tr("gl:recurring.etat"), filter: "values", text: activeLabel, cell: (t) => <StatusBadge status={t.active ? "success" : "info"} label={activeLabel(t)} /> },
+          { key: "action", label: "", kind: "actions", pin: "end", cellClassName: "text-right", cell: (t) => <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!can} aria-label={tr("gl:recurring.modifier_code", { code: t.code })}
+            onClick={() => setEditing(fromEntry(t))}><Pencil className="w-3.5 h-3.5" /></Button> },
+        ]} />
       </section>
 
       <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:recurring.historique")}>
         <h3 className="p-3 border-b border-border text-sm font-semibold">{tr("gl:recurring.ecritures_generees")}</h3>
-        <Table aria-label={tr("gl:recurring.ecritures_generees")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {[tr("gl:recurring.modele"), tr("gl:recurring.date"), tr("gl:recurring.piece"), tr("gl:recurring.extourne_prevue"), tr("gl:recurring.piece_d_extourne")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {(runs.data ?? []).length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">{tr("gl:recurring.aucune_ecriture_generee")}</td></tr>}
-            {(runs.data ?? []).map((r) => (
-              <tr key={r.id} className="border-b border-border/50">
-                <td className="px-3 py-2 font-mono">{r.code}</td><td>{dateFr(r.run_date)}</td><td className="font-mono">{r.piece_number ?? "—"}</td>
-                <td>{dateFr(r.reverse_on)}</td><td className="font-mono">{r.reversal_piece_number ?? (r.reverse_on ? tr("gl:recurring.a_venir") : "—")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<NonNullable<typeof runs.data>[number]> id="gl-recurring-runs" label={tr("gl:recurring.ecritures_generees")} empty={tr("gl:recurring.aucune_ecriture_generee")} rows={runs.data ?? []} rowKey={(r) => r.id} columns={[
+          { key: "code", label: tr("gl:recurring.modele"), kind: "primary", filter: "values", cellClassName: "font-mono", text: (r) => r.code, cell: (r) => r.code },
+          day("date", tr("gl:recurring.date"), (r) => r.run_date),
+          { key: "piece", label: tr("gl:recurring.piece"), cellClassName: "font-mono", text: (r) => r.piece_number, cell: (r) => r.piece_number ?? "—" },
+          day("reverse", tr("gl:recurring.extourne_prevue"), (r) => r.reverse_on),
+          { key: "reversal", label: tr("gl:recurring.piece_d_extourne"), cellClassName: "font-mono", text: reversalPiece, cell: reversalPiece },
+        ]} />
       </section>
 
       {editing && <RecurringDialog value={editing} onClose={() => setEditing(null)} />}

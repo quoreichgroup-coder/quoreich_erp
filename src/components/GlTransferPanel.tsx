@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
+import { dateFr } from "@/lib/document-pdf";
 import { formatNumber } from "@/lib/locale-format";
 const message = (error: unknown) => error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : String(error);
 
@@ -50,7 +51,7 @@ export function GlTransferAction({ module }: { module: TransferModule }) {
 }
 
 function TransferContent({ module, actionOnly = false }: { module: TransferModule; actionOnly?: boolean }) {
-  const { t, i18n } = useTranslation("common");
+  const { t } = useTranslation("common");
   const workflow = useGlTransferWorkflow(module);
   const { data: access } = useMyAccess();
   const currency = useTenantCurrency();
@@ -61,7 +62,6 @@ function TransferContent({ module, actionOnly = false }: { module: TransferModul
   const trigger = useRef<HTMLButtonElement | null>(null);
   const inFlight = useRef(false);
   const dateId = useId();
-  const fmt = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 2 });
   const busy = workflow.simulate.isPending || workflow.transfer.isPending || workflow.save.isPending;
   const run = async (action: () => Promise<void>) => {
     if (inFlight.current) return;
@@ -83,39 +83,65 @@ function TransferContent({ module, actionOnly = false }: { module: TransferModul
       </div>}
       {error && !preview && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {result && <p role="status">{result}</p>}
-      <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open && !busy) { setPreview(null); setError(null); } }}>
-        <DialogContent returnFocusRef={trigger} className="sm:max-w-4xl" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>
-          <DialogHeader><DialogTitle>{t("glTransfer.previewTitle")}</DialogTitle><DialogDescription>{t("glTransfer.previewDescription", { count: preview?.entry_count ?? 0, currency, date: preview?.to })}</DialogDescription></DialogHeader>
-          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="max-h-[55vh] min-w-0 overflow-auto">
-            <Table aria-label={t("glTransfer.previewTitle")} mobileColumns={[
-              { label: t("glTransfer.period") }, { label: t("glTransfer.journal") },
-              { label: t("glTransfer.account"), kind: "primary", wide: true }, { label: t("glTransfer.analytics"), wide: true },
-              { label: t("glTransfer.debit") }, { label: t("glTransfer.credit") },
-            ]}><TableHeader><TableRow>
-              {["period", "journal", "account", "analytics", "debit", "credit"].map((key) => <TableHead key={key} className="p-2">{t(`glTransfer.${key}`)}</TableHead>)}
-            </TableRow></TableHeader><TableBody>{preview?.rows.map((row, index) => <TableRow key={index}>
-              <TableCell className="p-2">{row.period}</TableCell><TableCell className="p-2">{row.journal_code}</TableCell><TableCell className="p-2">{row.account_code} · {row.account_name}</TableCell>
-              <TableCell className="p-2">{[row.cost_center, row.department, row.project, ...(row.analytics ?? []).map((a) => `${a.axis_label}: ${a.value_label}`)].filter(Boolean).join(" · ") || "—"}</TableCell>
-              <TableCell className="p-2 tabular-nums">{fmt(row.debit)}</TableCell><TableCell className="p-2 tabular-nums">{fmt(row.credit)}</TableCell>
-            </TableRow>)}</TableBody><TableFooter><TableRow><TableHead className="p-2" colSpan={4}>{t("glTransfer.total")}</TableHead>
-              <TableCell className="p-2 tabular-nums"><span className="md:sr-only">{t("glTransfer.debit")} : </span>{fmt(preview?.rows.reduce((s, r) => s + Number(r.debit), 0) ?? 0)}</TableCell>
-              <TableCell className="p-2 tabular-nums"><span className="md:sr-only">{t("glTransfer.credit")} : </span>{fmt(preview?.rows.reduce((s, r) => s + Number(r.credit), 0) ?? 0)}</TableCell></TableRow></TableFooter></Table>
-            {preview?.entry_count === 0 && <p className="p-3">{t("glTransfer.empty")}</p>}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => { setPreview(null); setError(null); }}>{t("glTransfer.cancel")}</Button>
-            {error && <Button variant="outline" disabled={busy} onClick={() => void run(async () => setPreview(await workflow.simulate.mutateAsync(to)))}>{t("glTransfer.resimulate")}</Button>}
-            <Button disabled={busy || !preview?.entry_count || Boolean(error)} onClick={() => void run(async () => {
-              if (!preview) return;
-              const posted = await workflow.transfer.mutateAsync({ to: preview.to, token: preview.token });
-              setPreview(null); setResult(t("glTransfer.completed", { count: posted.posted + posted.grouped }));
-            })}>{t("glTransfer.confirm")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <TransferDialog preview={preview} error={error} busy={busy} trigger={trigger}
+        description={t("glTransfer.previewDescription", { count: preview?.entry_count ?? 0, currency, date: dateFr(preview?.to ?? "") })}
+        onClose={() => { setPreview(null); setError(null); }} onResimulate={() => void run(async () => setPreview(await workflow.simulate.mutateAsync(to)))}
+        onConfirm={() => void run(async () => {
+          if (!preview) return;
+          const posted = await workflow.transfer.mutateAsync({ to: preview.to, token: preview.token });
+          setPreview(null); setResult(t("glTransfer.completed", { count: posted.posted + posted.grouped }));
+        })} />
     </CardContent>
   </Card>;
+}
+
+type DialogPreview = Pick<TransferPreview, "entry_count" | "rows">;
+
+/** Simulation d'un transfert : comptes débités et crédités, puis confirmation. Commune au module entier et à une sélection. */
+export function TransferDialog({ preview, error, busy, trigger, description, notice, entryName, entryRank, onClose, onResimulate, onConfirm }: {
+  preview: DialogPreview | null; error: string | null; busy: boolean; trigger: RefObject<HTMLButtonElement | null>; description: string; notice?: ReactNode;
+  /** Nom d'une écriture transférée telle quelle ; absent, la colonne « Écriture » n'est pas montrée. */
+  entryName?: (id: string) => string | undefined;
+  /** Rang d'une écriture dans la sélection (ordre des dates, celui des numéros de pièce). */
+  entryRank?: (id: string) => number;
+  onClose: () => void; onResimulate: () => void; onConfirm: () => void;
+}) {
+  const { t } = useTranslation("common");
+  const fmt = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 2 });
+  const total = (side: "debit" | "credit") => fmt(preview?.rows.reduce((s, r) => s + Number(r[side]), 0) ?? 0);
+  // Débits puis crédits de chaque écriture, l'ordre de lecture habituel.
+  const rows = preview?.rows.map((row, n) => ({ row, n })).sort((a, b) => a.row.period.localeCompare(b.row.period) || a.row.journal_code.localeCompare(b.row.journal_code)
+    || (entryRank?.(a.row.group_key) ?? 0) - (entryRank?.(b.row.group_key) ?? 0) || a.row.group_key.localeCompare(b.row.group_key) || Number(!Number(a.row.debit)) - Number(!Number(b.row.debit)) || a.n - b.n).map(({ row }) => row) ?? [];
+  const heads: { key: string; right?: boolean }[] = [{ key: "period" }, { key: "journal" }, ...(entryName ? [{ key: "entry" }] : []), { key: "account" }, { key: "analytics" }, { key: "debit", right: true }, { key: "credit", right: true }];
+  return <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+    <DialogContent returnFocusRef={trigger} className="sm:max-w-4xl" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>
+      <DialogHeader><DialogTitle>{t("glTransfer.previewTitle")}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      {notice}
+      <div className="max-h-[50vh] min-w-0 overflow-auto">
+        <Table className="md:text-xs" aria-label={t("glTransfer.previewTitle")} mobileColumns={heads.map(({ key }) => ({
+          label: t(`glTransfer.${key}`), kind: key === "account" ? "primary" as const : undefined, wide: ["account", "analytics", "entry"].includes(key) }))}>
+          <TableHeader><TableRow>{heads.map(({ key, right }) => <TableHead key={key} className={right ? "p-2 text-right" : "p-2"}>{t(`glTransfer.${key}`)}</TableHead>)}</TableRow></TableHeader>
+          <TableBody>{rows.map((row, index) => <TableRow key={index}>
+            <TableCell className="p-2">{row.period}</TableCell><TableCell className="p-2">{row.journal_code}</TableCell>
+            {entryName && <TableCell className="p-2">{row.grouped ? t("glTransfer.grouped", { count: row.entry_count }) : entryName(row.group_key) ?? "—"}</TableCell>}
+            <TableCell className="p-2">{row.account_code} · {row.account_name}</TableCell>
+            <TableCell className="p-2">{[row.cost_center, row.department, row.project, ...(row.analytics ?? []).map((a) => `${a.axis_label}: ${a.value_label}`)].filter(Boolean).join(" · ") || "—"}</TableCell>
+            <TableCell className="whitespace-nowrap p-2 text-right tabular-nums">{Number(row.debit) ? fmt(row.debit) : ""}</TableCell><TableCell className="whitespace-nowrap p-2 text-right tabular-nums">{Number(row.credit) ? fmt(row.credit) : ""}</TableCell>
+          </TableRow>)}</TableBody>
+          <TableFooter><TableRow><TableHead className="p-2" colSpan={heads.length - 2}>{t("glTransfer.total")}</TableHead>
+            <TableCell className="whitespace-nowrap p-2 text-right tabular-nums"><span className="md:sr-only">{t("glTransfer.debit")} : </span>{total("debit")}</TableCell>
+            <TableCell className="whitespace-nowrap p-2 text-right tabular-nums"><span className="md:sr-only">{t("glTransfer.credit")} : </span>{total("credit")}</TableCell></TableRow></TableFooter>
+        </Table>
+        {preview?.entry_count === 0 && <p className="p-3">{t("glTransfer.empty")}</p>}
+      </div>
+      <DialogFooter>
+        <Button variant="outline" disabled={busy} onClick={onClose}>{t("glTransfer.cancel")}</Button>
+        {error && <Button variant="outline" disabled={busy} onClick={onResimulate}>{t("glTransfer.resimulate")}</Button>}
+        <Button disabled={busy || !preview?.entry_count || Boolean(error)} onClick={onConfirm}>{t("glTransfer.confirm")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
 }
 
 function SettingsForm({ values, disabled, onSave }: { values: TransferSettings; disabled: boolean; onSave: (values: TransferSettings) => void }) {

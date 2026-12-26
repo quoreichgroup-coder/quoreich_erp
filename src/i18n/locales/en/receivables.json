@@ -192,6 +192,7 @@
     "clear_filters": "Clear filters and sorting",
     "shown_total": "Shown total, {{shown}} of {{count}} ({{currency}})",
     "no_entry_one": "{{count}} invoice without an entry",
-    "no_entry_other": "{{count}} invoices without an entry"
+    "no_entry_other": "{{count}} invoices without an entry",
+    "transfer": "Transfer to general ledger ({{count}})"
   }
 }

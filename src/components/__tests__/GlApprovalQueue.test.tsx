@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 const mocks = vi.hoisted(() => ({
   user: "approver", permissions: ["accounting.approve_entry"] as string[], on: true, entries: [] as any[], decide: vi.fn(), prompt: vi.fn(),
 }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: mocks.user } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: mocks.user } }), useOptionalAuth: () => ({ user: { id: mocks.user } }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: mocks.permissions } }) }));
 vi.mock("@/hooks/use-gl-controls", () => ({ useGlControlSettings: () => ({ data: { manual_approval: mocks.on } }) }));
 vi.mock("@/hooks/use-rbac-data", () => ({ useTenantProfiles: () => ({ data: [{ id: "author", full_name: "Awa Comptable" }] }) }));

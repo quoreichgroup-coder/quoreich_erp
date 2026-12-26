@@ -491,7 +491,9 @@
     "module": "Module",
     "origins": "Écritures d’origine du regroupement",
     "originsError": "Impossible de lire les écritures d’origine.",
-    "originReversed": "Cette écriture d’origine a été contre-passée. Son détail reste conservé."
+    "originReversed": "Cette écriture d’origine a été contre-passée. Son détail reste conservé.",
+    "entry": "Écriture",
+    "grouped": "Regroupement de {{count}} écriture(s)"
   },
   "inventoryBins": {
     "intro": "Un dépôt géré par emplacement suit son stock emplacement par emplacement. Sans emplacement choisi, une entrée va dans l'emplacement fixe de l'article, sinon dans la zone de réception ; une sortie prend d'abord l'emplacement fixe, puis le stock entré le plus tôt.",
@@ -836,5 +838,10 @@
     "warning_authorized": "Budget dépassé (autorisé)",
     "action": "Autoriser le dépassement",
     "prompt": "Motif de l'autorisation de dépassement de budget"
+  },
+  "ledger_grid": {
+    "clear": "Effacer les filtres et le tri",
+    "by_account": "Total par compte",
+    "lines": "Lignes"
   }
 }

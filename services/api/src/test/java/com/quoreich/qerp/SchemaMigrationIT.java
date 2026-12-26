@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "493";
+  private static final String DERNIERE_MIGRATION = "494";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -971,7 +971,9 @@ class SchemaMigrationIT {
           // V492 — lots de saisie des factures clients.
           "assign_ar_invoice_batch", "create_ar_invoice_batch", "delete_ar_invoice_batch", "move_ar_invoices_to_batch", "post_ar_invoice_batch",
           // V493 — comptes débités et crédités des factures d'un lot.
-          "ar_invoice_batch_entries");
+          "ar_invoice_batch_entries",
+          // V494 — transfert d'un lot ou d'écritures choisies, comptabilisation groupée des brouillons manuels.
+          "gl_transfer_selection_snapshot", "transfer_gl_selection", "post_manual_journal_entries");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(

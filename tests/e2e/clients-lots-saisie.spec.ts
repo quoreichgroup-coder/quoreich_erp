@@ -189,3 +189,20 @@ test("le panneau d'un brouillon montre les comptes prévus ; sans accès comptab
   await expect(page.getByTestId("ar-batch-invoice")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /Voir les comptes|Écritures du lot/ })).toHaveCount(0);
 });
+
+test("un lot de saisie transfère au grand livre ses écritures en attente", async ({ page }) => {
+  await seed(page, ["ar.invoice", "accounting.view", "accounting.transfer"]);
+  const legs = [{ debit: 472000, credit: 0, description: null, account: { code: "411", name: "Clients" }, sections: null }, { debit: 0, credit: 472000, description: null, account: { code: "701", name: "Ventes" }, sections: null }];
+  await page.route("**/rest/v1/rpc/ar_invoice_batch_entries", (r) => r.fulfill({ json: r.request().postDataJSON()._invoices.map((id: string) => ({ invoice_id: id, preview: false,
+    entry_id: `e-${id}`, piece_number: "ATT-VT-1", journal_code: "VT", entry_date: "2026-12-02", status: "pending", gl_batch: "LOT-VT-2026-12", code: null, message: null, lines: legs })) }));
+  const simulated: unknown[] = [];
+  await page.route("**/rest/v1/rpc/gl_transfer_selection_snapshot", (r) => {
+    simulated.push(r.request().postDataJSON());
+    return r.fulfill({ json: { to: "2026-12-31", entry_count: 1, modules: ["AR"], token: "j", older: { count: 0, oldest: null }, rows: [{ period: "2026-12", journal_code: "VT", group_key: "e-i4",
+      grouped: false, entry_count: 1, account_code: "411", account_name: "Clients", debit: 472000, credit: 0, cost_center: null, department: null, project: null, analytics: [] }] } });
+  });
+  await page.goto("/receivables/transactions?tab=batches&batch=b1");
+  await page.getByRole("button", { name: "Transférer au grand livre (1)" }).click();
+  await expect(page.getByRole("dialog")).toContainText("INV-2026-0004 · Quincaillerie Moderne de Ouagadougou");
+  expect(simulated).toEqual([{ _entries: ["e-i4"], _batches: null }]);
+});

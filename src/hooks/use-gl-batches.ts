@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { GLBatchHistory, GLPostingKPIs, type GLBatch } from "@/components/GLPostingConfig";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { tr } from "@/i18n";
+import { useMyAccess } from "@/hooks/use-my-access";
 import { AccountingAccess } from "@/components/AccountingAccess";
 
 // Lots réels du grand livre (V38) : un lot par société, journal et mois, alimenté à l'insertion de
@@ -29,6 +30,7 @@ const MODULE_TRANSFER: Record<string, TransferModule | undefined> = {
 };
 // Chargé à part : le tableau de bord lit ce fichier sans jamais transférer.
 const TransferAction = lazy(() => import("@/components/GlTransferPanel").then((m) => ({ default: m.GlTransferAction })));
+const TransferSelection = lazy(() => import("@/components/GlTransferSelection").then((m) => ({ default: m.GlTransferSelection })));
 const JOURNAL_MODULE: Record<string, string> = { VT: "AR", AC: "AP", BQ: "Treasury", PA: "Payroll", OD: "GL" };
 
 type BatchRow = {
@@ -48,6 +50,7 @@ export function useGLBatches(moduleFilter?: string) {
       if (error) throw error;
       return ((data ?? []) as BatchRow[]).map((b) => ({
         id: b.batch_number,
+        uuid: b.id,
         period: b.period,
         module: JOURNAL_MODULE[b.journal_code] ?? "GL",
         journalLabel: b.journal_label,
@@ -83,15 +86,19 @@ function PostingKPIsContent({ module }: { module: string }) {
   return React.createElement(GLPostingKPIs, { batches });
 }
 
-export function GLBatchHistoryLive({ module }: { module: string }) {
-  return React.createElement(AccountingAccess, { children: React.createElement(BatchHistoryContent, { module }) });
+/** `selectable` : les lots se cochent pour être transférés ensemble (écran du grand livre, avec le droit de transfert). */
+export function GLBatchHistoryLive({ module, selectable }: { module: string; selectable?: boolean }) {
+  return React.createElement(AccountingAccess, { children: React.createElement(BatchHistoryContent, { module, selectable }) });
 }
-function BatchHistoryContent({ module }: { module: string }) {
+function BatchHistoryContent({ module, selectable }: { module: string; selectable?: boolean }) {
+  const { data: access } = useMyAccess();
   const { data: batches = [], isLoading, error } = useGLBatches(module);
   if (isLoading) return React.createElement("p", { role: "status", className: "p-4 text-sm text-muted-foreground" }, tr("gl:batches.loading"));
   // Une lecture refusée ne doit pas s'afficher « Aucun lot ».
   if (error) return React.createElement("p", { role: "alert", className: "p-4 text-sm text-destructive" }, (error as Error).message);
   const transfer = MODULE_TRANSFER[module];
-  return React.createElement("div", { className: "space-y-4" }, React.createElement(GLBatchHistory, { batches }),
+  const bulk = selectable && access?.permissions.includes("accounting.transfer") ? (chosen: GLBatch[], clear: () => void) => React.createElement(Suspense, { fallback: null },
+    React.createElement(TransferSelection, { batches: chosen.map((b) => b.uuid!), label: tr("gl:entries.transfer_batches", { count: chosen.length }), onDone: clear })) : undefined;
+  return React.createElement("div", { className: "space-y-4" }, React.createElement(GLBatchHistory, { batches, bulk }),
     transfer && React.createElement(Suspense, { fallback: null }, React.createElement(TransferAction, { module: transfer })));
 }
