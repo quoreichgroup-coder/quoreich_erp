@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -90,25 +90,16 @@ export function FxRevaluationPanel() {
       {done && <p className="text-xs text-muted-foreground">Une réévaluation existe déjà à cette date.</p>}
       {items.isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : items.error ? <p className="text-xs text-destructive">{(items.error as Error).message}</p> : (
         <div className="overflow-x-auto">
-          <Table aria-label="Réévaluation de clôture des créances et dettes en devise" className="w-full text-xs" data-testid="fx-revaluation-items">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Pièce</th><th className="text-left">Tiers</th><th className="text-right">Reste dû</th>
-              <th className="text-right">Cours d'origine</th><th className="text-right">Cours de clôture</th><th className="text-right">Valeur comptable</th>
-              <th className="text-right">Valeur à la clôture</th><th className="text-right pr-2">Écart</th></tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={8} className="p-3 text-muted-foreground">Aucune créance ni dette en devise ouverte à cette date.</td></tr>}
-              {rows.map((r) => (
-                <tr key={r.invoice_id} className="border-t border-border/50">
-                  <td className="p-2">{r.kind === "ar" ? "Client" : "Fournisseur"} · {r.invoice_number}</td><td>{r.party_name}</td>
-                  <td className="text-right tabular-nums">{fmt(r.fx_outstanding)} {r.currency}</td>
-                  <td className="text-right tabular-nums">{fmt(r.invoice_rate)}</td><td className="text-right tabular-nums">{r.closing_rate == null ? "—" : fmt(r.closing_rate)}</td>
-                  <td className="text-right tabular-nums">{fmt(r.book_value)}</td><td className="text-right tabular-nums">{r.closing_value == null ? "—" : fmt(r.closing_value)}</td>
-                  <td className={cn("text-right pr-2 tabular-nums", Number(r.difference) < 0 && "text-destructive")}>{r.difference == null ? "—" : fmt(r.difference)}</td>
-                </tr>
-              ))}
-            </tbody>
-            {rows.length > 0 && <tfoot><tr className="border-t-2 border-border font-medium"><td className="p-2" colSpan={7}>Gains latents (479) / pertes latentes (478, provisionnées)</td>
-              <td className="text-right pr-2 tabular-nums" data-testid="fx-revaluation-totals">{fmt(gains)} / {fmt(losses)}</td></tr></tfoot>}
-          </Table>
+          <LedgerList<(typeof rows)[number]> id="fx-revaluation" rows={rows} rowKey={(r) => r.invoice_id} testId="fx-revaluation-items" label="Réévaluation de clôture des créances et dettes en devise" empty="Aucune créance ni dette en devise ouverte à cette date."
+            columns={[
+              text("piece", "Pièce", (r) => `${r.kind === "ar" ? "Client" : "Fournisseur"} · ${r.invoice_number}`, { kind: "primary" }), text("party", "Tiers", (r) => r.party_name, { filter: "values" }),
+              { key: "due", label: "Reste dû", ...RIGHT, text: (r) => `${fmt(r.fx_outstanding)} ${r.currency}`, sort: (r) => Number(r.fx_outstanding) },
+              { key: "origin", label: "Cours d'origine", ...RIGHT, text: (r) => fmt(r.invoice_rate) }, { key: "closing", label: "Cours de clôture", ...RIGHT, text: (r) => r.closing_rate == null ? "—" : fmt(r.closing_rate) },
+              { key: "book", label: "Valeur comptable", ...RIGHT, text: (r) => fmt(r.book_value), sort: (r) => Number(r.book_value) }, { key: "value", label: "Valeur à la clôture", ...RIGHT, text: (r) => r.closing_value == null ? "—" : fmt(r.closing_value), sort: (r) => Number(r.closing_value ?? 0) },
+              { key: "gap", label: "Écart", ...RIGHT, text: (r) => r.difference == null ? "—" : fmt(r.difference), sort: (r) => Number(r.difference ?? 0), cell: (r) => <span className={cn(Number(r.difference) < 0 && "text-destructive")}>{r.difference == null ? "—" : fmt(r.difference)}</span> },
+            ]} />
+          {rows.length > 0 && <p className="flex flex-wrap justify-between gap-2 border-t-2 border-border p-2 text-xs font-medium"><span>Gains latents (479) / pertes latentes (478, provisionnées)</span>
+            <span className="tabular-nums" data-testid="fx-revaluation-totals">{fmt(gains)} / {fmt(losses)}</span></p>}
         </div>
       )}
       {(runs.data ?? []).length > 0 && (

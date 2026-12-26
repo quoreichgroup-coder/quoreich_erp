@@ -1,5 +1,6 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
+import { amount, LedgerList, text } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -65,11 +66,11 @@ export default function GLReporting() {
       <div className="flex flex-wrap items-end gap-3 bg-card border border-border rounded-lg p-3">
         <label className="block space-y-1">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:reporting.periode_debut")}</span>
-          <Input type="month" value={from} onChange={(e) => setFromChoice(e.target.value)} className="h-11 sm:h-8 text-base sm:text-xs w-40 max-w-full" />
+          <Input type="month" value={from} onChange={(e) => setFromChoice(e.target.value)} className="h-11 sm:h-8 text-base sm:text-xs w-48 max-w-full" />
         </label>
         <label className="block space-y-1">
           <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:reporting.periode_fin")}</span>
-          <Input type="month" value={to} onChange={(e) => setToChoice(e.target.value)} className="h-11 sm:h-8 text-base sm:text-xs w-40 max-w-full" />
+          <Input type="month" value={to} onChange={(e) => setToChoice(e.target.value)} className="h-11 sm:h-8 text-base sm:text-xs w-48 max-w-full" />
         </label>
         <Button size="sm" variant="ghost" className="h-11 sm:h-8 text-xs" onClick={() => { setFromChoice(null); setToChoice(null); }}>{tr("gl:reporting.reinitialiser")}</Button>
         <span className="text-xs text-muted-foreground sm:ml-auto max-w-md">{tr("gl:reporting.period_scope")}</span>
@@ -193,28 +194,13 @@ function SigPanel({ fromPeriod, toPeriod }: { fromPeriod: string; toPeriod: stri
             {sigRows.length > 1 && (
               <div className="bg-card border border-border rounded-lg">
                 <div className="p-3 border-b border-border"><h3 className="text-sm font-semibold text-foreground">{tr("gl:reporting.detail_mensuel")}</h3></div>
-                <div className="overflow-x-auto">
-                  <Table aria-label={tr("gl:reporting.detail_mensuel")} className="w-full text-xs">
-                    <thead><tr className="border-b border-border bg-muted/30">
-                      {[tr("gl:reporting.periode"), "CA", tr("gl:reporting.marge"), "VA", "EBE", tr("gl:reporting.resultat_expl"), tr("gl:reporting.resultat_net")].map(h => (
-                        <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                      ))}
-                    </tr></thead>
-                    <tbody>
-                      {sigRows.map(r => (
-                        <tr key={r.period} className="border-b border-border hover:bg-muted/20">
-                          <td className="px-3 py-2 font-mono font-medium">{r.period}</td>
-                          <td className="px-3 py-2 text-right font-mono">{fmt(r.chiffre_affaires)}</td>
-                          <td className="px-3 py-2 text-right font-mono">{fmt(r.marge_commerciale)}</td>
-                          <td className="px-3 py-2 text-right font-mono">{fmt(r.valeur_ajoutee)}</td>
-                          <td className="px-3 py-2 text-right font-mono">{fmt(r.ebe)}</td>
-                          <td className="px-3 py-2 text-right font-mono">{fmt(r.resultat_exploitation)}</td>
-                          <td className={cn("px-3 py-2 text-right font-mono", r.resultat_net >= 0 ? "text-success" : "text-destructive")}>{fmt(r.resultat_net)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
+                <LedgerList<(typeof sigRows)[number]> id="gl-sig-months" rows={sigRows} rowKey={(r) => r.period} label={tr("gl:reporting.detail_mensuel")} empty="—"
+                  columns={[
+                    text("period", tr("gl:reporting.periode"), (r) => r.period, { kind: "primary", cellClassName: "font-mono font-medium" }),
+                    amount("sales", "CA", (r) => Number(r.chiffre_affaires)), amount("margin", tr("gl:reporting.marge"), (r) => Number(r.marge_commerciale)), amount("added", "VA", (r) => Number(r.valeur_ajoutee)),
+                    amount("ebe", "EBE", (r) => Number(r.ebe)), amount("operating", tr("gl:reporting.resultat_expl"), (r) => Number(r.resultat_exploitation)),
+                    { ...amount<(typeof sigRows)[number]>("net", tr("gl:reporting.resultat_net"), (r) => Number(r.resultat_net)), cell: (r) => <span className={r.resultat_net >= 0 ? "text-success" : "text-destructive"}>{fmt(r.resultat_net)}</span> },
+                  ]} />
               </div>
             )}
 

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle, Loader2, Lock, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table } from "@/components/ui/table";
+import { LedgerList, RIGHT, text as column } from "@/components/ledger-grid";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -52,7 +52,7 @@ export function GlCloseCockpit() {
       <div className="p-3 border-b border-border flex flex-wrap items-end justify-between gap-2">
         <div className="space-y-1">
           <label htmlFor="gl-close-period" className="block text-xs font-medium">{tr("gl:close_cockpit.periode_a_cloturer")}</label>
-          <Input id="gl-close-period" type="month" className="h-8 text-xs w-40" value={period} onChange={(e) => setPeriod(e.target.value)} />
+          <Input id="gl-close-period" type="month" className="h-8 text-xs w-48" value={period} onChange={(e) => setPeriod(e.target.value)} />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {closed
@@ -71,22 +71,15 @@ export function GlCloseCockpit() {
 
       {checklist.isPending ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : checklist.isError ? <p className="p-4 text-xs text-destructive">{(checklist.error as Error).message}</p> : (
-        <Table aria-label={tr("gl:close_cockpit.controles_de_cloture")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {[tr("gl:close_cockpit.controle"), tr("gl:close_cockpit.resultat"), tr("gl:close_cockpit.bloquant"), tr("gl:close_cockpit.ecarts"), tr("gl:close_cockpit.detail")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {checks.map((c) => (
-              <tr key={c.code} className="border-b border-border/50" data-testid={`gl-close-check-${c.code}`}>
-                <td className="px-3 py-2 font-medium">{c.label}</td>
-                <td><StatusBadge status={BADGE[c.status].status} label={BADGE[c.status].label} /></td>
-                <td>{c.blocking ? <span className="text-destructive font-medium">{tr("gl:close_cockpit.oui")}</span> : tr("gl:close_cockpit.non")}</td>
-                <td className="tabular-nums">{c.issues}</td>
-                <td className="px-3 py-2 text-muted-foreground">{c.detail}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<CloseCheck> id="gl-close-checks" rows={checks} rowKey={(c) => c.code} rowTestId={(c) => `gl-close-check-${c.code}`} pageSize={50} scope={period}
+          label={tr("gl:close_cockpit.controles_de_cloture")} empty="—"
+          columns={[
+            column("check", tr("gl:close_cockpit.controle"), (c) => c.label, { kind: "primary" }),
+            { key: "result", label: tr("gl:close_cockpit.resultat"), filter: "values", text: (c) => BADGE[c.status].label, cell: (c) => <StatusBadge status={BADGE[c.status].status} label={BADGE[c.status].label} /> },
+            { key: "blocking", label: tr("gl:close_cockpit.bloquant"), filter: "values", text: (c) => c.blocking ? tr("gl:close_cockpit.oui") : tr("gl:close_cockpit.non"), cell: (c) => c.blocking ? <span className="text-destructive font-medium">{tr("gl:close_cockpit.oui")}</span> : tr("gl:close_cockpit.non") },
+            { key: "issues", label: tr("gl:close_cockpit.ecarts"), ...RIGHT, text: (c) => String(c.issues), sort: (c) => Number(c.issues) },
+            column("detail", tr("gl:close_cockpit.detail"), (c) => c.detail, { wide: true, cellClassName: "text-muted-foreground" }),
+          ]} />
       )}
 
       <div className="p-3 border-t border-border space-y-1 text-[11px] text-muted-foreground">
@@ -99,22 +92,13 @@ export function GlCloseCockpit() {
 
       <div className="border-t border-border">
         <h3 className="px-3 pt-3 text-sm font-semibold">{tr("gl:close_cockpit.preuves_de_la_periode")}</h3>
-        <Table aria-label={tr("gl:close_cockpit.preuves_de_cloture")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {[tr("gl:close_cockpit.date"), tr("gl:close_cockpit.type"), tr("gl:close_cockpit.justification"), tr("gl:close_cockpit.controles_en_defaut_ou_en_exception")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {proofs.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{tr("gl:close_cockpit.aucune_justification_ni_cloture_pour_cette_perio")}</td></tr>}
-            {proofs.map((e) => (
-              <tr key={e.id} className="border-b border-border/50">
-                <td className="px-3 py-2 whitespace-nowrap">{dateFr(e.created_at)}</td>
-                <td>{e.kind === "closing" ? tr("gl:close_cockpit.cloture") : tr("gl:close_cockpit.justification")}</td>
-                <td>{e.justification ?? "—"}</td>
-                <td>{(e.checklist ?? []).filter((c) => c.status !== "pass").map((c) => c.label).join(" ; ") || tr("gl:close_cockpit.aucun")}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<(typeof proofs)[number]> id="gl-close-proofs" rows={proofs} rowKey={(e) => e.id} scope={period} label={tr("gl:close_cockpit.preuves_de_cloture")} empty={tr("gl:close_cockpit.aucune_justification_ni_cloture_pour_cette_perio")}
+          columns={[
+            { key: "date", label: tr("gl:close_cockpit.date"), kind: "primary", cellClassName: "tabular-nums md:whitespace-nowrap", text: (e) => dateFr(e.created_at), sort: (e) => e.created_at },
+            column("kind", tr("gl:close_cockpit.type"), (e) => (e.kind === "closing" ? tr("gl:close_cockpit.cloture") : tr("gl:close_cockpit.justification")), { filter: "values" }),
+            column("why", tr("gl:close_cockpit.justification"), (e) => e.justification, { wide: true }),
+            column("open", tr("gl:close_cockpit.controles_en_defaut_ou_en_exception"), (e) => (e.checklist ?? []).filter((c) => c.status !== "pass").map((c) => c.label).join(" ; ") || tr("gl:close_cockpit.aucun"), { wide: true }),
+          ]} />
       </div>
 
       <Dialog open={justifying} onOpenChange={setJustifying}>

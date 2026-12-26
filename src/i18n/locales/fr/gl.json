@@ -28,7 +28,6 @@
   "chart_import": {
     "acces_reserve_droit_preparer_un_import_de": "Accès réservé : droit « Préparer un import de plan comptable » ou « Valider un import de plan comptable préparé ».",
     "imports_du_plan_comptable": "Imports du plan comptable",
-    "chart_import": "Chart Import",
     "date": "Date",
     "fichier": "Fichier",
     "etat": "État",
@@ -109,7 +108,6 @@
   },
   "chart_mappings": {
     "correspondances": "Correspondances",
-    "chart_mappings": "Chart Mappings",
     "correspondance": "Correspondance",
     "cible": "Cible",
     "etat": "État",
@@ -306,7 +304,6 @@
     "exporter": "Exporter",
     "tableau_calcule_sur_le_grand_livre_la": "Tableau calculé sur le grand livre : la trésorerie (rubrique A) regroupe les comptes du périmètre de trésorerie ; chaque mouvement des autres comptes est rangé par compte et par sens (débit / crédit) dans une rubrique. Les virements entre comptes de trésorerie et l’écriture de détermination du résultat n’y figurent pas. Les lignes de contrôle doivent être nulles : un écart vient d’un mouvement non classé ou d’une opération sans effet de trésorerie dont une seule partie est neutralisée.",
     "cliquez_sur_la_reference_dune_rubrique_pour": "Cliquez sur la référence d’une rubrique pour voir ses comptes, puis les écritures d’un compte et leur pièce. Rubriques calculées sur les écritures validées ; N-1 compare la même période ou la même date d’arrêté. Sans historique comptable N-1, le comparatif reste indisponible. Les correspondances SYSCOHADA doivent être validées par l’expert-comptable.",
-    "financial_statement_panel": "Financial Statement Panel",
     "ref": "Réf.",
     "rubrique": "Rubrique",
     "montant": "Montant (",
@@ -391,6 +388,7 @@
     "actif_key": "Actif {{key}}"
   },
   "books": {
+    "total_filtre": "Total des lignes filtrées",
     "du": "Du",
     "au": "Au",
     "inclure_l_ecriture_de_determination_du_resultat": "Inclure l'écriture de détermination du résultat",
@@ -723,7 +721,6 @@
     "referentiel": "Référentiel :",
     "par_defaut_aucun_referentiel_applique": " (par défaut, aucun référentiel appliqué)",
     "changer_de_referentiel_est_une_migration_comptab": "Changer de référentiel est une migration comptable (correspondances validées, reclassement par OD), pas un paramètre.",
-    "chart_frameworks": "Chart Frameworks",
     "referentiel_2": "Référentiel",
     "nature": "Nature",
     "pays_zone": "Pays / zone",
@@ -908,6 +905,7 @@
     "gap_adopt_confirm": "Créer les mouvements manquants du compte {{account}} à partir du grand livre ? Aucune écriture ne sera créée ni modifiée."
   },
   "master_data": {
+    "tous_les_comptes": "Tous les comptes",
     "inactif": "Inactif",
     "gerez_le_plan_comptable_hierarchique_creez_modif": "Gérez le plan comptable hiérarchique. Créez, modifiez et désactivez des comptes. Les soldes sont calculés à partir des écritures comptables validées.",
     "plan_comptable": "Plan Comptable",

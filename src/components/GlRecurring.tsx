@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { Loader2, Pencil, Play, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { amount, day, LedgerList } from "@/components/ledger-grid";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -73,21 +74,13 @@ export function GlRecurring() {
           </Button>
         </div>
         {preview && (
-          <Table aria-label={tr("gl:recurring.resultat")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-              {[tr("gl:recurring.modele"), tr("gl:recurring.date"), tr("gl:recurring.action"), tr("gl:recurring.piece"), tr("gl:recurring.montant"), tr("gl:recurring.commentaire")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-            </tr></thead>
-            <tbody>
-              {preview.rows.length === 0 && <tr><td colSpan={6} className="p-4 text-center text-muted-foreground">{tr("gl:recurring.rien_a_generer_ni_a_extourner_a")}</td></tr>}
-              {preview.rows.map((r, i) => (
-                <tr key={`${r.template_id}-${r.run_date}-${r.action}-${i}`} className="border-b border-border/50">
-                  <td className="px-3 py-2 font-mono">{r.code}</td><td>{dateFr(r.run_date)}</td>
-                  <td><StatusBadge status={ACTION[r.action].status} label={ACTION[r.action].label} /></td>
-                  <td className="font-mono">{r.piece_number ?? "—"}</td><td className="tabular-nums">{fmt(Number(r.amount))}</td><td>{r.message}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<NonNullable<typeof preview>["rows"][number]> id="gl-recurring-preview" rows={preview.rows} rowKey={(r) => `${r.template_id}-${r.run_date}-${r.action}-${preview.rows.indexOf(r)}`} label={tr("gl:recurring.resultat")} empty={tr("gl:recurring.rien_a_generer_ni_a_extourner_a")}
+            columns={[
+              { key: "code", label: tr("gl:recurring.modele"), kind: "primary", filter: "values", cellClassName: "font-mono", text: (r) => r.code }, day("date", tr("gl:recurring.date"), (r) => r.run_date),
+              { key: "action", label: tr("gl:recurring.action"), filter: "values", text: (r) => ACTION[r.action].label, cell: (r) => <StatusBadge status={ACTION[r.action].status} label={ACTION[r.action].label} /> },
+              { key: "piece", label: tr("gl:recurring.piece"), cellClassName: "font-mono", text: (r) => r.piece_number, cell: (r) => r.piece_number ?? "—" }, amount("amount", tr("gl:recurring.montant"), (r) => Number(r.amount)),
+              { key: "comment", label: tr("gl:recurring.commentaire"), wide: true, text: (r) => r.message },
+            ]} />
         )}
       </section>
 
@@ -143,7 +136,7 @@ function RecurringDialog({ value, onClose }: { value: RecurringInput & { id?: st
 
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-3xl">
+      <SidePanelContent size="document">
         <DialogHeader><DialogTitle>{value.id ? tr("gl:recurring.modele_code", { code: value.code }) : tr("gl:recurring.nouveau_modele_d_abonnement")}</DialogTitle></DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
           <div className="space-y-1"><label htmlFor="rec-code" className="block font-medium">{tr("gl:recurring.code")}</label>
@@ -168,33 +161,33 @@ function RecurringDialog({ value, onClose }: { value: RecurringInput & { id?: st
             onChange={(e) => setF({ ...f, active: e.target.checked })} /> {tr("gl:recurring.actif")}</label>
         </div>
 
-        <Table aria-label={tr("gl:recurring.lignes_du_modele")} className="w-full text-xs">
-          <thead><tr className="border-b border-border text-muted-foreground">
-            {[tr("gl:recurring.compte"), tr("gl:recurring.libelle"), tr("gl:recurring.debit"), tr("gl:recurring.credit"), ""].map((h) => <th key={h} className="px-2 py-1 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
+        <Table mobileColumns={[{ label: tr("gl:recurring.compte"), wide: true }, { label: tr("gl:recurring.libelle"), wide: true }, { label: tr("gl:recurring.debit") }, { label: tr("gl:recurring.credit") }, { label: "", kind: "actions" }]} aria-label={tr("gl:recurring.lignes_du_modele")} className="w-full text-xs">
+          <TableHeader><TableRow className="border-b border-border text-muted-foreground">
+            {[tr("gl:recurring.compte"), tr("gl:recurring.libelle"), tr("gl:recurring.debit"), tr("gl:recurring.credit"), ""].map((h) => <TableHead key={h} className="px-2 py-1 text-left">{h}</TableHead>)}
+          </TableRow></TableHeader>
+          <TableBody>
             {f.lines.map((l, i) => (
-              <tr key={i}>
-                <td className="px-1 py-1"><select aria-label={tr("gl:recurring.compte_ligne_v0", { v0: i + 1 })} className="h-8 w-full rounded-md border border-input bg-background px-2"
+              <TableRow key={i}>
+                <TableCell className="px-1 py-1"><select aria-label={tr("gl:recurring.compte_ligne_v0", { v0: i + 1 })} className="h-8 w-full rounded-md border border-input bg-background px-2"
                   value={l.account_id} onChange={(e) => setLine(i, { account_id: e.target.value })}>
                   <option value="">—</option>
                   {options.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
-                </select></td>
-                <td className="px-1"><Input aria-label={tr("gl:recurring.libelle_ligne_v0", { v0: i + 1 })} className="h-8 text-xs" value={l.description ?? ""} onChange={(e) => setLine(i, { description: e.target.value })} /></td>
-                <td className="px-1"><Input aria-label={tr("gl:recurring.debit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs w-28" value={l.debit || ""}
-                  onChange={(e) => setLine(i, { debit: num(e.target.value), credit: num(e.target.value) > 0 ? 0 : l.credit })} /></td>
-                <td className="px-1"><Input aria-label={tr("gl:recurring.credit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs w-28" value={l.credit || ""}
-                  onChange={(e) => setLine(i, { credit: num(e.target.value), debit: num(e.target.value) > 0 ? 0 : l.debit })} /></td>
-                <td><Button size="sm" variant="ghost" className="h-7" aria-label={tr("gl:recurring.supprimer_la_ligne_v0", { v0: i + 1 })} disabled={f.lines.length <= 2}
-                  onClick={() => setF({ ...f, lines: f.lines.filter((_, j) => j !== i) })}><Trash2 className="w-3.5 h-3.5" /></Button></td>
-              </tr>
+                </select></TableCell>
+                <TableCell className="px-1"><Input aria-label={tr("gl:recurring.libelle_ligne_v0", { v0: i + 1 })} className="h-8 text-xs" value={l.description ?? ""} onChange={(e) => setLine(i, { description: e.target.value })} /></TableCell>
+                <TableCell className="px-1"><Input aria-label={tr("gl:recurring.debit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 w-full text-xs md:w-28" value={l.debit || ""}
+                  onChange={(e) => setLine(i, { debit: num(e.target.value), credit: num(e.target.value) > 0 ? 0 : l.credit })} /></TableCell>
+                <TableCell className="px-1"><Input aria-label={tr("gl:recurring.credit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 w-full text-xs md:w-28" value={l.credit || ""}
+                  onChange={(e) => setLine(i, { credit: num(e.target.value), debit: num(e.target.value) > 0 ? 0 : l.debit })} /></TableCell>
+                <TableCell><Button size="sm" variant="ghost" className="h-7" aria-label={tr("gl:recurring.supprimer_la_ligne_v0", { v0: i + 1 })} disabled={f.lines.length <= 2}
+                  onClick={() => setF({ ...f, lines: f.lines.filter((_, j) => j !== i) })}><Trash2 className="w-3.5 h-3.5" /></Button></TableCell>
+              </TableRow>
             ))}
-          </tbody>
-          <tfoot><tr className="font-medium"><td colSpan={2} className="px-2 py-1">
+          </TableBody>
+          <TableFooter><TableRow className="font-medium"><TableCell colSpan={2} className="px-2 py-1">
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setF({ ...f, lines: [...f.lines, { account_id: "", description: "", debit: 0, credit: 0 }] })}>
-              <Plus className="w-3.5 h-3.5 mr-1" /> {tr("gl:recurring.ligne")}</Button></td>
-            <td className="tabular-nums px-2" data-testid="rec-total-debit">{fmt(total("debit"))}</td>
-            <td className="tabular-nums px-2" data-testid="rec-total-credit">{fmt(total("credit"))}</td><td /></tr></tfoot>
+              <Plus className="w-3.5 h-3.5 mr-1" /> {tr("gl:recurring.ligne")}</Button></TableCell>
+            <TableCell className="tabular-nums px-2" data-testid="rec-total-debit">{fmt(total("debit"))}</TableCell>
+            <TableCell className="tabular-nums px-2" data-testid="rec-total-credit">{fmt(total("credit"))}</TableCell><TableCell /></TableRow></TableFooter>
         </Table>
 
         <div className="text-[11px] space-y-1" data-testid="rec-preview">
@@ -206,7 +199,7 @@ function RecurringDialog({ value, onClose }: { value: RecurringInput & { id?: st
           <Button variant="outline" size="sm" onClick={onClose}>{tr("gl:recurring.annuler")}</Button>
           <Button size="sm" disabled={!ready || save.isPending} onClick={() => save.mutate(f, { onSuccess: onClose })}>{tr("gl:recurring.enregistrer")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }

@@ -28,7 +28,6 @@
   "chart_import": {
     "acces_reserve_droit_preparer_un_import_de": "Restricted access: \"Prepare a chart of accounts import\" or \"Validate a prepared chart of accounts import\" right.",
     "imports_du_plan_comptable": "Chart of accounts imports",
-    "chart_import": "Chart Import",
     "date": "Date",
     "fichier": "File",
     "etat": "Status",
@@ -109,7 +108,6 @@
   },
   "chart_mappings": {
     "correspondances": "Mappings",
-    "chart_mappings": "Chart Mappings",
     "correspondance": "Mapping",
     "cible": "Target",
     "etat": "Status",
@@ -306,7 +304,6 @@
     "exporter": "Export",
     "tableau_calcule_sur_le_grand_livre_la": "Statement computed from the general ledger: cash (line A) groups the accounts of the cash perimeter; each movement of the other accounts is classified by account and side (debit / credit) into a line. Transfers between cash accounts and the year-end result entry are excluded. Control lines must be zero: a difference comes from an unclassified movement or from a non-cash operation only partly neutralised.",
     "cliquez_sur_la_reference_dune_rubrique_pour": "Click a line's reference to see its accounts, then an account's entries and their document. Lines are computed on posted entries; prior year compares the same period or the same closing date. Without prior-year accounting history, the comparison is unavailable. SYSCOHADA mappings must be validated by the chartered accountant.",
-    "financial_statement_panel": "Financial Statement Panel",
     "ref": "Ref.",
     "rubrique": "Line item",
     "montant": "Amount (",
@@ -391,6 +388,7 @@
     "actif_key": "Active {{key}}"
   },
   "books": {
+    "total_filtre": "Total of filtered lines",
     "du": "From",
     "au": "To",
     "inclure_l_ecriture_de_determination_du_resultat": "Include the year-end result entry",
@@ -723,7 +721,6 @@
     "referentiel": "Framework:",
     "par_defaut_aucun_referentiel_applique": " (default, no framework applied)",
     "changer_de_referentiel_est_une_migration_comptab": "Changing framework is an accounting migration (validated mappings, reclassification by OD entry), not a setting.",
-    "chart_frameworks": "Chart Frameworks",
     "referentiel_2": "Framework",
     "nature": "Type",
     "pays_zone": "Country / area",
@@ -908,6 +905,7 @@
     "gap_adopt_confirm": "Create the missing movements of {{account}} from the general ledger? No journal entry will be created or changed."
   },
   "master_data": {
+    "tous_les_comptes": "All accounts",
     "inactif": "Inactive",
     "gerez_le_plan_comptable_hierarchique_creez_modif": "Manage the hierarchical chart of accounts. Create, edit and deactivate accounts. Balances are computed from posted accounting entries.",
     "plan_comptable": "Chart of accounts",

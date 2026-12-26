@@ -196,6 +196,18 @@
   min-width: 0;
   max-width: 100%;
 }
+/* Une liste de choix ne dépasse jamais sa case ; une date ou un mois garde la place de sa valeur entière. */
+:is(.qerp-page, [role="dialog"]) select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+:is(.qerp-page, [role="dialog"]) input[type="date"] {
+  min-width: min(100%, 9.5rem);
+}
+:is(.qerp-page, [role="dialog"]) input[type="month"] {
+  min-width: 12rem;
+}
 .qerp-page :is(section, article, fieldset) {
   min-width: 0;
 }
@@ -235,7 +247,6 @@
   .qerp-page :is(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])),
   [role="dialog"] :is(select, textarea, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) {
     min-height: 2.75rem;
-    min-width: 0;
     max-width: 100%;
     font-size: 1rem;
   }

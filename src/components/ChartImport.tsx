@@ -1,4 +1,6 @@
-import { Table } from "@/components/ui/table";
+import { TableCell, TableHead } from "@/components/ui/table";
+import { LedgerList, text } from "@/components/ledger-grid";
+import type { GridColumn } from "@/components/maintenance/common/grid";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,7 +15,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { ExportButtons } from "@/components/ExportButtons";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
-import { cn } from "@/lib/utils";
 import { IMPORT_FIELDS, STANDARD_COLUMNS, detectMapping, mapRows, missingRequired, type Mapping } from "@/lib/chart-import";
 import { tr } from "@/i18n";
 import { formatDateTime } from "@/lib/locale-format";
@@ -51,24 +52,15 @@ export function ChartImport() {
     <div className="space-y-3">
       <ImportSettingsCard canEdit={canAdmin} />
       {canImport && <NewImport onPrepared={(id) => setSelected(id)} />}
-      <section aria-label={tr("gl:chart_import.imports_du_plan_comptable")} className="card-elevated overflow-x-auto">
-        <Table aria-label={tr("gl:chart_import.chart_import")} className="w-full text-xs" data-testid="import-runs">
-          <thead><tr className="bg-muted/30 text-muted-foreground">
-            <th className="text-left p-2">{tr("gl:chart_import.date")}</th><th className="text-left">{tr("gl:chart_import.fichier")}</th><th className="text-left">{tr("gl:chart_import.etat")}</th><th className="text-left">{tr("gl:chart_import.bilan")}</th>
-          </tr></thead>
-          <tbody>
-            {isLoading && <tr><td colSpan={4} className="p-4 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></td></tr>}
-            {!isLoading && runs.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{tr("gl:chart_import.aucun_import")}</td></tr>}
-            {runs.map((r) => (
-              <tr key={r.id} data-testid="import-run-row" onClick={() => setSelected(r.id)}
-                className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", r.id === selected && "bg-primary/5")}>
-                <td className="p-2">{formatDateTime(r.created_at)}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(r.id); }}>{r.file_name}</Button></td>
-                <td><StatusBadge status={RUN_STATUS[r.status][0]} label={RUN_STATUS[r.status][1]} /></td>
-                <td>{summaryText(r)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+      <section aria-label={tr("gl:chart_import.imports_du_plan_comptable")} className="card-elevated min-w-0">
+        <LedgerList<ImportRun> id="gl-chart-imports" rows={runs} rowKey={(r) => r.id} testId="import-runs" rowTestId="import-run-row" onRow={(r) => setSelected(r.id)} rowClass={(r) => (r.id === selected ? "bg-primary/5" : undefined)}
+          label={tr("gl:chart_import.imports_du_plan_comptable")} empty={isLoading ? <Loader2 className="w-4 h-4 animate-spin inline" /> : tr("gl:chart_import.aucun_import")}
+          columns={[
+            { key: "date", label: tr("gl:chart_import.date"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (r) => formatDateTime(r.created_at), sort: (r) => r.created_at },
+            { key: "file", label: tr("gl:chart_import.fichier"), kind: "primary", text: (r) => r.file_name, cell: (r) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0" onClick={(event) => { event.stopPropagation(); setSelected(r.id); }}>{r.file_name}</Button> },
+            { key: "status", label: tr("gl:chart_import.etat"), filter: "values", text: (r) => RUN_STATUS[r.status][1], cell: (r) => <StatusBadge status={RUN_STATUS[r.status][0]} label={RUN_STATUS[r.status][1]} /> },
+            text("summary", tr("gl:chart_import.bilan"), summaryText, { wide: true }),
+          ]} />
       </section>
       {run && <RunDetail run={run} canImport={canImport} canValidate={canValidate} />}
     </div>
@@ -184,8 +176,6 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
   const own = run.created_by === user?.id;
   const open = run.status === "prepared";
   const blockedByOwner = own && (settings?.require_second_person ?? true);
-  const shownIds = shown.map((r) => r.id);
-  const allPicked = shownIds.length > 0 && shownIds.every((id) => picked.has(id));
   const togglePick = (id: string, on: boolean) => setPicked((p) => { const n = new Set(p); if (on) n.add(id); else n.delete(id); return n; });
   const applyBulk = (skip: boolean) => bulk.mutate(
     { runId: run.id, changes: [...picked].map((id) => (skip ? { id, skip: true } : { id, type: bulkType })) },
@@ -228,28 +218,22 @@ function RunDetail({ run, canImport, canValidate }: { run: ImportRun; canImport:
         </div>
       )}
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-        <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-          <Table aria-label={tr("gl:chart_import.nouvel_import")} className="w-full text-xs" data-testid="import-rows">
-            <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-              {open && canImport && <th className="p-2 w-8"><Checkbox aria-label={tr("gl:chart_import.tout_selectionner")} checked={allPicked} disabled={shownIds.length === 0}
-                onCheckedChange={(v) => setPicked(v ? new Set([...picked, ...shownIds]) : new Set([...picked].filter((id) => !shownIds.includes(id))))} /></th>}
-              <th className="text-left p-2">{tr("gl:chart_import.ligne")}</th><th className="text-left">{tr("gl:chart_import.code")}</th><th className="text-left">{tr("gl:chart_import.intitule")}</th><th className="text-left">{tr("gl:chart_import.type")}</th>
-              <th className="text-left">{tr("gl:chart_import.parent")}</th><th className="text-left">{tr("gl:chart_import.action")}</th><th className="text-left">{tr("gl:chart_import.etat")}</th><th className="text-left">{tr("gl:chart_import.messages")}</th><th />
-            </tr></thead>
-            <tbody>
-              {shown.map((r) => (
-                <tr key={r.id} data-testid="import-row" className="border-b border-border/50 align-top">
-                  {open && canImport && <td className="p-2"><Checkbox aria-label={tr("gl:chart_import.selectionner_la_ligne_line_no", { line_no: r.line_no })} checked={picked.has(r.id)} onCheckedChange={(v) => togglePick(r.id, v === true)} /></td>}
-                  <td className="p-2 tabular-nums">{r.line_no}</td><td className="font-mono">{r.code ?? "—"}</td><td>{r.name ?? "—"}{r.is_header ? tr("gl:chart_import.regroupement") : ""}</td>
-                  <td>{typeLabel(r.account_type)}</td><td className="font-mono">{r.parent_code ?? ""}</td><td>{ACTION[r.action]}</td>
-                  <td><StatusBadge status={STATUS[r.status][0]} label={STATUS[r.status][1]} /></td>
-                  <td className="text-muted-foreground">{r.messages.join(" ; ")}</td>
-                  <td className="pl-2 whitespace-nowrap">{open && canImport && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(r)}>{tr("gl:chart_import.corriger")}</Button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
+        <LedgerList<ImportRunRow> id="gl-chart-import-rows" rows={shown} rowKey={(r) => r.id} testId="import-rows" rowTestId="import-row" scope={filter} onFilter={() => setPicked(new Set())}
+          label={tr("gl:chart_import.nouvel_import")} empty="—"
+          heads={(visible) => { const ids = visible.map((r) => r.id), all = ids.length > 0 && ids.every((id) => picked.has(id)); return {
+            select: <TableHead className="w-8"><Checkbox aria-label={tr("gl:chart_import.tout_selectionner")} checked={all} disabled={ids.length === 0}
+              onCheckedChange={(v) => setPicked(v ? new Set([...picked, ...ids]) : new Set([...picked].filter((id) => !ids.includes(id))))} /></TableHead> }; }}
+          columns={[
+            ...(open && canImport ? [{ key: "select", label: "", kind: "selection", pin: "start", render: (r: ImportRunRow) => <TableCell className="w-8"><Checkbox aria-label={tr("gl:chart_import.selectionner_la_ligne_line_no", { line_no: r.line_no })} checked={picked.has(r.id)} onCheckedChange={(v) => togglePick(r.id, v === true)} /></TableCell> } as GridColumn<ImportRunRow>] : []),
+            { key: "line", label: tr("gl:chart_import.ligne"), cellClassName: "tabular-nums", text: (r) => String(r.line_no), sort: (r) => r.line_no },
+            text("code", tr("gl:chart_import.code"), (r) => r.code, { kind: "primary", cellClassName: "font-mono" }),
+            text("name", tr("gl:chart_import.intitule"), (r) => `${r.name ?? "—"}${r.is_header ? tr("gl:chart_import.regroupement") : ""}`, { wide: true }),
+            text("type", tr("gl:chart_import.type"), (r) => typeLabel(r.account_type), { filter: "values" }), text("parent", tr("gl:chart_import.parent"), (r) => r.parent_code, { cellClassName: "font-mono" }),
+            text("action", tr("gl:chart_import.action"), (r) => ACTION[r.action], { filter: "values" }),
+            { key: "status", label: tr("gl:chart_import.etat"), filter: "values", text: (r) => STATUS[r.status][1], cell: (r) => <StatusBadge status={STATUS[r.status][0]} label={STATUS[r.status][1]} /> },
+            { key: "messages", label: tr("gl:chart_import.messages"), wide: true, cellClassName: "text-muted-foreground", text: (r) => r.messages.join(" ; ") },
+            { key: "edit", label: "", kind: "actions", pin: "end", cell: (r) => open && canImport && <Button size="sm" variant="ghost" className="text-xs md:h-7" onClick={() => setEdit(r)}>{tr("gl:chart_import.corriger")}</Button> },
+          ]} />
       )}
       {edit && <EditRowDialog row={edit} onClose={() => setEdit(null)} />}
     </section>

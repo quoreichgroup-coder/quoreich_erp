@@ -1,4 +1,5 @@
-import { Table } from "@/components/ui/table";
+import { TableCell } from "@/components/ui/table";
+import { amount, day, LedgerList, RIGHT, text, TotalBar } from "@/components/ledger-grid";
 import { useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { MAPPING_TEMPLATE_COLUMNS, mappingImportRows, mappingTemplateRows } from
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 import {
   useArchiveMapping, useChartMappings, useCompareMapping, useCreateMapping, useCreateSecondaryChart, useDecideMappingLines,
@@ -56,21 +57,15 @@ export function ChartMappings() {
       <MappingSettings canEdit={canAdmin} />
       <SecondaryChartsCard canAdmin={canAdmin} />
       {canPropose && <NewMapping />}
-      <section aria-label={tr("gl:chart_mappings.correspondances")} className="card-elevated overflow-x-auto">
-        <Table aria-label={tr("gl:chart_mappings.chart_mappings")} className="w-full text-xs" data-testid="mappings">
-          <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("gl:chart_mappings.correspondance")}</th><th className="text-left">{tr("gl:chart_mappings.cible")}</th><th className="text-left">{tr("gl:chart_mappings.etat")}</th><th className="text-left">{tr("gl:chart_mappings.creee_le")}</th></tr></thead>
-          <tbody>
-            {isLoading && <tr><td colSpan={4} className="p-4 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></td></tr>}
-            {!isLoading && mappings.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{tr("gl:chart_mappings.aucune_correspondance")}</td></tr>}
-            {mappings.map((m) => (
-              <tr key={m.id} data-testid="mapping-row" onClick={() => setSelected(m.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", m.id === selected && "bg-primary/5")}>
-                <td className="p-2 font-medium"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{m.name}</Button></td><td>{targetLabel(m)}</td>
-                <td><StatusBadge status={MAP_STATUS[m.status][0]} label={MAP_STATUS[m.status][1]} /></td>
-                <td>{formatDate(m.created_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+      <section aria-label={tr("gl:chart_mappings.correspondances")} className="card-elevated min-w-0">
+        <LedgerList<ChartMapping> id="gl-chart-mappings" rows={mappings} rowKey={(m) => m.id} testId="mappings" rowTestId="mapping-row" onRow={(m) => setSelected(m.id)} rowClass={(m) => (m.id === selected ? "bg-primary/5" : undefined)}
+          label={tr("gl:chart_mappings.correspondances")} empty={isLoading ? <Loader2 className="w-4 h-4 animate-spin inline" /> : tr("gl:chart_mappings.aucune_correspondance")}
+          columns={[
+            { key: "name", label: tr("gl:chart_mappings.correspondance"), kind: "primary", text: (m) => m.name, cell: (m) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{m.name}</Button> },
+            text("target", tr("gl:chart_mappings.cible"), targetLabel),
+            { key: "status", label: tr("gl:chart_mappings.etat"), filter: "values", text: (m) => MAP_STATUS[m.status][1], cell: (m) => <StatusBadge status={MAP_STATUS[m.status][0]} label={MAP_STATUS[m.status][1]} /> },
+            day("created", tr("gl:chart_mappings.creee_le"), (m) => m.created_at.slice(0, 10)),
+          ]} />
       </section>
       {mapping && <MappingDetail mapping={mapping} title={`${mapping.name} → ${targetLabel(mapping)}`} canPropose={canPropose} canValidate={canValidate} />}
     </div>
@@ -203,29 +198,19 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
         </>}
       </div>
       {isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-        <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-          <Table aria-label={tr("gl:chart_mappings.plans_secondaires")} className="w-full text-xs" data-testid="mapping-lines">
-            <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-              <th className="p-2" /><th className="text-left">{tr("gl:chart_mappings.compte_source")}</th><th className="text-left">{tr("gl:chart_mappings.compte_cible")}</th><th className="text-right">{tr("gl:chart_mappings.cle")}</th>
-              <th className="text-left pl-2">{tr("gl:chart_mappings.methode")}</th><th className="text-left">{tr("gl:chart_mappings.etat")}</th><th className="text-left">{tr("gl:chart_mappings.ecart")}</th><th />
-            </tr></thead>
-            <tbody>
-              {shown.map((r, i) => (
-                <tr key={`${r.source_account_id}-${r.line_id ?? i}`} data-testid="mapping-line" className="border-b border-border/50">
-                  <td className="p-2">{r.line_id && decidable.includes(r.line_id) && <input type="checkbox" aria-label={tr("gl:chart_mappings.selectionner_source_code_target_code", { source_code: r.source_code, target_code: r.target_code })}
-                    checked={checked.has(r.line_id)} onChange={(e) => { const n = new Set(checked); if (e.target.checked) n.add(r.line_id!); else n.delete(r.line_id!); setChecked(n); }} />}</td>
-                  <td><span className="font-mono">{r.source_code}</span> {r.source_name}{r.lines > 0 ? <span className="text-muted-foreground"> · {r.lines} {tr("gl:chart_mappings.l")}</span> : ""}</td>
-                  <td>{r.target_code ? <><span className="font-mono">{r.target_code}</span> {r.target_name}</> : "—"}</td>
-                  <td className="text-right tabular-nums">{r.ratio != null ? `${fmt(r.ratio)} %` : ""}</td>
-                  <td className="pl-2">{r.method ? METHOD[r.method] : ""}</td>
-                  <td>{r.status && <StatusBadge status={LINE_STATUS[r.status][0]} label={LINE_STATUS[r.status][1]} />}{r.line_id && mine.has(r.line_id) && r.status === "proposed" ? <span className="text-muted-foreground"> {tr("gl:chart_mappings.vous")}</span> : ""}</td>
-                  <td className={cn(r.finding && "text-destructive")}>{r.finding ?? ""}</td>
-                  <td className="pl-2">{draft && canPropose && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(r)}>{tr("gl:chart_mappings.modifier")}</Button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
+        <LedgerList<(typeof shown)[number]> id="gl-chart-mapping-lines" rows={shown} rowKey={(r) => `${r.source_account_id}-${r.line_id ?? r.target_code ?? ""}`} testId="mapping-lines" rowTestId="mapping-line" scope={filter} onFilter={() => setChecked(new Set())}
+          label={tr("gl:chart_mappings.detail_de_la_correspondance")} empty="—"
+          columns={[
+            { key: "select", label: "", kind: "selection", pin: "start", render: (r) => <TableCell className="w-8">{r.line_id && decidable.includes(r.line_id) && <input type="checkbox" aria-label={tr("gl:chart_mappings.selectionner_source_code_target_code", { source_code: r.source_code, target_code: r.target_code })}
+              checked={checked.has(r.line_id)} onChange={(e) => { const n = new Set(checked); if (e.target.checked) n.add(r.line_id!); else n.delete(r.line_id!); setChecked(n); }} />}</TableCell> },
+            { key: "source", label: tr("gl:chart_mappings.compte_source"), kind: "primary", text: (r) => `${r.source_code} ${r.source_name}`, cell: (r) => <><span className="font-mono">{r.source_code}</span> {r.source_name}{r.lines > 0 ? <span className="text-muted-foreground"> · {r.lines} {tr("gl:chart_mappings.l")}</span> : ""}</> },
+            { key: "target", label: tr("gl:chart_mappings.compte_cible"), wide: true, text: (r) => `${r.target_code ?? ""} ${r.target_name ?? ""}`, cell: (r) => r.target_code ? <><span className="font-mono">{r.target_code}</span> {r.target_name}</> : "—" },
+            { key: "ratio", label: tr("gl:chart_mappings.cle"), ...RIGHT, text: (r) => r.ratio != null ? `${fmt(r.ratio)} %` : "", sort: (r) => Number(r.ratio ?? 0) },
+            text("method", tr("gl:chart_mappings.methode"), (r) => (r.method ? METHOD[r.method] : ""), { filter: "values" }),
+            { key: "status", label: tr("gl:chart_mappings.etat"), filter: "values", text: (r) => (r.status ? LINE_STATUS[r.status][1] : ""), cell: (r) => <>{r.status && <StatusBadge status={LINE_STATUS[r.status][0]} label={LINE_STATUS[r.status][1]} />}{r.line_id && mine.has(r.line_id) && r.status === "proposed" ? <span className="text-muted-foreground"> {tr("gl:chart_mappings.vous")}</span> : ""}</> },
+            { key: "gap", label: tr("gl:chart_mappings.ecart"), filter: "values", text: (r) => r.finding, cell: (r) => <span className={cn(r.finding && "text-destructive")}>{r.finding ?? ""}</span> },
+            { key: "edit", label: "", kind: "actions", pin: "end", cell: (r) => draft && canPropose && <Button size="sm" variant="ghost" className="text-xs md:h-7" onClick={() => setEdit(r)}>{tr("gl:chart_mappings.modifier")}</Button> },
+          ]} />
       )}
 
       <div className="border-t border-border pt-3 space-y-2">
@@ -240,12 +225,13 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
               { key: "credit", header: tr("gl:chart_mappings.credit"), width: 16 }, { key: "balance", header: tr("gl:chart_mappings.solde"), width: 16 }, { key: "sources", header: tr("gl:chart_mappings.comptes_source"), width: 30 }]} />
         </div>
         {period.show && (isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : (
-          <Table aria-label={tr("gl:chart_mappings.balance_convertie_lignes_validees")} className="w-full text-xs" data-testid="mapped-balance">
-            <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left p-1">{tr("gl:chart_mappings.compte")}</th><th className="text-right">{tr("gl:chart_mappings.debit")}</th><th className="text-right">{tr("gl:chart_mappings.credit")}</th><th className="text-right pr-2">{tr("gl:chart_mappings.solde")}</th></tr></thead>
-            <tbody>{balance.map((b) => (
-              <tr key={b.target_code} data-testid="mapped-balance-line" className="border-b border-border/50"><td className="p-1"><span className="font-mono">{b.target_code}</span> {b.target_name}</td>
-                <td className="text-right tabular-nums">{fmt(b.debit)}</td><td className="text-right tabular-nums">{fmt(b.credit)}</td><td className="text-right tabular-nums pr-2">{fmt(b.balance)}</td></tr>))}</tbody>
-          </Table>))}
+          <LedgerList<(typeof balance)[number]> id="gl-mapped-balance" rows={balance} rowKey={(b) => b.target_code} testId="mapped-balance" rowTestId="mapped-balance-line" pageSize={50}
+            label={tr("gl:chart_mappings.balance_convertie_lignes_validees")} empty="—"
+            columns={[
+              { key: "account", label: tr("gl:chart_mappings.compte"), kind: "primary", text: (b) => `${b.target_code} ${b.target_name}`, cell: (b) => <><span className="font-mono">{b.target_code}</span> {b.target_name}</> },
+              amount("debit", tr("gl:chart_mappings.debit"), (b) => Number(b.debit)), amount("credit", tr("gl:chart_mappings.credit"), (b) => Number(b.credit)), amount("balance", tr("gl:chart_mappings.solde"), (b) => Number(b.balance)),
+            ]}
+            total={(s) => <TotalBar testId="mapped-balance-total" label={tr("gl:books.total")} values={[[tr("gl:chart_mappings.debit"), fmt(s.reduce((t, b) => t + Number(b.debit), 0))], [tr("gl:chart_mappings.credit"), fmt(s.reduce((t, b) => t + Number(b.credit), 0))]]} />} />))}
       </div>
 
       {edit && <EditMappingDialog mappingId={mapping.id} row={edit} rows={rows} onClose={() => setEdit(null)} />}

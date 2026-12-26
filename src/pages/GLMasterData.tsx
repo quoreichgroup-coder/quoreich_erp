@@ -1,4 +1,6 @@
-import { Table } from "@/components/ui/table";
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { amount, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { ACCOUNT_TYPES } from "@/lib/gl-account";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 
@@ -13,8 +15,8 @@ import { Input } from "@/components/ui/input";
 
 
 import {
-  ChevronDown, ChevronRight, Search, Plus, Settings, FolderTree,
-  Pencil, Trash2, X, Check, AlertTriangle, FileText, Loader2,
+  ChevronDown, ChevronRight, Search, Plus, 
+  Pencil, Trash2, AlertTriangle, Loader2,
 } from "lucide-react";
 
 import {
@@ -24,7 +26,6 @@ import {
 import { cn } from "@/lib/utils";
 import { ChartOfAccountsAudit } from "@/components/ChartOfAccountsAudit";
 import { GLAccountFormDialog, AttributeDefinitionsDialog } from "@/components/GLAccountForm";
-import { toast } from "sonner";
 import { Link } from "react-router-dom";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { ExportButtons } from "@/components/ExportButtons";
@@ -38,10 +39,6 @@ import {
 } from "@/hooks/use-gl-data";
 
 const accountTypeLabel = (t: string) => ACCOUNT_TYPES.find(([v]) => v === t)?.[1] ?? t;
-
-const accountTypes = [
-  "asset", "liability", "equity", "revenue", "expense",
-];
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
 
@@ -87,6 +84,7 @@ export default function GLMasterData() {
   const canExport = (access?.permissions ?? []).includes("accounting.export");
 
   const [search, setSearch] = useState("");
+  const [branch, setBranch] = useState<AccountWithBalance | null>(null);
   const [selectedAccount, setSelectedAccount] = useState<AccountWithBalance | null>(null);
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set(["Assets", "Liabilities", "Equity", "Revenue", "Expenses"]));
   const [showCreateDialog, setShowCreateDialog] = useState(false);
@@ -105,9 +103,16 @@ export default function GLMasterData() {
     return flat;
   }, [tree]);
 
-  const filteredFlat = flatAccounts.filter(a =>
-    a.name.toLowerCase().includes(search.toLowerCase()) || a.code.includes(search)
-  );
+  // L'arbre limite la liste à un compte et à ses sous-comptes ; la recherche porte sur tout le plan.
+  const filteredFlat = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (q) return flatAccounts.filter(a => a.name.toLowerCase().includes(q) || a.code.includes(q));
+    if (!branch) return flatAccounts;
+    const inside: AccountWithBalance[] = [];
+    const walk = (a: AccountWithBalance) => { inside.push(a); a.children.forEach(walk); };
+    walk(branch);
+    return inside;
+  }, [flatAccounts, search, branch]);
 
   const toggleCategory = (cat: string) => {
     const next = new Set(expandedCategories);
@@ -159,137 +164,83 @@ export default function GLMasterData() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* LEFT: Tree */}
-        <div className="lg:col-span-3 card-elevated">
-          <div className="p-3 border-b border-border">
-            <div className="relative">
+        {/* Arborescence : au téléphone et sur tablette, la recherche et les filtres de la liste la remplacent. */}
+        <div className="hidden min-w-0 card-elevated lg:col-span-3 lg:block">
+          <div className="max-h-[640px] overflow-y-auto p-2">
+            <Button variant="ghost" type="button" aria-pressed={!branch} onClick={() => setBranch(null)}
+              className={cn("w-full justify-start px-2 py-1.5 text-xs", !branch && "bg-primary/10 font-medium text-primary")}>{tr("gl:master_data.tous_les_comptes")}</Button>
+            {categories.map(cat => (
+              <div key={cat.category} className="mb-1">
+                <Button aria-expanded={expandedCategories.has(cat.category)} variant="ghost" type="button" onClick={() => toggleCategory(cat.category)}
+                  className="h-auto w-full flex items-center gap-1.5 whitespace-normal px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
+                  {expandedCategories.has(cat.category) ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                  <span>{cat.icon} {tr(`gl:master_data.category.${cat.category.toLowerCase()}`)}</span>
+                  <span className="ml-auto text-[10px] font-normal">{cat.accounts.length}</span>
+                </Button>
+                {expandedCategories.has(cat.category) && cat.accounts.map(a => (
+                  <TreeItem key={a.id} account={a} selectedId={branch?.id || null} onSelect={(a) => { setSearch(""); setBranch(a); }} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <section aria-label={tr("gl:master_data.repertoire_des_comptes")} className="min-w-0 card-elevated lg:col-span-9">
+          <div className="flex flex-wrap items-center gap-3 border-b border-border p-3">
+            <h3 className="text-sm font-medium text-foreground">{tr("gl:master_data.repertoire_des_comptes")}</h3>
+            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-sm">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
               <Input aria-label={tr("gl:master_data.rechercher")} placeholder={tr("gl:master_data.rechercher")} className="pl-8 h-8 text-xs" value={search} onChange={e => setSearch(e.target.value)} />
             </div>
+            <span className="ml-auto text-[11px] text-muted-foreground">{tr("gl:master_data.nombre_de_comptes", { n: filteredFlat.length })}</span>
           </div>
-          <div className="p-2 max-h-[600px] overflow-y-auto">
-            {search ? (
-              filteredFlat.map(a => (
-                <Button variant="ghost" type="button" key={a.id} onClick={() => setSelectedAccount(a)}
-                  className={cn("w-full flex items-center gap-1.5 px-2 py-1.5 text-xs transition-colors rounded-sm",
-                    selectedAccount?.id === a.id ? "bg-primary/10 text-primary font-medium" : "text-foreground hover:bg-muted/50"
-                  )}>
-                  <span className="font-mono text-[10px] text-muted-foreground">{a.code}</span>
-                  <span className="truncate">{a.name}</span>
-                </Button>
-              ))
-            ) : (
-              categories.map(cat => (
-                <div key={cat.category} className="mb-1">
-                  <Button aria-expanded={expandedCategories.has(cat.category)} variant="ghost" type="button" onClick={() => toggleCategory(cat.category)}
-                    className="h-auto w-full flex items-center gap-1.5 whitespace-normal px-2 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                    {expandedCategories.has(cat.category) ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-                    <span>{cat.icon} {tr(`gl:master_data.category.${cat.category.toLowerCase()}`)}</span>
-                    <span className="ml-auto text-[10px] font-normal">{cat.accounts.length}</span>
-                  </Button>
-                  {expandedCategories.has(cat.category) && cat.accounts.map(a => (
-                    <TreeItem key={a.id} account={a} selectedId={selectedAccount?.id || null} onSelect={setSelectedAccount} />
-                  ))}
-                </div>
-              ))
-            )}
-            {flatAccounts.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">{tr("gl:master_data.aucun_compte_creez_votre_premier_compte")}</p>}
-          </div>
-        </div>
-
-        {/* MIDDLE: Table */}
-        <div className={cn("card-elevated", selectedAccount ? "lg:col-span-6" : "lg:col-span-9")}>
-          <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
-            <h3 className="text-sm font-medium text-foreground">{tr("gl:master_data.repertoire_des_comptes")}</h3>
-            <span className="text-[11px] text-muted-foreground">{tr("gl:master_data.nombre_de_comptes", { n: filteredFlat.length })}</span>
-          </div>
-          <div className="overflow-x-auto">
-            <Table aria-label={tr("gl:master_data.repertoire_des_comptes")} className="data-table">
-              <thead>
-                <tr>
-                  <th>{tr("gl:master_data.code")}</th><th>{tr("gl:master_data.nom")}</th><th>{tr("gl:master_data.type")}</th><th>{tr("gl:master_data.statut")}</th>
-                  <th className="text-right">{tr("gl:master_data.debit")}</th><th className="text-right">{tr("gl:master_data.credit")}</th><th className="text-right">{tr("gl:master_data.solde")}</th><th className="w-20">{tr("gl:master_data.actions")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(search ? filteredFlat : flatAccounts).map(a => (
-                  <tr key={a.id} onClick={() => setSelectedAccount(a)}
-                    className={cn("cursor-pointer", selectedAccount?.id === a.id && "bg-primary/5")}>
-                    <td className="font-mono font-medium text-foreground"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelectedAccount(a); }}>{a.code}</Button></td>
-                    <td>{a.name}</td>
-                    <td className="text-muted-foreground">{accountTypeLabel(a.account_type)}</td>
-                    <td><StatusBadge status={a.is_active ? "Active" : "Inactive"} label={a.is_active ? tr("gl:master_data.active") : tr("gl:master_data.inactive")} /></td>
-                    <td className="text-right tabular-nums">{a.debit_total ? fmt(a.debit_total) : "—"}</td>
-                    <td className="text-right tabular-nums">{a.credit_total ? fmt(a.credit_total) : "—"}</td>
-                    <td className="text-right tabular-nums font-medium">{fmt(Math.abs(a.balance))}</td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-1" onClick={e => e.stopPropagation()}>
-                        <Button aria-label={tr("gl:master_data.modifier")} variant="ghost" type="button" className="p-1 rounded hover:bg-muted" title={tr("gl:master_data.modifier")} onClick={() => setEditAccount(a)}>
-                          <Pencil className="w-3 h-3 text-muted-foreground" />
-                        </Button>
-                        {a.is_active && (
-                          <Button aria-label={tr("gl:master_data.desactiver")} variant="ghost" type="button" className="p-1 rounded hover:bg-muted" title={tr("gl:master_data.desactiver")} onClick={() => setDeactivateAccount(a)}>
-                            <Trash2 className="w-3 h-3 text-muted-foreground" />
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
-        </div>
-
-        {/* RIGHT: Config Panel */}
-        {selectedAccount && (
-          <div className="lg:col-span-3 card-elevated">
-            <div className="p-3 border-b border-border flex flex-wrap items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Settings className="w-3.5 h-3.5 text-muted-foreground" />
-                <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{tr("gl:master_data.configuration")}</p>
-              </div>
-              <Button aria-label={tr("gl:master_data.fermer_le_detail")} variant="ghost" type="button" onClick={() => setSelectedAccount(null)} className="p-1 rounded hover:bg-muted"><X className="w-3 h-3 text-muted-foreground" /></Button>
-            </div>
-            <div className="p-4 space-y-4">
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:master_data.compte")}</p>
-                <p className="text-sm font-semibold text-foreground">{selectedAccount.code} {tr("gl:master_data.texte")} {selectedAccount.name}</p>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:master_data.type")}</p><p className="text-xs">{accountTypeLabel(selectedAccount.account_type)}</p></div>
-                <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:master_data.statut")}</p><p className="text-xs">{selectedAccount.is_active ? tr("gl:master_data.actif") : tr("gl:master_data.inactif")}</p></div>
-                <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:master_data.total_debit")}</p><p className="text-xs tabular-nums font-medium">{fmt(selectedAccount.debit_total)}</p></div>
-                <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">{tr("gl:master_data.total_credit")}</p><p className="text-xs tabular-nums font-medium">{fmt(selectedAccount.credit_total)}</p></div>
-              </div>
-              <div className="border-t border-border pt-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">{tr("gl:master_data.solde_net")}</p>
-                <p className={cn("text-lg font-bold tabular-nums", selectedAccount.balance >= 0 ? "text-success" : "text-destructive")}>{fmt(selectedAccount.balance)} {currency}</p>
-              </div>
-              {selectedAccount.children.length > 0 && (
-                <div className="border-t border-border pt-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">{tr("gl:master_data.sous_comptes")}{selectedAccount.children.length})</p>
-                  {selectedAccount.children.map(c => (
-                    <div key={c.id} className="flex flex-wrap justify-between text-xs py-1">
-                      <span className="font-mono text-muted-foreground">{c.code}</span>
-                      <span className="truncate mx-2">{c.name}</span>
-                      <span className="tabular-nums font-medium">{fmt(Math.abs(c.balance))}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="border-t border-border pt-4 flex flex-wrap gap-2">
-                <Button size="sm" className="flex-1 text-xs" onClick={() => setEditAccount(selectedAccount)}>
-                  <Pencil className="w-3 h-3 mr-1" /> {tr("gl:master_data.modifier")}
-                </Button>
-                {selectedAccount.is_active && (
-                  <Button size="sm" variant="outline" className="text-xs text-destructive" onClick={() => setDeactivateAccount(selectedAccount)}>{tr("gl:master_data.desactiver")}</Button>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+          <LedgerList<AccountWithBalance> id="gl-accounts" rows={filteredFlat} scope={`${search}|${branch?.id ?? ""}`} rowKey={(a) => a.id} rowTestId="gl-account-row"
+            label={tr("gl:master_data.repertoire_des_comptes")} onRow={setSelectedAccount} empty={tr("gl:master_data.aucun_compte_creez_votre_premier_compte")}
+            columns={[
+              { key: "code", label: tr("gl:master_data.code"), kind: "primary", cellClassName: "font-mono font-medium md:whitespace-nowrap", text: (a) => a.code,
+                cell: (a) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelectedAccount(a); }}>{a.code}</Button> },
+              text("name", tr("gl:master_data.nom"), (a) => a.name, { wide: true }),
+              text("type", tr("gl:master_data.type"), (a) => accountTypeLabel(a.account_type), { filter: "values" }),
+              { key: "status", label: tr("gl:master_data.statut"), filter: "values", text: (a) => a.is_active ? tr("gl:master_data.active") : tr("gl:master_data.inactive"),
+                cell: (a) => <StatusBadge status={a.is_active ? "Active" : "Inactive"} label={a.is_active ? tr("gl:master_data.active") : tr("gl:master_data.inactive")} /> },
+              { ...amount<AccountWithBalance>("debit", tr("gl:master_data.debit"), (a) => a.debit_total), cell: (a) => a.debit_total ? fmt(a.debit_total) : "—" },
+              { ...amount<AccountWithBalance>("credit", tr("gl:master_data.credit"), (a) => a.credit_total), cell: (a) => a.credit_total ? fmt(a.credit_total) : "—" },
+              { key: "balance", label: tr("gl:master_data.solde"), ...RIGHT, text: (a) => fmt(Math.abs(a.balance)), sort: (a) => Math.abs(a.balance), cell: (a) => <span className="font-medium">{fmt(Math.abs(a.balance))}</span> },
+              { key: "actions", label: tr("gl:master_data.actions"), kind: "actions", pin: "end", cell: (a) => (
+                <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
+                  <Button aria-label={tr("gl:master_data.modifier")} variant="ghost" type="button" size="icon" className="md:h-7 md:w-7" title={tr("gl:master_data.modifier")} onClick={() => setEditAccount(a)}><Pencil className="w-3.5 h-3.5 text-muted-foreground" /></Button>
+                  {a.is_active && <Button aria-label={tr("gl:master_data.desactiver")} variant="ghost" type="button" size="icon" className="md:h-7 md:w-7" title={tr("gl:master_data.desactiver")} onClick={() => setDeactivateAccount(a)}><Trash2 className="w-3.5 h-3.5 text-muted-foreground" /></Button>}
+                </div>) },
+            ]} />
+        </section>
       </div>
+
+      {selectedAccount && (
+        <Dialog open onOpenChange={(open) => { if (!open) setSelectedAccount(null); }}>
+          <SidePanelContent size="form" readOnly>
+            <DialogHeader><DialogTitle className="text-base"><span className="font-mono">{selectedAccount.code}</span> {selectedAccount.name}</DialogTitle></DialogHeader>
+            <dl className="grid grid-cols-2 gap-4">
+              {([[tr("gl:master_data.type"), accountTypeLabel(selectedAccount.account_type)], [tr("gl:master_data.statut"), selectedAccount.is_active ? tr("gl:master_data.actif") : tr("gl:master_data.inactif")],
+                [tr("gl:master_data.total_debit"), fmt(selectedAccount.debit_total)], [tr("gl:master_data.total_credit"), fmt(selectedAccount.credit_total)]] as const).map(([k, v]) => (
+                <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-sm font-medium tabular-nums">{v}</dd></div>))}
+              <div className="col-span-2 border-t border-border pt-3"><dt className="text-xs text-muted-foreground">{tr("gl:master_data.solde_net")}</dt>
+                <dd className={cn("text-lg font-bold tabular-nums", selectedAccount.balance >= 0 ? "text-success" : "text-destructive")}>{fmt(selectedAccount.balance)} {currency}</dd></div>
+            </dl>
+            {selectedAccount.children.length > 0 && (
+              <div className="border-t border-border pt-3">
+                <h4 className="mb-2 text-xs text-muted-foreground">{tr("gl:master_data.sous_comptes")}{selectedAccount.children.length})</h4>
+                <ul>{selectedAccount.children.map(c => (
+                  <li key={c.id} className="flex gap-3 border-b border-border/50 py-1.5 text-xs"><span className="font-mono text-muted-foreground">{c.code}</span><span className="min-w-0 flex-1">{c.name}</span>
+                    <span className="whitespace-nowrap font-medium tabular-nums">{fmt(Math.abs(c.balance))}</span></li>))}</ul>
+              </div>
+            )}
+            <DialogFooter>
+              {selectedAccount.is_active && <Button variant="outline" className="text-destructive" onClick={() => { setDeactivateAccount(selectedAccount); setSelectedAccount(null); }}>{tr("gl:master_data.desactiver")}</Button>}
+              <Button className="gap-1.5" onClick={() => { setEditAccount(selectedAccount); setSelectedAccount(null); }}><Pencil className="w-3.5 h-3.5" /> {tr("gl:master_data.modifier")}</Button>
+            </DialogFooter>
+          </SidePanelContent>
+        </Dialog>
+      )}
 
       {/* Dialogs */}
       {showCreateDialog && (

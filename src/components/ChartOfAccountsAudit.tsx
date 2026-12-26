@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { LedgerList, RIGHT } from "@/components/ledger-grid";
 import { useState } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
@@ -11,7 +11,6 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { StatusBadge } from "@/components/StatusBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { exportToCSV } from "@/lib/csv-export";
 import { effectiveFramework, useCodePattern, useFrameworks, useOperationalChart } from "@/hooks/use-chart-frameworks";
 import { apiPost, isApiEnabled } from "@/api/client";
 
@@ -93,27 +92,16 @@ export function ChartOfAccountsAudit() {
         </div>
       </div>
       {issues.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-border max-h-96 overflow-y-auto">
-          <Table aria-label={tr("gl:chart_audit.controle_du_plan_comptable_2")} className="w-full text-xs">
-            <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-              <th className="text-left p-2">{tr("gl:chart_audit.compte")}</th><th className="text-left">{tr("gl:chart_audit.gravite")}</th><th className="text-left">{tr("gl:chart_audit.anomalie")}</th>
-              <th className="text-left">{tr("gl:chart_audit.correction_proposee")}</th><th className="text-right">{tr("gl:chart_audit.lignes")}</th><th />
-            </tr></thead>
-            <tbody>
-              {issues.map((i, n) => (
-                <tr key={`${i.account_id}-${i.issue}-${n}`} data-testid="chart-issue-row" className="border-b border-border/50 align-top">
-                  <td className="p-2"><span className="font-mono">{i.code}</span> {i.name}</td>
-                  <td><StatusBadge status={SEV[i.severity]?.[0] ?? "neutral"} label={SEV[i.severity]?.[1] ?? i.severity} /></td>
-                  <td><p className="font-medium">{i.issue}</p><p className="text-muted-foreground">{i.detail}</p></td>
-                  <td>{i.suggested_code ? <><span className="font-mono">{i.suggested_code}</span> {i.suggested_name}</> : "—"}</td>
-                  <td className="text-right tabular-nums">{i.lines}</td>
-                  <td className="whitespace-nowrap pl-2">{canFix && i.suggested_code && (
-                    <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => open(i)}>{tr("gl:chart_audit.remplacer")}</Button>)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
+        <LedgerList<(typeof issues)[number]> id="gl-chart-issues" rows={issues} rowKey={(i) => `${i.account_id}-${i.issue}-${issues.indexOf(i)}`} rowTestId="chart-issue-row"
+          label={tr("gl:chart_audit.controle_du_plan_comptable_2")} empty="—"
+          columns={[
+            { key: "account", label: tr("gl:chart_audit.compte"), kind: "primary", text: (i) => `${i.code} ${i.name}`, cell: (i) => <><span className="font-mono">{i.code}</span> {i.name}</> },
+            { key: "severity", label: tr("gl:chart_audit.gravite"), filter: "values", text: (i) => SEV[i.severity]?.[1] ?? i.severity, cell: (i) => <StatusBadge status={SEV[i.severity]?.[0] ?? "neutral"} label={SEV[i.severity]?.[1] ?? i.severity} /> },
+            { key: "issue", label: tr("gl:chart_audit.anomalie"), wide: true, filter: "values", text: (i) => i.issue, cell: (i) => <><p className="font-medium">{i.issue}</p><p className="text-muted-foreground">{i.detail}</p></> },
+            { key: "fix", label: tr("gl:chart_audit.correction_proposee"), wide: true, text: (i) => i.suggested_code ? `${i.suggested_code} ${i.suggested_name ?? ""}` : "", cell: (i) => i.suggested_code ? <><span className="font-mono">{i.suggested_code}</span> {i.suggested_name}</> : "—" },
+            { key: "lines", label: tr("gl:chart_audit.lignes"), ...RIGHT, text: (i) => String(i.lines), sort: (i) => Number(i.lines) },
+            { key: "action", label: "", kind: "actions", pin: "end", cell: (i) => canFix && i.suggested_code && <Button size="sm" variant="ghost" className="text-xs md:h-7" onClick={() => open(i)}>{tr("gl:chart_audit.remplacer")}</Button> },
+          ]} />
       )}
 
       {replace && (

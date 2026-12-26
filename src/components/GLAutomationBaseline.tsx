@@ -1,3 +1,4 @@
+import { LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
@@ -74,24 +75,15 @@ export function GLAutomationBaseline() {
 
 function Grid({ title, first, groups }: { title: string; first: string; groups: Group[] }) {
   return (
-    <div className="bg-card border border-border rounded-lg overflow-x-auto">
-      <table className="w-full text-xs" aria-label={title}>
-        <caption className="text-left text-xs font-semibold px-3 py-2">{title}</caption>
-        <thead><tr className="border-b border-border text-muted-foreground">
-          <th scope="col" className="text-left px-3 py-2 whitespace-nowrap">{first}</th>
-          {ORIGINS.map((o) => <th key={o} scope="col" className="text-right px-3 py-2 whitespace-nowrap">{tr(`gl:automation.origin_${o}`)}</th>)}
-          <th scope="col" className="text-right px-3 py-2 whitespace-nowrap">{tr("gl:automation.total")}</th>
-          <th scope="col" className="text-right px-3 py-2 whitespace-nowrap">{tr("gl:automation.manual_share")}</th>
-        </tr></thead>
-        <tbody>{groups.map((g) => (
-          <tr key={g.key} className="border-b border-border last:border-0">
-            <th scope="row" className="text-left px-3 py-1.5 font-mono font-medium whitespace-nowrap">{g.key}</th>
-            {ORIGINS.map((o) => <td key={o} className="text-right px-3 py-1.5 tabular-nums">{formatNumber(g[o])}</td>)}
-            <td className="text-right px-3 py-1.5 tabular-nums font-medium">{formatNumber(g.total)}</td>
-            <td className="text-right px-3 py-1.5 tabular-nums font-medium">{share(g)}</td>
-          </tr>
-        ))}</tbody>
-      </table>
+    <div className="min-w-0 bg-card border border-border rounded-lg">
+      <h4 className="px-3 py-2 text-xs font-semibold">{title}</h4>
+      <LedgerList<Group> id="gl-automation" rows={groups} rowKey={(g) => g.key} label={title} empty="—"
+        columns={[
+          text("key", first, (g) => g.key, { kind: "primary", cellClassName: "font-mono font-medium" }),
+          ...ORIGINS.map((o) => ({ key: o, label: tr(`gl:automation.origin_${o}`), ...RIGHT, text: (g: Group) => formatNumber(g[o]), sort: (g: Group) => g[o] })),
+          { key: "total", label: tr("gl:automation.total"), ...RIGHT, text: (g) => formatNumber(g.total), sort: (g) => g.total },
+          { key: "manual_share", label: tr("gl:automation.manual_share"), ...RIGHT, text: share },
+        ]} />
     </div>
   );
 }

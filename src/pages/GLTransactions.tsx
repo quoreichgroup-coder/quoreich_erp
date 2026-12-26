@@ -18,7 +18,8 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { DocumentDetail, DocumentPrintButtons, documentFileName } from "@/components/DocumentDetail";
 import { EntryMaintenanceOrders } from "@/components/MaintenanceGlConcordance";
 import { cn } from "@/lib/utils";
@@ -82,7 +83,7 @@ function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () =>
   const title = tr("gl:transactions.ecriture_v0", { v0: entry.piece_number ?? entry.entry_number });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-3xl">
+      <SidePanelContent size="document" readOnly>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DraftEntryActions entry={entry} onLeave={onClose} />
         <EntryMaintenanceOrders entryId={entry.id} />
@@ -104,7 +105,7 @@ function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () =>
         />
         {entryBatch(entry) && <Link className="text-sm text-primary underline-offset-2 hover:underline" onClick={onClose} to={entryBatch(entry)!.to}>{tr("gl:transactions.lot_saisie")} {entryBatch(entry)!.batch_number}</Link>}
         <GlTransferOrigins entryId={entry.id} />
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -267,7 +268,7 @@ export default function GLTransactions() {
               <option value="">{tr("gl:transactions.tous_les_journaux")}</option>
               {journals.map((j) => <option key={j.code} value={j.code}>{j.code} — {j.label}</option>)}
             </select>
-            <Input aria-label={tr("gl:transactions.periode")} type="month" className="h-8 text-xs w-40" value={period} onChange={(e) => setPeriod(e.target.value)} />
+            <Input aria-label={tr("gl:transactions.periode")} type="month" className="h-8 text-xs w-48" value={period} onChange={(e) => setPeriod(e.target.value)} />
           </div>
           {notice}
           {askedLot && <div role="group" aria-label={tr("gl:entries.view")} className="flex flex-wrap gap-2">

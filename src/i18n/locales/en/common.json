@@ -853,6 +853,10 @@
     "current": "Fiscal year {{code}} ({{from}} to {{to}})",
     "none": "No current fiscal year"
   },
+  "side_panel": {
+    "unsaved": "Some values are not saved. Close without saving?",
+    "close": "Close panel"
+  },
   "ledger_grid": {
     "clear": "Clear filters and sorting",
     "by_account": "Total by account",

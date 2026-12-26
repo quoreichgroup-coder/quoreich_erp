@@ -853,6 +853,10 @@
     "current": "Exercice {{code}} ({{from}} au {{to}})",
     "none": "Aucun exercice en cours"
   },
+  "side_panel": {
+    "unsaved": "Des valeurs saisies ne sont pas enregistrées. Fermer sans enregistrer ?",
+    "close": "Fermer le panneau"
+  },
   "ledger_grid": {
     "clear": "Effacer les filtres et le tri",
     "by_account": "Total par compte",

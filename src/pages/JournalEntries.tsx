@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { ExportMenu } from "@/components/ExportMenu";
 import { DraftEntryActions } from "@/components/DraftEntryActions";
@@ -344,35 +344,35 @@ const JournalEntries = () => {
 
         <div className="card-elevated overflow-hidden">
           <div className="overflow-x-auto">
-            <Table aria-label={tr("gl:journal_entries.lignes_de_l_ecriture")} className="w-full text-xs">
-              <thead>
-                <tr className="bg-muted/50 border-b border-border">
-                  <th className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.compte")}</th>
-                  <th className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.description")}</th>
-                  <th className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.debit")}</th>
-                  <th className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.credit")}</th>
+            <Table mobileColumns={[{ label: tr("gl:journal_entries.compte"), wide: true }, { label: tr("gl:journal_entries.description"), wide: true }, { label: tr("gl:journal_entries.debit") }, { label: tr("gl:journal_entries.credit") }, ...activeAxes.map((a) => ({ label: a.name, wide: true })), { label: "", kind: "actions" }]} aria-label={tr("gl:journal_entries.lignes_de_l_ecriture")} className="w-full text-xs">
+              <TableHeader>
+                <TableRow className="bg-muted/50 border-b border-border">
+                  <TableHead className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.compte")}</TableHead>
+                  <TableHead className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.description")}</TableHead>
+                  <TableHead className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.debit")}</TableHead>
+                  <TableHead className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.credit")}</TableHead>
                   {activeAxes.map(a => (
-                    <th key={a.id} className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{a.name}</th>
+                    <TableHead key={a.id} className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{a.name}</TableHead>
                   ))}
-                  <th className="w-10"></th>
-                </tr>
-              </thead>
-              <tbody>
+                  <TableHead className="w-10"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {lines.map((line) => (
-                  <tr key={line.id} className="border-b border-border/50 hover:bg-muted/20">
-                    <td className="py-1.5 px-3">
+                  <TableRow key={line.id} className="border-b border-border/50 hover:bg-muted/20">
+                    <TableCell className="py-1.5 px-3">
                       <Select value={line.account_id} onValueChange={(v) => updateLine(line.id, "account_id", v)}>
                         <SelectTrigger aria-label={tr("gl:journal_entries.compte_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs"><SelectValue placeholder={tr("gl:journal_entries.compte")} /></SelectTrigger>
                         <SelectContent>{glAccounts.map(a => <SelectItem key={a.id} value={a.id}>{a.code} {tr("gl:journal_entries.texte_2")} {a.name}</SelectItem>)}</SelectContent>
                       </Select>
-                    </td>
-                    <td className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.libelle_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs" placeholder={tr("gl:journal_entries.libelle")} value={line.label} onChange={(e) => updateLine(line.id, "label", e.target.value)} /></td>
-                    <td className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.debit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.debit} onChange={(e) => updateLine(line.id, "debit", e.target.value)} /></td>
-                    <td className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.credit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.credit} onChange={(e) => updateLine(line.id, "credit", e.target.value)} /></td>
+                    </TableCell>
+                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.libelle_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs" placeholder={tr("gl:journal_entries.libelle")} value={line.label} onChange={(e) => updateLine(line.id, "label", e.target.value)} /></TableCell>
+                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.debit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.debit} onChange={(e) => updateLine(line.id, "debit", e.target.value)} /></TableCell>
+                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.credit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.credit} onChange={(e) => updateLine(line.id, "credit", e.target.value)} /></TableCell>
                     {activeAxes.map(axis => {
                       const need = requirementFor(axis, line.account_id);
                       return (
-                        <td key={axis.id} className="py-1.5 px-3">
+                        <TableCell key={axis.id} className="py-1.5 px-3">
                           <select
                             aria-label={`${axis.name}, ligne ${line.id}`}
                             data-testid={`je-line-${line.id}-axis-${axis.code}`}
@@ -385,13 +385,13 @@ const JournalEntries = () => {
                             <option value="">{need === "forbidden" ? tr("gl:journal_entries.interdit") : need === "required" ? tr("gl:journal_entries.obligatoire") : "—"}</option>
                             {usableValues(axis, isoDate(entryDate)).map(v => <option key={v.id} value={v.id}>{v.code} {v.name}</option>)}
                           </select>
-                        </td>
+                        </TableCell>
                       );
                     })}
-                    <td className="py-1.5 px-3 text-center"><Button aria-label={tr("gl:journal_entries.supprimer_la_ligne")} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeRow(line.id)}><Trash2 className="w-3.5 h-3.5" /></Button></td>
-                  </tr>
+                    <TableCell className="py-1.5 px-3 text-center"><Button aria-label={tr("gl:journal_entries.supprimer_la_ligne")} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeRow(line.id)}><Trash2 className="w-3.5 h-3.5" /></Button></TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
             </Table>
           </div>
           <div className="p-3 border-t border-border">
@@ -491,7 +491,7 @@ const JournalEntries = () => {
                 <option value="all">{tr("gl:journal_entries.toutes_les_origines")}</option>
                 {sources.map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
               </select>
-              <Input aria-label={tr("gl:scope.month")} type="month" className="h-8 w-40 text-xs max-md:min-h-11" value={period} onChange={(e) => setPeriod(e.target.value)} />
+              <Input aria-label={tr("gl:scope.month")} type="month" className="h-8 w-48 text-xs max-md:min-h-11" value={period} onChange={(e) => setPeriod(e.target.value)} />
             </div>
 
           </div>
