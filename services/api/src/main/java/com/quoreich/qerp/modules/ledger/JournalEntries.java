@@ -25,17 +25,38 @@ public class JournalEntries {
   }
 
   @Transactional
-  @SuppressWarnings("unchecked")
   public JsonNode create(Map<String, Object> body) {
-    List<Map<String, Object>> lines = (List<Map<String, Object>>) body.get("lines");
-    if (lines == null || lines.size() < 2) throw new ApiRefusal(422, "Une écriture comporte au moins deux lignes");
-    Map<String, Object> entry = new LinkedHashMap<>();
-    for (String k : List.of("entry_number", "entry_date", "description", "entry_batch_id")) entry.put(k, body.get(k));
+    List<Map<String, Object>> lines = lines(body);
+    Map<String, Object> entry = entry(body, "entry_number", "entry_date", "description", "entry_batch_id");
     Object requestId = body.get("request_id");
     return sql.call("create_journal_entry", Sql.args(
         "_entry", entry,
         "_lines", lines,
         "_post", "posted".equals(body.get("status")),
         "_request_id", requestId == null ? null : UUID.fromString(requestId.toString())));
+  }
+
+  /** Brouillon corrigé (V496) : refusé si {@code revision} n'est plus celle de l'écriture. */
+  @Transactional
+  public JsonNode update(UUID id, Map<String, Object> body) {
+    return sql.call("update_journal_entry", Sql.args(
+        "_id", id,
+        "_entry", entry(body, "entry_date", "description", "entry_batch_id"),
+        "_lines", lines(body),
+        "_revision", body.get("revision"),
+        "_post", "posted".equals(body.get("status"))));
+  }
+
+  @SuppressWarnings("unchecked")
+  private static List<Map<String, Object>> lines(Map<String, Object> body) {
+    List<Map<String, Object>> lines = (List<Map<String, Object>>) body.get("lines");
+    if (lines == null || lines.size() < 2) throw new ApiRefusal(422, "Une écriture comporte au moins deux lignes");
+    return lines;
+  }
+
+  private static Map<String, Object> entry(Map<String, Object> body, String... keys) {
+    Map<String, Object> entry = new LinkedHashMap<>();
+    for (String k : keys) entry.put(k, body.get(k));
+    return entry;
   }
 }
