@@ -70,6 +70,28 @@ export function remainingOf(text: string): number | null | undefined {
   return Number.isFinite(n) && n >= 0 && n <= 9999 ? Math.round(n * 100) / 100 : undefined;
 }
 
+/** Saisie du temps : `typed` est la durée tapée, null quand elle suit le début et la fin. */
+export interface WorkTime { span: WorkSpan; typed: string | null; date: string }
+
+/** Changer le début ou la fin recalcule la durée et date les travaux du jour du début. */
+export function changeSpan(time: WorkTime, span: WorkSpan): WorkTime {
+  const moved = span.start !== time.span.start || span.end !== time.span.end;
+  return { span, typed: moved && spanHours(span.start, span.end) !== null ? null : time.typed,
+    date: span.start && span.start !== time.span.start ? span.start.slice(0, 10) : time.date };
+}
+
+/** Durée retenue et données à envoyer ; `hours` null si la saisie est invalide. Une durée calculée n'est pas envoyée : la base la calcule. */
+export function readTime(time: WorkTime, final: boolean): { hours: number | null; computed: boolean; tooLong: boolean; payload: Record<string, unknown> | null } {
+  const elapsed = spanHours(time.span.start, time.span.end), text = time.typed?.trim() ?? "";
+  const computed = elapsed !== null && text === "";
+  const typed = Number(text.replace(",", "."));
+  // Au-delà du temps écoulé, on avertit sans bloquer : le travail a pu commencer avant l'appui sur « Démarrer ».
+  const tooLong = !computed && elapsed !== null && typed > elapsed;
+  const hours = computed ? elapsed : text === "" ? (final ? 0 : null) : Number.isFinite(typed) && typed >= 0 && typed <= 24 ? typed : null;
+  const extra = spanPayload(time.span, final);
+  return { hours, computed, tooLong, payload: extra && hours !== null ? { ...(computed ? {} : { hours }), ...extra, work_date: time.date || null } : null };
+}
+
 /** Données de début, fin et restant à joindre à une confirmation ; null si la saisie est invalide. */
 export function spanPayload(span: WorkSpan, final: boolean): Record<string, unknown> | null {
   const remaining = final ? null : remainingOf(span.remaining);

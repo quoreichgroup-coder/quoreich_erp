@@ -2304,8 +2304,8 @@
     "started_at": "Work start",
     "ended_at": "Work end",
     "remaining": "Remaining work (hours)",
-    "span_hint": "With start and end entered, the duration is computed if you leave it empty.",
-    "span_hours": "Duration between start and end: {{hours}}",
+    "span_hint": "Choose the start and the end: the actual duration is calculated.",
+    "span_hours": "Calculated duration: {{hours}}. Correct it if there was a break.",
     "span_invalid": "The end must follow the start, by 24 hours at most.",
     "start": "Start",
     "started": "Operation started",
@@ -2336,7 +2336,8 @@
     "col_operation": "Work",
     "col_equipment": "Equipment",
     "col_day": "Planned day",
-    "col_started": "Started on"
+    "col_started": "Started on",
+    "span_too_long": "The duration exceeds the time between start and end ({{hours}}): check the start time."
   },
   "settings_nav": {
     "summary": "Settings sections",

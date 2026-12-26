@@ -184,6 +184,7 @@ Pour corriger une sortie, ouvrir **Prélèvement**, onglet **Sorties récentes**
 - **Technicien et poste** : dans **Données de base → Équipes**, l'équipe porte le poste de travail et ses membres sont des employés RH, avec leur matricule et leurs dates. Un technicien n'a pas besoin de compte QERP ;
 - **Affecter** : la liste montre « matricule, nom, poste, heures déjà prévues ce jour-là ». Les techniciens du poste viennent en premier ;
 - **Confirmer** : la personne se choisit dans la même liste. La personne affectée est proposée. Le nom ne se saisit plus ;
+- **Durée réelle** : choisir le début et la fin des travaux, la durée et la date se remplissent. Corriger la durée s'il y a eu une pause. Sans début ni fin, la durée se saisit ;
 - **Par poste ou par technicien** : **Paramètres → Contrôles avant libération**. « Poste de travail sur chaque opération » suffit pour une gestion par poste. Ajouter « Personne affectée à chaque opération », en avertissement ou en blocage, pour une gestion par technicien.
 
 ### 5.4 Mes travaux

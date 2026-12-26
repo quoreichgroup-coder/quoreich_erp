@@ -15,8 +15,8 @@ import { useRun } from "@/components/maintenance/common/lists";
 import { useMaintenanceOrder, useMaintenanceRead, useMaintenanceSetup } from "@/hooks/use-maintenance";
 import { appConfirm } from "@/lib/app-dialogs";
 import { toLocalInput } from "@/lib/maintenance";
-import { EMPTY_SPAN, spanHours, spanPayload, type WorkSpan } from "@/lib/maintenance-release";
-import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
+import { EMPTY_SPAN, readTime, type WorkTime } from "@/lib/maintenance-release";
+import { WorkTimeFields } from "@/components/maintenance/orders/WorkSpan";
 import { MinorWorkButton } from "@/components/maintenance/notifications/MinorWork";
 import { PartsDialog } from "@/components/maintenance/orders/OrderDialogs";
 import { ChecksDialog } from "@/components/maintenance/MaintenanceTaskLists";
@@ -218,33 +218,23 @@ function MyWorkTool({ tenantId, item, kind, onClose }: { tenantId: string; item:
 function MyTimeDialog({ item, finish = false, busy, onClose, onSubmit }: {
   item: MyWorkItem; finish?: boolean; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
-  const [hours, setHours] = useState("");
-  const [workDate, setWorkDate] = useState("");
   const [notes, setNotes] = useState("");
   const [final, setFinal] = useState(finish);
   // « Terminer » : le début vient du démarrage, la fin de l'instant présent ; la durée s'en déduit.
-  const [span, setSpan] = useState<WorkSpan>(() => finish && item.started_at
-    ? { start: toLocalInput(item.started_at), end: toLocalInput(new Date().toISOString()), remaining: "" } : EMPTY_SPAN);
-  const fromSpan = hours.trim() === "" ? spanHours(span.start, span.end) : null;
-  const extra = spanPayload(span, final);
-  const parsed = fromSpan !== null ? fromSpan : hours.trim() === "" && final ? 0 : Number(hours.replace(",", "."));
-  const valid = extra !== null && Number.isFinite(parsed) && parsed >= 0 && parsed <= 24 && (parsed > 0 || (final && notes.trim() !== ""));
+  const [time, setTime] = useState<WorkTime>(() => ({ typed: null, ...(finish && item.started_at
+    ? { span: { start: toLocalInput(item.started_at), end: toLocalInput(new Date().toISOString()), remaining: "" }, date: toLocalInput(item.started_at).slice(0, 10) }
+    : { span: EMPTY_SPAN, date: "" }) }));
+  const { hours, payload } = readTime(time, final);
+  const valid = payload !== null && (hours !== 0 || (final && notes.trim() !== ""));
   return <SidePanel busy={busy} onClose={onClose} title={tr(finish ? "maintenance:work.finish_title" : "maintenance:technicians.time_title", { number: item.order_number, seq: item.seq })}
-    footer={<Button disabled={busy || !valid} onClick={() => onSubmit({ ...(fromSpan !== null ? {} : { hours: parsed }), work_date: workDate || null,
-          notes: notes || null, final, ...extra })}>
+    footer={<Button disabled={busy || !valid} onClick={() => onSubmit({ ...payload, notes: notes || null, final })}>
           {tr("maintenance:transactions.enregistrer")}</Button>}>
-    <WorkSpanFields id="eam-my-span" span={span} onChange={setSpan} final={final} />
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1"><Label htmlFor="eam-my-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
-        <Input id="eam-my-hours" inputMode="decimal" className="text-base" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
-      <div className="space-y-1"><Label htmlFor="eam-my-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
-        <Input id="eam-my-date" type="date" className="text-base" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
-    </div>
+    <WorkTimeFields id="eam-my" time={time} onChange={setTime} final={final} />
     <div className="space-y-1"><Label htmlFor="eam-my-notes">{tr("maintenance:transactions.notes")}</Label>
       <Textarea id="eam-my-notes" className="text-base" value={notes} maxLength={2000} onChange={(e) => setNotes(e.target.value)} /></div>
     <div className="flex items-center gap-2"><Switch id="eam-my-final" checked={final} onCheckedChange={setFinal} />
       <Label htmlFor="eam-my-final">{tr("maintenance:transactions.travaux_termines_confirmation_finale")}</Label></div>
-    {final && parsed === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
+    {final && hours === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:ui.final_without_hours")}</p>}
   </SidePanel>;
 }
 

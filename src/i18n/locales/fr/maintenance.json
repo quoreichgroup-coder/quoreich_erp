@@ -2304,8 +2304,8 @@
     "started_at": "Début des travaux",
     "ended_at": "Fin des travaux",
     "remaining": "Travail restant (heures)",
-    "span_hint": "Début et fin saisis : la durée se calcule seule si vous ne la saisissez pas.",
-    "span_hours": "Durée entre début et fin : {{hours}}",
+    "span_hint": "Choisissez le début et la fin : la durée réelle se calcule.",
+    "span_hours": "Durée calculée : {{hours}}. Corrigez-la s’il y a eu une pause.",
     "span_invalid": "La fin doit suivre le début, à 24 heures au plus.",
     "start": "Démarrer",
     "started": "Opération démarrée",
@@ -2336,7 +2336,8 @@
     "col_operation": "Travail",
     "col_equipment": "Équipement",
     "col_day": "Jour prévu",
-    "col_started": "Démarré le"
+    "col_started": "Démarré le",
+    "span_too_long": "La durée dépasse le temps entre le début et la fin ({{hours}}) : vérifiez l’heure de début."
   },
   "settings_nav": {
     "summary": "Rubriques des paramètres",

@@ -184,6 +184,7 @@ To correct an issue, open **Picking**, tab **Recent issues**: the whole issue is
 - **Technician and work center**: in **Master data → Crews**, the crew carries the work center and its members are HR employees, with their employee number and dates. A technician does not need a QERP account;
 - **Assign**: the list shows "employee number, name, work center, hours already planned that day". Technicians of the work center come first;
 - **Confirm**: the person is picked from the same list. The assigned person is proposed. Names are no longer typed;
+- **Actual duration**: choose the start and end of the work, the duration and the date are filled in. Correct the duration if there was a break. Without start and end, type the duration;
 - **By work center or by technician**: **Settings → Checks before release**. A work center on every operation is enough to manage by work center. Add the assigned person check, as a warning or a block, to manage by technician.
 
 ### 5.4 My work

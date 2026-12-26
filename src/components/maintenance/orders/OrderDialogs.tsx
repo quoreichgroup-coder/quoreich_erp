@@ -20,8 +20,8 @@ import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { PartTabs, orderLineTabs } from "@/components/maintenance/orders/LineTabs";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
 import { useAuth } from "@/contexts/AuthContext";
-import { WorkSpanFields } from "@/components/maintenance/orders/WorkSpan";
-import { EMPTY_SPAN, liveCloseFindings, releaseVerdict, spanHours, spanPayload, type ReleaseChecksData, type WorkSpan } from "@/lib/maintenance-release";
+import { WorkTimeFields } from "@/components/maintenance/orders/WorkSpan";
+import { EMPTY_SPAN, liveCloseFindings, releaseVerdict, readTime, type ReleaseChecksData, type WorkTime } from "@/lib/maintenance-release";
 import { useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
 import { technicianOptions, type MaintenanceTechnician } from "@/lib/maintenance-technicians";
 
@@ -203,23 +203,18 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
   // Proposé : la personne affectée si on peut la choisir, sinon moi.
   const planned = people?.some((p) => p.id === assignee(operation)) ? assignee(operation) : null;
   const worker = locked ? assignee(operation)! : chosen ?? planned ?? me ?? "";
-  const [hours, setHours] = useState("");
-  const [workDate, setWorkDate] = useState("");
+  const [time, setTime] = useState<WorkTime>({ span: EMPTY_SPAN, typed: null, date: "" });
   const [final, setFinal] = useState(false);
   const [notes, setNotes] = useState("");
-  const [span, setSpan] = useState<WorkSpan>(EMPTY_SPAN);
   // Opération déjà terminée : un temps oublié reste saisissable, une deuxième confirmation finale non.
   const done = operation !== "" && operationIsFinal(operation, order.confirmations);
   const isFinal = final && !done;
   // Terminer sans temps supplémentaire : zéro heure, avec la raison en note.
-  const noHours = isFinal && ["", "0"].includes(hours.trim());
-  // V468 : début et fin saisis sans durée, la durée s'en déduit (la base fait le même calcul).
-  const fromSpan = hours.trim() === "" ? spanHours(span.start, span.end) : null;
-  const extra = spanPayload(span, isFinal);
-  const parsed = fromSpan !== null ? fromSpan : noHours ? 0 : parsePositive(hours);
+  const { hours, payload } = readTime(time, isFinal);
+  const noHours = isFinal && hours === 0;
   return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.saisir_du_temps_reel")}
-    footer={<Button disabled={busy || extra === null || parsed === null || parsed > 24 || (noHours && fromSpan === null && !notes.trim()) || (choice.required && !operation)} onClick={() => onSubmit({
-          operation_id: operation || null, ...(fromSpan !== null ? {} : { hours: parsed }), ...extra, work_date: workDate || null,
+    footer={<Button disabled={busy || payload === null || (hours === 0 && !(isFinal && notes.trim())) || (choice.required && !operation)} onClick={() => onSubmit({
+          operation_id: operation || null, ...payload,
           ...(worker && worker !== me ? { technician_id: worker } : {}),
           final: isFinal, notes: notes || null,
         })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
@@ -227,13 +222,7 @@ export function ConfirmDialog({ order, busy, onClose, onSubmit, me, people, assi
       placeholder={choice.required ? tr("maintenance:audit.choose_operation") : tr("maintenance:transactions.ordre_entier")}
       options={order.operations.map((op) => ({ value: op.id, label: `${op.seq}. ${op.description}${operationIsFinal(op.id, order.confirmations) ? ` (${tr("maintenance:ui.operation_done")})` : ""}` }))} />
     {choice.required && !operation && <p className="text-xs text-muted-foreground">{tr("maintenance:audit.operation_required")}</p>}
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="space-y-1"><Label htmlFor="eam-confirm-hours">{tr("maintenance:transactions.duree_reelle_heures")}</Label>
-        <Input id="eam-confirm-hours" inputMode="decimal" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
-      <div className="space-y-1"><Label htmlFor="eam-confirm-date">{tr("maintenance:transactions.date_des_travaux")}</Label>
-        <Input id="eam-confirm-date" type="date" value={workDate} onChange={(e) => setWorkDate(e.target.value)} /></div>
-    </div>
-    <WorkSpanFields id="eam-confirm-span" span={span} onChange={setSpan} final={isFinal} />
+    <WorkTimeFields id="eam-confirm" time={time} onChange={setTime} final={isFinal} />
     <FieldSelect id="eam-confirm-worker" label={tr("maintenance:technicians.worker")} value={worker} onChange={setChosen}
       disabled={locked || !people} options={technicianOptions(people, { center: order.operations.find((op) => op.id === operation)?.work_center_id, me })} />
     {locked && <p className="text-xs text-muted-foreground">{tr("maintenance:technicians.worker_assignee_only")}</p>}
