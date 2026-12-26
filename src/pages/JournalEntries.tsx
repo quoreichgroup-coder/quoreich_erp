@@ -274,7 +274,7 @@ const JournalEntries = () => {
 
         <PageHeader title={formTitle} description={<p className="text-xs text-muted-foreground">{tr(editId ? "gl:entries.edit_hint" : "gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={fromBatch
           ? <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs"><Link to={entryBatchPath(fromBatch)}><ArrowLeft className="w-3.5 h-3.5" /> {tr("gl:entry_batches.back_to", { number: batch?.batch_number ?? "" })}</Link></Button>
-          : <Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs">
+          : <Button variant="outline" size="sm" onClick={() => draft?.entry_batch_id ? navigate(entryBatchPath(draft.entry_batch_id)) : setShowNewEntry(false)} className="gap-1.5 text-xs">
             <X className="w-3.5 h-3.5" /> {tr("gl:journal_entries.annuler")}
           </Button>} />
 

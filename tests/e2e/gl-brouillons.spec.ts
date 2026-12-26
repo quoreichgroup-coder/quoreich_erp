@@ -106,6 +106,10 @@ test("depuis un lot : Modifier ouvre la saisie et la garde dans son lot", async 
   await page.getByRole("button", { name: "BR-OD-7F3A21C9" }).first().click();
   await page.getByTestId("je-edit").click();
   await expect(page.getByRole("heading", { name: "Modifier le brouillon BR-OD-7F3A21C9" })).toBeVisible();
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(page).toHaveURL(/tab=entry-batches&batch=lot1/);
+  expect(calls).toEqual([]);
+  await page.goto("/journal?edit=d1");
   await page.getByRole("button", { name: "Enregistrer en brouillon" }).click();
   await expect(page).toHaveURL(/tab=entry-batches&batch=lot1/);
   expect(calls[0].body).toMatchObject({ _post: false, _entry: { entry_batch_id: "lot1" } });

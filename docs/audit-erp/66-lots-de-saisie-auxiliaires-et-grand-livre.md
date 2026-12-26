@@ -353,6 +353,7 @@ Production, lecture seule le 26/12/2026 : 0 brouillon, 0 série de pièces avec 
 - **Suppression.** `delete_journal_entry`. Un brouillon déjà numéroté, soumis, ou lié à un import ou un abonnement est refusé avec son motif.
 - **Écritures directes** (API Supabase) : mêmes règles. Un utilisateur n'insère que des brouillons d'origine manuelle. Les modules passent par les fonctions de la base, sans changement.
 - **Piste d'audit.** Pour une écriture manuelle, elle nomme la personne qui agit, et garde les lignes du brouillon modifié ou supprimé.
+- **Pièces jointes** : celles d'un brouillon supprimé restent archivées, la règle des pièces jointes ne change pas.
 - **API** : `PUT` et `DELETE /api/v1/gl/journal-entries/{id}` ; `GET` rend aussi les comptes, sections et révision.
 - **Écran** : « Modifier » et « Supprimer » dans le détail d'un brouillon, depuis les écritures, les transactions et le lot de saisie.
 
