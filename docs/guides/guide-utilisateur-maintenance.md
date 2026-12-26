@@ -16,7 +16,7 @@ Menu **Stocks → Maintenance** dans la barre latérale, organisé comme tous le
 
 | Entrée du menu | Adresse | Onglets | À quoi sert l'écran |
 |---|---|---|---|
-| Tableau de bord | `/maintenance` | — | Ordres dont le début prévu est dépassé. |
+| Tableau de bord | `/maintenance` | — | Indicateurs du mois, ordres en retard et ordres en attente, tendances. |
 | Transactions | `/maintenance/transactions` | Notifications, Ordres de travail, Prélèvement, Préventif, Planification, Mes travaux, Réclamations | Toutes les pièces du module : anomalies, ordres, plans préventifs, planning, travaux du technicien, réclamations de garantie. Un onglet n'apparaît qu'avec le droit correspondant. |
 | Données de base | `/maintenance/master-data` | Équipements, Emplacements fonctionnels, Postes de travail, Calendriers, Gammes, Classes, Équipes, Garanties, Pièces critiques | Structure technique et référentiels de préparation. |
 | Rapports | `/maintenance/reporting` | Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres | Une période, les indicateurs, puis un sujet par onglet avec ses graphes et ses tableaux. |
@@ -120,7 +120,8 @@ Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → 
 La fiche de l'ordre a un en-tête et des onglets : Opérations, Composants, Temps, Coûts et prestations, Relations, Pièces jointes, Historique. « Modifier » ouvre un panneau avec l'en-tête, l'onglet Opérations et l'onglet Composants.
 
 1. **Préparer l'ordre** (`maintenance.plan`) : objet, priorité, début prévu, opérations et heures prévues, pièces prévues avec dépôt, prestations externes. Appliquer une gamme reprend ses opérations, contrôles et pièces.
-2. **Demander l'achat** : crée une demande d'achat brouillon pour les pièces manquantes et les prestations pas encore demandées. Il faut le module Achats actif et le droit de demande d'achat. Pas de doublon.
+2. **Pièce non disponible** : l'onglet Composants montre le manque, une fois retiré ce que réservent les autres ordres libérés et les ventes. Demander l'achat, puis mettre l'ordre en attente avec le motif « Pièces » et la reprise prévue. **Paramètres → Ordres de travail** dit si le manque avertit ou bloque la libération.
+   **Demander l'achat** : crée une demande d'achat brouillon pour les pièces manquantes et les prestations pas encore demandées. Il faut le module Achats actif et le droit de demande d'achat. Pas de doublon.
 3. **Libérer** (`maintenance.release`) : par une autre personne que l'auteur si la séparation des tâches est active. « Libérer et imprimer » prépare aussitôt la job card. Un contrôle qui bloque ou qui avertit donne la liste des points à compléter.
 4. **Exécuter** (`maintenance.execute`) :
    - **Liste de prélèvement** : le document du magasinier, voir 5.3 ;
@@ -237,4 +238,20 @@ Le respect du préventif compte à part les appels sautés. Un indicateur sans d
 | « Donnée modifiée entre-temps par un autre utilisateur » | Quelqu'un a enregistré la même donnée avant vous. | Recharger, puis recommencer. |
 | Compte refusé | Compte inactif ou de regroupement. | Choisir un compte mouvementable actif. |
 | Libération refusée | Vous êtes l'auteur de l'ordre. | Faire libérer par une autre personne. |
+| Clôture technique refusée : ordre en attente | L'attente n'est pas terminée. | Cliquer sur « Reprendre les travaux », puis clôturer. |
+| Réouverture refusée | La clôture financière est faite, ou l'ordre supérieur est clôturé. | Créer un nouvel ordre, ou rouvrir d'abord l'ordre supérieur. |
 | Clôture technique refusée | Au moins une opération sans confirmation finale, ou des contrôles manquants. Le message nomme les opérations restantes. | Terminer chaque opération et saisir les contrôles. |
+
+## 8. Parcours d'essai de 15 minutes
+
+À faire dans une société de test, avec des données inventées, jamais dans une vraie société. Il faut deux comptes : un préparateur et une seconde personne pour libérer les ordres. Les durées sont un objectif de facilité d'emploi, pas une note.
+
+1. **2 min.** Maintenance → Données de base → Équipements. Chercher « broyeur » et ouvrir sa fiche. L'emplacement, l'équipement parent, les notifications et les ordres s'affichent.
+2. **2 min.** Emplacements fonctionnels : ouvrir la branche du site. L'arbre site / usine / broyage et ses équipements se lisent.
+3. **2 min.** Transactions → Notifications : en qualifier une, puis créer son ordre. L'ordre s'ouvre depuis la notification.
+4. **3 min.** Sur l'ordre, ajouter au moins deux opérations avec poste de travail et heures. L'auteur essaie de libérer et reçoit un refus motivé. La seconde personne libère.
+5. **3 min.** Confirmer la première opération comme terminée, puis tenter la clôture technique. Elle est refusée, car la seconde opération n'est pas confirmée.
+6. **2 min.** Confirmer la seconde opération, puis clôturer. L'ordre est « Clôturé techniquement » ; la clôture financière reste à part.
+7. **1 min.** Réduire la fenêtre à la largeur d'un téléphone. L'action principale reste visible en bas, rien n'est coupé et la page ne défile pas de côté.
+
+Noter les blocages, les mots peu clairs, les clics inutiles et les champs manquants. La fiche `maintenance-reception-metier.md` contient le tableau à remplir.

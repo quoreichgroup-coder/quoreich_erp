@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { i18n } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiOpenFile, apiPatch, apiPost, apiPut, apiUpload, isApiEnabled } from "@/api/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
@@ -91,7 +92,7 @@ export function useUploadAttachment(docType: AttachmentDocType, docId: string) {
         throw new Error(error.message);
       }
     },
-    onSuccess: () => { invalidate(qc); toast.success("Pièce jointe ajoutée"); },
+    onSuccess: () => { invalidate(qc); toast.success(i18n.t("documents:attachment.added")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -102,7 +103,7 @@ export function useDeleteAttachment() {
     mutationFn: async (v: { id: string; reason: string }) => isApiEnabled()
       ? apiPost(`${API}/${v.id}/delete`, { reason: v.reason })
       : check(db.rpc("delete_attachment", { _id: v.id, _reason: v.reason })),
-    onSuccess: () => { invalidate(qc); toast.success("Pièce jointe supprimée (gardée en archive)"); },
+    onSuccess: () => { invalidate(qc); toast.success(i18n.t("documents:attachment.removed")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -110,7 +111,7 @@ export function useDeleteAttachment() {
 export async function openAttachment(a: Attachment) {
   if (isApiEnabled()) return apiOpenFile(`${API}/${a.id}/file`);
   const { data, error } = await supabase.storage.from("documents").createSignedUrl(a.storage_path, 60);
-  if (error || !data?.signedUrl) { toast.error(error?.message ?? "Fichier introuvable"); return; }
+  if (error || !data?.signedUrl) { toast.error(error?.message ?? i18n.t("documents:attachment.missing")); return; }
   window.open(data.signedUrl, "_blank", "noopener");
 }
 

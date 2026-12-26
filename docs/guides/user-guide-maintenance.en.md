@@ -4,7 +4,7 @@ This guide follows the real work, in order: enable and configure the module, des
 
 > **Remember.** Nothing is pre-filled: references (symptoms, causes, reasons), calendars, task lists and accounts are entered by the company. Equipment is not created here: it comes from the register **Inventory → Master data → Equipment**. Maintenance describes it, maintains it and keeps its history.
 
-A summary of this guide is available in the application: **Documentation** page (`/docs`), section « 13. Maintenance » (in French).
+A summary of this guide is available in the application: **Documentation** page (`/docs`), section "13. Maintenance" (in French).
 
 Choose the screen language in **Settings → Languages** (French or English). The whole Maintenance module is translated.
 
@@ -16,7 +16,7 @@ Sidebar menu **Inventory → Equipment maintenance**, laid out like every module
 
 | Menu entry | Address | Tabs | Purpose |
 |---|---|---|---|
-| Dashboard | `/maintenance` | — | Orders whose planned start has passed. |
+| Dashboard | `/maintenance` | — | Indicators for the month, late orders and orders on hold, trends. |
 | Transactions | `/maintenance/transactions` | Notifications, Work orders, Picking, Preventive, Planning, My work, Claims | Every document of the module: problem reports, orders, preventive plans, schedule, the technician's work, warranty claims. A tab only shows with the matching right. |
 | Master data | `/maintenance/master-data` | Equipment, Functional locations, Work centers, Calendars, Task lists, Classes, Crews, Warranties, Critical parts | Technical structure and preparation references. |
 | Reports | `/maintenance/reporting` | Costs, Work management, Reliability, Technicians, Warranties, Orders | A period, the indicators, then one subject per tab with its charts and tables. |
@@ -120,7 +120,8 @@ Tab **Work orders**. Statuses: Draft → Released → In progress → Technicall
 The order sheet has a header and tabs: Operations, Components, Times, Costs and services, Relationships, Attachments, History. "Edit" opens a panel with the header, the Operations tab and the Components tab.
 
 1. **Prepare the order** (`maintenance.plan`): object, priority, planned start, operations and planned hours, planned parts with warehouse, external services. Applying a task list copies its operations, checks and parts.
-2. **Request purchase**: creates a draft purchase requisition for missing parts and services not yet requested. Requires the Purchasing module and the requisition right. No duplicates.
+2. **Part not available**: the Components tab shows the shortage, after deducting what other released orders and sales have reserved. Request the purchase, then put the order on hold with the reason "Parts" and the expected restart. **Settings → Work orders** says whether a shortage warns or blocks release.
+   **Request purchase**: creates a draft purchase requisition for missing parts and services not yet requested. Requires the Purchasing module and the requisition right. No duplicates.
 3. **Release** (`maintenance.release`): by someone other than the author when segregation of duties is on. "Release and print" prepares the job card at once. A check that blocks or warns lists what is still missing.
 4. **Execute** (`maintenance.execute`):
    - **Pick list**: the storekeeper's document, see 5.3;
@@ -237,6 +238,8 @@ Preventive compliance counts skipped calls separately. An indicator without data
 | « Donnée modifiée entre-temps par un autre utilisateur » | Someone saved the same data before you. | Reload, then try again. |
 | Account refused | Inactive or header account. | Choose an active postable account. |
 | Release refused | You are the order's author. | Have someone else release it. |
+| Technical completion refused: order on hold | The wait is not ended. | Click "Resume work", then close. |
+| Reopening refused | Financial closing is done, or the superior order is closed. | Create a new order, or reopen the superior order first. |
 | Technical completion refused | At least one operation without a final confirmation, or checks missing. The message names the remaining operations. | Finish every operation and enter the checks. |
 
 Refusals from the database are not translated yet: they appear in French in both languages.
@@ -245,12 +248,12 @@ Refusals from the database are not translated yet: they appear in French in both
 
 Run it in a test company with made-up data, never in a real one. You need two accounts: a planner and a second person to release orders. The times are a target for ease of use, not a pass mark.
 
-1. **2 min.** Maintenance → Master data → Equipment. Search « broyeur » and open its record. Location, parent equipment, notifications and orders show.
+1. **2 min.** Maintenance → Master data → Equipment. Search "broyeur" and open its record. Location, parent equipment, notifications and orders show.
 2. **2 min.** Functional locations: open the site branch. The site / plant / grinding tree and its equipment are readable.
 3. **2 min.** Transactions → Notifications: qualify one, then create its order. The order opens from the notification.
 4. **3 min.** On the order, add at least two operations with work center and hours. The author tries to release and is refused with the reason. The second person releases.
 5. **3 min.** Confirm the first operation as final, then try the technical close. It is refused because the second operation is not confirmed.
-6. **2 min.** Confirm the second operation, then close technically. The order is « Technically closed »; the financial close stays separate.
+6. **2 min.** Confirm the second operation, then close technically. The order is "Technically completed"; the financial close stays separate.
 7. **1 min.** Narrow the window to phone width. The main action stays visible at the bottom, nothing is cut and there is no sideways scrolling.
 
 Write down blocking points, unclear words, useless clicks and missing fields. The French acceptance sheet (`maintenance-reception-metier.md`) has the table to fill in.

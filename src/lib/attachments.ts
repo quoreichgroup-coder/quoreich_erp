@@ -1,3 +1,6 @@
+import { i18n } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
+
 /*
  * Pièces jointes (V138) : logique pure partagée par le nuage et le site — chemin de stockage (même forme que celui que
  * register_attachment exige : <société>/<type>/<pièce>/<id>-<nom>), empreinte SHA-256, libellés, tailles.
@@ -53,9 +56,9 @@ export async function sha256Hex(data: ArrayBuffer): Promise<string> {
 }
 
 export function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} o`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 0 })} Ko`;
-  return `${(bytes / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+  if (bytes < 1024) return i18n.t("documents:attachment.size_b", { n: bytes });
+  if (bytes < 1024 * 1024) return i18n.t("documents:attachment.size_kb", { n: formatNumber(bytes / 1024, { maximumFractionDigits: 0 }) });
+  return i18n.t("documents:attachment.size_mb", { n: formatNumber(bytes / 1024 / 1024, { maximumFractionDigits: 1 }) });
 }
 
 /** Catégories applicables à un type de pièce (NULL = toutes), actives. */

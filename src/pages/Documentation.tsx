@@ -760,8 +760,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     content: (
       <div className="space-y-6">
         <SubPageTable routes={[
-          { path: "/maintenance", name: "Tableau de bord", desc: "Ordres dont le début prévu est dépassé" },
-          { path: "/maintenance/transactions", name: "Transactions", desc: "Onglets Notifications, Ordres de travail, Préventif (plans et stratégies, points de mesure, alertes, échéancier), Planification, Mes travaux, Réclamations" },
+          { path: "/maintenance", name: "Tableau de bord", desc: "Indicateurs du mois, ordres en retard et en attente, tendances" },
+          { path: "/maintenance/transactions", name: "Transactions", desc: "Onglets Notifications, Ordres de travail, Prélèvement, Préventif (plans et stratégies, points de mesure, alertes, échéancier), Planification, Mes travaux, Réclamations" },
           { path: "/maintenance/master-data", name: "Données de base", desc: "Emplacements fonctionnels, équipements, postes de travail, classes, gammes, calendriers, équipes et cycles de rotation, garanties, pièces critiques" },
           { path: "/maintenance/reporting", name: "Rapports", desc: "Période et indicateurs (MTTR, MTBF, disponibilité), puis un onglet par sujet : Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres" },
           { path: "/maintenance/control", name: "Contrôle", desc: "Un onglet par contrôle, avec son nombre de cas : ordres en retard, avis non traités, écarts d'heures, séparation des tâches" },
@@ -796,7 +796,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Une anomalie se déclare depuis un poste ou un téléphone ; le préparateur la qualifie, la refuse avec un motif ou crée l'ordre.</li>
             <li>Ordre : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé avec motif. Préparation : opérations, heures, pièces, prestations ; une gamme peut être appliquée.</li>
-            <li>« Demander l'achat » crée une demande d'achat brouillon pour les pièces manquantes et les prestations, sans doublon.</li>
+            <li>« Demander l'achat » crée une demande d'achat brouillon pour les pièces manquantes et les prestations, sans doublon. En attendant la livraison, mettez l'ordre en attente avec le motif « Pièces ».</li>
             <li><strong className="text-foreground">Liste de prélèvement</strong> : l'onglet « Prélèvement » montre les ordres qui attendent des pièces. Préparez-en un ou plusieurs, imprimez, prélevez, corrigez la quantité sortie, puis « Sortir du stock ».</li>
             <li><strong className="text-foreground">Sortie non prévue</strong> : consommable ou pièce oubliée, sortie du stock sur un ordre ouvert avec son motif. Pour des consommables d'atelier sans travail précis, ouvrez un ordre permanent.</li>
             <li><strong className="text-foreground">Relations</strong> : reliez deux ordres (fin → début, début → début, décalage en jours) dans l'onglet « Relations » ou en tirant une barre du Gantt vers une autre. Une date trop tôt est signalée ; « Recaler les suivants » les déplace à la demande.</li>
