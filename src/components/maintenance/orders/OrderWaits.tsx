@@ -17,8 +17,10 @@ import { tr } from "@/i18n";
 const t = (key: string, vars?: Record<string, unknown>) => tr(`maintenance:waits.${key}`, vars);
 
 /** Mettre un ordre en attente, ou préciser l'attente en cours. Le statut de l'ordre ne change pas. */
-export function WaitPanel({ order, setup, busy, onClose, onSubmit }: {
-  order: MaintenanceOrder; setup: MaintenanceSetup; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+export function WaitPanel({ order, setup, busy, parts, onClose, onSubmit }: {
+  order: MaintenanceOrder; setup: MaintenanceSetup; busy: boolean;
+  /** Ouvert depuis les pièces : motif « Pièces » et date de livraison proposés, modifiables. */
+  parts?: { expected: string | null } | null; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const current = order.extra?.waiting ?? null;
   const own = setup.references.filter((r) => r.kind === "waiting_reason");
@@ -26,9 +28,9 @@ export function WaitPanel({ order, setup, busy, onClose, onSubmit }: {
   const standard = own.length === 0;
   const options = standard ? STANDARD_WAITING_REASONS.map((code) => ({ value: code, label: t(`standard.${code}`) }))
     : own.filter((r) => r.active || r.id === current?.reason_id).map((r) => ({ value: r.id, label: r.label }));
-  const [reason, setReason] = useState(current?.reason_id ?? "");
+  const [reason, setReason] = useState(current?.reason_id ?? (!parts ? "" : standard ? "PIECES" : own.find((r) => r.active && r.code === "PIECES")?.id ?? ""));
   const [note, setNote] = useState(current?.note ?? "");
-  const [expected, setExpected] = useState(current?.expected_on ?? "");
+  const [expected, setExpected] = useState(current?.expected_on ?? parts?.expected ?? "");
   const noteRequired = own.find((r) => r.id === reason)?.comment_required === true;
   const late = expected !== "" && expected < setup.today;
   return <SidePanel busy={busy} onClose={onClose} testId="eam-wait-order" title={t(current ? "edit_title" : "title", { number: order.number })}

@@ -95,7 +95,12 @@ When the chart of accounts replaces an account chosen here (account replacement 
 4. **Classes**: typed characteristics (text, number, date, yes / no, list of values) inherited by the class's equipment.
 5. **Task lists**: operations, planned hours, completion checks, parts. A task list is versioned: only a released version applies to an order.
 6. **Calendars**: working days and dated exceptions. An exception replaces that day's hours.
-7. **Crews**: members of a work center and rotation cycles, for example 14 days at 12 h then 14 days off. Maintenance only sees "absent", never the reason.
+7. **Crews**: each company defines its own rotations.
+   - **Cycle**: pick a common cycle (7/7, 14/14, 21/21, 2/2, 5/2) or write your own. "7x12, 7x0" means 7 days at 12 h then 7 days off;
+   - **Crew**: work center, cycle and first day of the cycle. For two crews in 7/7 relay, use the same cycle and shift the first day by 7 days;
+   - **Members or headcount**: name the people, or enter only the headcount. The headcount applies on days without an assigned member;
+   - a work center **without a crew** follows its headcount and its working-day calendar.
+   Maintenance only sees "absent", never the reason.
 8. **Warranties**: cover for each asset, until a date or a counter value.
 9. **Critical parts**: parts whose shortage stops critical equipment, with their stock and thresholds.
 
@@ -120,7 +125,7 @@ Tab **Work orders**. Statuses: Draft → Released → In progress → Technicall
 The order sheet has a header and tabs: Operations, Components, Times, Costs and services, Relationships, Attachments, History. "Edit" opens a panel with the header, the Operations tab and the Components tab.
 
 1. **Prepare the order** (`maintenance.plan`): object, priority, planned start, operations and planned hours, planned parts with warehouse, external services. Applying a task list copies its operations, checks and parts.
-2. **Part not available**: the Components tab shows the shortage, after deducting what other released orders and sales have reserved. Request the purchase, then put the order on hold with the reason "Parts" and the expected restart. **Settings → Work orders** says whether a shortage warns or blocks release.
+2. **Part not available**: the Components tab shows the shortage, after deducting what other released orders and sales have reserved. The **Availability** column gives the state of each part: in stock, delivery on time, delivery at risk, requested, to request. The **Supply** section gives the missing quantity, the expected delivery, the purchase order and the stock of other warehouses. Two choices: **reschedule** the order to the delivery date, or **put it on hold** with the reason "Parts" and the restart date already filled in. In the order list, "Parts to follow up" shows all the orders concerned. **Settings → Work orders** says whether a shortage warns or blocks release.
    **Request purchase**: creates a draft purchase requisition for missing parts and services not yet requested. Requires the Purchasing module and the requisition right. No duplicates.
 3. **Release** (`maintenance.release`): by someone other than the author when segregation of duties is on. "Release and print" prepares the job card at once. A check that blocks or warns lists what is still missing.
 4. **Execute** (`maintenance.execute`):
@@ -174,6 +179,14 @@ To correct an issue, open **Picking**, tab **Recent issues**: the whole issue is
 - **Cancel issue**: data entry mistake. The parts go back to the same bin, with the same batch, serial number and cost. One reason, required, for all ticked lines; they all go back, or none. A part that was not planned also leaves the order. If no work has started, the order goes back to "Released";
 - **Return parts**: unused parts, even some of them. They keep their batch and serial number, and you choose the storage bin.
 
+### 5.3 bis Who does the work
+
+- **Technician and work center**: in **Master data → Crews**, the crew carries the work center and its members are HR employees, with their employee number and dates. A technician does not need a QERP account;
+- **Assign**: the list shows "employee number, name, work center, hours already planned that day". Technicians of the work center come first;
+- **Confirm**: the person is picked from the same list. The assigned person is proposed. Names are no longer typed;
+- **Actual duration**: choose the start and end of the work, the duration and the date are filled in. Correct the duration if there was a break. Without start and end, type the duration;
+- **By work center or by technician**: **Settings → Checks before release**. A work center on every operation is enough to manage by work center. Add the assigned person check, as a warning or a block, to manage by technician.
+
 ### 5.4 My work
 
 The technician (`maintenance.execute`) sees the operations assigned to them, as **cards** or as **rows**. They start, issue parts, enter the checks and finish the operation. A filter separates work to start from work in progress. The same work can be done on a phone.
@@ -198,13 +211,18 @@ Tab **Preventive**, right `maintenance.preventive`:
 
 Tab **Planning**:
 - **Gantt** of orders; move an order with the mouse or the keyboard. The timeline shows a calendar period: week, month, quarter or half-year. "Previous period" and "Next period" add the neighbouring period and keep the current one;
-- **below the Gantt**, the Resources tab gives the load and capacity of each work center per day, then of each technician when you expand the work center. The Indicators tab gives orders, hours, load rate and shutdowns;
+- **below the Gantt**, the Resources tab gives the load and capacity of each work center per day, then of each technician when you expand the work center. The expanded work center also shows which rotation it follows. The Indicators tab gives orders, hours, load rate and shutdowns;
 - **Week**: available, planned, completed, actual and added hours per day; who works when, with overloads; what was planned and is not completed; postponement reasons. The load target is set in Settings, Reliability;
 - **load table**: sorted and filtered like the others. A work center opens its load over time and the operations behind it;
+- **load calculation**: **remaining** hours of open orders. Confirmed hours and completed operations no longer count. A long operation is spread over the working days of the rotation, from its planned day to the end of the order. Without its own day, it starts when the order starts. Example: 40 h for one person at 12 h per day give 12, 12, 12 and 4 h. With two people, the daily load doubles;
+- what does not fit before the end of the order stays on the last working day, as an **overload**;
+- orders whose end date has passed are counted separately, as **late**, until they are rescheduled;
 - capacity and calendar conflicts reported with their cause;
 - **postponement with a reason**;
 - **planned shutdowns**: group the orders that need the equipment stopped;
-- **work center load**: a box reports planned hours without an active work center or without an execution day, which the load leaves out, with the orders to complete;
+- **load colours**: blue = underloaded (below 80%), green = normal (80 to 100%), red = overloaded (above 100%). The figure is always written. Each company sets the 80% floor: target "Planned weekly load, at least (%)". Common reference: plan 100% of available hours, less (65 to 75%) when emergencies are frequent;
+- **orders not done in the week**: nothing moves silently. The **Week** tab lists them under "Planned and not completed". If the order end is not past, its remaining hours spread from today. If it is past, they count as "late" until a new date is set, with a postponement reason;
+- **work center load**: a box reports remaining hours without an active work center, or on an order without dates, which the load leaves out, with the orders to complete;
 - **frozen schedule** (baseline): compare actual work with the approved schedule, with actual hours and working days. Approval requires `maintenance.approve_baseline`.
 
 ### 5.7 Warranty claims

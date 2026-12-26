@@ -85,3 +85,22 @@ for (const largeur of [390, 820, 1440]) test(`attente et réouverture en anglais
   await controler(page, "réouverture", largeur);
   await page.screenshot({ path: `test-results/anglais-reouverture-${largeur}.png` });
 });
+
+for (const largeur of [390, 820, 1440]) test(`saisie du temps en anglais à ${largeur}px : durée calculée, technicien choisi`, async ({ page }) => {
+  await page.setViewportSize({ width: largeur, height: 900 });
+  await enAnglais(page);
+  await seedMaintenance(page);
+  await page.goto("/maintenance/transactions?tab=orders&order=o2");
+  const barre = page.getByTestId("eam-order-actions");
+  await barre.waitFor({ timeout: 30_000 });
+  const plus = barre.getByRole("button", { name: "More actions" }), direct = barre.getByRole("button", { name: "Record time", exact: true });
+  if (await direct.count()) await direct.click();
+  else { await plus.click(); await page.getByRole("menuitem", { name: "Record time", exact: true }).click(); }
+  await page.locator("#eam-confirm-op").selectOption("op4");
+  await page.locator("#eam-confirm-span-start").fill("2026-12-20T08:00");
+  await page.locator("#eam-confirm-span-end").fill("2026-12-20T10:30");
+  await expect(page.locator("#eam-confirm-hours")).toHaveValue("2.5");
+  await expect(page.locator("#eam-confirm-worker optgroup").first()).toHaveAttribute("label", "Technicians of work center ELE");
+  await controler(page, "saisie du temps", largeur);
+  await page.screenshot({ path: `test-results/temps-anglais-${largeur}.png` });
+});

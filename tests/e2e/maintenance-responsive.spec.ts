@@ -451,7 +451,7 @@ for (const width of [390, 1440]) test(`lot C à ${width}px : charge incomplète 
   await seedMaintenance(page);
   await page.goto(`${T}planning`);
   const manque = page.getByTestId("eam-load-missing");
-  await expect(manque).toContainText(/opération\(s\) sans (poste de travail actif|jour d'exécution)/);
+  await expect(manque).toContainText(/opération\(s\) sans (poste de travail actif|jour, dans un ordre sans date)/);
   await manque.locator("summary").click();
   await expect(manque.getByRole("button").first()).toBeVisible();
   await sansDebordement(page, "charge incomplète");
@@ -497,7 +497,7 @@ for (const width of LARGEURS) test(`techniciens à ${width}px : Mes travaux, aff
   await page.keyboard.press("Escape");
 
   await page.goto(`${T}orders&order=o2`);
-  await expect(page.getByTestId("eam-order-operations").getByText("Affectée à Issa Ouédraogo").first()).toBeVisible();
+  await expect(page.getByTestId("eam-order-operations").getByText("Affectée à M-002 · Issa Ouédraogo").first()).toBeVisible();
   await page.getByRole("button", { name: /^Affecter 20\./ }).first().click();
   await expect(page.getByLabel("Technicien", { exact: true })).toHaveValue(/.+/);
   await page.keyboard.press("Escape");
@@ -565,7 +565,7 @@ test("E6 : affectation un jour d'absence signalée sans motif ; Mes travaux pré
   await page.goto(`${T}orders&order=o2`);
   await page.getByRole("button", { name: /^Affecter 20\./ }).first().click({ timeout: 30_000 });
   const fenetre = page.getByRole("dialog");
-  await fenetre.getByLabel("Technicien", { exact: true }).selectOption({ label: "Issa Ouédraogo · absent" });
+  await fenetre.getByLabel("Technicien", { exact: true }).selectOption({ label: "M-002 · Issa Ouédraogo · MEC · absent" });
   await expect(fenetre.getByTestId("eam-assign-unavailable")).toHaveText("Issa Ouédraogo : absent ce jour-là.");
   await fenetre.getByLabel("Technicien", { exact: true }).selectOption({ label: "Mariam Kaboré" });
   await expect(fenetre.getByTestId("eam-assign-unavailable")).toHaveCount(0);

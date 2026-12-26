@@ -72,12 +72,34 @@ test("maintenance : nomenclature et prestation externe demandée à l'achat", as
   await expect(toast(page, "Prestations enregistrées")).toBeVisible();
   await expect(page.getByTestId("eam-order-services").locator("tr").filter({ hasText: prestation })).toContainText(/2.*15\s000.*30\s000/);
 
+  obs.etape("pièce qui manque : à demander, puis demandée");
+  await actionOrdre(page, "Modifier");
+  const panneau = page.getByRole("dialog");
+  await panneau.getByRole("tab", { name: /Composants/ }).click();
+  await panneau.getByRole("button", { name: "Ajouter une pièce" }).click();
+  await panneau.locator("#eam-mat-item-0").selectOption({ label: await panneau.locator("#eam-mat-item-0 option", { hasText: piece }).first().innerText() });
+  await panneau.locator("#eam-mat-wh-0").selectOption({ index: 1 });
+  await panneau.locator("#eam-mat-qty-0").fill("9000");
+  await panneau.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(panneau).toBeHidden();
+  await page.getByTestId("eam-order-sections").getByRole("tab", { name: /Composants/ }).click();
+  await expect(page.getByTestId("eam-order-parts")).toContainText("À demander");
+  await expect(page.getByTestId("eam-order-supply")).toContainText("Aucune demande");
+
   obs.etape("demande d'achat de la prestation");
   await actionOrdre(page, "Demander l'achat");
   // Revue UX R1 : la demande d'achat se confirme avant d'être créée.
   await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
   await expect(toast(page, "Demande d'achat créée")).toBeVisible();
-  await expect(page.getByText(/Demande d'achat PR-/)).toBeVisible();
+  await page.getByTestId("eam-order-sections").getByRole("tab", { name: /Composants/ }).click();
+  await expect(page.getByTestId("eam-order-parts")).toContainText("Demandée");
+  await expect(page.getByTestId("eam-order-supply")).toContainText(/PR-/);
+  await expect(page.locator("section", { hasText: "Demandes d'achat" }).last()).toContainText(/PR-.* · /);
+  await testInfo.attach("pieces-demandees.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  await page.goto("/maintenance/transactions?tab=orders");
+  await page.getByTestId("eam-orders-situations").getByRole("button", { name: "Pièces à suivre" }).click();
+  await page.locator("#eam-orders-search").fill(objet);
+  await expect(page.locator("tbody tr").filter({ hasText: objet }).first()).toContainText("Demandée");
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

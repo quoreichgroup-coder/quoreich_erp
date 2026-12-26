@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
-import { GanttResources, LOAD_CLASS } from "@/components/maintenance/planning/GanttResources";
+import { GanttResources } from "@/components/maintenance/planning/GanttResources";
 import {
   MAX_ZOOM, SCALE_COLUMN, durationDays, ganttGroups, ganttSituation, ganttTicks, isoWeek, timelineRem, weekendOffsets,
   type GanttScale, type GanttSituation,
@@ -218,9 +218,6 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
         <Sample className="h-3 border-l-2 border-brand-accent">{tr("maintenance:gantt.legend_today")}</Sample>
         <Sample className="w-5 border-t-2 border-foreground/60 align-middle">{tr("maintenance:links.legend")}</Sample>
         <Sample className="w-5 border-t-2 border-dashed border-destructive align-middle">{tr("maintenance:links.legend_conflict")}</Sample>
-        <Sample className={`h-3 w-3 ${LOAD_CLASS.ok}`}>{tr("maintenance:gantt.legend_load_free")}</Sample>
-        <Sample className={`h-3 w-3 ${LOAD_CLASS.full}`}>{tr("maintenance:gantt.legend_load_full")}</Sample>
-        <Sample className={`h-3 w-3 ${LOAD_CLASS.over}`}>{tr("maintenance:gantt.legend_load_over")}</Sample>
       </ul>}
       <div className="overflow-hidden rounded-md border" style={frame} aria-busy={busy} data-testid="eam-gantt-frame">
         <div ref={top} className="max-h-[56vh] min-h-[18rem] scroll-pl-[var(--gl)] scroll-pt-14 overflow-auto [scrollbar-gutter:stable]" onScroll={() => follow(top.current, bottom.current)}
@@ -327,8 +324,9 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
               {rows.length === 0 && <p className="p-3 text-sm text-muted-foreground">{tr("maintenance:gantt.aucun_ordre_date_sur_la_fenetre")}</p>}</div></div>
           </div>
         </div>
-        <GanttResources tenantId={tenantId} from={from} to={to} total={total} ticks={ticks} weekends={byDay ? weekends : []} inner={inner} frameRef={bottom} onScroll={() => follow(bottom.current, top.current)}
-          centers={centers} orders={orders} shutdowns={shutdowns} allCenters={view.allCenters} canExpand={canPlan} onExtend={onExtend} />
+        <GanttResources tenantId={tenantId} from={from} to={to} total={total} ticks={ticks} tickLabel={tickLabel} weekends={byDay ? weekends : []} inner={inner} frameRef={bottom} onScroll={() => follow(bottom.current, top.current)}
+          onSideScroll={(dx) => { if (top.current) top.current.scrollLeft += dx; }}
+          centers={centers} orders={orders} shutdowns={shutdowns} allCenters={view.allCenters} onAllCenters={(all) => change({ allCenters: all })} canExpand={canPlan} onExtend={onExtend} />
       </div>
       <p className="text-xs text-muted-foreground">
         {!onExtend?.before && !onExtend?.after ? `${tr("maintenance:gantt.window_max")} ` : ""}

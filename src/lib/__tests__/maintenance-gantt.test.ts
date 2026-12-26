@@ -70,7 +70,9 @@ describe("Gantt : frise, situations et charge par période", () => {
     expect(ganttSituation({ status: "draft", planned_start: "2026-12-26", planned_end: null }, "2026-12-24")).toBe("draft");
   });
   it("gradue la charge d'un poste", () => {
-    expect([loadLevel(0, 8), loadLevel(4, 8), loadLevel(7, 8), loadLevel(9, 8), loadLevel(9, null)]).toEqual(["none", "ok", "full", "over", "none"]);
+    expect([loadLevel(0, 8), loadLevel(4, 8), loadLevel(7, 8), loadLevel(9, 8), loadLevel(8, 8), loadLevel(9, null), loadLevel(1, 0)]).toEqual(["none", "under", "ok", "over", "ok", "none", "over"]);
+    // Seuil bas propre à la société.
+    expect([loadLevel(7, 8, 90), loadLevel(4, 8, 50)]).toEqual(["under", "ok"]);
   });
   it("présence inconnue d'une personne : jamais comptée comme zéro", () => {
     const person = { id: "p", name: "Awa", in_crew: true, days: [{ day: "2026-12-24", capacity: 8, load: 4 }, { day: "2026-12-25", capacity: null, load: 2 }] };

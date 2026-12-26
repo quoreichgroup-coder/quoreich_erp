@@ -55,3 +55,19 @@ it("réglage « seul l'affecté » : la personne est imposée et le choix bloqu�
   expect(screen.getByLabelText("Personne qui a travaillé")).toBeDisabled();
   expect(screen.getByText(/seul le temps de la personne affectée/)).toBeInTheDocument();
 });
+
+it("confirmation : l'affecté est proposé, choisi par matricule et poste, sans nom à taper", () => {
+  const submit = vi.fn();
+  const list = [{ id: "me", name: "Awa", matricule: "M-001", work_centers: [{ id: "mec", code: "MEC", name: "Mécanique" }] },
+    { id: "e9", name: "Salif", matricule: "M-014", work_centers: [{ id: "ele", code: "ELE", name: "Électricité" }] }];
+  const o = order("e9"); o.operations[0].work_center_id = "ele";
+  render(<ConfirmDialog order={o} busy={false} onClose={() => {}} onSubmit={submit} me="me" people={list} />);
+  const choice = screen.getByLabelText("Personne qui a travaillé");
+  expect(choice).toHaveValue("e9");
+  expect(screen.getByRole("group", { name: "Techniciens du poste ELE" })).toHaveTextContent("M-014 · Salif · ELE");
+  expect(screen.getByRole("group", { name: "Autres techniciens" })).toHaveTextContent("M-001 · Awa (Moi) · MEC");
+  fireEvent.change(screen.getByLabelText(/Durée réelle/), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  expect(submit.mock.calls[0][0]).toMatchObject({ technician_id: "e9" });
+  expect(submit.mock.calls[0][0]).not.toHaveProperty("technician_name");
+});

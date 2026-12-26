@@ -11,6 +11,8 @@ import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/commo
 import { usePaged } from "@/components/maintenance/common/lists";
 import { centerOperations, isOverloaded, loadBars, loadColumns, type LoadBar } from "@/lib/maintenance-charts";
 import { ORDER_STATUS_LABEL, type MaintenancePlanning, type MaintenancePlanningOrder, type uncountedLoad } from "@/lib/maintenance";
+import { LOAD_CLASS, LoadLegend, loadText, useLoadFloor } from "@/components/maintenance/planning/LoadLegend";
+import { loadLevel } from "@/lib/maintenance-gantt";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
 
@@ -22,11 +24,12 @@ const rateText = (rate: number | null) => (rate === null ? "—" : `${rate} %`);
  * Charge des postes de travail : un poste par ligne, sa charge en % de sa capacité contre le trait des 100 %, son jour le
  * plus chargé et ses jours en surcharge. Un poste s'ouvre à côté : la charge dans le temps et les opérations qui la font.
  */
-export function CenterLoad({ centers, orders, partial, missing, canExport, onOpenOrder }: {
-  centers: MaintenancePlanning["work_centers"]; orders: MaintenancePlanningOrder[]; partial: boolean; missing: ReturnType<typeof uncountedLoad>;
+export function CenterLoad({ tenantId, centers, orders, partial, missing, canExport, onOpenOrder }: {
+  tenantId: string; centers: MaintenancePlanning["work_centers"]; orders: MaintenancePlanningOrder[]; partial: boolean; missing: ReturnType<typeof uncountedLoad>;
   canExport: boolean; onOpenOrder: (id: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
+  const low = useLoadFloor(tenantId);
   const opener = useRef<HTMLElement | null>(null);
   const center = centers.find((c) => c.work_center_id === selected);
   const isOpen = Boolean(center);
@@ -43,6 +46,8 @@ export function CenterLoad({ centers, orders, partial, missing, canExport, onOpe
     { key: "rate", label: t("rate"), text: (b) => rateText(b.rate), sort: (b) => b.rate, wide: true, cell: (b) => <span className="flex items-center gap-3">
       <Bullet value={b.load} target={b.capacity} label={t("rate_label", { code: b.code, rate: rateText(b.rate) })} />
       <span className={cn("whitespace-nowrap tabular-nums", b.load > b.capacity && "font-semibold text-destructive")}>{rateText(b.rate)}</span></span> },
+    { key: "level", label: t("level"), filter: "values", text: (b) => loadText(loadLevel(b.load, b.capacity, low), low),
+      cell: (b) => { const level = loadLevel(b.load, b.capacity, low); return <span data-testid="eam-load-level" data-level={level} className={cn("whitespace-nowrap", level === "none" ? "text-muted-foreground" : "rounded-sm px-2 py-0.5 text-xs", LOAD_CLASS[level])}>{loadText(level, low)}</span>; } },
     { key: "load", label: tr("maintenance:planning.charge"), text: (b) => formatHours(b.load), sort: (b) => b.load, headClassName: cn(right.headClassName, listOnly), cellClassName: cn(right.cellClassName, listOnly) },
     { key: "capacity", label: tr("maintenance:planning.capacite"), text: (b) => formatHours(b.capacity), sort: (b) => b.capacity, headClassName: cn(right.headClassName, listOnly), cellClassName: cn(right.cellClassName, listOnly) },
     { key: "free", label: t("free"), text: (b) => formatHours(b.capacity - b.load), sort: (b) => b.capacity - b.load, headClassName: cn(right.headClassName, listOnly), cellClassName: cn(right.cellClassName, listOnly) },
@@ -52,16 +57,16 @@ export function CenterLoad({ centers, orders, partial, missing, canExport, onOpe
       cell: (b) => <span className={b.overDays > 0 ? "font-semibold text-destructive" : undefined}>{b.overDays}</span> },
   ], bars);
   const paged = usePaged(grid.rows);
-  const over = bars.filter(isOverloaded);
+  const over = bars.filter(isOverloaded), late = centers.reduce((s, c) => s + Number(c.late_hours ?? 0), 0);
   return <div className={isOpen ? "grid gap-4 xl:grid-cols-2" : undefined}>
     <Card className={cn("min-w-0", isOpen && "max-xl:hidden")}>
       <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:planning.charge_des_postes_de_travail")}</CardTitle>
         <ExportButtons label={t("export")} filename="charge-des-postes" disabled={!canExport}
-          rows={grid.rows.map((b): Record<string, string | number> => ({ code: b.code, nom: b.name, charge: b.load, capacite: b.capacity, taux: b.rate ?? "", libre: Math.round((b.capacity - b.load) * 100) / 100,
+          rows={grid.rows.map((b): Record<string, string | number> => ({ code: b.code, nom: b.name, charge: b.load, capacite: b.capacity, taux: b.rate ?? "", niveau: loadText(loadLevel(b.load, b.capacity, low), low), libre: Math.round((b.capacity - b.load) * 100) / 100,
             pic: b.peak ? formatDate(b.peak.day) : "", surcharge: b.overDays }))}
           columns={[{ key: "code", header: tr("maintenance:master_data.code") }, { key: "nom", header: tr("maintenance:planning.poste") }, { key: "charge", header: `${tr("maintenance:planning.charge")} (h)` },
-            { key: "capacite", header: `${tr("maintenance:planning.capacite")} (h)` }, { key: "taux", header: `${t("rate")} (%)` }, { key: "libre", header: `${t("free")} (h)` },
+            { key: "capacite", header: `${tr("maintenance:planning.capacite")} (h)` }, { key: "taux", header: `${t("rate")} (%)` }, { key: "niveau", header: t("level") }, { key: "libre", header: `${t("free")} (h)` },
             { key: "pic", header: t("peak") }, { key: "surcharge", header: tr("maintenance:planning.jours_surcharges") }]} />
       </CardHeader>
       <CardContent className="overflow-x-auto">
@@ -78,9 +83,11 @@ export function CenterLoad({ centers, orders, partial, missing, canExport, onOpe
               onClick={() => onOpenOrder(o.id)}>{o.number}</Button>)}</div>
           </details>
         </div>}
+        {late > 0 && <p className="mb-3 text-sm font-medium text-destructive" data-testid="eam-load-late">{t("late", { hours: formatHours(late) })}</p>}
         {over.length > 0 && <ul className="mb-3 space-y-0.5 text-sm font-medium text-destructive" data-testid="eam-load-over">
           {over.map((b) => <li key={b.id}>{tr("maintenance:charts.overload", { code: b.code, load: formatHours(b.load), capacity: formatHours(b.capacity), days: b.overDays })}</li>)}</ul>}
         {bars.length > 0 && over.length === 0 && <p className="mb-3 text-sm text-muted-foreground">{tr("maintenance:charts.no_overload")}</p>}
+        <LoadLegend low={low} className="mb-3" />
         <GridStatus grid={grid} />{paged.search}
         <Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={grid.mobileColumns}>
           <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>

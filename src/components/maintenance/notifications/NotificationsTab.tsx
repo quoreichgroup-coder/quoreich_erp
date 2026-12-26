@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { MinorWorkButton } from "@/components/maintenance/notifications/MinorWork";
 import { useTechnicians } from "@/components/maintenance/MaintenanceTechnicians";
+import { technicianOptions } from "@/lib/maintenance-technicians";
 import { SidePanel, TextField } from "@/components/maintenance/MaintenanceForms";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -341,7 +342,7 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit,
       {launch && <><p className="text-xs text-muted-foreground">{tr("maintenance:quick_work.launch_help")}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <FieldSelect id="eam-notify-technician" label={tr("maintenance:technicians.assignee")} value={technician} onChange={setTechnician}
-            placeholder={tr("maintenance:technicians.nobody")} options={(people.data?.technicians ?? []).map((p) => ({ value: p.id, label: personName(p.name) }))} />
+            placeholder={tr("maintenance:technicians.nobody")} options={technicianOptions(people.data?.technicians)} />
           <TextField id="eam-notify-hours" label={tr("maintenance:quick_work.launch_hours")} value={hours} onChange={setHours} />
         </div><LoadError query={people} /></>}
     </div>}

@@ -1,0 +1,268 @@
+package com.quoreich.qerp;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/** Disponibilité des pièces d'un ordre : statut, livraison prévue, achats liés, autres dépôts, liste et planning (V504). */
+class MaintenanceDisponibilitePiecesIT {
+  private static final String DB = "qerp_it_maintenance_pieces";
+  private static final ObjectMapper JSON = new ObjectMapper();
+  private final String tenant = uuid(), other = uuid();
+  private final String item = uuid(), depot = uuid(), annex = uuid();
+  private final LocalDate today = LocalDate.now(), start = today.plusDays(20);
+  private final String planner = uuid(), approver = uuid(), stranger = uuid(), viewer = uuid();
+
+  @BeforeAll
+  static void migrate() {
+    PostgresFixture.configureContext(DB, (key, value) -> {});
+    Flyway.configure().dataSource(PostgresFixture.urlOf(DB), PostgresFixture.ADMIN_USER, PostgresFixture.ADMIN_PASSWORD)
+        .outOfOrder(true).load().migrate();
+    PostgresFixture.loadReferenceDatasetOnce(DB);
+  }
+
+  @BeforeEach
+  void setup() throws Exception {
+    company(tenant);
+    PostgresFixture.applySyscohada(DB, tenant);
+    company(other);
+    profile(planner, tenant, "Préparateur maintenance", "admin");
+    profile(approver, tenant, "Approbateur maintenance", "admin");
+    profile(viewer, tenant, "Lecteur", "viewer");
+    profile(stranger, other, "Admin autre société", "admin");
+    execute("INSERT INTO items(id,tenant_id,code,name,average_cost) VALUES ('" + item + "','" + tenant + "','JOINT-6310','Joint à lèvre 6310',4500);"
+        + "INSERT INTO warehouses(id,tenant_id,code,name,purpose) VALUES ('" + depot + "','" + tenant + "','MAG','Magasin central','stock'),('"
+        + annex + "','" + tenant + "','ANX','Magasin annexe','stock')");
+  }
+
+  @Test
+  @DisplayName("Chaque étape de l'achat change le statut de la pièce ; l'ordre suit, dans la fiche et dans la liste")
+  void statuts() throws Exception {
+    JsonNode order = order("Remplacer le joint de la pompe", 4);
+    String id = order.path("id").asString();
+    assertPart(order, "missing", null);
+    assertThat(part(order).path("shortage").asInt()).isEqualTo(4);
+    stock(annex, 9);
+    order = read(planner, id);
+    assertThat(part(order).path("elsewhere").get(0).path("warehouse_name").asString()).isEqualTo("Magasin annexe");
+    assertThat(part(order).path("elsewhere").get(0).path("on_hand").asInt()).isEqualTo(9);
+
+    order = rpc(planner, "request_purchase", versioned(order)).path("order");
+    assertPart(order, "requested", null);
+    assertThat(part(order).path("purchases").get(0).path("kind").asString()).isEqualTo("pr");
+
+    // Un brouillon de commande ne promet rien ; approuvée sans date, la livraison est à risque.
+    String po = uuid(), line = uuid();
+    purchase(po, line, id, 4, "draft", null);
+    assertPart(read(planner, id), "requested", null);
+    replica("UPDATE purchase_orders SET status='approved' WHERE id='" + po + "'");
+    assertPart(read(planner, id), "at_risk", null);
+
+    // Datée avant le début : à temps, et plus de conflit de planning. La date confirmée par le fournisseur passe devant.
+    replica("UPDATE purchase_orders SET expected_date='" + start + "' WHERE id='" + po + "'");
+    order = read(planner, id);
+    assertPart(order, "delivery", start);
+    assertThat(part(order).path("purchases").size()).isEqualTo(1);
+    assertThat(part(order).path("purchases").get(0).path("number").asString()).startsWith("BC-");
+    assertThat(shortages()).isZero();
+    replica("UPDATE purchase_orders SET supplier_confirmed_date='" + start.plusDays(1) + "' WHERE id='" + po + "'");
+    order = read(planner, id);
+    assertPart(order, "at_risk", start.plusDays(1));
+    assertThat(part(order).path("overdue").asBoolean()).isFalse();
+    assertThat(shortages()).isEqualTo(1);
+    replica("UPDATE purchase_orders SET supplier_confirmed_date='" + today.minusDays(1) + "' WHERE id='" + po + "'");
+    order = read(planner, id);
+    assertPart(order, "at_risk", today.minusDays(1));
+    assertThat(part(order).path("overdue").asBoolean()).isTrue();
+
+    // Commande annulée : personne n'achète plus la pièce, elle redevient à demander.
+    replica("UPDATE purchase_orders SET status='cancelled' WHERE id='" + po + "'");
+    order = read(planner, id);
+    assertPart(order, "missing", null);
+    assertThat(part(order).path("residual").asInt()).isEqualTo(4);
+    assertThat(rpc(planner, "request_purchase", versioned(order)).path("requisition").path("status").asString()).isEqualTo("draft");
+
+    // En stock : la pièce est prête, l'ordre sort du filtre.
+    assertThat(list(true)).isEqualTo(1);
+    stock(depot, 4);
+    assertPart(read(planner, id), "stock", null);
+    assertThat(list(true)).isZero();
+    assertThat(list(false)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("Commande qui ne couvre qu'une partie du manque : demandée, pas livrée ; reçue en partie : seul le reste compte")
+  void partiel() throws Exception {
+    JsonNode order = order("Révision du réducteur", 10);
+    String id = order.path("id").asString(), po = uuid(), line = uuid(), receipt = uuid();
+    rpc(planner, "request_purchase", versioned(order));
+    purchase(po, line, id, 6, "ordered", start.minusDays(5));
+    assertPart(read(planner, id), "requested", null);
+    replica("UPDATE po_lines SET quantity=10 WHERE id='" + line + "'");
+    assertPart(read(planner, id), "delivery", start.minusDays(5));
+    replica("INSERT INTO goods_receipts(id,tenant_id,gr_number,po_id,received_by,status,receipt_date) VALUES ('" + receipt + "','" + tenant
+        + "','BR-1','" + po + "','" + planner + "','completed',CURRENT_DATE);"
+        + "INSERT INTO gr_lines(gr_id,po_line_id,item_id,quantity_received) VALUES ('" + receipt + "','" + line + "','" + item + "',7)");
+    stock(depot, 7);
+    JsonNode part = part(read(planner, id));
+    assertThat(part.path("shortage").asInt()).isEqualTo(3);
+    assertThat(part.path("purchases").get(0).path("quantity").asInt()).isEqualTo(3);
+    assertThat(part.path("status").asString()).isEqualTo("delivery");
+  }
+
+  @Test
+  @DisplayName("L'ordre prend le pire statut ; le contrôle de libération dit la livraison prévue ; rien ne sort de la société")
+  void pireStatutEtLiberation() throws Exception {
+    String second = uuid();
+    execute("INSERT INTO items(id,tenant_id,code,name,average_cost) VALUES ('" + second + "','" + tenant + "','ROUL-6310','Roulement 6310',12000)");
+    stock(depot, 2);
+    JsonNode order = order("Remplacer le roulement", 2);
+    String id = order.path("id").asString();
+    ObjectNode both = versioned(order);
+    var lines = both.putArray("materials");
+    lines.add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", depot).put("planned_quantity", 2));
+    lines.add(JSON.createObjectNode().put("item_id", second).put("warehouse_id", depot).put("planned_quantity", 1));
+    rpc(planner, "save_order", both);
+    JsonNode parts = rpc(planner, "read_orders", scope()).path("orders").get(0).path("parts");
+    assertThat(parts.path("status").asString()).isEqualTo("missing");
+    assertThat(parts.path("short").asInt()).isEqualTo(1);
+
+    order = rpc(planner, "request_purchase", versioned(read(planner, id))).path("order");
+    purchase(uuid(), uuid(), id, 1, "ordered", start.plusDays(3));
+    parts = rpc(planner, "read_orders", scope()).path("orders").get(0).path("parts");
+    assertThat(parts.path("status").asString()).isEqualTo("at_risk");
+    assertThat(parts.path("expected_on").asString()).isEqualTo(start.plusDays(3).toString());
+    rpc(planner, "save_release_check", request().put("check", "parts").put("mode", "block").put("expected_version", 0));
+    JsonNode blocked = order;
+    assertThatThrownBy(() -> rpc(approver, "release_order", versioned(blocked))).hasMessageContaining("ROUL-6310 : livraison prévue le "
+        + start.plusDays(3).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")));
+
+    assertRefusal("42501", () -> read(stranger, id));
+    assertThat(rpc(stranger, "read_orders", JSON.createObjectNode().put("expected_tenant_id", other).put("parts_short", true)).path("total").asInt()).isZero();
+    assertRefusal("22023", () -> rpc(planner, "read_orders", scope().put("parts_short", "oui")));
+  }
+
+  private JsonNode order(String title, int quantity) throws Exception {
+    JsonNode created = rpc(planner, "create_direct_order", request().put("equipment_id", equipment(planner, tenant, "Pompe à pulpe P-101")).put("title", title)).path("order");
+    ObjectNode prepared = versioned(created).put("planned_start", start.toString());
+    prepared.putArray("operations").add(JSON.createObjectNode().put("description", "Démonter et remplacer").put("planned_hours", 2));
+    prepared.putArray("materials").add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", depot).put("planned_quantity", quantity));
+    return rpc(planner, "save_order", prepared).path("order");
+  }
+
+  private JsonNode read(String actor, String id) throws Exception { return rpc(actor, "read_order", JSON.createObjectNode().put("id", id)).path("order"); }
+  private static JsonNode part(JsonNode order) { return order.path("extra").path("availability").get(0); }
+
+  /** Même réponse dans la fiche et dans la liste. */
+  private void assertPart(JsonNode order, String status, LocalDate expected) throws Exception {
+    JsonNode listed = rpc(planner, "read_orders", scope()).path("orders").get(0).path("parts");
+    assertThat(part(order).path("status").asString()).isEqualTo(status);
+    assertThat(listed.path("status").asString()).isEqualTo(status);
+    for (JsonNode x : new JsonNode[] {part(order).path("expected_on"), listed.path("expected_on")}) {
+      if (expected == null) assertThat(x.isNull()).isTrue();
+      else assertThat(x.asString()).isEqualTo(expected.toString());
+    }
+  }
+
+  private int list(boolean shortOnly) throws Exception { return rpc(planner, "read_orders", scope().put("parts_short", shortOnly)).path("total").asInt(); }
+
+  private int shortages() throws Exception {
+    int n = 0;
+    for (JsonNode c : rpc(planner, "read_planning", JSON.createObjectNode().put("from", today.toString()).put("to", today.plusDays(40).toString())).path("conflicts"))
+      if (c.path("kind").asString().equals("material_shortage")) n++;
+    return n;
+  }
+
+  private void stock(String warehouse, int quantity) {
+    replica("INSERT INTO item_locations(tenant_id,item_id,warehouse_id,quantity_on_hand) VALUES ('" + tenant + "','" + item + "','" + warehouse + "'," + quantity + ")");
+  }
+
+  /** Commande née de la dernière demande de l'ordre ; déclencheurs coupés, seuls les faits lus par la disponibilité comptent. */
+  private void purchase(String po, String line, String order, int quantity, String status, LocalDate expected) {
+    replica("INSERT INTO purchase_orders(id,tenant_id,po_number,supplier_id,status,supply_type,created_by,expected_date) VALUES ('" + po + "','" + tenant
+        + "','BC-" + po.substring(0, 6) + "','" + uuid() + "','" + status + "','local','" + planner + "'," + (expected == null ? "NULL" : "'" + expected + "'") + ");"
+        + "INSERT INTO po_lines(id,po_id,item_id,description,quantity,unit_cost,requisition_line_id) SELECT '" + line + "','" + po + "',l.item_id,l.description,"
+        + quantity + ",100,l.id FROM eam_order_requisitions x JOIN requisition_lines l ON l.id=x.requisition_line_id WHERE x.work_order_id='" + order + "'");
+  }
+
+  private static void replica(String sql) { execute("SET session_replication_role = replica;" + sql + ";SET session_replication_role = origin"); }
+
+  private static String text(String sql) { return PostgresFixture.textAsAdmin(DB, sql); }
+
+  private String equipment(String actor, String company, String name) throws Exception {
+    try (Connection c = connection(actor); var s = c.prepareStatement("SELECT public.inventory_equipment('save',?::jsonb)::text")) {
+      s.setString(1, JSON.createObjectNode().put("expected_tenant_id", company).put("request_id", uuid())
+          .put("name", name).put("origin", "administrative").toString());
+      try (var r = s.executeQuery()) {
+        r.next();
+        String id = JSON.readTree(r.getString(1)).path("equipment").path("id").asString();
+        c.commit();
+        return id;
+      }
+    }
+  }
+
+  private ObjectNode scope() { return JSON.createObjectNode().put("expected_tenant_id", tenant); }
+  private ObjectNode request() { return scope().put("request_id", uuid()); }
+  private ObjectNode versioned(JsonNode row) {
+    return request().put("id", row.path("id").asString()).put("expected_version", row.path("version").asInt());
+  }
+
+  private JsonNode rpc(String uid, String action, ObjectNode data) throws Exception {
+    try (Connection c = connection(uid); var s = c.prepareStatement("SELECT public.maintenance(?,?::jsonb)::text")) {
+      s.setString(1, action);
+      s.setString(2, data.toString());
+      try (var r = s.executeQuery()) {
+        assertThat(r.next()).isTrue();
+        JsonNode response = JSON.readTree(r.getString(1));
+        c.commit();
+        return response;
+      }
+    }
+  }
+
+  private static Connection connection(String user) throws SQLException {
+    Connection c = DriverManager.getConnection(PostgresFixture.urlOf(DB), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD);
+    c.setAutoCommit(false);
+    try (var s = c.prepareStatement("SELECT set_config('request.jwt.claims',?,true)")) {
+      s.setString(1, JSON.createObjectNode().put("sub", user).put("role", "authenticated").toString());
+      s.execute();
+      return c;
+    } catch (SQLException e) {
+      c.close();
+      throw e;
+    }
+  }
+
+  private static void assertRefusal(String state, org.assertj.core.api.ThrowableAssert.ThrowingCallable action) {
+    assertThatThrownBy(action).isInstanceOfSatisfying(SQLException.class, error -> assertThat(error.getSQLState()).isEqualTo(state));
+  }
+
+
+  private static void profile(String actor, String company, String name, String role) {
+    execute("INSERT INTO auth.users(id) VALUES ('" + actor + "'); INSERT INTO profiles(id,tenant_id,full_name) VALUES ('"
+        + actor + "','" + company + "','" + name + "')");
+    PostgresFixture.grantRoles(DB, actor, role, company);
+  }
+
+  private static void company(String id) {
+    execute("INSERT INTO tenants(id,name) VALUES ('" + id + "','Maintenance " + id.substring(0, 8) + "')");
+    PostgresFixture.completeCompanyFixture(DB, id);
+  }
+
+  private static void execute(String sql) { PostgresFixture.execute(PostgresFixture.urlOf(DB), sql); }
+  private static String uuid() { return UUID.randomUUID().toString(); }
+}

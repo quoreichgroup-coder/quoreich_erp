@@ -14,8 +14,8 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { formatNumber, getFormatLocale } from "@/lib/locale-format";
 import type { MaintenanceSetup } from "@/lib/maintenance";
-import type { ReliabilitySettings } from "@/lib/maintenance-reliability";
-import { addDaysIso, calendarPeriod, isoWeek } from "@/lib/maintenance-gantt";
+import { LOAD_CLASS, LoadLegend, loadText, useLoadFloor } from "@/components/maintenance/planning/LoadLegend";
+import { addDaysIso, calendarPeriod, isoWeek, loadLevel, type LoadLevel } from "@/lib/maintenance-gantt";
 import { dayOverload, personTotals, weekTotals, type PersonDay, type WeekPending, type WeekPerson, type WeekResources as Week } from "@/lib/maintenance-week";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
@@ -37,8 +37,9 @@ export function WeekResources({ tenantId, setup, centers, canExport, onOpenOrder
   const [week, setWeek] = useState(() => monday(setup.today));
   const [center, setCenter] = useState("");
   const query = useMaintenanceRead<Week>(tenantId, "read_week_resources", { week, work_center_id: center || null }, true, true);
-  const target = useMaintenanceRead<ReliabilitySettings>(tenantId, "read_reliability_settings").data?.targets.load;
+  const low = useLoadFloor(tenantId);
   const data = query.data, total = data && weekTotals(data.days);
+  const level = total ? loadLevel(total.planned, total.available, low) : "none";
   return <div className="space-y-4" data-testid="eam-week">
     <Card><CardContent className="flex flex-wrap items-end gap-3 pt-6">
       <Button type="button" size="icon" variant="outline" className="max-md:size-11" aria-label={t("previous")} onClick={() => setWeek(addDaysIso(week, -7))}><ChevronLeft className="size-4" aria-hidden /></Button>
@@ -53,12 +54,12 @@ export function WeekResources({ tenantId, setup, centers, canExport, onOpenOrder
     {!data || !total ? query.isPending && <p className="text-sm text-muted-foreground">{tr("maintenance:planning.chargement")}</p> : <>
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Figure label={t("load")} value={pct(total.load)} hint={t("load_hint", { planned: formatHours(total.planned), available: formatHours(total.available) })}
-          goal={target == null || total.load === null ? undefined : t(total.load > 100 ? "load_over" : total.load >= target ? "target_met" : "target_missed", { target: pct(target) })}
-          bad={total.load !== null && total.load > 100} />
+          goal={loadText(level, low)} level={level} />
         <Figure label={t("completed")} value={pct(total.completed)} hint={t("completed_hint", { done: formatHours(total.done), planned: formatHours(total.planned) })} />
         <Figure label={t("extra")} value={pct(total.unplanned)} hint={t("extra_hint", { extra: formatHours(total.extra), actual: formatHours(total.actual) })} />
         <Figure label={t("unassigned")} value={formatHours(data.unassigned)} hint={t("unassigned_hint")} />
       </dl>
+      <LoadLegend low={low} />
       <div className="grid gap-4 xl:grid-cols-2">
         <Card className="min-w-0"><CardHeader><CardTitle>{t("by_day")}</CardTitle></CardHeader>
           <CardContent>
@@ -84,11 +85,11 @@ export function WeekResources({ tenantId, setup, centers, canExport, onOpenOrder
   </div>;
 }
 
-function Figure({ label, value, hint, goal, bad }: { label: string; value: string; hint: string; goal?: string; bad?: boolean }) {
+function Figure({ label, value, hint, goal, level = "none" }: { label: string; value: string; hint: string; goal?: string; level?: LoadLevel }) {
   return <Card><CardContent className="space-y-1 pt-6">
     <dt className="text-sm text-muted-foreground">{label}</dt>
-    <dd className={cn("text-2xl font-semibold tabular-nums", bad && "text-destructive")}>{value}</dd>
-    <dd className="text-xs text-muted-foreground">{hint}</dd>{goal && <dd className="text-xs font-medium">{goal}</dd>}
+    <dd className={cn("text-2xl font-semibold tabular-nums", level === "over" && "text-destructive")}>{value}</dd>
+    <dd className="text-xs text-muted-foreground">{hint}</dd>{goal && <dd className={cn("w-fit rounded-sm text-xs font-medium", level !== "none" && "px-2 py-0.5", LOAD_CLASS[level])}>{goal}</dd>}
   </CardContent></Card>;
 }
 

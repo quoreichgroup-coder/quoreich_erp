@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  cycleHours, cycleIndex, formatCycle, isUnavailable, overlappingMembers, parseCycle,
+  CYCLE_PRESETS, capacityBasis, cycleHours, cycleIndex, formatCycle, isUnavailable, overlappingMembers, parseCycle,
 } from "@/lib/maintenance-crews";
 
 describe("cycle de rotation (E6)", () => {
@@ -52,5 +52,20 @@ describe("disponibilité (E6)", () => {
       { employee_id: "a", valid_from: "2027-01-01", valid_to: null },
       { employee_id: "a", valid_from: "2027-06-01", valid_to: "2027-06-30" },
     ])).toEqual(["a"]);
+  });
+});
+
+describe("rotations et capacité (V505)", () => {
+  it("propose des cycles que la saisie sait lire, et les rend à l'identique", () => {
+    for (const p of CYCLE_PRESETS) expect(formatCycle(parseCycle(p)!)).toBe(p);
+  });
+  it("dit ce que suit la capacité : équipes et cycles, sinon le calendrier du poste", () => {
+    const seven = parseCycle("7x12, 7x0");
+    const text = capacityBasis({ hours_per_day: 8, headcount: 1, crews: [
+      { code: "A", name: "Équipe A", day_hours: seven, headcount: 3, members: 0 }, { code: "B", name: "Équipe B", day_hours: null, headcount: 5, members: 2 }] });
+    expect(text).toContain("Équipe A, 3 pers.");
+    expect(text).toContain("Équipe B, 2 pers., calendrier du poste");
+    expect(capacityBasis({ hours_per_day: 7.5, headcount: 2, crews: [] })).toBe("2 pers. × 7,5 h, calendrier du poste (sans rotation)");
+    expect(capacityBasis({})).toBe("");
   });
 });
