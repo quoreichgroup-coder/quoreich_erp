@@ -28,10 +28,12 @@ export interface MappedARInvoice {
   currency?: string | null;
   exchange_rate?: number | null;
   fx_total?: number | null;
+  /** Lot de saisie (V492). */
+  entry_batch_id?: string | null;
 }
 
 /**
- * `tenant_id`, `created_by` et `created_at` ne sont pas exposés par l'API (la société est
+ * `tenant_id` et `created_by` ne sont pas exposés par l'API (la société est
  * implicite, jamais un paramètre) : ils restent vides plutôt qu'inventés. Les écrans AR ne les
  * lisent pas ; `credit_limit` et `payment_terms` du client ne sont pas dans `CustomerView`.
  */
@@ -50,11 +52,12 @@ export function toARInvoice(view: ArInvoiceView, customers: ReadonlyMap<string, 
     amount_paid: view.amountPaid,
     status: view.status,
     created_by: "",
-    created_at: "",
+    created_at: view.createdAt,
     journal_entry_id: view.journalEntryId ?? null,
     currency: view.currency ?? null,
     exchange_rate: view.exchangeRate ?? null,
     fx_total: view.fxTotal ?? null,
+    entry_batch_id: view.entryBatchId ?? null,
     customer: customer
       ? { id: customer.id, name: customer.name, credit_limit: 0, payment_terms: 0 }
       : undefined,

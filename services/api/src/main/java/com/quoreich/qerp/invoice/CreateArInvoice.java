@@ -29,7 +29,10 @@ public record CreateArInvoice(
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Devise de la facture (V125) ; vide = devise de la société."
         + " Prix et montants sont alors saisis dans cette devise.") String currency,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Cours (1 unité de devise en devise de la société) ; vide = cours"
-        + " enregistré à la date de la facture") BigDecimal exchangeRate) {
+        + " enregistré à la date de la facture") BigDecimal exchangeRate,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Lot de saisie ; vide = lot du mois de la facture") UUID entryBatchId,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "true : enregistrer en brouillon dans le lot, sans numéro légal"
+        + " ni écriture ; sinon la facture est émise") Boolean draft) {
 
   /** Ligne de facture. Montants calculés par la base : quantité × prix × (1 − remise). */
   public record InvoiceLine(

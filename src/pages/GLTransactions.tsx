@@ -9,12 +9,12 @@ import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ClipboardCheck, Download, FileText, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
+import { BookOpen, ClipboardCheck, Download, FileText, Layers, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -37,6 +37,8 @@ import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { printSignatures } from "@/lib/gl-books";
 import { dateFr } from "@/lib/document-pdf";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { GLBatchHistoryLive } from "@/hooks/use-gl-batches";
+import { bookedEntries, lotSummary } from "@/lib/gl-lots";
 import { GlTransferOrigins } from "@/components/GlTransferOrigins";
 
 import { tr } from "@/i18n";
@@ -54,10 +56,13 @@ type Line = { debit: number; credit: number; description: string | null; account
 type Entry = {
   id: string; entry_number: string; piece_number: string | null; journal_code: string | null; entry_date: string;
   description: string | null; source: string; status: string; batch: { batch_number: string } | null; lines: Line[];
+  /** Lot de saisie de la facture client d'origine (V492). */
+  ar_invoices?: { entry_batch: { id: string; batch_number: string } | null }[] | null;
 };
 
 const tabs = lazyValue(() => ([
   { id: "auto", label: tr("gl:transactions.livres_auxiliaires"), icon: RefreshCcw },
+  { id: "lots", label: tr("gl:transactions.lots"), icon: Layers },
   { id: "manual", label: tr("gl:transactions.ecritures_manuelles"), icon: FileText },
   { id: "approval", label: tr("gl:transactions.a_approuver"), icon: ClipboardCheck },
   { id: "reversal", label: tr("gl:transactions.contre_passations"), icon: RotateCcw },
@@ -66,7 +71,7 @@ const tabs = lazyValue(() => ([
   { id: "import", label: tr("gl:transactions.import_d_ecritures"), icon: Upload },
 ] as const));
 /** Onglets à contenu propre : ils n'utilisent pas la liste commune des écritures. */
-const TOOL_TABS: readonly string[] = ["approval", "lettering", "recurring", "import"];
+const TOOL_TABS: readonly string[] = ["lots", "approval", "lettering", "recurring", "import"];
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const sum = (e: Entry, k: "debit" | "credit") => e.lines.reduce((s, l) => s + Number(l[k]), 0);
@@ -83,7 +88,7 @@ function useGLEntries() {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await (supabase as any).from("journal_entries")
           .select("id, entry_number, piece_number, journal_code, entry_date, description, source, status,"
-            + " batch:journal_batches(batch_number), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))")
+            + " batch:journal_batches(batch_number), ar_invoices(entry_batch:ar_invoice_batches(id, batch_number)), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))")
           .eq("tenant_id", tenantId)
           .order("entry_date", { ascending: false }).order("piece_number", { ascending: false })
           .range(from, from + 999);
@@ -97,6 +102,7 @@ function useGLEntries() {
 }
 
 const entryId = (e: Entry) => e.id;
+const entryBatch = (e: Entry) => e.ar_invoices?.[0]?.entry_batch ?? null;
 
 /* ──────── ACTIONS GROUPÉES (écritures) ──────── */
 // Impression des pièces choisies en un seul brouillard ; contre-passation des seules écritures manuelles
@@ -158,6 +164,7 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
             [tr("gl:transactions.journal"), journalLabel(entry.journal_code, journals)],
             [tr("gl:transactions.date"), entry.entry_date], [tr("gl:transactions.origine"), sourceLabel(entry.source)],
             [tr("gl:transactions.statut"), statusLabel(entry.status)], [tr("gl:transactions.lot"), entry.batch?.batch_number ?? "—"],
+            ...(entryBatch(entry) ? [[tr("gl:transactions.lot_saisie"), entryBatch(entry)!.batch_number] as [string, string]] : []),
             [tr("gl:transactions.libelle"), entry.description ?? "—"],
           ]}
           columns={[{ label: tr("gl:transactions.compte") }, { label: tr("gl:transactions.intitule") }, { label: tr("gl:transactions.libelle") }, { label: tr("gl:transactions.debit"), align: "right" }, { label: tr("gl:transactions.credit"), align: "right" }]}
@@ -166,6 +173,7 @@ function EntryDialog({ entry, onClose }: { entry: Entry | null; onClose: () => v
           footer={[[tr("gl:transactions.total_debit"), fmt(sum(entry, "debit"))], [tr("gl:transactions.total_credit"), fmt(sum(entry, "credit"))],
             [tr("gl:transactions.ecart"), fmt(sum(entry, "debit") - sum(entry, "credit")), true]]}
         />
+        {entryBatch(entry) && <Link className="text-sm text-primary underline-offset-2 hover:underline" to={`/receivables/transactions?tab=batches&batch=${entryBatch(entry)!.id}`}>{tr("gl:transactions.lot_saisie")} {entryBatch(entry)!.batch_number}</Link>}
         <GlTransferOrigins entryId={entry.id} />
       </DialogContent>
     </Dialog>
@@ -181,7 +189,7 @@ export default function GLTransactions() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
   const activeTab: (typeof tabs)[number]["id"] = tabs.some((t) => t.id === asked) ? (asked as (typeof tabs)[number]["id"]) : "auto";
-  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); return n; }, { replace: true });
+  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); n.delete("lot"); return n; }, { replace: true });
   const [search, setSearch] = useState("");
   const [journal, setJournal] = useState("");
   const [period, setPeriod] = useState("");
@@ -189,6 +197,11 @@ export default function GLTransactions() {
   const { data: entries = [], isLoading, error } = useGLEntries();
   const { data: withApproval = [] } = useJournalEntries();
   const toApprove = useMemo(() => approvalQueue(withApproval, "submitted").length, [withApproval]);
+  // Lot ouvert depuis une liste de lots : /journal/transactions?lot=LOT-VT-2026-12. Toutes ses écritures, quelle que
+  // soit leur origine (un lot OD mêle auxiliaires, écritures manuelles et contre-passations).
+  const askedLot = params.get("lot");
+  const closeLot = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("lot"); return n; }, { replace: true });
+  const lotEntry = askedLot ? entries.find((e) => e.batch?.batch_number === askedLot) : undefined;
   // Lien direct vers une pièce (forage des états, V367) : /journal/transactions?entry=<id>.
   const askedEntry = params.get("entry");
   useEffect(() => {
@@ -201,14 +214,17 @@ export default function GLTransactions() {
     if (askedEntry) setParams((p) => { const n = new URLSearchParams(p); n.delete("entry"); return n; }, { replace: true });
   };
 
-  const inTab = (e: Entry) => activeTab === "manual" ? e.source === "manual"
+  const inTab = (e: Entry) => askedLot ? e.batch?.batch_number === askedLot : activeTab === "manual" ? e.source === "manual"
     : activeTab === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source);
   const rows = useMemo(() => entries.filter((e) => inTab(e)
     && (!journal || e.journal_code === journal)
     && (!period || e.entry_date.startsWith(period))
     && (!search || `${e.piece_number ?? ""} ${e.entry_number} ${e.description ?? ""} ${sourceLabel(e.source)}`.toLowerCase().includes(search.toLowerCase()))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [entries, activeTab, journal, period, search]);
+  [entries, activeTab, askedLot, journal, period, search]);
+  const lot = useMemo(() => askedLot ? lotSummary(entries.filter((e) => e.batch?.batch_number === askedLot)) : null, [entries, askedLot]);
+  // La liste montre une écriture regroupée ET ses origines, et celles en attente : l'édition ne garde que les écritures des livres, comptées une fois.
+  const printable = useMemo(() => bookedEntries(rows), [rows]);
   const sel = useSelection<Entry>(rows, entryId);
   const counts = useMemo(() => Object.fromEntries(tabs.map((t) => [t.id, entries.filter((e) =>
     t.id === "manual" ? e.source === "manual" : t.id === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source)).length])), [entries]);
@@ -239,11 +255,20 @@ export default function GLTransactions() {
               </TabsTrigger>
             ))}
           </TabsList>
+          <TabsContent value="lots" className="mt-3">{activeTab === "lots" && <GLBatchHistoryLive module="GL" />}</TabsContent>
           <TabsContent value="approval" className="mt-3">{activeTab === "approval" && <GlApprovalQueue />}</TabsContent>
           <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
           <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
           <TabsContent value="import" className="mt-3">{activeTab === "import" && <GlEntryImport />}</TabsContent>
           {!TOOL_TABS.includes(activeTab) && <TabsContent value={activeTab} className="space-y-3">
+          {lot && !isLoading && !error && <div role="status" data-testid="gl-lot-banner" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+            <span className="font-mono font-medium text-foreground">{askedLot}</span>
+            {lotEntry && <span>{tr("gl:transactions.lot_identity", { journal: journalLabel(lotEntry.journal_code ?? "", journals), period: lotEntry.entry_date.slice(0, 7) })}</span>}
+            <span>{tr("gl:transactions.lot_booked", { count: lot.booked, amount: fmt(lot.debit), currency })}</span>
+            {lot.pending > 0 && <span className="text-warning">{tr("gl:transactions.lot_pending", { count: lot.pending, amount: fmt(lot.pendingDebit), currency })}</span>}
+            <Button type="button" variant="outline" size="sm" className="ml-auto" onClick={() => setActiveTab("lots")}>{tr("gl:transactions.lot_back")}</Button>
+            <Button type="button" variant="outline" size="sm" onClick={closeLot}>{tr("gl:transactions.lot_close")}</Button>
+          </div>}
           <div className="flex flex-wrap items-center gap-2 mt-3">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2 top-2 text-muted-foreground" />
@@ -254,8 +279,8 @@ export default function GLTransactions() {
               {journals.map((j) => <option key={j.code} value={j.code}>{j.code} — {j.label}</option>)}
             </select>
             <Input aria-label={tr("gl:transactions.periode")} type="month" className="h-8 text-xs w-40" value={period} onChange={(e) => setPeriod(e.target.value)} />
-            <DocumentPrintButtons testId="gl-journal-print" disabled={rows.length === 0} build={() => {
-              const docs = [...rows].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || (a.piece_number ?? "").localeCompare(b.piece_number ?? ""));
+            <DocumentPrintButtons testId="gl-journal-print" disabled={printable.length === 0} build={() => {
+              const docs = [...printable].sort((a, b) => a.entry_date.localeCompare(b.entry_date) || (a.piece_number ?? "").localeCompare(b.piece_number ?? ""));
               const debit = docs.reduce((t, e) => t + sum(e, "debit"), 0);
               const credit = docs.reduce((t, e) => t + sum(e, "credit"), 0);
               const titre = journal ? tr("gl:transactions.journal_v0", { v0: journalLabel(journal, journals) }) : tr("gl:transactions.livre_journal");
@@ -307,7 +332,8 @@ export default function GLTransactions() {
                     <td className="p-2 text-right tabular-nums">{fmt(sum(e, "debit"))}</td>
                     <td className="p-2 text-right tabular-nums">{fmt(sum(e, "credit"))}</td>
                     <td className="p-2"><StatusBadge status={e.status === "posted" ? "success" : e.status === "reversed" ? "warning" : "info"} label={statusLabel(e.status)} /></td>
-                    <td className="p-2 font-mono text-muted-foreground">{e.batch?.batch_number ?? "—"}</td>
+                    <td className="p-2 font-mono">{e.batch ? <Link className="inline-flex min-h-11 items-center whitespace-nowrap text-primary underline-offset-2 hover:underline md:min-h-0" aria-label={tr("gl:batches.open_batch", { batch: e.batch.batch_number })}
+                      to={`/journal/transactions?lot=${encodeURIComponent(e.batch.batch_number)}`} onClick={(event) => event.stopPropagation()}>{e.batch.batch_number}</Link> : "—"}</td>
                   </tr>
                 ))}
               </tbody>

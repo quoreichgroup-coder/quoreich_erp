@@ -1,3 +1,4 @@
+import { GlTransferAction } from "@/components/GlTransferPanel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BudgetOverrideAction } from "@/components/BudgetOverrideAction";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
@@ -409,6 +410,7 @@ export default function ExpenseTransactions() {
           </Table>
         )}
       </div>
+      {tab === "posting" && <div className="mt-4"><GlTransferAction module="EXPENSES" /></div>}
       </>}
       {editing && <ExpenseDialog report={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
       {viewing && <ExpenseView report={viewing} onClose={() => setViewing(null)} onEdit={() => { setEditing(viewing); setViewing(null); }} />}

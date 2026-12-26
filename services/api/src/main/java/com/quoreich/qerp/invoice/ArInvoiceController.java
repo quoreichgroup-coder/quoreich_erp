@@ -188,10 +188,10 @@ public class ArInvoiceController {
   /**
    * QG001 : paramétrage comptable incomplet (V17, V18) ; QG002 : imputation analytique (V19) ;
    * QG005 : règlement refusé (V36, V42 : reste dû, facture non ouverte, déjà annulé, motif) ;
-   * QG009 : facture émise figée (V42). Messages rédigés par le schéma, en français, sans donnée
+   * QG009 : facture émise figée (V42) ; QG070 : lot de saisie (V492). Messages rédigés par le schéma, en français, sans donnée
    * d'une autre société.
    */
-  private static final java.util.Set<String> REFUS_METIER = java.util.Set.of("QG001", "QG002", "QG005", "QG009", "QG011");
+  private static final java.util.Set<String> REFUS_METIER = java.util.Set.of("QG001", "QG002", "QG005", "QG009", "QG011", "QG070");
 
   /** « ERROR: message\n  Hint: … » → « message » (préfixe de sévérité éventuellement localisé). */
   private static String premiereLigne(SQLException e) {

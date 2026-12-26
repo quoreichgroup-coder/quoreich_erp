@@ -2,6 +2,7 @@ import { HrContractSettingsCard } from "@/components/HrContractSettingsCard";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { Link } from "react-router-dom";
 import { ArrowRight, BadgeCheck, Coins, Settings2, ShieldCheck, UsersRound } from "lucide-react";
@@ -63,8 +64,8 @@ export default function HrSettings() {
         {activeTab === "components" && <><HrPayrollComponentsCard /><PayrollTemplatesPanel /></>}
         {activeTab === "salary-advances" && <PayrollSalaryAdvanceSettingsCard />}
         {activeTab === "exit" && <HrExitSettingsCard />}
-        {activeTab === "posting" && <ModulePostingSettings modules={["PAY"]} extra={
-          <p className="text-xs text-muted-foreground">{tr("hr:hr_settings.un_compte_propre_a_une_rubrique")}</p>} />}
+        {activeTab === "posting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["PAY"]} extra={
+          <p className="text-xs text-muted-foreground">{tr("hr:hr_settings.un_compte_propre_a_une_rubrique")}</p>} /><GlTransferPanel module="PAYROLL" /></div>}
         {activeTab === "contracts" && <HrContractSettingsCard />}
         {activeTab === "numbering" && <HrEmployeeNumberSettingsCard canManage={(access?.permissions ?? []).includes("hr.manage_employee_number_settings")} />}
         {activeTab === "movements" && <HrMovementSettingsCard canManage={!!perms.canManageMovementSettings} />}

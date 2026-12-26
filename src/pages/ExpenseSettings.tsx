@@ -5,6 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { ApprovalThresholdsEditor } from "@/components/ApprovalThresholdsEditor";
 import { ExpenseRolesPanel } from "@/components/ExpenseRolesPanel";
@@ -75,8 +76,8 @@ export default function ExpenseSettings() {
         <TabsContent value={tab}>
       {tab === "rules" && <Rules />}
       {tab === "approval" && <ApprovalThresholdsEditor kind="expense" />}
-      {tab === "posting" && <ModulePostingSettings modules={["EXP"]} extra={
-        <p className="text-xs text-muted-foreground">{tr("expenses:settings.posting_note")}</p>} />}
+      {tab === "posting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["EXP"]} extra={
+        <p className="text-xs text-muted-foreground">{tr("expenses:settings.posting_note")}</p>} /><GlTransferPanel module="EXPENSES" /></div>}
       {tab === "ledger" && <ExpenseLedgerSettings />}
       {tab === "roles" && <div className="max-w-4xl"><ExpenseRolesPanel /></div>}
       </TabsContent>

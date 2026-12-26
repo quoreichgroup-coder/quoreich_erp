@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Settings, Building2, Bell, Globe, ShieldCheck, BookOpen, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { PostingAccountsPanel } from "@/components/PostingAccountsPanel";
 import { Switch } from "@/components/ui/switch";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -59,6 +60,7 @@ export default function TreasurySettings() {
         <div className="max-w-3xl space-y-2">
           <p className="text-xs text-muted-foreground">{tr("treasury:settings.posting_help")}</p>
           <PostingAccountsPanel modules={["TRE"]} />
+          <GlTransferPanel module="TREASURY" />
         </div>
       )}</TabsContent>
 

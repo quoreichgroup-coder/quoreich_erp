@@ -1,8 +1,10 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
+import type { TransferModule } from "@/hooks/use-gl-transfer";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { GLBatchHistory, GLPostingKPIs, type GLBatch } from "@/components/GLPostingConfig";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
 import { AccountingAccess } from "@/components/AccountingAccess";
 
 // Lots réels du grand livre (V38) : un lot par société, journal et mois, alimenté à l'insertion de
@@ -21,11 +23,17 @@ const MODULE_JOURNALS: Record<string, string[]> = {
   Assets: ["OD"],
   Inventory: ["OD"],
 };
+// Transfert du module, à côté de ses lots. Ventes n'a pas de transfert propre : ses factures sont celles de Clients.
+const MODULE_TRANSFER: Record<string, TransferModule | undefined> = {
+  AR: "AR", AP: "AP", Procurement: "PURCHASING", Treasury: "TREASURY", Inventory: "INVENTORY",
+};
+// Chargé à part : le tableau de bord lit ce fichier sans jamais transférer.
+const TransferAction = lazy(() => import("@/components/GlTransferPanel").then((m) => ({ default: m.GlTransferAction })));
 const JOURNAL_MODULE: Record<string, string> = { VT: "AR", AC: "AP", BQ: "Treasury", PA: "Payroll", OD: "GL" };
 
 type BatchRow = {
   id: string; batch_number: string; journal_code: string; journal_label: string; period: string;
-  entry_count: number; total_debit: number; total_credit: number; first_piece: string | null;
+  entry_count: number; total_debit: number; total_credit: number; pending_count?: number; first_piece: string | null;
   last_piece: string | null; status: "open" | "closed"; created_at: string;
 };
 
@@ -45,6 +53,7 @@ export function useGLBatches(moduleFilter?: string) {
         journalLabel: b.journal_label,
         pieces: b.first_piece ? `${b.first_piece} → ${b.last_piece}` : null,
         entries: Number(b.entry_count),
+        pending: Number(b.pending_count ?? 0),
         totalDebit: Number(b.total_debit),
         totalCredit: Number(b.total_credit),
         journal: b.journal_code,
@@ -78,6 +87,11 @@ export function GLBatchHistoryLive({ module }: { module: string }) {
   return React.createElement(AccountingAccess, { children: React.createElement(BatchHistoryContent, { module }) });
 }
 function BatchHistoryContent({ module }: { module: string }) {
-  const { data: batches = [] } = useGLBatches(module);
-  return React.createElement(GLBatchHistory, { batches });
+  const { data: batches = [], isLoading, error } = useGLBatches(module);
+  if (isLoading) return React.createElement("p", { role: "status", className: "p-4 text-sm text-muted-foreground" }, tr("gl:batches.loading"));
+  // Une lecture refusée ne doit pas s'afficher « Aucun lot ».
+  if (error) return React.createElement("p", { role: "alert", className: "p-4 text-sm text-destructive" }, (error as Error).message);
+  const transfer = MODULE_TRANSFER[module];
+  return React.createElement("div", { className: "space-y-4" }, React.createElement(GLBatchHistory, { batches }),
+    transfer && React.createElement(Suspense, { fallback: null }, React.createElement(TransferAction, { module: transfer })));
 }

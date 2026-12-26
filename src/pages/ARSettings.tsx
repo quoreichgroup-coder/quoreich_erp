@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Settings, CreditCard, FileText, Bell, Calculator, Globe, BookOpen, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import {
   useARPaymentTerms, useUpsertARPaymentTerm,
@@ -326,7 +327,7 @@ export default function ARSettings() {
         ))}
       </TabsList>
       <TabsContent value="general">{activeTab === "general" && <GeneralTab />}</TabsContent>
-      <TabsContent value="glposting">{activeTab === "glposting" && <ModulePostingSettings modules={["AR", "TRE"]} kinds={["customer"]} />}</TabsContent>
+      <TabsContent value="glposting">{activeTab === "glposting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["AR", "TRE"]} kinds={["customer"]} /><GlTransferPanel module="AR" /></div>}</TabsContent>
       <TabsContent value="payment">{activeTab === "payment" && <PaymentTermsTab />}</TabsContent>
       <TabsContent value="numbering">{activeTab === "numbering" && <NumberingTab />}</TabsContent>
       <TabsContent value="notifications">{activeTab === "notifications" && <NotificationsTab />}</TabsContent>

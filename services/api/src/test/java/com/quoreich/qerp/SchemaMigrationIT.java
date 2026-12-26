@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "479";
+  private static final String DERNIERE_MIGRATION = "493";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -157,6 +157,8 @@ class SchemaMigrationIT {
       "expense_reports/expense_reports_employee_id_fkey");
   /** V80 — référence au validateur qui a confirmé les paramètres de paie. */
   private static final Set<String> CLES_AUTH_AJOUTEES = Set.of(
+      // V492 — auteur du lot de saisie.
+      "ar_invoice_batches/ar_invoice_batches_created_by_fkey",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
           "hr_employee_contracts/hr_employee_contracts_recorded_by_fkey",
 "hr_payroll_settings/hr_payroll_settings_rules_validated_by_fkey",
@@ -399,6 +401,8 @@ class SchemaMigrationIT {
           "payroll_ledger_settings", "payroll_declaration_payments",
           // V470 — journal des annulations des notes de frais.
           "expense_cancellations",
+          // V492 — lots de saisie des factures clients.
+          "ar_invoice_batches",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -963,7 +967,11 @@ class SchemaMigrationIT {
           "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
-          "guard_ap_opening_batch_gl_date");
+          "guard_ap_opening_batch_gl_date",
+          // V492 — lots de saisie des factures clients.
+          "assign_ar_invoice_batch", "create_ar_invoice_batch", "delete_ar_invoice_batch", "move_ar_invoices_to_batch", "post_ar_invoice_batch",
+          // V493 — comptes débités et crédités des factures d'un lot.
+          "ar_invoice_batch_entries");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1333,7 +1341,9 @@ class SchemaMigrationIT {
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie",
           // V470 — journal des annulations des notes de frais.
-          "expense_cancellations/Lecture habilitée");
+          "expense_cancellations/Lecture habilitée",
+          // V492 — lots de saisie des factures clients.
+          "ar_invoice_batches/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1640,7 +1650,9 @@ class SchemaMigrationIT {
           // V476 — dérogation budgétaire écrite par la fonction seulement ; note de frais contrôlée.
           "purchase_orders/trg_guard_budget_override", "purchase_requisitions/trg_guard_budget_override",
           "ap_invoices/trg_guard_budget_override", "expense_reports/trg_guard_budget_override",
-          "expense_reports/trg_check_budget_on_expense_report");
+          "expense_reports/trg_check_budget_on_expense_report",
+          // V492 — lot de saisie attribué par la base.
+          "ar_invoices/trg_ar_invoice_batch");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
@@ -1657,7 +1669,9 @@ class SchemaMigrationIT {
       "asset_depreciation_entries_read_view", "asset_disposals_read_view",
       "asset_depreciation_runs_read_view", "asset_movement_events_read_view",
       // V390 — échéance et retard des factures fournisseurs à la date du jour.
-      "ap_invoice_due_status");
+      "ap_invoice_due_status",
+      // V492 — état calculé des lots de saisie.
+      "ar_invoice_batch_summary");
 
   /** Référence moins les retraits déclarés, chacun devant exister dans la référence. */
   private static Set<String> sans(Set<String> reference, Set<String> retraits) {

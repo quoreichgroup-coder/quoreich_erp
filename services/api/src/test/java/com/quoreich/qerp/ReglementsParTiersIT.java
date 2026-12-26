@@ -84,7 +84,7 @@ class ReglementsParTiersIT {
     assertThat(texte("SELECT string_agg(invoice_number || ':' || status || ':' || amount_paid::numeric(18,0), ' ' ORDER BY invoice_number)"
             + " FROM ar_invoices WHERE id IN ('" + F1 + "', '" + F2 + "')"))
         .isEqualTo("REG-1:paid:1000 REG-2:partially_paid:200");
-    assertThat(compte("SELECT count(*) FROM journal_entries WHERE source = 'ar_receipt' AND description = 'AR Receipt: REG-IT'"))
+    assertThat(compte("SELECT count(*) FROM journal_entries WHERE source = 'ar_receipt' AND description LIKE 'Encaissement facture REG-%, % (réf. REG-IT)'"))
         .isEqualTo(2);
   }
 
