@@ -2,19 +2,22 @@ import { appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useRef, useState } from "react";
 import { Paperclip } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { openAttachment, useAttachmentCategories, useAttachments, useDeleteAttachment, useUploadAttachment } from "@/hooks/use-attachments";
 import { canAttachTo, categoriesFor, formatSize, type AttachmentDocType } from "@/lib/attachments";
+import { formatDate, localIsoDate } from "@/lib/locale-format";
 
 /*
  * Pièces jointes d'une pièce (V138) : liste, dépôt (catégorie, commentaire), ouverture, suppression avec motif. Une pièce
  * jointe supprimée reste visible dans l'historique (archive) ; les contrôles (taille, types, pièce validée) sont ceux de la
- * base, qui répond en français.
+ * base, dont les refus restent en français.
  */
 export function Attachments({ docType, docId, compact = false }: { docType: AttachmentDocType; docId: string | null | undefined; compact?: boolean }) {
+  const { t } = useTranslation("documents");
   const list = useAttachments(docType, docId);
   const cats = useAttachmentCategories();
   const access = useMyAccess();
@@ -40,45 +43,45 @@ export function Attachments({ docType, docId, compact = false }: { docType: Atta
     });
   };
   return (
-    <section aria-label="Pièces jointes" className="space-y-2 border-t border-border pt-3 text-xs" data-testid="attachments">
-      <p className="font-medium flex items-center gap-1"><Paperclip className="w-3 h-3" />Pièces jointes ({live.length})</p>
-      {live.length === 0 && !compact && <p className="text-muted-foreground">Aucune pièce jointe.</p>}
+    <section aria-label={t("attachment.title")} className="space-y-2 border-t border-border pt-3 text-xs" data-testid="attachments">
+      <p className="font-medium flex items-center gap-1"><Paperclip className="w-3 h-3" />{t("attachment.title_count", { n: live.length })}</p>
+      {live.length === 0 && !compact && <p className="text-muted-foreground">{t("attachment.none")}</p>}
       {live.length > 0 && (
-        <Table aria-label="Pièces jointes" className="w-full">
+        <Table aria-label={t("attachment.title")} className="w-full">
           <tbody>{live.map((a) => (
             <tr key={a.id} className="border-t border-border/50" data-testid="attachment-row">
               <td className="py-1"><Button variant="link" type="button" className="text-primary hover:underline text-left" onClick={() => openAttachment(a)}>{a.file_name}</Button>
                 {a.note && <span className="text-muted-foreground"> — {a.note}</span>}</td>
               <td>{a.category_label ?? "—"}</td>
               <td className="text-right tabular-nums">{formatSize(Number(a.size_bytes))}</td>
-              <td className="text-muted-foreground">{new Date(a.uploaded_at).toLocaleDateString("fr-FR")}{a.uploaded_by_name ? ` · ${a.uploaded_by_name}` : ""}</td>
+              <td className="text-muted-foreground">{formatDate(localIsoDate(new Date(a.uploaded_at)))}{a.uploaded_by_name ? ` · ${a.uploaded_by_name}` : ""}</td>
               <td className="text-right">{canAttach && (
                 <Button size="sm" variant="ghost" className="h-6 text-[10px]" data-testid="attachment-delete" disabled={remove.isPending}
-                  onClick={async () => { const reason = (await appPrompt(`Motif de la suppression de « ${a.file_name} » (le fichier reste archivé) :`)); if (reason && reason.trim()) remove.mutate({ id: a.id, reason: reason.trim() }); }}>
-                  Supprimer</Button>)}</td>
+                  onClick={async () => { const reason = (await appPrompt(t("attachment.delete_reason", { name: a.file_name }))); if (reason && reason.trim()) remove.mutate({ id: a.id, reason: reason.trim() }); }}>
+                  {t("attachment.delete")}</Button>)}</td>
             </tr>))}</tbody>
         </Table>
       )}
       {deleted.length > 0 && (
         <div>
           <Button variant="link" type="button" className="text-muted-foreground hover:underline" onClick={() => setShowDeleted((v) => !v)}>
-            {showDeleted ? "Masquer" : "Afficher"} les pièces jointes supprimées ({deleted.length})</Button>
+            {t(showDeleted ? "attachment.hide_deleted" : "attachment.show_deleted", { n: deleted.length })}</Button>
           {showDeleted && <ul className="mt-1 space-y-0.5 text-muted-foreground">{deleted.map((a) => (
-            <li key={a.id}><span className="line-through">{a.file_name}</span> — supprimée le {new Date(a.deleted_at!).toLocaleDateString("fr-FR")} : {a.delete_reason}</li>))}</ul>}
+            <li key={a.id}><span className="line-through">{a.file_name}</span> — {t("attachment.deleted_on", { date: formatDate(localIsoDate(new Date(a.deleted_at!))), reason: a.delete_reason })}</li>))}</ul>}
         </div>
       )}
       {canAttach && (
         <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-file`}>Fichier à joindre</Label>
+          <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-file`}>{t("attachment.file")}</Label>
             <Input id={`${idp}-file`} ref={fileRef} type="file" className="h-8 text-xs w-56" data-testid="attachment-file"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>
-          <div className="space-y-1"><Label className="block text-xs" htmlFor={`${idp}-category`}>Catégorie</Label>
+          <div className="space-y-1"><Label className="block text-xs" htmlFor={`${idp}-category`}>{t("attachment.category")}</Label>
             <select id={`${idp}-category`} className="h-8 px-2 rounded-md border border-input bg-background text-xs" value={category} data-testid="attachment-category"
               onChange={(e) => setCategory(e.target.value)}>
               <option value="">—</option>{options.map((c: any) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></div>
-          <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-note`}>Commentaire</Label>
+          <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-note`}>{t("attachment.comment")}</Label>
             <Input id={`${idp}-note`} className="h-8 text-xs w-40" value={note} onChange={(e) => setNote(e.target.value)} /></div>
-          <Button size="sm" className="h-8 text-xs" disabled={!file || upload.isPending} onClick={send} data-testid="attachment-upload">Joindre</Button>
+          <Button size="sm" className="h-8 text-xs" disabled={!file || upload.isPending} onClick={send} data-testid="attachment-upload">{t("attachment.submit")}</Button>
         </div>
       )}
     </section>

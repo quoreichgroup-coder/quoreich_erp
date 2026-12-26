@@ -1,17 +1,10 @@
 import { test, expect, type Locator, type Page } from "./fixtures/test";
 import { ongletOrdre, seedMaintenance } from "./fixtures/maintenance";
+import { ECRANS_MAINTENANCE as PAGES } from "./fixtures/maintenance-ecrans";
 
 // Écrans Maintenance aux quatre largeurs de la recette (UAT-EAM-23), avec des listes longues simulées.
 const LARGEURS = [320, 390, 768, 1440];
 const T = "/maintenance/transactions?tab=", D = "/maintenance/master-data?tab=";
-const PAGES = ["/maintenance", `${T}notifications`, `${T}orders`, `${T}orders&order=o2`, `${T}preventive`, `${T}planning`, `${T}my-work`,
-  `${T}planning&view=orders`, `${T}planning&view=shutdowns`, `${T}planning&view=baselines`,
-  `${D}equipment`, `${D}equipment&equipment=e0`, `${D}locations`, `${D}work-centers`, `${D}calendars`, `${D}task-lists`, `${D}classes`, `${D}crews`, `${D}critical-parts`,
-  `${T}preventive&section=points`, `${T}preventive&section=alerts`, `${T}preventive&section=forecast`,
-  "/maintenance/reporting", "/maintenance/reporting?tab=reliability", "/maintenance/reporting?tab=work", "/maintenance/reporting?tab=technicians",
-  "/maintenance/reporting?tab=orders", "/maintenance/control", "/maintenance/settings",
-  ...["orders", "execution", "planning", "reliability", "warranties"].map((x) => `/maintenance/settings?tab=${x}`)];
-
 const cadre = async (l: Locator) => {
   const b = await l.boundingBox();
   if (!b) throw new Error(`invisible : ${l}`);

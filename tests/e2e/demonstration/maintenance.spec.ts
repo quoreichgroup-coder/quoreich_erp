@@ -243,6 +243,21 @@ test("3. correctif : avis de panne, ordre, libération, pièces, temps, clôture
   await expect(liste).toBeHidden();
   await expect(aServir).toHaveCount(0);
 
+  obs.etape("erreur de sortie : toute la sortie est annulée depuis l'écran du magasinier, puis refaite");
+  const onglets = page.getByTestId("eam-picking-tabs");
+  await onglets.getByRole("tab", { name: "Sorties récentes" }).click();
+  await page.getByTestId("eam-recent-issues").locator("tbody tr").filter({ hasText: ordre }).getByRole("button", { name: /Annuler la sortie/ }).click();
+  const annulation = page.getByTestId("eam-cancel-issue");
+  await annulation.getByLabel("Motif").fill("Garniture sortie avant l'arrêt de la pompe");
+  await annulation.getByRole("button", { name: "Remettre en stock (1)" }).click();
+  await expect(toast(page, "Sortie annulée, pièces remises en stock")).toBeVisible();
+  await expect(page.getByTestId("eam-recent-issues").locator("tbody tr").filter({ hasText: ordre })).toContainText("Annulée");
+  await onglets.getByRole("tab", { name: /À servir/ }).click();
+  await aServir.getByRole("button", { name: `Préparer le prélèvement de ${ordre}` }).click();
+  await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();
+  await expect(liste).toBeHidden();
+  await expect(aServir).toHaveCount(0);
+
   obs.etape("sortie non prévue : consommables et graisse");
   await page.getByTestId("eam-picking").getByRole("button", { name: "Sortie non prévue" }).click();
   const sortie = page.getByTestId("eam-unplanned");
@@ -282,6 +297,24 @@ test("3. correctif : avis de panne, ordre, libération, pièces, temps, clôture
   await expect(page.locator("#eam-close-notes")).toBeVisible();
   await page.locator("#eam-close-notes").fill("Garniture remplacée, essai de deux heures sans fuite.");
   await page.locator("#eam-close-condition").selectOption("serviceable");
+  await panneau().getByRole("button", { name: "Clôturer" }).click();
+  await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
+
+  obs.etape("la fuite revient : ordre rouvert avec son avis, travail ajouté, puis nouvelle clôture");
+  await actionOrdre(page, "Rouvrir l'ordre");
+  const reprise = page.getByTestId("eam-reopen-order");
+  await reprise.getByLabel("Motif *").fill("Suintement constaté au redémarrage de la pompe");
+  await reprise.getByRole("checkbox", { name: /Rouvrir aussi l'avis/ }).check();
+  await reprise.getByRole("button", { name: "Rouvrir l'ordre" }).click();
+  await expect(toast(page, "Ordre rouvert")).toBeVisible();
+  await actionOrdre(page, "Saisir du temps");
+  await choisir(panneau().getByLabel(/^Opération/), "Remplacer la garniture");
+  await panneau().getByLabel("Durée réelle (heures) *").fill("0,5");
+  await panneau().getByRole("button", { name: "Enregistrer" }).click();
+  await expect(panneau()).toBeHidden();
+  await actionOrdre(page, "Clôture technique");
+  await expect(page.locator("#eam-close-notes")).toHaveValue("Garniture remplacée, essai de deux heures sans fuite.");
+  await page.locator("#eam-close-notes").fill("Garniture remplacée, essai de deux heures sans fuite. Presse-étoupe resserré après un suintement au redémarrage.");
   await panneau().getByRole("button", { name: "Clôturer" }).click();
   await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
   await ongletOrdre(page, "Coûts et prestations");
@@ -366,6 +399,19 @@ test("4. relations : trois ordres du broyeur, trop tôt signalé, tracé au Gant
   await recalage.getByRole("button", { name: "Recaler (2)" }).click();
   await expect(toast(page, "Ordres suivants recalés")).toBeVisible();
   await expect(zone).not.toContainText("est prévu trop tôt");
+
+  obs.etape("les roulements ne sont pas livrés : l'ordre attend, et le reste");
+  await page.goto("/maintenance/transactions?tab=orders");
+  await page.locator("#eam-orders-search").fill(roulements);
+  await page.getByRole("link", { name: roulements }).first().click();
+  await actionOrdre(page, "Mettre en attente");
+  const attente = page.getByTestId("eam-wait-order");
+  await choisir(attente.getByLabel("Motif d'attente"), "Pièces");
+  await attente.getByLabel("Reprise prévue").fill(jour(5));
+  await attente.getByLabel("Note").fill("Roulements commandés, livraison annoncée par le fournisseur");
+  await attente.getByRole("button", { name: "Mettre en attente" }).click();
+  await expect(page.getByTestId("eam-order-wait")).toContainText("En attente : Pièces.");
+  await info.attach("ordre-en-attente.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
 test("5. suivi : semaine des ressources et tableau de bord", async () => {
@@ -380,6 +426,7 @@ test("5. suivi : semaine des ressources et tableau de bord", async () => {
   await page.goto("/maintenance");
   await expect(page.getByRole("heading", { name: "Ordres en retard" }).last()).toBeVisible();
   await expect(page.getByRole("table", { name: "Ordres en retard" })).toContainText("Réglage du racleur du convoyeur CV-01");
+  await expect(page.getByTestId("kpi-maintenance-waiting")).toContainText("1");
   await info.attach("tableau-de-bord.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 

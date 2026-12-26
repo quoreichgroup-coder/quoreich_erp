@@ -151,7 +151,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await page.getByTestId("eam-order-part-moves").getByRole("button", { name: /Annuler la sortie/ }).click();
     d = page.getByRole("dialog");
     await d.getByLabel("Motif").fill("Mauvaise quantité");
-    await d.getByRole("button", { name: "Confirmer" }).click();
+    await d.getByRole("button", { name: "Remettre en stock (1)" }).click();
     await expect(d).toBeHidden();
     await expect(page.getByTestId("eam-order-part-moves")).toContainText("Mauvaise quantité");
     await expect(page.getByTestId("eam-order-parts").locator("tbody tr").getByRole("cell")).toContainText([piece, "Prévu3", "Sorti0", "Retourné0", "Reste à sortir3", "Disponible10"]);
@@ -167,6 +167,20 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     const [papier] = await Promise.all([page.waitForEvent("download"), liste.getByRole("button", { name: "Exporter" }).click().then(() => page.getByTestId("btn-document-pdf-download").click())]);
     await papier.saveAs(testInfo.outputPath("liste-de-prelevement.pdf"));
     await testInfo.attach("liste-de-prelevement.pdf", { path: testInfo.outputPath("liste-de-prelevement.pdf"), contentType: "application/pdf" });
+    await liste.getByLabel(/^Quantité sortie/).fill("2");
+    await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();
+    await expect(liste).toBeHidden();
+    // V502 : la sortie s'annule depuis l'écran du magasinier, sans ouvrir l'ordre, puis se refait.
+    const numero = (await page.locator("tr").filter({ hasText: `Fuite ${RUN}` }).innerText()).match(/OTM-\d{4}-\d+/)![0];
+    await page.goto("/maintenance/transactions?tab=picking");
+    await page.getByTestId("eam-picking-tabs").getByRole("tab", { name: "Sorties récentes" }).click();
+    const recente = page.getByTestId("eam-recent-issues").locator("tbody tr").filter({ hasText: numero }).first();
+    await recente.getByRole("button", { name: /Annuler la sortie/ }).click();
+    await page.getByTestId("eam-cancel-issue").getByLabel("Motif").fill("Sortie trop tôt");
+    await page.getByTestId("eam-cancel-issue").getByRole("button", { name: "Remettre en stock (1)" }).click();
+    await expect(recente).toContainText("Annulée");
+    await page.getByTestId("eam-picking-tabs").getByRole("tab", { name: /À servir/ }).click();
+    await page.getByRole("button", { name: `Préparer le prélèvement de ${numero}` }).click();
     await liste.getByLabel(/^Quantité sortie/).fill("2");
     await liste.getByRole("button", { name: "Sortir du stock (1)" }).click();
     await expect(liste).toBeHidden();
@@ -195,6 +209,20 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await expect(page.getByTestId("eam-my-work-item").filter({ hasText: `Fuite ${RUN}` })).toBeVisible();
     await page.goto(ordre);
 
+    // V503 : l'ordre attend, la liste le montre, puis les travaux reprennent.
+    obs.etape("mise en attente et reprise");
+    await actionOrdre(page, "Mettre en attente");
+    d = page.getByTestId("eam-wait-order");
+    await d.getByLabel("Motif d'attente").selectOption({ label: "Pièces" });
+    await d.getByLabel("Note").fill("Joint en cours de livraison");
+    await d.getByRole("button", { name: "Mettre en attente" }).click();
+    await expect(page.getByTestId("eam-order-wait")).toContainText("En attente : Pièces.");
+    await page.goto("/maintenance/transactions?tab=orders&waiting=1");
+    await expect(page.locator("tbody tr").filter({ hasText: `Fuite ${RUN}` })).toContainText("Pièces");
+    await page.goto(ordre);
+    await actionOrdre(page, "Reprendre les travaux");
+    await expect(page.getByTestId("eam-order-wait")).toBeHidden();
+
     obs.etape("temps réel et clôture technique");
     await actionOrdre(page, "Saisir du temps");
     d = page.getByRole("dialog");
@@ -209,6 +237,25 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
     await d.getByRole("button", { name: "Clôturer" }).click();
     await expect(d).toBeHidden();
     // Le statut de l’ordre ouvert, pas l’option du même nom dans le filtre par statut.
+    await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
+
+    // V503 : la fuite revient, l'ordre se rouvre avec son avis, puis se clôt de nouveau avec le même compte rendu.
+    obs.etape("réouverture puis nouvelle clôture");
+    await actionOrdre(page, "Rouvrir l'ordre");
+    d = page.getByTestId("eam-reopen-order");
+    await d.getByLabel("Motif *").fill("Fuite revenue au redémarrage");
+    const avis = d.getByRole("checkbox", { name: /Rouvrir aussi l'avis/ });
+    await expect(avis).toBeVisible();
+    await avis.check();
+    await d.getByRole("button", { name: "Rouvrir l'ordre" }).click();
+    await expect(d).toBeHidden();
+    await ongletOrdre(page, "Historique");
+    await expect(page.getByTestId("eam-order-history")).toContainText("Réouverture : Fuite revenue au redémarrage");
+    await actionOrdre(page, "Clôture technique");
+    d = page.getByRole("dialog");
+    await expect(d.getByLabel("Compte rendu *")).toHaveValue(`Joint remplacé, essai concluant ${RUN}`);
+    await d.getByRole("button", { name: "Clôturer" }).click();
+    await expect(d).toBeHidden();
     await expect(page.locator("p").getByText("Clôturé techniquement", { exact: true })).toBeVisible();
 
     // REM-T25 / R13 : le bon d'intervention s'ouvre réellement en PDF et en Excel (signatures de fichier).

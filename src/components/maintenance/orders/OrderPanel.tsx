@@ -39,6 +39,7 @@ import { UnplannedIssuePanel } from "@/components/maintenance/orders/Picking";
 import { PickListDialog } from "@/components/maintenance/orders/PickList";
 import { PartMovesSection, ReturnDialog } from "@/components/maintenance/orders/PartMoves";
 import { PartTabs } from "@/components/maintenance/orders/LineTabs";
+import { ReopenPanel, WaitBanner, WaitPanel } from "@/components/maintenance/orders/OrderWaits";
 import { OrderLinks, WaitingNotice, useOrderLinks } from "@/components/maintenance/orders/OrderLinks";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
@@ -117,6 +118,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
     reverse: tr("maintenance:transactions.contre_passer_un_temps"), close: tr("maintenance:transactions.cloture_technique"),
     cancel: tr("maintenance:transactions.annuler_l_ordre"), purchase: tr("maintenance:transactions.demander_l_achat"),
     financial_close: tr("maintenance:transactions.cloture_financiere"),
+    wait: tr(o.extra?.waiting ? "maintenance:waits.edit" : "maintenance:waits.command"), resume: tr("maintenance:waits.resume"), reopen: tr("maintenance:waits.reopen"),
   };
   // Demande d'achat et clôture financière ne se défont pas depuis cet écran : une confirmation avant d'écrire.
   const confirmed = async (question: string, action: MaintenanceWriteAction, done: string) => {
@@ -141,6 +143,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
         .then((r) => r.findings, () => [] as ReleaseFinding[])
         .then((found) => { if (found.length > 0) setFindings(found); else releaseOrAskReason(false); });
     }
+    else if (c === "resume") void submit("resume_order", {}, tr("maintenance:waits.resumed"));
     else if (c === "purchase") void confirmed(tr("maintenance:unsaved.confirm_purchase", { number: o.number }),
       "request_purchase", tr("maintenance:messages.demande_d_achat_creee"));
     else if (c === "financial_close") void confirmed(tr("maintenance:unsaved.confirm_financial_close", { number: o.number }),
@@ -192,7 +195,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       </div>}
       {bar.blocked.release && <p id="eam-blocked-release" className="text-xs text-muted-foreground">
         {tr("maintenance:transactions.vous_avez_cree_cet_ordre_la_liberation_revient")}</p>}
-      {bar.blocked.close && <p id="eam-blocked-close" className="text-xs text-muted-foreground">{closingBlock(o)?.length
+      {bar.blocked.close && <p id="eam-blocked-close" className="text-xs text-muted-foreground">{bar.blocked.close === "waiting" ? tr("maintenance:waits.blocks_close") : closingBlock(o)?.length
         ? tr("maintenance:ui.blocked_operations", { list: closingBlock(o)!.map((op) => op.seq).join(", ") }) : tr("maintenance:ui.blocked_final")}</p>}
       {pendingChecks(o.operations) > 0 && <p className="text-xs text-muted-foreground">
         {pendingChecks(o.operations)} {tr("maintenance:transactions.controle_s_a_saisir_avant_la_confirmation")}</p>}
@@ -201,6 +204,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       {o.status === "cancelled" && <p className="text-sm">{tr("maintenance:transactions.annule")} {o.cancel_reason}</p>}
       {["draft", "released", "in_progress"].includes(o.status) && <WarrantyNotice tenantId={tenantId} equipmentId={o.equipment_id} />}
       {o.warranty_reason && <p className="text-sm" data-testid="eam-warranty-reason">{tr("maintenance:warranties.release_reason_shown")} {o.warranty_reason}</p>}
+      {o.extra?.waiting && <WaitBanner wait={o.extra.waiting} today={setup.today} />}
       <WaitingNotice tenantId={tenantId} order={o} />
       <PartTabs label={tr("maintenance:order_sections.label")} testId="eam-order-sections" value={tab} onValueChange={setTab} tabs={[
         { key: "operations", label: tr("maintenance:transactions.operations"), count: o.operations.length, content: <>
@@ -211,7 +215,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
         { key: "parts", label: tr("maintenance:order_sections.components"), count: o.materials.length, content: <>
           <OrderPartLines o={o} />
           <PartMovesSection tenantId={tenantId} order={o} canExecute={perms["maintenance.execute"] === true} busy={busy}
-            onCancelIssue={async (issueId, reason) => Boolean(await run("cancel_issue", { ...base, issue_id: issueId, reason }, tr("maintenance:part_moves.cancel_done")))} /></> },
+            onCancelIssue={async (issue_ids, reason) => Boolean(await run("cancel_issue", { ...base, issue_ids, reason }, tr("maintenance:part_moves.cancel_done")))} /></> },
         { key: "times", label: tr("maintenance:transactions.temps_saisis"), count: o.confirmations.length, content: <OrderTimeLines o={o} /> },
         { key: "costs", label: tr("maintenance:order_sections.costs"), content: <>
           <OrderCostLines o={o} />
@@ -222,7 +226,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
           <OrderTree tenantId={tenantId} setup={setup} order={o} /></> },
         { key: "attachments", label: tr("maintenance:order_sections.attachments"), count: attachments.data?.length, content: <Attachments docType="eam_work_order" docId={o.id} /> },
         { key: "history", label: tr("maintenance:transactions.historique"), count: o.events.length, content:
-          <ul className="space-y-0.5 text-sm" data-testid="eam-order-history">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}</li>)}</ul> },
+          <ul className="space-y-0.5 text-sm" data-testid="eam-order-history">{o.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {personName(e.actor_name)} · {eventLabel(e.action)}{(e.action === "wait" || e.action === "reopen") && typeof e.data?.reason === "string" ? ` : ${e.data.reason}` : ""}</li>)}</ul> },
       ]} />
     </CardContent>
 
@@ -267,6 +271,10 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       onSubmit={async (reason) => { if (await release({ warranty_reason: reason })) setReleasing(false); }} />}
     {findings && <ReleaseFindingsDialog number={o.number} findings={findings} busy={busy} onClose={() => setFindings(null)}
       onRelease={releaseOrAskReason} />}
+    {dialog === "wait" && <WaitPanel order={o} setup={setup} busy={busy} onClose={close}
+      onSubmit={(data) => submit("wait_order", data, tr("maintenance:waits.done"))} />}
+    {dialog === "reopen" && <ReopenPanel tenantId={tenantId} order={o} busy={busy} onClose={close}
+      onSubmit={(data) => submit("reopen_order", data, tr("maintenance:waits.reopened"))} />}
     {dialog === "cancel" && <ReasonDialog title={tr("maintenance:tpl.cancel_order", { number: o.number })} busy={busy} onClose={close}
       onSubmit={(reason) => submit("cancel_order", { reason }, tr("maintenance:messages.ordre_annule"))} />}
   </Card>;

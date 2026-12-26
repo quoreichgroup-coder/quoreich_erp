@@ -123,7 +123,7 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
   const detail = useMaintenanceRead<MaintenanceBaselineDetail>(tenantId, "read_baseline", { id: baseline.id });
   return <Dialog open onOpenChange={(open) => !open && onClose()}>
     <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-      <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2")} {baseline.name} {tr("maintenance:baselines.texte")}</DialogTitle></DialogHeader>
+      <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2", { name: baseline.name })}</DialogTitle></DialogHeader>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>
         : detail.error || !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error?.message}</p>
         : <div className="space-y-4">

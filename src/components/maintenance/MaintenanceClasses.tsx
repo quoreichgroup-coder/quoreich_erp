@@ -46,7 +46,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
   const pagedClasses = usePaged(gridClasses.rows);
   return <div className="grid gap-4 lg:grid-cols-2">
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:classes.caracteristiques")}</CardTitle>
         <Button disabled={!canEdit} onClick={() => setChar("new")}>{tr("maintenance:classes.nouvelle_caracteristique")}</Button>
       </CardHeader>
@@ -67,7 +67,7 @@ export function ClassesTab({ tenantId, setup }: { tenantId: string; setup: Maint
       </CardContent>
     </Card>
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
         <CardTitle>{tr("maintenance:classes.classes_d_equipement")}</CardTitle>
         <Button disabled={!canEdit} onClick={() => setCls("new")}>{tr("maintenance:classes.nouvelle_classe")}</Button>
       </CardHeader>
