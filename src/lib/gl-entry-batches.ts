@@ -23,4 +23,5 @@ export const entryBatchState = (b: Pick<GlEntryBatch, "entry_count" | "draft_cou
   batchState({ invoice_count: b.entry_count, draft_count: Number(b.draft_count) + Number(b.submitted_count) });
 
 export const entryBatchPath = (id: string) => `/journal/transactions?tab=entry-batches&batch=${encodeURIComponent(id)}`;
+export const editEntryPath = (id: string) => `/journal?edit=${encodeURIComponent(id)}`;
 export const newEntryInBatchPath = (id: string) => `/journal?new=1&batch=${encodeURIComponent(id)}`;

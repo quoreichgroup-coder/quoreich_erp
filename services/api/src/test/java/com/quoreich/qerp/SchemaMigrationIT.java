@@ -987,7 +987,10 @@ class SchemaMigrationIT {
           // V494 — transfert d'un lot ou d'écritures choisies, comptabilisation groupée des brouillons manuels.
           "gl_transfer_selection_snapshot", "transfer_gl_selection", "post_manual_journal_entries",
           // V495 — lots de saisie des écritures manuelles.
-          "guard_gl_entry_batch", "create_gl_entry_batch", "delete_gl_entry_batch", "move_journal_entries_to_batch");
+          "guard_gl_entry_batch", "create_gl_entry_batch", "delete_gl_entry_batch", "move_journal_entries_to_batch",
+          // V496 — correction et suppression des brouillons manuels, numéro de pièce à la comptabilisation.
+          "number_manual_journal_entry", "guard_journal_entry_draft", "journal_entry_lines_trace", "replace_journal_entry_lines",
+          "lock_journal_entry_draft", "update_journal_entry", "delete_journal_entry");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1679,7 +1682,9 @@ class SchemaMigrationIT {
           // V492 — lot de saisie attribué par la base.
           "ar_invoices/trg_ar_invoice_batch",
           // V495 — lot de saisie d'une écriture manuelle.
-          "journal_entries/trg_guard_gl_entry_batch");
+          "journal_entries/trg_guard_gl_entry_batch",
+          // V496 — brouillons manuels.
+          "journal_entries/trg_zw_number_manual_journal_entry", "journal_entries/trg_guard_journal_entry_draft");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

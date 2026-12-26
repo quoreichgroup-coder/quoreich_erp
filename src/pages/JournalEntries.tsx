@@ -1,13 +1,14 @@
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { ExportMenu } from "@/components/ExportMenu";
+import { DraftEntryActions } from "@/components/DraftEntryActions";
 import { GlEntryList } from "@/components/GlEntryList";
 import { usePostManualEntries } from "@/hooks/use-post-manual-entries";
 import { appConfirm } from "@/lib/app-dialogs";
 import { entryAmount, isPostableDraft, type GlEntry } from "@/lib/gl-entries";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useState, useMemo, useRef, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useGlEntryBatches } from "@/hooks/use-gl-entry-batches";
 import { entryBatchPath } from "@/lib/gl-entry-batches";
 import { format } from "date-fns";
@@ -34,7 +35,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { useJournalEntries, useGLAccounts, useCreateJournalEntry, type JournalEntry } from "@/hooks/use-journal-data";
+import { useJournalEntries, useGLAccounts, useCreateJournalEntry, useJournalDraft, useUpdateJournalEntry, type JournalEntry } from "@/hooks/use-journal-data";
 import { useReverseJournalEntry } from "@/hooks/use-gl-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
@@ -56,7 +57,9 @@ const longDate = (d: Date) => formatDate(isoDate(d), undefined, { day: "2-digit"
 // Comparaison au centime : 0,1 + 0,2 ne vaut pas 0,3 en virgule flottante.
 const cents = (n: number) => Math.round(n * 100);
 
-interface FormLine { id: number; account_id: string; label: string; debit: string; credit: string; analytics: Record<string, string>; }
+interface FormLine { id: number; account_id: string; label: string; debit: string; credit: string; analytics: Record<string, string>;
+  /** Anciens axes en texte libre d'une ligne existante : l'écran ne les saisit pas, il les conserve. */
+  kept?: { cost_center: string | null; department: string | null; project: string | null } }
 
 
 let nextLineId = 3;
@@ -84,6 +87,7 @@ const JournalEntries = () => {
   const { data: entries = [], isPending: isLoading } = useJournalEntries();
   const { data: glAccounts = [] } = useGLAccounts();
   const createEntry = useCreateJournalEntry();
+  const navigate = useNavigate();
   // Colonnes analytiques : un axe actif de la société = une colonne. Aucun axe, aucune colonne.
   const { data: analyticsSetup } = useAnalyticsSetup();
   const activeAxes = useMemo(() => (analyticsSetup?.axes ?? []).filter(a => a.active), [analyticsSetup]);
@@ -117,7 +121,9 @@ const JournalEntries = () => {
   // Saisie ouverte depuis un lot : /journal?new=1&batch=<id>. Elle reste ouverte après chaque écriture, pour enchaîner.
   const [params, setParams] = useSearchParams();
   const fromBatch = params.get("batch");
-  const showNewEntry = params.get("new") === "1";
+  // Correction d'un brouillon (V496) : /journal?edit=<id>, même formulaire que la saisie.
+  const editId = params.get("edit");
+  const showNewEntry = params.get("new") === "1" || !!editId;
   const setShowNewEntry = (on: boolean) => setParams(on ? { new: "1" } : {});
   const { data: entryBatches = [] } = useGlEntryBatches();
   const [chosenBatch, setChosenBatch] = useState("");
@@ -136,9 +142,43 @@ const JournalEntries = () => {
     { id: 2, account_id: "", label: "", debit: "", credit: "", analytics: {} },
   ]);
 
+  const { data: draft, error: draftError } = useJournalDraft(editId);
+  const updateEntry = useUpdateJournalEntry();
+  // Repris une seule fois : une relecture en arrière-plan n'écrase pas la correction en cours.
+  const loaded = useRef<{ id: string; revision: number } | null>(null);
+  useEffect(() => {
+    if (!editId) {
+      if (loaded.current) resetForm();
+      loaded.current = null;
+      return;
+    }
+    if (!draft || draft.id !== editId || loaded.current?.id === editId) return;
+    loaded.current = { id: draft.id, revision: draft.revision };
+    const [y, m, d] = draft.entry_date.split("-").map(Number);
+    setEntryDate(new Date(y, m - 1, d));
+    setEntryRef(draft.entry_number);
+    setEntryDesc(draft.description ?? "");
+    setChosenBatch(draft.entry_batch_id ?? "");
+    setLines(draft.lines.map((l) => ({ id: nextLineId++, account_id: l.account_id, label: l.description ?? "", debit: Number(l.debit) ? String(l.debit) : "", credit: Number(l.credit) ? String(l.credit) : "",
+      analytics: Object.fromEntries(l.journal_line_analytics.map((a) => [a.axis_id, a.value_id])), kept: { cost_center: l.cost_center, department: l.department, project: l.project } })));
+  }, [editId, draft]);
+  function resetForm() {
+    setLines([
+      { id: 1, account_id: "", label: "", debit: "", credit: "", analytics: {} },
+      { id: 2, account_id: "", label: "", debit: "", credit: "", analytics: {} },
+    ]);
+    setEntryDate(new Date());
+    setEntryDesc("");
+    setEntryRef("");
+    setChosenBatch("");
+  }
+  const saving = createEntry.isPending || updateEntry.isPending;
+  // Relire avant d'écrire : sans la version de la base, la correction n'est pas proposée.
+  const editable = !draft || (draft.source === "manual" && draft.status === "draft" && draft.approval_status !== "submitted");
+
   const addRow = () => setLines([...lines, { id: nextLineId++, account_id: "", label: "", debit: "", credit: "", analytics: {} }]);
   const removeRow = (id: number) => { if (lines.length > 2) setLines(lines.filter((l) => l.id !== id)); };
-  const updateLine = (id: number, field: Exclude<keyof FormLine, "id" | "analytics">, value: string) => {
+  const updateLine = (id: number, field: Exclude<keyof FormLine, "id" | "analytics" | "kept">, value: string) => {
     setLines(lines.map((l) => (l.id === id ? { ...l, [field]: value } : l)));
   };
 
@@ -184,44 +224,57 @@ const JournalEntries = () => {
           .map(a => `${a.name} sur le compte ${glAccounts.find(g => g.id === l.account_id)?.code}`));
       if (manque.length > 0) { toast.error(tr("gl:journal_entries.section_obligatoire_v0", { v0: [...new Set(manque)].join(" ; ") })); return; }
     }
-    try {
-    await createEntry.mutateAsync({
-      entry_number: ref,
+    const values = {
       entry_date: isoDate(entryDate),
       description: entryDesc,
-      source: "manual",
       entry_batch_id: batchId || null,
       status,
-      request_id: requestId.current,
       lines: lines.filter(l => l.account_id).map(l => ({
+        ...l.kept,
         account_id: l.account_id,
         description: l.label,
         debit: parseFloat(l.debit) || 0,
         credit: parseFloat(l.credit) || 0,
         analytics: l.analytics,
       })),
-    });
+    };
+    try {
+      if (editId) {
+        await updateEntry.mutateAsync({ ...values, id: editId, revision: loaded.current!.revision });
+        navigate(batchId ? entryBatchPath(batchId) : "/journal");
+        return;
+      }
+      await createEntry.mutateAsync({ ...values, entry_number: ref, source: "manual", request_id: requestId.current });
     } catch {
       return; // refus déjà affiché par la mutation ; la saisie reste ouverte
     }
     requestId.current = crypto.randomUUID();
     if (!fromBatch) setShowNewEntry(false);
-    setLines([
-      { id: 1, account_id: "", label: "", debit: "", credit: "", analytics: {} },
-      { id: 2, account_id: "", label: "", debit: "", credit: "", analytics: {} },
-    ]);
-    setEntryDesc("");
-    setEntryRef("");
+    const kept = entryDate;
+    resetForm();
+    setEntryDate(kept); // plusieurs écritures de suite portent souvent la même date
   };
 
+  if (editId && (draftError || !draft || !editable)) {
+    return (
+      <PageShell>
+        <PageHeader title={tr("gl:entries.edit_title", { number: draft?.piece_number ?? "" })} actions={<Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs"><ArrowLeft className="w-3.5 h-3.5" /> {tr("gl:entries.back_to_list")}</Button>} />
+        {draftError ? <p role="alert" className="text-sm text-destructive">{(draftError as Error).message}</p>
+          : !draft ? <p role="status" className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></p>
+          : <p role="alert" className="text-sm">{tr("gl:entries.not_editable")}</p>}
+      </PageShell>
+    );
+  }
+
+  const formTitle = editId ? tr("gl:entries.edit_title", { number: draft?.piece_number ?? "" }) : tr("gl:journal_entries.nouvelle_ecriture");
   if (showNewEntry) {
     return (
       <PageShell>
-        <Breadcrumb items={[{ label: tr("gl:journal_entries.finance"), href: "/" }, { label: "GL", href: "/journal" }, { label: tr("gl:journal_entries.ecritures"), href: "/journal" }, { label: tr("gl:journal_entries.nouvelle_ecriture") }]} />
+        <Breadcrumb items={[{ label: tr("gl:journal_entries.finance"), href: "/" }, { label: "GL", href: "/journal" }, { label: tr("gl:journal_entries.ecritures"), href: "/journal" }, { label: formTitle }]} />
 
-        <PageHeader title={tr("gl:journal_entries.nouvelle_ecriture")} description={<p className="text-xs text-muted-foreground">{tr("gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={fromBatch
+        <PageHeader title={formTitle} description={<p className="text-xs text-muted-foreground">{tr(editId ? "gl:entries.edit_hint" : "gl:journal_entries.saisir_une_ecriture_equilibree_debit_credit")}</p>} actions={fromBatch
           ? <Button asChild variant="outline" size="sm" className="gap-1.5 text-xs"><Link to={entryBatchPath(fromBatch)}><ArrowLeft className="w-3.5 h-3.5" /> {tr("gl:entry_batches.back_to", { number: batch?.batch_number ?? "" })}</Link></Button>
-          : <Button variant="outline" size="sm" onClick={() => setShowNewEntry(false)} className="gap-1.5 text-xs">
+          : <Button variant="outline" size="sm" onClick={() => draft?.entry_batch_id ? navigate(entryBatchPath(draft.entry_batch_id)) : setShowNewEntry(false)} className="gap-1.5 text-xs">
             <X className="w-3.5 h-3.5" /> {tr("gl:journal_entries.annuler")}
           </Button>} />
 
@@ -251,7 +304,7 @@ const JournalEntries = () => {
             </div>
             <label>
               <span className="block text-xs font-medium text-foreground mb-1.5 uppercase tracking-wider">{tr("gl:journal_entries.reference")}</span>
-              <Input className="h-9 text-xs" value={entryRef} onChange={(e) => setEntryRef(e.target.value)} placeholder={tr("gl:journal_entries.generee_si_vide")} />
+              <Input className="h-9 text-xs" value={entryRef} disabled={!!editId} onChange={(e) => setEntryRef(e.target.value)} placeholder={tr("gl:journal_entries.generee_si_vide")} />
             </label>
             <label>
               <span className="block text-xs font-medium text-foreground mb-1.5 uppercase tracking-wider">{tr("gl:journal_entries.description")}</span>
@@ -350,9 +403,9 @@ const JournalEntries = () => {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" className="text-xs" disabled={createEntry.isPending} onClick={() => handleSave("draft")}>{tr("gl:journal_entries.enregistrer_en_brouillon")}</Button>
-              <Button size="sm" disabled={!isBalanced || createEntry.isPending} className="text-xs gap-1.5" onClick={() => handleSave("posted")}>
-                {createEntry.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} {tr("gl:journal_entries.comptabiliser")}
+              <Button variant="outline" size="sm" className="text-xs" disabled={saving} onClick={() => handleSave("draft")}>{tr("gl:journal_entries.enregistrer_en_brouillon")}</Button>
+              <Button size="sm" disabled={!isBalanced || saving} className="text-xs gap-1.5" onClick={() => handleSave("posted")}>
+                {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} {tr("gl:journal_entries.comptabiliser")}
               </Button>
             </div>
           </div>
@@ -456,6 +509,7 @@ const JournalEntries = () => {
                     {postEntries.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} {tr("gl:entries.post_draft")}
                   </Button>
                 )}
+                <DraftEntryActions entry={selectedEntry as GlEntry} onLeave={() => setSelectedEntry(null)} />
                 <DocumentPrintButtons testId="je-print" build={() => entryPrintout(selectedEntry, currency, journals, settings)} />
                 <Button aria-label={tr("gl:journal_entries.fermer_le_detail")} variant="ghost" type="button" onClick={() => setSelectedEntry(null)} className="p-1 rounded hover:bg-muted"><X className="w-3.5 h-3.5 text-muted-foreground" /></Button>
               </div>

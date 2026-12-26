@@ -1811,6 +1811,17 @@
     "not_available": "not calculated"
   },
   "entries": {
+    "edit": "Edit",
+    "delete": "Delete",
+    "confirm_delete": "Delete draft {{number}} ({{label}})? Its lines are deleted too. The audit trail keeps a record.",
+    "draft_saved": "Draft {{number}} updated",
+    "draft_posted": "Entry {{number}} posted",
+    "draft_submitted": "Entry {{number}} submitted for approval",
+    "draft_deleted": "Draft deleted",
+    "edit_title": "Edit draft {{number}}",
+    "edit_hint": "The document number is assigned on posting.",
+    "not_editable": "This entry can no longer be edited here: it is posted, awaiting approval, or comes from another module.",
+    "back_to_list": "Back to entries",
     "accounts": "Accounts",
     "show_accounts": "Show accounts",
     "hide_accounts": "Hide accounts",

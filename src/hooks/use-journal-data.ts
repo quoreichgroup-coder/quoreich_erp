@@ -2,7 +2,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
-import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
 
 export interface JournalEntry {
   id: string;
@@ -124,6 +125,68 @@ export function useCreateJournalEntry() {
         : data?.approval_status === "submitted" ? `Écriture ${data.entry_number} soumise à approbation` : "Écriture comptable créée");
     },
     onError: (err: any) => toast.error(err.message),
+  });
+}
+
+/** Brouillon ouvert pour correction (V496) : `revision` fait refuser une correction faite sur une version dépassée. */
+export interface JournalDraft {
+  id: string; entry_number: string; piece_number: string; entry_date: string; description: string | null; source: string; status: string;
+  approval_status: string | null; entry_batch_id: string | null; revision: number;
+  lines: { account_id: string; description: string | null; debit: number; credit: number; cost_center: string | null; department: string | null; project: string | null;
+    journal_line_analytics: { axis_id: string; value_id: string }[] }[];
+}
+
+/** Toujours relu à l'ouverture, jamais gardé : on corrige la version de la base. */
+export function useJournalDraft(id: string | null) {
+  return useQuery({
+    queryKey: ["journal-draft", id],
+    enabled: !!id,
+    gcTime: 0,
+    queryFn: async (): Promise<JournalDraft> => {
+      if (isApiEnabled()) return apiGet<JournalDraft>(`/api/v1/gl/journal-entries/${id}`);
+      const { data, error } = await (supabase as any).from("journal_entries")
+        .select("id, entry_number, piece_number, entry_date, description, source, status, approval_status, entry_batch_id, revision,"
+          + " lines:journal_lines(account_id, description, debit, credit, cost_center, department, project, journal_line_analytics(axis_id, value_id))")
+        .eq("id", id).single();
+      if (error) throw new Error(error.message);
+      return data;
+    },
+  });
+}
+
+const refreshDrafts = (qc: ReturnType<typeof useQueryClient>) => { for (const k of [...AFTER_DECISION, "gl-batches"]) qc.invalidateQueries({ queryKey: [k] }); };
+
+export function useUpdateJournalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...entry }: { id: string; revision: number; entry_date: string; description: string; entry_batch_id: string | null; status: "draft" | "posted";
+      lines: { account_id: string; description: string; debit: number; credit: number; analytics?: Record<string, string> }[] }) => {
+      if (isApiEnabled()) return apiPut<any>(`/api/v1/gl/journal-entries/${id}`, entry);
+      const { data, error } = await (supabase as any).rpc("update_journal_entry", {
+        _id: id, _entry: { entry_date: entry.entry_date, description: entry.description, entry_batch_id: entry.entry_batch_id },
+        _lines: entry.lines, _revision: entry.revision, _post: entry.status === "posted",
+      });
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    onSuccess: (data: any) => {
+      refreshDrafts(qc);
+      toast.success(tr(data?.status === "posted" ? "gl:entries.draft_posted" : data?.approval_status === "submitted" ? "gl:entries.draft_submitted" : "gl:entries.draft_saved", { number: data?.piece_number }));
+    },
+    onError: (e: Error) => { toast.error(e.message); },
+  });
+}
+
+export function useDeleteJournalEntry() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (isApiEnabled()) return apiDelete<void>(`/api/v1/gl/journal-entries/${id}`);
+      const { error } = await (supabase as any).rpc("delete_journal_entry", { _id: id });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => { refreshDrafts(qc); toast.success(tr("gl:entries.draft_deleted")); },
+    onError: (e: Error) => { toast.error(e.message); },
   });
 }
 

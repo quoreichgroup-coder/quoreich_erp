@@ -1811,6 +1811,17 @@
     "not_available": "non calculée"
   },
   "entries": {
+    "edit": "Modifier",
+    "delete": "Supprimer",
+    "confirm_delete": "Supprimer le brouillon {{number}} ({{label}}) ? Ses lignes sont supprimées aussi. La piste d'audit en garde la trace.",
+    "draft_saved": "Brouillon {{number}} modifié",
+    "draft_posted": "Écriture {{number}} comptabilisée",
+    "draft_submitted": "Écriture {{number}} soumise à approbation",
+    "draft_deleted": "Brouillon supprimé",
+    "edit_title": "Modifier le brouillon {{number}}",
+    "edit_hint": "Le numéro de pièce est attribué à la comptabilisation.",
+    "not_editable": "Cette écriture ne se corrige plus ici : elle est comptabilisée, soumise à approbation, ou vient d'un autre module.",
+    "back_to_list": "Retour aux écritures",
     "accounts": "Comptes",
     "show_accounts": "Voir les comptes",
     "hide_accounts": "Masquer les comptes",

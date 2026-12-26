@@ -162,6 +162,15 @@ Quand la PR #75 (Achats) sera fusionnée, l'écran de reprise des dettes propose
 - **Si l'approbation est activée**, l'écriture passe « à approuver ». Une autre personne ayant `accounting.approve_entry` l'approuve, ce qui la comptabilise, ou la rejette avec un motif. Une écriture rejetée redevient un brouillon modifiable.
 - **Pour décider plusieurs écritures**, ouvrez Grand livre → Transactions → « À approuver ». Cochez les écritures, puis choisissez « Approuver et comptabiliser » ou « Rejeter » avec un motif. Vos propres écritures n'ont pas de case à cocher.
 
+**Corriger ou supprimer un brouillon** (administrateur ou comptable) : ouvrez le brouillon, puis « Modifier » ou « Supprimer ».
+
+- Un brouillon porte un numéro provisoire `BR-OD-…`. Le numéro de pièce définitif est donné à la comptabilisation, donc une suppression ne laisse pas de trou.
+- Une écriture soumise à approbation se corrige après un rejet. Une écriture comptabilisée se contre-passe.
+- Si une autre personne a modifié le brouillon entre-temps, votre enregistrement est refusé : rouvrez-le.
+- Un brouillon qui a déjà un numéro définitif, ou qui vient d'un import ou d'un abonnement, se modifie mais ne se supprime pas.
+
+**Lots de saisie** : Transactions → « Lots de saisie » regroupe plusieurs écritures manuelles sous une description. Le lot se vérifie et se comptabilise en une fois ; une écriture refusée y reste en brouillon avec son motif.
+
 ### Écritures des modules
 
 Ventes, achats, trésorerie, stock, paie et immobilisations passent leurs écritures eux-mêmes.
