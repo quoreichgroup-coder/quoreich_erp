@@ -33,7 +33,10 @@ Pas d'onglet « Tendances » séparé : une tendance vit avec son sujet.
 | Question | Composant |
 |---|---|
 | Comment cela évolue ? | `TimeLines` ; `TimeColumns` si des mois manquent |
-| Prévu contre réel, planning gelé contre réalisé, charge contre capacité | `PlanActual` |
+| Prévu contre réel, planning gelé contre réalisé | `PlanActual` |
+| Un poste est-il trop chargé ? | `Bullet` dans la ligne du tableau, trait à 100 % de la capacité, taux écrit |
+| Quand un poste déborde-t-il ? | `LoadColumns` : une colonne par jour, par semaine au-delà de deux mois, sous le trait de la capacité ; le dépassement change de couleur |
+| Quel poste, quel jour, qui ? | Grille du Gantt : « charge / capacité » par poste et par colonne, teinte à 80 % et 100 %, techniciens au dépliage |
 | Qui pèse le plus ? | `RankedBars`, dix au plus, « 10 sur N » écrit |
 | À quelle distance de l'objectif ? | `VarianceBars` |
 | Quelles causes d'abord ? | `Pareto`, un seul axe en % |

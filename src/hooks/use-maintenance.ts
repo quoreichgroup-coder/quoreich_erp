@@ -138,11 +138,12 @@ export function useMaintenanceEquipment(tenantId: string | undefined, id: string
 
 /** Lecture V231–V269 ; la clé suit l'action et ses paramètres, et toute écriture du module la rafraîchit. */
 export function useMaintenanceRead<T>(tenantId: string | undefined, action: MaintenanceReadAction, data: Record<string, unknown> = {},
-  enabled = true) {
+  enabled = true, /** La réponse précédente reste affichée pendant la nouvelle lecture. */ keep = false) {
   return useQuery({
     queryKey: [...key(tenantId ?? ""), action, JSON.stringify(data)],
     queryFn: () => call<T>(tenantId!, action, data),
     enabled: Boolean(tenantId) && enabled,
+    placeholderData: keep ? keepPreviousData : undefined,
     retry: false,
   });
 }

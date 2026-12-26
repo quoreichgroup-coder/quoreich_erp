@@ -764,7 +764,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           { path: "/maintenance/transactions", name: "Transactions", desc: "Onglets Notifications, Ordres de travail, Préventif (plans et stratégies, points de mesure, alertes, échéancier), Planification" },
           { path: "/maintenance/master-data", name: "Données de base", desc: "Emplacements fonctionnels, équipements, postes de travail, classes, gammes, calendriers, équipes et cycles de rotation" },
           { path: "/maintenance/reporting", name: "Rapports", desc: "Période et indicateurs (MTTR, MTBF, disponibilité), puis un onglet par rapport : Coûts, Fiabilité et Pareto, Tendances, Techniciens, Ordres" },
-          { path: "/maintenance/control", name: "Contrôle", desc: "Ordres en retard, notifications non traitées, écarts d'heures, séparation des tâches" },
+          { path: "/maintenance/control", name: "Contrôle", desc: "Un onglet par contrôle, avec son nombre de cas : ordres en retard, avis non traités, écarts d'heures, séparation des tâches" },
           { path: "/maintenance/settings", name: "Paramètres", desc: "Libération, préventif, clôture, comptabilisation, temps d'ouverture, planning figé, disponibilité des équipes, référentiels" },
         ]} />
         <p className="text-muted-foreground">Le module doit être actif pour la société (Administration → Modules). Rien n'est prérempli : référentiels, calendriers, gammes et comptes sont saisis par la société. Les équipements viennent du registre Stocks → Données de base → Matériel ; la maintenance les décrit et en suit l'historique. Guide complet : <code>docs/guides/guide-utilisateur-maintenance.md</code> (anglais : <code>user-guide-maintenance.en.md</code>).</p>

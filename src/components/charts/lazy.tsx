@@ -10,7 +10,9 @@ const LazyRankedBars = lazy(() => load().then((m) => ({ default: m.RankedBars })
 const LazyVarianceBars = lazy(() => load().then((m) => ({ default: m.VarianceBars })));
 const LazyPareto = lazy(() => load().then((m) => ({ default: m.Pareto })));
 const LazyWaterfall = lazy(() => load().then((m) => ({ default: m.Waterfall })));
+const LazyLoadColumns = lazy(() => load().then((m) => ({ default: m.LoadColumns })));
 
+export const LoadColumns = (props: ComponentProps<typeof LazyLoadColumns>) => <Suspense fallback={<div className="mb-6 h-52" aria-hidden />}><LazyLoadColumns {...props} /></Suspense>;
 export const PlanActual = (props: ComponentProps<typeof LazyPlanActual>) => <Suspense fallback={props.time ? <div className="mb-6 h-52" aria-hidden /> : wait(props.rows.length, 44, true)}><LazyPlanActual {...props} /></Suspense>;
 export const RankedBars = (props: ComponentProps<typeof LazyRankedBars>) => <Suspense fallback={wait(props.rows.length, 34)}><LazyRankedBars {...props} /></Suspense>;
 export const VarianceBars = (props: ComponentProps<typeof LazyVarianceBars>) => <Suspense fallback={wait(props.rows.length, 44)}><LazyVarianceBars {...props} /></Suspense>;

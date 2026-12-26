@@ -46,10 +46,21 @@ for (const largeur of [390, 1440]) {
     await page.setViewportSize({ width: largeur, height: 900 });
     await seedMaintenance(page);
     await page.goto("/maintenance/transactions?tab=planning");
-    // Trois postes, capacité et charge pour chacun.
-    await expect(barres(page, "load")).toHaveCount(6, { timeout: 30_000 });
-    await expect(page.getByTestId("eam-chart-load-over")).toContainText(/MEC : charge .* jour\(s\) en surcharge/);
-    await expect(page.getByRole("table", { name: "Charge des postes de travail" })).toBeVisible();
+    if (largeur >= 768) {
+      // Sur grand écran, la charge se lit sous la frise du Gantt : heures prévues / capacité par période.
+      const ressources = page.getByTestId("eam-gantt-load");
+      await expect(ressources).toBeVisible({ timeout: 30_000 });
+      await expect(ressources.getByTestId("eam-gantt-load-row").first()).toContainText("MEC");
+      await expect(ressources.getByTestId("eam-gantt-load-cell").first()).toHaveText(/^\d+(,\d+)?\/\d+/);
+    }
+    // La surcharge est écrite en clair, pas seulement colorée ; chaque poste montre sa charge contre sa capacité.
+    await expect(page.getByTestId("eam-load-over")).toContainText(/MEC : charge .* jour\(s\) en surcharge/, { timeout: 30_000 });
+    await expect(page.getByRole("img", { name: /^MEC : \d+ % de la capacité/ })).toBeVisible();
+    // Le poste ouvert donne sa charge dans le temps, sous le trait de sa capacité.
+    await page.getByRole("button", { name: "MEC — Mécanique", exact: true }).click();
+    await expect(graphe(page, "load").locator(".recharts-line-curve")).toHaveCount(1);
+    await expect(graphe(page, "load").locator(".recharts-bar-rectangle path").first()).toBeVisible();
+    await expect(page.getByRole("table", { name: "Opérations du poste" })).toBeVisible();
     expect(await sansDebordement(page)).toBeLessThanOrEqual(0);
   });
 }

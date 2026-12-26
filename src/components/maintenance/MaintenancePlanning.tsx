@@ -1,4 +1,3 @@
-import { LoadChart } from "@/components/maintenance/MaintenanceCharts";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -6,17 +5,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { ShutdownsCard } from "@/components/maintenance/MaintenanceShutdowns";
 import { BaselinesCard } from "@/components/maintenance/MaintenanceBaselines";
 import { PlanningAgenda } from "@/components/maintenance/planning/PlanningAgenda";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EMPTY_PLANNING_FILTER, filterPlanning, isPlanningFiltered, type PlanningFilter } from "@/lib/maintenance-views";
 import { GanttCard } from "@/components/maintenance/MaintenanceGantt";
-import { useMaintenanceRead } from "@/hooks/use-maintenance";
+import { CenterLoad } from "@/components/maintenance/planning/CenterLoad";
+import { GANTT_SCALES, calendarPeriod, extendWindow, openingWindow, type GanttScale } from "@/lib/maintenance-gantt";
+import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   CONFLICT_LABEL, ORDER_STATUS_LABEL, PRIORITY_LABEL, conflictText, shiftDates, uncountedLoad,
   type MaintenanceConflict, type MaintenancePlanning as Planning, type MaintenancePlanningOrder, type MaintenanceSetup, type MaintenanceShutdown, type OrderStatus,
@@ -25,8 +25,6 @@ import {
 import { tr } from "@/i18n";
 import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/common/grid";
 import { usePaged } from "@/components/maintenance/common/lists";
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-const addDays = (s: string, n: number) => { const d = new Date(`${s}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
 
 const OPEN_STATUSES: OrderStatus[] = ["draft", "released", "in_progress"];
 
@@ -39,15 +37,20 @@ const VIEWS = ["orders", "shutdowns", "baselines"];
 export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder }: {
   tenantId: string; setup: MaintenanceSetup; view: string | null; onView: (view: string | null) => void; onOpenOrder: (id: string) => void;
 }) {
-  const [from, setFrom] = useState(iso(new Date()));
-  const [weeks, setWeeks] = useState("4");
+  const [scale, setScale] = useState<GanttScale>("month");
+  // Les périodes ajoutées (« Période précédente / suivante ») allongent la fenêtre sans la remplacer.
+  const [period, setPeriod] = useState(() => openingWindow(setup.today));
+  const { from, to } = period;
   const [filter, setFilter] = useState<PlanningFilter>(EMPTY_PLANNING_FILTER);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const to = addDays(from, Number(weeks) * 7 - 1);
-  const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to });
+  const extend = (side: "before" | "after") => { const next = extendWindow(period, side, scale); return next ? () => setPeriod(next) : undefined; };
+  // Changer d'échelle garde le jour regardé : aujourd'hui s'il est dans la fenêtre, sinon son début.
+  const rescale = (next: GanttScale) => { setScale(next); setPeriod(setup.today >= from && setup.today <= to ? openingWindow(setup.today, next) : calendarPeriod(from, next)); };
+  const planning = useMaintenanceRead<Planning>(tenantId, "read_planning", { from, to, with_done: true }, true, true);
   const { run, busy } = useMaintenanceRun(tenantId);
   const [editing, setEditing] = useState<{ order: MaintenancePlanningOrder; start?: string; end?: string | null } | null>(null);
   const canPlan = setup.permissions["maintenance.plan"] === true;
+  const canExport = setup.permissions["maintenance.export"] === true;
   const current = VIEWS.includes(view ?? "") ? view! : "planning";
   const data = planning.data;
   const shown = data && filterPlanning(data, filter, setup);
@@ -56,12 +59,9 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
   return <div className="space-y-4">
     <Card>
       <CardContent className="space-y-3 pt-6">
-        <div className="grid grid-cols-2 items-end gap-3 max-md:[&>:nth-child(n+3)]:col-span-2 lg:grid-cols-4">
-          <TextField id="eam-planning-from" label={tr("maintenance:planning.du")} type="date" value={from} onChange={(v) => v && setFrom(v)} />
-          <FieldSelect id="eam-planning-weeks" label={tr("maintenance:planning.fenetre")} value={weeks} onChange={setWeeks}
-            options={["1", "2", "4", "8", "13"].map((w) => ({ value: w, label: tr("maintenance:tpl.weeks_n", { n: w }) }))} />
+        <div className="grid grid-cols-2 items-end gap-3 max-md:grid-cols-1 lg:grid-cols-5">
           {/* Au téléphone, les filtres sont repliés : l'agenda reste sur le premier écran. */}
-          <Button variant="outline" className="md:hidden" aria-expanded={filtersOpen} aria-controls="eam-planning-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+          <Button variant="outline" className="md:hidden" aria-expanded={filtersOpen} aria-controls="eam-planning-filters eam-planning-period" onClick={() => setFiltersOpen(!filtersOpen)}>
             {tr("maintenance:ui.filters")}{isPlanningFiltered(filter) && ` (${Object.values(filter).filter(Boolean).length})`}</Button>
           <div id="eam-planning-filters" className={filtersOpen ? "grid gap-3 md:contents" : "hidden md:contents"}>
             <FieldSelect id="eam-planning-location" label={tr("maintenance:ui.location")} value={filter.location} onChange={choose("location")}
@@ -77,8 +77,19 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
           </div>
           {isPlanningFiltered(filter) && <Button variant="outline" onClick={() => setFilter(EMPTY_PLANNING_FILTER)}>{tr("maintenance:ui.clear_filters")}</Button>}
         </div>
-        <p className="text-sm text-muted-foreground">{formatDate(from)} → {formatDate(to)}{data && shown && <> · <span data-testid="eam-planning-shown" role="status">
+        <div className="flex flex-wrap items-end gap-3 md:border-t md:pt-3">
+          {/* Même pli que les filtres au téléphone ; la période choisie reste écrite. */}
+          <div id="eam-planning-period" className={filtersOpen ? "contents" : "hidden md:contents"}>
+          <div className="w-44"><TextField id="eam-planning-from" label={tr("maintenance:planning.periode")} type="date" value={from} onChange={(v) => { if (v) setPeriod(calendarPeriod(v, scale)); }} /></div>
+          <div role="group" aria-label={tr("maintenance:gantt.scale")} className="inline-flex max-w-full flex-wrap rounded-md border border-input p-0.5" data-testid="eam-gantt-scale">
+            {GANTT_SCALES.map((k) => <Button key={k} type="button" size="sm" variant={scale === k ? "default" : "ghost"} className="h-8 px-3 max-md:h-11" aria-pressed={scale === k}
+              onClick={() => rescale(k)}>{tr(`maintenance:gantt.scale_${k}`)}</Button>)}
+          </div>
+          <Button type="button" size="sm" variant="outline" className="h-9 max-md:h-11" onClick={() => setPeriod(openingWindow(setup.today, scale))}>{tr("maintenance:gantt.legend_today")}</Button>
+          </div>
+          <p className="text-sm md:pb-2 text-muted-foreground"><span data-testid="eam-planning-window">{formatDate(from)} → {formatDate(to)}</span>{data && shown && <> · <span data-testid="eam-planning-shown" role="status">
           {tr("maintenance:tpl.orders_shown", { shown: shown.orders.length, total: data.orders.length })}</span></>}</p>
+        </div>
       </CardContent>
     </Card>
     {planning.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:planning.chargement")}</p>
@@ -93,10 +104,13 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
             <TabsTrigger value="baselines">{tr("maintenance:ui.view_baselines")}</TabsTrigger>
           </TabsList>
           <TabsContent value="planning" className="space-y-4">
-            <PlanningAgenda from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
-            <GanttCard from={from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder}
+            {/* Au téléphone, l'agenda commence aujourd'hui : on n'y remonte pas les jours passés du mois. */}
+            <PlanningAgenda from={setup.today > from && setup.today <= to ? setup.today : from} to={to} orders={shown.orders} shutdowns={data.shutdowns ?? []} onOpenOrder={onOpenOrder} />
+            <GanttCard from={from} to={to} orders={shown.orders} done={filterPlanning({ ...data, orders: data.done_orders ?? [] }, filter, setup).orders} shutdowns={data.shutdowns ?? []} centers={shown.work_centers} onOpenOrder={onOpenOrder}
+              tenantId={tenantId} scale={scale} canPlan={canPlan} canExport={canExport} busy={planning.isFetching} onRefresh={() => { void planning.refetch(); }}
+              onExtend={{ before: extend("before"), after: extend("after") }}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
-            <LoadCard centers={shown.work_centers} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
+            <CenterLoad centers={shown.work_centers} orders={data.orders} canExport={canExport} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
           </TabsContent>
           <TabsContent value="orders"><OpenOrdersCard orders={shown.orders} shutdowns={data.shutdowns ?? []} canPlan={canPlan}
             onSchedule={(order) => setEditing({ order })} onOpenOrder={onOpenOrder} /></TabsContent>
@@ -117,7 +131,7 @@ function ConflictsCard({ conflicts }: { conflicts: MaintenanceConflict[] }) {
   return <Card>
     <CardContent className="pt-6 text-sm" data-testid="eam-planning-conflicts">
       {conflicts.length === 0 ? <p className="text-muted-foreground">{tr("maintenance:planning.aucun_conflit_sur_la_fenetre")}</p>
-        : <details open={conflicts.length <= 5}>
+        : <details open={conflicts.length <= 2}>
           <summary className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
             <span className="mr-2 font-semibold">{tr("maintenance:planning.conflits")}{conflicts.length})</span>
             {kinds.map((k) => <Badge key={k} variant="outline" className="mb-1 mr-2">{CONFLICT_LABEL[k]} : {conflicts.filter((c) => c.kind === k).length}</Badge>)}
@@ -175,49 +189,6 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
         </TableBody>
       </Table>
       {pagedOrders.bar}
-    </CardContent>
-  </Card>;
-}
-
-function LoadCard({ centers, partial, missing, onOpenOrder }: {
-  centers: Planning["work_centers"]; partial: boolean; missing: ReturnType<typeof uncountedLoad>; onOpenOrder: (id: string) => void;
-}) {
-  return <Card>
-    <CardHeader><CardTitle>{tr("maintenance:planning.charge_des_postes_de_travail_heures_prevues")}</CardTitle></CardHeader>
-    <CardContent className="overflow-x-auto">
-      {partial && <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:ui.load_all_orders")}</p>}
-      {missing.orders.length > 0 && <div className="mb-3 rounded-md border border-warning/50 p-3 text-sm" data-testid="eam-load-missing">
-        <p className="font-medium">{tr("maintenance:load.title")}</p>
-        <ul className="list-disc pl-5">
-          {missing.noCenter.operations > 0 && <li>{tr("maintenance:load.no_center", { n: missing.noCenter.operations, hours: formatHours(missing.noCenter.hours) })}</li>}
-          {missing.noDate.operations > 0 && <li>{tr("maintenance:load.no_date", { n: missing.noDate.operations, hours: formatHours(missing.noDate.hours) })}</li>}
-        </ul>
-        <details className="mt-1">
-          <summary className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11">
-            {tr("maintenance:load.orders", { n: missing.orders.length })}</summary>
-          <div className="flex flex-wrap gap-1 pt-1">{missing.orders.map((o) => <Button key={o.id} size="sm" variant="ghost" className="font-mono text-xs"
-            onClick={() => onOpenOrder(o.id)}>{o.number}</Button>)}</div>
-        </details>
-      </div>}
-      {centers.length === 0 ? <p className="text-sm text-muted-foreground">
-        {tr("maintenance:planning.aucun_poste_de_travail_actif_creez_les_dans")}</p>
-        : <><LoadChart centers={centers} /><Table aria-label={tr("maintenance:planning.charge_des_postes_de_travail")} mobileColumns={[{ label: tr("maintenance:planning.poste"), kind: "primary" }, { label: tr("maintenance:planning.capacite") }, { label: tr("maintenance:planning.charge") }, { label: tr("maintenance:planning.jours_surcharges") }]}>
-          <TableHeader><TableRow><TableHead>{tr("maintenance:planning.poste")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.capacite")}</TableHead>
-            <TableHead className="md:text-right">{tr("maintenance:planning.charge")}</TableHead><TableHead className="md:text-right">{tr("maintenance:planning.jours_surcharges")}</TableHead></TableRow></TableHeader>
-          <TableBody>
-            {centers.map((c) => {
-              const capacity = c.days.reduce((s, d) => s + Number(d.capacity), 0);
-              const load = c.days.reduce((s, d) => s + Number(d.load), 0);
-              const over = c.days.filter((d) => Number(d.load) > Number(d.capacity)).length;
-              return <TableRow key={c.work_center_id}>
-                <TableCell>{c.code} — {c.name}</TableCell>
-                <TableCell className="md:text-right">{formatHours(capacity)}</TableCell>
-                <TableCell className="md:text-right">{formatHours(load)}</TableCell>
-                <TableCell className={`md:text-right ${over > 0 ? "font-semibold text-destructive" : ""}`}>{over}</TableCell>
-              </TableRow>;
-            })}
-          </TableBody>
-        </Table></>}
     </CardContent>
   </Card>;
 }

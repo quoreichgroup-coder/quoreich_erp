@@ -156,6 +156,26 @@ export function VarianceBars({ rows, valueLabel, format, better, onOpen, axisWid
   </ChartContainer>;
 }
 
+export type LoadRow = { key: string; label: string; title?: string; load: number; capacity: number };
+/** Charge contre capacité dans le temps : colonnes sous un palier de capacité. Ce qui dépasse le palier change de couleur. */
+export function LoadColumns({ rows, loadLabel, overLabel, capacityLabel, format }: { rows: LoadRow[]; loadLabel: string; overLabel: string; capacityLabel: string; format: Format }) {
+  const line = "hsl(var(--foreground))", over = "hsl(var(--destructive))";
+  const data = rows.map((r) => ({ ...r, within: Math.min(r.load, r.capacity), over: Math.max(0, r.load - r.capacity) }));
+  return <><ChartContainer config={{}} className={`aspect-auto h-52 w-full ${noFocusRing}`}>
+    <ComposedChart data={data} margin={{ left: 4, right: 12, top: 8 }} accessibilityLayer>
+      <CartesianGrid vertical={false} {...grid} />
+      <XAxis dataKey="label" tickLine={false} axisLine={false} tickMargin={6} interval="preserveStartEnd" />
+      <YAxis tickLine={false} axisLine={false} width={36} allowDecimals={false} tickFormatter={compact} />
+      {tooltip<(typeof data)[number]>((r) => [{ label: loadLabel, value: format(r.load), mark: "solid" }, { label: capacityLabel, value: format(r.capacity), mark: "line", color: line },
+        ...(r.over > 0 ? [{ label: overLabel, value: format(r.over), mark: "solid" as const, color: over }] : [])], (r) => r.title ?? r.label)}
+      <Bar dataKey="within" stackId="load" fill={ACTUAL} maxBarSize={24} isAnimationActive={false} />
+      <Bar dataKey="over" stackId="load" fill={over} maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false} />
+      <Line dataKey="capacity" type="step" stroke={line} strokeWidth={2} dot={false} isAnimationActive={false} />
+    </ComposedChart>
+  </ChartContainer>
+  <Legend items={[{ label: loadLabel, mark: "solid", color: ACTUAL }, { label: overLabel, mark: "solid", color: over }, { label: capacityLabel, mark: "line", color: line }]} /></>;
+}
+
 export type ParetoRow = { key: string; label: string; title: string; share: number; cumulative: number; value: string };
 /** Pareto sur un seul axe en % : la part de chacun et le cumul se lisent à la même échelle. */
 export function Pareto({ rows, shareLabel, cumulativeLabel, valueLabel }: { rows: ParetoRow[]; shareLabel: string; cumulativeLabel: string; valueLabel: string }) {

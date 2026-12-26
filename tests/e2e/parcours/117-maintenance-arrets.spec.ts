@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, codeAttribue, vuePlanning } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, vuePlanning, chercherOrdreOuvert } from "./maintenance-outils";
 
 /*
  * Maintenance V268 (module « en développement ») : un ordre qui exige l'arrêt de l'équipement crée un conflit tant qu'il
@@ -51,6 +51,7 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await page.goto("/maintenance/transactions?tab=planning&view=orders");
   const panneau = page.getByRole("tabpanel", { name: "Planification" });
   const ligne = panneau.locator("tr").filter({ hasText: objet });
+  await chercherOrdreOuvert(page, objet);
   await ligne.getByRole("button", { name: "Planifier" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Début").fill(jour(7));
@@ -64,7 +65,9 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   obs.etape("diagramme de Gantt : barre de l'ordre");
   await vuePlanning(page, "Planning");
   const barre = page.getByTestId("eam-gantt").getByRole("button", { name: new RegExp(`^${numero} `) });
-  await expect(barre).toHaveText(objet);
+  // L'objet se lit dans le tableau des ordres, à gauche de la frise : la barre ne porte plus de texte coupé.
+  await expect(page.getByTestId("eam-gantt").getByTestId("eam-gantt-row").filter({ hasText: numero })).toContainText(objet);
+  await expect(barre).toHaveAccessibleName(new RegExp(`^${numero} ${objet}`));
   await expect(barre).toHaveAccessibleName(/\d{2}\/\d{2}\/\d{4} → \d{2}\/\d{2}\/\d{4}$/);
 
   obs.etape("arrêt planifié et regroupement");
@@ -94,6 +97,7 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await expect(toast(page, "Ordres regroupés dans l'arrêt")).toBeVisible();
   await expect(ligneArret.locator("td").nth(5)).toHaveText("1", { useInnerText: true });
   await vuePlanning(page, "Ordres ouverts");
+  await chercherOrdreOuvert(page, objet);
   await expect(ligne).toContainText(arret);
   await expect(page.getByTestId("eam-planning-conflicts")).not.toContainText(`Ordre ${numero} : il exige un arrêt`);
 
@@ -107,6 +111,7 @@ test("maintenance : arrêt planifié et regroupement des ordres", async ({ page 
   await expect(d).toBeHidden();
   await expect(ligneArret).toContainText("Annulé");
   await vuePlanning(page, "Ordres ouverts");
+  await chercherOrdreOuvert(page, objet);
   await expect(ligne).toContainText("à rattacher");
 
   obs.etape("Gantt : la barre ouvre l'ordre");

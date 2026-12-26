@@ -20,7 +20,7 @@ Menu **Stocks → Maintenance** dans la barre latérale, organisé comme tous le
 | Transactions | `/maintenance/transactions` | Notifications, Ordres de travail, Préventif, Planification | Toutes les pièces du module : anomalies, ordres, plans préventifs, planning. `?tab=` ouvre un onglet. |
 | Données de base | `/maintenance/master-data` | Emplacements fonctionnels, Équipements, Postes de travail, Classes, Gammes, Calendriers | Structure technique et référentiels de préparation. |
 | Rapports | `/maintenance/reporting` | — | Indicateurs, coûts prévus et réels, fiabilité, Pareto des défaillances, liste des ordres exportable. |
-| Contrôle | `/maintenance/control` | — | Ordres en retard, notifications non traitées, écarts d'heures, état de la séparation des tâches. |
+| Contrôle | `/maintenance/control` | Ordres en retard, Avis non traités, Écarts d'heures, Séparation des tâches | Un contrôle par onglet, avec son nombre de cas. Chaque liste se trie, se filtre et s'exporte. |
 | Paramètres | `/maintenance/settings` | — | Libération, préventif, clôture, comptabilisation, temps d'ouverture, planning figé, référentiels. |
 
 Le module doit être actif pour la société (**Administration → Modules**). Sinon, chaque écran l'indique et aucune opération n'est acceptée.
@@ -134,7 +134,9 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 ### 5.4 Planification
 
 Onglet **Planification** :
-- **Gantt** des ordres ; on déplace un ordre à la souris ou au clavier ;
+- **Gantt** des ordres ; on déplace un ordre à la souris ou au clavier. La frise montre une période du calendrier : semaine, mois, trimestre ou semestre. « Période précédente » et « Période suivante » ajoutent la période voisine sans enlever celle affichée ;
+- **sous le Gantt**, l'onglet Ressources donne la charge et la capacité de chaque poste par jour, puis de chaque technicien quand on déplie le poste. L'onglet Indicateurs donne les ordres, les heures, le taux de charge et les arrêts ;
+- **charge des postes** : un tableau trié et filtré comme les autres. Un poste ouvre sa charge dans le temps et les opérations qui la font ;
 - conflits de capacité et de calendrier signalés avec leur cause ;
 - **report motivé** d'un ordre ;
 - **arrêts planifiés** : regrouper les ordres qui exigent un arrêt de l'équipement ;

@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { voirPeriode, capacitePoste } from "./maintenance-outils";
 
 /*
  * Maintenance après MVP, lot E6 (V443) : cycle de rotation 14/14, équipe d'un poste de travail, calendrier de l'équipe.
@@ -52,10 +53,8 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
 
   obs.etape("capacité du poste avant l'équipe : ancienne règle");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
-  const charge = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: poste });
-  await expect(charge.locator("td").nth(1)).not.toHaveText("0 h");
+  await voirPeriode(page, iso(lundi), "Semaine");
+  await expect(await capacitePoste(page, poste)).not.toHaveText("0 h");
 
   obs.etape("équipe active sans membre sur ce poste");
   await page.goto("/maintenance/master-data?tab=crews");
@@ -79,9 +78,8 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
 
   obs.etape("capacité du poste avec l'équipe : somme des membres, donc nulle");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
-  await expect(charge.locator("td").nth(1)).toHaveText("0 h", { useInnerText: true });
+  await voirPeriode(page, iso(lundi), "Semaine");
+  await expect(await capacitePoste(page, poste)).toHaveText("0 h", { useInnerText: true });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

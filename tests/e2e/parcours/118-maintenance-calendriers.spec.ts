@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { voirPeriode, capacitePoste } from "./maintenance-outils";
 
 /*
  * Maintenance V268 (module « en développement ») : calendrier industriel (lundi à samedi, jour chômé daté) rattaché à un
@@ -50,10 +51,8 @@ test("maintenance : calendrier industriel et capacité d'un poste", async ({ pag
 
   obs.etape("capacité de la semaine : 6 jours ouvrés moins le jour chômé");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Du", { exact: true }).fill(iso(lundi));
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("1");
-  const charge = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: poste });
-  await expect(charge.locator("td").nth(1)).toHaveText("40 h", { useInnerText: true });
+  await voirPeriode(page, iso(lundi), "Semaine");
+  await expect(await capacitePoste(page, poste)).toHaveText("40 h", { useInnerText: true });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

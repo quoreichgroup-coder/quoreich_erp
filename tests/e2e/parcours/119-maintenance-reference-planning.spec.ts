@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, vuePlanning } from "./maintenance-outils";
+import { chercherEquipement, vuePlanning, voirPeriode, chercherOrdreOuvert } from "./maintenance-outils";
 
 /*
  * Maintenance V268 (module « en développement ») : référence de planning figée, ordre replanifié avec un motif, puis
@@ -11,6 +11,13 @@ test.skip(!identifiants(), "identifiants du compte de test absents");
 
 const toast = (page: Page, text: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: text });
 const jour = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+
+/** Trimestre des ordres du parcours (J+60 à J+65) et le suivant : un ordre à cheval sur deux trimestres reste visible. */
+const voirTrimestre = (page: Page) => voirPeriode(page, jour(60), "Trimestre", true);
+const joursAffiches = async (page: Page) => {
+  const [du, au] = (await page.getByTestId("eam-planning-window").innerText()).split(" → ").map((d) => Date.parse(d.split("/").reverse().join("-")));
+  return Math.round((au - du) / 864e5) + 1;
+};
 
 test("maintenance : référence de planning et écarts", async ({ page }, testInfo) => {
   const obs = surveiller(page);
@@ -56,7 +63,8 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
   };
   const planifier = async (titre: string, debut: string, avecMotif: boolean) => {
     await page.goto("/maintenance/transactions?tab=planning&view=orders");
-    await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
+    await voirPeriode(page, jour(60), "Trimestre");
+    await chercherOrdreOuvert(page, titre);
     await page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: titre }).getByRole("button", { name: "Planifier" }).click();
     const f = page.getByRole("dialog");
     await f.getByLabel("Début").fill(debut);
@@ -83,15 +91,18 @@ test("maintenance : référence de planning et écarts", async ({ page }, testIn
 
   obs.etape("replanification motivée en glissant la barre du Gantt de 3 jours");
   await page.goto("/maintenance/transactions?tab=planning");
-  await page.getByLabel("Fenêtre", { exact: true }).selectOption("13");
+  await voirTrimestre(page);
+  // Les lignes changent de place à l'arrivée de la nouvelle période : on glisse la barre une fois la lecture finie.
+  await expect(page.getByRole("button", { name: "Actualiser" })).toBeEnabled();
   const barre = page.getByTestId("eam-gantt").getByRole("button", { name: new RegExp(`^${numero} `) });
-  await barre.scrollIntoViewIfNeeded();
+  // Au centre de la partie visible de la frise, à droite du tableau figé.
+  await barre.evaluate((e) => e.scrollIntoView({ block: "center", inline: "center" }));
   await expect(barre).toBeVisible();
   const piste = (await barre.locator("..").boundingBox())!, b = (await barre.boundingBox())!;
   const x = b.x + b.width / 2, y = b.y + b.height / 2;
   await page.mouse.move(x, y);
   await page.mouse.down();
-  await page.mouse.move(x + (piste.width * 3) / 91, y, { steps: 6 });
+  await page.mouse.move(x + (piste.width * 3) / (await joursAffiches(page)), y, { steps: 6 });
   await page.mouse.up();
   d = page.getByRole("dialog", { name: `Planifier ${numero}` });
   await expect(d.getByLabel("Début")).toHaveValue(jour(63));

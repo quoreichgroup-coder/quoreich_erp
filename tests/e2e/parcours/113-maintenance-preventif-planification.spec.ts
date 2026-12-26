@@ -1,6 +1,6 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { chercherEquipement, codeAttribue } from "./maintenance-outils";
+import { chercherEquipement, codeAttribue, chercherOrdreOuvert } from "./maintenance-outils";
 
 /*
  * Maintenance V231–V269 (module « en développement ») : poste de travail, point de compteur et plan préventif,
@@ -192,6 +192,7 @@ test("maintenance préventive : compteur, plan, alerte, planification, indicateu
   await expect(avis).toContainText("Panne");
 
   await page.goto("/maintenance/transactions?tab=planning&view=orders");
+  await chercherOrdreOuvert(page, `Vidange 250 h ${RUN}`);
   // L'ordre préventif arrive daté de son échéance : le reporter exige un motif.
   const ordre = page.getByRole("tabpanel", { name: "Planification" }).locator("tr").filter({ hasText: `Vidange 250 h ${RUN}` });
   await expect(ordre).toContainText(/OTM-\d{4}-\d{4}/);

@@ -72,7 +72,7 @@ export function RiskMatrix({ rows }: { rows: Rows }) {
             {r.cells.map((c, i) => { const codes = c.equipment.map((e) => e.equipment_code); return <TableCell key={c.band}
               className={cn("md:text-center md:align-top", codes.length > 0 && i > 0 && TINT[LEVELS.indexOf(r.level) + i])}>
               <span className="font-semibold">{codes.length || "—"}</span>
-              {codes.length > 0 && <div className="break-words text-xs text-muted-foreground">{codes.slice(0, 3).join(", ")}{codes.length > 3 ? ` +${codes.length - 3}` : ""}</div>}
+              {codes.length > 0 && <div className="break-words text-xs text-foreground">{codes.slice(0, 3).join(", ")}{codes.length > 3 ? ` +${codes.length - 3}` : ""}</div>}
             </TableCell>; })}
           </TableRow>)}</TableBody>
         </Table>
