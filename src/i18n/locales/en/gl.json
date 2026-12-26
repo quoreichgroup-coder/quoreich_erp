@@ -889,6 +889,7 @@
     "anomalies_a_examiner": "Anomalies to review",
     "controles_d_integrite_en_defaut": "Failed integrity checks",
     "livres_non_concordants": "Unreconciled ledgers",
+    "livres_en_attente": "{{n}} awaiting transfer",
     "periodes_ouvertes": "Open periods",
     "comptabilite_et_finance": "Accounting and finance",
     "ouvrir_les_parametres": "Control settings",

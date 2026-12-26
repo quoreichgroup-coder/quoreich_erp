@@ -40,6 +40,15 @@ test("encours : un client créditeur n'entre pas dans la répartition par risque
   await expect(page.getByText("Les brouillons ne comptent pas.", { exact: false })).toBeVisible();
 });
 
+test("encours et balance âgée : l'écart des pièces datées après aujourd'hui est annoncé ; parts de risque lisibles", async ({ page }) => {
+  await seed(page);
+  // Encours 6 620 000 ; à ce jour 6 000 000 : une facture de 620 000 est datée de demain.
+  await page.route("**/rest/v1/rpc/ar_aging_at*", (r) => r.fulfill({ json: [{ kind: "invoice", customer_id: "c1", outstanding: 6_000_000, days_overdue: 0 }] }));
+  await page.goto("/receivables/control", { waitUntil: "networkidle" });
+  await expect(page.locator("main")).toContainText(/dont 620\s000 de pièces datées après aujourd'hui/);
+  await expect(page.locator(".recharts-legend-wrapper")).toContainText(/· 98 %/);
+});
+
 const contexteAnglais = { language: "en", locale: "en-GB", timezone: "Africa/Ouagadougou", source_language: "fr", user_language: "en", user_locale: "en-GB",
   tenant_language: "fr", tenant_locale: "fr-BF", allowed_languages: ["fr", "en"], tenant_languages: [] };
 const donnees = [longClient, "Client à jour", "Client créditeur", "Comptable E2E", "Facture FAC-2026-000987 comptabilisée", "Avoir AV-2026-0001"];

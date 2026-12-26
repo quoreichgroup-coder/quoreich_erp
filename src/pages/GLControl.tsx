@@ -370,11 +370,14 @@ export default function GLControl() {
   const { data: periods = [] } = useGLPeriods();
 
   const open = (findings.data ?? []).filter((f) => !f.reviewed);
-  const kpis = [
+  const waiting = (recon.data ?? []).filter((r) => r.status === "pending").length;
+  const kpis: { label: string; value: number; icon: typeof Scale; bad: boolean; note?: string }[] = [
     { label: tr("gl:control.anomalies_critiques"), value: open.filter((f) => f.severity === "critical").length, icon: AlertTriangle, bad: true },
     { label: tr("gl:control.anomalies_a_examiner"), value: open.filter((f) => f.severity !== "critical").length, icon: Eye, bad: false },
     { label: tr("gl:control.controles_d_integrite_en_defaut"), value: (integrity.data ?? []).filter((c) => c.status !== "pass").length, icon: ShieldCheck, bad: true },
-    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => r.status !== "pass" && r.status !== "info").length, icon: Scale, bad: true },
+    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => !["pass", "info", "pending"].includes(r.status)).length, icon: Scale, bad: true,
+      // Un écart entièrement expliqué par le transfert à faire n'est pas une discordance : il est annoncé à part.
+      note: waiting ? tr("gl:control.livres_en_attente", { n: waiting }) : undefined },
     { label: tr("gl:control.periodes_ouvertes"), value: periods.filter((p: any) => p.status === "open").length, icon: Clock, bad: false },
   ];
 
@@ -388,7 +391,7 @@ export default function GLControl() {
         {kpis.map((k) => (
           <div key={k.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
             <k.icon className={cn("w-4 h-4", k.value > 0 && k.bad ? "text-destructive" : "text-primary")} />
-            <div><div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div><div className="text-lg font-semibold">{k.value}</div></div>
+            <div><div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div><div className="text-lg font-semibold">{k.value}</div>{k.note && <div className="text-[10px] text-muted-foreground">{k.note}</div>}</div>
           </div>
         ))}
       </div>

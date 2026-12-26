@@ -16,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { Plus, Search, Pencil, Trash2, Users, Loader2 } from "lucide-react";
-import { useCustomers, useCreateCustomer, useUpdateCustomer, useDeleteCustomer, useSetCustomersStatus, type Customer } from "@/hooks/use-ar-data";
+import { useARGeneralSettings, useARPaymentTerms, useCustomers, useCreateCustomer, useUpdateCustomer, useDeleteCustomer, useSetCustomersStatus, type Customer } from "@/hooks/use-ar-data";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { formatMoney } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -35,6 +35,8 @@ const Customers = () => {
   const createCustomer = useCreateCustomer();
   const baseCurrency = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
+  const { data: settings } = useARGeneralSettings();
+  const { data: terms = [] } = useARPaymentTerms();
   const updateCustomer = useUpdateCustomer();
   const deleteCustomer = useDeleteCustomer();
   // Actions groupées : sélection de fiches, export, activation / désactivation.
@@ -54,9 +56,15 @@ const Customers = () => {
     (c.email || "").toLowerCase().includes(search.toLowerCase())
   );
 
+  // Une nouvelle fiche part des valeurs par défaut de la société (Paramètres → Général) ; chacune reste modifiable.
   const openCreate = () => {
     setEditingCustomer(null);
-    setForm(emptyForm);
+    const term = terms.find((t) => t.code === settings?.default_payment_term_code);
+    const devise = settings?.default_currency;
+    setForm({
+      ...emptyForm, credit_limit: Number(settings?.default_credit_limit ?? 0), payment_terms: term?.days ?? emptyForm.payment_terms,
+      currency: devise && devise !== baseCurrency && currencyChoices(baseCurrency, rates, null).includes(devise) ? devise : "",
+    });
     setDialogOpen(true);
   };
 
@@ -270,6 +278,10 @@ const Customers = () => {
               <label className="grid gap-1.5">
                 <span>{tr("receivables:customers.field_limit", { currency })}</span>
                 <Input type="number" value={form.credit_limit} onChange={e => setForm(f => ({ ...f, credit_limit: Number(e.target.value) }))} />
+              </label>
+              <label className="grid gap-1.5">
+                <span>{tr("receivables:customers.field_terms")}</span>
+                <Input type="number" min={0} max={365} value={form.payment_terms} onChange={e => setForm(f => ({ ...f, payment_terms: Math.max(0, Math.trunc(Number(e.target.value))) }))} />
               </label>
             </div>
             <div className="grid gap-1.5">

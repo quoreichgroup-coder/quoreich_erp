@@ -849,6 +849,10 @@
     "action": "Autoriser le dépassement",
     "prompt": "Motif de l'autorisation de dépassement de budget"
   },
+  "fiscal_year": {
+    "current": "Exercice {{code}} ({{from}} au {{to}})",
+    "none": "Aucun exercice en cours"
+  },
   "ledger_grid": {
     "clear": "Effacer les filtres et le tri",
     "by_account": "Total par compte",

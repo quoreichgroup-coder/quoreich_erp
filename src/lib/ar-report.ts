@@ -51,7 +51,7 @@ export function reportRows(source: ReportSource, data: ReportData, asOf: string,
       return {
         id: i.id, client: i.customer?.name ?? "—", invoice_no: i.invoice_number, date: i.invoice_date, due_date: i.due_date,
         amount_ht: Number(i.subtotal), tva: Number(i.tax_amount), amount_ttc: Number(i.total), paid: Number(i.amount_paid), balance,
-        status: i.status === "draft" || i.status === "cancelled" ? i.status : !open ? "paid" : late ? "overdue" : "open",
+        status: i.status === "draft" || i.status === "cancelled" ? i.status : !open ? "paid" : late ? "overdue" : Number(i.amount_paid) > 0 ? "partially_paid" : "open",
         aging_bucket: open ? bucketIndex(late ? daysBetween(i.due_date!, asOf) : 0, limits) : null, currency: i.currency ?? baseCurrency,
       };
     });
@@ -84,7 +84,7 @@ export function filterReport(source: ReportSource, rows: ReportRow[], f: ReportF
     if (source === "invoices") {
       // Sans choix : les factures émises. Un brouillon n'est pas une vente, une facture annulée n'est plus due.
       const s = f.status || "issued";
-      if (s === "issued" ? r.status === "draft" || r.status === "cancelled" : s === "open" ? r.status !== "open" && r.status !== "overdue" : r.status !== s) return false;
+      if (s === "issued" ? r.status === "draft" || r.status === "cancelled" : s === "open" ? !["open", "partially_paid", "overdue"].includes(String(r.status)) : r.status !== s) return false;
     }
     if (f.client && r.client !== f.client) return false;
     // La balance âgée et l'encours sont une position à une date : ils ne se coupent pas par période.

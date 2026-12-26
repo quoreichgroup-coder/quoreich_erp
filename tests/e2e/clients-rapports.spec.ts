@@ -47,3 +47,31 @@ test("tableau de bord et rapports : mêmes montants que la balance âgée", asyn
   await page.goto("/receivables", { waitUntil: "networkidle" });
   await expect(page.locator("main")).toContainText(montant("2 040 000"));
 });
+
+test("rapports : les graphiques ont leurs libellés et leur échelle", async ({ page }) => {
+  await seed(page);
+  await page.goto("/receivables/reporting", { waitUntil: "networkidle" });
+  const axes = page.locator(".recharts-cartesian-axis-tick-value");
+  await expect(axes.filter({ hasText: "Non échu" })).toHaveCount(1);
+  await expect(axes.filter({ hasText: "Clinique" })).toHaveCount(1);
+});
+
+test("nouveau client : la fiche part des valeurs par défaut de la société, délai compris", async ({ page }) => {
+  await page.route(/\/rest\/v1\/ar_general_settings/, (r) => r.fulfill({ json: { tenant_id: "t-1", default_payment_term_code: "NET45", default_currency: "XOF", default_credit_limit: 2_500_000 } }));
+  await page.route(/\/rest\/v1\/ar_payment_terms/, (r) => r.fulfill({ json: [{ id: "p1", tenant_id: "t-1", code: "NET45", label: "45 jours", days: 45, discount_percent: 0, is_active: true }] }));
+  let envoye: Record<string, unknown> = {};
+  await page.route(/\/rest\/v1\/customers/, (r) => {
+    if (r.request().method() !== "POST") return r.fallback();
+    envoye = r.request().postDataJSON();
+    return r.fulfill({ status: 201, json: { id: "c9", ...envoye } });
+  });
+  await page.goto("/customers", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Ajouter un client" }).click();
+  const fiche = page.getByRole("dialog");
+  await expect(fiche.getByLabel("Limite de crédit (XOF)")).toHaveValue("2500000");
+  await expect(fiche.getByLabel("Délai de paiement (jours)")).toHaveValue("45");
+  await fiche.getByLabel("Délai de paiement (jours)").fill("60");
+  await fiche.getByPlaceholder(/.+/).first().fill("Hôtel Le Baobab");
+  await fiche.getByRole("button", { name: "Créer le client" }).click();
+  await expect.poll(() => [envoye.name, envoye.credit_limit, envoye.payment_terms]).toEqual(["Hôtel Le Baobab", 2_500_000, 60]);
+});

@@ -889,6 +889,7 @@
     "anomalies_a_examiner": "Anomalies à examiner",
     "controles_d_integrite_en_defaut": "Contrôles d'intégrité en défaut",
     "livres_non_concordants": "Livres non concordants",
+    "livres_en_attente": "{{n}} en attente de transfert",
     "periodes_ouvertes": "Périodes ouvertes",
     "comptabilite_et_finance": "Comptabilité et finance",
     "ouvrir_les_parametres": "Paramètres des contrôles",

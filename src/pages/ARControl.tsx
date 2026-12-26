@@ -16,9 +16,9 @@ import {
   Bell, Mail, Smartphone, CreditCard, Loader2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { PieChart, Pie, Cell, Legend, ResponsiveContainer, Tooltip } from "recharts";
 import {
-  useARCreditExposure,
+  useARAgingAt, useARCreditExposure,
   useARNotificationRules, useToggleARNotificationRule,
   useARNotificationLog,
   usePeriodLocks, useTogglePeriodLock, useARAuditTrail, useARGeneralSettings,
@@ -69,6 +69,9 @@ export default function ARControl() {
   const breachedCount = exposures.filter(c => c.outstanding > c.credit_limit && c.credit_limit > 0).length;
   const highRiskCount = exposures.filter(c => c.risk_score >= 80).length;
   const totalExposure = exposures.reduce((s, c) => s + c.outstanding, 0);
+  // L'encours engage aussi les factures datées après aujourd'hui ; la balance âgée s'arrête au jour. L'écart se dit.
+  const { data: position } = useARAgingAt(new Date().toISOString().slice(0, 10));
+  const futureExposure = position && exposures.length ? totalExposure - position.reduce((s, d) => s + Number(d.outstanding), 0) : 0;
 
   const segmentPieData = useMemo(() => {
     // Group by risk band as a proxy for segment until customer segments are added
@@ -87,6 +90,7 @@ export default function ARControl() {
     });
     return buckets.filter(b => b.value > 0);
   }, [exposures]);
+  const pieTotal = segmentPieData.reduce((s, b) => s + b.value, 0) || 1;
 
   return (
     <PageShell>
@@ -99,14 +103,16 @@ export default function ARControl() {
         {[
           { label: tr("receivables:control.kpi_breaches"), value: String(breachedCount), icon: AlertTriangle, color: "text-destructive" },
           { label: tr("receivables:control.kpi_high_risk"), value: String(highRiskCount), icon: ShieldCheck, color: "text-destructive" },
-          { label: tr("receivables:control.kpi_exposure", { currency }), value: fmt(totalExposure), icon: CreditCard, color: "text-primary" },
+          { label: tr("receivables:control.kpi_exposure", { currency }), value: fmt(totalExposure), icon: CreditCard, color: "text-primary",
+            note: Math.abs(futureExposure) >= 1 ? tr("receivables:control.kpi_exposure_future", { amount: fmt(futureExposure) }) : undefined },
           { label: tr("receivables:control.kpi_rules"), value: String(notifRules.filter(r => r.is_active).length), icon: Bell, color: "text-primary" },
-        ].map((kpi) => (
+        ].map((kpi: { label: string; value: string; icon: typeof Bell; color: string; note?: string }) => (
           <div key={kpi.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
             <kpi.icon className={cn("w-4 h-4", kpi.color)} />
             <div>
               <div className="text-[10px] text-muted-foreground uppercase tracking-wider">{kpi.label}</div>
               <div className="text-lg font-semibold text-foreground tabular-nums">{kpi.value}</div>
+              {kpi.note && <div className="text-[10px] text-muted-foreground">{kpi.note}</div>}
             </div>
           </div>
         ))}
@@ -187,11 +193,13 @@ export default function ARControl() {
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
-                    <Pie data={segmentPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={70} innerRadius={35}
-                      label={({ name, percent }) => `${name} ${((percent || 0) * 100).toFixed(0)}%`} labelLine={false}>
+                    <Pie data={segmentPieData} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={62} innerRadius={32}>
                       {segmentPieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                     </Pie>
                     <Tooltip formatter={(v: number) => `${fmt(v)} ${currency}`} />
+                    {/* Part en légende : écrite autour de l'anneau, elle sortait de la carte. */}
+                    <Legend iconSize={8} wrapperStyle={{ fontSize: 11 }}
+                      formatter={(name, item) => `${name} · ${formatNumber((Number((item?.payload as { value?: number } | undefined)?.value) || 0) / pieTotal * 100, { maximumFractionDigits: 0 })} %`} />
                   </PieChart>
                 </ResponsiveContainer>
               )}

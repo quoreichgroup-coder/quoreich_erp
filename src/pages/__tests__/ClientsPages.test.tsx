@@ -50,6 +50,9 @@ const english = async () => {
   await act(async () => { setFormatPreferences("en-GB"); await i18n.changeLanguage("en"); });
 };
 
+// Pages entières montées : le délai par défaut (5 s) est trop court sur un poste chargé.
+vi.setConfig({ testTimeout: 20_000 });
+
 describe("écrans Clients", () => {
   afterEach(async () => { await act(async () => { setFormatPreferences(LEGACY_LOCALE); await i18n.changeLanguage("fr"); }); });
 

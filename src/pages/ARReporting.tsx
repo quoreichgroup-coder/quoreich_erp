@@ -174,7 +174,7 @@ export default function ARReporting() {
                 {source === "invoices" && <label className="space-y-1 text-[11px]">{L("status")}
                   <select className={field} value={filters.status ?? ""} onChange={(e) => set({ status: e.target.value })}>
                     <option value="">{L("status_issued")}</option><option value="open">{L("status_unpaid")}</option>
-                    {["overdue", "paid", "draft", "cancelled"].map((s) => <option key={s} value={s}>{tr(`receivables:common.status_${s}`)}</option>)}
+                    {["partially_paid", "overdue", "paid", "draft", "cancelled"].map((s) => <option key={s} value={s}>{tr(`receivables:common.status_${s}`)}</option>)}
                   </select></label>}
                 <label className="space-y-1 text-[11px]">{tr("receivables:common.client")}
                   <select className={field} value={filters.client ?? ""} onChange={(e) => set({ client: e.target.value })}><option value="">{L("all")}</option>{clients.map((n) => <option key={n}>{n}</option>)}</select></label>
@@ -237,8 +237,9 @@ export default function ARReporting() {
                 <div className="h-52"><ResponsiveContainer width="100%" height="100%">
                   <BarChart data={g.data} layout={g.id === "top" ? "vertical" : "horizontal"}>
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    {g.id === "top" ? <><XAxis type="number" tickFormatter={compact} tick={{ fontSize: 10 }} /><YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 10 }} /></>
-                      : <><XAxis dataKey="name" tick={{ fontSize: 10 }} /><YAxis tickFormatter={compact} tick={{ fontSize: 10 }} /></>}
+                    {/* Axes en enfants directs : recharts ignore ceux qu'un fragment regroupe (ni libellé, ni échelle). */}
+                    {g.id === "top" ? <XAxis type="number" tickFormatter={compact} tick={{ fontSize: 10 }} /> : <XAxis dataKey="name" tick={{ fontSize: 10 }} />}
+                    {g.id === "top" ? <YAxis type="category" dataKey="name" width={110} tick={{ fontSize: 10 }} /> : <YAxis tickFormatter={compact} tick={{ fontSize: 10 }} />}
                     <Tooltip formatter={(v: number) => [`${fmt(v)} ${currency}`, L("c_balance")]} />
                     <Bar dataKey="amount" fill="hsl(var(--primary))" />
                   </BarChart>

@@ -12,7 +12,7 @@ async function seed(page: Page) {
 
 async function ouvrir(page: Page) {
   await page.goto("/receivables/settings", { waitUntil: "networkidle" });
-  await page.getByRole("main").getByRole("tab", { name: "Comptabilisation" }).click();
+  await page.getByRole("main").getByRole("tab", { name: /^(Comptabilisation|Posting|Accounting)$/ }).click();
   const panneau = page.getByTestId("account-sets-customer");
   await expect(panneau.getByText("GROUPE", { exact: true })).toBeVisible();
   return panneau;
