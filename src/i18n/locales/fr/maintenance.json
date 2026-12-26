@@ -849,7 +849,8 @@
       "postponement_reason": "Motif de report",
       "damage": "Dommage",
       "object_part": "Partie d'objet",
-      "detection": "Mode de détection"
+      "detection": "Mode de détection",
+      "waiting_reason": "Motif d'attente"
     },
     "criticality": {
       "low": "Faible",
@@ -985,7 +986,10 @@
       "replacement_value": "Valeur de remplacement modifiée",
       "issue_unplanned": "Pièces sorties hors prévision",
       "save_order_link": "Relation entre ordres enregistrée",
-      "delete_order_link": "Relation entre ordres retirée"
+      "delete_order_link": "Relation entre ordres retirée",
+      "wait": "Mise en attente",
+      "resume": "Reprise des travaux",
+      "reopen": "Réouverture"
     }
   },
   "lib": {
@@ -1249,7 +1253,7 @@
     "status_filter": "Statut",
     "all_statuses": "Tous les statuts",
     "kpi_backlog": "Ordres ouverts",
-    "kpi_backlog_hours": "Heures en attente",
+    "kpi_backlog_hours": "Heures à réaliser",
     "kpi_overdue": "Ordres en retard",
     "kpi_notifications": "Avis à traiter",
     "kpi_compliance": "Respect du préventif (mois)",
@@ -1707,7 +1711,8 @@
     "stock_line": "En stock : {{stock}}. Déjà prévu sur des ordres : {{reserved}}.",
     "add_item": "Ajouter un article",
     "reason": "Motif",
-    "reason_example": "Exemple : joint abîmé au démontage"
+    "reason_example": "Exemple : joint abîmé au démontage",
+    "waiting": "À servir"
   },
   "layouts": {
     "button": "Disposition : {{name}}",
@@ -2349,8 +2354,7 @@
     "batch_expiry": "Lot {{number}}, péremption {{date}}",
     "serials": "N° {{list}}",
     "cancel_issue": "Annuler la sortie",
-    "cancel_title": "Annuler la sortie de {{quantity}} {{item}}",
-    "cancel_help": "À utiliser pour une erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Pour des pièces non utilisées, choisissez « Retourner des pièces ».",
+    "cancel_help": "À utiliser pour une erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Une pièce qui n’était pas prévue quitte aussi l’ordre. Pour une partie de la quantité ou des pièces non utilisées, choisissez « Retourner des pièces ».",
     "cancel_done": "Sortie annulée, pièces remises en stock",
     "return_help": "Pièces non utilisées qui reviennent au magasin. Elles gardent leur lot et leur numéro de série d’origine.",
     "quantity_back": "Quantité retournée ({{max}} au plus)",
@@ -2358,7 +2362,23 @@
     "bin_back": "Emplacement de rangement",
     "bin_usual": "Emplacement habituel",
     "reason_optional": "Motif (facultatif)",
-    "date_by": "Date, par"
+    "date_by": "Date, par",
+    "cancel_pick_title": "Annuler la sortie de l’ordre {{number}}",
+    "cancel_lines": "Pièces à remettre en stock",
+    "cancel_submit": "Remettre en stock ({{n}})",
+    "not_cancellable": "Plus annulable : pièces déjà retournées ou ordre clôturé",
+    "recent": "Sorties récentes",
+    "recent_help": "Ce qui vient de sortir du stock, tous ordres confondus. Une erreur s’annule ici, pour toute la sortie ou pour les lignes choisies.",
+    "recent_empty": "Aucune sortie sur cette période.",
+    "recorded": "Enregistrée le",
+    "items": "Pièces",
+    "state": "État",
+    "state_active": "Sortie",
+    "state_partly": "Annulée en partie",
+    "state_cancelled": "Annulée",
+    "period": "Période",
+    "last_days": "{{n}} derniers jours",
+    "truncated": "Les 500 sorties les plus récentes sont affichées : réduisez la période."
   },
   "codes": {
     "code": "Code",
@@ -2660,5 +2680,50 @@
     "rejected": "Rejetée",
     "converted": "Commandée",
     "cancelled": "Annulée"
+  },
+  "waits": {
+    "command": "Mettre en attente",
+    "edit": "Modifier l'attente",
+    "title": "Mettre en attente l'ordre {{number}}",
+    "edit_title": "Attente de l'ordre {{number}}",
+    "help": "Le statut de l'ordre ne change pas. Le temps et les pièces restent possibles ; la clôture technique attend la reprise.",
+    "reason": "Motif d'attente",
+    "expected": "Reprise prévue",
+    "expected_past": "Choisissez aujourd'hui ou un jour plus tard.",
+    "note": "Note",
+    "submit": "Mettre en attente",
+    "save": "Enregistrer",
+    "standard": {
+      "PIECES": "Pièces",
+      "ARRET": "Arrêt de l'équipement",
+      "PRESTATAIRE": "Prestataire",
+      "PERSONNEL": "Main-d'œuvre",
+      "SECURITE": "Sécurité"
+    },
+    "done": "Ordre mis en attente",
+    "resume": "Reprendre les travaux",
+    "resumed": "Travaux repris",
+    "blocks_close": "Clôture technique : reprenez d'abord les travaux.",
+    "waiting_for": "En attente : {{reason}}.",
+    "since": "Depuis le {{day}}, par {{name}}.",
+    "expected_on": "Reprise prévue le {{day}}",
+    "expected_missed": "Reprise prévue le {{day}}, dépassée",
+    "reopen": "Rouvrir l'ordre",
+    "reopen_title": "Rouvrir l'ordre {{number}}",
+    "reopen_help": "L'ordre redevient « en cours ». Le compte rendu est gardé, vous le complétez à la prochaine clôture. Pour un travail de plus, ajoutez une opération.",
+    "reopen_reason": "Motif",
+    "reopen_notice": "Rouvrir aussi l'avis {{number}}",
+    "reopened": "Ordre rouvert",
+    "tab": "En attente",
+    "column": "Attente",
+    "tile": "Ordres en attente",
+    "report_title": "Attentes par motif",
+    "report_help": "Jours pendant lesquels des ordres ont attendu, dans la période choisie.",
+    "report_empty": "Aucune attente sur la période.",
+    "days": "{{n}} j",
+    "col_days": "Jours d'attente",
+    "col_average": "Moyenne par attente",
+    "col_orders": "Ordres",
+    "col_open": "Encore en attente"
   }
 }

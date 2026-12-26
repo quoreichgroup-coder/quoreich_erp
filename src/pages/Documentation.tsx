@@ -782,7 +782,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Préventif et clôture : horizon d'appel, tolérance, contrôles de fin d'intervention obligatoires avant la clôture technique.</li>
             <li>Comptabilisation : compte de charge et compte de contrepartie de la main-d'œuvre ; compte des pièces consommées (vide = variation de stock ; le changer exige aussi le droit sur le plan comptable). Si le plan remplace un de ces comptes, le paramétrage suit le nouveau compte.</li>
             <li>Disponibilité : heures d'ouverture par jour ouvré, calendrier d'ouverture, approbation du planning figé par un tiers.</li>
-            <li>Référentiels : symptômes, causes, dommages, parties d'objet, motifs de refus et de report.</li>
+            <li>Référentiels : symptômes, causes, dommages, parties d'objet, motifs de refus, de report et d'attente.</li>
           </ul>
         </DocSub>
         <DocSub id="maint-donnees" title={"13.3 Données de base"}>
@@ -800,9 +800,11 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li><strong className="text-foreground">Liste de prélèvement</strong> : l'onglet « Prélèvement » montre les ordres qui attendent des pièces. Préparez-en un ou plusieurs, imprimez, prélevez, corrigez la quantité sortie, puis « Sortir du stock ».</li>
             <li><strong className="text-foreground">Sortie non prévue</strong> : consommable ou pièce oubliée, sortie du stock sur un ordre ouvert avec son motif. Pour des consommables d'atelier sans travail précis, ouvrez un ordre permanent.</li>
             <li><strong className="text-foreground">Relations</strong> : reliez deux ordres (fin → début, début → début, décalage en jours) dans l'onglet « Relations » ou en tirant une barre du Gantt vers une autre. Une date trop tôt est signalée ; « Recaler les suivants » les déplace à la demande.</li>
-            <li>« Annuler la sortie » corrige une erreur : les pièces reviennent au même emplacement, avec le même lot et le même coût. « Retourner des pièces » sert aux pièces non utilisées.</li>
+            <li>« Annuler la sortie » corrige une erreur, depuis l'ordre ou depuis « Prélèvement », onglet « Sorties récentes ». Une sortie entière s'annule en une fois : les pièces reviennent au même emplacement, avec le même lot et le même coût. « Retourner des pièces » sert aux pièces non utilisées.</li>
             <li>Urgence : déclarer, créer et libérer l'ordre en un geste. « Travail déjà fait » consigne une petite intervention sans créer d'ordre.</li>
             <li>Exécution : sortie et retour de pièces (mouvement de stock et écriture avec la section analytique de l'ordre), temps réels et contre-passation, contrôles, pièces jointes, confirmation finale.</li>
+            <li><strong className="text-foreground">Mettre en attente</strong> : dire pourquoi un ordre n'avance pas (pièces, arrêt, prestataire…). Son statut ne change pas ; la clôture technique attend « Reprendre les travaux ». Les jours d'attente par motif sont dans « Rapports », onglet « Conduite du travail ».</li>
+            <li><strong className="text-foreground">Rouvrir l'ordre</strong> : avec un motif, tant que la clôture financière n'est pas faite. Le compte rendu est gardé et se complète à la prochaine clôture.</li>
             <li>Clôture technique (compte rendu, cause, état de l'équipement), puis clôture financière : coûts figés et, si paramétré, main-d'œuvre comptabilisée.</li>
           </ul>
         </DocSub>

@@ -15,6 +15,7 @@ import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL, type MaintenanceSetup, 
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 const WorkIndicators = lazy(() => import("@/components/maintenance/MaintenanceWorkIndicators").then((m) => ({ default: m.WorkIndicators })));
+const WaitsReport = lazy(() => import("@/components/maintenance/orders/OrderWaits").then((m) => ({ default: m.WaitsReport })));
 const MaintenanceTrends = lazy(() => import("@/components/maintenance/MaintenanceTrends"));
 const EquipmentCostsReport = lazy(() => import("@/components/maintenance/reliability/EquipmentCosts").then((m) => ({ default: m.EquipmentCostsReport })));
 const TechnicianHoursReport = lazy(() => import("@/components/maintenance/MaintenanceTechnicians").then((m) => ({ default: m.TechnicianHoursReport })));
@@ -59,8 +60,9 @@ function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: Main
       <TabsContent value="costs" className="space-y-4"><Suspense fallback={<TrendsWait cards={1} title />}><MaintenanceTrends tenantId={tenantId} topic="costs" canExport={canExport} /></Suspense>
         <CostsReport tenantId={tenantId} period={period} canExport={canExport} />
         <Suspense fallback={null}><EquipmentCostsReport tenantId={tenantId} period={period} canExport={canExport} /></Suspense></TabsContent>
-      <TabsContent value="work"><Suspense fallback={null}><WorkIndicators tenantId={tenantId} period={period} canExport={canExport}
-        trends={<MaintenanceTrends tenantId={tenantId} topic="work" canExport={canExport} />} /></Suspense></TabsContent>
+      <TabsContent value="work" className="space-y-4"><Suspense fallback={null}><WorkIndicators tenantId={tenantId} period={period} canExport={canExport}
+        trends={<MaintenanceTrends tenantId={tenantId} topic="work" canExport={canExport} />} /></Suspense>
+        <Suspense fallback={null}><WaitsReport tenantId={tenantId} period={period} canExport={canExport} /></Suspense></TabsContent>
       <TabsContent value="reliability" className="space-y-4"><Suspense fallback={<TrendsWait cards={4} title />}><MaintenanceTrends tenantId={tenantId} topic="reliability" canExport={canExport} /></Suspense>
         <ReliabilityReport tenantId={tenantId} period={period} canExport={canExport} /></TabsContent>
       <TabsContent value="technicians"><Suspense fallback={null}><TechnicianHoursReport tenantId={tenantId} canExport={canExport} /></Suspense></TabsContent>

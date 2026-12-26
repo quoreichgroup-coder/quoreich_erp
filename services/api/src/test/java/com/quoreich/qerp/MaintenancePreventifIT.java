@@ -109,6 +109,14 @@ class MaintenancePreventifIT {
       order = rpc(planner, "confirm", versioned(order).put("hours", 1).put("work_date", done.toString()).put("final", true)).path("order");
       rpc(planner, "close_technical", versioned(order).put("closing_notes", "Fait").put("equipment_condition", "serviceable"));
       assertThat(calls(plan, "status||' '||completed_on")).isEqualTo("completed " + done);
+      // V503 : rouvert puis reclos avec un travail plus récent, l'appel prend la nouvelle date ; aucun appel de plus.
+      if (plan == fixed) {
+        JsonNode reopened = rpc(planner, "reopen_order", versioned(order(plan, 0)).put("reason", "Bruit anormal")).path("order");
+        assertThat(calls(plan, "status")).isEqualTo("completed");
+        reopened = rpc(planner, "confirm", versioned(reopened).put("hours", 1).put("work_date", done.plusDays(1).toString())).path("order");
+        rpc(planner, "close_technical", versioned(reopened).put("closing_notes", "Resserré").put("equipment_condition", "serviceable"));
+        assertThat(calls(plan, "status||' '||completed_on")).isEqualTo("completed " + done.plusDays(1));
+      }
     }
     assertThat(read(fixed).path("next").get(0).path("due_date").asString()).isEqualTo(LocalDate.now().plusDays(30).toString());
     assertThat(read(after).path("next").get(0).path("due_date").asString()).isEqualTo(done.plusDays(30).toString());

@@ -65,7 +65,7 @@ Séparation des tâches appliquée par la base de données :
 
 Droit `maintenance.settings`. L'écran a sept onglets. Chaque bloc s'enregistre séparément, et changer d'onglet garde la saisie commencée.
 
-1. **Données de base** : symptômes, causes, dommages, parties d'objet, motifs de refus et de report ; types d'avis avec le type d'ordre proposé ; délais par priorité. Un référentiel se désactive, il ne se supprime pas.
+1. **Données de base** : symptômes, causes, dommages, parties d'objet, motifs de refus, de report et d'attente ; types d'avis avec le type d'ordre proposé ; délais par priorité. Un référentiel se désactive, il ne se supprime pas.
 2. **Ordres de travail** :
    - « L'auteur d'un ordre ne peut pas le libérer ». Activé par défaut ;
    - contrôles avant la libération et avant la clôture technique : pour chacun, ne pas contrôler, avertir ou bloquer ;
@@ -115,7 +115,7 @@ Deux raccourcis :
 
 ### 5.2 Ordre de travail
 
-Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé (motif obligatoire).
+Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé (motif obligatoire). Un ordre ouvert peut aussi être **en attente** : l'attente s'ajoute à son statut.
 
 La fiche de l'ordre a un en-tête et des onglets : Opérations, Composants, Temps, Coûts et prestations, Relations, Pièces jointes, Historique. « Modifier » ouvre un panneau avec l'en-tête, l'onglet Opérations et l'onglet Composants.
 
@@ -135,6 +135,18 @@ La fiche de l'ordre a un en-tête et des onglets : Opérations, Composants, Temp
 6. **Clôture financière** (`maintenance.financial_close`) : fige les coûts prévus et réels. Si le paramètre est actif, elle comptabilise la main-d'œuvre sur les deux comptes choisis.
 
 7. **Sous-ordres** : découper une grande intervention. Le coût complet compte chaque ordre une fois. L'ordre supérieur se clôture après ses sous-ordres.
+
+**Mettre en attente** (menu de l'ordre, droit `maintenance.plan` ou `maintenance.execute`) : dire pourquoi un ordre n'avance pas.
+- Choisir le motif (pièces, arrêt de l'équipement, prestataire, main-d'œuvre, sécurité), et au besoin la reprise prévue et une note. Les motifs se règlent dans **Paramètres → Données de base**, type « Motif d'attente » ; cinq motifs courants sont créés à la première attente ;
+- le temps et les pièces restent possibles. Seule la **clôture technique** attend la reprise ;
+- **Reprendre les travaux** termine l'attente. Changer de motif en commence une nouvelle, pour que chaque motif garde ses jours ;
+- la liste des ordres a le filtre **En attente**, le tableau de bord le nombre d'ordres, et **Rapports → Conduite du travail** les jours par motif.
+
+**Rouvrir l'ordre** (droit `maintenance.close`) : un ordre clôturé techniquement redevient « En cours », avec un motif.
+- Possible tant que la clôture financière n'est pas faite. Le compte rendu est gardé, à compléter à la prochaine clôture ;
+- l'avis clos avec l'ordre ne se rouvre que si la case est cochée ;
+- pour un travail de plus, **ajouter une opération**. Un sous-ordre se rouvre après son ordre supérieur ;
+- pour un ordre préventif, la date de réalisation est mise à jour à la nouvelle clôture. Les appels suivants ne changent pas.
 
 **Relations logiques** entre ordres (onglet **Relations**, droit `maintenance.plan`) :
 - **Fin → début** : le suivant commence quand le précédent est fini. **Début → début** : il peut commencer dès que le précédent a commencé. Un décalage en jours s'ajoute au besoin ;
@@ -156,8 +168,9 @@ La liste de prélèvement réunit les pièces à sortir du stock, par dépôt et
 
 **Sortie non prévue** (consommable, pièce de rechange oubliée) : onglet **Prélèvement** ou menu de l'ordre, bouton **Sortie non prévue**. Choisir l'ordre ouvert, le dépôt, les articles et les quantités, puis écrire le motif. L'ordre porte le coût. Si l'article était déjà prévu, le reste prévu est servi d'abord. Pour des consommables d'atelier sans travail précis, ouvrir un ordre permanent (par exemple « Consommables de l'atelier, janvier ») et y sortir les articles.
 
-Pour corriger une sortie, ouvrir l'ordre, onglet **Composants**, partie **Mouvements de pièces** :
-- **Annuler la sortie** : erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Le motif est obligatoire ;
+Pour corriger une sortie, ouvrir **Prélèvement**, onglet **Sorties récentes** : toute la sortie est cochée, décocher ce qui reste sorti. Dans l'ordre, onglet **Composants**, partie **Mouvements de pièces**, le même bouton coche seulement la ligne choisie.
+
+- **Annuler la sortie** : erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Un seul motif, obligatoire, pour toutes les lignes cochées ; elles reviennent toutes, ou aucune. Une pièce qui n'était pas prévue quitte aussi l'ordre. Si aucun travail n'a commencé, l'ordre redevient « Libéré » ;
 - **Retourner des pièces** : pièces non utilisées, même en partie. Elles gardent leur lot et leur numéro de série, et vous choisissez l'emplacement de rangement.
 
 ### 5.4 Mes travaux
@@ -203,7 +216,7 @@ Sur un équipement sous garantie, créer la réclamation depuis l'ordre. Les lig
 
 **Rapports** (`maintenance.reports`), un onglet par sujet :
 - **Coûts** : prévus et réels par ordre (pièces, main-d'œuvre, prestations), passage du prévu au réel, coût rapporté à la valeur de remplacement ;
-- **Conduite du travail** : carnet en semaines de travail, respect du planning, part du travail planifié ;
+- **Conduite du travail** : carnet en semaines de travail, respect du planning, part du travail planifié, jours d'attente par motif ;
 - **Fiabilité** : MTTR, MTBF, disponibilité rapportée au temps d'ouverture, équipements les plus arrêtés, matrice de criticité, Pareto des dommages, causes, symptômes et parties d'objet ;
 - **Techniciens** : heures saisies par personne ;
 - **Garanties** : couvertures et réclamations ;

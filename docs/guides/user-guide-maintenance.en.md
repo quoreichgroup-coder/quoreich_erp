@@ -65,7 +65,7 @@ Segregation of duties enforced by the database:
 
 Right `maintenance.settings`. The screen has seven tabs. Each block is saved separately, and changing tabs keeps what you have started to type.
 
-1. **Base data**: symptoms, causes, damages, object parts, rejection and postponement reasons; notification types with the order type they suggest; times per priority. A reference is deactivated, never deleted.
+1. **Base data**: symptoms, causes, damages, object parts, rejection, postponement and waiting reasons; notification types with the order type they suggest; times per priority. A reference is deactivated, never deleted.
 2. **Work orders**:
    - "An order's author cannot release it". On by default;
    - checks before release and before technical completion: for each one, do not check, warn or block;
@@ -115,7 +115,7 @@ Two shortcuts:
 
 ### 5.2 Work order
 
-Tab **Work orders**. Statuses: Draft → Released → In progress → Technically completed, or Cancelled (reason required).
+Tab **Work orders**. Statuses: Draft → Released → In progress → Technically completed, or Cancelled (reason required). An open order can also be **on hold**: the wait is added to its status.
 
 The order sheet has a header and tabs: Operations, Components, Times, Costs and services, Relationships, Attachments, History. "Edit" opens a panel with the header, the Operations tab and the Components tab.
 
@@ -135,6 +135,18 @@ The order sheet has a header and tabs: Operations, Components, Times, Costs and 
 6. **Financial closure** (`maintenance.financial_close`): freezes planned and actual costs. When the setting is on, it posts labour on the two chosen accounts.
 
 7. **Sub-orders**: split a large job. The full cost counts each order once. The parent order is completed after its sub-orders.
+
+**Put on hold** (order menu, right `maintenance.plan` or `maintenance.execute`): say why an order is not moving.
+- Choose the reason (parts, equipment shutdown, contractor, labour, safety) and, if useful, the expected restart and a note. Reasons are managed in **Settings → Base data**, type "Waiting reason"; five usual reasons are created with the first wait;
+- time and parts can still be recorded. Only **technical closing** waits until work resumes;
+- **Resume work** ends the wait. Changing the reason starts a new one, so each reason keeps its own days;
+- the order list has the **On hold** filter, the dashboard shows the number of orders, and **Reports → Work management** shows the days by reason.
+
+**Reopen the order** (right `maintenance.close`): a technically completed order goes back to "In progress", with a reason.
+- Possible until financial closing. The report is kept, and you complete it at the next closing;
+- the notification closed with the order reopens only if you tick the box;
+- for extra work, **add an operation**. A sub-order reopens after its superior order;
+- for a preventive order, the completion date is updated at the new closing. The following calls do not change.
 
 **Logical relationships** between orders (tab **Relationships**, right `maintenance.plan`):
 - **Finish → start**: the successor starts when the predecessor is finished. **Start → start**: it may start as soon as the predecessor has started. Add a lag in days if needed;
@@ -156,8 +168,9 @@ The pick list gathers the parts to take from stock, by warehouse and by bin.
 
 **Unplanned issue** (consumable, forgotten spare part): tab **Picking** or the order menu, button **Unplanned issue**. Choose the open order, the warehouse, the items and quantities, then write the reason. The order carries the cost. If the item was already planned, what was still planned is served first. For workshop consumables without a specific job, open a standing order (for example "Workshop consumables, January") and issue the items to it.
 
-To correct an issue, open the order, tab **Components**, part **Parts movements**:
-- **Cancel issue**: data entry mistake. The parts go back to the same bin, with the same batch, serial number and cost. A reason is required;
+To correct an issue, open **Picking**, tab **Recent issues**: the whole issue is ticked, untick what stays out. In the order, tab **Components**, part **Parts movements**, the same button ticks only the chosen line.
+
+- **Cancel issue**: data entry mistake. The parts go back to the same bin, with the same batch, serial number and cost. One reason, required, for all ticked lines; they all go back, or none. A part that was not planned also leaves the order. If no work has started, the order goes back to "Released";
 - **Return parts**: unused parts, even some of them. They keep their batch and serial number, and you choose the storage bin.
 
 ### 5.4 My work
@@ -203,7 +216,7 @@ On equipment under warranty, create the claim from the order. The lines come fro
 
 **Reports** (`maintenance.reports`), one tab per subject:
 - **Costs**: planned and actual per order (parts, labour, services), from planned to actual, cost against replacement value;
-- **Work management**: backlog in weeks of work, schedule compliance, share of planned work;
+- **Work management**: backlog in weeks of work, schedule compliance, share of planned work, days waiting by reason;
 - **Reliability**: MTTR, MTBF, availability relative to operating time, equipment stopped the longest, criticality matrix, Pareto of damages, causes, symptoms and object parts;
 - **Technicians**: hours recorded per person;
 - **Warranties**: cover and claims;

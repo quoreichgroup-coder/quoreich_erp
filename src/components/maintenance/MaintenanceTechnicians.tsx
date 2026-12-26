@@ -120,6 +120,7 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
     { key: "order", label: tr("maintenance:work.col_order"), kind: "primary", text: (x) => `${x.order_number} · ${x.seq}`, cellClassName: "font-mono text-xs",
       cell: (x) => <button type="button" className="text-primary underline-offset-2 hover:underline" onClick={() => onOpenOrder(x.order_id)}>{x.order_number} · {x.seq}</button> },
     { key: "operation", label: tr("maintenance:work.col_operation"), wide: true, text: (x) => x.description, cell: (x) => <>{x.description}
+      {x.waiting && <div className="text-xs font-semibold">{tr("maintenance:waits.waiting_for", { reason: x.waiting.reason_label })}</div>}
       {x.breakdown_open && <div className="text-xs font-semibold">{tr("maintenance:work.breakdown")}</div>}
       {isUnavailable(x.availability) && <div className="text-xs font-medium">{tr("maintenance:crews.my_work_warning", { state: availabilityLabel(x.availability) })}</div>}</> },
     { key: "equipment", label: tr("maintenance:work.col_equipment"), text: (x) => [x.equipment_code, x.equipment_name].filter(Boolean).join(" ") },
@@ -168,6 +169,7 @@ export function MyWork({ tenantId, onOpenOrder }: { tenantId: string; onOpenOrde
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             {item.instructions && <p className="whitespace-pre-line text-muted-foreground">{item.instructions}</p>}
+            {item.waiting && <p className="font-medium">{tr("maintenance:waits.waiting_for", { reason: item.waiting.reason_label })}{item.waiting.note ? ` ${item.waiting.note}` : ""}</p>}
             {item.requires_shutdown && <p className="font-medium">{tr("maintenance:technicians.shutdown")}</p>}
             {(item.notification_number || item.breakdown_open || item.started_at) && <p className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground" data-testid="eam-my-work-facts">
               {item.notification_number && <span>{tr("maintenance:work.notice", { number: item.notification_number })}</span>}

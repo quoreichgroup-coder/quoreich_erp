@@ -55,7 +55,7 @@ export function SidePanel({ title, busy, onClose, children, footer, wide = false
   return <GuardedDialog busy={busy} onClose={onClose}>
     <SheetContent aria-describedby={undefined} data-testid={testId}
       className={cn("flex w-full max-w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl", wide && "sm:max-w-2xl lg:max-w-5xl")}>
-      <SheetHeader className="border-b px-6 py-4 pr-14 text-left max-sm:px-4"><SheetTitle className="break-words">{title}</SheetTitle></SheetHeader>
+      <SheetHeader className="border-b px-6 py-4 pr-14 text-left max-sm:pl-4 max-sm:pr-14"><SheetTitle className="break-words">{title}</SheetTitle></SheetHeader>
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-6 py-4 max-sm:px-4">{children}</div>
       <div className="space-y-2 border-t bg-background px-6 py-3 max-sm:px-4">
         <DialogError />

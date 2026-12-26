@@ -26,13 +26,14 @@ for (const largeur of [1440, 390]) test(`annuler une sortie et retourner des pi�
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
   await mouvements.getByRole("button", { name: /Annuler la sortie/ }).click();
-  const motif = page.getByRole("dialog", { name: "Annuler la sortie de 2 ROUL-6310" });
-  await expect(motif.getByRole("button", { name: "Confirmer" })).toBeDisabled();
+  const motif = page.getByRole("dialog", { name: /Annuler la sortie de l’ordre/ });
+  const remettre = motif.getByRole("button", { name: "Remettre en stock (1)" });
+  await expect(remettre).toBeDisabled();
   await motif.getByLabel("Motif").fill("Mauvais ordre");
-  await motif.getByRole("button", { name: "Confirmer" }).click();
+  await remettre.click();
   await expect(page.getByText("Sortie annulée, pièces remises en stock")).toBeVisible();
   await expect(motif).toHaveCount(0);
-  expect(envois[0]).toMatchObject({ action: "cancel_issue", data: { issue_id: "i1", reason: "Mauvais ordre" } });
+  expect(envois[0]).toMatchObject({ action: "cancel_issue", data: { issue_ids: ["i1"], reason: "Mauvais ordre" } });
 
   const barre = page.getByTestId("eam-order-actions");
   await barre.getByRole("button", { name: "Plus d’actions" }).or(barre.getByRole("button", { name: "Plus d'actions" })).click();
@@ -49,4 +50,30 @@ for (const largeur of [1440, 390]) test(`annuler une sortie et retourner des pi�
   await retour.getByRole("button", { name: "Retourner" }).click();
   await expect(retour).toHaveCount(0);
   expect(envois[1].data.lines).toEqual([{ material_id: "m1", quantity: 1, batch_id: "b2" }, { material_id: "m2", quantity: 1, serial_numbers: ["SN-2"] }]);
+});
+
+// V502 : depuis l'écran du magasinier, toute la sortie part cochée ; une ligne se retire avant de valider.
+for (const largeur of [1440, 820, 390]) test(`annuler un prélèvement entier à ${largeur}px`, async ({ page }) => {
+  await page.setViewportSize({ width: largeur, height: 900 });
+  await seedMaintenance(page);
+  await page.goto("/maintenance/transactions?tab=picking");
+  await page.getByTestId("eam-picking-tabs").getByRole("tab", { name: "Sorties récentes" }).click();
+  const recentes = page.getByTestId("eam-recent-issues");
+  await expect(recentes).toContainText("ROUL-6310", { timeout: 30_000 });
+  await expect(recentes).toContainText("Annulée");
+  await expect(recentes.getByRole("button", { name: /Annuler la sortie/ })).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: `test-results/sorties-recentes-${largeur}.png` });
+  await recentes.getByRole("button", { name: /Annuler la sortie/ }).click();
+  const panneau = page.getByTestId("eam-cancel-issue");
+  await panneau.getByLabel("Motif").fill("Mauvais ordre");
+  await expect(panneau.getByRole("button", { name: "Remettre en stock (2)" })).toBeEnabled();
+  await panneau.getByLabel(/GRAISSE-EP2/).uncheck();
+  await panneau.getByLabel(/GRAISSE-EP2/).check();
+  await page.screenshot({ path: `test-results/annuler-prelevement-${largeur}.png` });
+  expect(await panneau.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+  const envoi = page.waitForRequest((r) => /rpc\/maintenance/.test(r.url()) && r.postDataJSON()._action === "cancel_issue");
+  await panneau.getByRole("button", { name: "Remettre en stock (2)" }).click();
+  expect((await envoi).postDataJSON()._data).toMatchObject({ id: "o2", issue_ids: ["i1", "i4"], reason: "Mauvais ordre" });
+  await expect(panneau).toHaveCount(0);
 });

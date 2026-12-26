@@ -849,7 +849,8 @@
       "postponement_reason": "Rescheduling reason",
       "damage": "Damage",
       "object_part": "Object part",
-      "detection": "Detection method"
+      "detection": "Detection method",
+      "waiting_reason": "Waiting reason"
     },
     "criticality": {
       "low": "Low",
@@ -985,7 +986,10 @@
       "replacement_value": "Replacement value changed",
       "issue_unplanned": "Unplanned parts issued",
       "save_order_link": "Order relationship saved",
-      "delete_order_link": "Order relationship removed"
+      "delete_order_link": "Order relationship removed",
+      "wait": "Put on hold",
+      "resume": "Work resumed",
+      "reopen": "Reopened"
     }
   },
   "lib": {
@@ -1707,7 +1711,8 @@
     "stock_line": "In stock: {{stock}}. Already planned on orders: {{reserved}}.",
     "add_item": "Add an item",
     "reason": "Reason",
-    "reason_example": "Example: seal damaged during removal"
+    "reason_example": "Example: seal damaged during removal",
+    "waiting": "To be served"
   },
   "layouts": {
     "button": "Layout: {{name}}",
@@ -2349,8 +2354,7 @@
     "batch_expiry": "Batch {{number}}, expires {{date}}",
     "serials": "No. {{list}}",
     "cancel_issue": "Cancel issue",
-    "cancel_title": "Cancel the issue of {{quantity}} {{item}}",
-    "cancel_help": "Use this for an entry error. The parts go back to the same bin, with the same batch, serial number and cost. For unused parts, choose “Return parts”.",
+    "cancel_help": "Use this for an entry error. The parts go back to the same bin, with the same batch, serial number and cost. A part that was not planned also leaves the order. For part of the quantity or for unused parts, choose “Return parts”.",
     "cancel_done": "Issue cancelled, parts put back in stock",
     "return_help": "Unused parts going back to the store. They keep their original batch and serial number.",
     "quantity_back": "Quantity returned ({{max}} at most)",
@@ -2358,7 +2362,23 @@
     "bin_back": "Storage bin",
     "bin_usual": "Usual bin",
     "reason_optional": "Reason (optional)",
-    "date_by": "Date, by"
+    "date_by": "Date, by",
+    "cancel_pick_title": "Cancel the issue of order {{number}}",
+    "cancel_lines": "Parts to put back in stock",
+    "cancel_submit": "Put back in stock ({{n}})",
+    "not_cancellable": "Can no longer be cancelled: parts already returned or order closed",
+    "recent": "Recent issues",
+    "recent_help": "What has just left the stock, for all orders. Cancel an error here, for the whole issue or for the selected lines.",
+    "recent_empty": "No issue in this period.",
+    "recorded": "Recorded on",
+    "items": "Parts",
+    "state": "Status",
+    "state_active": "Issued",
+    "state_partly": "Partly cancelled",
+    "state_cancelled": "Cancelled",
+    "period": "Period",
+    "last_days": "Last {{n}} days",
+    "truncated": "The 500 most recent issues are shown: choose a shorter period."
   },
   "codes": {
     "code": "Code",
@@ -2660,5 +2680,50 @@
     "rejected": "Rejected",
     "converted": "Ordered",
     "cancelled": "Cancelled"
+  },
+  "waits": {
+    "command": "Put on hold",
+    "edit": "Edit the wait",
+    "title": "Put order {{number}} on hold",
+    "edit_title": "Wait on order {{number}}",
+    "help": "The order status does not change. Time and parts can still be recorded; technical closing waits until work resumes.",
+    "reason": "Waiting reason",
+    "expected": "Expected restart",
+    "expected_past": "Choose today or a later day.",
+    "note": "Note",
+    "submit": "Put on hold",
+    "save": "Save",
+    "standard": {
+      "PIECES": "Parts",
+      "ARRET": "Equipment shutdown",
+      "PRESTATAIRE": "Contractor",
+      "PERSONNEL": "Labour",
+      "SECURITE": "Safety"
+    },
+    "done": "Order put on hold",
+    "resume": "Resume work",
+    "resumed": "Work resumed",
+    "blocks_close": "Technical closing: resume work first.",
+    "waiting_for": "Waiting: {{reason}}.",
+    "since": "Since {{day}}, by {{name}}.",
+    "expected_on": "Expected restart on {{day}}",
+    "expected_missed": "Expected restart on {{day}}, missed",
+    "reopen": "Reopen the order",
+    "reopen_title": "Reopen order {{number}}",
+    "reopen_help": "The order goes back to “In progress”. The report is kept, and you complete it at the next closing. For extra work, add an operation.",
+    "reopen_reason": "Reason",
+    "reopen_notice": "Also reopen notification {{number}}",
+    "reopened": "Order reopened",
+    "tab": "On hold",
+    "column": "Waiting",
+    "tile": "Orders on hold",
+    "report_title": "Waits by reason",
+    "report_help": "Days on which orders waited, within the chosen period.",
+    "report_empty": "No wait in the period.",
+    "days": "{{n}} d",
+    "col_days": "Days waiting",
+    "col_average": "Average per wait",
+    "col_orders": "Orders",
+    "col_open": "Still waiting"
   }
 }

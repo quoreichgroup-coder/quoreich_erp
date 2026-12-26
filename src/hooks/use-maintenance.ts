@@ -75,7 +75,7 @@ export function useMaintenanceOrders(tenantId: string | undefined) {
 }
 
 /** V403 (M-12) : filtres de liste ; la base borne la réponse (500 par défaut) et donne le total filtré. */
-export interface MaintenanceListFilter { status?: string; search?: string; late?: boolean; plannedFrom?: string; plannedTo?: string }
+export interface MaintenanceListFilter { status?: string; search?: string; late?: boolean; waiting?: boolean; plannedFrom?: string; plannedTo?: string }
 export interface MaintenanceList<T> { rows: T[]; total: number; limit: number }
 
 function listData(filter: MaintenanceListFilter): Record<string, unknown> {
@@ -85,6 +85,7 @@ function listData(filter: MaintenanceListFilter): Record<string, unknown> {
   if (filter.search?.trim()) data.search = filter.search.trim();
   // V464, liste des ordres seulement : retard et période sur les dates prévues.
   if (filter.late) data.late = true;
+  if (filter.waiting) data.waiting = true;
   if (filter.plannedFrom) data.planned_from = filter.plannedFrom;
   if (filter.plannedTo) data.planned_to = filter.plannedTo;
   return data;
@@ -92,7 +93,7 @@ function listData(filter: MaintenanceListFilter): Record<string, unknown> {
 
 export function useMaintenanceOrderList(tenantId: string | undefined, filter: MaintenanceListFilter, enabled = true) {
   return useQuery({
-    queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? "", filter.late === true, filter.plannedFrom ?? "", filter.plannedTo ?? ""],
+    queryKey: [...key(tenantId ?? ""), "orders", "list", filter.status ?? "", filter.search?.trim() ?? "", filter.late === true, filter.waiting === true, filter.plannedFrom ?? "", filter.plannedTo ?? ""],
     queryFn: async (): Promise<MaintenanceList<MaintenanceOrderSummary>> => {
       const r = await call<{ orders: MaintenanceOrderSummary[]; total?: number; limit?: number }>(tenantId!, "read_orders", listData(filter));
       return { rows: r.orders, total: r.total ?? r.orders.length, limit: r.limit ?? r.orders.length };
@@ -189,7 +190,7 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
       if (error instanceof MaintenanceError && error.code === "40001") void client.invalidateQueries({ queryKey: key(tenantId ?? "") });
     },
     onSuccess: async (_reply, { action }) => {
-      if (action === "issue_parts" || action === "return_parts" || action === "cancel_issue") {
+      if (action === "issue_parts" || action === "issue_unplanned" || action === "return_parts" || action === "cancel_issue") {
         void client.invalidateQueries({ queryKey: ["stock-movements"] });
         void client.invalidateQueries({ queryKey: ["items"] });
       }

@@ -11,6 +11,20 @@ export interface PartMove {
   movement_date: string; created_at: string; reason: string | null; reversal_of: string | null; by: string | null;
   cancelled: boolean; cancellable: boolean; bins: string[]; batches: string[]; serials: string[];
 }
+/** Ligne d'une sortie, telle qu'on la coche pour l'annuler. */
+export type IssueLine = Pick<PartMove, "id" | "item_code" | "item_name" | "quantity" | "cancelled" | "cancellable"> & { unit?: string | null };
+/** Sortie enregistrée en une fois sur un ordre (V502). */
+export interface RecentPick {
+  id: string; order_id: string; order_number: string; order_title: string; order_version: number; created_at: string; movement_date: string;
+  by: string | null; warehouses: string; lines: IssueLine[];
+}
+export interface RecentIssues { truncated: boolean; picks: RecentPick[] }
+
+export function pickState(lines: IssueLine[]): "active" | "partly" | "cancelled" {
+  const n = lines.filter((l) => l.cancelled).length;
+  return n === 0 ? "active" : n === lines.length ? "cancelled" : "partly";
+}
+
 export interface Returnable {
   material_id: string; tracking_mode: "none" | "batch" | "serial";
   batches: { id: string; number: string; expiry_date: string | null; quantity: number }[];
