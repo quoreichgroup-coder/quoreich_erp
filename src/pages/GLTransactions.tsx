@@ -11,7 +11,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, ClipboardCheck, Download, FileText, Layers, Link2, Loader2, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
+import { BookOpen, ClipboardCheck, Download, FileText, Layers, Link2, Loader2, PenLine, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -34,6 +34,8 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { bookedEntries, lotSummary } from "@/lib/gl-lots";
 import { GlTransferOrigins } from "@/components/GlTransferOrigins";
+import { GlEntryBatches } from "@/components/GlEntryBatches";
+import { entryBatchPath } from "@/lib/gl-entry-batches";
 import { GlEntryList, GlLotLines } from "@/components/GlEntryList";
 import { GlTransferSelection } from "@/components/GlTransferSelection";
 import { entryAmount, type GlEntry } from "@/lib/gl-entries";
@@ -52,6 +54,7 @@ import { lazyValue } from "@/i18n/lazy-value";
 const tabs = lazyValue(() => ([
   { id: "auto", label: tr("gl:transactions.livres_auxiliaires"), icon: RefreshCcw },
   { id: "lots", label: tr("gl:transactions.lots"), icon: Layers },
+  { id: "entry-batches", label: tr("gl:entry_batches.tab"), icon: PenLine },
   { id: "manual", label: tr("gl:transactions.ecritures_manuelles"), icon: FileText },
   { id: "approval", label: tr("gl:transactions.a_approuver"), icon: ClipboardCheck },
   { id: "reversal", label: tr("gl:transactions.contre_passations"), icon: RotateCcw },
@@ -60,7 +63,7 @@ const tabs = lazyValue(() => ([
   { id: "import", label: tr("gl:transactions.import_d_ecritures"), icon: Upload },
 ] as const));
 /** Onglets à contenu propre : ils n'utilisent pas la liste commune des écritures. */
-const TOOL_TABS: readonly string[] = ["lots", "approval", "lettering", "recurring", "import"];
+const TOOL_TABS: readonly string[] = ["lots", "entry-batches", "approval", "lettering", "recurring", "import"];
 
 const LOT_VIEWS = [["entries", FileText, "gl:entries.view_entries"], ["lines", BookOpen, "gl:entries.view_lines"]] as const;
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
@@ -77,7 +80,7 @@ function useGLEntries() {
       // Toutes les pages : aucune écriture tronquée (la liste sert aussi à l'export).
       for (let from = 0; ; from += 1000) {
         const { data, error } = await (supabase as any).from("journal_entries")
-          .select("id, entry_number, piece_number, journal_code, entry_date, description, source, status, approval_status,"
+          .select("id, entry_number, piece_number, journal_code, entry_date, description, source, status, approval_status, entry_batch_id, entry_batch:gl_entry_batches(id, batch_number, description),"
             + " batch:journal_batches(batch_number), ar_invoices(entry_batch:ar_invoice_batches(id, batch_number)), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))")
           .eq("tenant_id", tenantId)
           .order("entry_date", { ascending: false }).order("piece_number", { ascending: false })
@@ -91,7 +94,12 @@ function useGLEntries() {
   });
 }
 
-const entryBatch = (e: GlEntry) => e.ar_invoices?.[0]?.entry_batch ?? null;
+/** Lot où la pièce a été saisie : facture client (V492) ou écriture manuelle (V495). */
+const entryBatch = (e: GlEntry) => {
+  const ar = e.ar_invoices?.[0]?.entry_batch;
+  if (ar) return { ...ar, to: `/receivables/transactions?tab=batches&batch=${ar.id}` };
+  return e.entry_batch ? { ...e.entry_batch, to: entryBatchPath(e.entry_batch.id) } : null;
+};
 
 function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () => void }) {
   const currency = useTenantCurrency();
@@ -120,7 +128,7 @@ function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () =>
           footer={[[tr("gl:transactions.total_debit"), fmt(sum(entry, "debit"))], [tr("gl:transactions.total_credit"), fmt(sum(entry, "credit"))],
             [tr("gl:transactions.ecart"), fmt(sum(entry, "debit") - sum(entry, "credit")), true]]}
         />
-        {entryBatch(entry) && <Link className="text-sm text-primary underline-offset-2 hover:underline" to={`/receivables/transactions?tab=batches&batch=${entryBatch(entry)!.id}`}>{tr("gl:transactions.lot_saisie")} {entryBatch(entry)!.batch_number}</Link>}
+        {entryBatch(entry) && <Link className="text-sm text-primary underline-offset-2 hover:underline" onClick={onClose} to={entryBatch(entry)!.to}>{tr("gl:transactions.lot_saisie")} {entryBatch(entry)!.batch_number}</Link>}
         <GlTransferOrigins entryId={entry.id} />
       </DialogContent>
     </Dialog>
@@ -136,7 +144,8 @@ export default function GLTransactions() {
   const [params, setParams] = useSearchParams();
   const asked = params.get("tab");
   const activeTab: (typeof tabs)[number]["id"] = tabs.some((t) => t.id === asked) ? (asked as (typeof tabs)[number]["id"]) : "auto";
-  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); n.delete("lot"); return n; }, { replace: true });
+  const setActiveTab = (id: string) => setParams((p) => { const n = new URLSearchParams(p); n.set("tab", id); n.delete("lot"); n.delete("batch"); return n; }, { replace: true });
+  const openEntryBatch = (id: string | null) => setParams((p) => { const n = new URLSearchParams(p); if (id) n.set("batch", id); else n.delete("batch"); return n; });
   const [search, setSearch] = useState("");
   const [journal, setJournal] = useState("");
   const [period, setPeriod] = useState("");
@@ -229,6 +238,9 @@ export default function GLTransactions() {
             ))}
           </TabsList>
           <TabsContent value="lots" className="mt-3">{activeTab === "lots" && <GLBatchHistoryLive module="GL" selectable />}</TabsContent>
+          <TabsContent value="entry-batches" className="mt-3">{activeTab === "entry-batches" && (isLoading ? <p role="status" className="p-6 text-center"><Loader2 className="inline h-4 w-4 animate-spin" /></p>
+            : error ? <p role="alert" className="p-6 text-center text-destructive">{(error as Error).message}</p>
+            : <GlEntryBatches entries={entries} currency={currency} openId={params.get("batch")} onOpen={openEntryBatch} onEntry={setSelected} />)}</TabsContent>
           <TabsContent value="approval" className="mt-3">{activeTab === "approval" && <GlApprovalQueue />}</TabsContent>
           <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
           <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
@@ -239,6 +251,7 @@ export default function GLTransactions() {
             {lotEntry && <span>{tr("gl:transactions.lot_identity", { journal: journalLabel(lotEntry.journal_code ?? "", journals), period: lotEntry.entry_date.slice(0, 7) })}</span>}
             <span>{tr("gl:transactions.lot_booked", { count: lot.booked, amount: fmt(lot.debit), currency })}</span>
             {lot.pending > 0 && <span className="text-warning">{tr("gl:transactions.lot_pending", { count: lot.pending, amount: fmt(lot.pendingDebit), currency })}</span>}
+            {lot.drafts > 0 && <span className="text-muted-foreground">{tr("gl:transactions.lot_drafts", { count: lot.drafts })}</span>}
             <span className="ml-auto" />
             {pendingOfLot.length > 0 && <GlTransferSelection entries={pendingOfLot} prominent testId="gl-transfer-lot" label={tr("gl:entries.transfer_lot", { count: pendingOfLot.length })} />}
             <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab("lots")}>{tr("gl:transactions.lot_back")}</Button>

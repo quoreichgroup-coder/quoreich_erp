@@ -4,13 +4,13 @@ import { GlTransferSelection } from "@/components/GlTransferSelection";
 import { apiPost, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
+import { useGlEntryBatches, useMoveGlEntries } from "@/hooks/use-gl-entry-batches";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { usePostManualEntries, type ManualPosting } from "@/hooks/use-post-manual-entries";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
-import { dateFr } from "@/lib/document-pdf";
-import { printSignatures } from "@/lib/gl-books";
-import { entryAmount, entryLabel, isPostableDraft, selectionCounted, type GlEntry } from "@/lib/gl-entries";
+import { entriesPrintout } from "@/lib/gl-printouts";
+import { entryAmount, isPostableDraft, selectionCounted, type GlEntry } from "@/lib/gl-entries";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
@@ -35,13 +35,13 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
   const drafts = docs.filter(isPostableDraft);
   const pending = sel.chosen.filter((e) => e.status === "pending");
   const debit = docs.reduce((t, e) => t + entryAmount(e, "debit"), 0);
-  const credit = docs.reduce((t, e) => t + entryAmount(e, "credit"), 0);
-  const dates = docs.map((e) => e.entry_date).sort();
+  const move = useMoveGlEntries();
+  const { data: batches = [] } = useGlEntryBatches(canPost && drafts.length > 0);
 
   const postDrafts = async () => {
     const total = fmt(drafts.reduce((t, e) => t + entryAmount(e, "debit"), 0));
     if (!(await appConfirm(tr("gl:entries.confirm_post", { count: drafts.length, total, currency })))) return;
-    post.mutate(drafts.map((e) => e.id), { onSuccess: (rows) => {
+    post.mutate({ ids: drafts.map((e) => e.id) }, { onSuccess: (rows) => {
       onRefusals(rows.filter((r) => r.outcome === "refused"));
       // Les écritures refusées restent cochées, avec leur motif.
       sel.setAll(rows.filter((r) => r.outcome !== "refused").map((r) => r.entry_id), false);
@@ -53,20 +53,13 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
       <span className="text-muted-foreground tabular-nums">{fmt(debit)} {currency}</span>
       {pending.length > 0 && <GlTransferSelection entries={pending} label={tr("gl:entries.transfer_selection", { count: pending.length })} onDone={sel.clear} />}
       {canPost && <BulkButton count={drafts.length} label={tr("gl:entries.post_drafts")} disabled={post.isPending} onClick={() => void postDrafts()} />}
-      <DocumentPrintButtons testId="gl-bulk-print" build={() => ({
-        title: tr("gl:transactions.brouillard_des_ecritures"), fileName: `brouillard-${new Date().toISOString().slice(0, 10)}`, amountInWords: false,
-        subtitle: tr("gl:transactions.length_piece_s_montants_en_currency", { length: docs.length, currency }), currency, orientation: "landscape",
-        draft: docs.some((e) => e.status === "draft"),
-        header: [[tr("gl:transactions.pieces"), String(docs.length)], [tr("gl:transactions.du"), dates[0] ? dateFr(dates[0]) : "—"],
-          [tr("gl:transactions.au"), dates.length ? dateFr(dates.at(-1)!) : "—"], [tr("gl:transactions.journaux"), [...new Set(docs.map((e) => e.journal_code ?? "—"))].join(", ")]],
-        columns: [{ label: tr("gl:transactions.piece") }, { label: tr("gl:transactions.date") }, { label: tr("gl:transactions.journal") }, { label: tr("gl:transactions.compte") }, { label: tr("gl:transactions.intitule") }, { label: tr("gl:transactions.libelle") },
-          { label: tr("gl:transactions.debit"), align: "right" }, { label: tr("gl:transactions.credit"), align: "right" }],
-        rows: [...docs].sort((a, b) => (a.piece_number ?? "").localeCompare(b.piece_number ?? "")).flatMap((e) => e.lines.map((l) => [
-          entryLabel(e), dateFr(e.entry_date), e.journal_code ?? "", l.account?.code ?? "", l.account?.name ?? "", l.description ?? e.description ?? "",
-          Number(l.debit) ? fmt(Number(l.debit)) : "", Number(l.credit) ? fmt(Number(l.credit)) : ""])),
-        footer: [[tr("gl:transactions.total_debit"), fmt(debit)], [tr("gl:transactions.total_credit"), fmt(credit)], [tr("gl:transactions.ecart"), fmt(debit - credit), true]],
-        signatures: printSignatures(settings, "entry"),
-      })} />
+      {canPost && drafts.length > 0 && <select aria-label={tr("gl:entry_batches.move")} className="h-7 rounded-md border border-input bg-background px-2 text-xs max-md:min-h-11 max-md:max-w-full" value="" disabled={move.isPending}
+        onChange={(e) => move.mutate({ entries: drafts.map((d) => d.id), batch: e.target.value === "none" ? null : e.target.value }, { onSuccess: sel.clear })}>
+        <option value="" disabled>{tr("gl:entry_batches.move")}</option>
+        <option value="none">{tr("gl:entry_batches.no_batch")}</option>
+        {batches.map((b) => <option key={b.id} value={b.id}>{b.batch_number} · {b.description}</option>)}
+      </select>}
+      <DocumentPrintButtons testId="gl-bulk-print" build={() => entriesPrintout(docs, { title: tr("gl:transactions.brouillard_des_ecritures"), fileName: `brouillard-${new Date().toISOString().slice(0, 10)}`, currency, settings })} />
       {canReverse && <BulkButton count={reversible.length} label={tr("gl:transactions.contre_passer")} danger disabled={bulk.isPending}
         onClick={async () => {
           const reason = (await appPrompt(tr("gl:transactions.motif_de_la_contre_passation_de_length", { length: reversible.length })))?.trim();

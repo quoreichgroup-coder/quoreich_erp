@@ -29,6 +29,8 @@ export interface GLBatch {
   entries: number;
   /** Écritures du module non encore transférées au grand livre (hors totaux). */
   pending: number;
+  /** Brouillons rangés dans le lot (hors totaux). */
+  drafts: number;
   totalDebit: number;
   totalCredit: number;
   journal: string;
@@ -58,6 +60,8 @@ export function GLBatchHistory({ batches, bulk }: { batches: GLBatch[]; bulk?: (
     amount("entries", tr("gl:batches.entries"), (b) => b.entries),
     { key: "pending", label: tr("gl:batches.pending"), ...RIGHT, text: (b) => String(b.pending), sort: (b) => b.pending,
       cell: (b) => <span data-testid="batch-pending" className={b.pending ? "font-medium text-warning" : "text-muted-foreground"}>{b.pending ? formatNumber(b.pending) : "—"}</span> },
+    { key: "drafts", label: tr("gl:batches.drafts"), ...RIGHT, text: (b) => String(b.drafts), sort: (b) => b.drafts,
+      cell: (b) => <span data-testid="batch-drafts" className={b.drafts ? "font-medium" : "text-muted-foreground"}>{b.drafts ? formatNumber(b.drafts) : "—"}</span> },
     amount("debit", tr("gl:batches.total_debit"), (b) => b.totalDebit),
     amount("credit", tr("gl:batches.total_credit"), (b) => b.totalCredit),
     { key: "state", label: tr("gl:batches.period_state"), filter: "values", text: state, cell: (b) => <StatusBadge status={b.closed ? "success" : "info"} label={state(b)} /> },

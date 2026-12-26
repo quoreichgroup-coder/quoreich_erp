@@ -22,7 +22,7 @@ describe("écritures d'un lot du grand livre (audit 66, E4 et E5)", () => {
   const lot = [e("posted", 1500), e("consolidated", 1000), e("consolidated", 500), e("pending", 700), e("cancelled", 90), e("reversed", 40)];
 
   it("ne compte pas deux fois une écriture regroupée et ses origines", () => {
-    expect(lotSummary(lot)).toEqual({ booked: 2, debit: 1540, pending: 1, pendingDebit: 700 });
+    expect(lotSummary(lot)).toEqual({ booked: 2, debit: 1540, pending: 1, pendingDebit: 700, drafts: 0 });
   });
   it("n'imprime au journal que les écritures des livres et les brouillons signalés", () => {
     expect(bookedEntries([...lot, e("draft", 5)]).map((x) => x.status)).toEqual(["posted", "reversed", "draft"]);

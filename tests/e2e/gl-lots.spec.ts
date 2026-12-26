@@ -76,7 +76,7 @@ for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     await seed(page);
     await page.goto("/journal/transactions");
-    await page.getByRole("tab", { name: "Lots" }).click();
+    await page.getByRole("tab", { name: "Lots", exact: true }).click();
     const lot = page.getByRole("table", { name: "Lots comptables" }).getByRole("row").filter({ hasText: "LOT-OD-2026-12" });
     await expect(lot).toContainText("2026-12");
     await contained(page);

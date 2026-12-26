@@ -3,11 +3,9 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, BookOpen, CheckCircle, ChevronDown, ChevronRight, FileText, Layers, Plus, Send, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { GridNoMatch, useGrid } from "@/components/maintenance/common/grid";
+import { NewBatchDialog } from "@/components/NewBatchDialog";
 import { GlTransferSelection } from "@/components/GlTransferSelection";
 import { AccountTotals, amount, ClearGrid, day, DENSE, RIGHT, TotalBar } from "@/components/ledger-grid";
 import { AccountingAccess } from "@/components/AccountingAccess";
@@ -62,6 +60,7 @@ export function ARInvoiceBatches(props: Props) {
   useTranslation(["receivables", "maintenance"]);
   const { data: batches = [], isLoading, error } = useARInvoiceBatches();
   const [creating, setCreating] = useState(false);
+  const create = useCreateARBatch();
   const newTrigger = useRef<HTMLButtonElement | null>(null);
   const grid = useGrid<ARInvoiceBatch>("ar-batches", [
     { key: "number", label: tr("receivables:batches.col_number"), kind: "primary", text: (b) => b.batch_number,
@@ -97,7 +96,9 @@ export function ARInvoiceBatches(props: Props) {
           </TableBody>
         </Table>
       </div>
-      <NewBatchDialog open={creating} onClose={() => setCreating(false)} onCreated={props.onOpenBatch} returnFocusRef={newTrigger} />
+      <NewBatchDialog open={creating} onClose={() => setCreating(false)} onCreated={props.onOpenBatch} returnFocusRef={newTrigger} create={create} labels={{
+        title: tr("receivables:batches.new"), hint: tr("receivables:batches.new_hint"), description: tr("receivables:batches.col_description"),
+        placeholder: tr("receivables:batches.placeholder"), cancel: tr("receivables:batches.cancel"), create: tr("receivables:batches.create") }} />
     </div>
   );
 }
@@ -193,26 +194,6 @@ function BatchEntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: 
       </div>}
       <AccountTotals accounts={accounts} total={all} note={nature(all)} testId="ar-batch-accounts" />
     </div>
-  );
-}
-
-function NewBatchDialog({ open, onClose, onCreated, returnFocusRef }: { open: boolean; onClose: () => void; onCreated: (id: string) => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
-  const [description, setDescription] = useState("");
-  const create = useCreateARBatch();
-  const submit = () => create.mutate(description.trim(), { onSuccess: (b) => { setDescription(""); onClose(); onCreated(b.id); } });
-  return (
-    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-md">
-        <DialogHeader><DialogTitle className="text-sm">{tr("receivables:batches.new")}</DialogTitle>
-          <DialogDescription className="text-xs">{tr("receivables:batches.new_hint")}</DialogDescription></DialogHeader>
-        <form id="ar-new-batch" className="space-y-1.5" onSubmit={(e) => { e.preventDefault(); if (description.trim()) submit(); }}>
-          <Label htmlFor="ar-batch-description" className="text-xs">{tr("receivables:batches.col_description")}</Label>
-          <Input id="ar-batch-description" maxLength={200} value={description} placeholder={tr("receivables:batches.placeholder")} onChange={(e) => setDescription(e.target.value)} />
-        </form>
-        <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>{tr("receivables:batches.cancel")}</Button>
-          <Button type="submit" form="ar-new-batch" size="sm" disabled={!description.trim() || create.isPending}>{tr("receivables:batches.create")}</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

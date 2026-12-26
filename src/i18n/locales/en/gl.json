@@ -1130,7 +1130,9 @@
     "jl": "Jnl",
     "selectionner_v0": "Select {{v0}}",
     "import_d_ecritures": "Entry import",
-    "a_approuver": "To approve"
+    "a_approuver": "To approve",
+    "lot_drafts_one": "{{count}} draft",
+    "lot_drafts_other": "{{count}} drafts"
   },
   "journal_entries": {
     "nouvelle_ecriture": "New entry",
@@ -1468,7 +1470,8 @@
       "total": "Total"
     },
     "select": "Select batch {{batch}}",
-    "select_all": "Select pending batches"
+    "select_all": "Select pending batches",
+    "drafts": "Drafts"
   },
   "posting_panel": {
     "not_used": "— Not used —",
@@ -1839,6 +1842,48 @@
     "submitted_one": "{{count}} entry submitted for approval",
     "submitted_other": "{{count}} entries submitted for approval",
     "refused_one": "{{count}} entry refused, it stays a draft",
-    "refused_other": "{{count}} entries refused, they stay drafts"
+    "refused_other": "{{count}} entries refused, they stay drafts",
+    "can_post_one": "{{count}} entry can be posted",
+    "can_post_other": "{{count}} entries can be posted",
+    "would_submit_one": "{{count}} entry will go for approval",
+    "would_submit_other": "{{count}} entries will go for approval"
+  },
+  "entry_batches": {
+    "tab": "Entry batches",
+    "new": "New batch",
+    "new_hint": "Give the batch a clear name, then add your entries. Nothing is posted until you ask.",
+    "placeholder": "December adjustments, year-end count…",
+    "create": "Create batch",
+    "cancel": "Cancel",
+    "hint": "A batch groups several manual entries. You post the whole batch, a selection or a single entry. The batch is optional: an entry can stay without one.",
+    "list": "Journal entry batches",
+    "none": "No batch. Create the first one, then add your entries.",
+    "description": "Description",
+    "dates": "Dates",
+    "drafts": "To post",
+    "submitted_n": "To approve: {{count}}",
+    "state": "State",
+    "gl_lots": "General ledger batches",
+    "state_empty": "Empty",
+    "state_to_post": "To post",
+    "state_partial": "{{posted}} of {{count}} posted",
+    "state_posted": "Posted",
+    "back": "Back to batches",
+    "back_to": "Back to batch {{number}}",
+    "add_entry": "New entry in this batch",
+    "check": "Check batch",
+    "post_all": "Post batch ({{count}})",
+    "effect": "A draft changes no balance. Posting checks each entry: balance, accounts, sections and open period. A refused entry stays a draft with its reason, the others go through. Above the approval threshold, the entry goes to another person for approval.",
+    "empty": "This batch is empty. Add an entry.",
+    "entries_of": "Entries of batch {{number}}",
+    "print_title": "Entry batch {{number}}",
+    "delete": "Delete empty batch",
+    "confirm_delete": "Delete batch {{number}}?",
+    "move": "Put in a batch…",
+    "no_batch": "No batch",
+    "moved_one": "{{count}} entry moved",
+    "moved_other": "{{count}} entries moved",
+    "count_one": "{{count}} entry",
+    "count_other": "{{count}} entries"
   }
 }

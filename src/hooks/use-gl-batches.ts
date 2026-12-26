@@ -35,7 +35,7 @@ const JOURNAL_MODULE: Record<string, string> = { VT: "AR", AC: "AP", BQ: "Treasu
 
 type BatchRow = {
   id: string; batch_number: string; journal_code: string; journal_label: string; period: string;
-  entry_count: number; total_debit: number; total_credit: number; pending_count?: number; first_piece: string | null;
+  entry_count: number; total_debit: number; total_credit: number; pending_count?: number; draft_count?: number; first_piece: string | null;
   last_piece: string | null; status: "open" | "closed"; created_at: string;
 };
 
@@ -57,6 +57,7 @@ export function useGLBatches(moduleFilter?: string) {
         pieces: b.first_piece ? `${b.first_piece} → ${b.last_piece}` : null,
         entries: Number(b.entry_count),
         pending: Number(b.pending_count ?? 0),
+        drafts: Number(b.draft_count ?? 0),
         totalDebit: Number(b.total_debit),
         totalCredit: Number(b.total_credit),
         journal: b.journal_code,

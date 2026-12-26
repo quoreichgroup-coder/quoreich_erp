@@ -30,15 +30,17 @@ type Props = {
   /** Colonne « Lot » ; absente quand la lecture ne rapporte pas le lot. */
   withLot?: boolean; rowTestId?: string; activeId?: string;
   onOpen: (e: GlEntry) => void;
+  /** Refus d'une action lancée hors de la liste (comptabiliser tout un lot). */
+  refusals?: readonly ManualPosting[];
   /** Impression et export : ils portent sur les lignes filtrées, toutes pages confondues. */
   tools?: (grid: Grid<GlEntry>, chosen: GlEntry[]) => ReactNode;
 };
 
 /** Écritures : une ligne par pièce, comptes débités et crédités sous la ligne, actions groupées, total des lignes filtrées. */
-export function GlEntryList({ id, rows, label, currency, empty, scope = "", inLot, compact, withLot = true, rowTestId = "gl-entry-row", activeId, onOpen, tools }: Props) {
+export function GlEntryList({ id, rows, label, currency, empty, scope = "", inLot, compact, withLot = true, rowTestId = "gl-entry-row", activeId, onOpen, tools, refusals = [] }: Props) {
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [refused, setRefused] = useState<ManualPosting[]>([]);
-  const reasons = new Map(refused.map((r) => [r.entry_id, r.message]));
+  const reasons = new Map([...refusals, ...refused].map((r) => [r.entry_id, r.message]));
   const unfold = (key: string) => setUnfolded((old) => { const next = new Set(old); if (!next.delete(key)) next.add(key); return next; });
   const sel = useSelection<GlEntry>(rows, idOf);
   const stop = (event: { stopPropagation: () => void }) => event.stopPropagation();
