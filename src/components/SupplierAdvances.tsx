@@ -2,6 +2,7 @@ import { useEffect, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,7 +71,8 @@ export function supplierAdvanceDocument(a: SupplierAdvance & { payment_method?: 
 }
 
 function invalidate(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["supplier-advances", "ap-invoices", "ap-payments", "journal-entries", "bank-transactions", "treasury-accounts"]) qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["supplier-advances", "ap-invoices", "ap-payments"]) qc.invalidateQueries({ queryKey: [k] });
+  invalidateTreasury(qc);
 }
 
 export function useRecordSupplierAdvance() {

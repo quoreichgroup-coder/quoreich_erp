@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useGLAccounts } from "@/hooks/use-gl-data";
-import { invalidateTreasury } from "@/hooks/use-treasury-accounts";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import type { CashRow, EntryLinePayload } from "@/lib/treasury-entry";
 
 /* Trésorerie V514 à V519 : lignes d'un mouvement, contreparties refusées, contrôles de clôture, devises, arrêtés de caisse. */

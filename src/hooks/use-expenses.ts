@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { supabase } from "@/integrations/supabase/client";
@@ -119,7 +120,7 @@ export function useEmployeesForExpenses() {
 
 function useInvalidate() {
   const qc = useQueryClient();
-  return () => { for (const k of ["expense-reports", "expense-advances", "expense-cancellations", "expense-ledger-reconciliation", "expense-close-issues", "journal-entries", "gl-transactions", "treasury-movements", "bank-accounts"]) qc.invalidateQueries({ queryKey: [k] }); };
+  return () => { for (const k of ["expense-reports", "expense-advances", "expense-cancellations", "expense-ledger-reconciliation", "expense-close-issues", "treasury-movements"]) qc.invalidateQueries({ queryKey: [k] }); invalidateTreasury(qc); };
 }
 
 const refused = (e: { message: string }) => new Error(/row-level security/i.test(e.message) ? tr("expenses:hooks.forbidden") : e.message);
@@ -304,7 +305,7 @@ export function useExpenseAdvances() {
 
 function useInvalidateAdvances() {
   const qc = useQueryClient();
-  return () => { for (const k of ["expense-advances", "expense-reports", "expense-cancellations", "expense-ledger-reconciliation", "expense-close-issues", "treasury-movements", "gl-transactions"]) qc.invalidateQueries({ queryKey: [k] }); };
+  return () => { for (const k of ["expense-advances", "expense-reports", "expense-cancellations", "expense-ledger-reconciliation", "expense-close-issues", "treasury-movements"]) qc.invalidateQueries({ queryKey: [k] }); invalidateTreasury(qc); };
 }
 
 export function usePayAdvance() {

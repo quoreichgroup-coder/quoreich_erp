@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { ApiHttpError, apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { ApiSchemas } from "@/api";
 import { toARInvoice } from "@/lib/ar-api-mapping";
@@ -775,6 +776,7 @@ export function useReverseARReceipt() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
       qc.invalidateQueries({ queryKey: ["ar-payments"] });
+      invalidateTreasury(qc);
       toast.success("Encaissement annulé (écriture contre-passée)");
     },
     onError: (err: any) => toast.error(err.message),

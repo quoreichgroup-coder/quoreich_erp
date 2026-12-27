@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import type { EntryLinePayload } from "@/lib/treasury-entry";
 import type { TreasuryAccount, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 /*
@@ -12,9 +13,6 @@ import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
  * (RLS), mouvements uniquement par fonctions (règlements, mouvement manuel, virement interne).
  */
 const db = supabase as any;
-const KEYS = ["treasury-accounts", "bank-accounts", "bank-transactions", "treasury-cash-position", "journal-entries", "gl-transactions", "gl-reconciliation", "treasury-gaps", "treasury-settings-v70",
-  "statement-lines-v71", "bank-reconciliations-v71", "treasury-recon-status", "bank-match-groups", "cash-counts", "treasury-close-issues", "treasury-fx-positions", "treasury-limit-status"];
-export const invalidateTreasury = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 
 export function useTreasuryAccounts() {
   const { data: tenantId } = useTenantId();

@@ -4,12 +4,12 @@ import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import type { StatementLine } from "@/lib/bank-statement";
 import type { EntryLinePayload } from "@/lib/treasury-entry";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 
 /* Relevés et rapprochement bancaire (V71, V515) : tout s'écrit par les fonctions de la base, groupes compris. */
 const db = supabase as any;
-const KEYS = ["bank-statements-v71", "statement-lines-v71", "bank-reconciliations-v71", "bank-transactions", "treasury-accounts", "treasury-recon-status", "bank-match-groups", "statement-rule-matches", "journal-entries", "gl-transactions", "gl-reconciliation", "treasury-close-issues"];
-const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
+const invalidate = invalidateTreasury;
 
 export type Statement = { id: string; period_start: string; period_end: string; opening_balance: number; closing_balance: number; file_name: string | null; status: string; created_at: string };
 export type StatementRow = { id: string; line_no: number | null; line_date: string; description: string | null; amount: number; reference: string | null; matched_transaction_id: string | null;

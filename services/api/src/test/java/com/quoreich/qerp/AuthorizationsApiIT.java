@@ -220,14 +220,14 @@ class AuthorizationsApiIT {
         + "permission_granted,permission_granted,permission_granted,permission_granted,"
         + "permission_granted,permission_granted," // ar.receipt, ap.pay (V42)
         + "permission_granted," // documents.attach (V138)
-        + "permission_granted," // hr.self_service (V153)
+        + "permission_granted,permission_granted," // hr.self_service (V153), treasury.cash_count (V519)
         + "permission_removed,permission_removed,permission_removed,permission_removed,permission_removed,permission_removed,"
-        + "permission_removed'"))
+        + "permission_removed,permission_removed'"))
         .isEqualTo("1");
     mockMvc.perform(get("/api/v1/authorizations/audit").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].action").value("permission_removed"))
-        .andExpect(jsonPath("$[7].action").value("permission_granted"))
-        .andExpect(jsonPath("$[15].action").value("role_created"));
+        .andExpect(jsonPath("$[8].action").value("permission_granted"))
+        .andExpect(jsonPath("$[17].action").value("role_created"));
   }
 }

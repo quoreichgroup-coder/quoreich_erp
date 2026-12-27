@@ -2,6 +2,7 @@ import { useAssetRows } from "@/hooks/use-asset-read";
 export { useAssetDepreciationPlan, useAssetReporting, useAssetDepreciationEntries } from "@/hooks/use-asset-read";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +16,7 @@ const KEYS = ["assets", "asset-kpis", "assets-register", "depreciation-entries",
   // V454, V455 : la cession et les dotations touchent le grand livre, la trésorerie et les contrôles de clôture.
   "gl-transactions", "gl-batches", "gl-reconciliation", "gl-close", "bank-transactions", "treasury-accounts", "bank-accounts",
   "asset-depreciation-gaps", "asset-register-accounts", "asset-disposal-cancellations"];
-const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
+const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); invalidateTreasury(qc); };
 const rpc = async (name: string, args: Record<string, unknown>) => {
   if (isApiEnabled()) return apiPost<any>(`/api/v1/assets/actions/${name}`, args);
   const { data, error } = await db.rpc(name, args);
