@@ -117,9 +117,16 @@ jobs:
         run: npm audit --omit=dev --audit-level=critical
 
   e2e-simule:
-    name: E2E simulés
+    name: E2E simulés (${{ matrix.moitie }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # 27/12/2026 : 910 tests prennent 27 à 30 min d'un seul tenant ; la PR #154 a été
+    # coupée deux fois à 30 min sans test en échec définitif. La suite est jouée en
+    # deux moitiés simultanées (estimé d'après la CI : environ 17 et 11 min), mêmes tests.
+    strategy:
+      fail-fast: false
+      matrix:
+        moitie: [1, 2]
     # Playwright contre le front réel et un Supabase simulé (fixtures de
     # `tests/e2e/fixtures`) : aucun secret, aucun appel réseau sortant. Les specs
     # connectées s'ignorent d'elles-mêmes sans identifiants.
@@ -147,15 +154,31 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Suite E2E simulée
-        run: npm run test:e2e
+        run: npm run test:e2e -- --shard=${{ matrix.moitie }}/2
 
       - name: Rapport Playwright
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rapport-e2e-simule
+          name: rapport-e2e-simule-${{ matrix.moitie }}
           path: playwright-report/
           if-no-files-found: ignore
+
+  # Contrôle unique au nom attendu par la protection de `main` : vert seulement si les
+  # deux moitiés le sont (une moitié annulée ou ignorée le rougit aussi).
+  e2e-simule-bilan:
+    name: E2E simulés
+    needs: e2e-simule
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Les deux moitiés sont vertes
+        env:
+          RESULTAT: ${{ needs.e2e-simule.result }}
+        run: |
+          echo "Résultat des deux moitiés : $RESULTAT"
+          test "$RESULTAT" = "success"
 
   api-java:
     name: API Java
