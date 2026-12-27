@@ -10,6 +10,8 @@ export type TreasuryAccount = {
   id: string; name: string; bank_name: string | null; account_number: string | null; currency: string; account_type: TreasuryKind;
   gl_account_id: string | null; opening_balance: number; opening_date: string | null; balance: number; is_default: boolean; is_active: boolean;
   last_reconciled_at: string | null;
+  /** Compte en devise (V517) : valeurs en monnaie de la société. */
+  base_balance?: number | null; opening_base_amount?: number | null;
   /** V107 : seuils suivis (NULL = non suivi). */
   min_balance?: number | null; max_balance?: number | null; overdraft_limit?: number | null;
 };
@@ -47,6 +49,9 @@ export const SOURCE_LABEL = lazyValue<Record<string, string>>(() => ({
   expense: tr("treasury:common.source_expense"),
   payroll: tr("treasury:common.source_payroll"),
   ledger: tr("treasury:common.source_ledger"),
+  difference: tr("treasury:common.source_difference"),
+  revaluation: tr("treasury:common.source_revaluation"),
+  cash_count: tr("treasury:common.source_cash_count"),
 }));
 
 /** Contrôle de saisie d'un compte de trésorerie (messages en clair, comme la base). */

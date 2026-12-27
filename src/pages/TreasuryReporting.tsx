@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { amount, day, LedgerList, text } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -60,6 +60,7 @@ export default function TreasuryReporting() {
     return m;
   }, [txs.data]);
 
+  const activity = (id: string) => perAccount[id] ?? { count: 0, inflow: 0, outflow: 0, unrec: 0 };
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("treasury:common.finance") }, { label: tr("treasury:common.treasury"), href: "/treasury" }, { label: tr("treasury:common.reports") }]} />
@@ -103,22 +104,9 @@ export default function TreasuryReporting() {
             </div>
             {accounts.isLoading ? <div className="p-3 space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-6 w-full" />)}</div> :
               !accs.length ? <p className="p-4 text-xs text-muted-foreground">{tr("treasury:reports.no_account")}</p> :
-              <Table aria-label={tr("treasury:reports.by_account")} className="w-full text-xs">
-                <thead><tr className="border-b border-border bg-muted/30">
-                  {[tr("treasury:common.account"), tr("treasury:common.bank"), tr("treasury:common.currency"), tr("treasury:common.balance"), tr("treasury:common.last_recon")].map((h) => (
-                    <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>))}
-                </tr></thead>
-                <tbody>
-                  {accs.map((c) => (
-                    <tr key={c.id} className="border-b border-border hover:bg-muted/20">
-                      <td className="px-3 py-2 font-medium">{c.name}</td>
-                      <td className="px-3 py-2">{c.bank_name ?? "—"}</td>
-                      <td className="px-3 py-2">{c.currency}</td>
-                      <td className="px-3 py-2 text-right font-mono">{fmt(Number(c.balance))}</td>
-                      <td className="px-3 py-2">{c.last_reconciled_at ?? "—"}</td>
-                    </tr>))}
-                </tbody>
-              </Table>}
+              <LedgerList<(typeof accs)[number]> id="treasury-report-position" rows={accs} rowKey={(x) => x.id} label={tr("treasury:reports.by_account")} empty={tr("treasury:reports.no_account")}
+                columns={[text("account", tr("treasury:common.account"), (x) => x.name, { kind: "primary" }), text("bank", tr("treasury:common.bank"), (x) => x.bank_name), text("currency", tr("treasury:common.currency"), (x) => x.currency, { filter: "values" }),
+                  amount("balance", tr("treasury:common.balance"), (x) => Number(x.balance)), day("last", tr("treasury:common.last_recon"), (x) => x.last_reconciled_at)]} />}
           </div>
         </div>
       )}</TabsContent>
@@ -148,22 +136,9 @@ export default function TreasuryReporting() {
 
       <TabsContent value="bank">{activeTab === "bank" && ready && (
         <div className="bg-card border border-border rounded-lg">
-          <Table aria-label={tr("treasury:reports.activity_by_account")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("treasury:common.account"), tr("treasury:common.transactions"), tr("treasury:common.receipts"), tr("treasury:common.payments"), tr("treasury:reports.unreconciled")].map((h) => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>))}
-            </tr></thead>
-            <tbody>
-              {accs.map((a) => { const s = perAccount[a.id] ?? { count: 0, inflow: 0, outflow: 0, unrec: 0 }; return (
-                <tr key={a.id} className="border-b border-border">
-                  <td className="px-3 py-2 font-medium">{a.name} ({a.currency})</td>
-                  <td className="px-3 py-2">{s.count}</td>
-                  <td className="px-3 py-2 text-right font-mono">{fmt(s.inflow)}</td>
-                  <td className="px-3 py-2 text-right font-mono">{fmt(s.outflow)}</td>
-                  <td className="px-3 py-2">{s.unrec}</td>
-                </tr>); })}
-            </tbody>
-          </Table>
+          <LedgerList<(typeof accs)[number]> id="treasury-report-activity" rows={accs} rowKey={(x) => x.id} label={tr("treasury:reports.activity_by_account")} empty={tr("treasury:reports.no_account")}
+            columns={[text("account", tr("treasury:common.account"), (x) => `${x.name} (${x.currency})`, { kind: "primary" }), amount("count", tr("treasury:common.transactions"), (x) => activity(x.id).count),
+              amount("in", tr("treasury:common.receipts"), (x) => activity(x.id).inflow), amount("out", tr("treasury:common.payments"), (x) => activity(x.id).outflow), amount("open", tr("treasury:reports.unreconciled"), (x) => activity(x.id).unrec)]} />
           <p className="p-3 text-[11px] text-muted-foreground">{tr("treasury:reports.scope")}</p>
         </div>
       )}</TabsContent>

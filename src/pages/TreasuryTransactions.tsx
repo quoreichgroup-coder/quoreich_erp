@@ -1,7 +1,7 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { treasurySlip, type PrintableTreasuryAccount } from "@/lib/treasury-print";
@@ -16,8 +16,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { LedgerList, day, RIGHT, text } from "@/components/ledger-grid";
+import { CashCounts } from "@/components/CashCounts";
+import { MovementDetail, MovementPanel, TransferPanel } from "@/components/TreasuryMovementPanels";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -26,10 +27,9 @@ import { formatDate, formatNumber } from "@/lib/locale-format";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { CashForecastPanel } from "@/components/CashForecastPanel";
 import { useMyTreasuryRoles } from "@/hooks/use-treasury-data";
-import { useGLAccounts } from "@/hooks/use-gl-data";
-import { useRecordTreasuryMovement, useReverseTreasuryMovement, useTransferTreasury, useTreasuryAccounts, useTreasuryMovements } from "@/hooks/use-treasury-accounts";
+import { useReverseTreasuryMovement, useTreasuryAccounts, useTreasuryMovements, type TreasuryMovement } from "@/hooks/use-treasury-accounts";
 import { canDo } from "@/lib/treasury-roles";
-import { KIND_LABEL, SOURCE_LABEL, defaultTransfer, reversibleMovement } from "@/lib/treasury-accounts";
+import { KIND_LABEL, SOURCE_LABEL, reversibleMovement } from "@/lib/treasury-accounts";
 import { appPrompt } from "@/lib/app-dialogs";
 
 /*
@@ -38,7 +38,7 @@ import { appPrompt } from "@/lib/app-dialogs";
  * internes, chacun avec sa pièce comptable BQ. Saisie manuelle : droit treasury.create_txn.
  */
 const TABS = lazyValue<[string, string][]>(() => [["all", tr("treasury:transactions.movements")], ["transfer", tr("treasury:transactions.tab_transfers")],
-  ["manual", tr("treasury:transactions.tab_manual")], ["forecast", tr("treasury:transactions.tab_forecast")]]);
+  ["manual", tr("treasury:transactions.tab_manual")], ["cash", tr("treasury:cash.title")], ["forecast", tr("treasury:transactions.tab_forecast")]]);
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -46,7 +46,12 @@ const moveId = (m: { id: string }) => m.id;
 
 export default function TreasuryTransactions() {
   useTranslation(["treasury", "gl"]);
-  const [tab, setTab] = useState("all");
+  const [params, setParams] = useSearchParams();
+  const wanted = params.get("tab") ?? "all";
+  const tab = TABS.some(([v]) => v === wanted) ? wanted : "all";
+  const setTab = (v: string) => setParams((p) => { p.set("tab", v); return p; }, { replace: true });
+  const [viewing, setViewing] = useState<string | null>(null);
+  const trigger = useRef<HTMLElement | null>(null);
   const [search, setSearch] = useState("");
   const [accountFilter, setAccountFilter] = useState("");
   const [dialog, setDialog] = useState<"movement" | "transfer" | null>(null);
@@ -70,7 +75,7 @@ export default function TreasuryTransactions() {
   const shown = moves.filter((m) => (tab === "all" || m.source === tab) && (!accountFilter || m.bank_account_id === accountFilter)
     && `${m.description ?? ""} ${m.reference ?? ""} ${m.journal_entry?.piece_number ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const sel = useSelection<(typeof shown)[number]>(shown, moveId);
-  const rows = shown.map((m) => ({
+  const exportRows = (list: TreasuryMovement[]) => list.map((m) => ({
     date: m.transaction_date, compte: byId.get(m.bank_account_id)?.name ?? "", origine: SOURCE_LABEL[m.source] ?? m.source, libelle: m.description ?? "",
     reference: m.reference ?? "", piece: m.journal_entry?.piece_number ?? "",
     entree: canSensitive && Number(m.amount) > 0 ? Number(m.amount) : canSensitive ? "" : "•••••",
@@ -79,7 +84,10 @@ export default function TreasuryTransactions() {
 
   const chosen = sel.chosen;
   const base = useBaseCurrency();
-  const transferts = chosen.filter((m) => m.source === "transfer");
+  const selectable = canSensitive && canExport;
+  const foreign = accounts.some((a) => a.currency !== base);
+  const viewed = moves.find((m) => m.id === viewing);
+  const open = (m: TreasuryMovement, from: HTMLElement | null = null) => { trigger.current = from; setViewing(m.id); };
   // Ordre de virement quand la sélection n'est faite que de virements entre comptes ; sinon bordereau des mouvements
   // (totaux par devise, banque et numéro de compte sur l'ordre : src/lib/treasury-print.ts).
   const slip = () => treasurySlip(chosen.map((m) => ({ ...m, amount: Number(m.amount) })), byId as Map<string, PrintableTreasuryAccount>, SOURCE_LABEL, base);
@@ -89,7 +97,7 @@ export default function TreasuryTransactions() {
       <Breadcrumb items={[{ label: tr("treasury:common.finance") }, { label: tr("treasury:common.treasury"), href: "/treasury" }, { label: tr("treasury:common.transactions") }]} />
       <PageHeader title={tr("treasury:transactions.title")} />
       <GuidanceBanner title={tr("treasury:transactions.title")} description={tr("treasury:transactions.description")} />
-      <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)} className="min-w-0 space-y-4">
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0 space-y-4">
       <TabsList aria-label={tr("treasury:transactions.views")} className="flex gap-1 border-b border-border max-w-full overflow-x-auto" role="tablist">
         {TABS.map(([v, l]) => (
           <TabsTrigger value={v} key={v}
@@ -97,7 +105,7 @@ export default function TreasuryTransactions() {
         ))}
       </TabsList>
       <TabsContent value={tab} className="space-y-4">
-      {tab === "forecast" ? <CashForecastPanel /> : <>
+      {tab === "forecast" ? <CashForecastPanel /> : tab === "cash" ? <CashCounts /> : <>
 
       <div className="flex flex-wrap items-end gap-2">
         <div className="relative w-full sm:w-56"><Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-muted-foreground" />
@@ -107,19 +115,15 @@ export default function TreasuryTransactions() {
           {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} ({KIND_LABEL[a.account_type]})</option>)}
         </select>
         <div className="ml-auto flex gap-2 flex-wrap">
-          <ExportButtons label={tr("treasury:transactions.export")} disabled={!canExport} rows={rows} filename={`mouvements-tresorerie-${today()}`} sheetName={tr("treasury:transactions.movements")}
-            columns={[{ key: "date", header: tr("treasury:common.date"), width: 12 }, { key: "compte", header: tr("treasury:common.account"), width: 24 }, { key: "origine", header: tr("treasury:transactions.origin"), width: 18 },
-              { key: "libelle", header: tr("treasury:common.description"), width: 40 }, { key: "reference", header: tr("treasury:common.reference"), width: 16 }, { key: "piece", header: tr("treasury:common.document"), width: 16 },
-              { key: "entree", header: tr("treasury:transactions.in"), width: 14 }, { key: "sortie", header: tr("treasury:transactions.out"), width: 14 }, { key: "rapproche", header: tr("treasury:transactions.reconciled"), width: 10 }]} />
-          {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={accounts.length === 0} onClick={() => setDialog("movement")}>{tr("treasury:transactions.new_movement")}</Button>}
-          {canCreate && <Button size="sm" className="h-8 text-xs" disabled={accounts.filter((a) => a.is_active).length < 2} onClick={() => setDialog("transfer")}>{tr("treasury:transactions.new_transfer")}</Button>}
+          {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs" disabled={accounts.length === 0} onClick={(e) => { trigger.current = e.currentTarget; setDialog("movement"); }}>{tr("treasury:transactions.new_movement")}</Button>}
+          {canCreate && <Button size="sm" className="h-8 text-xs" disabled={accounts.filter((a) => a.is_active).length < 2} onClick={(e) => { trigger.current = e.currentTarget; setDialog("transfer"); }}>{tr("treasury:transactions.new_transfer")}</Button>}
         </div>
       </div>
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
 
       {la || lm ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
-        <div className="card-elevated overflow-x-auto">
-          {canSensitive && canExport && (
+        <div className="card-elevated min-w-0">
+          {selectable && (
             <BulkBar count={chosen.length} onClear={sel.clear} testId="bulk-bar-treasury">
               <DocumentPrintButtons testId="treasury-slip-print" build={slip} />
               <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, chosen.map((m) => ({
@@ -130,33 +134,38 @@ export default function TreasuryTransactions() {
                 "mouvements-tresorerie-selection", tr("treasury:transactions.title"))}>{tr("treasury:common.export")}</ExportMenu>
             </BulkBar>
           )}
-          <Table aria-label={tr("treasury:transactions.title")} className="w-full text-xs [&_td]:px-2 [&_td]:py-1.5 [&_th]:px-2" data-testid="treasury-movements">
-            <thead><tr className="bg-muted/30 text-muted-foreground">
-              {canSensitive && canExport && <SelectAllHead sel={sel} pageIds={shown.map((m) => m.id)} label={tr("treasury:transactions.select_all")} />}
-              <th className="text-left p-2">{tr("treasury:common.date")}</th><th className="text-left">{tr("treasury:common.account")}</th><th className="text-left">{tr("treasury:transactions.origin")}</th><th className="text-left">{tr("treasury:common.description")}</th>
-              <th className="text-left">{tr("treasury:common.reference")}</th><th className="text-left">{tr("treasury:common.document")}</th>
-              {canSensitive && <><th className="text-right">{tr("treasury:transactions.in")}</th><th className="text-right">{tr("treasury:transactions.out")}</th></>}<th className="text-left pl-3">{tr("treasury:transactions.reconciled")}</th>{canReverse && <th className="text-right pr-2">{tr("treasury:common.action")}</th>}
-            </tr></thead>
-            <tbody>
-              {shown.length === 0 && <tr><td colSpan={11} className="p-6 text-center text-muted-foreground">{accounts.length === 0 ? tr("treasury:transactions.none_accounts") : tr("treasury:transactions.none")}</td></tr>}
-              {shown.map((m) => (
-                <tr key={m.id} data-testid="treasury-movement-row" className="border-t border-border/50">
-                  {canSensitive && canExport && <SelectCell sel={sel} id={m.id} label={tr("treasury:transactions.select_row", { label: m.reference ?? m.description ?? "" })} />}
-                  <td className="p-2 whitespace-nowrap">{formatDate(m.transaction_date)}</td>
-                  <td>{byId.get(m.bank_account_id)?.name ?? "—"}</td><td>{SOURCE_LABEL[m.source] ?? m.source}</td><td>{m.description}
-                    {reversed.has(m.id) && <span className="ml-2"><StatusBadge status="neutral" label={tr("treasury:transactions.reversed")} /></span>}
-                    {m.reversal_reason && <span className="block text-muted-foreground">{tr("treasury:transactions.reason", { reason: m.reversal_reason })}</span>}</td>
-                  <td className="font-mono">{m.reference ?? ""}</td><td className="font-mono">{m.journal_entry?.piece_number ?? ""}</td>
-                  {canSensitive && <><td className="text-right tabular-nums text-success">{Number(m.amount) > 0 ? fmt(m.amount) : ""}</td>
-                    <td className="text-right tabular-nums text-destructive">{Number(m.amount) < 0 ? fmt(-m.amount) : ""}</td></>}
-                  <td className="pl-3">{m.is_reconciled ? <StatusBadge status="success" label={tr("treasury:transactions.reconciled")} /> : <span className="text-muted-foreground">—</span>}</td>
-                  {canReverse && <td className="text-right pr-2">{reversibleMovement(m, reversed) && (
-                    <Button size="sm" variant="ghost" className="sm:h-7 text-xs text-destructive" disabled={reverse.isPending}
-                      aria-label={tr("treasury:transactions.reverse_row", { label: m.reference ?? m.description ?? "" })} onClick={() => cancelMovement(m)}>{tr("treasury:transactions.reverse")}</Button>)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<TreasuryMovement> id="treasury-movements" rows={shown} scope={`${tab}|${accountFilter}|${search}`} rowKey={moveId} testId="treasury-movements" rowTestId="treasury-movement-row" label={tr("treasury:transactions.title")}
+            onRow={(m) => open(m)} onFilter={sel.clear} empty={accounts.length === 0 ? tr("treasury:transactions.none_accounts") : tr("treasury:transactions.none")}
+            heads={(list) => ({ select: <SelectAllHead sel={sel} pageIds={list.map(moveId)} label={tr("treasury:transactions.select_all")} /> })}
+            tools={(list) => <div className="p-2"><ExportButtons label={tr("treasury:transactions.export")} disabled={!canExport} rows={exportRows(list)} filename={`mouvements-tresorerie-${today()}`} sheetName={tr("treasury:transactions.movements")}
+            columns={[{ key: "date", header: tr("treasury:common.date"), width: 12 }, { key: "compte", header: tr("treasury:common.account"), width: 24 }, { key: "origine", header: tr("treasury:transactions.origin"), width: 18 },
+              { key: "libelle", header: tr("treasury:common.description"), width: 40 }, { key: "reference", header: tr("treasury:common.reference"), width: 16 }, { key: "piece", header: tr("treasury:common.document"), width: 16 },
+              { key: "entree", header: tr("treasury:transactions.in"), width: 14 }, { key: "sortie", header: tr("treasury:transactions.out"), width: 14 }, { key: "rapproche", header: tr("treasury:transactions.reconciled"), width: 10 }]} /></div>}
+            columns={[
+              ...(selectable ? [{ key: "select", label: tr("treasury:matching.selection"), kind: "selection" as const, pin: "start" as const,
+                render: (m: TreasuryMovement) => <SelectCell sel={sel} id={m.id} label={tr("treasury:transactions.select_row", { label: m.reference ?? m.description ?? "" })} /> }] : []),
+              day("date", tr("treasury:common.date"), (m) => m.transaction_date),
+              text("account", tr("treasury:common.account"), (m) => byId.get(m.bank_account_id)?.name, { filter: "values" }),
+              text("origin", tr("treasury:transactions.origin"), (m) => SOURCE_LABEL[m.source] ?? m.source, { filter: "values" }),
+              { key: "label", label: tr("treasury:common.description"), kind: "primary", wide: true, text: (m) => m.description, cell: (m) => <>
+                <Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left md:min-h-0" onClick={(e) => { e.stopPropagation(); open(m, e.currentTarget); }}>{m.description || "—"}</Button>
+                {reversed.has(m.id) && <span className="ml-2"><StatusBadge status="neutral" label={tr("treasury:transactions.reversed")} /></span>}
+                {m.reversal_reason && <span className="block text-muted-foreground">{tr("treasury:transactions.reason", { reason: m.reversal_reason })}</span>}</> },
+              text("reference", tr("treasury:common.reference"), (m) => m.reference, { cellClassName: "font-mono" }),
+              text("piece", tr("treasury:common.document"), (m) => m.journal_entry?.piece_number, { cellClassName: "font-mono md:whitespace-nowrap" }),
+              ...(canSensitive ? [
+                { key: "in", label: tr("treasury:transactions.in"), ...RIGHT, text: (m: TreasuryMovement) => (Number(m.amount) > 0 ? fmt(m.amount) : ""), sort: (m: TreasuryMovement) => Math.max(Number(m.amount), 0),
+                  cell: (m: TreasuryMovement) => <span className="text-success">{Number(m.amount) > 0 ? fmt(m.amount) : ""}</span> },
+                { key: "out", label: tr("treasury:transactions.out"), ...RIGHT, text: (m: TreasuryMovement) => (Number(m.amount) < 0 ? fmt(-m.amount) : ""), sort: (m: TreasuryMovement) => Math.max(-Number(m.amount), 0),
+                  cell: (m: TreasuryMovement) => <span className="text-destructive">{Number(m.amount) < 0 ? fmt(-m.amount) : ""}</span> },
+                ...(foreign ? [{ key: "base", label: tr("treasury:fx.value_in", { base }), ...RIGHT, text: (m: TreasuryMovement) => fmt(m.base_amount ?? m.amount), sort: (m: TreasuryMovement) => Number(m.base_amount ?? m.amount),
+                  cell: (m: TreasuryMovement) => fmt(m.base_amount ?? m.amount) }] : [])] : []),
+              { key: "reconciled", label: tr("treasury:transactions.reconciled"), filter: "values", text: (m) => (m.is_reconciled ? tr("treasury:common.yes") : tr("treasury:common.no")),
+                cell: (m) => (m.is_reconciled ? <StatusBadge status="success" label={tr("treasury:transactions.reconciled")} /> : <span className="text-muted-foreground">—</span>) },
+              ...(canReverse ? [{ key: "actions", label: tr("treasury:common.action"), kind: "actions" as const, pin: "end" as const, cellClassName: "text-right", cell: (m: TreasuryMovement) => reversibleMovement(m, reversed) && (
+                <Button size="sm" variant="ghost" className="text-destructive max-md:min-h-11 md:h-7" disabled={reverse.isPending}
+                  aria-label={tr("treasury:transactions.reverse_row", { label: m.reference ?? m.description ?? "" })} onClick={(e) => { e.stopPropagation(); void cancelMovement(m); }}>{tr("treasury:transactions.reverse")}</Button>) }] : []),
+            ]} />
         </div>
       )}
 
@@ -165,99 +174,13 @@ export default function TreasuryTransactions() {
         <GLPostingKPIsLive module="Treasury" />
         <GLBatchHistoryLive module="Treasury" />
       </div>
-      {dialog === "movement" && <MovementDialog onClose={() => setDialog(null)} />}
-      {dialog === "transfer" && <TransferDialog onClose={() => setDialog(null)} />}
+      {dialog === "movement" && <MovementPanel onClose={() => setDialog(null)} returnFocusRef={trigger} />}
+      {dialog === "transfer" && <TransferPanel onClose={() => setDialog(null)} returnFocusRef={trigger} />}
+      {viewed && <MovementDetail movement={viewed} account={byId.get(viewed.bank_account_id)} canSensitive={canSensitive} canReverse={canReverse && reversibleMovement(viewed, reversed)}
+        onReverse={() => void cancelMovement(viewed)} onClose={() => setViewing(null)} returnFocusRef={trigger} />}
       </>}
       </TabsContent>
       </Tabs>
     </PageShell>
-  );
-}
-
-function MovementDialog({ onClose }: { onClose: () => void }) {
-  const { data: accounts = [] } = useTreasuryAccounts();
-  const { data: gl = [] } = useGLAccounts();
-  const record = useRecordTreasuryMovement();
-  const active = accounts.filter((a) => a.is_active);
-  const treasuryGl = new Set(accounts.map((a) => a.gl_account_id));
-  const counters = (gl as any[]).filter((g) => g.is_active && !g.is_header && !treasuryGl.has(g.id));
-  const [f, setF] = useState({ account: active.find((a) => a.is_default)?.id ?? active[0]?.id ?? "", direction: "out", amount: "", counter: "", date: today(), description: "", reference: "" });
-  const n = Number(f.amount);
-  const ok = f.account && f.counter && n > 0 && f.description.trim();
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle className="text-sm">{tr("treasury:transactions.new_movement")}</DialogTitle>
-          <DialogDescription className="text-xs">{tr("treasury:transactions.movement_help")}</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-account">{tr("treasury:common.treasury_account")}</Label>
-            <select id="mv-account" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })}>
-              {active.map((a) => <option key={a.id} value={a.id}>{a.name} ({KIND_LABEL[a.account_type]})</option>)}
-            </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="mv-direction">{tr("treasury:transactions.direction")}</Label>
-            <select id="mv-direction" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.direction} onChange={(e) => setF({ ...f, direction: e.target.value })}>
-              <option value="out">{tr("treasury:transactions.out")}</option><option value="in">{tr("treasury:transactions.in")}</option>
-            </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="mv-amount">{tr("treasury:common.amount")}</Label>
-            <Input id="mv-amount" type="number" step="0.01" min="0" className="h-8 text-xs" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
-          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-counter">{tr("treasury:transactions.counter")}</Label>
-            <select id="mv-counter" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.counter} onChange={(e) => setF({ ...f, counter: e.target.value })}>
-              <option value="">{tr("treasury:transactions.choose_gl")}</option>
-              {counters.map((g) => <option key={g.id} value={g.id}>{g.code} — {g.name}</option>)}
-            </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="mv-date">{tr("treasury:common.date")}</Label>
-            <Input id="mv-date" type="date" className="h-8 text-xs" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="mv-ref">{tr("treasury:common.reference")}</Label>
-            <Input id="mv-ref" className="h-8 text-xs" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></div>
-          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="mv-label">{tr("treasury:common.description")}</Label>
-            <Input id="mv-label" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
-        </div>
-        <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>{tr("treasury:common.cancel")}</Button>
-          <Button size="sm" disabled={!ok || record.isPending} onClick={() => record.mutate({ account: f.account, date: f.date, amount: f.direction === "out" ? -n : n, counter: f.counter,
-            description: f.description.trim(), reference: f.reference }, { onSuccess: onClose })}>{tr("treasury:common.save")}</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TransferDialog({ onClose }: { onClose: () => void }) {
-  const { data: accounts = [] } = useTreasuryAccounts();
-  const transfer = useTransferTreasury();
-  const active = accounts.filter((a) => a.is_active);
-  // Par défaut : banque principale → caisse principale (approvisionnement de caisse, cas le plus courant).
-  const [f, setF] = useState(() => {
-    const d = defaultTransfer(active);
-    const toCash = active.find((x) => x.id === d.to)?.account_type === "cash";
-    return { ...d, amount: "", date: today(), description: toCash ? tr("treasury:transactions.default_cash") : tr("treasury:transactions.new_transfer"), reference: "" };
-  });
-  const a = active.find((x) => x.id === f.from), b = active.find((x) => x.id === f.to);
-  const err = !a || !b ? tr("treasury:transactions.err_two") : a.id === b.id ? tr("treasury:transactions.err_same") : a.currency !== b.currency ? tr("treasury:transactions.err_currency") : null;
-  return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle className="text-sm">{tr("treasury:transactions.new_transfer")}</DialogTitle>
-          <DialogDescription className="text-xs">{tr("treasury:transactions.transfer_help")}</DialogDescription></DialogHeader>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-from">{tr("treasury:transactions.debited")}</Label>
-            <select id="tr-from" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })}>
-              {active.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-to">{tr("treasury:transactions.credited")}</Label>
-            <select id="tr-to" className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })}>
-              {active.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-amount">{tr("treasury:common.amount")}</Label>
-            <Input id="tr-amount" type="number" step="0.01" min="0" className="h-8 text-xs" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-date">{tr("treasury:common.date")}</Label>
-            <Input id="tr-date" type="date" className="h-8 text-xs" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-ref">{tr("treasury:common.reference")}</Label>
-            <Input id="tr-ref" className="h-8 text-xs" value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="tr-label">{tr("treasury:common.description")}</Label>
-            <Input id="tr-label" className="h-8 text-xs" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></div>
-        </div>
-        {err && <p className="text-xs text-destructive" role="alert">{err}</p>}
-        <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>{tr("treasury:common.cancel")}</Button>
-          <Button size="sm" disabled={!!err || !(Number(f.amount) > 0) || transfer.isPending} onClick={() => transfer.mutate({ from: f.from, to: f.to, date: f.date, amount: Number(f.amount),
-            description: f.description, reference: f.reference }, { onSuccess: onClose })}>{tr("treasury:transactions.save_transfer")}</Button></DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

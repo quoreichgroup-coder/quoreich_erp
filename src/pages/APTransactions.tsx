@@ -18,8 +18,9 @@ import { exportToCSV } from "@/lib/csv-export";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
-import { useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useMemo, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { backToStatement, readPrefill } from "@/lib/treasury-entry";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -787,6 +788,11 @@ function APTransactionsContent() {
   // V42 : un paiement demande le droit ap.pay (contrôlé en base).
   const canPay = (myAccess?.permissions ?? []).includes("ap.pay");
   const [advanceOpen, setAdvanceOpen] = useState(false);
+  // Ligne de relevé envoyée par la trésorerie (V515, D4) : le règlement ou l'acompte s'ouvre prérempli.
+  const fromBank = useMemo(() => readPrefill(searchParams), [searchParams]);
+  const navigate = useNavigate();
+  const bankAction = canPay ? fromBank?.action : undefined;
+  const leaveBank = () => { if (fromBank) navigate(backToStatement(fromBank.prefill)); };
   const { data: suppliersForAdvance } = useSuppliers();
 
   const statusOptions = ["all", "draft", "open", "partially_paid", "paid", "overdue"];
@@ -842,7 +848,7 @@ function APTransactionsContent() {
           <Button size="sm" className="text-xs gap-1.5" onClick={(e) => { createTrigger.current = e.currentTarget; setNewInvoiceBatch(undefined); setShowCreateInvoice(true); }}><Plus className="w-3.5 h-3.5" /> {tr("payables:transactions.new_invoice")}</Button>
           {canPay && <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={event => { settlementTrigger.current = event.currentTarget; setPaymentInv(null); setSettlementOpen(true); }}><CreditCard className="w-3.5 h-3.5" /> {tr("payables:transactions.supplier_payment")}</Button>}
           {canPay && <Button ref={advanceTrigger} variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setAdvanceOpen(true)}>{tr("payables:transactions.supplier_advance")}</Button>}
-          <SupplierAdvanceDialog open={advanceOpen} onClose={() => setAdvanceOpen(false)} suppliers={(suppliersForAdvance ?? []) as any[]} returnFocusRef={advanceTrigger} />
+          <SupplierAdvanceDialog open={advanceOpen || bankAction === "advance"} prefill={bankAction === "advance" ? fromBank?.prefill : undefined} onClose={() => { setAdvanceOpen(false); leaveBank(); }} suppliers={(suppliersForAdvance ?? []) as any[]} returnFocusRef={advanceTrigger} />
           <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" data-testid="btn-export-csv" onPick={(f) => exportTable(f,
             grid.rows.map(i => ({ numero: i.invoice_number, fournisseur: i.supplier?.name ?? "", date: i.invoice_date, echeance: i.due_date,
               ht: i.subtotal, tva: i.tax_amount, ttc: i.total, paye: i.amount_paid, reste: i.total - i.amount_paid, statut: statusLabel(apEffectiveStatus(i, todayIso())), approbation: approvalLabel(i.approval_status) })),
@@ -977,8 +983,9 @@ function APTransactionsContent() {
       <SettlementDialog
         returnFocusRef={settlementTrigger}
         kind="ap"
-        open={settlementOpen}
-        onClose={() => { setSettlementOpen(false); setPaymentInv(null); }}
+        open={settlementOpen || bankAction === "settlement"}
+        prefill={bankAction === "settlement" ? fromBank?.prefill : undefined}
+        onClose={() => { setSettlementOpen(false); setPaymentInv(null); leaveBank(); }}
         parties={suppliers}
         invoices={invoices}
         initialPartyId={paymentInv?.supplier_id}

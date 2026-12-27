@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { Table } from "@/components/ui/table";
+import { amount, day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -145,23 +145,11 @@ export default function Treasury() {
         {filteredRecon.length === 0 ? (
           <div className="py-8 text-center text-xs text-muted-foreground">{tr("treasury:dashboard.nothing")}</div>
         ) : (
-          <Table aria-label={tr("treasury:dashboard.recon_status")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("treasury:common.account"), tr("treasury:common.unreconciled"), tr("treasury:dashboard.total_column"), tr("treasury:dashboard.pct"), tr("treasury:dashboard.oldest"), tr("treasury:common.last_recon")].map(h => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>{filteredRecon.map(r => (
-              <tr key={r.bank_account_id} className="border-b border-border hover:bg-muted/20">
-                <td className="px-3 py-2 font-medium">{r.name}</td>
-                <td className="px-3 py-2 tabular-nums">{r.unreconciled_count}</td>
-                <td className="px-3 py-2 tabular-nums">{r.total_count}</td>
-                <td className="px-3 py-2 tabular-nums">{Math.round(Number(r.reconciled_pct || 0))}%</td>
-                <td className="px-3 py-2 tabular-nums">{r.oldest_unreconciled_days ?? "—"}</td>
-                <td className="px-3 py-2 text-muted-foreground">{r.last_reconciled_at ?? "—"}</td>
-              </tr>
-            ))}</tbody>
-          </Table>
+          <LedgerList<(typeof filteredRecon)[number]> id="treasury-dashboard-recon" rows={filteredRecon} rowKey={(x) => x.bank_account_id} label={tr("treasury:dashboard.recon_status")} empty={tr("treasury:dashboard.nothing")}
+            columns={[text("account", tr("treasury:common.account"), (x) => x.name, { kind: "primary" }), amount("open", tr("treasury:common.unreconciled"), (x) => Number(x.unreconciled_count)), amount("total", tr("treasury:dashboard.total_column"), (x) => Number(x.total_count)),
+              { key: "pct", label: tr("treasury:dashboard.pct"), ...RIGHT, text: (x) => `${Math.round(Number(x.reconciled_pct || 0))}%`, sort: (x) => Number(x.reconciled_pct || 0), cell: (x) => `${Math.round(Number(x.reconciled_pct || 0))}%` },
+              { key: "oldest", label: tr("treasury:dashboard.oldest"), ...RIGHT, text: (x) => String(x.oldest_unreconciled_days ?? ""), sort: (x) => x.oldest_unreconciled_days, cell: (x) => x.oldest_unreconciled_days ?? "—" },
+              day("last", tr("treasury:common.last_recon"), (x) => x.last_reconciled_at)]} />
         )}
       </Card>
 

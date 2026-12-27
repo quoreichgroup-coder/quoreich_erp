@@ -1,5 +1,6 @@
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
-import { Table } from "@/components/ui/table";
+import { LedgerList, RIGHT, text } from "@/components/ledger-grid";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
@@ -15,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -39,6 +40,7 @@ export default function TreasuryMasterData() {
   const { data: access } = useMyAccess();
   const canManage = (access?.permissions ?? []).includes("treasury.manage_accounts");
   const setDefault = useSetDefaultTreasuryAccount();
+  const base = useBaseCurrency();
   const [edit, setEdit] = useState<TreasuryAccount | "new" | null>(null);
   const glCode = (id: string | null) => gl.find((g: any) => g.id === id);
 
@@ -72,38 +74,26 @@ export default function TreasuryMasterData() {
         </div>} />
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
-        <div className="card-elevated overflow-x-auto">
+        <div className="card-elevated min-w-0">
           <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-treasury-accounts">
             <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, sel.chosen.map(rowOf), exportColumns, "comptes-de-tresorerie-selection", tr("treasury:accounts.title"))}>{tr("treasury:common.export")}</ExportMenu>
             {canManage && <BulkButton count={toDeactivate.length} label={tr("treasury:accounts.deactivate")} disabled={bulk.isPending} onClick={() => setActive(toDeactivate, false)} />}
             {canManage && <BulkButton count={toReactivate.length} label={tr("treasury:accounts.reactivate")} disabled={bulk.isPending} onClick={() => setActive(toReactivate, true)} />}
           </BulkBar>
-          <Table aria-label={tr("treasury:accounts.title")} className="w-full text-xs" data-testid="treasury-accounts">
-            <thead><tr className="bg-muted/30 text-muted-foreground">
-              <SelectAllHead sel={sel} pageIds={accounts.map((a) => a.id)} label={tr("treasury:accounts.select_all")} />
-              <th className="text-left p-2">{tr("treasury:common.account")}</th><th className="text-left">{tr("treasury:accounts.type")}</th><th className="text-left">{tr("treasury:accounts.bank")}</th><th className="text-left">{tr("treasury:accounts.gl")}</th>
-              <th className="text-right">{tr("treasury:accounts.opening")}</th><th className="text-right">{tr("treasury:accounts.balance")}</th><th className="text-left pl-3">{tr("treasury:accounts.state")}</th><th />
-            </tr></thead>
-            <tbody>
-              {accounts.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-muted-foreground">{tr("treasury:accounts.none")}</td></tr>}
-              {accounts.map((a) => (
-                <tr key={a.id} data-testid="treasury-account-row" className="border-t border-border/50">
-                  <SelectCell sel={sel} id={a.id} label={tr("treasury:accounts.select_row", { name: a.name })} />
-                  <td className="p-2"><p className="font-medium">{a.name}</p><p className="text-muted-foreground font-mono text-[10px]">{a.account_number ?? ""}</p></td>
-                  <td>{KIND_LABEL[a.account_type]}</td><td>{a.bank_name ?? "—"}</td>
-                  <td>{glCode(a.gl_account_id) ? <><span className="font-mono">{glCode(a.gl_account_id)!.code}</span> {glCode(a.gl_account_id)!.name}</> : <span className="text-destructive">{tr("treasury:accounts.to_fill")}</span>}</td>
-                  <td className="text-right tabular-nums">{fmt(a.opening_balance, a.currency)}</td>
-                  <td className="text-right tabular-nums font-medium" data-testid="treasury-account-balance">{fmt(a.balance, a.currency)}</td>
-                  <td className="pl-3 space-x-1">{a.is_active ? <StatusBadge status="success" label={tr("treasury:accounts.active")} /> : <StatusBadge status="neutral" label={tr("treasury:accounts.inactive")} />}
-                    {a.is_default && <StatusBadge status="info" label={tr("treasury:accounts.by_default")} />}</td>
-                  <td className="pr-2 text-right whitespace-nowrap">
-                    {canManage && a.is_active && !a.is_default && <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={setDefault.isPending} onClick={() => setDefault.mutate(a.id)}>{tr("treasury:accounts.by_default")}</Button>}
-                    {canManage && <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEdit(a)}>{tr("treasury:accounts.edit")}</Button>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<TreasuryAccount> id="treasury-accounts" rows={accounts} rowKey={(a) => a.id} testId="treasury-accounts" rowTestId="treasury-account-row" label={tr("treasury:accounts.title")} empty={tr("treasury:accounts.none")} onFilter={sel.clear}
+            heads={(shown) => ({ select: <SelectAllHead sel={sel} pageIds={shown.map((a) => a.id)} label={tr("treasury:accounts.select_all")} /> })}
+            columns={[{ key: "select", label: tr("treasury:matching.selection"), kind: "selection", pin: "start", render: (a) => <SelectCell sel={sel} id={a.id} label={tr("treasury:accounts.select_row", { name: a.name })} /> },
+              { key: "account", label: tr("treasury:common.account"), kind: "primary", text: (a) => `${a.name} ${a.account_number ?? ""}`, cell: (a) => <><span className="block font-medium">{a.name}</span><span className="block font-mono text-xs text-muted-foreground">{a.account_number ?? ""}</span></> },
+              text("type", tr("treasury:accounts.type"), (a) => KIND_LABEL[a.account_type], { filter: "values" }), text("bank", tr("treasury:accounts.bank"), (a) => a.bank_name),
+              text("gl", tr("treasury:accounts.gl"), (a) => (glCode(a.gl_account_id) ? `${glCode(a.gl_account_id)!.code} ${glCode(a.gl_account_id)!.name}` : ""), { cell: (a) => (glCode(a.gl_account_id) ? <><span className="font-mono">{glCode(a.gl_account_id)!.code}</span> {glCode(a.gl_account_id)!.name}</> : <span className="text-destructive">{tr("treasury:accounts.to_fill")}</span>) }),
+              { key: "opening", label: tr("treasury:accounts.opening"), ...RIGHT, text: (a) => fmt(a.opening_balance, a.currency), sort: (a) => Number(a.opening_balance), cell: (a) => fmt(a.opening_balance, a.currency) },
+              { key: "balance", label: tr("treasury:accounts.balance"), ...RIGHT, text: (a) => fmt(a.balance, a.currency), sort: (a) => Number(a.balance), cell: (a) => <><span className="font-medium" data-testid="treasury-account-balance">{fmt(a.balance, a.currency)}</span>
+                {a.currency !== base && a.base_balance != null && <span className="block text-xs text-muted-foreground">{fmt(a.base_balance, base)}</span>}</> },
+              { key: "state", label: tr("treasury:accounts.state"), filter: "values", text: (a) => (a.is_active ? tr("treasury:accounts.active") : tr("treasury:accounts.inactive")), cell: (a) => <span className="inline-flex flex-wrap gap-1"><StatusBadge status={a.is_active ? "success" : "neutral"} label={a.is_active ? tr("treasury:accounts.active") : tr("treasury:accounts.inactive")} />
+                {a.is_default && <StatusBadge status="info" label={tr("treasury:accounts.by_default")} />}</span> },
+              ...(canManage ? [{ key: "actions", label: tr("treasury:common.action"), kind: "actions" as const, pin: "end" as const, cellClassName: "text-right", cell: (a: TreasuryAccount) => <div className="flex flex-wrap justify-end gap-1">
+                {a.is_active && !a.is_default && <Button size="sm" variant="ghost" className="max-md:min-h-11 md:h-7" disabled={setDefault.isPending} onClick={() => setDefault.mutate(a.id)}>{tr("treasury:accounts.by_default")}</Button>}
+                <Button size="sm" variant="ghost" className="max-md:min-h-11 md:h-7" onClick={() => setEdit(a)}>{tr("treasury:accounts.edit")}</Button></div> }] : [])]} />
         </div>
       )}
       {!canManage && <p className="text-[11px] text-muted-foreground">{tr("treasury:accounts.read_only")}</p>}
@@ -118,8 +108,8 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
   const [f, setF] = useState<TreasuryAccountInput>(() => account ? {
     id: account.id, name: account.name, bank_name: account.bank_name ?? "", account_number: account.account_number ?? "", currency: account.currency,
     account_type: account.account_type, gl_account_id: account.gl_account_id ?? "", opening_balance: account.opening_balance, opening_date: account.opening_date, is_active: account.is_active,
-    min_balance: account.min_balance ?? null, max_balance: account.max_balance ?? null, overdraft_limit: account.overdraft_limit ?? null,
-  } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null });
+    min_balance: account.min_balance ?? null, max_balance: account.max_balance ?? null, overdraft_limit: account.overdraft_limit ?? null, opening_base_amount: account.opening_base_amount ?? null,
+  } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null, opening_base_amount: null });
   const set = <K extends keyof TreasuryAccountInput>(k: K, v: TreasuryAccountInput[K]) => setF((p) => ({ ...p, [k]: v }));
   // Mêmes comptes que le contrôle de la base : ceux du référentiel de la société. Aucun choix tant qu'ils ne sont pas lus.
   const expected = useTreasuryPrefixes();
@@ -139,7 +129,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
   const opening = openingTyped || proposed === undefined ? f.opening_balance : proposed;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
+      <SidePanelContent size="form" className="max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11 max-sm:[&_select]:text-base">
         <DialogHeader>
           <DialogTitle className="text-sm">{account ? tr("treasury:accounts.edit_row", { name: account.name }) : tr("treasury:accounts.new")}</DialogTitle>
           <DialogDescription className="text-xs">{tr("treasury:accounts.help")}</DialogDescription>
@@ -170,6 +160,9 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
               {opening === proposed ? tr("treasury:accounts.from_ledger") : tr("treasury:accounts.ledger_differs", { amount: fmt(proposed, base) })}</p>}</div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ta-opening-date">{tr("treasury:accounts.at")}</Label>
             <Input id="ta-opening-date" type="date" className="h-8 text-xs" value={f.opening_date ?? ""} disabled={used} onChange={(e) => set("opening_date", e.target.value || null)} /></div>
+          {f.currency !== base && /^[A-Z]{3}$/.test(f.currency) && Number(opening) !== 0 && <div className="space-y-1.5 sm:col-span-2"><Label className="text-xs" htmlFor="ta-opening-base">{tr("treasury:fx.opening_base", { base })}</Label>
+            <Input id="ta-opening-base" inputMode="decimal" className="h-8 text-xs text-right" value={f.opening_base_amount ?? ""} disabled={used} placeholder={tr("treasury:fx.rate_auto")}
+              onChange={(e) => set("opening_base_amount", e.target.value.trim() === "" ? null : Number(e.target.value.replace(/\s/g, "").replace(",", ".")))} /></div>}
           <fieldset className="col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-border pt-2">
             <legend className="text-[11px] text-muted-foreground">{tr("treasury:accounts.limits")}</legend>
             {([["min_balance", tr("treasury:accounts.min")], ["max_balance", tr("treasury:accounts.max")], ["overdraft_limit", tr("treasury:accounts.overdraft")]] as const).map(([k, l]) => (
@@ -185,7 +178,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
           <Button variant="outline" size="sm" onClick={onClose}>{tr("treasury:common.cancel")}</Button>
           <Button size="sm" disabled={!!error || save.isPending || proposal.isLoading} onClick={() => save.mutate({ ...f, opening_balance: opening, gl_account_id: glId, bank_name: f.bank_name.trim(), name: f.name.trim() }, { onSuccess: onClose })}>{tr("treasury:common.save")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }

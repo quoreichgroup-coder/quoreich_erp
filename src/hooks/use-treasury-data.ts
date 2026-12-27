@@ -173,44 +173,6 @@ export function useStatementLines(statementId: string | null) {
   });
 }
 
-export function useMatchLine() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ lineId, transactionId }: { lineId: string; transactionId: string | null }) => {
-      if (isApiEnabled()) { await apiPatch(`/api/v1/treasury/statement-lines/${lineId}/match`, { transaction_id: transactionId }); return; }
-      const { error } = await (supabase
-        .from("bank_statement_lines" as never) as any)
-        .update({ matched_transaction_id: transactionId })
-        .eq("id", lineId);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["statement-lines"] });
-      qc.invalidateQueries({ queryKey: ["bank-transactions"] });
-      qc.invalidateQueries({ queryKey: ["treasury-recon-status"] });
-      toast.success(tr("treasury:messages.recon_updated"));
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
-
-export function useSuggestMatches(lineId: string | null) {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["suggest-matches", tenantId, lineId],
-    retry: false,
-    enabled: !!tenantId && !!lineId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiPost<any>(`/api/v1/treasury/actions/suggest_bank_matches`, { p_line_id: lineId });
-      const { data, error } = await supabase.rpc("suggest_bank_matches" as never, { p_line_id: lineId } as never);
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        transaction_id: string; transaction_date: string; description: string | null; amount: number; score: number;
-      }>;
-    },
-  });
-}
-
 export function useReconciliations() {
   const { data: tenantId } = useTenantId();
   return useQuery({

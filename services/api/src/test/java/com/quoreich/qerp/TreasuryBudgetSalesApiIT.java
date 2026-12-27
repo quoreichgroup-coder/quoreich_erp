@@ -74,11 +74,11 @@ class TreasuryBudgetSalesApiIT {
   @DisplayName("trésorerie : compte, mouvement comptabilisé par la fonction, solde calculé, vues, route d'action limitée")
   void tresorerie() throws Exception {
     String caisse = envoyer("/api/v1/treasury/accounts", "{\"name\":\"Caisse API\",\"bank_name\":\"Caisse\",\"account_number\":\"CAISSE-1\",\"account_type\":\"cash\",\"currency\":\"XOF\",\"gl_account_id\":\""
-        + compte("571") + "\",\"opening_balance\":0,\"balance\":999999}", 201).get("id").asString();
+        + compte("571") + "\",\"opening_balance\":10000,\"balance\":999999}", 201).get("id").asString();
     envoyer("/api/v1/treasury/actions/record_treasury_movement", "{\"_account\":\"" + caisse + "\",\"_date\":\"" + java.time.LocalDate.now()
         + "\",\"_amount\":-2500,\"_counter_account\":\"" + compte("601") + "\",\"_description\":\"Fournitures\",\"_reference\":\"T-1\"}", 200);
     assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT balance::text FROM bank_accounts WHERE id = '" + caisse + "'"))
-        .as("solde calculé par la base (le solde envoyé est ignoré)").isEqualTo("-2500.00");
+        .as("solde calculé par la base (le solde envoyé est ignoré)").isEqualTo("7500.00");
     mvc.perform(get("/api/v1/treasury/transactions?accountId=" + caisse).with(as(ADMIN))).andExpect(status().isOk())
         .andExpect(jsonPath("$[0].bank_account.name").value("Caisse API")).andExpect(jsonPath("$[0].journal_entry.piece_number").isNotEmpty());
     mvc.perform(get("/api/v1/treasury/views/cash-position").with(as(ADMIN))).andExpect(status().isOk());

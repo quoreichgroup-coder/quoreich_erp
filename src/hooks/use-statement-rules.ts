@@ -13,7 +13,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 const db = supabase as any;
 
 export type StatementRule = {
-  id: string; keywords: string; direction: "in" | "out" | "any"; gl_account_id: string; label: string | null;
+  id: string; keywords: string; direction: "in" | "out" | "any"; gl_account_id: string; tax_code_id?: string | null; label: string | null;
   priority: number; is_active: boolean; source: "preset" | "manual"; gl_account?: { code: string; name: string } | null;
 };
 export type RuleMatch = { line_id: string; rule_id: string; gl_account_id: string; label: string };
@@ -93,7 +93,7 @@ export function useSaveStatementRule() {
   const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async (r: Partial<StatementRule> & { keywords: string; gl_account_id: string }) => {
-      const row = { keywords: r.keywords.trim(), direction: r.direction ?? "any", gl_account_id: r.gl_account_id, label: r.label?.trim() || null,
+      const row = { keywords: r.keywords.trim(), direction: r.direction ?? "any", gl_account_id: r.gl_account_id, tax_code_id: r.tax_code_id || null, label: r.label?.trim() || null,
         priority: r.priority ?? 100, is_active: r.is_active ?? true };
       if (isApiEnabled()) { await (r.id ? apiPatch(`/api/v1/treasury/statement-rules/${r.id}`, row) : apiPost("/api/v1/treasury/statement-rules", row)); return; }
       const q = r.id ? db.from("bank_statement_rules").update(row).eq("id", r.id) : db.from("bank_statement_rules").insert({ ...row, tenant_id: tenantId, source: "manual" });
