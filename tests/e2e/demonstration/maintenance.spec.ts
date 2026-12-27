@@ -129,6 +129,33 @@ test("1. données de base : emplacements, magasin, équipements, poste, équipe,
     await enregistrer();
   }
 
+  obs.etape("rotation 7/7 : deux équipes d'électriciens qui se relaient");
+  await page.goto("/maintenance/master-data?tab=work-centers");
+  if (!(await existe(page, "Électricité"))) {
+    await page.getByRole("button", { name: "Nouveau poste" }).click();
+    await panneau().getByLabel("Nom *").fill("Électricité");
+    await panneau().getByLabel("Taux horaire (XOF)").fill("7000");
+    await enregistrer();
+  }
+  await page.goto("/maintenance/master-data?tab=crews");
+  if (!(await existe(page, "Sept jours sur sept, 12 heures"))) {
+    await page.getByRole("button", { name: "Nouveau cycle" }).click();
+    await panneau().locator("#eam-rot-name").fill("Sept jours sur sept, 12 heures");
+    await panneau().getByRole("button", { name: "7/7 à 12 h", exact: true }).click();
+    await enregistrer();
+  }
+  const lundi = new Date(); lundi.setUTCDate(lundi.getUTCDate() - ((lundi.getUTCDay() + 6) % 7));
+  for (const [nom, decalage] of [["Électriciens A", 0], ["Électriciens B", 7]] as const) {
+    if (await existe(page, nom)) continue;
+    await page.getByTestId("eam-crews").getByRole("button", { name: "Nouvelle équipe" }).click();
+    await panneau().locator("#eam-crew-name").fill(nom);
+    await choisir(panneau().locator("#eam-crew-wc"), "Électricité");
+    await choisir(panneau().locator("#eam-crew-rotation"), "Sept jours sur sept");
+    await panneau().locator("#eam-crew-start").fill(new Date(lundi.getTime() + decalage * 864e5).toISOString().slice(0, 10));
+    await panneau().locator("#eam-crew-headcount").fill("3");
+    await enregistrer();
+  }
+
   obs.etape("codes de défaillance et de report");
   await page.goto("/maintenance/settings");
   for (const [type, code, libelle] of [["symptom", "FUITE", "Fuite visible"], ["cause", "USURE", "Usure normale"], ["damage", "GARN", "Garniture usée"], ["object_part", "ETANCH", "Étanchéité d'arbre"], ["postponement_reason", "PIECE", "Pièce en attente de livraison"]]) {
@@ -452,3 +479,47 @@ for (const [nom, largeur, hauteur] of [["téléphone", 390, 844], ["tablette", 8
     expect(debords).toEqual([]);
   });
 }
+
+test("7. technicien sans compte : Moussa se choisit par matricule et poste, à l'affectation puis à la confirmation", async () => {
+  const info = test.info();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  obs.etape("affecter l'entretien de la pompe à Moussa");
+  await page.goto("/maintenance/transactions?tab=orders");
+  await page.locator("tbody tr").filter({ hasText: "Entretien mensuel de la pompe P-101" }).first().click();
+  await ongletOrdre(page, "Opérations");
+  const operations = page.getByTestId("eam-order-operations");
+  await operations.getByRole("button", { name: /^Affecter / }).first().click();
+  const choix = panneau().getByLabel("Technicien", { exact: true });
+  await expect(choix.locator("optgroup").first()).toHaveAttribute("label", "Techniciens du poste PTR-001");
+  await expect(choix.locator("optgroup").first().locator("option", { hasText: "Moussa" })).toContainText(/^MNT-003 · Moussa Kaboré · PTR-001 · .+ h sur .+ h$/);
+  const dejaAffecte = (await choix.locator("option:checked").innerText()).includes("Moussa Kaboré");
+  if (!dejaAffecte) await choisir(choix, "Moussa Kaboré");
+  await info.attach("affectation.png", { body: await page.screenshot(), contentType: "image/png" });
+  await enregistrer(dejaAffecte ? "Annuler" : "Enregistrer");
+  await expect(operations).toContainText("MNT-003 · Moussa Kaboré");
+
+  await ongletOrdre(page, "Temps saisis");
+  if (await page.getByRole("button", { name: "Libérer", exact: true }).isVisible()) {
+    obs.etape("le superviseur libère : l'auteur ne libère pas son ordre");
+    await chef.goto(page.url());
+    await actionOrdre(chef, "Libérer");
+    await expect(toast(chef, "Ordre libéré")).toBeVisible();
+    await page.reload();
+    await ongletOrdre(page, "Temps saisis");
+  }
+  if (!(await page.getByText("MNT-003 · Moussa Kaboré").first().isVisible())) {
+    obs.etape("la planificatrice confirme une demi-heure faite par Moussa, sans taper de nom");
+    await actionOrdre(page, "Saisir du temps");
+    const personne = panneau().getByLabel("Personne qui a travaillé");
+    await expect(personne.locator("option:checked")).toContainText("MNT-003 · Moussa Kaboré");
+    await panneau().getByLabel("Durée réelle (heures) *").fill("0,5");
+    await info.attach("confirmation.png", { body: await page.screenshot(), contentType: "image/png" });
+    await enregistrer();
+  }
+  await expect(page.getByText("MNT-003 · Moussa Kaboré").first()).toBeVisible();
+
+  obs.etape("ses heures dans le rapport");
+  await page.goto("/maintenance/reporting?tab=technicians");
+  await expect(page.locator("tbody tr").filter({ hasText: "MNT-003 · Moussa Kaboré" }).first()).toContainText("0,5");
+  await info.attach("heures.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+});

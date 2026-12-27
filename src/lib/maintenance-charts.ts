@@ -2,7 +2,7 @@
 // Chaque fonction borne le nombre de barres et rend le total, pour que l'écran dise « 10 sur N ».
 import { CHART_MAX, topN } from "@/lib/charts";
 import { calendarPeriod } from "@/lib/maintenance-gantt";
-import type { MaintenanceCostRow, MaintenancePlanning, MaintenancePlanningOrder } from "@/lib/maintenance";
+import { openHours, operationDay, type MaintenanceCostRow, type MaintenancePlanning, type MaintenancePlanningOrder } from "@/lib/maintenance";
 import type { TechnicianHours } from "@/lib/maintenance-technicians";
 
 const round2 = (v: number) => Math.round(v * 100) / 100;
@@ -43,12 +43,12 @@ export function loadColumns(days: MaintenancePlanning["work_centers"][number]["d
   return { weekly, rows: [...rows.values()] };
 }
 
-/** Opérations qui chargent un poste sur la fenêtre, puis celles qui n'ont pas encore de jour. */
+/** Opérations qui chargent un poste sur la fenêtre (heures restantes, du jour prévu à la fin de l'ordre), puis celles sans jour. */
 export function centerOperations(orders: MaintenancePlanningOrder[], center: MaintenancePlanning["work_centers"][number]) {
   const first = center.days[0]?.day ?? "", last = center.days.at(-1)?.day ?? "";
   return orders.flatMap((o) => (o.operations ?? []).map((op, i) => ({ key: op.id ?? `${o.id}-${i}`, order_id: o.id, number: o.number, status: o.status, center: op.work_center_id,
-    description: op.description ?? o.title, day: op.scheduled_on ?? null, hours: Number(op.planned_hours ?? 0) })))
-    .filter((op) => op.center === center.work_center_id && (op.day === null || (op.day >= first && op.day <= last)))
+    description: op.description ?? o.title, day: operationDay(o, op), end: o.planned_end, hours: openHours(op), done: op.remaining_hours !== undefined && openHours(op) <= 0 })))
+    .filter((op) => op.center === center.work_center_id && !op.done && (op.day === null || (op.day <= last && (op.day >= first || (op.end ?? op.day) >= first))))
     .sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999") || a.number.localeCompare(b.number));
 }
 

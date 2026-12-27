@@ -82,7 +82,7 @@ test("gantt : tableau des ordres, situations, opérations, indicateur, légende 
   await expect(legende).toHaveAttribute("aria-expanded", "false");
   await legende.click();
   await expect(page.locator("#eam-gantt-legend")).toContainText("En retard");
-  await expect(page.locator("#eam-gantt-legend")).toContainText("Poste en surcharge");
+  await expect(page.getByTestId("eam-load-legend").first()).toContainText("Rouge : surcharge, plus de 100 %");
 
   // Ressources : sous la frise, « prévu / capacité » par colonne, puis un poste déplié jusqu'à ses techniciens.
   const ressources = page.getByTestId("eam-gantt-load");
@@ -161,4 +161,40 @@ test("charge des postes : tableau aux standards, un poste s'ouvre à côté", as
   await fiche.getByRole("button", { name: "Fermer", exact: true }).click();
   await expect(fiche).toHaveCount(0);
   await expect(poste).toBeFocused();
+});
+
+test("ressources : un seul ascenseur horizontal, des dates dans l'en-tête, et la raison d'un bloc vide", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await seedMaintenance(page);
+  // Aucun poste chargé : les opérations n'ont ni poste ni jour, comme dans une société qui démarre.
+  await page.route(/\/rest\/v1\/rpc\/maintenance(\?|$)/, async (r) => {
+    if ((r.request().postDataJSON() as { _action: string })._action !== "read_planning") return r.fallback();
+    const jours = Array.from({ length: 62 }, (_, i) => ({ day: new Date(Date.now() + (i - 31) * 864e5).toISOString().slice(0, 10), capacity: 8, load: 0 }));
+    const o = { title: "Vidange du réducteur", status: "released", priority: "medium", equipment_id: "e0", equipment_code: "EQ-0001", version: 1, requires_shutdown: false, planned_start: new Date().toISOString().slice(0, 10), planned_end: null, planned_hours: 4 };
+    return r.fulfill({ json: { from: "", to: "", conflicts: [], shutdowns: [], calendars: [], baselines: [], done_orders: [],
+      work_centers: ["MEC", "ELE"].map((c) => ({ work_center_id: c, code: c, name: c === "MEC" ? "Mécanique" : "Électricité", days: jours })),
+      orders: [{ ...o, id: "a", number: "OT-1", operations: [{ id: "a1", seq: 10, work_center_id: null, planned_hours: 4, scheduled_on: null }] }, { ...o, id: "b", number: "OT-2", planned_start: null, operations: [{ id: "b1", seq: 10, work_center_id: "MEC", planned_hours: 2, scheduled_on: null }] }] } });
+  });
+  await page.goto("/maintenance/transactions?tab=planning");
+  const bas = page.locator("#eam-gantt-bottom-panel"), vide = page.getByTestId("eam-gantt-load-empty");
+  await expect(vide).toContainText("Aucun poste n'a d'heures prévues sur cette période.");
+  await expect(vide).toContainText("1 opération(s) sans poste de travail actif");
+  await expect(vide).toContainText("1 opération(s) sans jour, dans un ordre sans date");
+  await expect(bas).toHaveCSS("overflow-x", "hidden");
+  await expect(bas).toContainText(/1\s*2\s*3\s*4/);
+  await bas.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: "test-results/gantt-ressources-vide.png" });
+
+  await page.getByRole("button", { name: "Montrer aussi les 2 poste(s) sans heure prévue" }).click();
+  await expect(bas.getByTestId("eam-gantt-load-row")).toHaveCount(2);
+  // La molette horizontale du bas déplace les deux cadres.
+  const gauche = () => page.evaluate(() => [document.querySelector('[data-testid="eam-gantt"]')!.parentElement!.scrollLeft, document.getElementById("eam-gantt-bottom-panel")!.scrollLeft]);
+  const [avant] = await gauche();
+  await bas.hover();
+  await page.mouse.wheel(-120, 0);
+  await expect.poll(async () => (await gauche())[0]).toBeLessThan(avant);
+  await expect.poll(async () => { const [h, b] = await gauche(); return Math.abs(h - b); }).toBeLessThanOrEqual(1);
+  await page.screenshot({ path: "test-results/gantt-ressources-postes.png" });
+  await page.getByRole("button", { name: "Masquer les 2 poste(s) sans heure prévue" }).click();
+  await expect(vide).toBeVisible();
 });

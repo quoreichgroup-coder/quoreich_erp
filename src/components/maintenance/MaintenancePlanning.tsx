@@ -10,6 +10,7 @@ import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/M
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { ShutdownsCard } from "@/components/maintenance/MaintenanceShutdowns";
 import { BaselinesCard } from "@/components/maintenance/MaintenanceBaselines";
+import { ScheduleDialog } from "@/components/maintenance/planning/ScheduleDialog";
 import { PlanningAgenda } from "@/components/maintenance/planning/PlanningAgenda";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { EMPTY_PLANNING_FILTER, filterPlanning, isPlanningFiltered, type PlanningFilter } from "@/lib/maintenance-views";
@@ -120,7 +121,7 @@ export function MaintenancePlanning({ tenantId, setup, view, onView, onOpenOrder
               links={links} onLink={canPlan ? (a, b) => setLinking({ from: a, to: b }) : undefined}
               onExtend={{ before: extend("before"), after: extend("after") }}
               onMove={canPlan ? (o, days) => o.planned_start && setEditing({ order: o, ...shiftDates(o.planned_start, o.planned_end, days) }) : undefined} />
-            <CenterLoad centers={shown.work_centers} orders={data.orders} canExport={canExport} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
+            <CenterLoad tenantId={tenantId} centers={shown.work_centers} orders={data.orders} canExport={canExport} missing={uncountedLoad(data.orders, data.work_centers)} onOpenOrder={onOpenOrder} partial={isPlanningFiltered({ ...filter, center: "" })} />
           </TabsContent>
           <TabsContent value="orders"><OpenOrdersCard orders={shown.orders} shutdowns={data.shutdowns ?? []} canPlan={canPlan}
             onSchedule={(order) => setEditing({ order })} onOpenOrder={onOpenOrder} /></TabsContent>
@@ -208,34 +209,4 @@ function OpenOrdersCard({ orders, shutdowns, canPlan, onSchedule, onOpenOrder }:
       {pagedOrders.bar}
     </CardContent>
   </Card>;
-}
-
-function ScheduleDialog({ setup, order, start: proposedStart, end: proposedEnd, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; order: MaintenancePlanningOrder; busy: boolean; onClose: () => void;
-  /** Dates proposées par un glissement dans le Gantt ; sinon les dates actuelles. */
-  start?: string; end?: string | null;
-  onSubmit: (data: Record<string, unknown>) => void;
-}) {
-  const [start, setStart] = useState(proposedStart ?? order.planned_start ?? "");
-  const [end, setEnd] = useState((proposedStart ? proposedEnd : order.planned_end) ?? "");
-  const [shutdown, setShutdown] = useState(order.requires_shutdown);
-  const [reason, setReason] = useState("");
-  const [comment, setComment] = useState("");
-  const reasons = setup.references.filter((r) => r.kind === "postponement_reason" && r.active);
-  const moved = Boolean(order.planned_start) && start !== order.planned_start;
-  return <FormDialog title={tr("maintenance:tpl.schedule_order", { number: order.number })} busy={busy} onClose={onClose}
-    canSubmit={Boolean(start) && (!end || end >= start) && (!moved || Boolean(reason))}
-    onSubmit={() => onSubmit({ planned_start: start, planned_end: end || null, requires_shutdown: shutdown,
-      ...(moved ? { reason_id: reason, comment: comment || null } : {}) })}>
-    <TextField id="eam-schedule-start" label={tr("maintenance:planning.debut")} type="date" value={start} onChange={setStart} required />
-    <TextField id="eam-schedule-end" label={tr("maintenance:planning.fin")} type="date" value={end} onChange={setEnd} />
-    <div className="flex items-center gap-2"><Switch id="eam-schedule-shutdown" checked={shutdown} onCheckedChange={setShutdown} />
-      <Label htmlFor="eam-schedule-shutdown">{tr("maintenance:planning.exige_l_arret_de_l_equipement")}</Label></div>
-    {moved && <>
-      <FieldSelect id="eam-schedule-reason" label={tr("maintenance:planning.motif_de_report")} value={reason} onChange={setReason} placeholder="—"
-        options={reasons.map((r) => ({ value: r.id, label: r.label }))} />
-      {reasons.length === 0 && <p className="text-xs text-muted-foreground">{tr("maintenance:planning.aucun_motif_de_report_ajoutez_en_dans")}</p>}
-      <TextField id="eam-schedule-comment" label={tr("maintenance:planning.commentaire")} value={comment} onChange={setComment} />
-    </>}
-  </FormDialog>;
 }

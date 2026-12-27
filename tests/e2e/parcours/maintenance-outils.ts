@@ -42,7 +42,11 @@ export async function capacitePoste(page: Page, poste: string) {
   await expect(tableau.locator("tbody tr").first()).toContainText(" h");
   const recherche = page.getByLabel("Rechercher dans le tableau");
   if (await recherche.isVisible()) await recherche.fill(poste);
-  return tableau.locator("tbody tr").filter({ hasText: poste }).locator("td").nth(3);
+  // La colonne se trouve par son titre : une colonne ajoutée ne fait pas lire une autre valeur.
+  const titres = await tableau.locator("thead th").allInnerTexts();
+  const rang = titres.findIndex((t) => t.trim().startsWith("Capacité"));
+  expect(rang, titres.join(" | ")).toBeGreaterThanOrEqual(0);
+  return tableau.locator("tbody tr").filter({ hasText: poste }).locator("td").nth(rang);
 }
 
 /** Liste « Ordres ouverts » du planning : au-delà d'une page, on y cherche l'ordre du parcours. */

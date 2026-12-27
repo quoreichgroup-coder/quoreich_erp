@@ -305,9 +305,6 @@
     "legend_operation": "Opération datée",
     "legend_operation_undated": "Opération sans jour d'exécution",
     "operation_undated": "sans jour d'exécution",
-    "legend_load_free": "Poste chargé",
-    "legend_load_full": "Poste presque plein",
-    "legend_load_over": "Poste en surcharge",
     "resize_labels": "Largeur du tableau des ordres",
     "week_n": "S{{n}} · {{day}}",
     "quarter_n": "T{{n}}",
@@ -321,7 +318,7 @@
     "col_equipment": "Équipement",
     "col_status": "Statut",
     "resources": "Ressources",
-    "resources_none": "Aucun poste de travail chargé sur la fenêtre.",
+    "resources_none": "Aucun poste n'a d'heures prévues sur cette période.",
     "plan": "Prévu",
     "actual": "Réel",
     "legend_actual": "Réalisé (jours travaillés)",
@@ -351,7 +348,9 @@
     "figure_load": "Heures prévues",
     "figure_capacity": "Capacité (heures)",
     "figure_rate": "Taux de charge",
-    "figure_stopped": "Jours d'arrêt planifié"
+    "figure_stopped": "Jours d'arrêt planifié",
+    "idle_show": "Montrer aussi les {{n}} poste(s) sans heure prévue",
+    "idle_hide": "Masquer les {{n}} poste(s) sans heure prévue"
   },
   "identify": {
     "ouvrir_la_fiche": "Ouvrir la fiche",
@@ -1420,9 +1419,9 @@
     "list_created": "Gamme {{code}} créée et utilisée par le plan"
   },
   "load": {
-    "title": "Heures prévues absentes de cette charge",
+    "title": "Heures restantes absentes de cette charge",
     "no_center": "{{n}} opération(s) sans poste de travail actif : {{hours}}",
-    "no_date": "{{n}} opération(s) sans jour d'exécution : {{hours}}",
+    "no_date": "{{n}} opération(s) sans jour, dans un ordre sans date : {{hours}}",
     "orders": "Voir les {{n}} ordre(s) à compléter",
     "actual_hours": "Heures réelles",
     "actual_days": "Travaux réalisés",
@@ -1445,7 +1444,17 @@
     "over": "Au-delà de la capacité",
     "operations": "Opérations du poste",
     "operations_none": "Aucune opération sur la période.",
-    "day": "Jour"
+    "day": "Jour",
+    "late": "{{hours}} d'ordres dont la fin est passée : hors charge à venir tant qu'ils ne sont pas replanifiés.",
+    "level": "Niveau moyen",
+    "level_none": "Rien de prévu",
+    "level_under": "Sous-chargé",
+    "level_ok": "Normal",
+    "level_over": "En surcharge",
+    "legend": "Couleurs de charge",
+    "legend_under": "Bleu : sous-chargé, moins de {{low}} %",
+    "legend_ok": "Vert : charge normale, de {{low}} à 100 %",
+    "legend_over": "Rouge : surcharge, plus de 100 %"
   },
   "trends": {
     "title": "Tendances",
@@ -1508,7 +1517,6 @@
     "worker": "Personne qui a travaillé",
     "worker_me": "Moi",
     "worker_assignee_only": "Réglage de la société : seul le temps de la personne affectée se saisit sur cette opération.",
-    "display_name": "Nom affiché (facultatif)",
     "setting_assignee_only": "Sur une opération affectée, seul le temps de la personne affectée se saisit",
     "setting_assignee_only_hint": "Désactivé : toute personne qui exécute peut saisir son temps ou celui d'un collègue. Activé : le temps va à la personne affectée, et la saisir pour elle demande le droit de planifier.",
     "hours_title": "Heures par technicien",
@@ -1519,7 +1527,11 @@
     "unnamed": "Membre sans nom ({{short}})",
     "unattributed_note": "« non rattaché » : temps saisi avant le suivi par technicien, sous son nom libre.",
     "hours_empty": "Aucun temps saisi sur la période.",
-    "hours_export": "Heures par technicien"
+    "hours_export": "Heures par technicien",
+    "of_center": "Techniciens du poste {{code}}",
+    "others": "Autres techniciens",
+    "day_load": "{{load}} h sur {{capacity}} h",
+    "list_help": "Le poste vient de l’équipe du technicien (Données de base, Équipes). Les heures sont celles déjà prévues ce jour-là."
   },
   "unsaved": {
     "close_dialog": "Votre saisie n'est pas enregistrée. Fermer cette fenêtre et la perdre ?",
@@ -1653,7 +1665,17 @@
     "my_work_warning": "Vous êtes indiqué(e) {{state}} le jour prévu : voyez avec votre planificateur.",
     "save_rules": "Enregistrer la disponibilité",
     "moved": "Les équipes et les cycles de rotation se gèrent dans les Données de base.",
-    "open_tab": "Ouvrir l'onglet Équipes"
+    "open_tab": "Ouvrir l'onglet Équipes",
+    "basis": "Capacité : {{text}}",
+    "basis_crew": "{{name}}, {{count}} pers., {{cycle}}",
+    "basis_calendar": "calendrier du poste",
+    "basis_center": "{{count}} pers. × {{hours}} h, calendrier du poste (sans rotation)",
+    "presets": "Cycles courants :",
+    "headcount": "Effectif, sans nommer les personnes",
+    "headcount_help": "Facultatif. Il compte les jours où l'équipe n'a aucun membre rattaché. Deux équipes qui se relaient : même cycle, premier jour décalé.",
+    "headcount_only": "{{count}} (effectif)",
+    "shift_row": "{{name}} (rotation)",
+    "preset": "{{worked}}/{{rest}} à {{hours}} h"
   },
   "pick": {
     "button": "Liste de prélèvement",
@@ -2282,8 +2304,8 @@
     "started_at": "Début des travaux",
     "ended_at": "Fin des travaux",
     "remaining": "Travail restant (heures)",
-    "span_hint": "Début et fin saisis : la durée se calcule seule si vous ne la saisissez pas.",
-    "span_hours": "Durée entre début et fin : {{hours}}",
+    "span_hint": "Choisissez le début et la fin : la durée réelle se calcule.",
+    "span_hours": "Durée calculée : {{hours}}. Corrigez-la s’il y a eu une pause.",
     "span_invalid": "La fin doit suivre le début, à 24 heures au plus.",
     "start": "Démarrer",
     "started": "Opération démarrée",
@@ -2314,7 +2336,8 @@
     "col_operation": "Travail",
     "col_equipment": "Équipement",
     "col_day": "Jour prévu",
-    "col_started": "Démarré le"
+    "col_started": "Démarré le",
+    "span_too_long": "La durée dépasse le temps entre le début et la fin ({{hours}}) : vérifiez l’heure de début."
   },
   "settings_nav": {
     "summary": "Rubriques des paramètres",
@@ -2638,9 +2661,6 @@
     "week_n": "Semaine {{n}}",
     "load": "Charge",
     "load_hint": "{{planned}} prévues pour {{available}} disponibles",
-    "load_over": "Au-delà de la capacité",
-    "target_met": "Objectif {{target}} atteint",
-    "target_missed": "Objectif {{target}} non atteint",
     "completed": "Travail prévu terminé",
     "completed_hint": "{{done}} terminées sur {{planned}}",
     "extra": "Travail ajouté",
@@ -2724,5 +2744,38 @@
     "col_average": "Moyenne par attente",
     "col_orders": "Ordres",
     "col_open": "Encore en attente"
+  },
+  "supply": {
+    "column": "Disponibilité",
+    "tab": "Pièces à suivre",
+    "short": "Manque",
+    "expected": "Livraison prévue",
+    "expected_on": "Livraison le {{day}}",
+    "purchase": "Achat",
+    "elsewhere": "Autres dépôts",
+    "none": "Aucune demande",
+    "to_request": "dont {{n}} à demander",
+    "overdue": "En retard",
+    "requisitions": "Demandes d'achat",
+    "wait": "Mettre en attente",
+    "reschedule": "Replanifier au {{day}}",
+    "conflict_expected": ", livraison prévue le {{day}}",
+    "status": {
+      "done": "Tout est sorti",
+      "stock": "En stock",
+      "delivery": "Livraison à temps",
+      "at_risk": "Livraison à risque",
+      "requested": "Demandée",
+      "missing": "À demander"
+    },
+    "po_status": {
+      "draft": "Commande en brouillon",
+      "pending_approval": "Commande en approbation",
+      "rejected": "Commande rejetée",
+      "approved": "Commande approuvée",
+      "ordered": "Commandée",
+      "partially_received": "Reçue en partie",
+      "received": "Reçue"
+    }
   }
 }

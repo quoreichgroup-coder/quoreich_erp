@@ -75,14 +75,17 @@ export function LoadError({ query, className }: {
 
 export function FieldSelect({ id, label, value, onChange, options, placeholder, disabled }: {
   id: string; label: string; value: string; onChange: (value: string) => void;
-  options: { value: string; label: string }[]; placeholder?: string; disabled?: boolean;
+  /** `group` : options voisines du même groupe réunies sous un titre. */
+  options: { value: string; label: string; group?: string }[]; placeholder?: string; disabled?: boolean;
 }) {
+  const groups = [...new Set(options.map((o) => o.group))];
+  const list = (group?: string) => options.filter((o) => o.group === group).map((o) => <option key={o.value} value={o.value}>{o.label}</option>);
   return <div className="space-y-1">
     <label htmlFor={id} className="text-sm font-medium">{label}</label>
     <select id={id} value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)}
       className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
       {placeholder !== undefined && <option value="">{placeholder}</option>}
-      {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      {groups.map((g) => (g ? <optgroup key={g} label={g}>{list(g)}</optgroup> : list(g)))}
     </select>
   </div>;
 }

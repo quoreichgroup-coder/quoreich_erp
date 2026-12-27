@@ -34,7 +34,7 @@ for (const largeur of [390, 1440]) {
     const d = page.getByRole("dialog");
     await expect(d.getByRole("heading")).toContainText("Terminer OT-2026-0003");
     await expect(d.getByLabel("Début des travaux")).not.toHaveValue("");
-    await expect(d.getByTestId("eam-my-span-span")).toContainText("Durée entre début et fin : 2 h");
+    await expect(d.getByTestId("eam-my-span-span")).toContainText("Durée calculée : 2 h");
     // Opération terminée : pas de travail restant à saisir.
     await expect(d.getByLabel("Travail restant (heures)")).toHaveCount(0);
     expect(await debordement(page), "fenêtre sans débordement").toBeLessThanOrEqual(0);
@@ -87,6 +87,19 @@ test("saisie du temps de l'ordre : fin avant début refusée à l'écran, début
   await expect(d.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
   await d.getByLabel("Fin des travaux").fill("2026-12-20T11:30");
   await expect(d.getByTestId("eam-confirm-span-span")).toContainText("1,5 h");
+  // La durée et la date se remplissent ; une pause se déduit, dépasser le temps écoulé avertit, vider revient au calcul.
+  const duree = d.getByLabel("Durée réelle (heures) *");
+  await expect(duree).toHaveValue("1,5");
+  await expect(d.getByLabel("Date des travaux")).toHaveValue("2026-12-20");
+  await duree.fill("3");
+  await expect(d.getByTestId("eam-confirm-span-span")).toContainText("dépasse le temps entre le début et la fin (1,5 h)");
+  await duree.fill("1");
+  await d.getByLabel("Fin des travaux").fill("2026-12-20T12:15");
+  await expect(duree).toHaveValue("2,25");
+  await duree.fill("");
+  await duree.blur();
+  await expect(duree).toHaveValue("2,25");
+  await page.screenshot({ path: "test-results/duree-calculee.png" });
   const [temps] = await Promise.all([envoi(page, "confirm"), d.getByRole("button", { name: "Enregistrer", exact: true }).click()]);
   expect(temps.hours).toBeUndefined();
   expect(typeof temps.started_at).toBe("string");
@@ -182,3 +195,38 @@ for (const largeur of [390, 1440]) {
     expect(inconnues).toEqual([]);
   });
 }
+
+for (const largeur of [390, 1440]) test(`technicien choisi par matricule et poste à ${largeur}px : confirmation et affectation, rien à taper`, async ({ page }) => {
+  await page.setViewportSize({ width: largeur, height: 900 });
+  const inconnues = await seedMaintenance(page);
+  await page.goto("/maintenance/transactions?tab=orders&order=o2");
+  const barre = page.getByTestId("eam-order-actions");
+  if (largeur < 768) {
+    await barre.getByRole("button", { name: "Plus d'actions" }).click({ timeout: 30_000 });
+    await page.getByRole("menuitem", { name: "Saisir du temps", exact: true }).click();
+  } else await barre.getByRole("button", { name: "Saisir du temps", exact: true }).click({ timeout: 30_000 });
+  const d = page.getByRole("dialog");
+  await d.locator("#eam-confirm-op").selectOption("op4");
+  const personne = d.getByLabel("Personne qui a travaillé");
+  // Les électriciens du poste d'abord, avec ou sans compte ; aucun nom à saisir.
+  await expect(personne.locator("optgroup").first()).toHaveAttribute("label", "Techniciens du poste ELE");
+  await expect(personne.locator("optgroup").first().locator("option")).toHaveText(["M-014 · Salif Zongo · ELE"]);
+  await expect(d.locator("#eam-confirm-tech")).toHaveCount(0);
+  await personne.selectOption("emp-salif");
+  await d.locator("#eam-confirm-hours").fill("2");
+  await page.screenshot({ path: `test-results/technicien-confirmation-${largeur}.png` });
+  const [temps] = await Promise.all([envoi(page, "confirm"), d.getByRole("button", { name: "Enregistrer", exact: true }).click()]);
+  expect(temps).toMatchObject({ operation_id: "op4", technician_id: "emp-salif", hours: 2 });
+  expect(temps).not.toHaveProperty("technician_name");
+
+  await page.goto("/maintenance/transactions?tab=orders&order=o2");
+  await page.getByRole("button", { name: /^Affecter 40\./ }).click({ timeout: 30_000 });
+  const choix = page.getByRole("dialog").getByLabel("Technicien");
+  await expect(choix.locator("option", { hasText: "Salif" })).toHaveText("M-014 · Salif Zongo · ELE · 4 h sur 12 h");
+  await choix.selectOption("emp-salif");
+  await page.screenshot({ path: `test-results/technicien-affectation-${largeur}.png` });
+  const [affecte] = await Promise.all([envoi(page, "assign_operation"), page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click()]);
+  expect(affecte).toMatchObject({ operation_id: "op4", user_id: "emp-salif" });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  expect(inconnues).toEqual([]);
+});

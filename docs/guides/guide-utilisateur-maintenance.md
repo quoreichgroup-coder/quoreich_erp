@@ -95,7 +95,12 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 4. **Classes** : caractéristiques typées (texte, nombre, date, oui / non, liste de valeurs) héritées par les équipements de la classe.
 5. **Gammes** : opérations, heures prévues, contrôles de fin d'intervention, pièces. Une gamme est versionnée : seule une version libérée s'applique à un ordre.
 6. **Calendriers** : jours ouvrés et exceptions datées. Une exception remplace les heures du jour.
-7. **Équipes** : membres d'un poste et cycles de rotation, par exemple 14 jours à 12 h puis 14 jours de repos. La maintenance voit seulement « absent », jamais le motif.
+7. **Équipes** : chaque société définit ses propres rotations.
+   - **Cycle** : choisir un cycle courant (7/7, 14/14, 21/21, 2/2, 5/2) ou écrire le sien. « 7x12, 7x0 » veut dire 7 jours à 12 h puis 7 jours de repos ;
+   - **Équipe** : poste, cycle et premier jour du cycle. Pour deux équipes qui se relaient en 7/7, prendre le même cycle et décaler le premier jour de 7 jours ;
+   - **Membres ou effectif** : nommer les personnes, ou saisir seulement l'effectif. L'effectif compte les jours où aucun membre n'est rattaché ;
+   - un poste **sans équipe** suit son effectif et son calendrier de jours ouvrés.
+   La maintenance voit seulement « absent », jamais le motif.
 8. **Garanties** : couverture de chaque équipement, à une date ou à une valeur de compteur.
 9. **Pièces critiques** : pièces dont le manque arrête un équipement critique, avec leur stock et leurs seuils.
 
@@ -120,7 +125,7 @@ Onglet **Ordres de travail**. Statuts : Brouillon → Libéré → En cours → 
 La fiche de l'ordre a un en-tête et des onglets : Opérations, Composants, Temps, Coûts et prestations, Relations, Pièces jointes, Historique. « Modifier » ouvre un panneau avec l'en-tête, l'onglet Opérations et l'onglet Composants.
 
 1. **Préparer l'ordre** (`maintenance.plan`) : objet, priorité, début prévu, opérations et heures prévues, pièces prévues avec dépôt, prestations externes. Appliquer une gamme reprend ses opérations, contrôles et pièces.
-2. **Pièce non disponible** : l'onglet Composants montre le manque, une fois retiré ce que réservent les autres ordres libérés et les ventes. Demander l'achat, puis mettre l'ordre en attente avec le motif « Pièces » et la reprise prévue. **Paramètres → Ordres de travail** dit si le manque avertit ou bloque la libération.
+2. **Pièce non disponible** : l'onglet Composants montre le manque, une fois retiré ce que réservent les autres ordres libérés et les ventes. La colonne **Disponibilité** dit où en est chaque pièce : en stock, livraison à temps, livraison à risque, demandée, à demander. La partie **Approvisionnement** donne la quantité qui manque, la livraison prévue, la commande et le stock des autres dépôts. Deux choix : **Replanifier** l'ordre à la date de livraison, ou le **mettre en attente**, motif « Pièces » et reprise déjà proposés. Dans la liste des ordres, « Pièces à suivre » montre tous les ordres concernés. **Paramètres → Ordres de travail** dit si le manque avertit ou bloque la libération.
    **Demander l'achat** : crée une demande d'achat brouillon pour les pièces manquantes et les prestations pas encore demandées. Il faut le module Achats actif et le droit de demande d'achat. Pas de doublon.
 3. **Libérer** (`maintenance.release`) : par une autre personne que l'auteur si la séparation des tâches est active. « Libérer et imprimer » prépare aussitôt la job card. Un contrôle qui bloque ou qui avertit donne la liste des points à compléter.
 4. **Exécuter** (`maintenance.execute`) :
@@ -174,6 +179,14 @@ Pour corriger une sortie, ouvrir **Prélèvement**, onglet **Sorties récentes**
 - **Annuler la sortie** : erreur de saisie. Les pièces reviennent au même emplacement, avec le même lot, le même numéro de série et le même coût. Un seul motif, obligatoire, pour toutes les lignes cochées ; elles reviennent toutes, ou aucune. Une pièce qui n'était pas prévue quitte aussi l'ordre. Si aucun travail n'a commencé, l'ordre redevient « Libéré » ;
 - **Retourner des pièces** : pièces non utilisées, même en partie. Elles gardent leur lot et leur numéro de série, et vous choisissez l'emplacement de rangement.
 
+### 5.3 bis Qui fait le travail
+
+- **Technicien et poste** : dans **Données de base → Équipes**, l'équipe porte le poste de travail et ses membres sont des employés RH, avec leur matricule et leurs dates. Un technicien n'a pas besoin de compte QERP ;
+- **Affecter** : la liste montre « matricule, nom, poste, heures déjà prévues ce jour-là ». Les techniciens du poste viennent en premier ;
+- **Confirmer** : la personne se choisit dans la même liste. La personne affectée est proposée. Le nom ne se saisit plus ;
+- **Durée réelle** : choisir le début et la fin des travaux, la durée et la date se remplissent. Corriger la durée s'il y a eu une pause. Sans début ni fin, la durée se saisit ;
+- **Par poste ou par technicien** : **Paramètres → Contrôles avant libération**. « Poste de travail sur chaque opération » suffit pour une gestion par poste. Ajouter « Personne affectée à chaque opération », en avertissement ou en blocage, pour une gestion par technicien.
+
 ### 5.4 Mes travaux
 
 Le technicien (`maintenance.execute`) y voit les opérations qui lui sont affectées, en **cartes** ou en **lignes**. Il démarre, sort les pièces, saisit les contrôles et termine l'opération. Un filtre sépare les travaux à démarrer et démarrés. Un même travail se fait sur téléphone.
@@ -198,13 +211,18 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 
 Onglet **Planification** :
 - **Gantt** des ordres ; on déplace un ordre à la souris ou au clavier. La frise montre une période du calendrier : semaine, mois, trimestre ou semestre. « Période précédente » et « Période suivante » ajoutent la période voisine sans enlever celle affichée ;
-- **sous le Gantt**, l'onglet Ressources donne la charge et la capacité de chaque poste par jour, puis de chaque technicien quand on déplie le poste. L'onglet Indicateurs donne les ordres, les heures, le taux de charge et les arrêts ;
+- **sous le Gantt**, l'onglet Ressources donne la charge et la capacité de chaque poste par jour, puis de chaque technicien quand on déplie le poste. Le poste déplié dit aussi quelle rotation il suit. L'onglet Indicateurs donne les ordres, les heures, le taux de charge et les arrêts ;
 - **Semaine** : heures disponibles, prévues, terminées, réalisées et ajoutées par jour ; qui travaille quand, avec les surcharges ; ce qui était prévu et n'est pas terminé ; les motifs de report. L'objectif de charge se règle dans Paramètres, Fiabilité ;
 - **charge des postes** : un tableau trié et filtré comme les autres. Un poste ouvre sa charge dans le temps et les opérations qui la font ;
+- **calcul de la charge** : heures **restantes** des ordres ouverts. Les heures déjà confirmées et les opérations terminées ne comptent plus. Une opération longue se répartit sur les jours travaillés de la rotation, de son jour prévu à la fin de l'ordre. Sans jour propre, elle part du début de l'ordre. Exemple : 40 h pour une personne à 12 h par jour donnent 12, 12, 12 et 4 h. Avec deux personnes, la charge du jour double ;
+- ce qui ne tient pas avant la fin de l'ordre reste sur le dernier jour travaillé, en **surcharge** ;
+- les ordres dont la fin est passée sont comptés à part, **en retard**, jusqu'à leur replanification ;
 - conflits de capacité et de calendrier signalés avec leur cause ;
 - **report motivé** d'un ordre ;
 - **arrêts planifiés** : regrouper les ordres qui exigent un arrêt de l'équipement ;
-- **charge des postes** : un encadré signale les heures prévues sans poste actif ou sans jour d'exécution, absentes de la charge, avec les ordres à compléter ;
+- **couleurs de charge** : bleu = sous-chargé (moins de 80 %), vert = normal (de 80 à 100 %), rouge = surcharge (plus de 100 %). Le chiffre est toujours écrit. Le seuil de 80 % se règle par société : objectif « Charge planifiée de la semaine, au moins (%) ». Repère courant : planifier 100 % des heures disponibles, moins (65 à 75 %) quand les urgences sont nombreuses ;
+- **ordres non exécutés dans la semaine** : rien n'est déplacé en silence. L'onglet **Semaine** les liste sous « Prévu et non terminé ». Si la fin de l'ordre n'est pas passée, ses heures restantes se répartissent à partir d'aujourd'hui. Si elle est passée, elles sont comptées « en retard » jusqu'à la nouvelle date, avec un motif de report ;
+- **charge des postes** : un encadré signale les heures restantes sans poste actif, ou d'un ordre sans date, absentes de la charge, avec les ordres à compléter ;
 - **planning figé** (référence) : comparer le réalisé au planning approuvé, avec les heures réelles et les jours de travaux. L'approbation exige `maintenance.approve_baseline`.
 
 ### 5.7 Réclamations de garantie

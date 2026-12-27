@@ -11,7 +11,7 @@ import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/Mai
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceEngineering, MaintenanceSetup } from "@/lib/maintenance";
 import {
-  availabilityLabel, availabilityLetter, describeCycle, formatCycle, overlappingMembers, parseCycle,
+  availabilityLabel, availabilityLetter, CYCLE_PRESETS, describeCycle, formatCycle, overlappingMembers, parseCycle, presetLabel,
   type Crew, type CrewCalendar, type CrewsData, type RotationPattern,
 } from "@/lib/maintenance-crews";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
@@ -84,7 +84,7 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
                 <TableCell><span className="font-mono text-xs">{c.code}</span> {c.name}
                   {!c.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}</TableCell>
                 <TableCell>{c.work_center_code}</TableCell>
-                <TableCell>{c.members.length}</TableCell>
+                <TableCell>{c.members.length > 0 && <span className="block text-xs text-muted-foreground">{c.members.map(memberTitle).join(", ")}</span>}{c.members.length || (c.headcount ? tr("maintenance:crews.headcount_only", { count: c.headcount }) : 0)}</TableCell>
                 <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCrew(c)}>
                   {tr("maintenance:crews.edit")}</Button></TableCell>
               </TableRow>)}
@@ -152,10 +152,16 @@ function RotationDialog({ item, busy, onClose, onSubmit }: {
     <TextField id="eam-rot-cycle" label={tr("maintenance:crews.cycle_input")} value={cycle} onChange={setCycle} required />
     <p className="text-xs text-muted-foreground" id="eam-rot-cycle-help">
       {hours ? describeCycle(hours) : cycle.trim() ? tr("maintenance:crews.cycle_invalid") : tr("maintenance:crews.cycle_help")}</p>
+    <div className="flex flex-wrap items-center gap-1" role="group" aria-label={tr("maintenance:crews.presets")}>
+      <span className="text-xs text-muted-foreground">{tr("maintenance:crews.presets")}</span>
+      {CYCLE_PRESETS.map((p) => <Button key={p} type="button" size="sm" variant="outline" className="h-8 max-md:min-h-11" aria-pressed={cycle === p} onClick={() => setCycle(p)}>{presetLabel(p)}</Button>)}
+    </div>
     <div className="flex items-center gap-2"><Switch id="eam-rot-active" checked={active} onCheckedChange={setActive} />
       <Label htmlFor="eam-rot-active">{tr("maintenance:crews.active")}</Label></div>
   </FormDialog>;
 }
+
+const memberTitle = (m: { matricule: string | null; name: string }) => (m.matricule && m.matricule !== m.name ? `${m.matricule} · ${m.name}` : m.name);
 
 interface MemberRow { employee_id: string; valid_from: string; valid_to: string }
 
@@ -168,6 +174,8 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
   const [wc, setWc] = useState(item?.work_center_id ?? "");
   const [rotation, setRotation] = useState(item?.rotation_id ?? "");
   const [start, setStart] = useState(item?.cycle_start ?? "");
+  const [headcount, setHeadcount] = useState(item?.headcount ? String(item.headcount) : "");
+  const countOk = !headcount.trim() || (/^\d+$/.test(headcount.trim()) && Number(headcount) >= 1 && Number(headcount) <= 500);
   const [active, setActive] = useState(item?.active ?? true);
   const [rows, setRows] = useState<MemberRow[]>(item?.members.map((m) => ({ employee_id: m.employee_id, valid_from: m.valid_from, valid_to: m.valid_to ?? "" })) ?? []);
   const set = (i: number, patch: Partial<MemberRow>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -176,14 +184,14 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
   const rowsOk = rows.every((r) => r.employee_id && r.valid_from && (!r.valid_to || r.valid_to >= r.valid_from)) && clash.length === 0;
   const employees = data?.employees ?? [];
   // Un ancien membre devenu inactif à la RH reste lisible dans la liste.
-  const known = new Map(employees.map((e) => [e.id, e.name]));
-  item?.members.forEach((m) => { if (!known.has(m.employee_id)) known.set(m.employee_id, m.name); });
+  const known = new Map(employees.map((e) => [e.id, memberTitle(e)]));
+  item?.members.forEach((m) => { if (!known.has(m.employee_id)) known.set(m.employee_id, memberTitle(m)); });
   const employeeOptions = [...known].map(([value, label]) => ({ value, label }));
   return <FormDialog title={item ? tr("maintenance:crews.crew_title", { code: item.code }) : tr("maintenance:crews.new_crew")} busy={busy}
-    onClose={onClose} canSubmit={Boolean(name.trim() && wc && (!rotation || start) && rowsOk)}
+    onClose={onClose} canSubmit={Boolean(name.trim() && wc && (!rotation || start) && rowsOk && countOk)}
     onSubmit={() => onSubmit({
       ...(item ? { id: item.id, expected_version: item.version } : code.trim() ? { code } : {}), name, work_center_id: wc,
-      rotation_id: rotation || null, cycle_start: rotation ? start : null, active, members,
+      rotation_id: rotation || null, cycle_start: rotation ? start : null, headcount: headcount.trim() ? Number(headcount) : null, active, members,
     })}>
     <div className="grid gap-3 sm:grid-cols-2">
       <CodeField id="eam-crew-code" code={item?.code} value={code} onChange={setCode} />
@@ -194,7 +202,9 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
         placeholder={tr("maintenance:crews.no_rotation_choice")}
         options={(data?.rotations ?? []).filter((r) => r.active || r.id === rotation).map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))} />
       {rotation && <TextField id="eam-crew-start" label={tr("maintenance:crews.cycle_start")} type="date" value={start} onChange={setStart} required />}
+      <TextField id="eam-crew-headcount" label={tr("maintenance:crews.headcount")} type="number" value={headcount} onChange={setHeadcount} />
     </div>
+    <p className="text-xs text-muted-foreground">{tr("maintenance:crews.headcount_help")}</p>
     {!rotation && <p className="text-xs text-muted-foreground">{tr("maintenance:crews.no_rotation_help")}</p>}
     <div className="flex items-center gap-2"><Switch id="eam-crew-active" checked={active} onCheckedChange={setActive} />
       <Label htmlFor="eam-crew-active">{tr("maintenance:crews.active")}</Label></div>
@@ -221,7 +231,9 @@ function CrewCalendarCard({ tenantId, crews }: { tenantId: string; crews: Crew[]
   const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
   const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   const q = useMaintenanceRead<CrewCalendar>(tenantId, "read_crew_calendar", { crew_id: crewId, month }, valid && crews.some((c) => c.id === crewId));
-  const members = q.data?.members ?? [];
+  const crew = crews.find((c) => c.id === crewId);
+  // Première ligne : l'équipe elle-même, lisible avant de nommer les personnes.
+  const members = [...(q.data?.shift ? [{ employee_id: "shift", name: tr("maintenance:crews.shift_row", { name: crew?.name ?? "" }), days: q.data.shift }] : []), ...(q.data?.members ?? [])];
   const days = members[0]?.days.map((d) => d.day) ?? [];
   return <Card data-testid="eam-crew-calendar">
     <CardHeader className="space-y-3">

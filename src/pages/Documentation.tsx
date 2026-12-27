@@ -796,7 +796,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Une anomalie se déclare depuis un poste ou un téléphone ; le préparateur la qualifie, la refuse avec un motif ou crée l'ordre.</li>
             <li>Ordre : Brouillon → Libéré → En cours → Clôturé techniquement, ou Annulé avec motif. Préparation : opérations, heures, pièces, prestations ; une gamme peut être appliquée.</li>
-            <li>« Demander l'achat » crée une demande d'achat brouillon pour les pièces manquantes et les prestations, sans doublon. En attendant la livraison, mettez l'ordre en attente avec le motif « Pièces ».</li>
+            <li>« Demander l'achat » crée une demande d'achat brouillon pour les pièces manquantes et les prestations, sans doublon. L'onglet Composants dit pour chaque pièce : en stock, livraison à temps, à risque, demandée ou à demander. Replanifiez l'ordre à la livraison, ou mettez-le en attente.</li>
             <li><strong className="text-foreground">Liste de prélèvement</strong> : l'onglet « Prélèvement » montre les ordres qui attendent des pièces. Préparez-en un ou plusieurs, imprimez, prélevez, corrigez la quantité sortie, puis « Sortir du stock ».</li>
             <li><strong className="text-foreground">Sortie non prévue</strong> : consommable ou pièce oubliée, sortie du stock sur un ordre ouvert avec son motif. Pour des consommables d'atelier sans travail précis, ouvrez un ordre permanent.</li>
             <li><strong className="text-foreground">Relations</strong> : reliez deux ordres (fin → début, début → début, décalage en jours) dans l'onglet « Relations » ou en tirant une barre du Gantt vers une autre. Une date trop tôt est signalée ; « Recaler les suivants » les déplace à la demande.</li>
@@ -813,7 +813,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Stratégies et plans calendaires ou au compteur ; les prochains appels s'affichent avant l'enregistrement du plan ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
             <li>La gamme (task list) d'un cycle se choisit ou se crée depuis le plan.</li>
             <li>« Semaine » : heures disponibles, prévues et réalisées par jour, qui travaille quand, travail prévu non terminé et motifs de report.</li>
-            <li>Gantt par semaine, mois, trimestre ou semestre (souris ou clavier), charge des postes jusqu'aux techniciens, conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
+            <li>Gantt par semaine, mois, trimestre ou semestre (souris ou clavier), charge des postes jusqu'aux techniciens (heures restantes, réparties selon la rotation de chaque équipe : 7/7, 14/14 ou la vôtre ; bleu sous-chargé, vert normal, rouge surcharge), technicien choisi par matricule et poste à l'affectation comme à la confirmation, avec ou sans compte, conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
           </ul>
         </DocSub>
         <DocSub id="maint-suivi" title={"13.6 Rapports et contrôle"}>

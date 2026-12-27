@@ -191,7 +191,7 @@ class MaintenanceEamCompletIT {
 
     JsonNode order = newOrder("Rebobinage");
     ObjectNode prep = versioned(order).put("title", "Rebobinage").put("priority", "high");
-    prep.putArray("operations").add(JSON.createObjectNode().put("description", "Rebobiner").put("planned_hours", 10));
+    prep.putArray("operations").add(JSON.createObjectNode().put("description", "Rebobiner").put("planned_hours", 20));
     prep.putArray("materials").add(JSON.createObjectNode().put("item_id", item).put("warehouse_id", warehouse).put("planned_quantity", 8));
     order = rpc(planner, "save_order", prep).path("order");
     ObjectNode schedule = versioned(order).put("planned_start", monday.toString()).put("planned_end", monday.plusDays(1).toString());
