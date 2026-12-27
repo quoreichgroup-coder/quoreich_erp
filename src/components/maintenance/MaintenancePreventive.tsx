@@ -22,6 +22,7 @@ import {
 } from "@/lib/maintenance";
 import { PlansCard } from "@/components/maintenance/PreventivePlans";
 import { StrategiesCard } from "@/components/maintenance/MaintenanceStrategies";
+import { shiftedDay } from "@/lib/maintenance-plan-forecast";
 import { formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
@@ -71,7 +72,8 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         : d.due_date ? formatDate(d.due_date) : tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}
         {d.due_date && d.due_counter != null &&
         <span className="text-xs text-muted-foreground"> · {tr("maintenance:tpl.at_counter", { value: formatNumber(Number(d.due_counter)) })}</span>}
-        {d.estimated && !d.waiting_completion && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}</> },
+        {d.estimated && !d.waiting_completion && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}
+        {shiftedDay(d, setup.today) && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.planned_on", { date: formatDate(shiftedDay(d, setup.today)) })}</div>}</> },
     { key: "plan", label: tr("maintenance:preventive.plan"), text: (d) => `${d.plan_code} — ${d.plan_name}`, cell: (d) => <>{d.plan_code} — {d.plan_name}</> },
     { key: "cycle", label: tr("maintenance:preventive.cycle"), filter: "values", text: (d) => d.cycle ?? "", cell: (d) => <>{d.cycle ?? "—"}</> },
   ], simulation.data?.dues ?? []);

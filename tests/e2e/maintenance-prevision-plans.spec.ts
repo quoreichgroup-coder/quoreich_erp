@@ -103,3 +103,28 @@ for (const width of [390, 1440]) test(`V509 à ${width}px : avance en part du cy
   await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
   expect(await envoi).toMatchObject({ call_horizon_pct: 75, call_horizon_days: null, wait_previous: true });
 });
+
+for (const width of [390, 1440]) test(`V520 à ${width}px : échéance un jour non travaillé, le jour des travaux suit le choix`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(PLANS);
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Nom *").fill("Graissage");
+  await d.getByLabel("Intervalle *").fill("1");
+  const premier = d.getByTestId("eam-plan-forecast").locator("tbody tr").first();
+  await expect(premier).toContainText("5 jour(s) pour préparer");
+  await expect(premier).not.toContainText("travaux prévus le");
+  const choix = d.getByLabel("Échéance un jour non travaillé");
+  await expect(choix).toHaveValue("keep");
+  await choix.selectOption("before");
+  await expect(premier).toContainText("travaux prévus le");
+  await expect(premier).toContainText("4 jour(s) pour préparer");
+  await choix.selectOption("after");
+  await expect(premier).toContainText("6 jour(s) pour préparer");
+  await expect(d).toContainText("Seul le jour des travaux bouge");
+  await tenue(page, "formulaire");
+  const envoi = ecriture(page, "save_plan");
+  await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
+  expect(await envoi).toMatchObject({ non_working_day: "after" });
+});
