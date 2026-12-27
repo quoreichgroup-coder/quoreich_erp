@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
-import { assurerRoleApprobateur, pageApprobateur } from "./actions";
+import { alimenterCaisse, assurerRoleApprobateur, pageApprobateur } from "./actions";
 
 /*
  * Projets (V111) et notes de frais (V112) : axe des projets choisi, projet créé (sa section naît avec lui),
@@ -83,6 +83,7 @@ test("projet : section, budget, note de frais imputée (barème, devise, avance)
   await expect(bareme.getByTestId("expense-rate-row").filter({ hasText: `KM${n}` })).toBeVisible();
 
   obs.etape("avance versée au salarié");
+  await alimenterCaisse(page);
   await page.goto("/expenses/transactions?tab=advances");
   const av = page.getByTestId("expense-advances");
   const salarie = av.getByLabel("Salarié");

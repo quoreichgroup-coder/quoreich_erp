@@ -45,7 +45,7 @@ class PayrollSalaryAdvanceIT {
         + "INSERT INTO hr_payroll_components(id,tenant_id,code,label,kind,calculation_method,amount,effective_from,gl_account_code,active) VALUES ('"
         + COMPONENT + "','" + T + "','advance_deduction','Récupération avance','deduction','fixed',0,'2020-01-01','4211',true) ON CONFLICT (id) DO NOTHING;"
         + "INSERT INTO tenant_posting_accounts(tenant_id,role_code,gl_account_id) SELECT '" + T + "','PAYROLL_ADVANCE_RECEIVABLE',id FROM gl_accounts WHERE tenant_id='" + T + "' AND code='4211' ON CONFLICT (tenant_id,role_code) DO UPDATE SET gl_account_id=EXCLUDED.gl_account_id;"
-        + "INSERT INTO bank_accounts(id,tenant_id,name,bank_name,account_type,gl_account_id) SELECT '" + CASH + "','" + T + "','Caisse recette','Caisse','cash',id FROM gl_accounts WHERE tenant_id='" + T + "' AND code='571' ON CONFLICT (id) DO NOTHING;");
+        + "INSERT INTO bank_accounts(id,tenant_id,name,bank_name,account_type,gl_account_id,opening_balance) SELECT '" + CASH + "','" + T + "','Caisse recette','Caisse','cash',id,1000000 FROM gl_accounts WHERE tenant_id='" + T + "' AND code='571' ON CONFLICT (id) DO NOTHING;");
     PostgresFixture.grantRoles(DB, APPROVER, "hr_approver", T);
   }
 

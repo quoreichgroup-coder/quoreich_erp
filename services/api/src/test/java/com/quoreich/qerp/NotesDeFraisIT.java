@@ -62,7 +62,7 @@ class NotesDeFraisIT {
         .append(EMPLOYE).append("', '").append(A).append("', 'NDF-1', 'Awa', 'Ouédraogo', 'CDI', CURRENT_DATE, 100000, 'XOF', 'active') ON CONFLICT DO NOTHING;")
         // Caisse de la société : un remboursement en espèces laisse un mouvement de trésorerie, que l'annulation doit inverser.
         .append("INSERT INTO bank_accounts (id, tenant_id, name, bank_name, account_number, currency, account_type, gl_account_id, opening_balance, opening_date, is_active)")
-        .append(" SELECT 'ca550000-0000-0000-0000-000000000109', '").append(A).append("', 'Caisse NDF', 'Caisse', 'CAISSE-NDF', 'XOF', 'cash', id, 0, CURRENT_DATE - 400, true")
+        .append(" SELECT 'ca550000-0000-0000-0000-000000000109', '").append(A).append("', 'Caisse NDF', 'Caisse', 'CAISSE-NDF', 'XOF', 'cash', id, 1000000, CURRENT_DATE - 400, true")
         .append(" FROM gl_accounts WHERE tenant_id = '").append(A).append("' AND code = '571' ON CONFLICT DO NOTHING;");
     owner(sql.toString());
     PostgresFixture.grantRoles(DATABASE, COMPTABLE, "accountant", A, SALARIE, "expense_clerk", A, COLLEGUE, "expense_clerk", A,

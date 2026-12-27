@@ -92,7 +92,7 @@ class AuthorizationsApiIT {
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.canManage").value(true))
-        .andExpect(jsonPath("$.catalog.length()").value(209)); // V511 ap.refund ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 accounting.reverse_entry, treasury.reverse_txn ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.catalog.length()").value(211)); // V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 accounting.reverse_entry, treasury.reverse_txn ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
     long systeme = 0;
     for (JsonNode r : view().get("roles")) if (r.get("system").asBoolean()) systeme++;
     assertThat(systeme).isEqualTo(53); // V402 : maintenance_technician, maintenance_planner, maintenance_manager
@@ -108,7 +108,7 @@ class AuthorizationsApiIT {
     send(post("/api/v1/authorizations/roles"), ADMIN,
             "{\"name\":\"Caissier\",\"description\":\"Encaissements\",\"copyFromRoleId\":\"" + systemRoleId("treasury_clerk") + "\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.roles[?(@.name == 'Caissier')].permissions.length()").value(8)); // 4 + ar.receipt, ap.pay (V42), documents.attach (V138), hr.self_service (V153)
+        .andExpect(jsonPath("$.roles[?(@.name == 'Caissier')].permissions.length()").value(9)); // V519 treasury.cash_count ; 4 + ar.receipt, ap.pay (V42), documents.attach (V138), hr.self_service (V153)
     send(post("/api/v1/authorizations/roles"), ADMIN, "{\"name\":\"Caissier\"}").andExpect(status().isConflict());
 
     String caissier = roleId("Caissier");
@@ -174,7 +174,7 @@ class AuthorizationsApiIT {
         .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.containsInAnyOrder("budget.manage", "budget.forecast", "documents.attach", "hr.self_service", "treasury.match"))); // budget_planner : budget.manage (V73), budget.forecast (V78), documents.attach (V138), hr.self_service (V153)
     mockMvc.perform(get("/api/v1/authorizations/me").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.hasItem("admin")))
-        .andExpect(jsonPath("$.permissions.length()").value(208)); // V511 ap.refund ; V498 accounting.entry, accounting.post_entry ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 (2) ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* sauf production.approve, jamais accordé d'office à l'admin (V272) (9) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.permissions.length()").value(210)); // V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V498 accounting.entry, accounting.post_entry ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 (2) ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* sauf production.approve, jamais accordé d'office à l'admin (V272) (9) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
   }
 
   @Test
@@ -220,14 +220,14 @@ class AuthorizationsApiIT {
         + "permission_granted,permission_granted,permission_granted,permission_granted,"
         + "permission_granted,permission_granted," // ar.receipt, ap.pay (V42)
         + "permission_granted," // documents.attach (V138)
-        + "permission_granted," // hr.self_service (V153)
+        + "permission_granted,permission_granted," // hr.self_service (V153), treasury.cash_count (V519)
         + "permission_removed,permission_removed,permission_removed,permission_removed,permission_removed,permission_removed,"
-        + "permission_removed'"))
+        + "permission_removed,permission_removed'"))
         .isEqualTo("1");
     mockMvc.perform(get("/api/v1/authorizations/audit").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$[0].action").value("permission_removed"))
-        .andExpect(jsonPath("$[7].action").value("permission_granted"))
-        .andExpect(jsonPath("$[15].action").value("role_created"));
+        .andExpect(jsonPath("$[8].action").value("permission_granted"))
+        .andExpect(jsonPath("$[17].action").value("role_created"));
   }
 }

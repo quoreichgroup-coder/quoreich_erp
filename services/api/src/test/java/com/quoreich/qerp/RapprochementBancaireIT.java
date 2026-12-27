@@ -65,7 +65,7 @@ class RapprochementBancaireIT {
         + " VALUES (get_user_tenant_id(auth.uid()), 'F71-" + UUID.randomUUID().toString().substring(0, 8) + "', '" + CLIENT + "', '2037-02-28', 500, 0, 'draft', auth.uid()) RETURNING id::text");
     asUser(ADMIN, "UPDATE ar_invoices SET status = 'sent' WHERE id = '" + f + "' RETURNING id::text");
     asUser(ADMIN, "SELECT (record_settlement('ar', '" + CLIENT + "', '2037-01-10', 'bank_transfer', 'VIR-C1', '[{\"invoice_id\":\"" + f + "\",\"amount\":500}]'::jsonb, '" + banque + "'))[1]::text");
-    String cheque = asUser(ADMIN, "SELECT record_treasury_movement('" + banque + "', '2037-01-20', -300, '" + gl("4011", "Fournisseur V71", "liability") + "', 'Chèque fournisseur', 'CHQ-1')::text");
+    String cheque = asUser(ADMIN, "SELECT record_treasury_movement('" + banque + "', '2037-01-20', -300, '" + gl("4711", "Débiteurs divers V71", "liability") + "', 'Chèque fournisseur', 'CHQ-1')::text");
 
     String janvier = "[{\"date\":\"2037-01-11\",\"label\":\"VIR RECU CLIENT VIR-C1\",\"amount\":500,\"reference\":\"VIR-C1\"},"
         + "{\"date\":\"2037-01-31\",\"label\":\"FRAIS TENUE DE COMPTE\",\"amount\":-25}]";
@@ -91,9 +91,11 @@ class RapprochementBancaireIT {
     assertThat(importer(banque, "2037-02-01", "2037-02-28", "475", "175", "[{\"date\":\"2037-02-03\",\"label\":\"CHQ 1\",\"amount\":-300,\"reference\":\"CHQ-1\"}]"))
         .as("hors fenêtre de dates : pas de rapprochement automatique").contains("\"rapprochees\": 0");
     String ligneCheque = texte("SELECT id::text FROM bank_statement_lines WHERE bank_account_id = '" + banque + "' AND amount = -300");
-    assertThat(asUser(LECTEUR, "UPDATE bank_statement_lines SET matched_transaction_id = '" + cheque + "' WHERE id = '" + ligneCheque + "' RETURNING id::text"))
-        .as("lecteur : aucune ligne modifiée (RLS)").isNull();
-    asUser(ADMIN, "UPDATE bank_statement_lines SET matched_transaction_id = '" + cheque + "' WHERE id = '" + ligneCheque + "' RETURNING id::text");
+    String rapprocher = "SELECT match_bank_lines(ARRAY['" + ligneCheque + "']::uuid[], ARRAY['" + cheque + "']::uuid[])::text";
+    assertThatThrownBy(() -> asUser(LECTEUR, rapprocher)).hasMessageContaining("Droit insuffisant");
+    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE bank_statement_lines SET matched_transaction_id = '" + cheque + "' WHERE id = '" + ligneCheque + "' RETURNING id::text"))
+        .as("V515 : par la fonction seulement").hasMessageContaining("permission denied");
+    asUser(ADMIN, rapprocher);
     assertThat(texte("SELECT is_reconciled::text FROM bank_transactions WHERE id = '" + cheque + "'")).isEqualTo("true");
     String rec2 = asUser(ADMIN, "SELECT prepare_bank_reconciliation('" + banque + "', '2037-02-28')::text");
     asUser(ADMIN, "SELECT validate_bank_reconciliation('" + rec2 + "')::text");

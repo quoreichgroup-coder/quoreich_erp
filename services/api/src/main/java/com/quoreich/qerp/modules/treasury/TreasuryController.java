@@ -38,15 +38,20 @@ public class TreasuryController {
   static final Set<String> ACTIONS = Set.of("set_default_treasury_account", "record_treasury_movement", "reverse_treasury_movement", "transfer_between_treasury_accounts",
       "import_bank_statement", "auto_match_statement", "cancel_bank_statement", "post_statement_line", "prepare_bank_reconciliation",
       "validate_bank_reconciliation", "suggest_bank_matches", "close_treasury_period", "assign_treasury_role",
-      "ensure_bank_statement_rules", "apply_bank_statement_rules", "treasury_opening_proposal", "adopt_ledger_entries", "treasury_account_prefixes");
+      "ensure_bank_statement_rules", "apply_bank_statement_rules", "treasury_opening_proposal", "adopt_ledger_entries", "treasury_account_prefixes",
+      // V514 à V519 : rapprochement groupé et automatique, réouverture, lignes multiples, devises, arrêté de caisse.
+      "match_bank_lines", "unmatch_bank_line", "auto_reconcile_account", "suggest_bank_match_groups", "post_statement_line_entry", "record_treasury_entry",
+      "reopen_bank_reconciliation", "treasury_close_issues", "treasury_refused_counterparts", "treasury_fx_positions", "revalue_treasury_accounts",
+      "record_cash_count", "cancel_cash_count");
   static final Set<String> ACCOUNT = Set.of("name", "bank_name", "account_number", "currency", "account_type", "gl_account_id", "opening_balance",
-      "opening_date", "is_active", "min_balance", "max_balance", "overdraft_limit");
+      "opening_base_amount", "opening_date", "is_active", "min_balance", "max_balance", "overdraft_limit");
   static final Set<String> FORECAST = Set.of("week_start", "bank_account_id", "category", "direction", "amount_forecast", "amount_actual", "source", "notes", "updated_at");
   static final Set<String> SETTINGS = Set.of("require_treasury_account", "pivot_currency", "match_amount_tolerance", "match_date_window_days",
       "unreconciled_alert_days", "low_cash_threshold", "auto_je_on_reconciliation", "statement_continuity_check", "updated_at",
-      "auto_apply_statement_rules");
+      "auto_apply_statement_rules", "allow_negative_cash", "auto_match_statements", "match_difference_account_id", "close_control",
+      "cash_shortage_account_id", "cash_surplus_account_id", "cash_denominations");
   // V176 : règles d'affectation des lignes de relevé (droits et contrôle du compte par la base).
-  static final Set<String> RULE = Set.of("keywords", "direction", "gl_account_id", "label", "priority", "is_active");
+  static final Set<String> RULE = Set.of("keywords", "direction", "gl_account_id", "tax_code_id", "label", "priority", "is_active");
 
   private final Sql sql;
 
@@ -89,6 +94,22 @@ public class TreasuryController {
     return sql.list("SELECT t.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.bank_accounts WHERE id = t.bank_account_id) x) AS bank_account,"
         + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = t.journal_entry_id) x) AS journal_entry"
         + " FROM public.bank_transactions t WHERE (?::uuid IS NULL OR t.bank_account_id = ?::uuid) ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC", a, a);
+  }
+
+  @GetMapping("/transactions/{id}/lines")
+  @Operation(operationId = "listTreasuryTransactionLines", summary = "Contreparties d'un mouvement (V518) : compte, TVA, sections")
+  public JsonNode transactionLines(@PathVariable UUID id) {
+    return sql.list("SELECT l.*, (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.gl_accounts WHERE id = l.gl_account_id) x) AS gl_account,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, rate FROM public.tax_codes WHERE id = l.tax_code_id) x) AS tax_code"
+        + " FROM public.bank_transaction_lines l WHERE l.transaction_id = ?::uuid ORDER BY l.line_no", id.toString());
+  }
+
+  @GetMapping("/cash-counts")
+  @Operation(operationId = "listCashCounts", summary = "Arrêtés de caisse (V519), avec la caisse et l'auteur")
+  public JsonNode cashCounts() {
+    return sql.list("SELECT c.*, (SELECT to_jsonb(x) FROM (SELECT name, currency FROM public.bank_accounts WHERE id = c.bank_account_id) x) AS bank_account,"
+        + " (SELECT to_jsonb(x) FROM (SELECT full_name FROM public.profiles WHERE id = c.created_by) x) AS author"
+        + " FROM public.cash_counts c ORDER BY c.count_date DESC, c.created_at DESC");
   }
 
   @GetMapping("/settings")
@@ -148,7 +169,8 @@ public class TreasuryController {
   @GetMapping("/statements/{id}/lines")
   @Operation(operationId = "listBankStatementLines", summary = "Lignes d'un relevé")
   public JsonNode lines(@PathVariable UUID id) {
-    return sql.list("SELECT * FROM public.bank_statement_lines WHERE statement_id = ?::uuid ORDER BY line_date, line_no", id.toString());
+    return sql.list("SELECT l.*, (SELECT to_jsonb(x) FROM (SELECT method, difference FROM public.bank_matches WHERE id = l.match_id) x) AS match"
+        + " FROM public.bank_statement_lines l WHERE l.statement_id = ?::uuid ORDER BY l.line_date, l.line_no", id.toString());
   }
 
   @GetMapping("/statements/{id}/rule-matches")
@@ -186,7 +208,9 @@ public class TreasuryController {
   @PatchMapping("/statement-lines/{id}/match")
   @Operation(operationId = "matchStatementLine", summary = "Rapprocher une ligne de relevé d'un mouvement (null = défaire)")
   public JsonNode match(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-    return sql.update("bank_statement_lines", id, args("matched_transaction_id", body.get("transaction_id")), Set.of("matched_transaction_id"));
+    Object transaction = body.get("transaction_id");
+    if (transaction == null) return sql.call("unmatch_bank_line", args("_line", id));
+    return sql.call("match_bank_lines", args("_lines", List.of(id), "_transactions", List.of(transaction)));
   }
 
   @GetMapping("/reconciliations")

@@ -13,7 +13,8 @@ import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { backToStatement, readPrefill } from "@/lib/treasury-entry";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
@@ -527,12 +528,17 @@ export default function ARTransactions() {
     if (requestedInvoiceId) setSearchParams(params => { const next = new URLSearchParams(params); next.delete("invoice"); return next; }, { replace: true });
   };
   const [advanceOpen, setAdvanceOpen] = useState(false);
+  // Ligne de relevé envoyée par la trésorerie (V515, D4) : le règlement ou l'acompte s'ouvre prérempli.
+  const fromBank = useMemo(() => readPrefill(searchParams), [searchParams]);
+  const navigate = useNavigate();
+  const leaveBank = () => { if (fromBank) navigate(backToStatement(fromBank.prefill)); };
   const { data: letterings } = useARLetterings(invoices.filter((i) => i.status === "paid").map((i) => i.id).sort().join(","));
   const bulk = useBulkARDrafts();
 
   const statusOptions = ["all", "draft", "sent", "partially_paid", "paid", "overdue"];
   const { data: access } = useMyAccess();
   const canReceive = (access?.permissions ?? []).includes("ar.receipt");
+  const bankAction = canReceive ? fromBank?.action : undefined;
   const isWriter = (access?.permissions ?? []).includes("ar.invoice");
 
   const filtered = invoices.filter(inv => {
@@ -724,7 +730,7 @@ export default function ARTransactions() {
       {/* Dialogs */}
       <CreateInvoiceDialog key={newInvoiceBatch ?? "auto"} batchId={newInvoiceBatch} returnFocusRef={createTrigger} open={showCreateInvoice} onClose={() => setShowCreateInvoice(false)} />
       <CustomerStatementDialog open={statementOpen} onClose={() => setStatementOpen(false)} />
-      <AdvanceDialog open={advanceOpen} onClose={() => setAdvanceOpen(false)} returnFocusRef={advanceTrigger} />
+      <AdvanceDialog open={advanceOpen || bankAction === "advance"} prefill={bankAction === "advance" ? fromBank?.prefill : undefined} onClose={() => { setAdvanceOpen(false); leaveBank(); }} returnFocusRef={advanceTrigger} />
 
       {viewedInvoice && (
         <InvoicePanel
@@ -739,8 +745,9 @@ export default function ARTransactions() {
       <SettlementDialog
         returnFocusRef={settlementTrigger}
         kind="ar"
-        open={settlementOpen}
-        onClose={() => { setSettlementOpen(false); setPaymentInv(null); }}
+        open={settlementOpen || bankAction === "settlement"}
+        prefill={bankAction === "settlement" ? fromBank?.prefill : undefined}
+        onClose={() => { setSettlementOpen(false); setPaymentInv(null); leaveBank(); }}
         parties={customers}
         invoices={invoices}
         initialPartyId={paymentInv?.customer_id}

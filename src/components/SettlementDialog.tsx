@@ -13,6 +13,7 @@ import { useAPPaymentMethods } from "@/hooks/use-ap-data";
 import { methodOptions } from "@/lib/ap-payment-planning";
 import { useRecordSettlement } from "@/hooks/use-settlements";
 import { autoAllocate, checkAllocations, itemCurrencies, openItems, withholdingEstimate, type OpenItemSource, type SettlementKind } from "@/lib/settlement";
+import type { BankPrefill } from "@/lib/treasury-entry";
 import { formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
@@ -26,7 +27,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  * ouvertes, montant imputé), pied (total imputé, reste à imputer). Le tiers vient d'abord : la
  * liste des factures en dépend, et la base refuse toute facture d'un autre tiers (V36).
  */
-export function SettlementDialog({ kind, open, onClose, parties, invoices, initialPartyId, initialInvoiceId, returnFocusRef }: {
+export function SettlementDialog({ kind, open, onClose, parties, invoices, initialPartyId, initialInvoiceId, prefill, returnFocusRef }: {
   kind: SettlementKind;
   open: boolean;
   onClose: () => void;
@@ -34,6 +35,8 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   invoices: OpenItemSource[];
   initialPartyId?: string;
   initialInvoiceId?: string;
+  /** Ligne de relevé à l'origine du règlement (trésorerie) : date, montant, compte et référence repris. */
+  prefill?: BankPrefill;
   returnFocusRef?: React.RefObject<HTMLButtonElement | null>;
 }) {
   // Ouvert aussi depuis les écrans fournisseurs : le composant charge ses propres textes, sans suspendre la page.
@@ -46,7 +49,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   const apMethods = useAPPaymentMethods(kind === "ap" && open);
   const options = useMemo(() => methodOptions(kind === "ap" ? apMethods.data : undefined), [kind, apMethods.data]);
   const [methodValue, setMethodValue] = useState("");
-  const chosen = options.find((o) => o.value === methodValue) ?? options[0];
+  const chosen = options.find((o) => o.value === methodValue) ?? options.find((o) => o.method === prefill?.method) ?? options[0];
   const method = chosen?.method ?? "bank_transfer";
   const [reference, setReference] = useState("");
   const [bankAccount, setBankAccount] = useState("");
@@ -67,7 +70,7 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
   useEffect(() => {
     if (!open) return;
     setPartyId(initialPartyId ?? "");
-    setDate(today()); setMethodValue(""); setReference(""); setError(null);
+    setDate(prefill?.date ?? today()); setMethodValue(""); setReference(prefill?.reference ?? ""); setBankAccount(prefill?.account ?? ""); setError(null);
     const pre = initialPartyId && initialInvoiceId
       ? openItems(kind, invoices, initialPartyId).find((i) => i.id === initialInvoiceId) : undefined;
     setAmount(pre ? String(pre.outstanding) : "");
@@ -76,7 +79,16 @@ export function SettlementDialog({ kind, open, onClose, parties, invoices, initi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialPartyId, initialInvoiceId]);
 
-  const choosePartie = (id: string) => { setPartyId(id); setEntered({}); setAmount(""); setError(null); };
+  const choosePartie = (id: string) => {
+    setPartyId(id); setEntered({}); setAmount(""); setError(null);
+    if (!prefill || !id) return;
+    // Montant de la banque réparti sur les pièces du tiers, la plus ancienne d'abord ; modifiable.
+    const of = openItems(kind, invoices, id), wanted = prefill.currency === base ? null : prefill.currency;
+    const payable = of.filter((i) => i.docCurrency === wanted);
+    setCurrency(payable.length ? wanted : itemCurrencies(of)[0] ?? null);
+    setAmount(String(prefill.amount));
+    setEntered(Object.fromEntries(Object.entries(autoAllocate(prefill.amount, payable)).map(([k, v]) => [k, String(v)])));
+  };
   const chooseCurrency = (c: string | null) => { setCurrency(c); setEntered({}); setAmount(""); setError(null); };
   const rateN = rate === "" ? null : Number(rate.replace(",", "."));
   const numbers = Object.fromEntries(Object.entries(entered).map(([k, v]) => [k, v === "" ? 0 : Number(v.replace(",", "."))]));

@@ -1,5 +1,5 @@
 import { TreasuryAccountSelect } from "@/components/TreasuryAccountSelect";
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -11,6 +11,7 @@ import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-gri
 import { ARListState } from "@/components/ARListState";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { formatNumber } from "@/lib/locale-format";
+import type { BankPrefill } from "@/lib/treasury-entry";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { useCustomers, type ARInvoice } from "@/hooks/use-ar-data";
@@ -28,12 +29,16 @@ const num = (s: string) => Number(String(s).replace(",", ".").replace(/\s/g, "")
 const METHODS = lazyValue(() => ["bank_transfer", "cash", "check", "mobile_money"].map((m) => [m, tr(`receivables:common.method_${m}`)] as const));
 const select = "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs";
 
-export function AdvanceDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
+export function AdvanceDialog({ open, onClose, prefill, returnFocusRef }: { open: boolean; onClose: () => void; prefill?: BankPrefill; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   useTranslation("receivables");
   const currency = useBaseCurrency();
   const { data: customers = [] } = useCustomers();
   const record = useRecordAdvance();
   const [f, setF] = useState({ customerId: "", date: today(), method: "bank_transfer", reference: "", amount: "", salesOrderId: "", bankAccountId: "" });
+  // Ligne de relevé à l'origine de l'acompte (trésorerie) : date, montant, compte et référence repris.
+  useEffect(() => {
+    if (open && prefill) setF({ customerId: "", date: prefill.date, method: prefill.method, reference: prefill.reference, amount: String(prefill.amount), salesOrderId: "", bankAccountId: prefill.account });
+  }, [open, prefill]);
   const { data: ordersOf = [] } = useAdvanceOrderOptions(open ? f.customerId : "");
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>

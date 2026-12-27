@@ -3,7 +3,9 @@ import { toast } from "sonner";
 import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
+import type { EntryLinePayload } from "@/lib/treasury-entry";
 import type { TreasuryAccount, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 /*
@@ -11,8 +13,6 @@ import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
  * (RLS), mouvements uniquement par fonctions (règlements, mouvement manuel, virement interne).
  */
 const db = supabase as any;
-const KEYS = ["treasury-accounts", "bank-accounts", "bank-transactions", "treasury-cash-position", "journal-entries", "gl-transactions", "gl-reconciliation", "treasury-gaps", "treasury-settings-v70"];
-const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 
 export function useTreasuryAccounts() {
   const { data: tenantId } = useTenantId();
@@ -33,6 +33,8 @@ export type TreasuryAccountInput = {
   id?: string; name: string; bank_name: string; account_number: string; currency: string; account_type: TreasuryKind;
   gl_account_id: string; opening_balance: number; opening_date: string | null; is_active: boolean;
   min_balance: number | null; max_balance: number | null; overdraft_limit: number | null;
+  /** Compte en devise (V517) : valeur de l'ouverture en monnaie de la société ; NULL = au cours du jour. */
+  opening_base_amount?: number | null;
 };
 
 export function useSaveTreasuryAccount() {
@@ -47,7 +49,7 @@ export function useSaveTreasuryAccount() {
       if (error) throw error;
       if (!data?.length) throw new Error(tr("treasury:common.refused_accounts"));
     },
-    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.id ? tr("treasury:common.account_updated") : tr("treasury:common.account_created")); },
+    onSuccess: (_d, v) => { invalidateTreasury(qc); toast.success(v.id ? tr("treasury:common.account_updated") : tr("treasury:common.account_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -68,7 +70,7 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 };
 function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: () => string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); toast.success(ok()); }, onError: (e: Error) => toast.error(e.message) });
+  return useMutation({ mutationFn: fn, onSuccess: () => { invalidateTreasury(qc); toast.success(ok()); }, onError: (e: Error) => toast.error(e.message) });
 }
 
 /** Comptes attendus par type de compte de trésorerie, selon le référentiel comptable de la société (V424). */
@@ -99,21 +101,25 @@ export function useAdoptLedgerEntries() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (account: string) => Number(await rpc("adopt_ledger_entries", { _account: account })),
-    onSuccess: (n) => { invalidate(qc); if (n) toast.success(tr("gl:control.gap_adopt_done", { entries: n })); else toast.info(tr("gl:control.gap_adopt_none")); },
+    onSuccess: (n) => { invalidateTreasury(qc); if (n) toast.success(tr("gl:control.gap_adopt_done", { entries: n })); else toast.info(tr("gl:control.gap_adopt_none")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 export const useSetDefaultTreasuryAccount = () => useRpc((id: string) => rpc("set_default_treasury_account", { _account: id }), () => tr("treasury:common.default_saved"));
-export const useRecordTreasuryMovement = () => useRpc((v: { account: string; date: string; amount: number; counter: string; description: string; reference: string }) =>
-  rpc("record_treasury_movement", { _account: v.account, _date: v.date, _amount: v.amount, _counter_account: v.counter, _description: v.description, _reference: v.reference || null }),
-  () => tr("treasury:common.movement_saved"));
 /** Annulation (V421) : écriture et mouvement(s) inverses ; un virement annule ses deux mouvements. */
 export const useReverseTreasuryMovement = () => useRpc((v: { id: string; date: string; reason: string }) =>
   rpc("reverse_treasury_movement", { _transaction: v.id, _date: v.date, _reason: v.reason }), () => tr("treasury:common.movement_reversed"));
-export const useTransferTreasury = () => useRpc((v: { from: string; to: string; date: string; amount: number; description: string; reference: string }) =>
-  rpc("transfer_between_treasury_accounts", { _from: v.from, _to: v.to, _date: v.date, _amount: v.amount, _description: v.description || null, _reference: v.reference || null }),
+export const useTransferTreasury = () => useRpc((v: { from: string; to: string; date: string; amount: number; description: string; reference: string; received?: number | null; rate?: number | null; fees?: EntryLinePayload[] }) =>
+  rpc("transfer_between_treasury_accounts", { _from: v.from, _to: v.to, _date: v.date, _amount: v.amount, _description: v.description || null, _reference: v.reference || null,
+    _received: v.received ?? null, _rate: v.rate ?? null, _fees: v.fees?.length ? v.fees : null }),
   () => tr("treasury:common.transfer_saved"));
 
+export type TreasuryMovement = {
+  id: string; bank_account_id: string; transaction_date: string; description: string | null; amount: number; reference: string | null; source: string; is_reconciled: boolean;
+  journal_entry_id: string | null; reversal_of: string | null; reversal_reason: string | null; journal_entry: { piece_number: string } | null;
+  /** Compte en devise (V517) : valeur en monnaie de la société et cours ; rapprochement (V515). */
+  base_amount?: number | null; exchange_rate?: number | null; match_id?: string | null;
+};
 export function useTreasuryMovements() {
   const { data: tenantId } = useTenantId();
   return useQuery({
@@ -121,18 +127,17 @@ export function useTreasuryMovements() {
     enabled: !!tenantId,
     retry: false,
     queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/treasury/transactions");
+      if (isApiEnabled()) return apiGet<TreasuryMovement[]>("/api/v1/treasury/transactions");
       const all: any[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await db.from("bank_transactions")
-          .select("id, bank_account_id, transaction_date, description, amount, reference, source, is_reconciled, journal_entry_id, reversal_of, reversal_reason, created_at, journal_entry:journal_entries(piece_number)")
+          .select("id, bank_account_id, transaction_date, description, amount, reference, source, is_reconciled, journal_entry_id, reversal_of, reversal_reason, created_at, base_amount, exchange_rate, match_id, journal_entry:journal_entries(piece_number)")
           .eq("tenant_id", tenantId).order("transaction_date", { ascending: false }).order("created_at", { ascending: false }).range(from, from + 999);
         if (error) throw error;
         all.push(...(data ?? []));
         if (!data || data.length < 1000) break;
       }
-      return all as { id: string; bank_account_id: string; transaction_date: string; description: string | null; amount: number; reference: string | null;
-        source: string; is_reconciled: boolean; journal_entry_id: string | null; reversal_of: string | null; reversal_reason: string | null; journal_entry: { piece_number: string } | null }[];
+      return all as TreasuryMovement[];
     },
   });
 }
