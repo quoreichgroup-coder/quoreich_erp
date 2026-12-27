@@ -9,7 +9,7 @@ import { TaskListDialog } from "@/components/maintenance/MaintenanceTaskLists";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   CYCLE_UNIT_LABEL, PRIORITY_LABEL, applicableTaskLists, calledCycles, compatibleStrategies, cyclesInput, parseAmount, planCycleChecks,
-  type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy, type MaintenanceTaskList,
+  type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy, type MaintenanceTaskList, type NonWorkingDay,
   type PlanCycleDraft,
 } from "@/lib/maintenance";
 import { cyclesReady, leadExceedsCycle } from "@/lib/maintenance-plan-forecast";
@@ -54,6 +54,8 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const [percent, setPercent] = useState(String(plan?.call_horizon_pct ?? 80));
   const [wait, setWait] = useState(plan?.wait_previous === true);
 
+  const [nonWorking, setNonWorking] = useState<NonWorkingDay>(plan?.non_working_day ?? "keep");
+
   const called = Boolean(plan && plan.calls.length > 0);
   const locked = calledCycles(plan);
   const counters = points.filter((p) => p.kind === "counter" && p.equipment_id === equipment && p.active);
@@ -78,17 +80,19 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
     setCycles(s ? s.packages.map((p) => ({ label: p.label, interval: plain(p.interval_value), unit: s.unit, task_list_code: "" })) : [EMPTY_CYCLE]);
   };
 
-  // Calendrier du plan : seul ce qui fait bouger les dates part au calcul (ni nom, ni gamme, ni dépôt).
+  // Calendrier du plan : seul ce qui fait bouger les dates part au calcul (ni nom, ni dépôt ; la gamme
+  // seulement si son poste de travail décide du jour des travaux).
   const timing = {
     call_horizon_pct: lead === "percent" ? elapsed : null,
     ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: lead === "own" ? parseAmount(horizon) : null }),
     wait_previous: scheduling === "fixed" && wait,
+    ...(byCounter ? {} : { non_working_day: nonWorking }),
     // Une fois le plan appelé, départ et mode de calcul ne changent plus : ils ne sont même pas envoyés.
     ...(called ? {} : { scheduling, ...(byCounter ? { start_counter: parseAmount(startCounter) ?? 0 } : { start_date: start }) }),
   };
   const forecast = ready && equipment && (byCounter ? plan || point : start)
     ? { ...(plan ? { id: plan.id } : { kind, equipment_id: equipment, ...(byCounter ? { point_id: point } : {}) }), ...timing,
-      cycles: cyclesInput(cycles, kind).map(({ task_list_code: _list, ...c }) => c) } : null;
+      cycles: cyclesInput(cycles, kind).map(({ task_list_code, ...c }) => (byCounter || nonWorking === "keep" ? c : { ...c, task_list_code })) } : null;
   const submit = (schedule: boolean) => onSubmit({
     ...(plan ? { id: plan.id, expected_version: plan.version }
       : { equipment_id: equipment, kind, ...(byCounter ? { point_id: point } : {}), ...(chosen ? { strategy_id: chosen.id } : {}),
@@ -192,6 +196,10 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
       <div className="flex items-center gap-2 max-md:min-h-11"><Switch id="eam-plan-wait" checked={wait} onCheckedChange={setWait} aria-describedby="eam-plan-wait-help" />
         <Label htmlFor="eam-plan-wait">{tr("maintenance:plan.wait_previous")}</Label></div>
       <p id="eam-plan-wait-help" className="text-xs text-muted-foreground">{tr("maintenance:plan.wait_help")}</p></div>}
+    {!byCounter && <div className="space-y-1">
+      <FieldSelect id="eam-plan-non-working" label={tr("maintenance:plan.non_working")} value={nonWorking} onChange={(v) => setNonWorking(v as NonWorkingDay)}
+        options={(["keep", "before", "after"] as const).map((v) => ({ value: v, label: tr(`maintenance:plan.nwd_${v}`) }))} />
+      {nonWorking !== "keep" && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.nwd_help")}</p>}</div>}
     <FieldSelect id="eam-plan-priority" label={tr("maintenance:preventive.priorite_des_ordres")} value={priority} onChange={setPriority}
       options={Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
   </FormDialog>

@@ -460,7 +460,9 @@ export interface MaintenanceAlert {
   unit: string; equipment_code: string; equipment_name: string; reading_at: string; value: number; limit_value: number;
   direction: "above" | "below"; comment: string | null;
 }
+export type NonWorkingDay = "keep" | "before" | "after";
 export interface MaintenancePlanCall {
+  /** V520 : jour prévu des travaux quand il diffère de l'échéance. */ planned_on?: string | null;
   id: string; due_date: string | null; due_counter: number | null; status: string; order_number: string | null;
   cycle_ids?: string[]; work_order_id?: string | null; order_status?: OrderStatus | null; skip_reason?: string | null;
   /** V436 : jour des derniers travaux confirmés, et compteur connu ce jour-là. */
@@ -481,6 +483,8 @@ export interface MaintenancePlan {
   last_call_error?: string | null; last_call_error_at?: string | null;
   /** V509 : part du cycle écoulée avant la création de l'ordre (à la place des jours) ; un seul ordre ouvert à la fois. */
   call_horizon_pct?: number | null; wait_previous?: boolean;
+  /** V520 : échéance un jour non travaillé : date gardée, avancée ou reculée au jour travaillé voisin. */
+  non_working_day?: NonWorkingDay;
 }
 /** Cycle en cours de saisie. `id` : cycle existant, que la base garde pour ne pas couper ses appels passés. */
 export interface PlanCycleDraft { id?: string; label: string; interval: string; unit: CycleUnit; task_list_code: string }
@@ -516,7 +520,7 @@ export interface MaintenancePreventive {
 export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "time" | "counter") {
   return strategies.filter((s) => s.active && (s.unit === "counter") === (kind === "counter") && s.packages.length > 0);
 }
-export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean; waiting_completion?: boolean }
+export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean; waiting_completion?: boolean; planned_on?: string | null }
 
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
 import { Section } from "@/components/maintenance/common/lines";
 import { usePlanForecast } from "@/hooks/use-maintenance";
-import { forecastMonths, immediateCalls, preparationDays } from "@/lib/maintenance-plan-forecast";
+import { forecastMonths, immediateCalls, preparationDays, shiftedDay } from "@/lib/maintenance-plan-forecast";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -47,6 +47,7 @@ export function PlanForecastSection({ tenantId, data, unit, note, prefix }: {
       {forecast && <>
         <p className="text-sm font-medium" aria-live="polite" data-testid="eam-plan-forecast-now">
           {now > 0 ? tr("maintenance:plan.forecast_now", { n: now }) : tr("maintenance:plan.forecast_later")}</p>
+        {forecast.no_center && <p className="text-xs text-muted-foreground" data-testid="eam-plan-no-center">{tr("maintenance:plan.nwd_no_center")}</p>}
         {note && <p className="text-xs text-muted-foreground">{note}</p>}
         {/* Vue d'ensemble : la liste dit la même chose en toutes lettres. */}
         {strip.length > 0 && <div aria-hidden="true" className="grid grid-cols-6 gap-1 sm:grid-cols-12" data-testid="eam-plan-forecast-strip">
@@ -64,7 +65,8 @@ export function PlanForecastSection({ tenantId, data, unit, note, prefix }: {
             <tbody>{forecast.calls.map((c, i) => <tr key={i} className="border-b align-top last:border-0">
               <td className="py-2 pr-2">{c.waiting_completion ? tr("maintenance:plan.waiting") : <>{c.due_date ? formatDate(c.due_date) : counter(c.due_counter ?? 0)}
                 {c.due_date && c.due_counter != null && <span className="text-xs text-muted-foreground"> · {counter(c.due_counter)}</span>}
-                {c.estimated && estimated}</>}</td>
+                {c.estimated && estimated}
+                {shiftedDay(c, forecast.today) && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.planned_on", { date: formatDate(shiftedDay(c, forecast.today)) })}</div>}</>}</td>
               <td className="py-2 pr-2">{c.held ? tr("maintenance:plan.held") : c.call_date === null ? "—"
                 : c.call_date <= forecast.today ? tr("maintenance:plan.forecast_at_once") : formatDate(c.call_date)}
                 {!c.held && preparation(preparationDays(c, forecast.today))}</td>
