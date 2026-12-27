@@ -446,7 +446,7 @@ class PaieReglesVersionneesIT {
         + " VALUES ('" + banque + "', '" + A + "', 'Banque modes', 'Banque test', 'BF999-001', 'XOF', 'bank', '"
         + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5219'") + "', 0, '2041-01-01', true),"
         + " ('" + caisse + "', '" + A + "', 'Caisse paie', 'Caisse', 'CAISSE-PAIE', 'XOF', 'cash', '"
-        + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5719'") + "', 0, '2041-01-01', true)");
+        + texte("SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '5719'") + "', 1000000, '2041-01-01', true)");
     String format = asUser("SELECT save_payroll_bank_file_profile('{\"code\":\"mod-" + UUID.randomUUID().toString().substring(0, 6)
         + "\",\"label\":\"Gabarit modes\",\"separator\":\";\",\"date_format\":\"DD/MM/YYYY\",\"amount_decimals\":0,\"columns\":["
         + "{\"header\":\"RIB\",\"field\":\"bank_account\"},{\"header\":\"Montant\",\"field\":\"amount\"}]}'::jsonb)::text");

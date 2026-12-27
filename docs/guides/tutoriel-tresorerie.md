@@ -54,4 +54,4 @@ Après l'arrêté, aucun mouvement antérieur ne peut entrer dans cette caisse. 
 ## 7. Clôturer le mois
 
 **Contrôle → Clôture de période** liste les points à régler : relevé manquant, lignes ou mouvements non rapprochés, rapprochement
-non validé, caisse non arrêtée. Par défaut, c'est un avertissement. **Paramètres → Clôture** permet d'ignorer, d'informer ou de bloquer.
+non validé, caisse non arrêtée. Par défaut, c'est un avertissement : la clôture du grand livre demande alors une justification. **Paramètres → Clôture** permet d'ignorer, d'informer ou de bloquer.

@@ -119,7 +119,7 @@ Deux cas possibles restent au choix de l'utilisateur. Une ligne détachée à la
 - Parcours simulés : 895 réussis, un échec corrigé (réponse simulée des contreparties refusées). La démonstration Maintenance demande une vraie connexion et n'a pas été jouée.
 - Sur site, base neuve en V519 : clients, fournisseurs, achats, ventes, stocks, comptabilité, budget, immobilisations, paie, notes de frais, projets, devises, trésorerie. Les parcours 95, 99 et 100 alimentent maintenant la caisse avant de payer en espèces.
 - Défaut trouvé par le parcours : après un acompte, l'écran de rapprochement gardait l'ancien état. Corrigé pour tous les modules qui bougent l'argent.
-- Java : suite complète, voir la demande de fusion.
+- Java : 912 tests d'intégration et 66 tests unitaires. Huit échecs au premier passage, tous dans des données de test : cinq caisses vides (D5), deux listes de numérotation (`cash_count`), une clôture avec banque non rapprochée (D7). Adaptés et rejoués au vert.
 
 ### Reste à décider ou à faire
 

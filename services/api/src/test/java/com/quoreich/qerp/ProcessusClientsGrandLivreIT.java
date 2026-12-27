@@ -239,7 +239,9 @@ class ProcessusClientsGrandLivreIT {
   void clotureConcurrente() throws Exception {
     owner("INSERT INTO period_locks (tenant_id, period, module, status) SELECT '" + A + "', p, code, 'closed' FROM fiscal_modules, unnest(ARRAY['2044-03', '2044-04']) p"
         + " WHERE code <> 'GL' AND NOT (p = '2044-03' AND code = 'AR') ON CONFLICT DO NOTHING;"
-        + "INSERT INTO gl_transfer_settings(tenant_id, module_code, timing) VALUES ('" + A + "', 'AR', 'on_post') ON CONFLICT (tenant_id, module_code) DO UPDATE SET timing = 'on_post'");
+        + "INSERT INTO gl_transfer_settings(tenant_id, module_code, timing) VALUES ('" + A + "', 'AR', 'on_post') ON CONFLICT (tenant_id, module_code) DO UPDATE SET timing = 'on_post';"
+        // Les banques de cette société ne sont pas rapprochées : ce n'est pas l'objet du test (V516).
+        + "INSERT INTO treasury_settings(tenant_id, close_control) VALUES ('" + A + "', 'off') ON CONFLICT (tenant_id) DO UPDATE SET close_control = 'off'");
     String client = asUser(ADMIN, "INSERT INTO customers (tenant_id, name) VALUES ('" + A + "', 'Client de la clôture') RETURNING id::text");
     String facture = brouillon(client, "2044-03-10", "2044-04-10", "NULL, NULL");
     asUser(COMPTABLE, "UPDATE ar_invoices SET subtotal = 1000 WHERE id = '" + facture + "' RETURNING id::text");
