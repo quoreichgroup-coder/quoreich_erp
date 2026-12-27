@@ -81,6 +81,18 @@ class NumerotationDesComptesIT {
   }
 
   @Test
+  @DisplayName("Regroupement : un numéro complété de zéros représente son compte du référentiel le plus précis")
+  void regleDeRegroupement() {
+    assertThat(ownerValue("""
+        SELECT string_agg(x.f || ' ' || x.p || ' ' || x.c, ', ' ORDER BY x.p, x.c) FROM (VALUES
+          ('SYSCOHADA_REVISE', '606', '6061', true), ('SYSCOHADA_REVISE', '4110', '4111', true),
+          ('SYSCOHADA_REVISE', '60510000', '60510001', true), ('SYSCOHADA_REVISE', '60510000', '60511000', true),
+          ('SYSCOHADA_REVISE', '60510010', '60510011', false), ('SYSCOHADA_REVISE', '41100000', '41200000', false),
+          ('PCG_FR', '120', '129', false), ('PCG_FR', '12000000', '12900000', false), ('PCG_FR', '12000000', '12010000', true)
+        ) x(f, p, c, attendu) WHERE public.gl_account_groups(x.f, x.p, x.c) IS DISTINCT FROM x.attendu""")).isNull();
+  }
+
+  @Test
   @DisplayName("N1 à N3 : 2442 devient 24420000 sur chaque chemin ; trop long et lettres refusés selon le réglage")
   void zerosAutomatiques() {
     Societe s = Societe.creer("Atelier du Faso");

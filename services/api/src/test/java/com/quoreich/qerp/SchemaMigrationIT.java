@@ -1026,7 +1026,7 @@ class SchemaMigrationIT {
           "auto_reconcile_account", "auto_match_new_movement", "suggest_bank_match_groups", "treasury_close_issues", "treasury_book_value_at",
           "treasury_fx_positions", "revalue_treasury_accounts", "record_treasury_entry", "post_statement_line_entry", "record_cash_count", "cancel_cash_count",
           // V530 à V533 — numérotation des comptes généraux.
-          "gl_is_reference_code", "gl_account_groups", "gl_account_scope", "gl_account_ancestor_codes", "complete_gl_account_code", "resolve_gl_account",
+          "gl_account_prefix", "gl_account_groups", "gl_account_scope", "gl_account_ancestor_codes", "complete_gl_account_code", "resolve_gl_account",
           "gl_account_code_pattern", "gl_account_code_completes", "set_gl_account_code_settings", "simulate_gl_code_completion",
           "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references");
 

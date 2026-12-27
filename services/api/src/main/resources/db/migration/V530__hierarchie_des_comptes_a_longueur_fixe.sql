@@ -3,23 +3,27 @@
 -- ses sous-comptes, et son réalisé restait à zéro.
 -- Règle : un compte en couvre un autre si
 --   1. son numéro est le début de l'autre (606 couvre 6061), comme avant ;
---   2. à longueur égale, sa racine sans les zéros commence l'autre numéro, et elle est un compte du référentiel
---      (411 pour 4110) ou le numéro finit par au moins deux zéros (60510000) ;
+--   2. à longueur égale, l'autre numéro commence par le compte que le premier représente : son compte du référentiel le
+--      plus précis complété de zéros (411 pour 4110, 120 pour 12000000), sinon sa racine s'il finit par au moins deux
+--      zéros (6051 pour 60510000) ;
 --   3. il est son compte parent déclaré, à un niveau quelconque.
--- La seconde condition du point 2 évite qu'un sous-compte numéroté 60510010 englobe son voisin 60510011.
+-- Ainsi 60510010 n'englobe pas son voisin 60510011, ni 120 (bénéfice, plan français) son voisin 129 (perte).
 
-CREATE FUNCTION public.gl_is_reference_code(_framework text, _code text) RETURNS boolean
+CREATE FUNCTION public.gl_account_prefix(_framework text, _code text) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT EXISTS (SELECT 1 FROM public.framework_reference_accounts r WHERE r.framework_code = _framework AND r.code = _code)
+  SELECT COALESCE((SELECT r.code FROM public.framework_reference_accounts r
+                    WHERE r.framework_code = _framework AND length(r.code) <= length(_code) AND rpad(r.code, length(_code), '0') = _code
+                    ORDER BY length(r.code) DESC LIMIT 1),
+                  CASE WHEN right(_code, 2) = '00' THEN public.account_code_root(_code) END)
 $$;
-REVOKE ALL ON FUNCTION public.gl_is_reference_code(text, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.gl_account_prefix(text, text) FROM PUBLIC, anon, authenticated;
 -- Sans SET, SECURITY DEFINER ni sous-requête : PostgreSQL la développe dans la requête, un grand plan reste rapide.
 CREATE FUNCTION public.gl_account_groups(_framework text, _parent text, _child text) RETURNS boolean
 LANGUAGE sql STABLE AS $$
-  SELECT _parent = _child
+  SELECT COALESCE(_parent = _child
       OR (length(_child) > length(_parent) AND left(_child, length(_parent)) = _parent)
       OR (length(_child) = length(_parent) AND right(_parent, 1) = '0' AND left(_child, 2) = left(_parent, 2)
-          AND public.account_code_is_ancestor(_parent, _child) AND (right(_parent, 2) = '00' OR public.gl_is_reference_code(_framework, public.account_code_root(_parent))))
+          AND public.account_code_is_ancestor(_parent, _child) AND starts_with(_child, public.gl_account_prefix(_framework, _parent))), false)
 $$;
 REVOKE ALL ON FUNCTION public.gl_account_groups(text, text, text) FROM PUBLIC, anon, authenticated;
 
