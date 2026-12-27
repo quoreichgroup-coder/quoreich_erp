@@ -44,10 +44,10 @@ export function CashCounts() {
       <div className="card-elevated min-w-0">
         <LedgerList<CashCount> id="treasury-cash-counts" rows={counts} rowKey={(c) => c.id} rowTestId="cash-count-row" testId="cash-counts" label={tr("treasury:cash.title")} onRow={(c) => setViewing(c.id)}
           empty={isPending ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : cash.length === 0 ? tr("treasury:cash.no_cash") : tr("treasury:cash.none")}
-          tools={(rows) => can("treasury.export") && rows.length > 0 && <ExportMenu size="sm" variant="outline" className="text-xs" onPick={(f) => exportTable(f, rows.map((c) => ({ numero: c.count_number, date: formatDate(c.count_date), caisse: c.bank_account?.name ?? "",
+          tools={(rows) => can("treasury.export") && rows.length > 0 && <div className="p-2"><ExportMenu size="sm" variant="outline" className="text-xs" onPick={(f) => exportTable(f, rows.map((c) => ({ numero: c.count_number, date: formatDate(c.count_date), caisse: c.bank_account?.name ?? "",
             theorique: Number(c.book_balance), compte: Number(c.counted), ecart: Number(c.difference), etat: stateOf(c), motif: c.reason ?? "" })), [{ key: "numero", header: tr("treasury:cash.number") }, { key: "date", header: tr("treasury:common.date") },
             { key: "caisse", header: tr("treasury:cash.cash") }, { key: "theorique", header: tr("treasury:cash.book") }, { key: "compte", header: tr("treasury:cash.counted") }, { key: "ecart", header: tr("treasury:cash.gap") },
-            { key: "etat", header: tr("treasury:cash.state") }, { key: "motif", header: tr("treasury:cash.reason") }], "arretes-de-caisse", tr("treasury:cash.title"))}>{tr("treasury:common.export")}</ExportMenu>}
+            { key: "etat", header: tr("treasury:cash.state") }, { key: "motif", header: tr("treasury:cash.reason") }], "arretes-de-caisse", tr("treasury:cash.title"))}>{tr("treasury:common.export")}</ExportMenu></div>}
           columns={[
             text("number", tr("treasury:cash.number"), (c) => c.count_number, { kind: "primary", cellClassName: "font-mono md:whitespace-nowrap",
               cell: (c) => <Button type="button" variant="link" className="h-auto min-h-11 p-0 font-mono md:min-h-0" onClick={(e) => { e.stopPropagation(); setViewing(c.id); }}>{c.count_number}</Button> }),

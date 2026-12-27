@@ -72,11 +72,11 @@ export function BankReconciliation() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-end gap-2">
-        <div className="space-y-1 min-w-0 w-full sm:w-auto"><Label className="text-xs" htmlFor="rec-account">{tr("treasury:common.account")}</Label>
+        <div className="space-y-1 min-w-0 w-full sm:w-auto"><Label className="block text-xs" htmlFor="rec-account">{tr("treasury:common.account")}</Label>
           <select id="rec-account" className="w-full min-w-0 sm:w-80 h-8 rounded-md border border-input bg-background px-2 text-xs" value={current?.id ?? ""} onChange={(e) => { setAccount(e.target.value); setStatementId(null); }}>
             {banks.map((a) => <option key={a.id} value={a.id}>{a.name} ({KIND_LABEL[a.account_type]})</option>)}
           </select></div>
-        <div className="space-y-1 min-w-0 w-full sm:w-auto"><Label className="text-xs" htmlFor="rec-statement">{tr("treasury:reconciliation.statement")}</Label>
+        <div className="space-y-1 min-w-0 w-full sm:w-auto"><Label className="block text-xs" htmlFor="rec-statement">{tr("treasury:reconciliation.statement")}</Label>
           <select id="rec-statement" className="w-full min-w-0 sm:w-80 h-8 rounded-md border border-input bg-background px-2 text-xs" value={statement?.id ?? ""} onChange={(e) => setStatementId(e.target.value)} disabled={statements.length === 0}>
             {statements.length === 0 && <option value="">{tr("treasury:reconciliation.no_statement")}</option>}
             {statements.map((s) => <option key={s.id} value={s.id}>{tr("treasury:reconciliation.statement_option", { from: d(s.period_start), to: d(s.period_end), balance: fmt(s.closing_balance) })}</option>)}

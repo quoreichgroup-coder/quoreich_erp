@@ -156,7 +156,7 @@ function CloseSettings() {
   return (
     <section aria-label={tr("treasury:settings.close")} className="bg-card border border-border rounded-lg p-5 space-y-4">
       <h3 className="text-sm font-semibold text-foreground">{tr("treasury:settings.close")}</h3>
-      <div className="space-y-1.5"><Label className="text-xs" htmlFor="tre-close-control">{tr("treasury:settings.close_control")}</Label>
+      <div className="space-y-1.5"><Label className="block text-xs" htmlFor="tre-close-control">{tr("treasury:settings.close_control")}</Label>
         <select id="tre-close-control" className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs sm:w-72" disabled={!canEdit} value={String(val("close_control") ?? "warning")} onChange={(e) => set("close_control", e.target.value)}>
           {(["off", "info", "warning", "block"] as const).map((k) => <option key={k} value={k}>{tr(`treasury:settings.close_${k}`)}</option>)}</select>
         <p className="text-xs text-muted-foreground">{tr("treasury:settings.close_help")}</p></div>

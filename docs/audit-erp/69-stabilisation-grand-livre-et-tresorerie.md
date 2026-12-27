@@ -115,7 +115,11 @@ Deux cas possibles restent au choix de l'utilisateur. Une ligne détachée à la
 
 ### Contrôles
 
-CONTROLES
+- Écrans : 2 044 tests Vitest, contrôles de types et de style sans erreur.
+- Parcours simulés : 895 réussis, un échec corrigé (réponse simulée des contreparties refusées). La démonstration Maintenance demande une vraie connexion et n'a pas été jouée.
+- Sur site, base neuve en V519 : clients, fournisseurs, achats, ventes, stocks, comptabilité, budget, immobilisations, paie, notes de frais, projets, devises, trésorerie. Les parcours 95, 99 et 100 alimentent maintenant la caisse avant de payer en espèces.
+- Défaut trouvé par le parcours : après un acompte, l'écran de rapprochement gardait l'ancien état. Corrigé pour tous les modules qui bougent l'argent.
+- Java : suite complète, voir la demande de fusion.
 
 ### Reste à décider ou à faire
 
