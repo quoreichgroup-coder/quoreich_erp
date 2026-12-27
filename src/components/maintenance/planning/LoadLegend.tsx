@@ -7,6 +7,9 @@ import { tr } from "@/i18n";
 /** Couleurs de charge, partout les mêmes. Elles doublent toujours un chiffre ou un mot, elles ne les remplacent jamais. */
 export const LOAD_CLASS: Record<LoadLevel, string> = { none: "", under: "bg-info/20", ok: "bg-success/45", over: "bg-destructive/40 font-semibold" };
 
+/** Jour non travaillé (repos, férié, absent) : des hachures, toujours avec une lettre ou un mot, jamais une couleur de charge. */
+export const OFF_CLASS = "bg-muted bg-[repeating-linear-gradient(135deg,transparent_0_4px,hsl(var(--foreground)/0.14)_4px_5px)] text-foreground";
+
 /** Seuil bas de la charge normale : l'objectif « charge planifiée » de la société, 80 % tant qu'elle n'en a pas fixé. */
 export const DEFAULT_LOAD_FLOOR = 80;
 export const useLoadFloor = (tenantId: string) =>

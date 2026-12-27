@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { PlanForecastSection } from "@/components/maintenance/PlanForecast";
@@ -10,11 +12,12 @@ import {
   type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy, type MaintenanceTaskList,
   type PlanCycleDraft,
 } from "@/lib/maintenance";
-import { cyclesReady } from "@/lib/maintenance-plan-forecast";
+import { cyclesReady, leadExceedsCycle } from "@/lib/maintenance-plan-forecast";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const EMPTY_CYCLE: PlanCycleDraft = { label: "", interval: "", unit: "month", task_list_code: "" };
+type Lead = "company" | "own" | "percent";
 const plain = (n: number) => formatNumber(Number(n), { useGrouping: false });
 
 /**
@@ -29,7 +32,9 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const { run, busy: saving } = useMaintenanceRun(tenantId);
   // Cycle pour lequel une gamme se crée sans quitter le plan.
   const [newList, setNewList] = useState<number | null>(null);
-  const [equipment, setEquipment] = useState(plan?.equipment_id ?? setup.equipment[0]?.id ?? "");
+  // La base refuse un équipement non décrit en maintenance ou déclassé : il n'est pas proposé.
+  const described = setup.equipment.filter((e) => e.object_version > 0 && e.technical_status !== "decommissioned");
+  const [equipment, setEquipment] = useState(plan?.equipment_id ?? described[0]?.id ?? "");
   const [name, setName] = useState(plan?.name ?? "");
   const [kind, setKind] = useState<"time" | "counter">(plan?.kind ?? "time");
   const [point, setPoint] = useState("");
@@ -44,6 +49,10 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const [warehouse, setWarehouse] = useState(plan?.warehouse_id ?? "");
   const [horizon, setHorizon] = useState(plan?.call_horizon_days != null ? String(plan.call_horizon_days) : "");
   const [offset, setOffset] = useState(plain(plan?.counter_call_offset ?? 0));
+  // Avance de l'ordre : réglage de la société, jours (ou unités relevées), ou part du cycle écoulée (horizon d'appel de SAP).
+  const [lead, setLead] = useState<Lead>(plan?.call_horizon_pct != null ? "percent" : plan?.call_horizon_days != null ? "own" : "company");
+  const [percent, setPercent] = useState(String(plan?.call_horizon_pct ?? 80));
+  const [wait, setWait] = useState(plan?.wait_previous === true);
 
   const called = Boolean(plan && plan.calls.length > 0);
   const locked = calledCycles(plan);
@@ -52,8 +61,12 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const chosen = usable.find((s) => s.id === strategy);
   const lists = applicableTaskLists(engineering.data?.task_lists ?? [], equipment);
   const checks = planCycleChecks(cycles, lists);
-  const ready = cyclesReady(cycles, kind);
   const byCounter = kind === "counter";
+  const elapsed = parseAmount(percent);
+  const percentReady = elapsed !== null && Number.isInteger(elapsed) && elapsed >= 0 && elapsed <= 100;
+  const companyDays = setup.settings.default_call_horizon_days ?? 14;
+  const leadDays = lead === "own" ? parseAmount(horizon) : companyDays;
+  const ready = cyclesReady(cycles, kind) && (lead !== "percent" || percentReady) && (lead !== "own" || byCounter || leadDays !== null);
 
   const update = (i: number, part: Partial<PlanCycleDraft>) => setCycles((all) => all.map((c, n) => (n === i ? { ...c, ...part } : c)));
   /** Un seul cycle garde le libellé simple ; les suivants portent leur numéro. */
@@ -67,7 +80,9 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
 
   // Calendrier du plan : seul ce qui fait bouger les dates part au calcul (ni nom, ni gamme, ni dépôt).
   const timing = {
-    ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: parseAmount(horizon) }),
+    call_horizon_pct: lead === "percent" ? elapsed : null,
+    ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: lead === "own" ? parseAmount(horizon) : null }),
+    wait_previous: scheduling === "fixed" && wait,
     // Une fois le plan appelé, départ et mode de calcul ne changent plus : ils ne sont même pas envoyés.
     ...(called ? {} : { scheduling, ...(byCounter ? { start_counter: parseAmount(startCounter) ?? 0 } : { start_date: start }) }),
   };
@@ -103,7 +118,8 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
     {plan ? <p className="text-sm text-muted-foreground">{plan.equipment_code} — {plan.equipment_name}</p> : <>
       <FieldSelect id="eam-plan-equipment" label={tr("maintenance:preventive.equipement")} value={equipment}
         onChange={(v) => { setEquipment(v); setPoint(""); setCycles((all) => all.map((c) => ({ ...c, task_list_code: "" }))); }}
-        options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+        options={described.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+      {described.length < setup.equipment.length && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.described_only")}</p>}
       <CodeField id="eam-plan-code" />
     </>}
     <TextField id="eam-plan-name" label={tr("maintenance:preventive.nom")} value={name} onChange={setName} required />
@@ -158,13 +174,24 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
     <FieldSelect id="eam-plan-warehouse" label={`${tr("maintenance:plan.warehouse")}${checks.parts ? " *" : ""}`} value={warehouse} onChange={setWarehouse}
       placeholder="—" options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />
     {checks.parts && !warehouse && <p className="text-xs text-destructive">{tr("maintenance:plan.warehouse_required")}</p>}
-    {byCounter
-      ? <TextField id="eam-plan-offset" label={tr("maintenance:plan.offset_field")} value={offset} onChange={setOffset} />
-      : <TextField id="eam-plan-horizon" type="number" min="0" value={horizon} onChange={setHorizon}
-        label={tr("maintenance:plan.horizon_field", { n: setup.settings.default_call_horizon_days ?? 14 })} />}
+    <FieldSelect id="eam-plan-lead" label={tr("maintenance:plan.horizon")} value={byCounter && lead === "company" ? "own" : lead} onChange={(v) => setLead(v as Lead)}
+      options={[...(byCounter ? [] : [{ value: "company", label: tr("maintenance:plan.lead_company", { n: companyDays }) }]),
+        { value: "own", label: tr(byCounter ? "maintenance:plan.lead_units" : "maintenance:plan.lead_days") },
+        { value: "percent", label: tr("maintenance:plan.lead_percent") }]} />
+    {lead === "percent" ? <>
+      <TextField id="eam-plan-percent" type="number" min="0" value={percent} onChange={setPercent} required label={tr("maintenance:plan.percent_field")} />
+      <p className={`text-xs ${percentReady ? "text-muted-foreground" : "text-destructive"}`}>{tr("maintenance:plan.percent_help")}</p></>
+      : byCounter ? <TextField id="eam-plan-offset" label={tr("maintenance:plan.offset_field")} value={offset} onChange={setOffset} />
+        : lead === "own" && <TextField id="eam-plan-horizon" type="number" min="0" value={horizon} onChange={setHorizon} required label={tr("maintenance:plan.horizon_field")} />}
+    {!byCounter && lead !== "percent" && leadDays !== null && leadExceedsCycle(cycles, leadDays) &&
+      <p className="text-xs text-muted-foreground" data-testid="eam-plan-lead-capped">{tr("maintenance:plan.lead_capped")}</p>}
     <FieldSelect id="eam-plan-scheduling" label={tr("maintenance:preventive.echeance_suivante_calculee")} value={scheduling} onChange={setScheduling} disabled={called}
       options={[{ value: "fixed", label: tr("maintenance:messages.sur_un_rythme_fixe") }, { value: "from_completion", label: tr("maintenance:messages.depuis_la_realisation_precedente") }]} />
     {called && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.start_locked")}</p>}
+    {scheduling === "fixed" && <div className="space-y-1">
+      <div className="flex items-center gap-2 max-md:min-h-11"><Switch id="eam-plan-wait" checked={wait} onCheckedChange={setWait} aria-describedby="eam-plan-wait-help" />
+        <Label htmlFor="eam-plan-wait">{tr("maintenance:plan.wait_previous")}</Label></div>
+      <p id="eam-plan-wait-help" className="text-xs text-muted-foreground">{tr("maintenance:plan.wait_help")}</p></div>}
     <FieldSelect id="eam-plan-priority" label={tr("maintenance:preventive.priorite_des_ordres")} value={priority} onChange={setPriority}
       options={Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
   </FormDialog>

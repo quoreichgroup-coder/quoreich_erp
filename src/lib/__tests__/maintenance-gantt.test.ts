@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  calendarPeriod, durationDays, extendWindow, ganttGroups, ganttSituation, ganttTicks, isoWeek, loadLevel, openingWindow, periodFigures, personLoads, segmentLoads, timelineRem, weekendOffsets,
+  calendarPeriod, durationDays, extendWindow, ganttGroups, ganttSituation, ganttTicks, isoWeek, loadLevel, openingWindow, periodFigures, personLoads, segmentLoads, stateBands, timelineRem, weekendOffsets,
 } from "@/lib/maintenance-gantt";
 
 describe("périodes du Gantt", () => {
@@ -86,5 +86,23 @@ describe("Gantt : frise, situations et charge par période", () => {
       from: "2026-12-24", total: 2, ticks: [{ offset: 0 }, { offset: 1 }] });
     expect(f.columns.map((c) => [c.orders, c.load, c.rate, c.stopped])).toEqual([[1, 4, 50, 0], [1, 2, null, 1]]);
     expect(f.total).toMatchObject({ orders: 1, load: 6, capacity: 8, rate: 75, stopped: 1 });
+  });
+});
+
+describe("travail et repos sur le Gantt (V508)", () => {
+  const d = (day: string, state: "work" | "rest" | "holiday", hours: number) => ({ day, state, hours });
+  it("réunit les jours consécutifs de même état", () => {
+    expect(stateBands([d("2027-01-01", "holiday", 0), d("2027-01-02", "work", 12), d("2027-01-03", "work", 12), d("2027-01-04", "rest", 0)], "2027-01-01"))
+      .toMatchObject([{ state: "holiday", offset: 0, span: 1 }, { state: "work", offset: 1, span: 2, from: "2027-01-02", to: "2027-01-03", hours: 12 }, { state: "rest", offset: 3, span: 1 }]);
+  });
+  it("dit pourquoi une colonne est vide, et se tait dès qu'un jour est travaillé ou inconnu", () => {
+    const day = (iso: string, state?: "work" | "rest" | "absent" | "outside") => ({ day: iso, capacity: state === "work" ? 12 : state === "outside" ? null : 0, load: 0, state });
+    const off = (a: Parameters<typeof day>[1], b: Parameters<typeof day>[1]) =>
+      personLoads({ id: "p", name: "Awa", in_crew: true, days: [day("2027-01-01", a), day("2027-01-02", b)] }, "2027-01-01", 2, [{ offset: 0 }])[0].off;
+    expect(off("absent", "absent")).toBe("absent");
+    expect(off("absent", "rest")).toBe("rest");
+    expect(off("rest", "work")).toBeNull();
+    expect(off("rest", "outside")).toBeNull();
+    expect(off(undefined, undefined)).toBeNull();
   });
 });

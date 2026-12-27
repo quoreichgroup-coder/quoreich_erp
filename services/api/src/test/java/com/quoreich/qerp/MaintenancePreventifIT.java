@@ -131,7 +131,9 @@ class MaintenancePreventifIT {
     finish(plan, LocalDate.now());
     // Prochaine théorique = aujourd'hui + 10, déjà prise par l'appel soldé : jour suivant.
     assertThat(read(plan).path("next").get(0).path("due_date").asString()).isEqualTo(LocalDate.now().plusDays(11).toString());
-    assertThat(launch(plan)).isEqualTo(1);
+    // Son ordre naît un cycle plus tôt au plus, donc demain (V509) : le plan n'est pas bloqué.
+    assertThat(launch(plan)).isZero();
+    assertThat(forecast(plan).get(0).path("call_date").asString()).isEqualTo(LocalDate.now().plusDays(1).toString());
   }
 
   @Test
@@ -346,7 +348,8 @@ class MaintenancePreventifIT {
   @DisplayName("REM-T18 : saut avec motif d'un ordre en brouillon ; refusé sans motif ou une fois l'ordre libéré ; l'historique reste entier")
   void sauterUnAppel() throws Exception {
     taskList("G-SAUT", 1, false, false);
-    JsonNode plan = plan("PL-SAUT", 5, "G-SAUT", LocalDate.now().minusDays(1), "fixed", null);
+    JsonNode plan = plan("PL-SAUT", 5, "G-SAUT", LocalDate.now().minusDays(6), "fixed", null);
+    // L'échéance d'hier, puis celle dans quatre jours : son ordre peut naître dès l'échéance précédente (V509).
     for (int i = 0; i < 2; i++) assertThat(launch(plan)).isEqualTo(1);
     JsonNode call = read(plan).path("calls").get(0);
     assertRefusal("22023", () -> rpc(planner, "skip_call", request().put("id", call.path("id").asString()).put("reason", " ")));
@@ -416,6 +419,112 @@ class MaintenancePreventifIT {
     assertThat(item.path("actual_hours").decimalValue()).isEqualByComparingTo("3");
     assertThat(item.path("actual_start").asString()).isEqualTo(day);
     assertThat(item.path("actual_end").asString()).isEqualTo(day);
+  }
+
+  @Test
+  @DisplayName("V509 : une avance plus longue que le cycle ne crée pas plusieurs ordres d'avance ; la prévision donne le vrai jour de création")
+  void appelLimiteAuCycle() throws Exception {
+    taskList("G-HEBDO", 1, false, false);
+    LocalDate today = LocalDate.now();
+    ObjectNode data = planData("PL-HEBDO", today, "fixed").put("call_horizon_days", 21);
+    data.putArray("cycles").add(cycle(7, "G-HEBDO"));
+    JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+    JsonNode calls = forecast(plan);
+    assertThat(calls.get(0).path("call_date").asString()).isEqualTo(today.toString());
+    assertThat(calls.get(1).path("call_date").asString()).isEqualTo(today.plusDays(7).toString());
+    assertThat(launch(plan)).isEqualTo(1);
+    assertThat(launch(plan)).isZero();
+    assertThat(calls(plan, "string_agg(due_date::text,',')")).isEqualTo(today.plusDays(7).toString());
+  }
+
+  @Test
+  @DisplayName("V509 : avance en part du cycle écoulée (0, 80, 100 %), au jour près ; jours et pourcentage ensemble refusés")
+  void avanceEnPourcentage() throws Exception {
+    taskList("G-PCT", 1, false, false);
+    LocalDate today = LocalDate.now();
+    // Cycle de 10 jours à 80 % : l'ordre naît au jour 8, pas au jour 7.
+    assertThat(launch(percentPlan("PL-80A", today.minusDays(7), 80))).isZero();
+    JsonNode due = percentPlan("PL-80B", today.minusDays(8), 80);
+    assertThat(forecast(due).get(1).path("call_date").asString()).isEqualTo(today.plusDays(10).toString());
+    assertThat(launch(due)).isEqualTo(1);
+    assertThat(launch(percentPlan("PL-0", today, 0))).isEqualTo(1);
+    assertThat(launch(percentPlan("PL-100A", today.minusDays(9), 100))).isZero();
+    assertThat(launch(percentPlan("PL-100B", today.minusDays(10), 100))).isEqualTo(1);
+
+    ObjectNode both = planData("PL-DEUX", today, "fixed").put("call_horizon_pct", 80).put("call_horizon_days", 3);
+    both.putArray("cycles").add(cycle(10, "G-PCT"));
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", both));
+    ObjectNode beyond = planData("PL-101", today, "fixed").put("call_horizon_pct", 101);
+    beyond.putArray("cycles").add(cycle(10, "G-PCT"));
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", beyond));
+    // Un nombre de jours saisi ensuite remplace le pourcentage.
+    JsonNode days = rpc(planner, "save_plan", versioned(read(due)).put("call_horizon_days", 2)).path("plan");
+    assertThat(days.path("call_horizon_pct").isNull()).isTrue();
+    assertThat(days.path("call_horizon_days").asInt()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("V509 : deux cycles qui tombent le même jour font un seul ordre, comme la prévision, même si un seul est à appeler")
+  void echeancesCommunesUnSeulOrdre() throws Exception {
+    taskList("G-COM", 1, false, false);
+    LocalDate today = LocalDate.now();
+    ObjectNode data = planData("PL-COM", today, "fixed").put("call_horizon_days", 30);
+    data.putArray("cycles").add(cycle(7, "G-COM")).add(cycle(28, "G-COM"));
+    JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+    assertThat(forecast(plan).get(3).path("cycles").size()).isEqualTo(2);
+    assertThat(launch(plan)).isEqualTo(2);
+    assertThat(launch(plan)).isZero();
+    assertThat(calls(plan, "string_agg((due_date-CURRENT_DATE)||':'||cardinality(cycle_ids),' ' ORDER BY due_date)")).isEqualTo("7:1 28:2");
+    // L'échéance commune déjà appelée ne revient pas : l'hebdomadaire reprend à 14 jours, puis passe à 35.
+    JsonNode calls = forecast(plan);
+    assertThat(calls.get(0).path("due_date").asString()).isEqualTo(today.plusDays(14).toString());
+    assertThat(calls.get(2).path("due_date").asString()).isEqualTo(today.plusDays(35).toString());
+  }
+
+  @Test
+  @DisplayName("V509 : le plan qui attend l'ordre précédent n'en crée pas un second ; l'ordre fait, le rythme fixe reprend à sa date")
+  void attendreOrdrePrecedent() throws Exception {
+    taskList("G-ATT", 1, false, false);
+    LocalDate today = LocalDate.now();
+    for (boolean wait : new boolean[] {false, true}) {
+      ObjectNode data = planData("PL-ATT-" + wait, today.minusDays(8), "fixed").put("call_horizon_days", 6).put("wait_previous", wait);
+      data.putArray("cycles").add(cycle(7, "G-ATT"));
+      JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+      assertThat(launch(plan)).isEqualTo(1);
+      assertThat(launch(plan)).isEqualTo(wait ? 0 : 1);
+      if (!wait) continue;
+      JsonNode next = forecast(plan).get(0);
+      assertThat(next.path("held").asBoolean()).isTrue();
+      assertThat(next.path("due_date").asString()).isEqualTo(today.plusDays(6).toString());
+      finish(plan, today);
+      assertThat(forecast(plan).get(0).path("held").asBoolean()).isFalse();
+      assertThat(launch(plan)).isEqualTo(1);
+      assertThat(calls(plan, "max(due_date)::text")).isEqualTo(today.plusDays(6).toString());
+    }
+  }
+
+  @Test
+  @DisplayName("V509 : au compteur, l'avance suit la même règle, en unités ou en part du cycle")
+  void avanceAuCompteur() throws Exception {
+    taskList("G-CPT9", 1, false, false);
+    String point = rpc(planner, "save_measuring_point", request().put("equipment_id", equipment).put("code", "CPT-V509").put("label", "Heures")
+        .put("kind", "counter").put("unit", "h")).path("point").path("id").asString();
+    JsonNode plan = counterPlan("PL-CPT9", point, "fixed", 100, "G-CPT9");
+    rpc(planner, "save_plan", versioned(read(plan)).put("call_horizon_pct", 80));
+    assertThat(reading(point, 79, 3)).isZero();
+    assertThat(reading(point, 80, 2)).isEqualTo(1);
+    assertThat(reading(point, 179, 1)).isZero();
+    assertThat(reading(point, 180, 0)).isEqualTo(1);
+  }
+
+  private JsonNode percentPlan(String code, LocalDate start, int percent) throws Exception {
+    ObjectNode data = planData(code, start, "fixed").put("call_horizon_pct", percent);
+    data.putArray("cycles").add(cycle(10, "G-PCT"));
+    return rpc(planner, "save_plan", data).path("plan");
+  }
+
+  private JsonNode forecast(JsonNode plan) throws Exception {
+    return rpc(planner, "read_plan_forecast", scope().put("id", plan.path("id").asString())).path("calls");
   }
 
   // ── Aides ───────────────────────────────────────────────────────────────────────────────────────────────────

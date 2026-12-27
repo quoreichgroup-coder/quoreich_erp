@@ -2,6 +2,8 @@
 // Une échelle est une période du calendrier (semaine, mois, trimestre, semestre) découpée en colonnes. La fenêtre lue par la
 // base est bornée à six mois (read_planning) : l'échelle s'arrête donc au semestre. Le jour est le grain le plus fin.
 
+import type { AvailabilityState } from "@/lib/maintenance-crews";
+
 export type GanttScale = "week" | "month" | "quarter" | "half";
 export const GANTT_SCALES: GanttScale[] = ["week", "month", "quarter", "half"];
 /** Découpage d'une période en colonnes. */
@@ -143,10 +145,31 @@ export function periodFigures({ centers, orders, shutdowns, from, total, ticks }
 export type PeriodFigures = ReturnType<typeof periodFigures>;
 
 /** Une personne d'un poste : présence inconnue (null) hors de l'équipe du poste ce jour-là. */
-export interface CenterPerson { id: string; name: string; in_crew: boolean; days: { day: string; capacity: number | null; load: number }[] }
+export interface CenterPerson { id: string; name: string; in_crew: boolean; crew_id?: string | null; days: { day: string; capacity: number | null; load: number; state?: AvailabilityState }[] }
+/** V508 : journée d'une équipe du poste, sans les congés. */
+export interface CenterCrew { id: string; code: string; name: string; headcount: number | null; days: { day: string; state: AvailabilityState; hours: number }[] }
+export interface StateBand { state: AvailabilityState; offset: number; span: number; from: string; to: string; hours: number }
+/** Jours consécutifs de même état et de mêmes heures, en bandes continues sur l'axe du Gantt. */
+export function stateBands(days: CenterCrew["days"], from: string): StateBand[] {
+  const out: StateBand[] = [];
+  for (const d of days) {
+    const last = out[out.length - 1], hours = Number(d.hours ?? 0);
+    if (last && last.state === d.state && last.hours === hours) { last.span++; last.to = d.day; }
+    else out.push({ state: d.state, hours, offset: Math.round((utc(d.day).getTime() - utc(from).getTime()) / 864e5), span: 1, from: d.day, to: d.day });
+  }
+  return out;
+}
+const OFF: readonly AvailabilityState[] = ["rest", "holiday", "absent"];
+/** État commun à toute une colonne quand personne n'y travaille : un seul état, sinon repos. null dès qu'un jour est travaillé ou inconnu. */
+function offState(states: (AvailabilityState | undefined)[]): AvailabilityState | null {
+  if (!states.length || states.some((s) => !s || !OFF.includes(s))) return null;
+  return states.every((s) => s === states[0]) ? states[0]! : "rest";
+}
 /** Comme segmentLoads ; la capacité reste inconnue si aucun jour de la colonne ne la donne. */
 export function personLoads(person: CenterPerson, from: string, total: number, ticks: { offset: number }[]) {
   const known = new Set(person.days.filter((d) => d.capacity !== null).map((d) => Math.round((utc(d.day).getTime() - utc(from).getTime()) / 864e5)));
   return segmentLoads(person.days.map((d) => ({ ...d, capacity: d.capacity ?? 0 })), from, total, ticks)
-    .map((s) => ({ ...s, capacity: Array.from({ length: s.span }, (_, i) => s.offset + i).some((o) => known.has(o)) ? s.capacity : null }));
+    .map((s) => { const last = addDaysIso(from, s.offset + s.span - 1), first = addDaysIso(from, s.offset);
+      return { ...s, off: offState(person.days.filter((d) => d.day >= first && d.day <= last).map((d) => d.state)),
+        capacity: Array.from({ length: s.span }, (_, i) => s.offset + i).some((o) => known.has(o)) ? s.capacity : null }; });
 }

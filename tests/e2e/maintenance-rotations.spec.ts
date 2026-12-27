@@ -26,6 +26,8 @@ for (const width of [1440, 820, 390]) test(`rotation 7/7 par effectif à ${width
   await page.locator("#eam-crew-wc").selectOption("MEC");
   await page.locator("#eam-crew-rotation").selectOption("rot1");
   await page.locator("#eam-crew-start").fill("2027-01-04");
+  await expect(page.locator("#eam-crew-down")).toHaveValue("2027-01-17");
+  await expect(page.locator("#eam-crew-next")).toHaveValue("2027-02-01");
   const save = page.getByRole("button", { name: /^Enregistrer/ });
   await page.locator("#eam-crew-headcount").fill("0");
   await expect(save).toBeDisabled();
@@ -34,6 +36,29 @@ for (const width of [1440, 820, 390]) test(`rotation 7/7 par effectif à ${width
   const crew = page.waitForRequest((r) => r.url().includes("/rpc/maintenance") && r.postDataJSON()._action === "save_crew");
   await save.click();
   expect((await crew).postDataJSON()._data).toMatchObject({ headcount: 4, rotation_id: "rot1", cycle_start: "2027-01-04", members: [] });
+
+  // V508 : montée un jeudi, descente un samedi, montée suivante un mercredi. L'équipe apporte alors ses propres jours.
+  await page.getByRole("button", { name: "Nouvelle équipe" }).click();
+  await page.locator("#eam-crew-name").fill("Équipe D");
+  await page.locator("#eam-crew-wc").selectOption("MEC");
+  await page.locator("#eam-crew-rotation").selectOption({ label: "Choisir mes jours de montée et de descente" });
+  await expect(save).toBeDisabled();
+  await page.locator("#eam-crew-start").fill("2026-12-31");
+  await expect(page.locator("#eam-crew-down")).toHaveValue("2027-01-06");
+  await page.locator("#eam-crew-down").fill("2027-01-09");
+  await expect(page.locator("#eam-crew-next")).toHaveValue("2027-01-17");
+  await page.locator("#eam-crew-next").fill("2027-01-09");
+  await expect(page.getByTestId("eam-crew-turn-summary")).toContainText("La descente suit la montée");
+  await expect(save).toBeDisabled();
+  await page.locator("#eam-crew-next").fill("2027-01-13");
+  await expect(page.getByTestId("eam-crew-turn-summary")).toContainText("Montée jeudi 31/12/2026, descente samedi 09/01/2027, montée suivante mercredi 13/01/2027");
+  await page.screenshot({ path: `test-results/montee-descente-${width}.png` });
+  const own = page.waitForRequest((r) => r.url().includes("/rpc/maintenance") && r.postDataJSON()._action === "save_crew");
+  await save.click();
+  const sent = (await own).postDataJSON()._data;
+  expect(sent).toMatchObject({ cycle_start: "2026-12-31", cycle: { name: "10/3 à 12 h", day_hours: [...Array(10).fill(12), 0, 0, 0] } });
+  expect(sent).not.toHaveProperty("rotation_id");
+  await expect(page.getByTestId("eam-crew-turn").first()).toContainText(/En service, descente|En repos, montée/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
 

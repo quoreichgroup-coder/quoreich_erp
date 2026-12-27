@@ -467,7 +467,8 @@ export interface MaintenancePlanCall {
   completed_on?: string | null; completed_counter?: number | null;
 }
 /** Prochaine échéance d'un cycle, calculée par le moteur ; `waiting_completion` = l'appel précédent n'est pas encore soldé. */
-export interface MaintenancePlanNext { cycle_id: string; label: string; due_date?: string | null; due_counter?: number | null; waiting_completion?: boolean }
+export interface MaintenancePlanNext { cycle_id: string; label: string; due_date?: string | null; due_counter?: number | null; waiting_completion?: boolean;
+  /** V509 : échéance connue, mais le plan attend que l'ordre précédent soit fait. */ held?: boolean }
 export interface MaintenancePlan {
   id: string; code: string; name: string; kind: "time" | "counter"; status: string; scheduling: "fixed" | "from_completion";
   equipment_code: string; equipment_name: string; point_code: string | null; point_unit: string | null;
@@ -478,6 +479,8 @@ export interface MaintenancePlan {
   calls: MaintenancePlanCall[];
   /** V401 (audit M-03) : dernière erreur d'appel du plan ; les autres plans sont traités quand même. */
   last_call_error?: string | null; last_call_error_at?: string | null;
+  /** V509 : part du cycle écoulée avant la création de l'ordre (à la place des jours) ; un seul ordre ouvert à la fois. */
+  call_horizon_pct?: number | null; wait_previous?: boolean;
 }
 /** Cycle en cours de saisie. `id` : cycle existant, que la base garde pour ne pas couper ses appels passés. */
 export interface PlanCycleDraft { id?: string; label: string; interval: string; unit: CycleUnit; task_list_code: string }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CYCLE_PRESETS, capacityBasis, cycleHours, cycleIndex, formatCycle, isUnavailable, overlappingMembers, parseCycle,
+  CYCLE_PRESETS, capacityBasis, crewTurn, cycleFromDates, cyclePattern, simpleCycle, turnDates, withDown, cycleHours, cycleIndex, formatCycle, isUnavailable, overlappingMembers, parseCycle,
 } from "@/lib/maintenance-crews";
 
 describe("cycle de rotation (E6)", () => {
@@ -67,5 +67,37 @@ describe("rotations et capacité (V505)", () => {
     expect(text).toContain("Équipe B, 2 pers., calendrier du poste");
     expect(capacityBasis({ hours_per_day: 7.5, headcount: 2, crews: [] })).toBe("2 pers. × 7,5 h, calendrier du poste (sans rotation)");
     expect(capacityBasis({})).toBe("");
+  });
+});
+
+describe("montée et descente au choix (V508)", () => {
+  const c = { work: 7, rest: 7, hours: 12 };
+  it("propose la descente et la montée suivante depuis n'importe quel jour de la semaine", () => {
+    expect(turnDates("2026-12-31", c)).toEqual({ up: "2026-12-31", down: "2027-01-06", next: "2027-01-14" }); // jeudi
+  });
+  it("déduit le cycle des trois dates, et le refuse quand elles se croisent", () => {
+    expect(cycleFromDates({ up: "2026-12-31", down: "2027-01-09", next: "2027-01-14" }, 11)).toEqual({ work: 10, rest: 4, hours: 11 });
+    expect(cyclePattern({ work: 2, rest: 1, hours: 12 })).toEqual([12, 12, 0]);
+    expect(cycleFromDates({ up: "2027-01-05", down: "2027-01-04", next: "2027-01-10" }, 12)).toBeNull();
+    expect(cycleFromDates({ up: "2027-01-05", down: "2027-01-08", next: "2027-01-08" }, 12)).toBeNull();
+    expect(cycleFromDates({ up: "2027-01-05", down: "2027-01-08", next: "" }, 12)).toBeNull();
+    expect(cycleFromDates({ up: "2027-01-05", down: "2027-01-08", next: "2027-01-10" }, 0)).toBeNull();
+  });
+  it("garde la durée du repos quand la descente change", () => {
+    expect(withDown(c, "2026-12-31", "2027-01-09")).toEqual({ work: 10, rest: 7, hours: 12 });
+    expect(withDown(c, "2026-12-31", "2026-12-30")).toBeNull();
+  });
+  it("ne traite en dates que les cycles simples", () => {
+    expect(simpleCycle([12, 12, 0])).toEqual({ work: 2, rest: 1, hours: 12 });
+    expect(simpleCycle([12, 8, 0])).toBeNull();
+    expect(simpleCycle([12, 0, 12, 0])).toBeNull();
+    expect(simpleCycle([0, 12])).toBeNull();
+  });
+  it("dit où en est l'équipe, y compris avant la première montée", () => {
+    const p = cyclePattern(c);
+    expect(crewTurn(p, "2026-12-31", "2027-01-06")).toEqual({ on: true, until: "2027-01-06" });
+    expect(crewTurn(p, "2026-12-31", "2027-01-07")).toEqual({ on: false, until: "2027-01-14" });
+    expect(crewTurn(p, "2026-12-31", "2026-12-30")).toEqual({ on: false, until: "2026-12-31" });
+    expect(crewTurn([10], "2026-12-31", "2027-01-07")).toBeNull();
   });
 });

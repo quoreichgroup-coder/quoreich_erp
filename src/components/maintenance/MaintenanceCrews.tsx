@@ -11,9 +11,12 @@ import { FieldSelect, formatDate, LoadError } from "@/components/maintenance/Mai
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import type { MaintenanceEngineering, MaintenanceSetup } from "@/lib/maintenance";
 import {
-  availabilityLabel, availabilityLetter, CYCLE_PRESETS, describeCycle, formatCycle, overlappingMembers, parseCycle, presetLabel,
-  type Crew, type CrewCalendar, type CrewsData, type RotationPattern,
+  availabilityLabel, availabilityLetter, crewTurn, cycleFromDates, cyclePattern, CYCLE_PRESETS, describeCycle, formatCycle, isUnavailable,
+  overlappingMembers, parseCycle, presetLabel, simpleCycle, turnDates, withDown, type Crew, type SimpleCycle, type TurnDates,
+  type CrewCalendar, type CrewsData, type RotationPattern,
 } from "@/lib/maintenance-crews";
+import { OFF_CLASS } from "@/components/maintenance/planning/LoadLegend";
+import { getFormatLocale, localIsoDate } from "@/lib/locale-format";
 import { useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { tr } from "@/i18n";
 import { usePaged } from "@/components/maintenance/common/lists";
@@ -82,7 +85,8 @@ export function MaintenanceCrews({ tenantId, setup }: { tenantId: string; setup:
             <TableBody>
               {pagedCrews.rows.map((c) => <TableRow key={c.id}>
                 <TableCell><span className="font-mono text-xs">{c.code}</span> {c.name}
-                  {!c.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}</TableCell>
+                  {!c.active && <Badge variant="outline" className="ml-2">{tr("maintenance:crews.inactive")}</Badge>}
+                  <CrewTurn crew={c} rotations={rotations} /></TableCell>
                 <TableCell>{c.work_center_code}</TableCell>
                 <TableCell>{c.members.length > 0 && <span className="block text-xs text-muted-foreground">{c.members.map(memberTitle).join(", ")}</span>}{c.members.length || (c.headcount ? tr("maintenance:crews.headcount_only", { count: c.headcount }) : 0)}</TableCell>
                 <TableCell className="md:text-right"><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setCrew(c)}>
@@ -163,6 +167,19 @@ function RotationDialog({ item, busy, onClose, onSubmit }: {
 
 const memberTitle = (m: { matricule: string | null; name: string }) => (m.matricule && m.matricule !== m.name ? `${m.matricule} · ${m.name}` : m.name);
 
+/** Où en est l'équipe aujourd'hui : en service jusqu'à sa descente, ou de repos jusqu'à sa montée. */
+function CrewTurn({ crew, rotations }: { crew: Crew; rotations: RotationPattern[] }) {
+  const pattern = rotations.find((r) => r.id === crew.rotation_id)?.day_hours;
+  const turn = crew.active && pattern && crew.cycle_start ? crewTurn(pattern, crew.cycle_start, localIsoDate()) : null;
+  return turn && <span className="block text-xs text-muted-foreground" data-testid="eam-crew-turn">
+    {tr(turn.on ? "maintenance:crews.turn_on" : "maintenance:crews.turn_off", { day: dayName(turn.until) })}</span>;
+}
+
+/** Choix « dates au choix » de la liste des cycles : l'équipe apporte ses propres jours. */
+const CUSTOM = "custom";
+const NO_DATES: TurnDates = { up: "", down: "", next: "" };
+const dayName = (iso: string) => `${new Intl.DateTimeFormat(getFormatLocale(), { weekday: "long", timeZone: "UTC" }).format(new Date(`${iso}T00:00:00Z`))} ${formatDate(iso)}`;
+
 interface MemberRow { employee_id: string; valid_from: string; valid_to: string }
 
 function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
@@ -173,7 +190,35 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
   const [name, setName] = useState(item?.name ?? "");
   const [wc, setWc] = useState(item?.work_center_id ?? "");
   const [rotation, setRotation] = useState(item?.rotation_id ?? "");
-  const [start, setStart] = useState(item?.cycle_start ?? "");
+  const rotations = data?.rotations ?? [];
+  const pattern = rotations.find((r) => r.id === rotation)?.day_hours;
+  // Montée, descente et montée suivante : trois dates libres, n'importe quel jour de la semaine. Un cycle plus composé garde sa seule montée.
+  const [cycle, setCycle] = useState<SimpleCycle>((pattern && simpleCycle(pattern)) ?? { work: 7, rest: 7, hours: 12 });
+  const [dates, setDates] = useState<TurnDates>(item?.cycle_start ? turnDates(item.cycle_start, cycle) : NO_DATES);
+  const [hours, setHours] = useState(String(cycle.hours));
+  const byDates = rotation === CUSTOM || Boolean(pattern && simpleCycle(pattern));
+  const chosen = byDates ? cycleFromDates(dates, Number(hours.replace(",", "."))) : null;
+  const chosenPattern = chosen && cyclePattern(chosen);
+  const own = chosenPattern && formatCycle(chosenPattern) !== (pattern && formatCycle(pattern)) ? chosenPattern : null;
+  const pickRotation = (id: string) => {
+    setRotation(id);
+    const found = rotations.find((r) => r.id === id), next = found && simpleCycle(found.day_hours);
+    if (!next) return;
+    setCycle(next); setHours(String(next.hours));
+    if (dates.up) setDates(turnDates(dates.up, next));
+  };
+  // Changer la montée déplace le tour entier ; changer la descente garde la durée du repos ; changer la montée suivante change le repos.
+  const setUp = (up: string) => setDates(up ? turnDates(up, cycle) : { ...dates, up });
+  const setDown = (down: string) => {
+    const next = withDown(cycle, dates.up, down);
+    if (!next) return setDates({ ...dates, down });
+    setCycle(next); setDates(turnDates(dates.up, next));
+  };
+  const setNext = (day: string) => {
+    const found = cycleFromDates({ ...dates, next: day }, 1);
+    if (found) setCycle({ ...cycle, rest: found.rest });
+    setDates({ ...dates, next: day });
+  };
   const [headcount, setHeadcount] = useState(item?.headcount ? String(item.headcount) : "");
   const countOk = !headcount.trim() || (/^\d+$/.test(headcount.trim()) && Number(headcount) >= 1 && Number(headcount) <= 500);
   const [active, setActive] = useState(item?.active ?? true);
@@ -188,20 +233,30 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
   item?.members.forEach((m) => { if (!known.has(m.employee_id)) known.set(m.employee_id, memberTitle(m)); });
   const employeeOptions = [...known].map(([value, label]) => ({ value, label }));
   return <FormDialog title={item ? tr("maintenance:crews.crew_title", { code: item.code }) : tr("maintenance:crews.new_crew")} busy={busy}
-    onClose={onClose} canSubmit={Boolean(name.trim() && wc && (!rotation || start) && rowsOk && countOk)}
+    onClose={onClose} canSubmit={Boolean(name.trim() && wc && (!rotation || (byDates ? chosen : dates.up)) && rowsOk && countOk)}
     onSubmit={() => onSubmit({
       ...(item ? { id: item.id, expected_version: item.version } : code.trim() ? { code } : {}), name, work_center_id: wc,
-      rotation_id: rotation || null, cycle_start: rotation ? start : null, headcount: headcount.trim() ? Number(headcount) : null, active, members,
+      ...(own ? { cycle: { name: presetLabel(formatCycle(own)), day_hours: own } } : { rotation_id: rotation || null }), cycle_start: rotation ? dates.up : null, headcount: headcount.trim() ? Number(headcount) : null, active, members,
     })}>
     <div className="grid gap-3 sm:grid-cols-2">
       <CodeField id="eam-crew-code" code={item?.code} value={code} onChange={setCode} />
       <TextField id="eam-crew-name" label={tr("maintenance:crews.name")} value={name} onChange={setName} required />
       <FieldSelect id="eam-crew-wc" label={tr("maintenance:crews.work_center")} value={wc} onChange={setWc} placeholder="—"
         options={workCenters.filter((w) => w.active || w.id === wc).map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))} />
-      <FieldSelect id="eam-crew-rotation" label={tr("maintenance:crews.rotation")} value={rotation} onChange={setRotation}
+      <FieldSelect id="eam-crew-rotation" label={tr("maintenance:crews.rotation")} value={rotation} onChange={pickRotation}
         placeholder={tr("maintenance:crews.no_rotation_choice")}
-        options={(data?.rotations ?? []).filter((r) => r.active || r.id === rotation).map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` }))} />
-      {rotation && <TextField id="eam-crew-start" label={tr("maintenance:crews.cycle_start")} type="date" value={start} onChange={setStart} required />}
+        options={[...rotations.filter((r) => r.active || r.id === rotation).map((r) => ({ value: r.id, label: `${r.code} · ${r.name}` })), { value: CUSTOM, label: tr("maintenance:crews.custom_rotation") }]} />
+      {rotation && <TextField id="eam-crew-start" label={tr("maintenance:crews.turn_up")} type="date" value={dates.up} onChange={setUp} required />}
+      {byDates && <>
+        <TextField id="eam-crew-down" label={tr("maintenance:crews.turn_down")} type="date" value={dates.down} onChange={setDown} disabled={!dates.up} min={dates.up || undefined} required />
+        <TextField id="eam-crew-next" label={tr("maintenance:crews.turn_next")} type="date" value={dates.next} onChange={setNext} disabled={!dates.up} min={dates.down || undefined} required />
+        <TextField id="eam-crew-hours" label={tr("maintenance:crews.turn_hours")} type="number" step="0.5" min="0" value={hours} onChange={setHours} required />
+      </>}
+    </div>
+    {byDates && <p className="text-xs text-muted-foreground" data-testid="eam-crew-turn-summary" role="status">
+      {chosen ? `${tr("maintenance:crews.turn_summary", { up: dayName(dates.up), down: dayName(dates.down), next: dayName(dates.next) })} ${describeCycle(cyclePattern(chosen))}`
+        : dates.up ? tr("maintenance:crews.turn_invalid") : tr("maintenance:crews.turn_help")}</p>}
+    <div className="grid gap-3 sm:grid-cols-2">
       <TextField id="eam-crew-headcount" label={tr("maintenance:crews.headcount")} type="number" value={headcount} onChange={setHeadcount} />
     </div>
     <p className="text-xs text-muted-foreground">{tr("maintenance:crews.headcount_help")}</p>
@@ -256,7 +311,7 @@ function CrewCalendarCard({ tenantId, crews }: { tenantId: string; crews: Crew[]
             <tbody>{members.map((m) => <tr key={m.employee_id} className="border-t">
               <th scope="row" className="sticky left-0 whitespace-nowrap bg-card p-1 text-left font-medium">{m.name}</th>
               {m.days.map((d) => <td key={d.day} title={`${formatDate(d.day)} : ${availabilityLabel(d.state)}`}
-                className={`p-1 text-center ${d.state === "work" ? "" : d.state === "partial" ? "bg-muted" : d.state === "outside" ? "text-muted-foreground" : "bg-muted font-semibold"}`}>
+                className={`p-1 text-center ${isUnavailable(d.state) ? OFF_CLASS : d.state === "work" || d.state === "partial" ? "bg-primary/15 font-semibold" : "text-muted-foreground"}`}>
                 {availabilityLetter(d.state)}</td>)}
             </tr>)}</tbody>
           </table>
