@@ -71,7 +71,7 @@ export default defineConfig({
     ...(process.env.E2E_TUTORIEL === "1" ? [{
       name: "tutoriel-grand-livre",
       testDir: "tests/e2e/tutoriel",
-      testMatch: /grand-livre\.spec\.ts$/,
+      testMatch: /(grand-livre|numerotation-des-comptes)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"] },
     }] : []),
     // Maintenance de A à Z dans une société de démonstration aux noms plausibles (scripts/e2e/societe-demonstration-maintenance.sql).
