@@ -61,7 +61,9 @@ public class SupplierReturnsController {
     return sql.list("SELECT c.*,"
         + " (SELECT to_jsonb(x) FROM (SELECT invoice_number FROM public.ap_invoices WHERE id = c.invoice_id) x) AS invoice,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = c.supplier_id) x) AS supplier,"
-        + " (SELECT to_jsonb(x) FROM (SELECT return_number FROM public.supplier_returns WHERE id = c.supplier_return_id) x) AS supplier_return"
+        + " (SELECT to_jsonb(x) FROM (SELECT return_number FROM public.supplier_returns WHERE id = c.supplier_return_id) x) AS supplier_return,"
+        + " (SELECT COALESCE(jsonb_agg(to_jsonb(l) || jsonb_build_object('account', (SELECT jsonb_build_object('code', g.code, 'name', g.name) FROM public.gl_accounts g WHERE g.id = l.account_id))"
+        + " ORDER BY l.line_no), '[]'::jsonb) FROM public.ap_credit_note_lines l WHERE l.credit_note_id = c.id) AS lines"
         + " FROM public.ap_credit_notes c WHERE (?::uuid IS NULL OR c.invoice_id = ?::uuid) ORDER BY c.credit_date DESC, c.created_at DESC",
         invoiceId == null ? null : invoiceId.toString(), invoiceId == null ? null : invoiceId.toString());
   }
@@ -70,6 +72,34 @@ public class SupplierReturnsController {
   @Operation(operationId = "createApCreditNote", summary = "Avoir fournisseur sur une facture approuvée (droit ap.credit_note)")
   public JsonNode createCreditNote(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
     return sql.call("create_ap_credit_note", args("_invoice_id", id, "_reason", b.get("reason"), "_credit_date", b.get("credit_date"),
-        "_subtotal", b.get("subtotal"), "_tax_amount", b.get("tax_amount"), "_supplier_reference", b.get("supplier_reference")));
+        "_subtotal", b.get("subtotal"), "_tax_amount", b.get("tax_amount"), "_supplier_reference", b.get("supplier_reference"), "_accounts", b.get("accounts")));
+  }
+
+  @GetMapping("/ap/invoices/{id}/credit-notes/distribution")
+  @Operation(operationId = "getApCreditNoteDistribution", summary = "Répartition proposée du HT d'un avoir : comptes et sections de la facture, au prorata (V510)")
+  public JsonNode creditNoteDistribution(@PathVariable UUID id, @RequestParam java.math.BigDecimal subtotal) {
+    return sql.list("SELECT * FROM public.ap_credit_note_distribution(?, ?)", id, subtotal);
+  }
+
+  @PostMapping("/ap/credit-notes")
+  @Operation(operationId = "createSupplierCreditNote", summary = "Avoir fournisseur sans facture d'origine, compte et motif obligatoires (droit ap.credit_note, V511)")
+  public JsonNode createDirectCreditNote(@RequestBody Map<String, Object> b) {
+    return sql.call("create_supplier_credit_note", args("_supplier_id", b.get("supplier_id"), "_reason", b.get("reason"), "_credit_date", b.get("credit_date"),
+        "_lines", b.get("lines"), "_supplier_reference", b.get("supplier_reference")));
+  }
+
+  @PostMapping("/ap/credit-notes/{id}/applications")
+  @Operation(operationId = "applySupplierCreditNote", summary = "Imputer le surplus d'un avoir sur une facture du même fournisseur (droit ap.pay, V511)")
+  public JsonNode applyCreditNote(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("apply_supplier_credit_note", args("_invoice_id", b.get("invoice_id"), "_credit_note_id", id, "_amount", b.get("amount"),
+        "_apply_date", b.getOrDefault("apply_date", java.time.LocalDate.now().toString())));
+  }
+
+  @PostMapping("/ap/supplier-refunds")
+  @Operation(operationId = "refundSupplierCredit", summary = "Remboursement reçu d'un fournisseur : avance ou avoir non imputé (droit ap.refund, V511)")
+  public JsonNode refund(@RequestBody Map<String, Object> b) {
+    return sql.call("refund_supplier_credit", args("_source_type", b.get("source_type"), "_source_id", b.get("source_id"), "_amount", b.get("amount"),
+        "_refund_date", b.getOrDefault("refund_date", java.time.LocalDate.now().toString()), "_payment_method", b.getOrDefault("payment_method", "bank_transfer"),
+        "_reference", b.get("reference"), "_bank_account_id", b.get("bank_account_id")));
   }
 }

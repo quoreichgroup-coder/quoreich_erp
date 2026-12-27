@@ -183,3 +183,29 @@ for (const width of [320, 390]) for (const { route, opener, tab } of dialogs) {
     expect(findings).toEqual([]);
   });
 }
+
+// La souris restée sur l'onglet peut se trouver au-dessus du graphique : l'infobulle d'un nom long ne doit pas élargir la page.
+for (const width of [390, 768]) test(`infobulle du graphique clients contenue à ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 900 });
+  await seed(page);
+  await page.goto("/receivables/reporting", { waitUntil: "networkidle" });
+  const tabs = page.locator('main [role="tab"]:visible');
+  let shown = 0;
+  for (let i = 0; i < await tabs.count(); i++) {
+    await tabs.nth(i).click();
+    await page.waitForLoadState("networkidle");
+    for (const chart of await page.locator("main .recharts-wrapper:visible").all()) {
+      await chart.scrollIntoViewIfNeeded();
+      const box = (await chart.boundingBox())!;
+      for (const x of [0.4, 0.9]) {
+        await page.mouse.move(box.x + box.width * x, box.y + box.height * 0.4);
+        const tip = chart.locator(".recharts-tooltip-wrapper");
+        await expect(tip).toBeVisible();
+        shown++;
+        await page.waitForTimeout(500); // fin du déplacement animé de l'infobulle
+        expect(await page.locator("main").evaluate((m) => m.scrollWidth - m.clientWidth)).toBeLessThanOrEqual(1);
+      }
+    }
+  }
+  expect(shown).toBeGreaterThan(0);
+});

@@ -222,7 +222,9 @@ public class LedgerController {
         + " (SELECT to_jsonb(b) FROM (SELECT batch_number FROM public.journal_batches WHERE id = e.batch_id) b) AS batch,"
         // Lot de saisie d'origine (V492), même forme que la lecture Supabase.
         + " (SELECT jsonb_agg(jsonb_build_object('entry_batch', (SELECT to_jsonb(b) FROM (SELECT id, batch_number FROM public.ar_invoice_batches WHERE id = i.entry_batch_id) b)))"
-        + " FROM public.ar_invoices i WHERE i.journal_entry_id = e.id) AS ar_invoices, e.entry_batch_id,"
+        + " FROM public.ar_invoices i WHERE i.journal_entry_id = e.id) AS ar_invoices,"
+        + " (SELECT jsonb_agg(jsonb_build_object('entry_batch', (SELECT to_jsonb(b) FROM (SELECT id, batch_number FROM public.ap_invoice_batches WHERE id = i.entry_batch_id) b)))"
+        + " FROM public.ap_invoices i WHERE i.journal_entry_id = e.id) AS ap_invoices, e.entry_batch_id,"
         + " (SELECT to_jsonb(b) FROM (SELECT id, batch_number, description FROM public.gl_entry_batches WHERE id = e.entry_batch_id) b) AS entry_batch,"
         + " coalesce((SELECT jsonb_agg(to_jsonb(x)) FROM (SELECT l.debit, l.credit, l.description, (SELECT to_jsonb(a) FROM (SELECT code, name FROM public.gl_accounts"
         + " WHERE id = l.account_id) a) AS account FROM public.journal_lines l WHERE l.entry_id = e.id) x), '[]'::jsonb) AS lines"

@@ -1,0 +1,56 @@
+# Tutoriel Fournisseurs et Grand livre
+
+Pour le comptable. Chaque étape se fait à l'écran. Les montants sont des exemples ; aucun taux légal n'est proposé.
+Parcours automatisé équivalent : `tests/e2e/parcours/152-lots-saisie-fournisseurs.spec.ts`.
+
+## 1. Saisir un lot de factures
+
+1. Ouvrir **Comptes fournisseurs → Transactions → Lots**, puis **Nouveau lot**. Donner un nom clair : « Transports de décembre ».
+2. **Nouvelle facture dans ce lot** : fournisseur, numéro, date, lignes. Recommencer pour chaque facture.
+   Une facture saisie ailleurs va dans le lot automatique de son mois. Elle peut changer de lot tant qu'elle n'est pas soumise.
+3. **Voir les comptes** montre les comptes qui seront débités et crédités. **Écritures du lot** montre tout le lot et le total par compte.
+4. **Vérifier le lot** : rien n'est enregistré. Chaque facture refusée affiche son motif.
+5. **Soumettre le lot** : les factures correctes partent en approbation. Les autres restent en brouillon dans le lot.
+
+Un brouillon ou une facture soumise ne change ni la dette, ni la TVA, ni le grand livre.
+
+## 2. Approuver
+
+Une autre personne que l'auteur ouvre le lot, sélectionne les factures, puis **Approuver le niveau en cours**.
+L'écriture est créée à la dernière approbation. Dans **Grand livre → Transactions**, elle cite son lot de saisie.
+
+## 3. Date de facture et date comptable
+
+- La **date de facture** fixe l'échéance et l'âge de la dette.
+- La **date comptable** fixe la période. Par défaut, c'est la date de facture.
+- Si la période est close, l'écriture prend le premier jour ouvert. L'écran l'annonce avant l'approbation.
+
+## 4. Avoirs
+
+| Cas | Où | Effet |
+|---|---|---|
+| Remise ou erreur sur une facture | Panneau de la facture → **Créer un avoir** | Crédite les comptes de la facture, au prorata. La répartition se modifie ligne par ligne. |
+| Marchandise renvoyée | Approvisionnement → Réceptions → **Retour** | Le stock suit, puis l'avoir se comptabilise. |
+| Ristourne sans facture | Onglet **Avoirs** → **Avoir sans facture** | Compte et motif obligatoires. |
+
+Un avoir ne porte jamais une date antérieure à la date comptable de sa facture.
+
+## 5. Utiliser une avance ou le solde d'un avoir
+
+- **Imputer** : panneau d'une facture approuvée du même fournisseur, bloc des crédits disponibles. Le montant est modifiable.
+- **Rembourser** : bouton **Rembourser** de l'avoir ou de l'avance. L'argent entre dans le compte de trésorerie choisi.
+- Un paiement fait avant la facture se saisit comme **avance fournisseur**, pas comme règlement.
+
+## 6. Clôturer le mois
+
+La préparation de clôture du grand livre signale les factures en brouillon et celles en attente d'approbation.
+Par défaut, c'est un avertissement. **Paramètres → Factures non traitées à la clôture** permet de l'ignorer, d'informer ou de bloquer.
+Le même réglage existe côté Clients.
+
+Pour laisser une facture hors du mois, lui donner une date comptable du mois suivant.
+
+## 7. Contrôler
+
+1. **Rapports → Balance âgée** : le total doit égaler le compte fournisseurs. Une part « en attente de transfert » est montrée à part.
+2. **Grand livre → Contrôle → Concordance** : lignes Fournisseurs et Avances fournisseurs, écart nul attendu.
+3. **Rapports → État des retenues** : montants prélevés à déclarer.

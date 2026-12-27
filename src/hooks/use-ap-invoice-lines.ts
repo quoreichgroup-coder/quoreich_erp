@@ -25,6 +25,10 @@ export type APInvoiceHeader = {
   due_date_manual?: boolean;
   invoice_received_date?: string | null;
   goods_received_date?: string | null;
+  /** V510 : date comptable (vide = date de facture, ou premier jour ouvert à l'approbation). */
+  posting_date?: string | null;
+  /** V513 : lot de saisie (vide = lot automatique du mois). */
+  entry_batch_id?: string | null;
 };
 export type APInvoiceLine = Omit<APLineInput, "analytics" | "quantity" | "discount_pct"> & {
   base_price_text?: string; currency_price_text?: string; quantity_text?: string; quantity: number; discount_pct: number;

@@ -64,6 +64,8 @@ export interface APInvoice {
   approval_status: string;
   created_by: string;
   created_at: string;
+  /** V513 : lot de saisie (vide sur les factures antérieures et les dettes reprises). */
+  entry_batch_id?: string | null;
   /** V476 : dépassement de budget signalé à la soumission (facture sans commande) et dérogation accordée. */
   budget_warning?: string | null;
   budget_override_reason?: string | null;
@@ -280,6 +282,30 @@ export function useRecordAPPayment() {
       toast.success("Paiement enregistré");
     },
     onError: (err: any) => toast.error(err.message),
+  });
+}
+
+export interface APPaymentRow {
+  id: string; payment_date: string; amount: number; cash_amount: number | null; withholding_amount: number | null; currency: string | null; fx_amount: number | null;
+  payment_method: string; reference: string | null; reversal_of: string | null; reversal_reason: string | null; ap_invoice_id: string | null;
+  invoice: { invoice_number: string; invoice_date?: string; supplier: { name: string; legal_name?: string | null } | null } | null;
+}
+/** Tous les règlements fournisseurs, annulations comprises : liste, tableau de bord. */
+export function useAPPayments() {
+  return useQuery({
+    queryKey: ["ap-payments", "all"],
+    queryFn: async (): Promise<APPaymentRow[]> => {
+      if (isApiEnabled()) return apiGet<APPaymentRow[]>(`${AP}/payments`);
+      const rows: APPaymentRow[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await (supabase as any).from("payments")
+          .select("id, payment_date, amount, cash_amount, withholding_amount, currency, fx_amount, payment_method, reference, reversal_of, reversal_reason, ap_invoice_id, invoice:ap_invoices(invoice_number, invoice_date, supplier:suppliers(name, legal_name))")
+          .eq("payment_type", "ap_payment").order("payment_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(from, from + 999);
+        if (error) throw error;
+        rows.push(...((data ?? []) as APPaymentRow[]));
+        if (!data || data.length < 1000) return rows;
+      }
+    },
   });
 }
 
@@ -530,6 +556,40 @@ export function useAPPayableLedger(asOf: string) {
       const { data, error } = await sb.rpc("ap_payable_ledger_at", { _as_of: asOf });
       if (error) throw error;
       return Number(data ?? 0);
+    },
+    retry: false,
+  });
+}
+
+export type APLedger = { payable: number; payable_pending: number };
+/** Comptes fournisseurs à une date, part en attente de transfert à part (V510) ; null quand le grand livre n'est pas actif. */
+export function useAPLedgerAt(asOf: string) {
+  return useQuery({
+    queryKey: ["ap-payable-ledger", "detail", asOf],
+    queryFn: async (): Promise<APLedger | null> => {
+      let row: any;
+      if (isApiEnabled()) row = await apiGet<any>(`${AP}/aging/ledger?asOf=${encodeURIComponent(asOf)}`);
+      else {
+        const { data, error } = await sb.rpc("ap_ledger_at", { _as_of: asOf });
+        if (error) throw error;
+        row = data?.[0];
+      }
+      return row?.payable == null ? null : { payable: Number(row.payable), payable_pending: Number(row.payable_pending) };
+    },
+    retry: false,
+  });
+}
+
+/** Date comptable d'une facture, ou celle qu'elle prendrait si elle était approuvée maintenant (V510). */
+export function useAPInvoicePostingDate(invoiceId: string | null) {
+  return useQuery({
+    queryKey: ["ap-invoices", "posting-date", invoiceId],
+    enabled: !!invoiceId,
+    queryFn: async (): Promise<string | null> => {
+      if (isApiEnabled()) return (await apiGet<{ posting_date: string | null }>(`${AP}/invoices/${invoiceId}/posting-date`))?.posting_date ?? null;
+      const { data, error } = await sb.rpc("ap_invoice_expected_posting_date", { _id: invoiceId });
+      if (error) throw error;
+      return data ?? null;
     },
     retry: false,
   });

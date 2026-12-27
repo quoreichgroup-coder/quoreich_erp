@@ -22,7 +22,8 @@ import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatDate, formatNumber } from "@/lib/locale-format";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
-import { useAPAging, useAPPayableLedger, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
+import { APReconciliation } from "@/components/APReconciliation";
+import { useAPAging, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { expenseAnalysis, weeklyPaymentForecast, type ExpenseRow } from "@/lib/ap-reporting";
 import { Input } from "@/components/ui/input";
@@ -92,7 +93,6 @@ export default function APReporting() {
   const limits = useMemo(() => parseAgingLimits(limitsText), [limitsText]);
   const agingQuery = useAPAging(asOf);
   const aging = agingQuery.data ?? [];
-  const ledgerQuery = useAPPayableLedger(asOf);
   const { data: invoices = [] } = useAPInvoices();
   const { data: suppliers = [] } = useSuppliers();
   const { data: templates = [] } = useReportTemplates("ap");
@@ -106,8 +106,6 @@ export default function APReporting() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const labels = useMemo(() => agingLabels(limits), [limits, i18n.language]);
   const agingData = useMemo(() => labels.map((bucket, i) => ({ bucket, amount: agingSum.buckets[i] })), [labels, agingSum]);
-  const ledger = ledgerQuery.data;
-  const ecart = ledger === undefined ? undefined : Math.round((agingSum.total - ledger) * 100) / 100;
 
   // GAP-019 : date de règlement (V392) contre échéance enregistrée (V390), pas « aujourd'hui ».
   const supplierStats = useMemo(() => supplierPaymentPerformance(invoices), [invoices]);
@@ -166,18 +164,7 @@ export default function APReporting() {
             <label className="text-xs text-muted-foreground flex flex-col gap-1">{tr("payables:reporting.limits")}
               <Input value={limitsText} onChange={(e) => setLimitsText(e.target.value)} className="h-8" aria-label={tr("payables:reporting.limits")} placeholder={DEFAULT_AGING_LIMITS.join(" ")} />
             </label>
-            <div className="text-xs flex flex-col gap-0.5 min-w-0" data-testid="ap-aging-reconciliation">
-              <span className="text-muted-foreground">{tr("payables:reporting.reconciliation")}</span>
-              {ledgerQuery.isError ? (
-                <span className="text-destructive" role="alert">{tr("payables:reporting.ledger_unavailable", { message: (ledgerQuery.error as Error)?.message ?? "" })}</span>
-              ) : ecart === undefined ? (
-                <span className="text-muted-foreground">{tr("payables:reporting.computing")}</span>
-              ) : (
-                <span className={cn("font-medium", ecart === 0 ? "text-success" : "text-destructive")}>
-                  {tr("payables:reporting.reconciliation_line", { aging: fmt(agingSum.total), ledger: fmt(ledger ?? 0), gap: fmt(ecart), currency: base })}{ecart === 0 ? tr("payables:reporting.agreed") : ""}
-                </span>
-              )}
-            </div>
+            <APReconciliation asOf={asOf} />
           </div>
           <div className="bg-card border border-border rounded-lg p-4">
             <h3 className="text-sm font-semibold text-foreground mb-3">{tr("payables:reporting.distribution")}</h3>

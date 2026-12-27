@@ -7,9 +7,9 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components
 import { GridNoMatch, useGrid } from "@/components/maintenance/common/grid";
 import { NewBatchDialog } from "@/components/NewBatchDialog";
 import { GlTransferSelection } from "@/components/GlTransferSelection";
-import { AccountTotals, amount, ClearGrid, day, DENSE, RIGHT, TotalBar } from "@/components/ledger-grid";
+import { amount, ClearGrid, day, DENSE, TotalBar } from "@/components/ledger-grid";
 import { AccountingAccess } from "@/components/AccountingAccess";
-import { EntryLines, entryStateLabel, pieceLabel, type EntryView } from "@/components/EntryLines";
+import { BatchEntries, InvoiceEntryView } from "@/components/BatchEntries";
 import { StatusBadge } from "@/components/StatusBadge";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
@@ -17,8 +17,7 @@ import { useARBatchEntries, useARInvoiceBatches, useCreateARBatch, useDeleteARBa
 import type { ARInvoice } from "@/hooks/use-ar-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
-import { batchState, batchTotals, refusals, type ARInvoiceBatch, type BatchEntry, type BatchPostingRow } from "@/lib/ar-batches";
-import { entryLineLabel, entryTotals, totalsByAccount, type EntryLine } from "@/lib/entry-lines";
+import { batchState, batchTotals, refusals, type ARInvoiceBatch, type BatchPostingRow } from "@/lib/ar-batches";
 import { canAccessPage } from "@/lib/module-access";
 import { emissionOrder } from "@/lib/ar-emission-order";
 import { appConfirm } from "@/lib/app-dialogs";
@@ -106,95 +105,18 @@ export function ARInvoiceBatches(props: Props) {
 const datesOf = (b: ARInvoiceBatch) => !b.first_date ? "" : b.first_date === b.last_date ? dateFr(b.first_date) : `${dateFr(b.first_date)} → ${dateFr(b.last_date ?? "")}`;
 
 /* ──────── Comptes débités et crédités (V493) ──────── */
-const viewOf = (e: BatchEntry): EntryView => ({ preview: e.preview, piece: e.piece_number, journal: e.journal_code, date: e.entry_date, status: e.status, glBatch: e.gl_batch, lines: e.lines });
-
 /** Écriture d'une facture d'un lot : réelle si elle est comptabilisée, prévue par la base si elle est en brouillon. */
 export function InvoiceEntryPreview(props: { batchId: string; invoiceId: string }) {
   return <AccountingAccess><InvoiceEntryContent {...props} /></AccountingAccess>;
 }
 function InvoiceEntryContent({ batchId, invoiceId }: { batchId: string; invoiceId: string }) {
-  const { data, isLoading, error } = useARBatchEntries(batchId, [invoiceId]);
-  const entry = data?.[0];
-  return (
-    <section aria-label={tr("documents:entry.title")} className="space-y-1">
-      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">{tr("documents:entry.title")}</p>
-      {isLoading ? <p role="status" className="text-xs text-muted-foreground">{tr("documents:entry.loading")}</p>
-        : error ? <p role="alert" className="text-xs text-destructive">{(error as Error).message}</p>
-          : entry?.code ? <p role="alert" className="text-xs text-destructive">{tr("documents:entry.refused", { reason: entry.message })}</p>
-            : !entry?.lines.length ? <p className="text-xs text-muted-foreground">{tr("documents:entry.none")}</p>
-              : <EntryLines entry={viewOf(entry)} />}
-    </section>
-  );
+  return <InvoiceEntryView {...useARBatchEntries(batchId, [invoiceId])} />;
 }
 
-type EntryRow = EntryLine & { key: string; entry: BatchEntry; invoice: ARInvoice };
-
-/** Toutes les lignes d'écriture du lot, une ligne par compte mouvementé, puis un total par compte. */
-function BatchEntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: ARInvoice[]; currency: string }) {
-  const { data = [], isLoading, error } = useARBatchEntries(batch.id, rows.map((i) => i.id));
-  const byId = new Map(rows.map((i) => [i.id, i]));
-  const refused = data.filter((e) => e.code && byId.has(e.invoice_id));
-  const lines: EntryRow[] = data.flatMap((entry) => byId.has(entry.invoice_id)
-    ? entry.lines.map((l, n) => ({ ...l, key: `${entry.invoice_id}-${n}`, entry, invoice: byId.get(entry.invoice_id)! })) : []);
-  const sections = lines.some((l) => l.sections);
-  const grid = useGrid<EntryRow>("ar-batch-entries", [
-    { key: "invoice", label: tr("receivables:batches.col_invoice"), kind: "primary", cellClassName: "md:whitespace-nowrap", text: (l) => l.invoice.invoice_number, cell: (l) => l.invoice.invoice_number },
-    day("date", tr("documents:entry.date"), (l) => l.entry.entry_date),
-    { key: "account", label: tr("documents:entry.account"), filter: "values", cellClassName: "font-mono", text: (l) => l.account?.code, cell: (l) => l.account?.code },
-    { key: "name", label: tr("documents:entry.name"), wide: true, text: (l) => l.account?.name, cell: (l) => l.account?.name },
-    { key: "label", label: tr("documents:entry.label"), text: (l) => entryLineLabel(l.description), cell: (l) => entryLineLabel(l.description) },
-    { key: "debit", label: tr("documents:entry.debit"), ...RIGHT, sort: (l) => Number(l.debit), text: (l) => fmt(l.debit), cell: (l) => (Number(l.debit) ? fmt(l.debit) : "") },
-    { key: "credit", label: tr("documents:entry.credit"), ...RIGHT, sort: (l) => Number(l.credit), text: (l) => fmt(l.credit), cell: (l) => (Number(l.credit) ? fmt(l.credit) : "") },
-    { key: "customer", label: tr("receivables:batches.col_customer"), filter: "values", text: (l) => l.invoice.customer?.name, cell: (l) => l.invoice.customer?.name ?? "—" },
-    ...(sections ? [{ key: "sections", label: tr("documents:entry.sections"), text: (l: EntryRow) => l.sections, cell: (l: EntryRow) => l.sections }] : []),
-    { key: "journal", label: tr("documents:entry.journal"), filter: "values", text: (l) => l.entry.journal_code, cell: (l) => l.entry.journal_code },
-    { key: "piece", label: tr("documents:entry.piece"), text: (l) => pieceLabel(viewOf(l.entry)), cell: (l) => pieceLabel(viewOf(l.entry)) },
-    { key: "state", label: tr("documents:entry.status"), filter: "values", text: (l) => entryStateLabel(l.entry),
-      cell: (l) => <StatusBadge status={l.entry.preview ? "info" : l.entry.status === "posted" ? "success" : "warning"} label={entryStateLabel(l.entry)} /> },
-  ], lines);
-  const shown = entryTotals(grid.rows);
-  const accounts = totalsByAccount(lines);
-  const all = entryTotals(lines);
-  if (isLoading) return <p role="status" className="card-elevated p-4 text-sm text-muted-foreground">{tr("receivables:batches.entries_loading")}</p>;
-  if (error) return <p role="alert" className="card-elevated p-4 text-sm text-destructive">{(error as Error).message}</p>;
-  const nature = (t: { gap: number }) => (t.gap ? tr("documents:entry.unbalanced", { gap: fmt(t.gap) }) : tr("documents:entry.balanced"));
-  return (
-    <div className="space-y-3">
-      <div className="card-elevated overflow-x-auto">
-        <div className="flex flex-wrap items-center gap-2 border-b border-border p-3">
-          <p className="min-w-0 flex-1 basis-60 text-xs text-muted-foreground">{lines.some((l) => l.entry.preview) && tr("documents:entry.preview_note")}</p>
-          <ClearGrid grid={grid} />
-          <DocumentPrintButtons testId="ar-batch-entries-print" disabled={grid.rows.length === 0} build={() => ({
-            title: tr("receivables:batches.entries_print", { number: batch.batch_number }), fileName: `${batch.batch_number}-ecritures`, currency, amountInWords: false, orientation: "landscape",
-            // Le document reprend les lignes affichées : filtres et tri compris.
-            draft: grid.rows.some((l) => l.entry.preview),
-            header: [[tr("receivables:batches.col_description"), batchLabel(batch)], [tr("receivables:batches.col_invoices"), String(new Set(grid.rows.map((l) => l.invoice.id)).size)],
-              [tr("receivables:batches.col_dates"), datesOf(batch) || "—"], [tr("receivables:batches.col_gl"), batch.gl_batches?.join(", ") || "—"]],
-            columns: [{ label: tr("receivables:batches.col_invoice") }, { label: tr("documents:entry.date") }, { label: tr("documents:entry.journal") }, { label: tr("documents:entry.account") },
-              { label: tr("documents:entry.name") }, { label: tr("receivables:batches.col_customer") }, { label: tr("documents:entry.debit"), align: "right" }, { label: tr("documents:entry.credit"), align: "right" }, { label: tr("documents:entry.status") }],
-            rows: grid.rows.map((l) => [l.invoice.invoice_number, dateFr(l.entry.entry_date ?? ""), l.entry.journal_code ?? "", l.account?.code ?? "", l.account?.name ?? "", l.invoice.customer?.name ?? "",
-              Number(l.debit) ? fmt(l.debit) : "", Number(l.credit) ? fmt(l.credit) : "", entryStateLabel(l.entry)]),
-            footer: [[tr("documents:entry.debit"), fmt(shown.debit)], [tr("documents:entry.credit"), fmt(shown.credit), true], ...(grid.activeFilters > 0 ? [] : [[tr("documents:entry.total"), nature(all), true] as [string, string, boolean]])],
-          })} />
-        </div>
-        <Table className={DENSE} mobileColumns={grid.mobileColumns} aria-label={tr("receivables:batches.entries_of", { number: batch.batch_number })}>
-          <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
-          <TableBody>
-            {lines.length === 0 && <TableRow><TableCell colSpan={grid.span} className="py-8 text-center text-muted-foreground">{tr("receivables:batches.entries_none")}</TableCell></TableRow>}
-            <GridNoMatch grid={grid} />
-            {grid.rows.map((l) => <TableRow key={l.key} data-testid="ar-batch-entry-line">{grid.cells(l)}</TableRow>)}
-          </TableBody>
-        </Table>
-        {grid.rows.length > 0 && <TotalBar testId="ar-batch-entries-total" label={`${tr("documents:entry.total")} (${currency})`}
-          values={[[tr("documents:entry.debit"), fmt(shown.debit)], [tr("documents:entry.credit"), fmt(shown.credit)]]} note={grid.activeFilters > 0 ? undefined : nature(shown)} />}
-      </div>
-      {refused.length > 0 && <div role="note" className="card-elevated space-y-1 p-3 text-xs text-destructive" data-testid="ar-batch-entries-refused">
-        <p className="font-medium">{tr("receivables:batches.no_entry", { count: refused.length })}</p>
-        <ul className="list-disc space-y-1 pl-5">{refused.map((e) => <li key={e.invoice_id}>{byId.get(e.invoice_id)!.invoice_number}, {byId.get(e.invoice_id)!.customer?.name} : {e.message}</li>)}</ul>
-      </div>}
-      <AccountTotals accounts={accounts} total={all} note={nature(all)} testId="ar-batch-accounts" />
-    </div>
-  );
+function AREntries({ batch, rows, currency }: { batch: ARInvoiceBatch; rows: ARInvoice[]; currency: string }) {
+  const query = useARBatchEntries(batch.id, rows.map((i) => i.id));
+  return <BatchEntries ns="receivables" side="ar" partyLabel={tr("receivables:batches.col_customer")} currency={currency} query={query}
+    batch={{ ...batch, label: batchLabel(batch), dates: datesOf(batch) }} rows={rows.map((i) => ({ id: i.id, number: i.invoice_number, party: i.customer?.name }))} />;
 }
 
 function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInvoice, onOpenInvoice }: Props & { batch: ARInvoiceBatch; batches: ARInvoiceBatch[] }) {
@@ -296,7 +218,7 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
         {([["invoices", FileText, "receivables:batches.view_invoices"], ["entries", BookOpen, "receivables:batches.view_entries"]] as const).map(([id, Icon, label]) =>
           <Button key={id} size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} className="gap-1.5 text-xs" onClick={() => setView(id)}><Icon className="h-3.5 w-3.5" /> {tr(label)}</Button>)}
       </div>}
-      {view === "entries" && seesAccounts && rows.length > 0 ? <BatchEntries batch={batch} rows={rows} currency={currency} /> :
+      {view === "entries" && seesAccounts && rows.length > 0 ? <AREntries batch={batch} rows={rows} currency={currency} /> :
       <div className="card-elevated @container overflow-x-auto">
         <div className="flex justify-end empty:hidden"><ClearGrid grid={grid} /></div>
         {canWrite && <BulkBar count={chosen.length} onClear={sel.clear} testId="ar-batch-bulk">

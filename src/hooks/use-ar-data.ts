@@ -292,6 +292,7 @@ export interface ARGeneralSettings {
   late_payment_interest_pct: number;
   grace_period_days: number;
   auto_lettering?: boolean;
+  close_control?: string;
   /** V158 : mentions imprimées sur les factures et avoirs (texte libre de la société, rien d'imposé). */
   print_invoice_terms?: string | null;
   print_credit_note_terms?: string | null;

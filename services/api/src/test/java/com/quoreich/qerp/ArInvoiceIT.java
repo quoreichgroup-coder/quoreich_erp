@@ -122,7 +122,7 @@ class ArInvoiceIT {
                 post("/api/v1/ar/invoices/" + invoiceId + "/payments")
                     .with(alpha())
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"amount\":" + amount + "}"))
+                    .content("{\"amount\":" + amount + ",\"paymentDate\":\"2030-01-31\"}"))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()
@@ -174,7 +174,7 @@ class ArInvoiceIT {
             post("/api/v1/ar/invoices/" + id + "/payments")
                 .with(alpha())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"amount\":5000.00}"))
+                .content("{\"amount\":5000.00,\"paymentDate\":\"2030-01-31\"}"))
         .andExpect(status().is(422))
         .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("supérieur au reste dû")));
 
