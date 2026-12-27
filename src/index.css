@@ -262,3 +262,7 @@
     accent-color: hsl(var(--primary));
   }
 }
+
+/* Infobulle des graphiques : un libellé long passe à la ligne au lieu d'élargir la page. */
+.recharts-tooltip-wrapper { max-width: min(16rem, 70%); }
+.recharts-default-tooltip { white-space: normal !important; overflow-wrap: anywhere; }
