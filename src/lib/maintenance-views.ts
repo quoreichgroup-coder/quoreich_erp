@@ -15,6 +15,23 @@ export interface LocationNode { location: MaintenanceLocation; depth: number; ha
  * Emplacements dans l'ordre de l'arbre. Un parent absent de la liste, ou une boucle, ne fait disparaître aucune ligne :
  * l'emplacement concerné devient une racine. Une recherche garde les parents des lignes trouvées et ignore les replis.
  */
+/** Dix niveaux au plus, contrôlé par la base (V507) : même limite que les structures de codification. */
+export const LOCATION_LEVELS = 10;
+
+/** Postes supérieurs possibles : actifs, hors de l'emplacement et de ce qu'il porte, et sous la limite de niveaux. */
+export function parentChoices(locations: MaintenanceLocation[], location: MaintenanceLocation | null): MaintenanceLocation[] {
+  const nodes = locationTree(locations, new Set());
+  const at = nodes.findIndex((n) => n.location.id === location?.id);
+  const below = new Set<string>();
+  let height = 1;
+  for (let i = at; at >= 0 && i < nodes.length && (i === at || nodes[i].depth > nodes[at].depth); i += 1) {
+    below.add(nodes[i].location.id);
+    height = Math.max(height, nodes[i].depth - nodes[at].depth + 1);
+  }
+  return nodes.filter((n) => !below.has(n.location.id) && (n.location.id === location?.parent_id || (n.location.active && n.depth + 1 + height <= LOCATION_LEVELS)))
+    .map((n) => n.location);
+}
+
 export function locationTree(locations: MaintenanceLocation[], collapsed: ReadonlySet<string>, search = ""): LocationNode[] {
   const byId = new Map(locations.map((l) => [l.id, l]));
   const kept = new Set<string>();

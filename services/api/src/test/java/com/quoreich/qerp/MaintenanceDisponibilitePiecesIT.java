@@ -117,10 +117,33 @@ class MaintenanceDisponibilitePiecesIT {
         + "','BR-1','" + po + "','" + planner + "','completed',CURRENT_DATE);"
         + "INSERT INTO gr_lines(gr_id,po_line_id,item_id,quantity_received) VALUES ('" + receipt + "','" + line + "','" + item + "',7)");
     stock(depot, 7);
+    // V507 : les 7 reçus sont au stock, seuls les 3 attendus à 100 restent engagés.
+    assertThat(read(planner, id).path("extra").path("costs").path("committed").asDouble()).isEqualTo(300);
     JsonNode part = part(read(planner, id));
     assertThat(part.path("shortage").asInt()).isEqualTo(3);
     assertThat(part.path("purchases").get(0).path("quantity").asInt()).isEqualTo(3);
     assertThat(part.path("status").asString()).isEqualTo("delivery");
+  }
+
+  @Test
+  @DisplayName("V507 : une prestation facturée moins cher que prévu est soldée, elle ne reste pas engagée")
+  void prestationFacturee() throws Exception {
+    stock(depot, 1);
+    JsonNode order = order("Rebobiner le moteur", 1);
+    String id = order.path("id").asString(), po = uuid(), invoice = uuid(), line = uuid();
+    ObjectNode services = versioned(order);
+    services.putArray("services").add(JSON.createObjectNode().put("description", "Rebobinage en atelier").put("quantity", 1).put("estimated_unit_cost", 100));
+    order = rpc(planner, "save_services", services).path("order");
+    rpc(planner, "request_purchase", versioned(order));
+    purchase(po, line, id, 1, "received", null);
+    assertThat(read(planner, id).path("extra").path("costs").path("committed").asDouble()).isEqualTo(100);
+    replica("INSERT INTO ap_invoices(id,tenant_id,invoice_number,supplier_id,invoice_date,due_date,due_date_manual,created_by,approval_status) VALUES ('" + invoice + "','" + tenant
+        + "','FA-1','" + uuid() + "',CURRENT_DATE,CURRENT_DATE,false,'" + planner + "','approved');"
+        + "INSERT INTO ap_invoice_lines(tenant_id,invoice_id,line_no,description,quantity,unit_price,po_line_id,net_amount) VALUES ('" + tenant + "','" + invoice
+        + "',1,'Rebobinage',1,90,'" + line + "',90)");
+    JsonNode costs = read(planner, id).path("extra").path("costs");
+    assertThat(costs.path("committed").asDouble()).isZero();
+    assertThat(costs.path("actual").path("services").asDouble()).isEqualTo(90);
   }
 
   @Test

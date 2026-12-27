@@ -772,7 +772,9 @@
     "parent_deduit": "The superior location is derived from the code.",
     "code_hors_masque": "The code must follow the mask {{mask}} and end at a level ({{levels}}).",
     "equipes": "Crews",
-    "garanties": "Warranties"
+    "garanties": "Warranties",
+    "niveau": "Level",
+    "niveaux_max": "Up to {{count}} levels, from the site down to the smallest location. Only active locations are offered."
   },
   "reporting": {
     "aucun_ordre": "No order.",
@@ -2776,6 +2778,8 @@
       "ordered": "Ordered",
       "partially_received": "Partly received",
       "received": "Received"
-    }
+    },
+    "cancel_keeps_named": "Purchase requisitions still open: {{list}}. Cancelling the order does not cancel them: tell Purchasing.",
+    "cancel_keeps": "Cancelling an order does not cancel its purchase requisitions. If it has any, tell Purchasing."
   }
 }

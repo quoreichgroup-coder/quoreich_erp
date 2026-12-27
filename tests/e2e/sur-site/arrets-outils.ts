@@ -30,7 +30,7 @@ export async function siteEtPoste(page: Page, S: string) {
   await expect(page.getByRole("listitem").filter({ hasText: `Site ${S}` })).toBeVisible();
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
-  await d.getByLabel("Code *").fill(`W${S}`);
+  await d.getByLabel("Code (automatique si vide)").fill(`W${S}`);
   await d.getByLabel("Nom *").fill(`Concassage ${S}`);
   await enregistrer(page);
   await page.goto("/production/master-data?tab=resources");

@@ -772,7 +772,9 @@
     "parent_deduit": "Le poste supérieur est déduit du code.",
     "code_hors_masque": "Le code doit respecter le masque {{mask}} et finir à un niveau ({{levels}}).",
     "equipes": "Équipes",
-    "garanties": "Garanties"
+    "garanties": "Garanties",
+    "niveau": "Niveau",
+    "niveaux_max": "{{count}} niveaux au plus, du site jusqu’au plus petit poste. Seuls les emplacements actifs sont proposés."
   },
   "reporting": {
     "aucun_ordre": "Aucun ordre.",
@@ -2776,6 +2778,8 @@
       "ordered": "Commandée",
       "partially_received": "Reçue en partie",
       "received": "Reçue"
-    }
+    },
+    "cancel_keeps_named": "Demandes d’achat encore ouvertes : {{list}}. Annuler l’ordre ne les annule pas : prévenez les Achats.",
+    "cancel_keeps": "Annuler un ordre n’annule pas ses demandes d’achat. S’il en a, prévenez les Achats."
   }
 }

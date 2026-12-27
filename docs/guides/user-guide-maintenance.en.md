@@ -83,6 +83,9 @@ When the chart of accounts replaces an account chosen here (account replacement 
 ## 4. Describe the equipment (Master data)
 
 1. **Functional locations**: the site tree (workshop, line, station). Excel import available. Click one to open the **location sheet**: installed equipment, open notifications and orders, plans, parts of the location itself. "Structure and parts" expands the equipment and its components down to the last level.
+   - **Ten levels at most**, from the site down to the smallest location. The **Level** column shows where you are. Example: Site (1) → Workshop (2) → Line (3) → Station (4). Equipment and its parts come on top.
+   - With a code structure (Settings), the code gives the level and the superior location: `KOS-BRY-L1` goes under `KOS-BRY`.
+   - A location can never sit under itself, even by import. To **deactivate** a location, first move or deactivate what it holds.
 2. **Equipment**: the list comes from the Inventory register. For each item:
    - **Describe**: functional location, parent equipment, criticality (low, medium, high), class;
    - **Sheet**: commission, install on a location, dismantle, decommission. Installations cannot overlap;
@@ -244,6 +247,20 @@ On equipment under warranty, create the claim from the order. The lines come fro
 Preventive compliance counts skipped calls separately. An indicator without data shows "not available", never zero. A target entered in the settings appears on the chart.
 
 **Control**: late orders, untreated notifications, planned versus actual hours of closed orders, segregation-of-duties state.
+
+### 6.1 Exchanges with other modules
+
+| Module | What Maintenance sends or reads |
+|---|---|
+| Inventory | Part issues, returns and cancellations at average cost; parts of released orders are reserved in the projection and in replenishment. |
+| Purchasing | Draft purchase requisition from the order; purchase order dates and receipts are read for part availability. Cancelling an order does not cancel its purchase requisitions: tell Purchasing. |
+| Payables | An approved service invoice moves from the order's **committed** to its **actual** cost. |
+| General ledger | Issued parts and, if enabled, labour, with the order's analytic section. Reconciliation in Control. |
+| HR | Employee numbers, crews, approved leave and public holidays, deducted from capacity. |
+| Downtime | A production stop can cite the notification and the work center involved. |
+| Production | Manufacturing operations cite the Maintenance work centers. |
+
+**Committed**: what is still to be received (parts) or invoiced (services). Financial closing waits until committed is zero.
 
 ---
 

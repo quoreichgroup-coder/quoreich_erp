@@ -7,11 +7,10 @@ import { PaginationBar } from "@/components/DataTableControls";
 import { PAGE_SIZE } from "@/components/maintenance/common/lists";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { matchesSearch } from "@/lib/maintenance-views";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { EquipmentSheet } from "@/components/maintenance/MaintenanceEquipmentSheet";
 import { IdentifyEquipmentDialog } from "@/components/maintenance/MaintenanceIdentify";
@@ -191,22 +190,21 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
 
 function HistoryDialog({ tenantId, id, onClose }: { tenantId: string; id: string; onClose: () => void }) {
   const detail = useMaintenanceEquipment(tenantId, id);
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="max-w-2xl">
-      <DialogHeader><DialogTitle>{tr("maintenance:master_data.historique_de_maintenance")} {detail.data?.equipment.code ?? ""}</DialogTitle></DialogHeader>
+  const link = "underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center";
+  return <SidePanel busy={false} onClose={onClose} cancelLabel={tr("maintenance:transactions.fermer")} testId="eam-equipment-history"
+    title={`${tr("maintenance:master_data.historique_de_maintenance")} ${detail.data?.equipment.code ?? ""}`}>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:master_data.chargement")}</p>
         : detail.error && !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error.message}</p>
-        : <div className="max-h-[70vh] space-y-3 overflow-y-auto text-sm">
+        : <div className="space-y-3 text-sm">
           <div><h3 className="font-semibold">{tr("maintenance:master_data.ordres_de_travail")}</h3>
-            <ul>{detail.data!.orders.map((o) => <li key={o.id}>{o.number} · {o.title} · {ORDER_STATUS_LABEL[o.status]} ·
+            <ul>{detail.data!.orders.map((o) => <li key={o.id}><Link className={link} to={`/maintenance/transactions?tab=orders&order=${o.id}`}>{o.number}</Link> · {o.title} · {ORDER_STATUS_LABEL[o.status]} ·
               {` ${formatHours(o.actual_hours)}`}</li>)}{detail.data!.orders.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun")}</li>}</ul></div>
           <div><h3 className="font-semibold">{tr("maintenance:master_data.notifications")}</h3>
-            <ul>{detail.data!.notifications.map((n) => <li key={n.id}>{n.number} · {n.title} · {NOTIFICATION_STATUS_LABEL[n.status]} ·
+            <ul>{detail.data!.notifications.map((n) => <li key={n.id}><Link className={link} to={`/maintenance/transactions?tab=notifications&search=${encodeURIComponent(n.number)}`}>{n.number}</Link> · {n.title} · {NOTIFICATION_STATUS_LABEL[n.status]} ·
               {` ${formatDate(n.reported_at)}`}</li>)}{detail.data!.notifications.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucune")}</li>}</ul></div>
           <div><h3 className="font-semibold">{tr("maintenance:master_data.garde_stocks")}</h3>
-            <ul>{detail.data!.custody.map((c, i) => <li key={i}>{String(c.occurred_on ?? "")} · {String(c.action ?? "")} ·
+            <ul>{detail.data!.custody.map((c, i) => <li key={i}>{formatDate(String(c.occurred_on ?? ""))} · {tr(`common:equipment.event.${String(c.action)}`)} ·
               {` ${personName(c.actor_name as string | null)}`}</li>)}{detail.data!.custody.length === 0 && <li className="text-muted-foreground">{tr("maintenance:master_data.aucun_mouvement")}</li>}</ul></div>
         </div>}
-    </DialogContent>
-  </Dialog>;
+  </SidePanel>;
 }

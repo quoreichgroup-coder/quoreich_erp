@@ -127,6 +127,40 @@ class MaintenanceCodesEmplacementsIT {
     }
   }
 
+  @Test
+  @DisplayName("V507 : dix niveaux au plus, aucune boucle même par import, rien d'actif sous un emplacement inactif")
+  void hierarchie() throws Exception {
+    String[] ids = new String[10];
+    for (int i = 0; i < 10; i++) ids[i] = location("N" + (i + 1), i == 0 ? null : ids[i - 1]);
+    assertThat(rpc(planner, "read_location", scope().put("id", ids[0])).path("counts").path("locations").asInt()).isEqualTo(9);
+    assertThatThrownBy(() -> location("N11", ids[9])).hasMessageContaining("dix niveaux");
+    // Déplacer un emplacement compte aussi ce qu'il porte.
+    String site = location("SITE", null), line = location("SITE-L1", site);
+    location("SITE-L1-P1", line);
+    assertThatThrownBy(() -> save(line, "SITE-L1", ids[8], true)).hasMessageContaining("dix niveaux");
+    save(line, "SITE-L1", ids[7], true);
+    save(line, "SITE-L1", site, true);
+    assertThatThrownBy(() -> save(site, "SITE", line, true)).hasMessageContaining("boucle");
+    ObjectNode file = request();
+    file.putArray("objects");
+    file.putArray("locations").add(JSON.createObjectNode().put("code", "SITE").put("name", "Site").put("parent_code", "SITE-L1-P1"));
+    assertThatThrownBy(() -> rpc(planner, "import_master_data", file)).hasMessageContaining("boucle");
+
+    // Désactiver : d'abord ce qui est dessous, équipements compris ; un équipement réformé ne retient rien.
+    assertThatThrownBy(() -> save(line, "SITE-L1", site, false)).hasMessageContaining("SITE-L1-P1");
+    String yard = location("PARC", null), pump = equipment(planner, tenant, "Pompe");
+    object(pump, yard, null);
+    assertThatThrownBy(() -> save(yard, "PARC", null, false)).hasMessageContaining("déplacez ou désactivez");
+    execute("UPDATE eam_technical_objects SET technical_status='decommissioned',decommissioned_on=CURRENT_DATE,decommission_reason='Usée' WHERE equipment_id='" + pump + "'");
+    save(yard, "PARC", null, false);
+    assertThatThrownBy(() -> location("PARC-1", yard)).hasMessageContaining("PARC est inactif");
+  }
+
+  private void save(String id, String name, String parent, boolean active) throws Exception {
+    rpc(planner, "save_location", request().put("id", id).put("name", name).put("parent_id", parent).put("active", active)
+        .put("expected_version", Integer.parseInt(PostgresFixture.textAsAdmin(DB, "SELECT version FROM eam_functional_locations WHERE id='" + id + "'"))));
+  }
+
   /** Arborescence en une ligne : « niveau:code » et, pour une pièce, quantité pour un parent / quantité cumulée. */
   private static String shape(JsonNode structure) {
     StringBuilder out = new StringBuilder();

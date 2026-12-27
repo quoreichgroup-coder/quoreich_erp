@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { LocationSheet } from "@/components/maintenance/equipment/LocationSheet";
 import { suggestLocationCode } from "@/lib/maintenance-structure";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { locationTree, type LocationNode } from "@/lib/maintenance-views";
+import { LOCATION_LEVELS, locationTree, parentChoices, type LocationNode } from "@/lib/maintenance-views";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,6 +45,7 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
                 : <span aria-hidden className="w-7 shrink-0 max-md:w-0" />}
               <Link className="underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center" to={{ search: `?tab=locations&location=${l.id}` }}>{l.code}</Link></span></> },
     { key: "name", label: tr("maintenance:master_data.nom"), cell: ({ location: l, depth, hasChildren }) => <>{l.name}</> },
+    { key: "level", label: tr("maintenance:master_data.niveau"), headClassName: "text-right", cellClassName: "text-right", cell: ({ depth }) => <>{depth + 1}</> },
     { key: "parent", label: tr("maintenance:master_data.parent"), cell: ({ location: l, depth, hasChildren }) => <>{setup.locations.find((p) => p.id === l.parent_id)?.code ?? "—"}</> },
     { key: "equipment", label: tr("maintenance:location_sheet.equipment"), headClassName: "text-right", cellClassName: "text-right", cell: ({ location: l }) => <>{carried.get(l.id) ?? 0}</> },
     { key: "structure", label: tr("maintenance:master_data.structure"), render: ({ location: l, depth, hasChildren }) => <TableCell className="text-xs" data-testid="location-structure">{structures.data?.find((x) => x.id === l.structure_id)?.code
@@ -99,6 +100,7 @@ function LocationDialog({ setup, location, under, busy, onClose, onSubmit }: {
   const [typed, setTyped] = useState<string | null>(location?.code ?? null);
   const [name, setName] = useState(location?.name ?? "");
   const [parent, setParent] = useState(location?.parent_id ?? under);
+  const choices = useMemo(() => parentChoices(setup.locations, location), [setup.locations, location]);
   const above = setup.locations.find((l) => l.id === parent);
   const code = typed ?? suggestLocationCode(structure, above?.code ?? null, setup.locations.map((l) => l.code));
   const [active, setActive] = useState(location?.active ?? true);
@@ -121,7 +123,8 @@ function LocationDialog({ setup, location, under, busy, onClose, onSubmit }: {
       {structure ? tr("maintenance:master_data.structure_info", { code: structure.code, mask: structure.edit_mask }) : tr("maintenance:master_data.hors_structure_info")}</p>}
     <FieldSelect id="eam-location-parent" label={tr("maintenance:master_data.emplacement_parent")} value={parentValue} placeholder="—"
       onChange={(v) => { setParent(v); if (!location && structure) setTyped(null); }} disabled={Boolean(location && structure)}
-      options={setup.locations.filter((l) => l.id !== location?.id).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+      options={choices.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+    {!structure && <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.niveaux_max", { count: LOCATION_LEVELS })}</p>}
     {structure && <p className="text-xs text-muted-foreground">{tr(location ? "maintenance:master_data.parent_deduit" : "maintenance:location_sheet.code_help")}</p>}
     <div className="space-y-1"><Label htmlFor="eam-location-code">{tr("maintenance:master_data.code_2")}</Label>
       <Input id="eam-location-code" value={code} maxLength={40} disabled={Boolean(location)} className="font-mono"
