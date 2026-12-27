@@ -99,7 +99,7 @@ BEGIN
   END IF;
 
   -- Comptes couverts par chaque ligne de budget : la liste doit être la même après.
-  SELECT COALESCE(jsonb_object_agg(b.id, (SELECT jsonb_agg(s ORDER BY s) FROM unnest(public.gl_account_scope(_tenant, b.code)) s)), '{}') INTO _avant
+  SELECT COALESCE(jsonb_object_agg(b.id, (SELECT jsonb_agg(s ORDER BY s) FROM unnest(qerp_module_internal.gl_account_scope(_tenant, b.code)) s)), '{}') INTO _avant
     FROM (SELECT DISTINCT g.id, g.code FROM public.budget_lines l JOIN public.gl_accounts g ON g.id = l.gl_account_id WHERE g.tenant_id = _tenant) b;
   -- Un rattachement que seul le début du numéro portait devient explicite s'il se perdait (6051001 et 60510011 à 8 chiffres).
   _fw := qerp_module_internal.chart_framework(_tenant);
@@ -119,7 +119,7 @@ BEGIN
   GET DIAGNOSTICS _n = ROW_COUNT;
 
   SELECT string_agg(g.code, ', ' ORDER BY g.code) INTO _ecart FROM jsonb_each(_avant) v JOIN public.gl_accounts g ON g.id = v.key::uuid
-   WHERE (SELECT jsonb_agg(s ORDER BY s) FROM unnest(public.gl_account_scope(_tenant, g.code)) s) IS DISTINCT FROM v.value;
+   WHERE (SELECT jsonb_agg(s ORDER BY s) FROM unnest(qerp_module_internal.gl_account_scope(_tenant, g.code)) s) IS DISTINCT FROM v.value;
   IF _ecart IS NOT NULL THEN
     RAISE EXCEPTION 'Le budget ne couvrirait plus les mêmes comptes (%) : rattacher les sous-comptes à leur compte parent, puis simuler à nouveau', _ecart USING ERRCODE = 'QG022';
   END IF;

@@ -91,6 +91,10 @@ Chaque ligne a un lien « Ouvrir » vers son écran.
    Le comptable rejoint la société par un code d'invitation (*Paramètres → Rôles et autorisations → Invitations*).
 1. **Référentiel et plan comptable** — *Plans et référentiels → Référentiels*.
    - Le plan de départ s'applique dans *Paramètres → Comptabilisation*, cadre « Référentiel comptable » : choisissez SYSCOHADA révisé, puis appliquez. L'opération est réservée à l'administrateur. Elle ne remplace jamais un compte déjà paramétré.
+   - *Longueur des numéros* (même écran, 3 à 13 caractères ou libre ; 8 proposés à une société neuve) : tapez `2442`, QERP enregistre `24420000`.
+   - Plan déjà en service : « Compléter les numéros d'un plan existant » simule, liste les anomalies, puis une seconde personne applique. Aucune écriture n'est créée. Voir le [tutoriel](tutoriel-numerotation-des-comptes.md).
+   - *Données de base*, fiche d'un compte : « Créer un sous-compte » propose le prochain numéro libre (`24420001`).
+   - Une règle analytique vise un début de numéro : écrivez `605`, pas `60500000`.
    - Votre propre plan s'importe dans l'onglet *Import* : Excel ou CSV, colonnes reconnues automatiquement. Une seconde personne valide.
    - *Données de base* signale les comptes hors plan, mal classés ou en double.
 2. **Calendrier fiscal** — *Paramètres → Calendrier fiscal*.

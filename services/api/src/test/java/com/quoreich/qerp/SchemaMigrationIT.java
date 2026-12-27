@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "519";
+  private static final String DERNIERE_MIGRATION = "533";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -169,6 +169,9 @@ class SchemaMigrationIT {
       "ap_invoice_batches/ap_invoice_batches_created_by_fkey",
       // V515 — rapprochements ; V519 — arrêtés de caisse.
       "bank_matches/bank_matches_created_by_fkey", "cash_counts/cash_counts_created_by_fkey", "cash_counts/cash_counts_cancelled_by_fkey",
+      // V531/V532 — longueur des numéros de compte et compléments.
+      "gl_account_code_settings/gl_account_code_settings_updated_by_fkey", "gl_code_completions/gl_code_completions_simulated_by_fkey",
+      "gl_code_completions/gl_code_completions_applied_by_fkey",
       // V495 — auteur du lot de saisie d'écritures.
       "gl_entry_batches/gl_entry_batches_created_by_fkey",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.

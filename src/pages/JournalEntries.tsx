@@ -304,7 +304,7 @@ const JournalEntries = () => {
           <span className="font-mono font-medium">{batch.batch_number}</span> · {batch.description} · {tr("gl:entry_batches.count", { count: Number(batch.entry_count) })}</p>}
 
         <div className="card-elevated p-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             <div>
               <label className="block text-xs font-medium text-foreground mb-1.5 uppercase tracking-wider">{tr("gl:journal_entries.date")}</label>
               <Popover>

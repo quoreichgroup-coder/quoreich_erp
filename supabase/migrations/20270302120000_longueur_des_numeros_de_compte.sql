@@ -41,12 +41,16 @@ $$;
 REVOKE ALL ON FUNCTION public.resolve_gl_account(uuid, text) FROM PUBLIC, anon, authenticated;
 
 -- Format des numéros : celui du référentiel, élargi aux lettres si la société les permet.
-CREATE FUNCTION public.gl_account_code_pattern(_tenant uuid) RETURNS text
+CREATE FUNCTION qerp_module_internal.gl_account_code_pattern(_tenant uuid) RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT CASE WHEN s.allow_letters THEN replace(r.params ->> 'pattern', '[0-9]', '[0-9A-Z]') ELSE r.params ->> 'pattern' END
     FROM public.framework_quality_rules r LEFT JOIN public.gl_account_code_settings s ON s.tenant_id = _tenant
    WHERE public.caller_tenant_matches(_tenant) AND r.rule_code = 'CODE_FORMAT' AND r.framework_code = qerp_module_internal.chart_framework(_tenant)
 $$;
+REVOKE ALL ON FUNCTION qerp_module_internal.gl_account_code_pattern(uuid) FROM PUBLIC, anon, authenticated;
+CREATE FUNCTION public.gl_account_code_pattern(_tenant uuid) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN /* company_module_guard */ PERFORM public.require_company_module('GL'); RETURN qerp_module_internal.gl_account_code_pattern($1); END;$$;
 REVOKE ALL ON FUNCTION public.gl_account_code_pattern(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.gl_account_code_pattern(uuid) TO authenticated;
 
@@ -79,11 +83,15 @@ SELECT qerp_module_internal.patch_function('public.guard_gl_account()', $o$  IF 
   $n$  -- Pendant un complément de numéros, parents et enfants changent l'un après l'autre : le lien est vérifié avant (V532).
   IF NEW.parent_id IS NOT NULL AND NOT (TG_OP = 'UPDATE' AND NEW.parent_id IS NOT DISTINCT FROM OLD.parent_id
        AND NEW.code IS DISTINCT FROM OLD.code AND public.gl_account_code_completes(NEW.tenant_id, OLD.code, NEW.code)) THEN$n$);
-CREATE FUNCTION public.gl_account_code_completes(_tenant uuid, _old text, _new text) RETURNS boolean
+CREATE FUNCTION qerp_module_internal.gl_account_code_completes(_tenant uuid, _old text, _new text) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT public.caller_tenant_matches(_tenant) AND length(_new) > length(_old) AND _new = public.complete_gl_account_code(_tenant, _old)
      AND EXISTS (SELECT 1 FROM public.gl_account_code_settings s WHERE s.tenant_id = _tenant AND s.code_length = length(_new))
 $$;
+REVOKE ALL ON FUNCTION qerp_module_internal.gl_account_code_completes(uuid, text, text) FROM PUBLIC, anon, authenticated;
+CREATE FUNCTION public.gl_account_code_completes(_tenant uuid, _old text, _new text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN /* company_module_guard */ PERFORM public.require_company_module('GL'); RETURN qerp_module_internal.gl_account_code_completes($1,$2,$3); END;$$;
 REVOKE ALL ON FUNCTION public.gl_account_code_completes(uuid, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.gl_account_code_completes(uuid, text, text) TO authenticated;
 
@@ -125,12 +133,12 @@ SELECT qerp_module_internal.patch_function('public.apply_accounting_framework_to
 -- Remplacement d'un compte.
 SELECT qerp_module_internal.patch_function('qerp_module_internal.replace_gl_account(uuid,text,text,text)',
   $o$    SELECT r.params ->> 'pattern' INTO _pattern FROM public.framework_quality_rules r WHERE r.framework_code = _fw AND r.rule_code = 'CODE_FORMAT';
-  END IF;$o$, $n$    _pattern := public.gl_account_code_pattern(_tenant);
+  END IF;$o$, $n$    _pattern := qerp_module_internal.gl_account_code_pattern(_tenant);
   END IF;
   _new_code := public.complete_gl_account_code(_tenant, btrim(_new_code));$n$);
 SELECT qerp_module_internal.patch_function('qerp_module_internal.chart_of_accounts_issues()',
   $o$  SELECT r.params ->> 'pattern' INTO _pattern FROM public.framework_quality_rules r WHERE r.framework_code = _fw AND r.rule_code = 'CODE_FORMAT';$o$,
-  $n$  _pattern := public.gl_account_code_pattern(_tenant);$n$);
+  $n$  _pattern := qerp_module_internal.gl_account_code_pattern(_tenant);$n$);
 
 -- Import d'un plan : le numéro du fichier est gardé, le numéro complété est contrôlé puis créé.
 ALTER TABLE public.chart_import_rows ADD COLUMN source_code text;
@@ -138,7 +146,7 @@ COMMENT ON COLUMN public.chart_import_rows.source_code IS 'Numéro lu dans le fi
 SELECT qerp_module_internal.patch_function('public.chart_import_check(uuid)', $o$  _parent text; _required text;$o$, $n$  _parent text; _required text; _length integer;$n$);
 SELECT qerp_module_internal.patch_function('public.chart_import_check(uuid)',
   $o$    SELECT q.params ->> 'pattern' INTO _pattern FROM public.framework_quality_rules q WHERE q.framework_code = _fw AND q.rule_code = 'CODE_FORMAT';$o$,
-  $n$    _pattern := public.gl_account_code_pattern(_r.tenant_id);$n$);
+  $n$    _pattern := qerp_module_internal.gl_account_code_pattern(_r.tenant_id);$n$);
 SELECT qerp_module_internal.patch_function('public.chart_import_check(uuid)',
   $o$  FOR _row IN SELECT * FROM public.chart_import_rows WHERE run_id = _run ORDER BY line_no LOOP$o$,
   $n$  SELECT s.code_length INTO _length FROM public.gl_account_code_settings s WHERE s.tenant_id = _r.tenant_id;

@@ -24,7 +24,7 @@ $$;
 REVOKE ALL ON FUNCTION public.gl_account_groups(text, text, text) FROM PUBLIC, anon, authenticated;
 
 -- Comptes couverts par un numéro. Une société ne lit que les siens.
-CREATE FUNCTION public.gl_account_scope(_tenant uuid, _code text) RETURNS uuid[]
+CREATE FUNCTION qerp_module_internal.gl_account_scope(_tenant uuid, _code text) RETURNS uuid[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   WITH RECURSIVE f AS MATERIALIZED (SELECT qerp_module_internal.chart_framework(_tenant) AS code),
   s AS (
@@ -34,11 +34,15 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     SELECT c.id FROM public.gl_accounts c JOIN s ON c.parent_id = s.id WHERE c.tenant_id = _tenant)
   SELECT COALESCE(array_agg(s.id), '{}') FROM s
 $$;
+REVOKE ALL ON FUNCTION qerp_module_internal.gl_account_scope(uuid, text) FROM PUBLIC, anon, authenticated;
+CREATE FUNCTION public.gl_account_scope(_tenant uuid, _code text) RETURNS uuid[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN /* company_module_guard */ PERFORM public.require_company_module('GL'); RETURN qerp_module_internal.gl_account_scope($1,$2); END;$$;
 REVOKE ALL ON FUNCTION public.gl_account_scope(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.gl_account_scope(uuid, text) TO authenticated;
 
 -- Numéros des comptes qui couvrent un compte, lui compris : la relation inverse.
-CREATE FUNCTION public.gl_account_ancestor_codes(_tenant uuid, _account uuid) RETURNS text[]
+CREATE FUNCTION qerp_module_internal.gl_account_ancestor_codes(_tenant uuid, _account uuid) RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   WITH RECURSIVE f AS MATERIALIZED (SELECT qerp_module_internal.chart_framework(_tenant) AS code),
   c AS (
@@ -49,21 +53,25 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT COALESCE(array_agg(DISTINCT a.code), '{}') FROM public.gl_accounts a, f, c
    WHERE a.tenant_id = _tenant AND public.gl_account_groups(f.code, a.code, c.code)
 $$;
+REVOKE ALL ON FUNCTION qerp_module_internal.gl_account_ancestor_codes(uuid, uuid) FROM PUBLIC, anon, authenticated;
+CREATE FUNCTION public.gl_account_ancestor_codes(_tenant uuid, _account uuid) RETURNS text[]
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+BEGIN /* company_module_guard */ PERFORM public.require_company_module('GL'); RETURN qerp_module_internal.gl_account_ancestor_codes($1,$2); END;$$;
 REVOKE ALL ON FUNCTION public.gl_account_ancestor_codes(uuid, uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.gl_account_ancestor_codes(uuid, uuid) TO authenticated;
 
 SELECT qerp_module_internal.patch_function('public.budget_actual(uuid,text,date,date,uuid)',
-  $o$g.code LIKE _code || '%'$o$, $n$g.id = ANY ((SELECT public.gl_account_scope(_tenant, _code))::uuid[])$n$);
+  $o$g.code LIKE _code || '%'$o$, $n$g.id = ANY ((SELECT qerp_module_internal.gl_account_scope(_tenant, _code))::uuid[])$n$);
 SELECT qerp_module_internal.patch_function('public.budget_committed(uuid,text,date,date,uuid,uuid)',
-  $o$g.code LIKE _code || '%'$o$, $n$g.id = ANY ((SELECT public.gl_account_scope(_tenant, _code))::uuid[])$n$);
+  $o$g.code LIKE _code || '%'$o$, $n$g.id = ANY ((SELECT qerp_module_internal.gl_account_scope(_tenant, _code))::uuid[])$n$);
 SELECT qerp_module_internal.patch_function('public.budget_precommitted(uuid,text,date,date,uuid,uuid)',
   $o$WHERE g.id = public.posting_account(_tenant, 'PURCHASES') AND g.code LIKE _code || '%'$o$,
-  $n$WHERE g.id = public.posting_account(_tenant, 'PURCHASES') AND g.id = ANY ((SELECT public.gl_account_scope(_tenant, _code))::uuid[])$n$);
+  $n$WHERE g.id = public.posting_account(_tenant, 'PURCHASES') AND g.id = ANY ((SELECT qerp_module_internal.gl_account_scope(_tenant, _code))::uuid[])$n$);
 SELECT qerp_module_internal.patch_function('public.budget_precommitted(uuid,text,date,date,uuid,uuid)',
   $o$public.supplier_account_set(po.supplier_id)) AND g.code LIKE _code || '%'$o$,
-  $n$public.supplier_account_set(po.supplier_id)) AND g.id = ANY ((SELECT public.gl_account_scope(_tenant, _code))::uuid[])$n$);
+  $n$public.supplier_account_set(po.supplier_id)) AND g.id = ANY ((SELECT qerp_module_internal.gl_account_scope(_tenant, _code))::uuid[])$n$);
 SELECT qerp_module_internal.patch_function('public.budget_availability(uuid,uuid,date,uuid,uuid,uuid[])',
-  $o$_code LIKE g.code || '%'$o$, $n$g.code = ANY ((SELECT public.gl_account_ancestor_codes(_tenant, _account))::text[])$n$);
+  $o$_code LIKE g.code || '%'$o$, $n$g.code = ANY ((SELECT qerp_module_internal.gl_account_ancestor_codes(_tenant, _account))::text[])$n$);
 SELECT qerp_module_internal.patch_function('public.budget_availability(uuid,uuid,date,uuid,uuid,uuid[])',
   $o$ORDER BY c.analytic_value_id NULLS FIRST, length(c.code) DESC$o$,
   $n$ORDER BY c.analytic_value_id NULLS FIRST, length(public.account_code_root(c.code)) DESC, length(c.code) DESC$n$);
@@ -117,7 +125,7 @@ AS $function$
            public.budget_actual(r.tenant_id, r.code, r.f, r.t, r.analytic_value_id) AS act FROM r)
   SELECT c.id, c.gid, c.code, c.name, c.period, c.analytic_value_id, c.vcode, c.vname, c.nature, c.planned_amount, c.pre, c.com, c.act,
          c.planned_amount - c.pre - c.com - c.act,
-         public.gl_account_ancestor_codes(c.tenant_id, c.gid)
+         qerp_module_internal.gl_account_ancestor_codes(c.tenant_id, c.gid)
     FROM c ORDER BY c.code, c.vcode NULLS FIRST, c.period
 $function$;
 REVOKE ALL ON FUNCTION qerp_module_internal.budget_status(text) FROM PUBLIC, anon, authenticated;

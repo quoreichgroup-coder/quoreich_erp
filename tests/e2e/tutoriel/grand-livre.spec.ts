@@ -574,7 +574,7 @@ test("11. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
 
 /** Montant affiché d'une rubrique d'état (3e colonne), repérée par son code exact. */
 async function rubrique(p: Page, code: string): Promise<string> {
-  const ligneEtat = p.getByTestId("statement-line").filter({ has: p.locator("td:first-child", { hasText: new RegExp(`^${code}$`) }) });
+  const ligneEtat = p.getByTestId("statement-line").filter({ has: p.getByRole("button", { name: code, exact: true }) });
   await expect(ligneEtat).toHaveCount(1);
   return (await ligneEtat.locator("td").nth(2).innerText()).replace(/\s/g, " ");
 }
@@ -689,7 +689,7 @@ test("14. approbation des écritures manuelles : soumises par le comptable, déc
     for (const libelle of ["Approbation retrait", "Approbation versement"]) {
       await expect(p.getByTestId("gl-entry-row").filter({ hasText: libelle })).toContainText("Comptabilisée");
     }
-    await expect(p.getByTestId("gl-entry-row").filter({ hasText: "Approbation à rejeter" })).toContainText("Brouillon");
+    await expect(p.getByTestId("gl-entry-row").filter({ hasText: "Approbation à rejeter" })).toContainText("Rejetée");
     await c.goto("/journal/transactions?tab=approval");
     await c.getByLabel("État").selectOption("rejected");
     await expect(file(c)).toContainText("Justificatif manquant");

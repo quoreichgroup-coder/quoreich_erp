@@ -1,6 +1,6 @@
 # 70. Numérotation des comptes généraux : audit et plan
 
-**État : décisions N1 à N6 acceptées par le propriétaire le 27/12/2026. Développement à commencer, aucun code écrit.**
+**État : décisions N1 à N6 acceptées par le propriétaire le 27/12/2026. Lots A à E écrits (V530 à V533), branche `module/numerotation-comptes`, pas en production.**
 
 ## 1. La question
 
@@ -76,3 +76,25 @@ Particularité de N4 : Sage 100 interdit tout changement de longueur après le p
 - Migrations à partir de V530 (V520 à V529 réservés par la Maintenance), branche séparée après la fusion de la PR Trésorerie.
 - Production : aucun numéro réel ne change sans accord nommé.
 - À confirmer par l'expert-comptable : le changement de numéro d'un compte déjà mouvementé (N4).
+
+## 9. Ce qui est fait
+
+| Lot | Résultat |
+|---|---|
+| A | V530 : le budget, l'engagé, le disponible, le détail d'une ligne et la concordance suivent les comptes parents, même à longueur égale. Une ligne sur `60510000` couvre `60510001` et `60511000`. |
+| B | V531 : longueur par société, zéros automatiques en base sur tous les chemins (saisie, référentiel, import du plan, écritures, soldes d'ouverture, budget, correspondances, retenues, paie). |
+| C | V532 : simulation, anomalies, application par une deuxième personne. |
+| D | V533 : prochain numéro de sous-compte, compte du référentiel affiché, avertissement « Comptes de même racine ». |
+| E | `NumerotationDesComptesIT`, tests d'écran, deux parcours sur site, [tutoriel](../guides/tutoriel-numerotation-des-comptes.md). |
+
+Règles retenues pendant le développement :
+
+- Les comptes de regroupement et les comptes désactivés gardent leur numéro. Sage 100 exempte aussi les comptes de totalisation de la longueur fixe.
+- Un compte terminé par un seul zéro ne regroupe pas ses voisins : `60510010` ne couvre pas `60510011`, sauf parent choisi à la main.
+- L'application d'un complément s'arrête si la couverture d'une ligne de budget changerait.
+- Les règles analytiques restent des débuts de numéro : écrire `605`.
+- La règle de la deuxième personne est celle de la migration du plan.
+
+Contrôle principal : une société à 8 caractères donne les mêmes montants que le cas à numéros courts du tutoriel du grand livre (résultat 2 395 000, bilan 7 503 000, trésorerie 7 403 000).
+
+Reste à faire : confirmation de N4 par l'expert-comptable, comptage en lecture seule avant toute mise en production.

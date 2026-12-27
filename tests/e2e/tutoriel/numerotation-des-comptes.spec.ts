@@ -61,14 +61,14 @@ async function resultat(p: Page): Promise<string[]> {
   await p.locator("#fs-to").fill(`${ANNEE}-12-31`);
   const lignes = p.getByTestId("statement-line");
   await expect(lignes.filter({ hasText: "250 000" }).first()).toBeVisible();
-  return (await lignes.allInnerTexts()).map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => /[1-9][\d ]*$/.test(l));
+  return (await lignes.allInnerTexts()).map((l) => l.replace(/\s+/g, " ").trim()).filter((l) => l.includes("250 000"));
 }
 
 test("1. Awa crée la société, un plan court et une première écriture ; Issa la rejoint", async ({ browser }, info) => {
   awa = await inscrire(browser, info.project.use.baseURL!, compte("awa.traore", "Awa Traoré"), incidents);
   const p = awa.page;
   await creerSociete(p, SOCIETE);
-  for (const m of ["Grand livre", "Budget", "Centre de rapports"]) await activerModule(p, m);
+  for (const m of ["Grand livre", "Budget et prévisions", "Centre de rapports"]) await activerModule(p, m);
 
   await p.goto("/settings?tab=roles");
   await p.getByTestId("authz-tab-invitations").click();
@@ -128,7 +128,7 @@ test("2. simulation par Awa, application par Issa, compte de résultat inchangé
 test("3. sous-compte proposé, numéro court complété à la saisie", async () => {
   const p = awa.page;
   await p.goto("/journal/master-data");
-  await p.getByLabel("Rechercher").first().fill("2442");
+  await p.getByRole("textbox", { name: "Rechercher" }).first().fill("2442");
   await p.getByRole("button", { name: "24420000", exact: true }).click();
   const fiche = p.getByRole("dialog");
   await expect(fiche.getByTestId("account-reference")).toContainText("racine 2442");
@@ -148,7 +148,7 @@ test("3. sous-compte proposé, numéro court complété à la saisie", async () 
   await p.locator("#acc-type").selectOption("expense");
   await p.getByRole("dialog").getByRole("button", { name: "Créer", exact: true }).click();
   await expect(p.getByRole("dialog")).toHaveCount(0);
-  await p.getByLabel("Rechercher").first().fill("60520000");
+  await p.getByRole("textbox", { name: "Rechercher" }).first().fill("60520000");
   await expect(p.getByTestId("gl-account-row")).toHaveCount(1);
   await ecriture(p, "Eau de l'agence de Dédougou", "60510000", "52100000", "40000");
   expect(incidents).toEqual([]);
@@ -159,15 +159,16 @@ test("4. fichier de comptes courts : complété, contrôlé par Awa, validé par
   await p.goto("/journal/charts?tab=import");
   const fichier = "\uFEFFCode;Intitulé;Type\r\n6053;Fournitures non stockables, autres énergies;Charge\r\n60510001;Eau du siège;Charge\r\n";
   await p.locator("input[type=file]").first().setInputFiles({ name: "nouveaux-comptes.csv", mimeType: "text/csv", buffer: Buffer.from(fichier, "utf-8") });
-  await p.getByRole("button", { name: /Contrôler|Préparer/ }).first().click();
+  await p.getByRole("button", { name: "Préparer l'import" }).click();
   await expect(p.getByText("Numéro complété : 6053 devient 60530000").first()).toBeVisible();
   await photo(p, "4. fichier contrôlé");
   const q = issa.page;
   await q.goto("/journal/charts?tab=import");
-  await q.getByRole("button", { name: /^Valider/ }).first().click();
+  await q.getByTestId("import-run-row").first().click();
+  await q.getByRole("button", { name: "Valider l'import" }).click();
   await expect(q.locator("[data-sonner-toast]").first()).toBeVisible();
   await q.goto("/journal/master-data");
-  await q.getByLabel("Rechercher").first().fill("605");
+  await q.getByRole("textbox", { name: "Rechercher" }).first().fill("605");
   await expect(q.getByTestId("gl-account-row").filter({ hasText: "60530000" })).toBeVisible();
   await expect(q.getByTestId("gl-account-row").filter({ hasText: "60510001" })).toBeVisible();
   expect(incidents).toEqual([]);

@@ -14,6 +14,9 @@ jouée automatiquement par le parcours Playwright `tests/e2e/tutoriel/grand-livr
 | Exercice | 2025, 12 mois, ouvert |
 | Reprise | balance de l'ancien logiciel au 31/12/2024 |
 
+Les numéros sont écrits courts. La société est à 8 caractères (longueur proposée à la création) : `521` est enregistré `52100000`.
+Voir le [tutoriel de numérotation](tutoriel-numerotation-des-comptes.md).
+
 Balance d'ouverture reprise (fichier CSV, séparateur `;`) :
 
 | Compte | Intitulé | Débit | Crédit |
