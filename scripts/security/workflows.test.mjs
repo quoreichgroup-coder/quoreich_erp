@@ -9,12 +9,27 @@ const privileged = ['livraison.yml', 'deploy-supabase.yml', 'deploy-fonctions.ym
 
 test('preserves all four mandatory CI gates and original verification commands', () => {
   assert.deepEqual(Object.values(workflows['ci.yml'].jobs).map(j => j.name).sort(),
-    ['Client web', 'E2E simulés', 'API Java', "Image de l'API"].sort());
+    ['Client web', 'E2E simulés', 'E2E simulés (${{ matrix.moitie }}/2)', 'API Java', "Image de l'API"].sort());
   const text = readFileSync(dir + 'ci.yml', 'utf8');
   for (const command of ['npm run lint', 'npm test', 'npm run api:check', 'npm run db:check-twins',
     'npm run build', 'npm audit --omit=dev --audit-level=critical', 'npm run test:e2e', './mvnw -B -ntp verify', 'docker build']) {
     assert.ok(text.includes(command), command);
   }
+});
+test('the E2E gate is green only when both halves of the suite ran and passed', () => {
+  const { 'e2e-simule': halves, 'e2e-simule-bilan': gate } = workflows['ci.yml'].jobs;
+  assert.deepEqual(halves.strategy, { 'fail-fast': false, matrix: { moitie: [1, 2] } });
+  assert.ok(halves.if === undefined && halves['continue-on-error'] === undefined);
+  const suite = halves.steps.find(s => s.run?.startsWith('npm run test:e2e'));
+  assert.equal(suite.run, 'npm run test:e2e -- --shard=${{ matrix.moitie }}/2');
+  assert.ok(suite.if === undefined && suite['continue-on-error'] === undefined);
+  assert.equal(gate.name, 'E2E simulés');
+  assert.equal(gate.needs, 'e2e-simule');
+  assert.equal(gate.if, 'always()');
+  assert.equal(gate['continue-on-error'], undefined);
+  assert.equal(gate.steps.length, 1);
+  assert.equal(gate.steps[0].env.RESULTAT, '${{ needs.e2e-simule.result }}');
+  assert.ok(gate.steps[0].run.trimEnd().endsWith('test "$RESULTAT" = "success"'));
 });
 test('all actions use immutable SHAs and every checkout discards credentials', () => {
   for (const [file, wf] of Object.entries(workflows)) {

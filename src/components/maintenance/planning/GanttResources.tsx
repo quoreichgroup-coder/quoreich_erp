@@ -53,7 +53,7 @@ export function GanttResources({ tenantId, from, to, total, ticks, tickLabel, we
       <div style={inner}>
         <div className="sticky top-0 z-20 flex border-b border-border bg-muted text-xs font-medium text-muted-foreground">
           <Left className="bg-muted" total={tr("maintenance:ui.total")}><span className="truncate">{tr(tab === "resources" ? "maintenance:gantt.resources_head" : "maintenance:gantt.figures_head")}</span></Left>
-          <div className="relative h-7 flex-1">{ticks.map((t, i) => <span key={t.offset} className={cn("absolute inset-y-0 overflow-hidden whitespace-nowrap border-l border-border text-center leading-7", weekends.includes(t.offset) && "bg-primary/15")}
+          <div className="relative h-7 flex-1">{ticks.map((t, i) => <span key={t.offset} className={cn("absolute inset-y-0 overflow-hidden whitespace-nowrap border-l border-border text-center leading-7", weekends.includes(t.offset) && "bg-primary/15 text-foreground")}
             style={{ left: pct(t.offset, total), width: pct((ticks[i + 1]?.offset ?? total) - t.offset, total) }}>{tickLabel(t.day)}</span>)}</div>
         </div>
         {tab === "resources" ? <div data-testid="eam-gantt-load">

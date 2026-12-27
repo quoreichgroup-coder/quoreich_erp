@@ -65,7 +65,8 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await d.getByLabel("Poste de travail").selectOption({ label: `${poste} · Équipes ${suffixe}` });
   await d.getByLabel("Cycle de rotation").selectOption({ label: `${cycle} · Quatorze-quatorze ${suffixe}` });
   await d.getByLabel("Premier jour du cycle *").fill(iso(lundi));
-  await expect(d.getByText("Aucun salarié actif : créez d'abord les personnes dans la RH.")).toBeVisible();
+
+  await expect(d.getByRole("heading", { name: "Membres" })).toBeVisible();
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(toast(page, "Équipe enregistrée")).toBeVisible();

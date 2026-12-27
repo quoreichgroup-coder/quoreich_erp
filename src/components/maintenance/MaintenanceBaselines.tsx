@@ -2,10 +2,9 @@ import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
-import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { FormDialog, SidePanel, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
@@ -121,9 +120,7 @@ function CreateDialog({ from, to, busy, onClose, onSubmit }: {
 
 function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; baseline: MaintenanceBaseline; onClose: () => void }) {
   const detail = useMaintenanceRead<MaintenanceBaselineDetail>(tenantId, "read_baseline", { id: baseline.id });
-  return <Dialog open onOpenChange={(open) => !open && onClose()}>
-    <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
-      <DialogHeader><DialogTitle>{tr("maintenance:baselines.ecarts_a_la_reference_2", { name: baseline.name })}</DialogTitle></DialogHeader>
+  return <SidePanel wide busy={false} onClose={onClose} cancelLabel={tr("maintenance:transactions.fermer")} title={tr("maintenance:baselines.ecarts_a_la_reference_2", { name: baseline.name })}>
       {detail.isPending ? <p className="text-sm text-muted-foreground">{tr("maintenance:baselines.chargement")}</p>
         : detail.error || !detail.data ? <p role="alert" className="text-sm text-destructive">{detail.error?.message}</p>
         : <div className="space-y-4">
@@ -157,6 +154,5 @@ function CompareDialog({ tenantId, baseline, onClose }: { tenantId: string; base
             </ul>
           </div>
         </div>}
-    </DialogContent>
-  </Dialog>;
+  </SidePanel>;
 }

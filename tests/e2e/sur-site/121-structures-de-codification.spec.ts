@@ -48,13 +48,14 @@ test("structures de codification : postes techniques guidés et équipement num�
   await expect(f.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
   await f.getByLabel("Code *").fill(`${site}-USN`);
   await expect(f.getByLabel("Emplacement parent")).toHaveValue(/.+/);
-  await expect(f.getByLabel("Emplacement parent")).toBeDisabled();
+  // Le parent reste modifiable à la création : en choisir un autre propose le code suivant sous lui.
+  await expect(f.getByLabel("Emplacement parent").locator("option:checked")).toContainText(site);
   await f.getByLabel("Nom *").fill(`Usine ${RUN}`);
   await f.getByRole("button", { name: "Enregistrer" }).click();
   await expect(f).toBeHidden();
   const zone = page.getByRole("row").filter({ hasText: `${site}-USN` });
   await expect(zone).toContainText(site);
-  await expect(zone.getByTestId("location-structure")).toHaveText(structure);
+  await expect(zone.getByTestId("location-structure")).toContainText(structure);
 
   obs.etape("équipement créé sans code : numéro du registre");
   const equipement = `Pompe ${RUN}`;

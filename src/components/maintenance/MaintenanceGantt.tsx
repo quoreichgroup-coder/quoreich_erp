@@ -114,7 +114,8 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
 
   // Largeurs communes aux deux cadres : partie figée, puis frise. Les deux cadres se suivent à l'horizontale.
   const minTimeline = timelineRem(ticks.length, scale, zoom);
-  const frame = { "--gt": `${tableRem}rem`, "--gl": `${tableRem + (actual ? 7.5 : 4.5)}rem` } as CSSProperties;
+  // Fenêtre étroite : la partie figée laisse au moins deux cinquièmes du cadre aux barres.
+  const frame = { containerType: "inline-size", "--gl": `min(${tableRem + (actual ? 7.5 : 4.5)}rem, max(16rem, 60cqw))` } as CSSProperties;
   const inner = { minWidth: `calc(var(--gl) + ${minTimeline}rem)` };
   const top = useRef<HTMLDivElement>(null), bottom = useRef<HTMLDivElement>(null), axis = useRef<HTMLDivElement>(null);
   // Un cadre déplacé par l'autre émet lui aussi un défilement, plus tard : sans cette marque, il ramènerait l'autre en arrière.
@@ -228,7 +229,7 @@ export function GanttCard({ tenantId, from, to, orders, done = [], shutdowns, ce
             <div className="sticky top-0 z-30 flex border-b border-border bg-muted text-xs font-medium text-muted-foreground">
               <div className="sticky left-0 z-10 flex w-[var(--gl)] shrink-0 items-stretch bg-muted">
                 <div className="grid min-w-0 flex-1 items-center gap-2 px-2" style={{ gridTemplateColumns: columns }}>
-                  <span className="pl-6">{tr("maintenance:gantt.col_number")}</span><span>{tr("maintenance:gantt.col_title")}</span>
+                  <span className="pl-6">{tr("maintenance:gantt.col_number")}</span><span className="min-w-0 truncate">{tr("maintenance:gantt.col_title")}</span>
                   {wide && <span>{tr("maintenance:gantt.col_equipment")}</span>}{wider && <span>{tr("maintenance:gantt.col_status")}</span>}
                 </div>
                 <span role="separator" aria-orientation="vertical" tabIndex={0} aria-label={tr("maintenance:gantt.resize_labels")}
