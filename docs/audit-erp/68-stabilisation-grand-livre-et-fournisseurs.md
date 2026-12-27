@@ -1,7 +1,7 @@
 # 68. Stabilisation du couple Fournisseurs et Grand livre
 
 27/12/2026. Branche `module/gl-fournisseurs`, partie de `main` (V506). Suite de l'audit 55, sur le modèle de l'audit 67.
-**État : audit et plan. Aucun code écrit. Décisions du § 5 à prendre par le propriétaire.**
+**État : décisions D1 à D7 acceptées le 27/12/2026. Lots A à F réalisés (V510 à V513), bilan au § 7. Pas en production.**
 
 ## 1. Méthode
 
@@ -51,7 +51,7 @@ Rien à rattraper. F3 n'a pas été compté : l'historique des clôtures n'a pas
 | Avoir sans facture d'origine | Oui | non vérifié | Non (F13) |
 | Lots | Plusieurs factures et avoirs dans un lot | non vérifié | Non (F12) |
 
-## 5. Décisions demandées
+## 5. Décisions acceptées
 
 | N° | Question | Proposition |
 |---|---|---|
@@ -79,6 +79,24 @@ Chaque lot livre sa migration avec sa jumelle Supabase, sa route Java, son écra
 
 **Risque principal :** `ap_invoice_journal_entry` et `payment_withholding` servent aussi aux immobilisations, aux achats et aux projets.
 Leurs tests sont rejoués à chaque lot.
+
+## 7. Réalisé
+
+| Lot | Migration | Anomalies | Résultat |
+|---|---|---|---|
+| A | V510 | F1 à F4, F8, F9 | Comptes de l'avoir repris de la facture ; retenue recalculée ; date comptable ; dates antérieures refusées ; ligne « avances fournisseurs » ; part en attente montrée. |
+| B | V510 | F5 | Tableau de bord sur la même lecture que la balance âgée, en devise de la société, traduit. |
+| C | V511 | F6, F7, F13 | Avoir et avance imputables sur une autre facture ou remboursables (droit `ap.refund`) ; avoir sans facture. |
+| D | V512 | F10, F11 | Clôture : factures clients et fournisseurs non traitées signalées, niveau réglable (`close_control`). |
+| E | V513 | F12 | Lots `LS-FF-######` : vérifier, soumettre, comptes prévus, lien depuis le grand livre. |
+| F | aucune | F14 | Retours, reprise des dettes et retenues traduits. Tutoriel : `docs/guides/tutoriel-fournisseurs.md`. |
+
+### Reste à décider ou à faire
+
+- D3 (retenue sur le net après avoir) : à confirmer par l'expert-comptable.
+- Déclaration de TVA : un avoir tiré d'une facture apparaît sans code de TVA. Le total est juste. Un avoir sans facture porte le code par ligne.
+- L'écran de reprise des dettes est traduit, mais les anomalies du fichier et le modèle Excel restent en français.
+- V510 à V513 attendent une approbation nommée du propriétaire pour la production.
 
 Sources Sage 300 :
 [saisie d'un avoir](https://help.sage300.com/en-us/2025/classic/Content/Financials/Accounts_Payable/Processing_Transactions/Invoices/EnteringDR_CR_Note.htm),
