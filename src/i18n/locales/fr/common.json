@@ -800,6 +800,7 @@
       "RECON_AR": "Concordance clients",
       "RECON_ADVANCES": "Concordance acomptes clients",
       "RECON_AP": "Concordance fournisseurs",
+      "RECON_AP_ADVANCES": "Concordance avances fournisseurs",
       "RECON_TRE": "Concordance trésorerie",
       "RECON_STK": "Concordance stock",
       "RECON_FA_GROSS": "Concordance immobilisations (valeur brute)",

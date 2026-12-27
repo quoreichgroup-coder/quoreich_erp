@@ -61,7 +61,7 @@ import {
   useAPInvoices, useSuppliers,
   useAPInvoiceApprovals, useSubmitAPInvoice, useDecideAPInvoice, useDeleteAPInvoiceDraft,
   type APInvoice, type APInvoiceApproval,
-  useAPGeneralSettings,
+  useAPGeneralSettings, useAPInvoicePostingDate, useAPPayments,
 } from "@/hooks/use-ap-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -117,6 +117,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     invoice_date: edit?.invoice_date ?? new Date().toISOString().split("T")[0],
     control_total: String(edit?.control_total_text ?? (edit as any)?.control_total ?? ""),
     withholding_rate_id: (edit as any)?.withholding_rate_id ?? "",
+    posting_date: (edit as any)?.posting_date ?? "",
     invoice_received_date: (edit as any)?.invoice_received_date ?? "",
     goods_received_date: (edit as any)?.goods_received_date ?? "",
   });
@@ -211,7 +212,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
         header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number.trim(), invoice_date: form.invoice_date,
           due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
           withholding_rate_id: form.withholding_rate_id || null, due_date_manual: dueDateOverride !== null,
-          invoice_received_date: form.invoice_received_date || null,
+          invoice_received_date: form.invoice_received_date || null, posting_date: form.posting_date || null,
           ...(poLinked ? {} : { goods_received_date: form.goods_received_date || null }) },
         lines: toSalesLines(lines).map((l, index) => ({ ...l,
           fx_unit_price: foreign ? l.unit_price : null, po_line_id: form.po_id ? lines[index].poLineId : null, expense_account_id: lines[index].accountId ?? null, analytics: lines[index].analytics })),
@@ -280,6 +281,12 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
                   + (terms.provisional ? " " + (poLinked ? tr("payables:transactions.provisional_po") : tr("payables:transactions.provisional_none")) : "")
                 : tr("payables:transactions.custom_due")}</p>
               {dueDateOverride !== null && <Button type="button" size="sm" variant="link" className="h-auto whitespace-normal px-0 text-xs" onClick={() => setDueDateOverride(null)}>{tr("payables:transactions.reset_terms")}</Button>}
+            </div>
+            <div className="max-w-full min-w-0 space-y-1.5">
+              <Label htmlFor="ap-posting-date" className="text-xs">{tr("payables:transactions.posting_date")}</Label>
+              <Input id="ap-posting-date" type="date" min={form.invoice_date} className="h-11 sm:h-8 text-base sm:text-xs" value={form.posting_date || form.invoice_date}
+                aria-describedby="ap-posting-date-help" onChange={e => setForm(f => ({ ...f, posting_date: e.target.value === f.invoice_date ? "" : e.target.value }))} />
+              <p id="ap-posting-date-help" className="text-[11px] text-muted-foreground">{tr("payables:transactions.posting_date_help")}</p>
             </div>
             {termsBasis === "invoice_received" && (
               <div className="max-w-full min-w-0 space-y-1.5">
@@ -362,6 +369,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
   const canCredit = (access?.permissions ?? []).includes("ap.credit_note");
   const [creditOpen, setCreditOpen] = useState(false);
   const creditTrigger = useRef<HTMLButtonElement | null>(null);
+  const { data: postingDate } = useAPInvoicePostingDate(inv.id);
   return (
     <DocumentDrawer title={tr("payables:transactions.invoice_title", { number: inv.invoice_number })} description={inv.supplier?.name} status={<StatusBadge status={approvalType(inv.approval_status)} label={approvalLabel(inv.approval_status)} />} onClose={onClose} returnFocusRef={returnFocusRef} footer={<>
 
@@ -393,6 +401,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               [tr("payables:transactions.address"), [(inv.supplier as any)?.address, (inv.supplier as any)?.city, (inv.supplier as any)?.country].filter(Boolean).join(", ") || "—"],
               [tr("payables:transactions.tax_ids"), [(inv.supplier as any)?.tax_id, (inv.supplier as any)?.rccm].filter(Boolean).join(" · ") || "—"],
               [tr("payables:transactions.invoice_date"), dateFr(inv.invoice_date)], [tr("payables:transactions.col_due"), dateFr(inv.due_date)],
+              ...(postingDate ? [[tr("payables:transactions.posting_date"), inv.approval_status === "approved" ? dateFr(postingDate) : tr("payables:transactions.posting_date_expected", { date: dateFr(postingDate) })] as [string, string]] : []),
               [tr("payables:transactions.terms_start"), (inv as any).due_date_manual ? tr("payables:transactions.due_entered")
                 : `${isTermsDateBasis((inv as any).terms_date_basis) ? TERMS_DATE_BASIS_LABELS[(inv as any).terms_date_basis as keyof typeof TERMS_DATE_BASIS_LABELS] : TERMS_DATE_BASIS_LABELS.invoice} : ${dateFr((inv as any).terms_date ?? inv.invoice_date)}${(inv as any).terms_date_basis === "goods_received" && !(inv as any).goods_received_date ? tr("payables:transactions.provisional_suffix") : ""}`],
               ...(apInvoiceDaysOverdue(inv, todayIso()) > 0 ? [[tr("payables:transactions.late"), tr("payables:transactions.days_count", { count: apInvoiceDaysOverdue(inv, todayIso()) })] as [string, string]] : []),
@@ -548,17 +557,7 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
   const [target, setTarget] = useState<any | null>(null);
   const reversalTrigger = useRef<HTMLButtonElement | null>(null);
   const [reason, setReason] = useState("");
-  const { data: rows = [], isLoading } = useQuery({
-    queryKey: ["ap-payments", "all"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/ap/payments");
-      const { data, error } = await (supabase as any).from("payments")
-        .select("id, payment_date, amount, cash_amount, withholding_amount, currency, fx_amount, payment_method, reference, reversal_of, reversal_reason, ap_invoice_id, invoice:ap_invoices(invoice_number, invoice_date, supplier:suppliers(name, legal_name))")
-        .eq("payment_type", "ap_payment").order("payment_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
-  });
+  const { data: rows = [], isLoading } = useAPPayments();
   // Annulation d'un paiement : contre-passation motivée (V42, droit ap.reverse_payment).
   const reverse = useMutation({
     mutationFn: async ({ id, motif }: { id: string; motif: string }) => {

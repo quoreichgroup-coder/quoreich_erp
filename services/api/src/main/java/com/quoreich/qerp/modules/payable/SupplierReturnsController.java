@@ -70,6 +70,12 @@ public class SupplierReturnsController {
   @Operation(operationId = "createApCreditNote", summary = "Avoir fournisseur sur une facture approuvée (droit ap.credit_note)")
   public JsonNode createCreditNote(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
     return sql.call("create_ap_credit_note", args("_invoice_id", id, "_reason", b.get("reason"), "_credit_date", b.get("credit_date"),
-        "_subtotal", b.get("subtotal"), "_tax_amount", b.get("tax_amount"), "_supplier_reference", b.get("supplier_reference")));
+        "_subtotal", b.get("subtotal"), "_tax_amount", b.get("tax_amount"), "_supplier_reference", b.get("supplier_reference"), "_accounts", b.get("accounts")));
+  }
+
+  @GetMapping("/ap/invoices/{id}/credit-notes/distribution")
+  @Operation(operationId = "getApCreditNoteDistribution", summary = "Répartition proposée du HT d'un avoir : comptes et sections de la facture, au prorata (V510)")
+  public JsonNode creditNoteDistribution(@PathVariable UUID id, @RequestParam java.math.BigDecimal subtotal) {
+    return sql.list("SELECT * FROM public.ap_credit_note_distribution(?, ?)", id, subtotal);
   }
 }

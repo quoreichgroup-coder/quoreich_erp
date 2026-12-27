@@ -1,14 +1,12 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { AlertTriangle, ChevronRight, Clock, FileWarning, Loader2 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { AlertTriangle, Clock, FileWarning, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { PageHeader } from "@/components/PageHeader";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { FiscalYearLabel } from "@/components/FiscalYearLabel";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
-import { HelpIcon } from "@/components/HelpIcon";
+import { BarPanel, KpiRow, PriorityCard, type DashboardKpi } from "@/components/LedgerDashboard";
 import { ARReconciliation } from "@/pages/ARAgingAnalysis";
 import { useARAgingAt, useARCreditExposure, useARCreditNotes, useARGeneralSettings, useARInvoices, useARPayments } from "@/hooks/use-ar-data";
 import { useCustomerAdvancesReceived } from "@/hooks/use-ar-credits";
@@ -19,22 +17,7 @@ import { formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const fmt = (n: number) => formatNumber(Number(n || 0));
-const compact = (n: number) => formatNumber(n, { notation: "compact", maximumFractionDigits: 1 });
 const L = (key: string, values?: Record<string, unknown>) => tr(`receivables:dashboard.${key}`, values);
-const tooltip = { fontSize: 12, borderRadius: 6, border: "1px solid hsl(var(--border))", background: "hsl(var(--card))" };
-
-function PriorityCard({ icon, title, count, empty, to, action, children }: { icon: ReactNode; title: string; count: number; empty: string; to: string; action: string; children: ReactNode }) {
-  return (
-    <div className="card-elevated flex min-w-0 flex-col">
-      <div className="flex items-center gap-2 border-b border-border p-3">
-        {icon}<h3 className="min-w-0 text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</h3>
-        <span className="ml-auto rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">{count}</span>
-      </div>
-      <div className="flex-1 divide-y divide-border">{count === 0 ? <p className="p-3 text-center text-xs text-muted-foreground">{empty}</p> : children}</div>
-      <Link to={to} className="flex min-h-11 items-center justify-center gap-1 border-t border-border p-2 text-xs font-medium text-primary hover:bg-muted/30">{action}<ChevronRight className="h-3 w-3" /></Link>
-    </div>
-  );
-}
 
 export default function AccountsReceivable() {
   const { i18n } = useTranslation("receivables");
@@ -72,7 +55,7 @@ export default function AccountsReceivable() {
   const error = queries.find((q) => q.error)?.error as Error | undefined;
   const loading = !error && queries.some((q) => q.isPending);
 
-  const kpis: { label: string; help: string; value: string; unit: string; alert?: boolean }[] = [
+  const kpis: DashboardKpi[] = [
     { label: L("kpi_open"), help: L("kpi_open_help"), value: fmt(sum.invoices), unit: currency },
     { label: L("kpi_net"), help: L("kpi_net_help"), value: fmt(sum.net), unit: currency },
     { label: L("kpi_overdue"), help: L("kpi_overdue_help"), value: fmt(sum.overdue), unit: currency, alert: sum.overdue > 0 },
@@ -92,37 +75,11 @@ export default function AccountsReceivable() {
       ) : !error && (<>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2"><FiscalYearLabel /><ARReconciliation asOf={today} /></div>
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
-          {kpis.map((k) => (
-            <div key={k.label} className="card-elevated min-w-0 p-4">
-              <p className="text-[10px] font-medium uppercase leading-tight tracking-wider text-muted-foreground">{k.label}<HelpIcon text={k.help} /></p>
-              <p className={`mt-2 break-words text-lg font-semibold tabular-nums ${k.alert ? "text-destructive" : "text-foreground"}`}>{k.value} <span className="text-xs font-normal text-muted-foreground">{k.unit}</span></p>
-            </div>
-          ))}
-        </div>
+        <KpiRow kpis={kpis} />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {[{ title: L("aging"), data: agingData as Record<string, string | number>[], x: "bucket", y: "amount", name: L("kpi_net") }, { title: L("collections"), data: collections as Record<string, string | number>[], x: "label", y: "collected", name: L("collected") }].map((g) => (
-            <div key={g.y} className="card-elevated min-w-0 p-4">
-              <h3 className="mb-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">{g.title} ({currency})</h3>
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={g.data} barCategoryGap="20%">
-                    <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                    <XAxis dataKey={g.x} tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                    <YAxis tick={{ fontSize: 11 }} tickFormatter={compact} stroke="hsl(var(--muted-foreground))" />
-                    <Tooltip contentStyle={tooltip} formatter={(v: number) => [`${fmt(v)} ${currency}`, g.name]} />
-                    <Bar dataKey={g.y} fill="hsl(var(--primary))" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              {g.y === "amount" && (
-                <dl className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3 sm:grid-cols-5">
-                  {agingData.map((d) => <div key={d.bucket} className="text-center"><dt className="text-[10px] text-muted-foreground">{d.bucket}</dt><dd className="text-sm font-semibold tabular-nums">{fmt(d.amount)}</dd></div>)}
-                </dl>
-              )}
-            </div>
-          ))}
+          <BarPanel title={L("aging")} data={agingData} x="bucket" y="amount" name={L("kpi_net")} currency={currency} detail />
+          <BarPanel title={L("collections")} data={collections} x="label" y="collected" name={L("collected")} currency={currency} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

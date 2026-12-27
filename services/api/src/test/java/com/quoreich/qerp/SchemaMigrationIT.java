@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "506";
+  private static final String DERNIERE_MIGRATION = "510";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -992,7 +992,9 @@ class SchemaMigrationIT {
           "number_manual_journal_entry", "guard_journal_entry_draft", "journal_entry_lines_trace", "replace_journal_entry_lines",
           "lock_journal_entry_draft", "update_journal_entry", "delete_journal_entry",
           // V497 — balance âgée clients et comptes clients à date ; V498 — droit de comptabiliser ; V499 — résumé des écritures.
-          "ar_aging_at", "ar_ledger_at", "guard_entry_posting_right", "gl_entry_summary");
+          "ar_aging_at", "ar_ledger_at", "guard_entry_posting_right", "gl_entry_summary",
+          // V510 — fournisseurs : date comptable, répartition d'un avoir, comptes fournisseurs à date.
+          "ap_first_open_date", "ap_invoice_posting_date", "ap_invoice_expected_posting_date", "ap_credit_note_distribution", "ap_ledger_at");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1688,7 +1690,9 @@ class SchemaMigrationIT {
           // V496 — brouillons manuels.
           "journal_entries/trg_zw_number_manual_journal_entry", "journal_entries/trg_guard_journal_entry_draft",
           // V498 — comptabiliser est un droit à part.
-          "journal_entries/trg_guard_entry_posting_right");
+          "journal_entries/trg_guard_entry_posting_right",
+          // V510 — date comptable des factures fournisseurs.
+          "ap_invoices/trg_ap_invoice_posting_date");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

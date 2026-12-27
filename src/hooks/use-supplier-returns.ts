@@ -1,5 +1,5 @@
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -121,15 +121,38 @@ export function useAPCreditNotes(invoiceId?: string) {
   });
 }
 
+/** Part du HT d'un avoir : compte et sections analytiques (identifiants séparés par des virgules). */
+export type CreditNoteAccount = { account_id: string; account_code?: string | null; account_name?: string | null; sections: string; section_label?: string | null; amount: number };
+/** Répartition proposée par la base : comptes et sections de la facture, au prorata (V510). */
+export function useAPCreditNoteDistribution(invoiceId: string | undefined, subtotal: number) {
+  return useQuery({
+    queryKey: ["ap-credit-note-distribution", invoiceId, subtotal],
+    enabled: !!invoiceId && subtotal > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<CreditNoteAccount[]> => {
+      let rows: any[];
+      if (isApiEnabled()) rows = await apiGet<any[]>(`/api/v1/ap/invoices/${invoiceId}/credit-notes/distribution?subtotal=${subtotal}`);
+      else {
+        const { data, error } = await (supabase as any).rpc("ap_credit_note_distribution", { _invoice_id: invoiceId, _subtotal: subtotal });
+        if (error) throw error;
+        rows = data ?? [];
+      }
+      return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+    },
+    retry: false,
+  });
+}
+
 export function useCreateAPCreditNote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { invoiceId: string; reason: string; date: string; subtotal: number; tax: number; supplierReference: string }) => {
+    mutationFn: async (p: { invoiceId: string; reason: string; date: string; subtotal: number; tax: number; supplierReference: string; accounts?: CreditNoteAccount[] }) => {
+      const accounts = p.accounts?.map((a) => ({ account_id: a.account_id, sections: a.sections, amount: a.amount })) ?? null;
       if (isApiEnabled()) { await apiPost(`/api/v1/ap/invoices/${p.invoiceId}/credit-notes`, { reason: p.reason, credit_date: p.date, subtotal: p.subtotal,
-        tax_amount: p.tax, supplier_reference: p.supplierReference || null }); return; }
+        tax_amount: p.tax, supplier_reference: p.supplierReference || null, accounts }); return; }
       const { error } = await (supabase as any).rpc("create_ap_credit_note", {
         _invoice_id: p.invoiceId, _reason: p.reason, _credit_date: p.date, _subtotal: p.subtotal, _tax_amount: p.tax,
-        _supplier_reference: p.supplierReference || null,
+        _supplier_reference: p.supplierReference || null, _accounts: accounts,
       });
       if (error) throw error;
     },

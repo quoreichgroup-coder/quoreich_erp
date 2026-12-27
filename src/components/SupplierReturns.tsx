@@ -14,10 +14,14 @@ import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useGLAccounts } from "@/hooks/use-gl-data";
+import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
+import { round2 } from "@/lib/invoice-lines";
+import { tr } from "@/i18n";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import {
   useAPCreditNotes, useCreateAPCreditNote, useCreateSupplierReturn, useCreditSupplierReturn, useSupplierReturns,
-  type APCreditNote, type SupplierReturn,
+  useAPCreditNoteDistribution, type APCreditNote, type CreditNoteAccount, type SupplierReturn,
 } from "@/hooks/use-supplier-returns";
 import { creditNoteRoom, creditTax, returnableLines, returnValue, validateSupplierReturn, type PoLineRef } from "@/lib/supplier-return";
 
@@ -288,6 +292,40 @@ export function SupplierReturnsList() {
   );
 }
 
+type SplitRow = Omit<CreditNoteAccount, "amount"> & { amount: string };
+/** Comptes crédités par l'avoir : ceux de la facture, au prorata, modifiables ligne par ligne (V510, D2). */
+function CreditSplit({ rows, onChange, modified, onReset }: { rows: SplitRow[]; onChange: (rows: SplitRow[]) => void; modified: boolean; onReset: () => void }) {
+  const { data: accounts = [] } = useGLAccounts();
+  const choices = lineAccountChoices(accounts);
+  const set = (i: number, patch: Partial<SplitRow>) => onChange(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const L = (key: string, values?: Record<string, unknown>) => tr(`payables:credit_split.${key}`, values);
+  return (
+    <fieldset className="min-w-0 space-y-2 rounded-md border border-border p-3" data-testid="ap-credit-split">
+      <legend className="px-1 text-xs font-medium">{L("title")}</legend>
+      <p className="text-[11px] text-muted-foreground">{L("help")}</p>
+      {rows.map((r, i) => (
+        <div key={i} className="grid min-w-0 grid-cols-[minmax(0,1fr)_7rem_auto] items-center gap-2">
+          <div className="min-w-0">
+            <select aria-label={L("account_line", { line: i + 1 })} value={r.account_id} onChange={(e) => set(i, { account_id: e.target.value })}
+              className="h-8 w-full min-w-0 rounded-md border border-input bg-background px-1.5 text-xs">
+              {!r.account_id && <option value="" />}
+              {choices.map((g) => <optgroup key={g.label} label={g.label}>{g.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}</optgroup>)}
+              {r.account_id && !choices.some((g) => g.accounts.some((a) => a.id === r.account_id)) && <option value={r.account_id}>{r.account_code ? `${r.account_code} ${r.account_name ?? ""}` : L("current")}</option>}
+            </select>
+            {r.section_label && <p className="truncate text-[11px] text-muted-foreground">{L("sections")} : {r.section_label}</p>}
+          </div>
+          <Input aria-label={L("amount_line", { line: i + 1 })} className="h-8 text-right text-xs" inputMode="decimal" value={r.amount} onChange={(e) => set(i, { amount: e.target.value })} />
+          <Button type="button" variant="ghost" size="sm" className="h-8 px-2 max-sm:min-h-11" aria-label={L("remove", { line: i + 1 })} disabled={rows.length < 2} onClick={() => onChange(rows.filter((_, j) => j !== i))}>×</Button>
+        </div>
+      ))}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" className="h-7 text-xs max-sm:min-h-11" onClick={() => onChange([...rows, { account_id: "", sections: "", amount: "" }])}>{L("add")}</Button>
+        {modified && <Button type="button" variant="link" size="sm" className="h-7 px-0 text-xs max-sm:min-h-11" onClick={onReset}>{L("reset")}</Button>}
+      </div>
+    </fieldset>
+  );
+}
+
 /** Avoir fournisseur saisi sur une facture approuvée (remise, erreur de prix, retour hors réception…). */
 export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: APInvoice; open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   const { data: notes = [] } = useAPCreditNotes(open ? inv.id : undefined);
@@ -300,13 +338,23 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
   const [tax, setTax] = useState("");
   const [reference, setReference] = useState("");
   const s = num(sub), t = num(tax);
+  const { data: proposed = [], error: splitError } = useAPCreditNoteDistribution(open ? inv.id : undefined, s > 0 && s <= room.subtotal ? s : 0);
+  // Répartition modifiée : gardée telle quelle ; sinon celle de la facture suit le montant saisi.
+  const [custom, setCustom] = useState<SplitRow[] | null>(null);
+  const rows: SplitRow[] = custom ?? (s > 0 ? proposed.map((p) => ({ ...p, amount: String(p.amount) })) : []);
+  const splitSum = round2(rows.reduce((sum, r) => sum + num(r.amount), 0));
+  const firstDate = (inv as { posting_date?: string | null }).posting_date ?? inv.invoice_date;
+  const reset = () => { setReason(""); setSub(""); setTax(""); setReference(""); setCustom(null); };
   const error = !reason.trim() ? "Le motif est obligatoire."
+    : date < firstDate ? tr("payables:credit_split.date_before", { date: dateFr(firstDate) })
     : s < 0 || t < 0 || s + t <= 0 ? "Saisissez un montant HT et / ou une TVA."
     : s > room.subtotal ? `HT au plus ${fmt(room.subtotal)} (HT de la facture moins les avoirs reçus).`
-    : t > room.tax ? `TVA au plus ${fmt(room.tax)}.` : null;
+    : t > room.tax ? `TVA au plus ${fmt(room.tax)}.`
+    : custom && s > 0 && (splitSum !== round2(s) || rows.some((r) => !r.account_id || num(r.amount) <= 0))
+      ? tr("payables:credit_split.gap", { sum: fmt(splitSum), total: fmt(s) }) : null;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <SidePanelContent size="form" returnFocusRef={returnFocusRef} className="max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base">
+      <SidePanelContent size="form" returnFocusRef={returnFocusRef} className="max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11">
         <DialogHeader>
           <DialogTitle className="text-sm">Avoir fournisseur sur la facture {inv.invoice_number}</DialogTitle>
           <DialogDescription className="text-xs">
@@ -338,14 +386,16 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
               <Input id="ap-credit-date" type="date" className="h-8 text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
+          {s > 0 && <CreditSplit rows={rows} onChange={setCustom} modified={!!custom} onReset={() => setCustom(null)} />}
+          {splitError && <p className="text-xs text-destructive" role="alert">{(splitError as Error).message}</p>}
           <p className="text-xs font-medium">Total TTC : {fmt(s + t)} {base}</p>
           {error && (reason || sub) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
           <Button size="sm" disabled={!!error || create.isPending}
-            onClick={() => create.mutate({ invoiceId: inv.id, reason: reason.trim(), date, subtotal: s, tax: t, supplierReference: reference.trim() },
-              { onSuccess: () => { setReason(""); setSub(""); setTax(""); setReference(""); onClose(); } })}>
+            onClick={() => create.mutate({ invoiceId: inv.id, reason: reason.trim(), date, subtotal: s, tax: t, supplierReference: reference.trim(),
+              accounts: custom && s > 0 ? rows.map((r) => ({ ...r, amount: num(r.amount) })) : undefined }, { onSuccess: () => { reset(); onClose(); } })}>
             Comptabiliser l'avoir
           </Button>
         </DialogFooter>

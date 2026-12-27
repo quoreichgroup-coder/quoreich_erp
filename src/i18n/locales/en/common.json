@@ -800,6 +800,7 @@
       "RECON_AR": "Customer reconciliation",
       "RECON_ADVANCES": "Customer advance reconciliation",
       "RECON_AP": "Supplier reconciliation",
+      "RECON_AP_ADVANCES": "Supplier advance reconciliation",
       "RECON_TRE": "Treasury reconciliation",
       "RECON_STK": "Stock reconciliation",
       "RECON_FA_GROSS": "Fixed asset reconciliation (gross value)",

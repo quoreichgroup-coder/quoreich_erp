@@ -42,7 +42,9 @@ public class PayableController {
   static final Set<String> INVOICE = Set.of("invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id",
       // V390 — échéance saisie et dates de réception (la base calcule l'échéance sinon).
-      "due_date_manual", "invoice_received_date", "goods_received_date");
+      "due_date_manual", "invoice_received_date", "goods_received_date",
+      // V510 — date comptable (vide : date de facture, ou premier jour ouvert à l'approbation).
+      "posting_date");
   static final Set<String> PAYMENT = Set.of("ap_invoice_id", "amount", "payment_date", "payment_method", "reference", "bank_account_id");
   static final Set<String> GENERAL = Set.of("default_currency", "default_payment_method", "po_required", "three_way_match",
       "early_payment_discount_pct", "discount_window_days",
@@ -214,10 +216,10 @@ public class PayableController {
   @GetMapping("/payments")
   @Operation(operationId = "listApPayments", summary = "Paiements fournisseurs (avec la facture et le fournisseur)")
   public JsonNode payments() {
-    return sql.list("SELECT p.id, p.payment_date, p.amount, p.payment_method, p.reference, p.reversal_of, p.reversal_reason, p.ap_invoice_id, p.created_at,"
-        + " (SELECT to_jsonb(x) FROM (SELECT i.invoice_number, (SELECT to_jsonb(s) FROM (SELECT name FROM public.suppliers WHERE id = i.supplier_id) s) AS supplier"
+    return sql.list("SELECT p.id, p.payment_date, p.amount, p.cash_amount, p.withholding_amount, p.currency, p.fx_amount, p.payment_method, p.reference, p.reversal_of, p.reversal_reason, p.ap_invoice_id, p.created_at,"
+        + " (SELECT to_jsonb(x) FROM (SELECT i.invoice_number, i.invoice_date, (SELECT to_jsonb(s) FROM (SELECT name, legal_name FROM public.suppliers WHERE id = i.supplier_id) s) AS supplier"
         + " FROM public.ap_invoices i WHERE i.id = p.ap_invoice_id) x) AS invoice"
-        + " FROM public.payments p WHERE p.payment_type = 'ap_payment' ORDER BY p.payment_date DESC, p.created_at DESC LIMIT 1000");
+        + " FROM public.payments p WHERE p.payment_type = 'ap_payment' ORDER BY p.payment_date DESC, p.created_at DESC");
   }
 
   @PostMapping("/payments/{id}/reversal")
@@ -264,7 +266,14 @@ public class PayableController {
   @GetMapping("/aging/ledger")
   @Operation(operationId = "getApPayableLedger", summary = "Solde créditeur des comptes fournisseurs à date (rôle AP_PAYABLE, V240)")
   public JsonNode agingLedger(@RequestParam(required = false) java.time.LocalDate asOf) {
-    return sql.one("SELECT public.ap_payable_ledger_at(?) AS ledger", asOf == null ? java.time.LocalDate.now() : asOf);
+    java.time.LocalDate d = asOf == null ? java.time.LocalDate.now() : asOf;
+    return sql.one("SELECT public.ap_payable_ledger_at(?) AS ledger, l.* FROM (SELECT 1) x LEFT JOIN public.ap_ledger_at(?) l ON true", d, d);
+  }
+
+  @GetMapping("/invoices/{id}/posting-date")
+  @Operation(operationId = "getApInvoicePostingDate", summary = "Date comptable de la facture, ou celle qu'elle prendrait à l'approbation (V510)")
+  public JsonNode postingDate(@PathVariable UUID id) {
+    return sql.one("SELECT public.ap_invoice_expected_posting_date(?) AS posting_date", id);
   }
 
   @GetMapping("/opening-batches")
