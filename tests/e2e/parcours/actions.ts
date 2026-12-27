@@ -96,3 +96,21 @@ export async function assurerRoleApprobateur(browser: import("@playwright/test")
     await expect(detenu).toHaveCount(1);
   }
 }
+
+/**
+ * Une caisse ne devient jamais négative (V514) : elle est alimentée par la banque avant de payer en espèces.
+ * L'écran propose la banque et la caisse par défaut ; renvoie le nom de la caisse alimentée.
+ */
+export async function alimenterCaisse(page: Page, montant = "500000"): Promise<string> {
+  await page.goto("/treasury/transactions");
+  await page.getByRole("button", { name: "Virement entre comptes" }).click();
+  const d = page.getByRole("dialog");
+  const caisse = d.getByLabel("Compte crédité");
+  await expect(caisse).not.toHaveValue("");
+  const nom = (await caisse.locator("option:checked").innerText()).trim();
+  await d.getByLabel("Montant").fill(montant);
+  await d.getByLabel("Référence").fill("Approvisionnement de la caisse");
+  await d.getByRole("button", { name: "Enregistrer le virement" }).click();
+  await expect(d).toBeHidden();
+  return nom;
+}

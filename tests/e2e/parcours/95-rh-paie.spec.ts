@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller } from "./outils";
-import { pageApprobateur } from "./actions";
+import { alimenterCaisse, pageApprobateur } from "./actions";
 
 /*
  * RH et paie (V80–V102) : règles de paie de la société saisies puis confirmées ; référentiels (contrat, service)
@@ -343,9 +343,11 @@ test("RH et paie : règles confirmées, référentiels, salarié, cycle approuv�
   await expect(lot, "le salarié payé en espèces n'est pas dans le virement").not.toContainText(`${nom} Issa`);
 
   obs.etape("lot en espèces : caisse, sans fichier, soldé après approbation");
+  const caisseAlimentee = await alimenterCaisse(page);
+  await page.goto("/hr/payments");
   const caisses = page.getByLabel("Compte de trésorerie payeur");
   await cycles.selectOption(await cycles.locator("option", { hasText: new RegExp(`^${periode} `) }).getAttribute("value") ?? "");
-  await caisses.selectOption(await caisses.locator("option", { hasText: /· caisse$/ }).first().getAttribute("value") ?? "");
+  await caisses.selectOption(await caisses.locator("option", { hasText: caisseAlimentee }).first().getAttribute("value") ?? "");
   await expect(page.getByLabel("Format de fichier"), "pas de format pour une caisse").toHaveCount(0);
   await page.getByRole("button", { name: "Préparer le lot" }).click();
   const especes = page.locator("article").filter({ hasText: "Espèces" }).filter({ hasText: `${nom} Issa` }).first();

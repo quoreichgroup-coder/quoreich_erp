@@ -30,6 +30,7 @@ async function seed(page: Page) {
   await page.route("**/rest/v1/rpc/my_access", route => route.fulfill({ json: { roles: ["admin"], permissions } }));
   await page.route("**/rest/v1/rpc/ensure_bank_statement_rules", route => route.fulfill({ json: 0 }));
   await page.route("**/rest/v1/rpc/bank_statement_rule_matches", route => route.fulfill({ json: [{ line_id: "l1", rule_id: "r1", gl_account_id: "g-631100", label: "Frais bancaires" }] }));
+  await page.route("**/rest/v1/rpc/treasury_refused_counterparts", route => route.fulfill({ json: ["g-521100", "g-571000"].map(gl_account_id => ({ gl_account_id, reason: "Compte de trésorerie" })) }));
   await seedTables(page, {
     bank_accounts: accounts, gl_accounts: gl, bank_statements: [statement], bank_statement_lines: lines, bank_statement_rules: rules, bank_transactions: [],
     bank_reconciliations: [], treasury_settings: { tenant_id: "t-1", auto_apply_statement_rules: false, statement_continuity_check: true },

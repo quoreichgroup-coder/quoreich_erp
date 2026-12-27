@@ -1,7 +1,8 @@
 # 69. Stabilisation du couple Trésorerie et Grand livre
 
 27/12/2026. Branche `module/gl-tresorerie`, partie de `main` (V513). Suite des audits 37 et 53, sur le modèle des audits 67 et 68.
-**État : audit terminé, aucune ligne de code modifiée. Les décisions D1 à D9 attendent le propriétaire.**
+**État : D1 à D9 acceptées par le propriétaire le 27/12/2026, lots A à H développés (V514 à V519), pas en production.**
+Demande ajoutée le même jour : « Prévoit des rapprochements automatiques aussi ». Voir § 7.
 
 ## 1. Méthode
 
@@ -62,7 +63,7 @@ habilité ; les boutons normaux ne les provoquent pas.
 
 Je ne propose donc pas de lot de saisie en Trésorerie. Les règlements restent dans les lots Clients et Fournisseurs.
 
-## 5. Décisions demandées
+## 5. Décisions acceptées
 
 | N° | Question | Proposition |
 |---|---|---|
@@ -96,6 +97,32 @@ immobilisations. Un compte en monnaie de la société doit garder exactement les
 **Avant toute mise en production :** compter les cas existants de T12, T15, T16, T17 et T18, avec l'accord du propriétaire. Aucune
 correction automatique des données passées.
 
-## 7. Source
+## 7. Livré
+
+| Lot | Migration | Anomalies | Contenu |
+|---|---|---|---|
+| A | V514 | T13 à T18, T20, T22, T25 | Rapprochements, relevés et clôtures écrits par les seules fonctions. Rapprochement validé figé, réouverture du dernier avec motif (`treasury.reopen_recon`). Contreparties clients, fournisseurs et trésorerie refusées. Caisse jamais négative à sa date. |
+| B | V515 | T11, T19 | Groupes de rapprochement (`bank_matches`), écart toléré comptabilisé. **Automatique** : à l'import, à chaque nouveau mouvement, et par un bouton pour tout le compte ; règlements saisis ensemble traités comme un seul choix. |
+| C | V516 | T21 | Points de trésorerie à la clôture, niveau réglable (`close_control`). |
+| D | V517 | T12 | Valeur en monnaie de la société sur chaque mouvement, virement entre devises, réévaluation directe en 676 / 776. |
+| E | V518 | T23 | Mouvement à plusieurs contreparties, TVA et section par ligne, frais dans le virement, TVA dans les règles d'affectation. |
+| F | aucune | T24 | Listes au tableau commun, pièces en panneau, règlement ou acompte prérempli depuis la ligne de banque. |
+| G | V519 | D9 | Arrêtés de caisse `ARC-AAAA-####`, écart motivé et comptabilisé, procès-verbal. |
+| H | aucune | T26 | `docs/guides/tutoriel-tresorerie.md`, parcours `153-tresorerie-complete`. |
+
+**Règle du rapprochement automatique :** une ligne n'est rapprochée seule que si un seul candidat convient (montant, date, référence).
+Deux cas possibles restent au choix de l'utilisateur. Une ligne détachée à la main n'est pas rapprochée de nouveau toute seule.
+
+### Contrôles
+
+CONTROLES
+
+### Reste à décider ou à faire
+
+- Compter en production les cas de T12, T15, T16, T17 et T18 avant toute mise en production, avec l'accord du propriétaire.
+- Réévaluation directe des comptes en devise (676 / 776) : à confirmer par l'expert-comptable.
+- Le tutoriel existe en français seulement.
+
+## 8. Source
 
 - [Sage 300 2023, Bank Services User's Guide](https://docs.sage.com/docs/en/customer/300erp/2023/open/Sage300_BankServices_UserGuide.pdf)
