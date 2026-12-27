@@ -407,6 +407,12 @@
     "l_refund_credit": "Remboursement d'avoir"
   },
   "settings": {
+    "close_control": "Factures non traitées à la clôture",
+    "close_off": "Ne pas contrôler",
+    "close_info": "Informer",
+    "close_warning": "Avertir",
+    "close_block": "Bloquer la clôture",
+    "close_control_hint": "La préparation de clôture du grand livre signale les factures en brouillon.",
     "tab_general": "Général",
     "tab_glposting": "Comptabilisation",
     "tab_payment": "Conditions de paiement",

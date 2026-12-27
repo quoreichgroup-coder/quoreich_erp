@@ -407,6 +407,12 @@
     "l_refund_credit": "Credit note refund"
   },
   "settings": {
+    "close_control": "Unprocessed invoices at period close",
+    "close_off": "No check",
+    "close_info": "Inform",
+    "close_warning": "Warn",
+    "close_block": "Block the close",
+    "close_control_hint": "The general ledger close checklist reports draft invoices.",
     "tab_general": "General",
     "tab_glposting": "Posting",
     "tab_payment": "Payment terms",

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "511";
+  private static final String DERNIERE_MIGRATION = "513";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -159,6 +159,8 @@ class SchemaMigrationIT {
   private static final Set<String> CLES_AUTH_AJOUTEES = Set.of(
       // V492 — auteur du lot de saisie.
       "ar_invoice_batches/ar_invoice_batches_created_by_fkey",
+      // V513 — lots de saisie des factures fournisseurs.
+      "ap_invoice_batches/ap_invoice_batches_created_by_fkey",
       // V495 — auteur du lot de saisie d'écritures.
       "gl_entry_batches/gl_entry_batches_created_by_fkey",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -417,6 +419,8 @@ class SchemaMigrationIT {
           "gl_entry_batches",
           // V511 — crédits fournisseurs.
           "ap_credit_note_lines", "ap_supplier_refunds",
+          // V513 — lots de saisie des factures fournisseurs.
+          "ap_invoice_batches",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -998,7 +1002,10 @@ class SchemaMigrationIT {
           // V510 — fournisseurs : date comptable, répartition d'un avoir, comptes fournisseurs à date.
           "ap_first_open_date", "ap_invoice_posting_date", "ap_invoice_expected_posting_date", "ap_credit_note_distribution", "ap_ledger_at",
           // V511 — crédits fournisseurs : imputation, remboursement, avoir sans facture.
-          "apply_supplier_credit_note", "refund_supplier_credit", "create_supplier_credit_note");
+          "apply_supplier_credit_note", "refund_supplier_credit", "create_supplier_credit_note",
+          // V512 — factures non traitées à la clôture ; V513 — lots de saisie des factures fournisseurs.
+          "invoice_close_issues", "assign_ap_invoice_batch", "create_ap_invoice_batch", "delete_ap_invoice_batch", "move_ap_invoices_to_batch",
+          "submit_ap_invoice_batch", "ap_invoice_entry_preview", "ap_invoice_batch_entries");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1381,7 +1388,9 @@ class SchemaMigrationIT {
           // V495 — lots de saisie des écritures manuelles.
           "gl_entry_batches/Lecture société",
           // V511 — crédits fournisseurs.
-          "ap_credit_note_lines/Lecture société", "ap_supplier_refunds/Lecture société");
+          "ap_credit_note_lines/Lecture société", "ap_supplier_refunds/Lecture société",
+          // V513 — lots de saisie des factures fournisseurs.
+          "ap_invoice_batches/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1691,6 +1700,8 @@ class SchemaMigrationIT {
           "expense_reports/trg_check_budget_on_expense_report",
           // V492 — lot de saisie attribué par la base.
           "ar_invoices/trg_ar_invoice_batch",
+          // V513 — rangement d'une facture fournisseur dans son lot de saisie.
+          "ap_invoices/trg_ap_invoice_batch",
           // V495 — lot de saisie d'une écriture manuelle.
           "journal_entries/trg_guard_gl_entry_batch",
           // V496 — brouillons manuels.
@@ -1718,6 +1729,7 @@ class SchemaMigrationIT {
       "ap_invoice_due_status",
       // V492 — état calculé des lots de saisie.
       "ar_invoice_batch_summary",
+      "ap_invoice_batch_summary",
       // V495 — état calculé des lots de saisie d'écritures.
       "gl_entry_batch_summary");
 

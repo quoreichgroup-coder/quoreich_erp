@@ -64,6 +64,8 @@ export interface APInvoice {
   approval_status: string;
   created_by: string;
   created_at: string;
+  /** V513 : lot de saisie (vide sur les factures antérieures et les dettes reprises). */
+  entry_batch_id?: string | null;
   /** V476 : dépassement de budget signalé à la soumission (facture sans commande) et dérogation accordée. */
   budget_warning?: string | null;
   budget_override_reason?: string | null;

@@ -134,6 +134,13 @@ function GeneralTab() {
             <option value="1">{tr("receivables:settings.enabled")}</option><option value="0">{tr("receivables:settings.disabled_manual_lettering")}</option>
           </select>
         </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs" htmlFor="ar-close-control">{tr("receivables:settings.close_control")}</Label>
+          <select id="ar-close-control" className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs" value={form.close_control ?? "warning"} onChange={e => setForm((f: any) => ({ ...f, close_control: e.target.value }))}>
+            {(["off", "info", "warning", "block"] as const).map((k) => <option key={k} value={k}>{tr(`receivables:settings.close_${k}`)}</option>)}
+          </select>
+          <p className="text-[11px] text-muted-foreground">{tr("receivables:settings.close_control_hint")}</p>
+        </div>
         <label className="block space-y-1.5">
           <span className="text-xs">{tr("receivables:settings.late_interest")}</span>
           <Input type="number" step="0.1" className="h-9 text-xs" value={form.late_payment_interest_pct ?? ""} onChange={e => setForm((f: any) => ({ ...f, late_payment_interest_pct: parseFloat(e.target.value) || 0 }))} />

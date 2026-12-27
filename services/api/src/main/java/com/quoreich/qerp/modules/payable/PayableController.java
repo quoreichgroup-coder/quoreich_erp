@@ -2,6 +2,7 @@ package com.quoreich.qerp.modules.payable;
 
 import static com.quoreich.qerp.platform.Sql.args;
 
+import com.quoreich.qerp.platform.ApiRefusal;
 import com.quoreich.qerp.platform.Sql;
 import com.quoreich.qerp.platform.ExactJsonPayload;
 import io.swagger.v3.oas.annotations.Operation;
@@ -39,7 +40,9 @@ public class PayableController {
       "default_forwarder_id", "default_transport_mode",
       // V390 — date de base de l'échéance propre au fournisseur (NULL = règle de la société).
       "terms_date_basis");
-  static final Set<String> INVOICE = Set.of("invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
+  /** V513 — lots de saisie des factures fournisseurs. */
+  static final Set<String> ACTIONS = Set.of("create_ap_invoice_batch", "delete_ap_invoice_batch", "move_ap_invoices_to_batch", "submit_ap_invoice_batch", "ap_invoice_batch_entries");
+  static final Set<String> INVOICE = Set.of("entry_batch_id", "invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id",
       // V390 — échéance saisie et dates de réception (la base calcule l'échéance sinon).
       "due_date_manual", "invoice_received_date", "goods_received_date",
@@ -54,7 +57,9 @@ public class PayableController {
       // V390 — date de base de l'échéance (modèle Oracle) et délai d'acceptation après réception.
       "terms_date_basis", "receipt_acceptance_days", "auto_lettering",
       // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
-      "opening_date_from_gl");
+      "opening_date_from_gl",
+      // V512 — factures non traitées à la clôture.
+      "close_control");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
   static final Set<String> METHOD = Set.of("code", "label", "is_default", "is_active");
   static final Set<String> WITHHOLDING = Set.of("category", "rate_pct", "gl_account", "is_active", "base", "min_base", "valid_from", "valid_to");
@@ -155,6 +160,19 @@ public class PayableController {
   @Operation(operationId = "decideApInvoice", summary = "Approuver ou rejeter un niveau (jamais l'auteur, motif pour rejeter)")
   public JsonNode decide(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.call("ap_invoice_decide", args("_approval_id", id, "_approve", body.get("approve"), "_comment", body.get("comment")));
+  }
+
+  @GetMapping("/invoice-batches")
+  @Operation(operationId = "listApInvoiceBatches", summary = "Lots de saisie des factures fournisseurs, avec leur état calculé et leurs lots du grand livre (V513)")
+  public JsonNode invoiceBatches() {
+    return sql.list("SELECT * FROM public.ap_invoice_batch_summary ORDER BY created_at DESC, batch_number DESC");
+  }
+
+  @PostMapping("/actions/{function}")
+  @Operation(operationId = "runApAction", summary = "Opération sur les lots de saisie fournisseurs (liste autorisée, V513)")
+  public JsonNode action(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
+    if (!ACTIONS.contains(function)) throw new ApiRefusal(404, "Opération inconnue : " + function);
+    return sql.call(function, a == null ? Map.of() : a);
   }
 
   @PostMapping("/invoices/with-lines")

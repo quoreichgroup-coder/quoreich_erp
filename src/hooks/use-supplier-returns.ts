@@ -1,6 +1,7 @@
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -69,7 +70,7 @@ export function useCreateSupplierReturn() {
     },
     onSuccess: (_d, p) => {
       for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(p.invoiceId ? "Retour enregistré, avoir fournisseur comptabilisé" : "Retour fournisseur enregistré");
+      toast.success(p.invoiceId ? tr("payables:returns.saved_credited") : tr("payables:returns.saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -88,7 +89,7 @@ export function useCreditSupplierReturn() {
     },
     onSuccess: () => {
       for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Avoir fournisseur comptabilisé et imputé sur la facture");
+      toast.success(tr("payables:returns.credited"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -159,7 +160,7 @@ export function useCreateAPCreditNote() {
     },
     onSuccess: () => {
       for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Avoir fournisseur comptabilisé et imputé sur la facture");
+      toast.success(tr("payables:returns.credited"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

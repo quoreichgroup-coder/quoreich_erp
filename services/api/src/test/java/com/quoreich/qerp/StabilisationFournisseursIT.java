@@ -68,6 +68,11 @@ class StabilisationFournisseursIT {
       return id;
     }
 
+    void reglage(String colonne, String valeur) {
+      owner("INSERT INTO ap_general_settings (tenant_id, " + colonne + ") VALUES ('" + id + "', '" + valeur + "') ON CONFLICT (tenant_id) DO UPDATE SET "
+          + colonne + " = EXCLUDED." + colonne);
+    }
+
     String demander(String sql) throws SQLException {
       return asUser(user, sql);
     }
@@ -257,6 +262,73 @@ class StabilisationFournisseursIT {
     String reste = s.demander("SELECT create_supplier_credit_note('" + s.tva + "', 'Remise', '2032-01-10', " + lignes + ")::text");
     String g = s.facture("TS-013", "2032-01-12");
     assertThatThrownBy(() -> s.demander("SELECT apply_supplier_credit_note('" + g + "', '" + reste + "', 100, '2032-01-15')::text")).hasMessageContaining("autre fournisseur");
+  }
+
+  @Test
+  @DisplayName("F10 / D7 : factures non traitées signalées à la clôture ; avertir par défaut, bloquer ou taire selon la société")
+  void facturesNonTraiteesALaCloture() throws SQLException {
+    Societe s = Societe.creer(8);
+    String etape = "SELECT status || ' ' || blocking || ' ' || issues FROM gl_close_checklist('2031-03') WHERE code = 'AP_INVOICES'";
+    assertThat(s.demander(etape)).isEqualTo("pass false 0");
+    String f = s.brouillon("TS-080", "2031-03-28");
+    s.brouillon("TS-081", "2031-04-02");
+    assertThat(s.demander(etape)).as("avertir par défaut ; avril ne compte pas").isEqualTo("warning false 1");
+    assertThat(s.demander("SELECT detail FROM gl_close_checklist('2031-03') WHERE code = 'AP_INVOICES'")).contains("TS-080").doesNotContain("TS-081");
+    s.reglage("close_control", "block");
+    assertThat(s.demander(etape)).isEqualTo("fail true 1");
+    s.demander("UPDATE ap_invoices SET posting_date = '2031-04-01' WHERE id = '" + f + "' RETURNING id::text");
+    assertThat(s.demander(etape)).as("comptabilisée le mois suivant : le mois se clôt").isEqualTo("pass false 0");
+    s.demander("UPDATE ap_invoices SET posting_date = NULL WHERE id = '" + f + "' RETURNING id::text");
+    s.reglage("close_control", "off");
+    assertThat(s.demander(etape)).as("contrôle désactivé : étape absente").isNull();
+
+    String client = texte("SELECT gen_random_uuid()::text");
+    owner("INSERT INTO customers (id, tenant_id, name) VALUES ('" + client + "', '" + s.id + "', 'Boulangerie Wend Konta');"
+        + "INSERT INTO ar_invoices (tenant_id, invoice_number, customer_id, invoice_date, due_date, subtotal, tax_amount, total, status, created_by) VALUES ('"
+        + s.id + "', 'BR-1', '" + client + "', '2031-03-15', '2031-04-15', 50000, 0, 50000, 'draft', '" + s.user + "')");
+    assertThat(s.demander("SELECT status || ' ' || issues FROM gl_close_checklist('2031-03') WHERE code = 'AR_INVOICES'")).isEqualTo("warning 1");
+  }
+
+  @Test
+  @DisplayName("F12 / D6 : le lot se soumet en une fois, chaque facture se comptabilise à son approbation")
+  void lotsDeSaisie() throws SQLException {
+    Societe s = Societe.creer(9);
+    String mars = s.brouillon("TS-090", "2031-03-05");
+    String lotMars = texte("SELECT entry_batch_id::text FROM ap_invoices WHERE id = '" + mars + "'");
+    assertThat(texte("SELECT auto_period FROM ap_invoice_batches WHERE id = '" + lotMars + "'")).as("rangement automatique du mois").isEqualTo("2031-03");
+    String avril = s.brouillon("TS-091", "2031-04-05");
+    String lot = s.demander("SELECT id::text FROM create_ap_invoice_batch('Transports du chantier Kaya')");
+    assertThatThrownBy(() -> s.demander("SELECT move_ap_invoices_to_batch(ARRAY['" + avril + "']::uuid[], '" + lotMars + "')::text")).hasMessageContaining("2031-03");
+    String faux = s.brouillon("TS-092", "2031-03-07");
+    owner("UPDATE ap_invoices SET control_total = 1 WHERE id = '" + faux + "'");
+    assertThat(s.demander("SELECT move_ap_invoices_to_batch(ARRAY['" + mars + "', '" + avril + "', '" + faux + "']::uuid[], '" + lot + "')::text")).isEqualTo("3");
+    assertThatThrownBy(() -> s.demander("SELECT delete_ap_invoice_batch('" + lot + "')::text")).hasMessageContaining("seul un lot vide");
+    s.reglage("po_required", "optional");
+
+    String resultat = "string_agg(invoice_number || ':' || submitted || ':' || (code IS NOT NULL), ' ' ORDER BY invoice_number)";
+    String refus = "TS-092:false:true";
+    String avant = texte("SELECT count(*) || ' ' || (SELECT count(*) FROM ap_invoice_approvals WHERE tenant_id = '" + s.id + "') FROM journal_entries WHERE tenant_id = '" + s.id + "'");
+    assertThat(s.demander("SELECT " + resultat + " FROM submit_ap_invoice_batch('" + lot + "', NULL, true)")).as("vérifier n'enregistre rien")
+        .isEqualTo("TS-090:false:false TS-091:false:false " + refus);
+    String prevu = "SELECT string_agg((x ->> 'debit')::numeric::int || '/' || (x ->> 'credit')::numeric::int || ' ' || (x -> 'account' ->> 'code'), ', ')"
+        + " FROM ap_invoice_batch_entries('" + lot + "', ARRAY['" + mars + "']::uuid[]) e, jsonb_array_elements(e.lines) x WHERE e.preview";
+    assertThat(s.demander(prevu)).isEqualTo("18000/0 44529, 100000/0 61899, 0/118000 401");
+    assertThat(texte("SELECT count(*) || ' ' || (SELECT count(*) FROM ap_invoice_approvals WHERE tenant_id = '" + s.id + "') FROM journal_entries WHERE tenant_id = '" + s.id + "'"))
+        .as("ni écriture ni approbation gardée par la vérification ou la prévision").isEqualTo(avant);
+
+    assertThat(s.demander("SELECT " + resultat + " FROM submit_ap_invoice_batch('" + lot + "')")).isEqualTo("TS-090:true:false TS-091:true:false " + refus);
+    assertThat(texte("SELECT draft_count || ' ' || submitted_count || ' ' || posted_count || ' ' || total::int FROM ap_invoice_batch_summary WHERE id = '" + lot + "'")).startsWith("1 2 0 ");
+    assertThat(texte("SELECT count(*)::text FROM journal_entries WHERE tenant_id = '" + s.id + "'")).as("soumettre ne comptabilise pas").isEqualTo("0");
+    assertThatThrownBy(() -> s.demander("SELECT move_ap_invoices_to_batch(ARRAY['" + mars + "']::uuid[], NULL)::text")).hasMessageContaining("brouillon ou rejetées");
+
+    owner("UPDATE ap_invoices SET approval_status = 'approved', status = 'open' WHERE id = '" + mars + "'");
+    assertThat(s.demander("SELECT preview || ' ' || (piece_number IS NOT NULL) || ' ' || jsonb_array_length(lines) FROM ap_invoice_batch_entries('" + lot + "', ARRAY['" + mars + "']::uuid[])"))
+        .isEqualTo("false true 3");
+    assertThat(texte("SELECT posted_count || ' ' || cardinality(gl_batches) FROM ap_invoice_batch_summary WHERE id = '" + lot + "'")).isEqualTo("1 1");
+
+    Societe autre = Societe.creer(10);
+    assertThatThrownBy(() -> autre.demander("SELECT invoice_number FROM submit_ap_invoice_batch('" + lot + "')")).hasMessageContaining("introuvable");
+    assertThat(autre.demander("SELECT count(*)::text FROM ap_invoice_batches WHERE id = '" + lot + "'")).isEqualTo("0");
   }
 
   private static void owner(String sql) {

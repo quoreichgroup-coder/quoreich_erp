@@ -17,6 +17,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
 import { round2 } from "@/lib/invoice-lines";
+import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import {
@@ -30,7 +31,7 @@ import { creditNoteRoom, creditTax, returnableLines, returnValue, validateSuppli
  * fournisseur » puis « avoir fournisseur »). Le retour part d'une réception validée ; l'avoir cite
  * une facture approuvée de la même commande. La base numérote, sort le stock, comptabilise et impute.
  */
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().split("T")[0];
 const num = (s: string | undefined) => Number(String(s ?? "").replace(",", ".")) || 0;
 
@@ -46,8 +47,8 @@ function InvoicePicker({ id, invoices, value, onChange, allowNone }: {
   const base = useBaseCurrency();
   return (
     <select id={id} className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:h-8 sm:text-xs" value={value} onChange={(e) => onChange(e.target.value)}>
-      {allowNone && <option value="">Aucune — avoir à recevoir plus tard</option>}
-      {!allowNone && <option value="">Choisir la facture…</option>}
+      {allowNone && <option value="">{tr("payables:returns.invoice_none")}</option>}
+      {!allowNone && <option value="">{tr("payables:returns.invoice_choose")}</option>}
       {invoices.map((i) => <option key={i.id} value={i.id}>{i.invoice_number} — {fmt(i.total)} {base}</option>)}
     </select>
   );
@@ -57,6 +58,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
   gr: { id: string; gr_number: string; po_id: string; receipt_date: string; lines?: any[] | null; po?: any };
   poLines: PoLineRef[]; open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null>;
 }) {
+  useTranslation("payables");
   const base = useBaseCurrency();
   const { data: returns = [] } = useSupplierReturns();
   const invoices = useCreditableInvoices(gr.po_id);
@@ -83,33 +85,30 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">Retour fournisseur sur la réception {gr.gr_number}</DialogTitle>
-          <DialogDescription className="text-xs">
-            Les quantités retournées sortent du stock au coût de la commande. Avec une facture choisie, l'avoir fournisseur
-            est comptabilisé aussitôt et réduit le reste à payer ; sinon il s'établira à réception de l'avoir du fournisseur.
-          </DialogDescription>
+          <DialogTitle className="text-sm">{tr("payables:returns.title_receipt", { number: gr.gr_number })}</DialogTitle>
+          <DialogDescription className="text-xs">{tr("payables:returns.intro")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="col-span-1 space-y-1.5 sm:col-span-2">
-              <Label className="text-xs" htmlFor="return-reason">Motif (obligatoire)</Label>
+              <Label className="text-xs" htmlFor="return-reason">{tr("payables:returns.reason_field")}</Label>
               <Input id="return-reason" className="h-11 text-base sm:h-8 sm:text-xs" value={reason} onChange={(e) => setReason(e.target.value)}
-                placeholder="Articles défectueux, erreur de référence, excédent livré…" />
+                placeholder={tr("payables:returns.reason_ph")} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="return-date">Date du retour</Label>
+              <Label className="text-xs" htmlFor="return-date">{tr("payables:returns.return_date")}</Label>
               <Input id="return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" min={gr.receipt_date} value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          <div role="region" aria-label="Lignes à retourner" tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
-          <Table scrollContainer={false} aria-label="Quantités à retourner au fournisseur" className="w-full min-w-[40rem] text-xs">
+          <div role="region" aria-label={tr("payables:returns.lines_region")} tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
+          <Table scrollContainer={false} aria-label={tr("payables:returns.lines_table")} className="w-full min-w-[40rem] text-xs">
             <thead><tr className="text-muted-foreground border-b border-border">
-              <th className="text-left py-1">Article</th><th className="text-right">Reçu</th><th className="text-right">Déjà retourné</th>
-              <th className="text-right">Retournable</th><th className="text-right">Coût unitaire</th><th className="text-right w-28">À retourner</th>
+              <th className="text-left py-1">{tr("payables:returns.item")}</th><th className="text-right">{tr("payables:returns.received")}</th><th className="text-right">{tr("payables:returns.already")}</th>
+              <th className="text-right">{tr("payables:returns.returnable")}</th><th className="text-right">{tr("payables:returns.unit_cost")}</th><th className="text-right w-28">{tr("payables:returns.to_return")}</th>
             </tr></thead>
             <tbody>
               {lines.length === 0 ? (
-                <tr><td colSpan={6} className="py-4 text-center text-muted-foreground">Aucune ligne reçue.</td></tr>
+                <tr><td colSpan={6} className="py-4 text-center text-muted-foreground">{tr("payables:returns.no_line")}</td></tr>
               ) : lines.map((l, i) => (
                 <tr key={l.id} className="border-b border-border/50">
                   <td className="py-1">{l.description}</td>
@@ -118,41 +117,37 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
                   <td className="text-right tabular-nums">{fmt(l.returnable)}</td>
                   <td className="text-right tabular-nums">{fmt(l.unit_cost)}</td>
                   <td className="text-right">
-                    <Input aria-label={`Quantité à retourner ligne ${i + 1}`} className="h-11 text-base text-right sm:h-8 sm:text-xs" inputMode="decimal"
+                    <Input aria-label={tr("payables:returns.quantity_line", { line: i + 1 })} className="h-11 text-base text-right sm:h-8 sm:text-xs" inputMode="decimal"
                       disabled={l.returnable <= 0} value={qtys[l.id] ?? ""} onChange={(e) => setQtys({ ...qtys, [l.id]: e.target.value })} />
                   </td>
                 </tr>
               ))}
             </tbody>
-            <tfoot><tr className="font-medium"><td colSpan={5} className="text-right py-1">Valeur du retour (HT)</td>
+            <tfoot><tr className="font-medium"><td colSpan={5} className="text-right py-1">{tr("payables:returns.value_net")}</td>
               <td className="text-right tabular-nums" data-testid="return-value">{fmt(value)} {base}</td></tr></tfoot>
           </Table>
           </div>
           <label className="flex min-h-11 items-start gap-3 rounded-md border border-border bg-card px-3 py-2 text-sm">
-            <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={replacement} onChange={(e) => setReplacement(e.target.checked)} />
-            Remplacement attendu : les quantités retournées redeviennent à recevoir sur la commande
-          </label>
+            <input type="checkbox" className="mt-0.5 size-5 shrink-0" checked={replacement} onChange={(e) => setReplacement(e.target.checked)} />{tr("payables:returns.replacement_field")}</label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="return-invoice">Facture fournisseur à créditer</Label>
+              <Label className="text-xs" htmlFor="return-invoice">{tr("payables:returns.invoice_field")}</Label>
               <InvoicePicker id="return-invoice" invoices={invoices} value={invoiceId} onChange={setInvoiceId} allowNone />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="return-reference">N° de l'avoir du fournisseur</Label>
+              <Label className="text-xs" htmlFor="return-reference">{tr("payables:returns.supplier_credit_no")}</Label>
               <Input id="return-reference" className="h-11 text-base sm:h-8 sm:text-xs" disabled={!invoiceId} value={reference} onChange={(e) => setReference(e.target.value)} />
             </div>
           </div>
           {invoice && (
-            <p className="text-xs text-muted-foreground">
-              Avoir : {fmt(value)} HT + {fmt(creditTax(value, invoice))} TVA (taux de la facture {invoice.invoice_number}).
-            </p>
+            <p className="text-xs text-muted-foreground">{tr("payables:returns.credit_preview", { net: fmt(value), tax: fmt(creditTax(value, invoice)), invoice: invoice.invoice_number })}</p>
           )}
           {error && (reason || value > 0) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tr("payables:returns.cancel")}</Button>
           <Button size="sm" onClick={submit} disabled={!!error || create.isPending}>
-            {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}Enregistrer le retour
+            {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}{tr("payables:returns.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -173,29 +168,29 @@ function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }:
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-sm">Avoir du retour {ret.return_number}</DialogTitle>
-          <DialogDescription className="text-xs">Valeur retournée : {fmt(ret.total_value)} {base} HT, TVA au taux de la facture choisie.</DialogDescription>
+          <DialogTitle className="text-sm">{tr("payables:returns.credit_title", { number: ret.return_number })}</DialogTitle>
+          <DialogDescription className="text-xs">{tr("payables:returns.credit_hint", { value: fmt(ret.total_value), currency: base })}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs" htmlFor="credit-return-invoice">Facture de la commande {ret.po_number}</Label>
+            <Label className="text-xs" htmlFor="credit-return-invoice">{tr("payables:returns.order_invoice", { number: ret.po_number })}</Label>
             <InvoicePicker id="credit-return-invoice" invoices={invoices} value={invoiceId} onChange={setInvoiceId} allowNone={false} />
-            {invoices.length === 0 && <p className="text-xs text-muted-foreground">Aucune facture approuvée sur cette commande.</p>}
+            {invoices.length === 0 && <p className="text-xs text-muted-foreground">{tr("payables:returns.no_approved")}</p>}
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="credit-return-reference">N° de l'avoir du fournisseur</Label>
+              <Label className="text-xs" htmlFor="credit-return-reference">{tr("payables:returns.supplier_credit_no")}</Label>
               <Input id="credit-return-reference" className="h-11 text-base sm:h-8 sm:text-xs" value={reference} onChange={(e) => setReference(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="credit-return-date">Date de l'avoir</Label>
+              <Label className="text-xs" htmlFor="credit-return-date">{tr("payables:returns.credit_date")}</Label>
               <Input id="credit-return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          {invoice && <p className="text-xs text-muted-foreground">TTC : {fmt(ret.total_value + creditTax(ret.total_value, invoice))} {base}</p>}
+          {invoice && <p className="text-xs text-muted-foreground">{tr("payables:returns.total_line", { total: fmt(ret.total_value + creditTax(ret.total_value, invoice)), currency: base })}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tr("payables:returns.cancel")}</Button>
           <Button size="sm" disabled={!invoice || credit.isPending}
             onClick={() => {
               if (!invoice) return;
@@ -205,7 +200,7 @@ function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }:
               onClose();
               } });
             }}>
-            Comptabiliser l'avoir
+            {tr("payables:returns.post_credit")}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -217,7 +212,7 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
   const base = useBaseCurrency();
   const { data: printSettings } = useProcurementSettings();
   if (!ret) return null;
-  const title = `Retour fournisseur ${ret.return_number}`;
+  const title = tr("payables:returns.title", { number: ret.return_number });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-3xl">
@@ -225,12 +220,12 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "supplier_return", docId: ret.id }}
           print={{ amountInWords: false, bankDetails: false, notes: printNotes(printSettings, "return"), signatures: printSignatures(printSettings, "return") }}
-          header={[["Fournisseur", ret.supplier_name], ["Réception", ret.gr_number], ["Commande", ret.po_number], ["Date du retour", dateFr(ret.return_date)],
-            ["Motif", ret.reason], ["Remplacement attendu", ret.replacement_expected ? "Oui" : "Non"],
-            ["Avoir fournisseur", ret.credit_note_number ?? "À recevoir"]]}
-          columns={[{ label: "Article" }, { label: "Quantité", align: "right" }, { label: "Coût unitaire", align: "right" }, { label: "Valeur", align: "right" }]}
-          rows={ret.lines.map((l) => [l.description ?? "Ligne", fmt(l.quantity), fmt(l.unit_cost), fmt(Math.round(l.quantity * l.unit_cost * 100) / 100)])}
-          footer={[["Valeur du retour (HT)", `${fmt(ret.total_value)} ${base}`, true]]}
+          header={[[tr("payables:returns.supplier"), ret.supplier_name], [tr("payables:returns.receipt"), ret.gr_number], [tr("payables:returns.order"), ret.po_number], [tr("payables:returns.return_date"), dateFr(ret.return_date)],
+            [tr("payables:returns.reason"), ret.reason], [tr("payables:returns.replacement"), ret.replacement_expected ? tr("payables:returns.yes") : tr("payables:returns.no")],
+            [tr("payables:returns.credit"), ret.credit_note_number ?? tr("payables:returns.awaited")]]}
+          columns={[{ label: tr("payables:returns.item") }, { label: tr("payables:returns.quantity"), align: "right" }, { label: tr("payables:returns.unit_cost"), align: "right" }, { label: tr("payables:returns.value"), align: "right" }]}
+          rows={ret.lines.map((l) => [l.description ?? tr("payables:returns.line"), fmt(l.quantity), fmt(l.unit_cost), fmt(Math.round(l.quantity * l.unit_cost * 100) / 100)])}
+          footer={[[tr("payables:returns.value_net"), `${fmt(ret.total_value)} ${base}`, true]]}
         />
       </DialogContent>
     </Dialog>
@@ -239,6 +234,7 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
 
 /** Onglet « Retours » des achats. */
 export function SupplierReturnsList() {
+  useTranslation(["payables", "maintenance"]);
   const { data: returns = [], isLoading } = useSupplierReturns();
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ap.credit_note");
@@ -248,19 +244,19 @@ export function SupplierReturnsList() {
   const creditTrigger = useRef<HTMLElement | null>(null);
   const creditedReturnTrigger = useRef<HTMLButtonElement | null>(null);
   const columns: MobileTableColumn[] = [
-    { label: "N° retour", kind: "primary" }, { label: "Date" }, { label: "Réception" }, { label: "Commande" },
-    { label: "Fournisseur", wide: true }, { label: "Motif", wide: true }, { label: "Valeur HT", wide: true }, { label: "Avoir", wide: true },
+    { label: tr("payables:returns.number"), kind: "primary" }, { label: tr("payables:returns.date") }, { label: tr("payables:returns.receipt") }, { label: tr("payables:returns.order") },
+    { label: tr("payables:returns.supplier"), wide: true }, { label: tr("payables:returns.reason"), wide: true }, { label: tr("payables:returns.value_ht"), wide: true }, { label: tr("payables:returns.credit_short"), wide: true },
   ];
   return (
-    <section aria-label="Retours fournisseurs" className="space-y-2">
+    <section aria-label={tr("payables:returns.list")} className="space-y-2">
       {returns.length === 0 ? (
-        <p className="text-xs text-muted-foreground p-4">{isLoading ? "Chargement…" : "Aucun retour fournisseur. Un retour part d'une réception validée (bouton « Retour »)."}</p>
+        <p className="text-xs text-muted-foreground p-4">{isLoading ? tr("payables:returns.loading") : tr("payables:returns.none")}</p>
       ) : (
-        <Table className="text-xs" mobileColumns={columns} aria-label="Retours fournisseurs">
+        <Table className="text-xs" mobileColumns={columns} aria-label={tr("payables:returns.list")}>
           <TableHeader><TableRow>
-            <TableHead>N° retour</TableHead><TableHead>Date</TableHead><TableHead>Réception</TableHead>
-            <TableHead>Commande</TableHead><TableHead>Fournisseur</TableHead><TableHead>Motif</TableHead>
-            <TableHead className="text-right">Valeur HT</TableHead><TableHead>Avoir</TableHead>
+            <TableHead>{tr("payables:returns.number")}</TableHead><TableHead>{tr("payables:returns.date")}</TableHead><TableHead>{tr("payables:returns.receipt")}</TableHead>
+            <TableHead>{tr("payables:returns.order")}</TableHead><TableHead>{tr("payables:returns.supplier")}</TableHead><TableHead>{tr("payables:returns.reason")}</TableHead>
+            <TableHead className="text-right">{tr("payables:returns.value_ht")}</TableHead><TableHead>{tr("payables:returns.credit_short")}</TableHead>
           </TableRow></TableHeader>
           <TableBody>
             {returns.map((r) => (
@@ -270,7 +266,7 @@ export function SupplierReturnsList() {
                 <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.gr_number}</TableCell>
                 <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.po_number}</TableCell>
                 <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={r.supplier_name}>{r.supplier_name}</span></TableCell>
-                <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={`${r.reason}${r.replacement_expected ? " · remplacement attendu" : ""}`}>{r.reason}{r.replacement_expected ? " · remplacement attendu" : ""}</span></TableCell>
+                <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={`${r.reason}${r.replacement_expected ? ` · ${tr("payables:returns.replacement_note")}` : ""}`}>{r.reason}{r.replacement_expected ? ` · ${tr("payables:returns.replacement_note")}` : ""}</span></TableCell>
                 <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(r.total_value)}</TableCell>
                 <TableCell className="px-3 py-2 max-md:border-t max-md:pt-3" onClick={(e) => e.stopPropagation()}>
                   {r.credit_note_number ? <span className="font-mono">{r.credit_note_number}</span>
@@ -278,8 +274,8 @@ export function SupplierReturnsList() {
                       creditTrigger.current = event.currentTarget;
                       creditedReturnTrigger.current = event.currentTarget.closest("tr")?.querySelector<HTMLButtonElement>("button") ?? null;
                       setCredit(r);
-                    }}>Établir l'avoir</Button>
-                    : <span className="text-muted-foreground">À recevoir</span>}
+                    }}>{tr("payables:returns.make_credit")}</Button>
+                    : <span className="text-muted-foreground">{tr("payables:returns.awaited")}</span>}
                 </TableCell>
               </TableRow>
             ))}
@@ -345,58 +341,55 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
   const splitSum = round2(rows.reduce((sum, r) => sum + num(r.amount), 0));
   const firstDate = (inv as { posting_date?: string | null }).posting_date ?? inv.invoice_date;
   const reset = () => { setReason(""); setSub(""); setTax(""); setReference(""); setCustom(null); };
-  const error = !reason.trim() ? "Le motif est obligatoire."
+  const error = !reason.trim() ? tr("payables:returns.reason_required")
     : date < firstDate ? tr("payables:credit_split.date_before", { date: dateFr(firstDate) })
-    : s < 0 || t < 0 || s + t <= 0 ? "Saisissez un montant HT et / ou une TVA."
-    : s > room.subtotal ? `HT au plus ${fmt(room.subtotal)} (HT de la facture moins les avoirs reçus).`
-    : t > room.tax ? `TVA au plus ${fmt(room.tax)}.`
+    : s < 0 || t < 0 || s + t <= 0 ? tr("payables:returns.amount_required")
+    : s > room.subtotal ? tr("payables:returns.net_max", { max: fmt(room.subtotal) })
+    : t > room.tax ? tr("payables:returns.tax_max", { max: fmt(room.tax) })
     : custom && s > 0 && (splitSum !== round2(s) || rows.some((r) => !r.account_id || num(r.amount) <= 0))
       ? tr("payables:credit_split.gap", { sum: fmt(splitSum), total: fmt(s) }) : null;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SidePanelContent size="form" returnFocusRef={returnFocusRef} className="max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11">
         <DialogHeader>
-          <DialogTitle className="text-sm">Avoir fournisseur sur la facture {inv.invoice_number}</DialogTitle>
-          <DialogDescription className="text-xs">
-            Écriture inverse au journal des achats (Fournisseurs / Achats / TVA récupérable), imputée sur le reste à payer.
-            Pour des marchandises renvoyées, passer plutôt par le retour sur la réception (le stock suit).
-          </DialogDescription>
+          <DialogTitle className="text-sm">{tr("payables:returns.credit_on_invoice", { number: inv.invoice_number })}</DialogTitle>
+          <DialogDescription className="text-xs">{tr("payables:returns.credit_intro")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           <div className="space-y-1.5">
-            <Label className="text-xs" htmlFor="ap-credit-reason">Motif (obligatoire)</Label>
-            <Input id="ap-credit-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Remise, erreur de prix, ristourne…" />
+            <Label className="text-xs" htmlFor="ap-credit-reason">{tr("payables:returns.reason_field")}</Label>
+            <Input id="ap-credit-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("payables:returns.credit_reason_ph")} />
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="ap-credit-subtotal">Montant HT (reste {fmt(room.subtotal)})</Label>
+              <Label className="text-xs" htmlFor="ap-credit-subtotal">{tr("payables:returns.net_field", { left: fmt(room.subtotal) })}</Label>
               <Input id="ap-credit-subtotal" className="h-8 text-xs text-right" inputMode="decimal" value={sub}
                 onChange={(e) => { setSub(e.target.value); setTax(String(creditTax(num(e.target.value), inv))); }} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="ap-credit-tax">TVA (reste {fmt(room.tax)})</Label>
+              <Label className="text-xs" htmlFor="ap-credit-tax">{tr("payables:returns.tax_field", { left: fmt(room.tax) })}</Label>
               <Input id="ap-credit-tax" className="h-8 text-xs text-right" inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="ap-credit-reference">N° de l'avoir du fournisseur</Label>
+              <Label className="text-xs" htmlFor="ap-credit-reference">{tr("payables:returns.supplier_credit_no")}</Label>
               <Input id="ap-credit-reference" className="h-8 text-xs" value={reference} onChange={(e) => setReference(e.target.value)} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="ap-credit-date">Date de l'avoir</Label>
+              <Label className="text-xs" htmlFor="ap-credit-date">{tr("payables:returns.credit_date")}</Label>
               <Input id="ap-credit-date" type="date" className="h-8 text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
           {s > 0 && <CreditSplit rows={rows} onChange={setCustom} modified={!!custom} onReset={() => setCustom(null)} />}
           {splitError && <p className="text-xs text-destructive" role="alert">{(splitError as Error).message}</p>}
-          <p className="text-xs font-medium">Total TTC : {fmt(s + t)} {base}</p>
+          <p className="text-xs font-medium">{tr("payables:returns.total_line", { total: fmt(s + t), currency: base })}</p>
           {error && (reason || sub) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tr("payables:returns.cancel")}</Button>
           <Button size="sm" disabled={!!error || create.isPending}
             onClick={() => create.mutate({ invoiceId: inv.id, reason: reason.trim(), date, subtotal: s, tax: t, supplierReference: reference.trim(),
               accounts: custom && s > 0 ? rows.map((r) => ({ ...r, amount: num(r.amount) })) : undefined }, { onSuccess: () => { reset(); onClose(); } })}>
-            Comptabiliser l'avoir
+            {tr("payables:returns.post_credit")}
           </Button>
         </DialogFooter>
       </SidePanelContent>
@@ -408,7 +401,7 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
   const base = useBaseCurrency();
   const { data: apSettings } = useAPGeneralSettings();
   if (!note) return null;
-  const title = `Avoir fournisseur ${note.credit_note_number}`;
+  const title = tr("payables:returns.credit_view", { number: note.credit_note_number });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <SidePanelContent readOnly returnFocusRef={returnFocusRef}>
@@ -416,14 +409,14 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "ap_credit_note", docId: note.id }}
           print={{ amountInWords: false, bankDetails: false, notes: printNotes(apSettings, "credit_note"), signatures: printSignatures(apSettings, "credit_note") }}
-          header={[["Fournisseur", note.supplier_name], ["Facture d'origine", note.invoice_number || tr("payables:credits.no_invoice")], ["Date de l'avoir", dateFr(note.credit_date)],
-            ["Réf. fournisseur", note.supplier_reference ?? "—"], ["Retour", note.return_number ?? "—"], ["Motif", note.reason]]}
-          columns={[{ label: "Libellé" }, { label: "Montant", align: "right" }]}
-          rows={note.lines?.length ? [...note.lines].sort((a, b) => a.line_no - b.line_no).map((l) => [`${l.account?.code ?? ""} ${l.description}`.trim(), fmt(Number(l.net_amount))]).concat([["TVA récupérable", fmt(note.tax_amount)]])
-            : [["Achats (HT)", fmt(note.subtotal)], ["TVA récupérable", fmt(note.tax_amount)]]}
-          footer={[["Total TTC", `${fmt(note.total)} ${base}`, true], ["Imputé sur factures", `${fmt(note.amount_allocated)} ${base}`],
+          header={[[tr("payables:returns.supplier"), note.supplier_name], [tr("payables:returns.origin_invoice"), note.invoice_number || tr("payables:credits.no_invoice")], [tr("payables:returns.credit_date"), dateFr(note.credit_date)],
+            [tr("payables:returns.supplier_ref"), note.supplier_reference ?? "—"], [tr("payables:returns.return"), note.return_number ?? "—"], [tr("payables:returns.reason"), note.reason]]}
+          columns={[{ label: tr("payables:returns.label") }, { label: tr("payables:returns.amount"), align: "right" }]}
+          rows={note.lines?.length ? [...note.lines].sort((a, b) => a.line_no - b.line_no).map((l) => [`${l.account?.code ?? ""} ${l.description}`.trim(), fmt(Number(l.net_amount))]).concat([[tr("payables:returns.recoverable_vat"), fmt(note.tax_amount)]])
+            : [[tr("payables:returns.purchases_net"), fmt(note.subtotal)], [tr("payables:returns.recoverable_vat"), fmt(note.tax_amount)]]}
+          footer={[[tr("payables:returns.total"), `${fmt(note.total)} ${base}`, true], [tr("payables:returns.applied"), `${fmt(note.amount_allocated)} ${base}`],
             ...(note.amount_refunded > 0 ? [[tr("payables:credits.refunded"), `${fmt(note.amount_refunded)} ${base}`] as [string, string]] : []),
-            ["Crédit fournisseur non imputé", `${fmt(note.total - note.amount_allocated - note.amount_refunded)} ${base}`]]}
+            [tr("payables:returns.unapplied"), `${fmt(note.total - note.amount_allocated - note.amount_refunded)} ${base}`]]}
         />
       </SidePanelContent>
     </Dialog>
@@ -431,39 +424,40 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
 }
 
 /** Avoirs fournisseurs (d'une facture, ou de la société) ; clic → vue imprimable. */
-export function APCreditNotesList({ invoiceId, title = "Avoirs fournisseurs", onRefund }: { invoiceId?: string; title?: string; onRefund?: (n: APCreditNote, trigger: HTMLElement) => void }) {
+export function APCreditNotesList({ invoiceId, title: given, onRefund }: { invoiceId?: string; title?: string; onRefund?: (n: APCreditNote, trigger: HTMLElement) => void }) {
   const { data: notes = [], isLoading } = useAPCreditNotes(invoiceId);
   const base = useBaseCurrency();
   const [view, setView] = useState<APCreditNote | null>(null);
   const viewTrigger = useRef<HTMLButtonElement | null>(null);
   const section = useRef<HTMLElement>(null);
   const { t } = useTranslation(["payables", "maintenance"]);
+  const title = given ?? tr("payables:returns.credits");
   if (invoiceId && (isLoading || notes.length === 0)) return null;
   const free = (n: APCreditNote) => Number(n.total) - Number(n.amount_allocated) - Number(n.amount_refunded);
   return (
     <section ref={section} aria-label={title} className="min-w-0 space-y-2">
       <h3 className="text-xs font-semibold text-foreground">{title}</h3>
       <LedgerList<APCreditNote> id={invoiceId ? "ap-credit-notes-invoice" : "ap-credit-notes"} rows={notes} rowKey={(n) => n.id} rowTestId="ap-credit-note-row" label={title}
-        empty={isLoading ? "Chargement…" : "Aucun avoir fournisseur."}
+        empty={isLoading ? tr("payables:returns.loading") : tr("payables:returns.no_credit")}
         onRow={(n) => { viewTrigger.current = section.current?.querySelector<HTMLButtonElement>(`[data-credit-note="${n.id}"]`) ?? null; setView(n); }}
         columns={[
-          { key: "number", label: "N° avoir", kind: "primary", cellClassName: "font-mono", text: (n) => n.credit_note_number,
+          { key: "number", label: tr("payables:returns.credit_number"), kind: "primary", cellClassName: "font-mono", text: (n) => n.credit_note_number,
             cell: (n) => <Button type="button" variant="link" data-credit-note={n.id} className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
               onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(n); }}>{n.credit_note_number}</Button> },
-          day("date", "Date", (n) => n.credit_date),
+          day("date", tr("payables:returns.date"), (n) => n.credit_date),
           ...(invoiceId ? [] : [
-            text<APCreditNote>("invoice", "Facture", (n) => n.invoice_number || "—", { cellClassName: "font-mono" }),
-            text<APCreditNote>("supplier", "Fournisseur", (n) => n.supplier_name, { wide: true })]),
-          text("reference", "Réf. fournisseur", (n) => n.supplier_reference),
-          text("reason", "Motif", (n) => n.reason, { wide: true }),
-          amount("total", "TTC", (n) => Number(n.total)),
-          amount("free", "Non imputé", free),
+            text<APCreditNote>("invoice", tr("payables:returns.invoice"), (n) => n.invoice_number || "—", { cellClassName: "font-mono" }),
+            text<APCreditNote>("supplier", tr("payables:returns.supplier"), (n) => n.supplier_name, { wide: true })]),
+          text("reference", tr("payables:returns.supplier_ref"), (n) => n.supplier_reference),
+          text("reason", tr("payables:returns.reason"), (n) => n.reason, { wide: true }),
+          amount("total", tr("payables:returns.gross"), (n) => Number(n.total)),
+          amount("free", tr("payables:returns.free"), free),
           ...(onRefund ? [{ key: "actions", label: tr("payables:transactions.col_actions"), kind: "actions" as const, pin: "end" as const,
             cell: (n: APCreditNote) => free(n) > 0 && <Button size="sm" variant="outline" className="h-11 text-xs md:h-7" aria-label={tr("payables:credits.refund_label", { number: n.credit_note_number })}
               onClick={(e) => { e.stopPropagation(); onRefund(n, e.currentTarget); }}>{tr("payables:credits.refund")}</Button> }] : []),
         ]}
         total={(rows) => <TotalBar testId={invoiceId ? "ap-credit-notes-invoice-total" : "ap-credit-notes-total"} label={t("payables:transactions.col_total")}
-          values={[["TTC", `${fmt(rows.reduce((s, n) => s + Number(n.total), 0))} ${base}`], ["Non imputé", `${fmt(rows.reduce((s, n) => s + free(n), 0))} ${base}`]]} />} />
+          values={[[tr("payables:returns.gross"), `${fmt(rows.reduce((s, n) => s + Number(n.total), 0))} ${base}`], [tr("payables:returns.free"), `${fmt(rows.reduce((s, n) => s + free(n), 0))} ${base}`]]} />} />
       <APCreditNoteView note={view} onClose={() => setView(null)} returnFocusRef={viewTrigger} />
     </section>
   );

@@ -37,7 +37,7 @@ export async function readEntries<T extends { id: string; entry_date: string }>(
 }
 
 const TRANSACTION_COLUMNS = "id, entry_number, piece_number, journal_code, entry_date, description, source, status, approval_status, entry_batch_id, entry_batch:gl_entry_batches(id, batch_number, description),"
-  + " batch:journal_batches(batch_number), ar_invoices(entry_batch:ar_invoice_batches(id, batch_number)), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))";
+  + " batch:journal_batches(batch_number), ar_invoices(entry_batch:ar_invoice_batches(id, batch_number)), ap_invoices(entry_batch:ap_invoice_batches(id, batch_number)), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))";
 
 /** Écritures du grand livre avec leurs lots, dans une portée (mois, lot, écriture, recherche). */
 export function useGLEntries(scope: EntryScope = { limit: RECENT_LIMIT }, enabled = true) {

@@ -5,6 +5,7 @@
  */
 
 import { round2 } from "./invoice-lines";
+import { tr } from "@/i18n";
 
 export type GrLine = { id: string; po_line_id: string | null; quantity_received: number };
 export type PoLineRef = { id: string; description?: string | null; unit_cost: number };
@@ -27,7 +28,7 @@ export function returnableLines(grLines: GrLine[], poLines: PoLineRef[], returns
       const returned = done.get(l.id) ?? 0;
       return {
         ...l,
-        description: pl?.description || "Ligne",
+        description: pl?.description || tr("payables:returns.line"),
         unit_cost: Number(pl?.unit_cost ?? 0),
         returned,
         returnable: Math.max(Number(l.quantity_received) - returned, 0),
@@ -37,14 +38,14 @@ export function returnableLines(grLines: GrLine[], poLines: PoLineRef[], returns
 
 export type ReturnEntry = { quantity: number; returnable: number; description: string };
 
-/** Message d'erreur en français, ou null si le retour est recevable. */
+/** Message d'erreur, ou null si le retour est recevable. */
 export function validateSupplierReturn(entries: ReturnEntry[], reason: string): string | null {
-  if (!reason.trim()) return "Le motif du retour est obligatoire.";
+  if (!reason.trim()) return tr("payables:returns.return_reason_required");
   for (const e of entries) {
-    if (!Number.isFinite(e.quantity) || e.quantity < 0) return "Les quantités retournées doivent être positives.";
-    if (e.quantity > e.returnable) return `« ${e.description} » : ${e.quantity} retourné(s) pour ${e.returnable} retournable(s).`;
+    if (!Number.isFinite(e.quantity) || e.quantity < 0) return tr("payables:returns.positive");
+    if (e.quantity > e.returnable) return tr("payables:returns.too_many", { item: e.description, quantity: e.quantity, returnable: e.returnable });
   }
-  if (!entries.some((e) => e.quantity > 0)) return "Saisissez au moins une quantité à retourner.";
+  if (!entries.some((e) => e.quantity > 0)) return tr("payables:returns.quantity_required");
   return null;
 }
 

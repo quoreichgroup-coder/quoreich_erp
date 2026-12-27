@@ -11,6 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useTranslation } from "react-i18next";
+import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
@@ -32,16 +34,16 @@ import { dateFr } from "@/lib/document-pdf";
 import { appPrompt } from "@/lib/app-dialogs";
 import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 
-const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
 
 function errorText(e: unknown) {
-  return (e as { message?: string })?.message || "Reprise refusée";
+  return (e as { message?: string })?.message || tr("payables:opening.refused");
 }
 
 export function APOpeningBalances() {
+  useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
-  const money = (n: number) => `${nf.format(n)} ${base}`;
+  const money = (n: number) => `${formatNumber(n, { maximumFractionDigits: 2 })} ${base}`;
   const { data: access } = useMyAccess();
   const canImport = Boolean(access?.permissions.includes("ap.opening_import"));
   const [cutoff, setCutoff] = useState(today());
@@ -87,7 +89,7 @@ export function APOpeningBalances() {
       setIssues(apOpeningFileIssues(t.records, m));
       setRows(apOpeningRows(t.records, m));
     } catch {
-      toast.error("Fichier illisible : utilisez le modèle Excel ou un CSV");
+      toast.error(tr("payables:opening.unreadable"));
     } finally {
       if (fileInput.current) fileInput.current.value = "";
     }
@@ -96,10 +98,10 @@ export function APOpeningBalances() {
   const run = () => importer.mutate({ cutoffDate: cutoff, fileName, rows }, {
     onSuccess: (r) => {
       setResult(r);
-      if (!r.ok) toast.error(`Fichier refusé : ${r.anomalies.length} anomalie(s), rien n'a été repris`);
-      else if (r.created === 0) toast.info(`Rien de nouveau : ${r.skipped} facture(s) déjà reprise(s)`);
+      if (!r.ok) toast.error(tr("payables:opening.file_refused", { count: r.anomalies.length }));
+      else if (r.created === 0) toast.info(tr("payables:opening.nothing_new", { count: r.skipped }));
       else {
-        toast.success(`${r.created} facture(s) reprise(s)${r.skipped ? `, ${r.skipped} déjà présente(s)` : ""}`);
+        toast.success(tr("payables:opening.taken_over", { count: r.created }) + (r.skipped ? `, ${tr("payables:opening.already_there", { count: r.skipped })}` : ""));
         setRows([]); setFileName("");
       }
     },
@@ -107,10 +109,10 @@ export function APOpeningBalances() {
   });
 
   const cancelBatch = async (b: APOpeningBatch) => {
-    const reason = await appPrompt(`Motif d'annulation du lot ${b.batch_number} (ses factures seront supprimées)`);
+    const reason = await appPrompt(tr("payables:opening.cancel_reason", { number: b.batch_number }));
     if (reason === null) return;
     cancel.mutate({ batchId: b.id, reason }, {
-      onSuccess: () => toast.success(`Lot ${b.batch_number} annulé`),
+      onSuccess: () => toast.success(tr("payables:opening.batch_cancelled", { number: b.batch_number })),
       onError: (e) => toast.error(errorText(e)),
     });
   };
@@ -119,58 +121,49 @@ export function APOpeningBalances() {
     <div className="space-y-4" data-testid="ap-opening">
       <div className="rounded-md border border-border bg-card p-4 space-y-3">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Reprise des dettes fournisseurs</h2>
-          <p className="text-xs text-muted-foreground mt-1">
-            Une ligne par facture non réglée à la date de reprise, avec son reste dû. Aucune écriture n'est passée :
-            le compte fournisseurs vient du solde d'ouverture du grand livre. Un fichier déjà repris ne crée rien.
-          </p>
+          <h2 className="text-sm font-semibold text-foreground">{tr("payables:opening.title")}</h2>
+          <p className="text-xs text-muted-foreground mt-1">{tr("payables:opening.intro")}</p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-1">
-            <Label htmlFor="ap-opening-cutoff">Date de reprise</Label>
+            <Label htmlFor="ap-opening-cutoff">{tr("payables:opening.cutoff")}</Label>
             <Input id="ap-opening-cutoff" type="date" className="h-11 w-full text-base sm:h-9 sm:w-auto sm:text-sm" value={cutoff} onChange={(e) => { setCutoffChosen(true); setCutoff(e.target.value); }} />
             {glRefUnreadable && (
-              <p className="text-[11px] text-warning max-w-xs" data-testid="ap-opening-gl-date-hidden">
-                Date des soldes repris au grand livre illisible : vérifiez-la auprès du comptable.
-              </p>
+              <p className="text-[11px] text-warning max-w-xs" data-testid="ap-opening-gl-date-hidden">{tr("payables:opening.gl_date_hidden")}</p>
             )}
             {glRef && (
               <p className="text-[11px] text-muted-foreground" data-testid="ap-opening-gl-date">
-                Soldes repris au grand livre au {dateFr(glRef.balanceDate)}
+                {tr("payables:opening.gl_date", { date: dateFr(glRef.balanceDate) })}
                 {cutoff !== glRef.balanceDate && (
-                  <button type="button" className="ml-1 text-primary underline" onClick={() => { setCutoffChosen(false); setCutoff(glRef.balanceDate); }}>
-                    reprendre cette date
-                  </button>
+                  <button type="button" className="ml-1 text-primary underline" onClick={() => { setCutoffChosen(false); setCutoff(glRef.balanceDate); }}>{tr("payables:opening.use_date")}</button>
                 )}
               </p>
             )}
             {dateRefused && (
-              <p className="text-[11px] text-destructive max-w-xs" data-testid="ap-opening-date-refused">
-                Date refusée : la reprise des dettes se fait à la date des soldes du grand livre ou au lendemain.
-              </p>
+              <p className="text-[11px] text-destructive max-w-xs" data-testid="ap-opening-date-refused">{tr("payables:opening.date_refused")}</p>
             )}
           </div>
-          <Button variant="outline" size="sm" onClick={template}><Download className="w-4 h-4 mr-1" />Modèle (Excel)</Button>
-          <input ref={fileInput} type="file" accept={TABLE_FILE_ACCEPT} className="hidden" aria-label="Fichier des dettes fournisseurs"
+          <Button variant="outline" size="sm" onClick={template}><Download className="w-4 h-4 mr-1" />{tr("payables:opening.template")}</Button>
+          <input ref={fileInput} type="file" accept={TABLE_FILE_ACCEPT} className="hidden" aria-label={tr("payables:opening.file_label")}
             onChange={(e) => pick(e.target.files?.[0])} />
-          <Button variant="outline" size="sm" disabled={!canImport} title={canImport ? undefined : "Droit requis : Reprendre les dettes fournisseurs"}
+          <Button variant="outline" size="sm" disabled={!canImport} title={canImport ? undefined : tr("payables:opening.right_required")}
             onClick={() => fileInput.current?.click()}>
-            <FileUp className="w-4 h-4 mr-1" />Choisir le fichier
+            <FileUp className="w-4 h-4 mr-1" />{tr("payables:opening.choose_file")}
           </Button>
         </div>
 
         {fileName && (
           <div className="rounded-md border border-border p-3 text-sm space-y-2" data-testid="ap-opening-preview">
-            <p><span className="font-medium">{fileName}</span> : {summary.count} facture(s), {summary.suppliers} fournisseur(s), {money(summary.total)}</p>
+            <p><span className="font-medium">{fileName}</span> : {tr("payables:opening.summary", { count: summary.count, suppliers: summary.suppliers, total: money(summary.total) })}</p>
             {missing.length > 0 ? (
-              <p className="text-destructive text-xs">Colonnes non reconnues : {missing.join(", ")}. Reprenez les en-têtes du modèle.</p>
+              <p className="text-destructive text-xs">{tr("payables:opening.missing_columns", { columns: missing.join(", ") })}</p>
             ) : issues.length > 0 ? (
               <ul className="text-destructive text-xs list-disc pl-4 space-y-0.5" data-testid="ap-opening-file-issues">
                 {issues.map((x, i) => <li key={i}>{x}</li>)}
               </ul>
             ) : (
               <Button size="sm" disabled={!canImport || importer.isPending || summary.count === 0 || dateRefused} onClick={run}>
-                {importer.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Reprendre les factures"}
+                {importer.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : tr("payables:opening.run")}
               </Button>
             )}
           </div>
@@ -178,9 +171,9 @@ export function APOpeningBalances() {
 
         {result && !result.ok && (
           <div className="rounded-md border border-destructive/40 p-3" data-testid="ap-opening-anomalies">
-            <p className="text-sm font-medium text-destructive flex items-center gap-1"><AlertTriangle className="w-4 h-4" />Fichier refusé, rien n'a été repris. Corrigez ces lignes :</p>
+            <p className="text-sm font-medium text-destructive flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{tr("payables:opening.fix_lines")}</p>
             <Table aria-label={tr("payables:opening.anomalies")} mobileColumns={[{ label: tr("payables:opening.line") }, { label: tr("payables:opening.anomaly"), wide: true }]}>
-              <TableHeader><TableRow><TableHead className="w-20">Ligne</TableHead><TableHead>Anomalie</TableHead></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead className="w-20">{tr("payables:opening.line")}</TableHead><TableHead>{tr("payables:opening.anomaly")}</TableHead></TableRow></TableHeader>
               <TableBody>
                 {result.anomalies.map((a, i) => (
                   <TableRow key={i}><TableCell className="tabular-nums">{a.line}</TableCell><TableCell>{a.message}</TableCell></TableRow>
@@ -192,21 +185,19 @@ export function APOpeningBalances() {
       </div>
 
       <div className="rounded-md border border-border bg-card p-4 space-y-2" data-testid="ap-opening-reconciliation">
-        <h3 className="text-xs font-semibold text-foreground">Rapprochement au {dateFr(cutoff)}</h3>
+        <h3 className="text-xs font-semibold text-foreground">{tr("payables:opening.reconciliation", { date: dateFr(cutoff) })}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm">
-          <div><p className="text-xs text-muted-foreground">Balance âgée fournisseurs</p><p className="font-semibold tabular-nums">{money(agingTotal)}</p></div>
-          <div><p className="text-xs text-muted-foreground">Compte fournisseurs (grand livre)</p><p className="font-semibold tabular-nums">{money(Number(ledger))}</p></div>
+          <div><p className="text-xs text-muted-foreground">{tr("payables:opening.aging")}</p><p className="font-semibold tabular-nums">{money(agingTotal)}</p></div>
+          <div><p className="text-xs text-muted-foreground">{tr("payables:opening.ledger")}</p><p className="font-semibold tabular-nums">{money(Number(ledger))}</p></div>
           <div>
-            <p className="text-xs text-muted-foreground">Écart</p>
+            <p className="text-xs text-muted-foreground">{tr("payables:opening.gap")}</p>
             <p className={`font-semibold tabular-nums flex items-center gap-1 ${balanced ? "text-success" : "text-warning"}`}>
               {balanced ? <CheckCircle className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}{money(gap)}
             </p>
           </div>
         </div>
         {!balanced && (
-          <p className="text-xs text-muted-foreground">
-            Un écart positif signifie que le solde d'ouverture du compte fournisseurs n'est pas encore chargé (ou incomplet) au grand livre.
-          </p>
+          <p className="text-xs text-muted-foreground">{tr("payables:opening.gap_hint")}</p>
         )}
       </div>
 
@@ -216,22 +207,22 @@ export function APOpeningBalances() {
       {canImport && glRef && <GlOpeningConcordance balanceDate={glRef.balanceDate} importId={glRef.importId} />}
 
       <div className="rounded-md border border-border bg-card p-4 space-y-2">
-        <h3 className="text-xs font-semibold text-foreground">Lots de reprise</h3>
+        <h3 className="text-xs font-semibold text-foreground">{tr("payables:opening.batches")}</h3>
         <LedgerList<APOpeningBatch> id="ap-opening-batches" rows={batches} rowKey={(b) => b.id} rowTestId="ap-opening-batch-row" label={tr("payables:opening.batches")}
-          empty={loadingBatches ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : "Aucune reprise pour l'instant."}
+          empty={loadingBatches ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : tr("payables:opening.none")}
           columns={[
-            text("lot", "Lot", (b) => b.batch_number, { kind: "primary", cellClassName: "font-medium" }),
-            day("cutoff", "Date de reprise", (b) => b.cutoff_date),
-            text("file", "Fichier", (b) => b.file_name, { wide: true, cellClassName: "[overflow-wrap:anywhere]" }),
-            amount("count", "Factures", (b) => Number(b.item_count)),
-            { ...amount<APOpeningBatch>("total", "Repris", (b) => Number(b.total_amount)), cell: (b) => money(Number(b.total_amount)) },
-            { ...amount<APOpeningBatch>("outstanding", "Reste dû", (b) => Number(b.outstanding)), cell: (b) => money(Number(b.outstanding)) },
-            { key: "status", label: "État", filter: "values", text: batchState, cell: (b) => <StatusBadge status={b.status === "imported" ? "open" : "cancelled"} label={batchState(b)} /> },
+            text("lot", tr("payables:opening.batch"), (b) => b.batch_number, { kind: "primary", cellClassName: "font-medium" }),
+            day("cutoff", tr("payables:opening.cutoff"), (b) => b.cutoff_date),
+            text("file", tr("payables:opening.file"), (b) => b.file_name, { wide: true, cellClassName: "[overflow-wrap:anywhere]" }),
+            amount("count", tr("payables:opening.invoices"), (b) => Number(b.item_count)),
+            { ...amount<APOpeningBatch>("total", tr("payables:opening.taken"), (b) => Number(b.total_amount)), cell: (b) => money(Number(b.total_amount)) },
+            { ...amount<APOpeningBatch>("outstanding", tr("payables:opening.due"), (b) => Number(b.outstanding)), cell: (b) => money(Number(b.outstanding)) },
+            { key: "status", label: tr("payables:opening.state"), filter: "values", text: batchState, cell: (b) => <StatusBadge status={b.status === "imported" ? "open" : "cancelled"} label={batchState(b)} /> },
             { key: "actions", label: tr("payables:transactions.col_actions"), kind: "actions", pin: "end", cell: (b) => (
               <div className="flex items-center gap-1">
-                <Button variant="ghost" size="sm" onClick={() => setOpened(b)} aria-label={`Voir le lot ${b.batch_number}`}><Eye className="w-4 h-4" /></Button>
+                <Button variant="ghost" size="sm" onClick={() => setOpened(b)} aria-label={tr("payables:opening.view_batch", { number: b.batch_number })}><Eye className="w-4 h-4" /></Button>
                 {b.status === "imported" && canImport && (
-                  <Button variant="ghost" size="sm" onClick={() => cancelBatch(b)} aria-label={`Annuler le lot ${b.batch_number}`}><XCircle className="w-4 h-4" /></Button>
+                  <Button variant="ghost" size="sm" onClick={() => cancelBatch(b)} aria-label={tr("payables:opening.cancel_batch", { number: b.batch_number })}><XCircle className="w-4 h-4" /></Button>
                 )}
               </div>) },
           ]} />
@@ -242,7 +233,7 @@ export function APOpeningBalances() {
   );
 }
 
-const batchState = (b: APOpeningBatch) => (b.status === "imported" ? "Reprise" : "Annulée");
+const batchState = (b: APOpeningBatch) => (b.status === "imported" ? tr("payables:opening.state_done") : tr("payables:opening.state_cancelled"));
 
 function BatchPanel({ batch, onClose, money }: { batch: APOpeningBatch; onClose: () => void; money: (n: number) => string }) {
   const { data: invoices = [], isPending } = useAPOpeningBatchInvoices(batch.id);
@@ -251,20 +242,20 @@ function BatchPanel({ batch, onClose, money }: { batch: APOpeningBatch; onClose:
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
       <SidePanelContent readOnly>
-        <DialogHeader><DialogTitle>Lot {batch.batch_number}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{tr("payables:opening.batch_title", { number: batch.batch_number })}</DialogTitle></DialogHeader>
         {batch.status === "cancelled" ? (
-          <p className="text-sm text-muted-foreground">Lot annulé le {dateFr((batch.cancelled_at ?? "").slice(0, 10))} : {batch.cancel_reason}</p>
+          <p className="text-sm text-muted-foreground">{tr("payables:opening.cancelled_on", { date: dateFr((batch.cancelled_at ?? "").slice(0, 10)), reason: batch.cancel_reason })}</p>
         ) : (
           <LedgerList<Item> id="ap-opening-invoices" rows={invoices} rowKey={(i) => i.id} label={tr("payables:opening.invoices_of", { number: batch.batch_number })}
             empty={isPending ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : tr("payables:opening.no_invoice")}
             columns={[
-              text("supplier", "Fournisseur", (i) => i.supplier_name, { wide: true }),
-              text("invoice", "Facture", (i) => i.invoice_number, { kind: "primary", cellClassName: "font-medium" }),
-              day("date", "Date", (i) => i.invoice_date), day("due", "Échéance", (i) => i.due_date),
-              { ...amount<Item>("total", "Repris", (i) => Number(i.total)), cell: (i) => money(Number(i.total)) },
-              { ...amount<Item>("outstanding", "Reste dû", due), cell: (i) => money(due(i)) },
+              text("supplier", tr("payables:opening.supplier"), (i) => i.supplier_name, { wide: true }),
+              text("invoice", tr("payables:opening.invoice"), (i) => i.invoice_number, { kind: "primary", cellClassName: "font-medium" }),
+              day("date", tr("payables:opening.date"), (i) => i.invoice_date), day("due", tr("payables:opening.due_date"), (i) => i.due_date),
+              { ...amount<Item>("total", tr("payables:opening.taken"), (i) => Number(i.total)), cell: (i) => money(Number(i.total)) },
+              { ...amount<Item>("outstanding", tr("payables:opening.due"), due), cell: (i) => money(due(i)) },
             ]}
-            total={(rows) => <TotalBar testId="ap-opening-invoices-total" label={tr("payables:transactions.col_total")} values={[["Repris", money(rows.reduce((s, i) => s + Number(i.total), 0))], ["Reste dû", money(rows.reduce((s, i) => s + due(i), 0))]]} />} />
+            total={(rows) => <TotalBar testId="ap-opening-invoices-total" label={tr("payables:transactions.col_total")} values={[[tr("payables:opening.taken"), money(rows.reduce((s, i) => s + Number(i.total), 0))], [tr("payables:opening.due"), money(rows.reduce((s, i) => s + due(i), 0))]]} />} />
         )}
       </SidePanelContent>
     </Dialog>
