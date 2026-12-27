@@ -2,6 +2,7 @@ import { useMemo, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { apiPost, isApiEnabled } from "@/api/client";
@@ -55,7 +56,8 @@ function useCreditAction<T>(route: (i: T) => string, body: (i: T) => Record<stri
       if (error) throw error;
     },
     onSuccess: () => {
-      for (const k of ["supplier-advances", "ap-credit-notes", "ap-invoices", "ap-payments", "ap-aging", "ap-payable-ledger", "journal-entries", "bank-transactions", "treasury-accounts"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["supplier-advances", "ap-credit-notes", "ap-invoices", "ap-payments", "ap-aging", "ap-payable-ledger"]) qc.invalidateQueries({ queryKey: [k] });
+      invalidateTreasury(qc);
       toast.success(L(done));
     },
     onError: (e: Error) => toast.error(e.message),

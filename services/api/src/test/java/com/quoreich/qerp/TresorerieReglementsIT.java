@@ -145,9 +145,9 @@ class TresorerieReglementsIT {
     assertThatThrownBy(() -> asUser(ADMIN, "SELECT transfer_between_treasury_accounts('" + banque + "', '" + banque + "', '2036-04-02', 10)::text"))
         .hasMessageContaining("deux comptes différents");
 
-    String r = asUser(ADMIN, "INSERT INTO bank_reconciliations (tenant_id, bank_account_id, period_start, period_end, book_balance, bank_balance, status)"
-        + " VALUES ('" + A + "', '" + banque + "', '2036-04-01', '2036-04-30', 6500, 6500, 'validated') RETURNING id::text");
-    assertThatThrownBy(() -> asUser(ADMIN, "UPDATE bank_reconciliations SET notes = 'x' WHERE id = '" + r + "' RETURNING id::text")).hasMessageContaining("figé");
+    // V514 : un rapprochement ne s'écrit que par ses fonctions, jamais directement comme validé.
+    assertThatThrownBy(() -> asUser(ADMIN, "INSERT INTO bank_reconciliations (tenant_id, bank_account_id, period_start, period_end, book_balance, bank_balance, status)"
+        + " VALUES ('" + A + "', '" + banque + "', '2036-04-01', '2036-04-30', 6500, 6500, 'validated') RETURNING id::text")).hasMessageContaining("permission denied");
   }
 
   // ─── Outils ───

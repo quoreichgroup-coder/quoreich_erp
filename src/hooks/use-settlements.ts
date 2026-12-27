@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiPost, isApiEnabled } from "@/api/client";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import type { Allocation, SettlementKind } from "@/lib/settlement";
 
 export type SettlementInput = {
@@ -62,7 +63,7 @@ export function useRecordSettlement(kind: SettlementKind) {
     onSuccess: (_d, s) => {
       qc.invalidateQueries({ queryKey: [kind === "ar" ? "ar-invoices" : "ap-invoices"] });
       qc.invalidateQueries({ queryKey: [kind === "ar" ? "ar-payments" : "ap-payments"] });
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
+      invalidateTreasury(qc);
       toast.success(`${kind === "ar" ? "Encaissement" : "Paiement"} enregistré sur ${s.allocations.length} facture(s)`);
     },
     onError: (e: Error) => toast.error(e.message),

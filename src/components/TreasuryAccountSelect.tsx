@@ -12,13 +12,14 @@ import { accountsForMethod, defaultAccountFor, KIND_LABEL, kindForMethod } from 
  */
 export function TreasuryAccountSelect({ id, method, value, onChange }: { id: string; method: string; value: string; onChange: (v: string) => void }) {
   useTranslation("treasury", { useSuspense: false });
-  const { data: accounts = [] } = useTreasuryAccounts();
+  const { data: accounts = [], isPending } = useTreasuryAccounts();
   const list = accountsForMethod(accounts, method);
   const fallback = defaultAccountFor(accounts, method);
   // Changement de mode : le compte par défaut du nouveau type.
   useEffect(() => {
-    if (!list.some((a) => a.id === value)) onChange(fallback);
-  }, [method, fallback]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Tant que les comptes ne sont pas lus, un compte déjà choisi (ligne de relevé) est gardé.
+    if (!isPending && !list.some((a) => a.id === value)) onChange(fallback);
+  }, [method, fallback, isPending]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="space-y-1.5">
       <Label className="text-xs" htmlFor={id}>{tr("treasury:common.treasury_account")}</Label>

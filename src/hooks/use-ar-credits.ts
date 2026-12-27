@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -110,6 +111,7 @@ function useCreditMutation<T>(fn: (i: T) => Promise<unknown>, success: string) {
       for (const k of ["customer-credits", "ar-invoices", "ar-payments", "ar-letterings", "ar-credit-notes", "customer-statement", "customer-exposure"]) {
         qc.invalidateQueries({ queryKey: [k] });
       }
+      invalidateTreasury(qc);
       toast.success(success);
     },
     onError: (e: Error) => toast.error(e.message),

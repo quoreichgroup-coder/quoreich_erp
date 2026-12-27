@@ -1,9 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { amount, LedgerList, RIGHT, text } from "@/components/ledger-grid";
+import { TreasuryCloseIssues, TreasuryFxPositions } from "@/components/TreasuryCloseIssues";
+import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { useCloseIssues } from "@/hooks/use-treasury-entries";
+import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { PageHeader } from "@/components/PageHeader";
 import { BankReconciliation } from "@/components/BankReconciliation";
 import { useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -15,7 +20,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { CheckCircle, AlertTriangle, Eye, ShieldCheck, Lock, Loader2, FileText } from "lucide-react";
+import { CheckCircle, AlertTriangle, Coins, Eye, ShieldCheck, Lock, Loader2, FileText } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMyTreasuryRoles, useReconciliationStatus } from "@/hooks/use-treasury-data";
 import { canDo, missingRoleHint } from "@/lib/treasury-roles";
@@ -33,6 +38,7 @@ const tabs = lazyValue(() => [
   { id: "reconciliation", label: tr("treasury:control.reconciliation"), icon: CheckCircle },
   { id: "close", label: tr("treasury:close.tab"), icon: Lock },
   { id: "limits", label: tr("treasury:control.limits_tab"), icon: AlertTriangle },
+  { id: "currencies", label: tr("treasury:fx.title"), icon: Coins },
   { id: "audit", label: tr("treasury:control.audit_tab"), icon: Eye },
 ]);
 
@@ -40,7 +46,13 @@ const fmt = (n: number) => formatNumber(n);
 
 export default function TreasuryControl() {
   useTranslation("treasury");
-  const [activeTab, setActiveTab] = useState("reconciliation");
+  const [params, setParams] = useSearchParams();
+  const base = useBaseCurrency();
+  const { data: accounts = [] } = useTreasuryAccounts();
+  // L'onglet des devises n'apparaît que si la société tient un compte en devise.
+  const shownTabs = tabs.filter((t) => t.id !== "currencies" || accounts.some((a) => a.currency && a.currency !== base));
+  const activeTab = shownTabs.find((t) => t.id === params.get("tab"))?.id ?? "reconciliation";
+  const setActiveTab = (id: string) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
   const perms = useMyTreasuryRoles();
   // Indicateurs calculés : statut de rapprochement par compte et limites de trésorerie (V107).
   const { data: recon = [], error: reconError, isPending: reconLoading, refetch: refreshRecon } = useReconciliationStatus();
@@ -68,6 +80,8 @@ export default function TreasuryControl() {
     () => history.some((h) => h.period === period && h.status === "completed"),
     [history, period],
   );
+  const issues = useCloseIssues(activeTab === "close" && !alreadyClosed && isValidTreasuryPeriod(period) && isPeriodInAllowedRange(period) ? period : null);
+  const blocked = (issues.data ?? []).some((i) => i.control === "block");
   const periodEmpty = period.trim().length === 0;
   const periodValid = !periodEmpty && isValidTreasuryPeriod(period);
   const periodInRange = periodValid && isPeriodInAllowedRange(period);
@@ -81,9 +95,11 @@ export default function TreasuryControl() {
           ? tr("treasury:close.period_range", { period, past: DEFAULT_PERIOD_RANGE.maxPastMonths, future: DEFAULT_PERIOD_RANGE.maxFutureMonths })
           : alreadyClosed
             ? tr("treasury:close.already_done")
-            : "";
+            : blocked
+              ? tr("treasury:issues.refused")
+              : "";
   const disabledReason = validationError || (closeMut.isPending ? tr("treasury:close.running") : "");
-  const canSubmit = canClose && periodValid && periodInRange && !alreadyClosed && !closeMut.isPending;
+  const canSubmit = canClose && periodValid && periodInRange && !alreadyClosed && !blocked && !closeMut.isPending;
 
   const handleExportReport = (h: TreasuryCloseHistoryRow) => {
     void safeExportTreasuryCloseReport(h, (err) => {
@@ -133,9 +149,9 @@ export default function TreasuryControl() {
       </div>
       </>}
 
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4">
       <TabsList aria-label={tr("treasury:common.views")} className="flex gap-1 border-b border-border max-w-full overflow-x-auto">
-        {tabs.map(t => (
+        {shownTabs.map(t => (
           <TabsTrigger value={t.id} key={t.id}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
               activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
@@ -174,6 +190,7 @@ export default function TreasuryControl() {
               <Button
                 size="sm"
                 type="submit"
+                className="max-md:min-h-11"
                 data-testid="treasury-close-button"
                 disabled={!canSubmit}
                 aria-busy={closeMut.isPending}
@@ -210,6 +227,8 @@ export default function TreasuryControl() {
                 {validationError}
               </div>
             )}
+            {issues.isError ? <p role="alert" className="text-xs text-destructive">{(issues.error as Error).message}</p>
+              : issues.fetchStatus !== "idle" || issues.data ? <TreasuryCloseIssues issues={issues.data ?? []} loading={issues.isLoading} /> : null}
           </div>
 
           <div className="bg-card border border-border rounded-lg">
@@ -218,51 +237,25 @@ export default function TreasuryControl() {
               {histLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
             </div>
             {histError && <div role="alert" className="space-y-2 p-3 text-sm"><p className="text-destructive">{tr("treasury:close.history_error", { message: histError.message })}</p><Button size="sm" variant="outline" disabled={histFetching} onClick={() => void refetchHistory()}>{tr("treasury:common.retry")}</Button></div>}
-            <Table aria-label={tr("treasury:close.history")} className="w-full text-xs" data-testid="treasury-close-history">
-              <thead><tr className="border-b border-border bg-muted/30">
-                {[tr("treasury:close.period"), tr("treasury:close.status"), tr("treasury:close.active_balance"), tr("treasury:close.accounts"), tr("treasury:close.reconciliations"), tr("treasury:close.closed_on"), tr("treasury:close.by"), tr("treasury:close.report")].map(h => (
-                  <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {history.length === 0 && !histLoading && !histError && (
-                  <tr><td colSpan={8} className="px-3 py-6 text-center text-muted-foreground">{tr("treasury:close.none")}</td></tr>
-                )}
-                {history.map((h: TreasuryCloseHistoryRow) => (
-                  <tr key={h.id} className="border-b border-border hover:bg-muted/20" data-testid={`treasury-close-row-${h.period}`}>
-                    <td className="px-3 py-2 font-mono">{h.period}</td>
-                    <td className="px-3 py-2">
-                      <StatusBadge
-                        status={h.status === "completed" ? "success" : h.status === "failed" ? "destructive" : "warning"}
-                        label={treasuryCloseStatus[h.status]}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-right font-mono">{treasuryCloseBalance(h)}</td>
-                    <td className="px-3 py-2 text-center">{h.accounts_count}</td>
-                    <td className="px-3 py-2 text-center">{h.reconciliations_count}</td>
-                    <td className="px-3 py-2 font-mono text-muted-foreground">{formatDateTime(h.closed_at)}</td>
-                    <td className="px-3 py-2">{h.closed_by_name ?? "—"}</td>
-                    <td className="px-3 py-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 text-[10px]"
-                        data-testid={`treasury-close-report-${h.period}`}
-                        onClick={() => handleExportReport(h)}
-                        title={tr("treasury:close.report_hint")}
-                      >
-                        <FileText className="w-3 h-3 mr-1" /> {tr("treasury:control.pdf")}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
+            <LedgerList<TreasuryCloseHistoryRow> id="treasury-close-history" rows={history} rowKey={(h) => h.id} testId="treasury-close-history" rowTestId={(h) => `treasury-close-row-${h.period}`} label={tr("treasury:close.history")}
+              empty={histLoading ? "…" : histError ? "—" : tr("treasury:close.none")}
+              columns={[
+                text("period", tr("treasury:close.period"), (h) => h.period, { kind: "primary", cellClassName: "font-mono" }),
+                { key: "status", label: tr("treasury:close.status"), filter: "values", text: (h) => treasuryCloseStatus[h.status], cell: (h) => <StatusBadge status={h.status === "completed" ? "success" : h.status === "failed" ? "destructive" : "warning"} label={treasuryCloseStatus[h.status]} /> },
+                { key: "balance", label: tr("treasury:close.active_balance"), ...RIGHT, text: (h) => treasuryCloseBalance(h), cell: (h) => treasuryCloseBalance(h) },
+                amount("accounts", tr("treasury:close.accounts"), (h) => Number(h.accounts_count)), amount("reconciliations", tr("treasury:close.reconciliations"), (h) => Number(h.reconciliations_count)),
+                { key: "closed", label: tr("treasury:close.closed_on"), text: (h) => formatDateTime(h.closed_at), sort: (h) => h.closed_at, cell: (h) => formatDateTime(h.closed_at) },
+                text("by", tr("treasury:close.by"), (h) => h.closed_by_name),
+                { key: "report", label: tr("treasury:close.report"), kind: "actions", pin: "end", cell: (h) => <Button size="sm" variant="outline" className="max-md:min-h-11 md:h-7" data-testid={`treasury-close-report-${h.period}`} onClick={() => handleExportReport(h)} title={tr("treasury:close.report_hint")}>
+                  <FileText className="mr-1 h-3 w-3" /> {tr("treasury:control.pdf")}</Button> },
+              ]} />
           </div>
         </div>
       )}</TabsContent>
 
       <TabsContent value="limits">{activeTab === "limits" && <TreasuryLimitsTab />}</TabsContent>
+
+      <TabsContent value="currencies">{activeTab === "currencies" && <TreasuryFxPositions />}</TabsContent>
 
       <TabsContent value="audit">{activeTab === "audit" && (
         <TreasuryAuditTab history={history} />
@@ -288,43 +281,17 @@ function TreasuryAuditTab({ history }: { history: TreasuryCloseHistoryRow[] }) {
           {isLoading && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
         </div>
         {error && <div role="alert" className="space-y-2 p-3 text-sm"><p className="text-destructive">{tr("treasury:close.retries_error", { message: error.message })}</p><Button size="sm" variant="outline" disabled={isFetching} onClick={() => void refetch()}>{tr("treasury:common.retry")}</Button></div>}
-        <Table aria-label={tr("treasury:close.retries")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30">
-            {[tr("treasury:close.when"), tr("treasury:close.actor"), tr("treasury:close.company"), tr("treasury:close.period"), tr("treasury:close.bounds"), tr("treasury:close.reused")].map(h => (
-              <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-            ))}
-          </tr></thead>
-          <tbody>
-            {idem.length === 0 && !isLoading && !error && (
-              <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">{tr("treasury:close.no_retries")}</td></tr>
-            )}
-            {idem.map((row) => {
-              const reused = findHistory(row.period);
-              return (
-                <tr key={row.id} className="border-b border-border hover:bg-muted/20" data-testid={`treasury-idempotent-row-${row.period ?? row.id}`}>
-                  <td className="px-3 py-2 font-mono text-muted-foreground">{formatDateTime(row.created_at)}</td>
-                  <td className="px-3 py-2 font-mono">{row.actor_id.slice(0, 8)}…</td>
-                  <td className="px-3 py-2 font-mono" title={row.tenant_id} data-testid={`treasury-idempotent-tenant-${row.period ?? row.id}`}>
-                    {row.tenant_id.slice(0, 8)}…
-                  </td>
-                  <td className="px-3 py-2 font-mono">{row.period ?? "—"}</td>
-                  <td className="px-3 py-2 font-mono text-muted-foreground" data-testid={`treasury-idempotent-bounds-${row.period ?? row.id}`}>
-                    {row.period_start && row.period_end ? `${row.period_start} → ${row.period_end}` : "—"}
-                  </td>
-                  <td className="px-3 py-2">
-                    {reused ? (
-                      <span className="font-mono text-muted-foreground" title={tr("treasury:close.closed_at", { date: formatDateTime(reused.closed_at) })}>
-                        #{reused.id.slice(0, 8)} — {treasuryCloseStatus[reused.status]}
-                      </span>
-                    ) : (
-                      <span className="text-muted-foreground">{tr("treasury:close.not_in_history")}</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
+        <LedgerList<(typeof idem)[number]> id="treasury-close-retries" rows={idem} rowKey={(x) => x.id} rowTestId={(x) => `treasury-idempotent-row-${x.period ?? x.id}`} label={tr("treasury:close.retries")}
+          empty={isLoading ? "…" : error ? "—" : tr("treasury:close.no_retries")}
+          columns={[
+            { key: "when", label: tr("treasury:close.when"), kind: "primary", text: (x) => formatDateTime(x.created_at), sort: (x) => x.created_at, cell: (x) => formatDateTime(x.created_at) },
+            text("actor", tr("treasury:close.actor"), (x) => `${x.actor_id.slice(0, 8)}…`, { cellClassName: "font-mono" }),
+            text("company", tr("treasury:close.company"), (x) => x.tenant_id, { cell: (x) => <span className="font-mono" title={x.tenant_id} data-testid={`treasury-idempotent-tenant-${x.period ?? x.id}`}>{x.tenant_id.slice(0, 8)}…</span> }),
+            text("period", tr("treasury:close.period"), (x) => x.period, { cellClassName: "font-mono" }),
+            text("bounds", tr("treasury:close.bounds"), (x) => (x.period_start && x.period_end ? `${x.period_start} → ${x.period_end}` : ""), { cell: (x) => <span className="font-mono text-muted-foreground" data-testid={`treasury-idempotent-bounds-${x.period ?? x.id}`}>{x.period_start && x.period_end ? `${x.period_start} → ${x.period_end}` : "—"}</span> }),
+            { key: "reused", label: tr("treasury:close.reused"), text: (x) => { const h = findHistory(x.period); return h ? `#${h.id.slice(0, 8)} — ${treasuryCloseStatus[h.status]}` : tr("treasury:close.not_in_history"); },
+              cell: (x) => { const h = findHistory(x.period); return <span className="text-muted-foreground" title={h ? tr("treasury:close.closed_at", { date: formatDateTime(h.closed_at) }) : undefined}>{h ? `#${h.id.slice(0, 8)} — ${treasuryCloseStatus[h.status]}` : tr("treasury:close.not_in_history")}</span>; } },
+          ]} />
       </div>
     </div>
   );
@@ -350,6 +317,7 @@ function TreasuryLimitsTab() {
     },
   });
   const m = (v: unknown) => (v == null ? "—" : fmt(Number(v)));
+  const num = (key: string, label: string, field: string) => ({ key, label, ...RIGHT, text: (l: any) => m(l[field]), sort: (l: any) => (l[field] == null ? null : Number(l[field])), cell: (l: any) => m(l[field]) });
   return (
     <div className="bg-card border border-border rounded-lg" data-testid="treasury-limits">
       <div className="p-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
@@ -358,24 +326,11 @@ function TreasuryLimitsTab() {
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <p className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</p> : (
-        <Table aria-label={tr("treasury:control.limits")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {[tr("treasury:common.account"), tr("treasury:common.balance"), tr("treasury:control.minimum"), tr("treasury:control.maximum"), tr("treasury:control.overdraft_limit"), tr("treasury:control.available"), tr("treasury:control.overdraft_pct"), tr("treasury:accounts.state")].map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {(q.data ?? []).length === 0 && <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">{tr("treasury:control.none_active")}</td></tr>}
-            {(q.data ?? []).map((l) => (
-              <tr key={l.bank_account_id} data-testid="treasury-limit-row" className="border-b border-border/50">
-                <td className="px-3 py-2 font-medium">{l.name} <span className="text-muted-foreground">({l.currency})</span></td>
-                <td className="px-3 py-2 text-right tabular-nums">{m(l.balance)}</td><td className="px-3 py-2 text-right tabular-nums">{m(l.min_balance)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{m(l.max_balance)}</td><td className="px-3 py-2 text-right tabular-nums">{m(l.overdraft_limit)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{m(l.available)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{l.overdraft_used_pct == null ? "—" : `${fmt(Number(l.overdraft_used_pct))} %`}</td>
-                <td className="px-3 py-2"><StatusBadge status={LIMIT_STATUS[l.status]?.[0] ?? "info"} label={LIMIT_STATUS[l.status]?.[1] ?? l.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<any> id="treasury-limits" rows={q.data ?? []} rowKey={(l) => l.bank_account_id} rowTestId="treasury-limit-row" label={tr("treasury:control.limits")} empty={tr("treasury:control.none_active")}
+          columns={[text("account", tr("treasury:common.account"), (l) => `${l.name} (${l.currency})`, { kind: "primary" }), num("balance", tr("treasury:common.balance"), "balance"), num("minimum", tr("treasury:control.minimum"), "min_balance"),
+            num("maximum", tr("treasury:control.maximum"), "max_balance"), num("overdraft", tr("treasury:control.overdraft_limit"), "overdraft_limit"), num("available", tr("treasury:control.available"), "available"),
+            { ...num("used", tr("treasury:control.overdraft_pct"), "overdraft_used_pct"), cell: (l) => (l.overdraft_used_pct == null ? "—" : `${fmt(Number(l.overdraft_used_pct))} %`) },
+            { key: "state", label: tr("treasury:accounts.state"), filter: "values", text: (l) => LIMIT_STATUS[l.status]?.[1] ?? l.status, cell: (l) => <StatusBadge status={LIMIT_STATUS[l.status]?.[0] ?? "info"} label={LIMIT_STATUS[l.status]?.[1] ?? l.status} /> }]} />
       )}
     </div>
   );
@@ -425,21 +380,11 @@ function TreasuryAuditTrail() {
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <p className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</p> : (
-        <div className="overflow-x-auto max-h-[60vh]">
-          <Table aria-label={tr("treasury:control.trail")} className="w-full text-xs">
-            <thead className="sticky top-0 bg-muted"><tr className="text-muted-foreground">{[tr("treasury:common.date"), tr("treasury:control.type"), tr("treasury:common.action"), tr("treasury:common.account"), tr("treasury:common.amount"), tr("treasury:common.user"), tr("treasury:control.detail")].map((h) => <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>)}</tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("treasury:control.no_event")}</td></tr>}
-              {rows.map((r, i) => (
-                <tr key={i} className="border-t border-border/50" data-testid="treasury-audit-row">
-                  <td className="px-3 py-1.5 whitespace-nowrap">{formatDateTime(r.occurred_at)}</td><td>{AUDIT_KIND[r.kind] ?? r.kind}</td>
-                  <td>{r.action}</td><td>{r.account_name ?? "—"}</td><td className="text-right tabular-nums pr-2">{r.amount == null ? "" : fmt(Number(r.amount))}</td>
-                  <td>{r.actor}</td><td className="text-muted-foreground">{r.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        </div>
+        <LedgerList<any> id="treasury-audit" rows={rows} scope={kind} rowKey={(x) => `${x.kind}-${x.occurred_at}-${x.action}-${x.detail ?? ""}-${x.amount ?? ""}`} rowTestId="treasury-audit-row" label={tr("treasury:control.trail")} empty={tr("treasury:control.no_event")}
+          columns={[{ key: "date", label: tr("treasury:common.date"), text: (x) => formatDateTime(x.occurred_at), sort: (x) => x.occurred_at, cell: (x) => formatDateTime(x.occurred_at) }, text("type", tr("treasury:control.type"), (x) => AUDIT_KIND[x.kind] ?? x.kind, { filter: "values" }),
+            text("action", tr("treasury:common.action"), (x) => x.action, { kind: "primary" }), text("account", tr("treasury:common.account"), (x) => x.account_name, { filter: "values" }),
+            { key: "amount", label: tr("treasury:common.amount"), ...RIGHT, text: (x) => (x.amount == null ? "" : fmt(Number(x.amount))), sort: (x) => (x.amount == null ? null : Number(x.amount)), cell: (x) => (x.amount == null ? "" : fmt(Number(x.amount))) },
+            text("user", tr("treasury:common.user"), (x) => x.actor, { filter: "values" }), text("detail", tr("treasury:control.detail"), (x) => x.detail, { wide: true, cellClassName: "text-muted-foreground" })]} />
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { downloadDocumentPreview } from "../fixtures/document-preview";
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, dernierToast, verifierSocieteE2E } from "./outils";
-import { pageApprobateur } from "./actions";
+import { alimenterCaisse, pageApprobateur } from "./actions";
 
 /*
  * Notes de frais (V109) : catégorie créée avec son compte de charge, note saisie TTC avec justificatif,
@@ -119,6 +119,7 @@ test("notes de frais : catégorie, saisie TTC, soumission, approbation par un ti
   await approuver();
 
   obs.etape("comptabilisation puis remboursement en espèces");
+  await alimenterCaisse(page);
   await page.goto("/expenses/transactions?tab=posting");
   const aComptabiliser = page.getByTestId("expense-row").filter({ hasText: numero });
   await expect(aComptabiliser).toContainText("Approuvée");

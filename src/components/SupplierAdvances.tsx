@@ -2,12 +2,14 @@ import { useEffect, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
+import type { BankPrefill } from "@/lib/treasury-entry";
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 import { TreasuryAccountSelect } from "@/components/TreasuryAccountSelect";
@@ -69,7 +71,8 @@ export function supplierAdvanceDocument(a: SupplierAdvance & { payment_method?: 
 }
 
 function invalidate(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["supplier-advances", "ap-invoices", "ap-payments", "journal-entries", "bank-transactions", "treasury-accounts"]) qc.invalidateQueries({ queryKey: [k] });
+  for (const k of ["supplier-advances", "ap-invoices", "ap-payments"]) qc.invalidateQueries({ queryKey: [k] });
+  invalidateTreasury(qc);
 }
 
 export function useRecordSupplierAdvance() {
@@ -90,12 +93,13 @@ export function useRecordSupplierAdvance() {
 }
 
 /** Versement d'une avance : fournisseur, date, mode, compte de trésorerie, montant (en devise si choisie). */
-export function SupplierAdvanceDialog({ open, onClose, suppliers, returnFocusRef }: { open: boolean; onClose: () => void; suppliers: { id: string; name: string; currency?: string | null }[]; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
+export function SupplierAdvanceDialog({ open, onClose, suppliers, prefill, returnFocusRef }: { open: boolean; onClose: () => void; prefill?: BankPrefill; suppliers: { id: string; name: string; currency?: string | null }[]; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   const record = useRecordSupplierAdvance();
   const base = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
   const [f, setF] = useState({ supplier: "", date: today(), method: "bank_transfer", bank: "", reference: "", amount: "", currency: "", rate: "" });
-  useEffect(() => { if (open) setF({ supplier: "", date: today(), method: "bank_transfer", bank: "", reference: "", amount: "", currency: "", rate: "" }); }, [open]);
+  // Ligne de relevé à l'origine de l'avance (trésorerie) : date, montant, compte et référence repris.
+  useEffect(() => { if (open) setF({ supplier: "", date: prefill?.date ?? today(), method: prefill?.method ?? "bank_transfer", bank: prefill?.account ?? "", reference: prefill?.reference ?? "", amount: prefill ? String(prefill.amount) : "", currency: "", rate: "" }); }, [open, prefill]);
   const foreign = Boolean(f.currency) && f.currency !== base;
   const n = (v: string) => (v === "" ? null : Number(v.replace(",", ".")));
   const amount = n(f.amount);
@@ -115,7 +119,7 @@ export function SupplierAdvanceDialog({ open, onClose, suppliers, returnFocusRef
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
           <div className="col-span-1 space-y-1.5 sm:col-span-2"><Label className="text-xs" htmlFor="adv-supplier">{tr("payables:advances.supplier_required")}</Label>
             <select id="adv-supplier" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" value={f.supplier}
-              onChange={(e) => { const c = suppliers.find((s) => s.id === e.target.value)?.currency ?? ""; setF((x) => ({ ...x, supplier: e.target.value, currency: c && c !== base ? c : "" })); }}>
+              onChange={(e) => { const c = suppliers.find((s) => s.id === e.target.value)?.currency ?? ""; setF((x) => ({ ...x, supplier: e.target.value, currency: prefill ? (prefill.currency === base ? "" : prefill.currency) : c && c !== base ? c : "" })); }}>
               <option value="">{tr("payables:advances.select")}</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select></div>

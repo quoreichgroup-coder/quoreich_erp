@@ -39,7 +39,7 @@ class PayrollExitSettlementIT {
     String employee=UUID.randomUUID().toString(),cash=UUID.randomUUID().toString();
     owner("INSERT INTO employees(id,tenant_id,matricule,first_name,last_name,contract_type,hire_date,base_salary,currency,status,payment_method)"
       +"VALUES ('"+employee+"','"+T+"','EXIT-"+employee.substring(0,8)+"','Awa','Exit','cdi','2020-01-01',"+month.lengthOfMonth()*10000+",'XOF','active','cash');"
-      +"INSERT INTO bank_accounts(id,tenant_id,name,bank_name,account_type,gl_account_id,currency,is_active) SELECT '"+cash+"','"+T+"','Caisse sortie test','Caisse','cash',id,'XOF',true FROM gl_accounts WHERE tenant_id='"+T+"' AND code='571';");
+      +"INSERT INTO bank_accounts(id,tenant_id,name,bank_name,account_type,gl_account_id,currency,is_active,opening_balance) SELECT '"+cash+"','"+T+"','Caisse sortie test','Caisse','cash',id,'XOF',true,1000000 FROM gl_accounts WHERE tenant_id='"+T+"' AND code='571';");
     // Existing leave workflow: two days taken before departure, no payout of unused leave is invented.
     String leave=as(ADMIN,"SELECT save_hr_time_type('{\"code\":\"exit_leave\",\"label\":\"Conge temoin\",\"kind\":\"leave\",\"unit\":\"day\",\"count_method\":\"calendar\",\"tracks_balance\":true,\"include_public_holidays\":true}'::jsonb)::text");
     as(ADMIN,"SELECT adjust_hr_leave_balance('"+employee+"','"+leave+"',2,'"+start+"','Ouverture de test')::text");
