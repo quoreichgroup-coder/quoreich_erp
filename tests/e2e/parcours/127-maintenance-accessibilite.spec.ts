@@ -39,7 +39,9 @@ test("maintenance : aucune violation WCAG A / AA dans les pages du module", asyn
   await page.getByRole("link", { name: /^OTM-/ }).first().click();
   await expect(page.getByTestId("eam-order-operations")).toBeVisible();
   ouverts.push(page.url());
-  await page.locator('main a[href*="equipment="]').first().click();
+  // Un équipement déjà décrit : celui d'un ordre d'urgence peut ne pas l'être, sa fiche serait alors presque vide.
+  await page.goto("/maintenance/master-data?tab=equipment");
+  await page.locator('[id^="eam-sheet-open-"]:enabled').first().click();
   await expect(page.getByTestId("eam-equipment-sheet")).toBeVisible();
   ouverts.push(page.url());
   for (const chemin of [...PAGES, ...ouverts]) {

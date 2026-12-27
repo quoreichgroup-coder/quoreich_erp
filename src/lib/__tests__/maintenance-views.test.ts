@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MaintenanceConflict, MaintenanceLocation, MaintenancePlanning, MaintenancePlanningOrder } from "@/lib/maintenance";
-import { EMPTY_PLANNING_FILTER, agendaDays, filterPlanning, locationScope, locationTree, matchesSearch } from "@/lib/maintenance-views";
+import { EMPTY_PLANNING_FILTER, agendaDays, filterPlanning, locationScope, locationTree, matchesSearch, parentChoices } from "@/lib/maintenance-views";
 
 const loc = (id: string, parent_id: string | null = null): MaintenanceLocation => ({ id, code: id, name: `Lieu ${id}`, parent_id, active: true, version: 1 });
 const LOCS = [loc("B-1", "B"), loc("A"), loc("B"), loc("B-1-x", "B-1")];
@@ -42,6 +42,18 @@ const filtered = (f: Partial<typeof EMPTY_PLANNING_FILTER>) => {
   const r = filterPlanning(PLAN, { ...EMPTY_PLANNING_FILTER, ...f }, SETUP);
   return [r.orders.map((o) => o.number), r.conflicts.map((c) => c.kind), r.work_centers.map((c) => c.code)];
 };
+
+describe("postes supérieurs possibles", () => {
+  it("ne propose ni l'emplacement, ni ce qu'il porte, ni un inactif", () => {
+    const locs = [...LOCS, { ...loc("C", null), active: false }];
+    expect(parentChoices(locs, locs.find((l) => l.id === "B")!).map((l) => l.id)).toEqual(["A"]);
+    expect(parentChoices(locs, null).map((l) => l.id)).toEqual(["A", "B", "B-1", "B-1-x"]);
+  });
+  it("s'arrête à dix niveaux", () => {
+    const chain = Array.from({ length: 10 }, (_, i) => loc(`N${i}`, i ? `N${i - 1}` : null));
+    expect(parentChoices(chain, null)).toHaveLength(9);
+  });
+});
 
 describe("filtres du planning", () => {
   it("sans filtre, tout le planning reçu", () => expect(filtered({})).toEqual([["OT-1", "OT-2", "OT-3"], ["overload", "material_shortage", "equipment_overlap"], ["MEC", "ELE"]]));

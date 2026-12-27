@@ -75,7 +75,7 @@ export function DocumentPdfPreview({ request, onClose, returnFocusRef }: {
   return <Dialog open={request !== null} onOpenChange={open => { if (!open) onClose(); }}>
     {request && <DialogContent returnFocusRef={returnFocusRef}
       className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-6xl flex-col gap-3 p-3 sm:h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-2rem)] sm:w-[calc(100%-2rem)] sm:p-5">
-      <DialogHeader>
+      <DialogHeader className="pr-11">
         <DialogTitle>{t("pdfPreview.title", { title: request.title })}</DialogTitle>
         <DialogDescription>{t("pdfPreview.description")}</DialogDescription>
       </DialogHeader>

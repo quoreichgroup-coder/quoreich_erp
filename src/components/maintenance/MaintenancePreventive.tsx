@@ -7,12 +7,11 @@ import { usePaged } from "@/components/maintenance/common/lists";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FieldSelect, formatDate, formatMoment, useTabsInView, LoadError } from "@/components/maintenance/MaintenanceCommon";
-import { CodeField, FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
+import { CodeField, FormDialog, SidePanel, TextField } from "@/components/maintenance/MaintenanceForms";
 import { parseAmount, personName } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
@@ -144,7 +143,7 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
     <TabsContent value="forecast">
     <Card>
       <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-2"><CardTitle>{tr("maintenance:load.forecast")}</CardTitle>
-        <div className="w-44"><FieldSelect id="eam-forecast-days" label={tr("maintenance:load.forecast_period")} value={days} onChange={setDays}
+        <div className="w-52"><FieldSelect id="eam-forecast-days" label={tr("maintenance:load.forecast_period")} value={days} onChange={setDays}
           options={["30", "90", "180", "365"].map((n) => ({ value: n, label: tr("maintenance:load.days", { n }) }))} /></div></CardHeader>
       <CardContent className="overflow-x-auto">
         <p className="mb-2 text-xs text-muted-foreground">{tr("maintenance:plan.simulation_help")}</p>
@@ -268,10 +267,9 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
   const [reason, setReason] = useState("");
   const rows = list.data?.measurements ?? [];
   const lastValid = rows.find((m) => !m.cancelled_at)?.id;
-  return <Dialog open onOpenChange={(open) => !open && onClose()}><DialogContent className="max-w-2xl">
-    <DialogHeader><DialogTitle>{tr("maintenance:preventive.releves")} {point.code} — {point.label}</DialogTitle></DialogHeader>
+  return <SidePanel busy={busy} onClose={onClose} cancelLabel={tr("maintenance:transactions.fermer")} title={`${tr("maintenance:preventive.releves")} ${point.code} — ${point.label}`}>
     <LoadError query={list} />
-    <div className="max-h-[50vh] overflow-y-auto">
+    <div>
       <Table aria-label={tr("maintenance:preventive.releves_du_point_de_mesure")} mobileColumns={[{ label: tr("maintenance:preventive.date"), kind: "primary" }, { label: tr("maintenance:preventive.valeur") }, { label: tr("maintenance:preventive.saisi_par") }, { label: tr("maintenance:preventive.etat") }]}>
         <TableHeader><TableRow><TableHead>{tr("maintenance:preventive.date")}</TableHead><TableHead>{tr("maintenance:preventive.valeur")}</TableHead><TableHead>{tr("maintenance:preventive.saisi_par")}</TableHead>
           <TableHead className="md:text-right">{tr("maintenance:preventive.etat")}</TableHead></TableRow></TableHeader>
@@ -298,5 +296,5 @@ function ReadingsDialog({ tenantId, point, canCancel, onClose }: {
         <Button size="sm" variant="outline" onClick={() => setCancelling(null)}>{tr("maintenance:preventive.retour")}</Button>
       </div>
     </div>}
-  </DialogContent></Dialog>;
+  </SidePanel>;
 }

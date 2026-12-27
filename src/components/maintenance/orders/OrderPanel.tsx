@@ -107,6 +107,8 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   const o = order.data;
   const bar = orderCommandBar(o, user?.id, setup.permissions, setup.settings.release_second_person);
   const base = { id: o.id, expected_version: o.version };
+  // Annuler l'ordre n'annule pas ce que les Achats ont déjà en main.
+  const openPurchases = (o.extra?.requisitions ?? []).filter((r) => r.status !== "rejected" && r.status !== "cancelled").map((r) => r.pr_number).join(", ");
   const close = () => { setDialog(null); setWaitParts(null); setMoveTo(null); };
   const submit = async (action: MaintenanceWriteAction, data: Record<string, unknown>, done: string) => {
     if (!await run(action, { ...base, ...data }, done)) return;
@@ -287,6 +289,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
     {dialog === "reopen" && <ReopenPanel tenantId={tenantId} order={o} busy={busy} onClose={close}
       onSubmit={(data) => submit("reopen_order", data, tr("maintenance:waits.reopened"))} />}
     {dialog === "cancel" && <ReasonDialog title={tr("maintenance:tpl.cancel_order", { number: o.number })} busy={busy} onClose={close}
+      help={openPurchases ? tr("maintenance:supply.cancel_keeps_named", { list: openPurchases }) : undefined}
       onSubmit={(reason) => submit("cancel_order", { reason }, tr("maintenance:messages.ordre_annule"))} />}
   </Card>;
 }

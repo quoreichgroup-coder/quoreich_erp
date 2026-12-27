@@ -83,6 +83,9 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 ## 4. Décrire les équipements (Données de base)
 
 1. **Emplacements fonctionnels** : arborescence du site (atelier, ligne, poste). Import possible depuis Excel. Un clic ouvre la **fiche de l'emplacement** : équipements installés, avis et ordres ouverts, plans, pièces propres à l'emplacement. « Structure et pièces » déplie les équipements et leurs composants jusqu'au dernier niveau.
+   - **Dix niveaux au plus**, du site au plus petit poste. La colonne **Niveau** dit où vous êtes. Exemple : Site (1) → Atelier (2) → Ligne (3) → Poste (4). Les équipements et leurs pièces viennent en plus.
+   - Avec une structure de codification (Paramètres), le code donne le niveau et l'emplacement supérieur : `KOS-BRY-L1` se range sous `KOS-BRY`.
+   - Un emplacement ne se place jamais sous lui-même, même par import. Pour **désactiver** un emplacement, déplacez ou désactivez d'abord ce qu'il porte.
 2. **Équipements** : la liste vient du registre Stocks. Pour chaque équipement :
    - **Décrire** : emplacement fonctionnel, équipement parent, criticité (faible, moyenne, élevée), classe ;
    - **Fiche** : mise en service, installation sur un emplacement, démontage, déclassement. Une installation ne peut pas chevaucher une autre ;
@@ -244,6 +247,20 @@ Sur un équipement sous garantie, créer la réclamation depuis l'ordre. Les lig
 Le respect du préventif compte à part les appels sautés. Un indicateur sans données affiche « non disponible », jamais zéro. Un objectif saisi dans les paramètres s'affiche sur le graphe.
 
 **Contrôle** : ordres en retard, notifications non traitées, écarts entre heures prévues et réelles des ordres clôturés, état de la séparation des tâches.
+
+### 6.1 Échanges avec les autres modules
+
+| Module | Ce que la Maintenance envoie ou lit |
+|---|---|
+| Stocks | Sorties, retours et annulations de pièces au coût moyen ; pièces des ordres libérés réservées dans la projection et le réapprovisionnement. |
+| Achats | Demande d'achat brouillon depuis l'ordre ; dates des commandes et réceptions lues pour la disponibilité des pièces. Annuler un ordre n'annule pas ses demandes d'achat : prévenez les Achats. |
+| Fournisseurs | Prestation facturée et approuvée : elle passe de l'**engagé** au **réel** de l'ordre. |
+| Grand livre | Pièces sorties et, si activé, main-d'œuvre, avec la section analytique de l'ordre. Rapprochement dans Contrôle. |
+| RH | Matricules, équipes, congés approuvés et jours fériés, déduits de la capacité. |
+| Arrêts (Downtime) | Un arrêt de production peut citer l'avis et le poste de travail concernés. |
+| Production | Les opérations de fabrication citent les postes de travail de la Maintenance. |
+
+**Engagé** : ce qui reste à recevoir (pièces) ou à facturer (prestations). La clôture financière attend que l'engagé soit à zéro.
 
 ---
 

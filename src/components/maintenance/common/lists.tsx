@@ -54,11 +54,11 @@ export function ListToolbar({ prefix, state, statuses, shown, total }: {
   shown: number; total: number;
 }) {
   return <div className="mb-3 space-y-1">
-    <div className="grid gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <div className="space-y-1"><Label htmlFor={`${prefix}-search`}>{tr("maintenance:audit.search")}</Label>
+    <div className="flex flex-wrap gap-2">
+      <div className="min-w-0 flex-[2_1_14rem] space-y-1"><Label htmlFor={`${prefix}-search`}>{tr("maintenance:audit.search")}</Label>
         <Input id={`${prefix}-search`} value={state.search} maxLength={100} onChange={(e) => state.setSearch(e.target.value)} /></div>
-      <FieldSelect id={`${prefix}-status`} label={tr("maintenance:audit.status_filter")} value={state.status} onChange={state.setStatus}
-        placeholder={tr("maintenance:audit.all_statuses")} options={statuses} />
+      <div className="min-w-0 flex-[1_1_14rem]"><FieldSelect id={`${prefix}-status`} label={tr("maintenance:audit.status_filter")} value={state.status} onChange={state.setStatus}
+        placeholder={tr("maintenance:audit.all_statuses")} options={statuses} /></div>
     </div>
     {total > shown && <p className="text-xs text-muted-foreground" data-testid={`${prefix}-truncated`}>
       {tr("maintenance:tpl.list_truncated", { shown, total })}</p>}

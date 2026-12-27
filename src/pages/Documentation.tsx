@@ -137,6 +137,7 @@ const tocData: TocItem[] = [
       { id: "maint-ordres", title: "Notifications et ordres", level: 2 },
       { id: "maint-preventif", title: "Préventif et planification", level: 2 },
       { id: "maint-suivi", title: "Rapports et contrôle", level: 2 },
+      { id: "maint-echanges", title: "Échanges avec les autres modules", level: 2 },
     ]
   },
   {
@@ -787,7 +788,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         </DocSub>
         <DocSub id="maint-donnees" title={"13.3 Données de base"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
-            <li>Emplacements fonctionnels en arborescence, importables depuis Excel. La fiche d'un emplacement montre ses équipements, ses avis, ses ordres, ses plans et ses pièces.</li>
+            <li>Emplacements fonctionnels en arborescence, importables depuis Excel. La fiche d'un emplacement montre ses équipements, ses avis, ses ordres, ses plans et ses pièces. Dix niveaux au plus ; la colonne « Niveau » les affiche. Pour désactiver un emplacement, déplacez ou désactivez d'abord ce qu'il porte.</li>
             <li>Équipements : « Décrire » (emplacement, parent, criticité, classe), « Fiche » (mise en service, installation, démontage, déclassement), « Historique », étiquettes QR et « Identifier » par code.</li>
             <li>Postes de travail (effectif, heures par jour, taux horaire), classes et caractéristiques, gammes versionnées (seule une version libérée s'applique), calendriers et exceptions datées.</li>
           </ul>
@@ -818,6 +819,14 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         </DocSub>
         <DocSub id="maint-suivi" title={"13.6 Rapports et contrôle"}>
           <p className="text-muted-foreground">Carnet de travail en semaines, respect du planning et du préventif, criticité des équipements, MTTR, MTBF, disponibilité rapportée au temps d'ouverture, coûts prévus et réels par ordre, Pareto des défaillances. Un indicateur sans données affiche « non disponible », jamais zéro. Le contrôle liste les ordres en retard, les notifications non traitées et les écarts d'heures des ordres clôturés.</p>
+        </DocSub>
+        <DocSub id="maint-echanges" title={"13.7 Échanges avec les autres modules"}>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Stocks : sorties, retours et réservations de pièces. Achats : demandes d'achat, dates de livraison et réceptions.</li>
+            <li>Fournisseurs : une prestation facturée et approuvée passe de l'engagé au réel. La clôture financière attend un engagé à zéro.</li>
+            <li>Grand livre : pièces et, si activé, main-d'œuvre, avec la section analytique. RH : matricules, équipes, congés et jours fériés.</li>
+            <li>Arrêts et Production citent les avis et les postes de travail de la Maintenance.</li>
+          </ul>
         </DocSub>
       </div>
     )

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "506";
+  private static final String DERNIERE_MIGRATION = "507";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -1641,7 +1641,7 @@ class SchemaMigrationIT {
           "assets/trg_asset_disposal_equipment", "gl_transfer_links/trg_asset_sale_transfer_reversal",
           "inventory_equipment/trg_equipment_disposed_asset", "journal_entries/trg_asset_sale_journal",
           // V351 — un compte de maintenance remplacé dans le plan est reporté dans le paramétrage de la maintenance.
-          "gl_accounts/trg_eam_follow_replaced_account",
+          "gl_accounts/trg_eam_follow_replaced_account", "eam_functional_locations/trg_eam_guard_location_tree",
           // V479 : comptes de la Maintenance par rôles.
           "tenant_posting_accounts/trg_maintenance_role_nature", "tenant_posting_accounts/trg_maintenance_role_to_settings",
           "eam_settings/trg_maintenance_settings_to_roles",

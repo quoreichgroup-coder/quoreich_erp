@@ -255,7 +255,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       startWith={startWith} onStarted={() => setStartWith(null)} />}
     {picking && <PickListDialog tenantId={tenantId} ids={picking} canIssue={setup.permissions["maintenance.execute"] === true} onClose={() => setPicking(null)} />}
     {cancelOne && <ReasonDialog title={tr("maintenance:orders_list.row_cancel_title", { number: cancelOne.number })} busy={bulk.isPending} onClose={() => setCancelOne(null)}
-      onSubmit={(reason) => runBulk([cancelOne.id], "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
+      help={tr("maintenance:supply.cancel_keeps")} onSubmit={(reason) => runBulk([cancelOne.id], "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
         if (result.echecs.length === 0) setCancelOne(null);
         else keepDialogError([...new Set(result.echecs)].join(" · "));
       })} />}
@@ -264,7 +264,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
       if (reply) { setDirect(false); onSelect(reply.order?.id ?? null); }
     }} />}
     {cancelling && <ReasonDialog title={tr("maintenance:tpl.cancel_n", { n: targets.cancel.length })} busy={bulk.isPending} onClose={() => setCancelling(false)}
-      onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
+      help={tr("maintenance:supply.cancel_keeps")} onSubmit={(reason) => runBulk(targets.cancel, "cancel_order", { reason }, tr("maintenance:messages.ordre_s_annule_s")).then((result) => {
         if (result.echecs.length === 0) setCancelling(false);
         else keepDialogError([...new Set(result.echecs)].join(" · "));
       })} />}
