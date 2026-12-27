@@ -18,6 +18,7 @@ export interface GlEntry {
   lines: EntryLine[];
   /** Lot de saisie de la facture client d'origine (V492). */
   ar_invoices?: { entry_batch: { id: string; batch_number: string } | null }[] | null;
+  ap_invoices?: { entry_batch: { id: string; batch_number: string } | null }[] | null;
 }
 
 export const entryAmount = (e: Pick<GlEntry, "lines">, side: "debit" | "credit") => (e.lines ?? []).reduce((s, l) => s + Number(l[side]), 0);

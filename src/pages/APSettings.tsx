@@ -134,6 +134,12 @@ export default function APSettings() {
             <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-acceptance-days">{tr("payables:settings.acceptance_days")}</Label>
               <Input id="ap-acceptance-days" type="number" min={0} max={365} value={form.receipt_acceptance_days ?? 0}
                 onChange={(e) => setForm({ ...form, receipt_acceptance_days: Number(e.target.value) })} className="h-9 text-xs" /></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label className="text-xs" htmlFor="ap-close-control">{tr("payables:settings.close_control")}</Label>
+              <select id="ap-close-control" value={form.close_control ?? "warning"} onChange={(e) => setForm({ ...form, close_control: e.target.value })}
+                className="w-full min-w-0 h-9 rounded-md border border-input bg-background px-3 text-xs">
+                {(["off", "info", "warning", "block"] as const).map((k) => <option key={k} value={k}>{tr(`payables:settings.close_${k}`)}</option>)}
+              </select>
+              <p className="text-[11px] text-muted-foreground">{tr("payables:settings.close_control_hint")}</p></div>
           </div>
           <label className="flex items-start gap-2 text-xs" htmlFor="ap-auto-lettering">
             <input id="ap-auto-lettering" type="checkbox" className="mt-0.5" checked={form.auto_lettering ?? true}

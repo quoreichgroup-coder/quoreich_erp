@@ -68,10 +68,12 @@ const LOT_VIEWS = [["entries", FileText, "gl:entries.view_entries"], ["lines", B
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const sum = entryAmount;
 
-/** Lot où la pièce a été saisie : facture client (V492) ou écriture manuelle (V495). */
+/** Lot où la pièce a été saisie : facture client (V492), facture fournisseur (V513) ou écriture manuelle (V495). */
 const entryBatch = (e: GlEntry) => {
   const ar = e.ar_invoices?.[0]?.entry_batch;
   if (ar) return { ...ar, to: `/receivables/transactions?tab=batches&batch=${ar.id}` };
+  const ap = e.ap_invoices?.[0]?.entry_batch;
+  if (ap) return { ...ap, to: `/payables/transactions?tab=batches&batch=${ap.id}` };
   return e.entry_batch ? { ...e.entry_batch, to: entryBatchPath(e.entry_batch.id) } : null;
 };
 

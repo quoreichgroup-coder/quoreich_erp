@@ -61,6 +61,13 @@ export function ledgerGap(docs: ARAgingDocument[], ledger: ARLedger | null) {
   return { aging: round2(aging), books: round2(books), pending: round2(ledger.receivable_pending - ledger.advances_pending), gap: round2(aging - books) };
 }
 
+/** Même rapprochement côté fournisseurs (V510) : la part en attente de transfert compte dans les comptes. */
+export function payableGap(aging: number, ledger: { payable: number; payable_pending: number } | null) {
+  if (!ledger) return null;
+  const books = ledger.payable + ledger.payable_pending;
+  return { books: round2(books), pending: round2(ledger.payable_pending), gap: round2(aging - books) };
+}
+
 /** Date AAAA-MM-JJ décalée de n jours, sans passer par le fuseau du navigateur. */
 export function shiftDate(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);

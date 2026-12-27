@@ -4,7 +4,10 @@ import { appConfirm } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
-import { InvoiceSupplierAdvances, SupplierAdvanceDialog, SupplierAdvancesList } from "@/components/SupplierAdvances";
+import { SupplierAdvanceDialog, SupplierAdvancesList } from "@/components/SupplierAdvances";
+import { APInvoiceBatches, apBatchLabel, APInvoiceEntryPreview } from "@/components/APInvoiceBatches";
+import { useAPInvoiceBatches } from "@/hooks/use-ap-batches";
+import { InvoiceSupplierCredits, RefundSupplierCreditDialog, SupplierCreditNoteDialog, type SupplierCredit } from "@/components/SupplierCredits";
 import { WithholdingSelect } from "@/components/Withholding";
 import { APOpeningBalances } from "@/components/APOpeningBalances";
 import { amount, ClearGrid, day, LedgerList, LedgerTable, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
@@ -61,7 +64,7 @@ import {
   useAPInvoices, useSuppliers,
   useAPInvoiceApprovals, useSubmitAPInvoice, useDecideAPInvoice, useDeleteAPInvoiceDraft,
   type APInvoice, type APInvoiceApproval,
-  useAPGeneralSettings,
+  useAPGeneralSettings, useAPInvoicePostingDate, useAPPayments,
 } from "@/hooks/use-ap-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -99,13 +102,18 @@ const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraf
   ...invoicePriceFromOrder(line, context), description: line.description, quantity: String(line.remaining),
   discountPct: "", taxCodeId: "", poLineId: line.po_line_id,
 }));
-function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: boolean; onClose: () => void; edit?: APInvoice; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
+function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: { open: boolean; onClose: () => void; edit?: APInvoice; batchId?: string; returnFocusRef?: React.RefObject<HTMLButtonElement | null> }) {
   const suppliersQuery = useSuppliers();
   const { data: suppliers = [] } = suppliersQuery;
   const { data: purchaseOrders = [] } = usePurchaseOrders();
   const { data: taxCodes = [] } = useTaxCodes();
   const { data: editLines = [], isFetched: linesLoaded } = useAPInvoiceLines(edit?.id ?? null);
   const save = useSaveAPInvoiceWithLines();
+  const { data: batches = [] } = useAPInvoiceBatches();
+  const namedBatches = batches.filter((b) => !b.auto_period);
+  // Sans choix, le lot reste celui de la facture : la base la range dans le lot de son mois.
+  const [chosenBatch, setChosenBatch] = useState<string | null>(batchId ?? null);
+  const entryBatch = chosenBatch ?? namedBatches.find((b) => b.id === edit?.entry_batch_id)?.id ?? "";
   const baseCurrency = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
   const [form, setForm] = useState({
@@ -117,6 +125,7 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
     invoice_date: edit?.invoice_date ?? new Date().toISOString().split("T")[0],
     control_total: String(edit?.control_total_text ?? (edit as any)?.control_total ?? ""),
     withholding_rate_id: (edit as any)?.withholding_rate_id ?? "",
+    posting_date: (edit as any)?.posting_date ?? "",
     invoice_received_date: (edit as any)?.invoice_received_date ?? "",
     goods_received_date: (edit as any)?.goods_received_date ?? "",
   });
@@ -211,7 +220,8 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
         header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number.trim(), invoice_date: form.invoice_date,
           due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
           withholding_rate_id: form.withholding_rate_id || null, due_date_manual: dueDateOverride !== null,
-          invoice_received_date: form.invoice_received_date || null,
+          invoice_received_date: form.invoice_received_date || null, posting_date: form.posting_date || null,
+          ...(chosenBatch === null ? {} : { entry_batch_id: chosenBatch || null }),
           ...(poLinked ? {} : { goods_received_date: form.goods_received_date || null }) },
         lines: toSalesLines(lines).map((l, index) => ({ ...l,
           fx_unit_price: foreign ? l.unit_price : null, po_line_id: form.po_id ? lines[index].poLineId : null, expense_account_id: lines[index].accountId ?? null, analytics: lines[index].analytics })),
@@ -280,6 +290,19 @@ function CreateInvoiceDialog({ open, onClose, edit, returnFocusRef }: { open: bo
                   + (terms.provisional ? " " + (poLinked ? tr("payables:transactions.provisional_po") : tr("payables:transactions.provisional_none")) : "")
                 : tr("payables:transactions.custom_due")}</p>
               {dueDateOverride !== null && <Button type="button" size="sm" variant="link" className="h-auto whitespace-normal px-0 text-xs" onClick={() => setDueDateOverride(null)}>{tr("payables:transactions.reset_terms")}</Button>}
+            </div>
+            <div className="max-w-full min-w-0 space-y-1.5">
+              <Label htmlFor="ap-posting-date" className="text-xs">{tr("payables:transactions.posting_date")}</Label>
+              <Input id="ap-posting-date" type="date" min={form.invoice_date} className="h-11 sm:h-8 text-base sm:text-xs" value={form.posting_date || form.invoice_date}
+                aria-describedby="ap-posting-date-help" onChange={e => setForm(f => ({ ...f, posting_date: e.target.value === f.invoice_date ? "" : e.target.value }))} />
+              <p id="ap-posting-date-help" className="text-[11px] text-muted-foreground">{tr("payables:transactions.posting_date_help")}</p>
+            </div>
+            <div className="max-w-full min-w-0 space-y-1.5">
+              <Label htmlFor="ap-entry-batch" className="text-xs">{tr("payables:batches.field")}</Label>
+              <select id="ap-entry-batch" className="w-full min-w-0 h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={entryBatch} onChange={(e) => setChosenBatch(e.target.value)}>
+                <option value="">{tr("payables:batches.field_auto")}</option>
+                {namedBatches.map((b) => <option key={b.id} value={b.id}>{b.batch_number} · {apBatchLabel(b)}</option>)}
+              </select>
             </div>
             {termsBasis === "invoice_received" && (
               <div className="max-w-full min-w-0 space-y-1.5">
@@ -362,6 +385,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
   const canCredit = (access?.permissions ?? []).includes("ap.credit_note");
   const [creditOpen, setCreditOpen] = useState(false);
   const creditTrigger = useRef<HTMLButtonElement | null>(null);
+  const { data: postingDate } = useAPInvoicePostingDate(inv.id);
   return (
     <DocumentDrawer title={tr("payables:transactions.invoice_title", { number: inv.invoice_number })} description={inv.supplier?.name} status={<StatusBadge status={approvalType(inv.approval_status)} label={approvalLabel(inv.approval_status)} />} onClose={onClose} returnFocusRef={returnFocusRef} footer={<>
 
@@ -393,6 +417,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               [tr("payables:transactions.address"), [(inv.supplier as any)?.address, (inv.supplier as any)?.city, (inv.supplier as any)?.country].filter(Boolean).join(", ") || "—"],
               [tr("payables:transactions.tax_ids"), [(inv.supplier as any)?.tax_id, (inv.supplier as any)?.rccm].filter(Boolean).join(" · ") || "—"],
               [tr("payables:transactions.invoice_date"), dateFr(inv.invoice_date)], [tr("payables:transactions.col_due"), dateFr(inv.due_date)],
+              ...(postingDate ? [[tr("payables:transactions.posting_date"), inv.approval_status === "approved" ? dateFr(postingDate) : tr("payables:transactions.posting_date_expected", { date: dateFr(postingDate) })] as [string, string]] : []),
               [tr("payables:transactions.terms_start"), (inv as any).due_date_manual ? tr("payables:transactions.due_entered")
                 : `${isTermsDateBasis((inv as any).terms_date_basis) ? TERMS_DATE_BASIS_LABELS[(inv as any).terms_date_basis as keyof typeof TERMS_DATE_BASIS_LABELS] : TERMS_DATE_BASIS_LABELS.invoice} : ${dateFr((inv as any).terms_date ?? inv.invoice_date)}${(inv as any).terms_date_basis === "goods_received" && !(inv as any).goods_received_date ? tr("payables:transactions.provisional_suffix") : ""}`],
               ...(apInvoiceDaysOverdue(inv, todayIso()) > 0 ? [[tr("payables:transactions.late"), tr("payables:transactions.days_count", { count: apInvoiceDaysOverdue(inv, todayIso()) })] as [string, string]] : []),
@@ -415,9 +440,9 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               [tr("payables:transactions.outstanding"), fmtCurrency(outstanding), true],
             ]}
           />
-          <JournalEntryPreview entryId={(inv as any).journal_entry_id} />
+          {!(inv as any).journal_entry_id && inv.entry_batch_id ? <APInvoiceEntryPreview batchId={inv.entry_batch_id} invoiceId={inv.id} /> : <JournalEntryPreview entryId={(inv as any).journal_entry_id} />}
           <APCreditNotesList invoiceId={inv.id} title={tr("payables:transactions.credits_on_invoice")} />
-          <InvoiceSupplierAdvances invoice={inv as any} canApply={canPay} />
+          <InvoiceSupplierCredits invoice={inv as any} canApply={canPay} />
 
       </DocumentDrawer>
   );
@@ -426,7 +451,8 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
 /* ──────── CYCLE DE VIE (V41) ──────── */
 const apId = (i: APInvoice) => i.id;
 /* ──────── ACTIONS GROUPÉES (factures fournisseurs) ──────── */
-function APBulkBar({ sel, approvals }: { sel: Selection<APInvoice>; approvals: APInvoiceApproval[] }) {
+/** `onSubmit` et `extra` : dans un lot de saisie, la soumission rend un motif par facture et une facture change de lot. */
+function APBulkBar({ sel, approvals, onSubmit, extra }: { sel: Selection<APInvoice>; approvals: APInvoiceApproval[]; onSubmit?: (ids: string[]) => void; extra?: React.ReactNode }) {
   const bulk = useBulkRun();
   const db = supabase as any;
   const docs = sel.chosen;
@@ -448,12 +474,13 @@ function APBulkBar({ sel, approvals }: { sel: Selection<APInvoice>; approvals: A
         { key: "total", header: tr("payables:transactions.total_ttc") }, { key: "reste", header: tr("payables:transactions.outstanding") }, { key: "statut", header: tr("payables:transactions.col_status") }, { key: "approbation", header: tr("payables:transactions.col_approval") },
       ], "factures-fournisseurs-selection", tr("payables:transactions.supplier_invoices"))}>{tr("payables:transactions.export")}</ExportMenu>
       <BulkButton count={editables.length} label={tr("payables:transactions.submit")} disabled={bulk.isPending}
-        onClick={() => go(editables, tr("payables:transactions.bulk_submit_q", { count: editables.length }), tr("payables:transactions.bulk_submitted"),
+        onClick={() => onSubmit ? onSubmit(editables) : go(editables, tr("payables:transactions.bulk_submit_q", { count: editables.length }), tr("payables:transactions.bulk_submitted"),
           async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/ap/invoices/${id}/submit`, {}); return; } check(await db.rpc("ap_invoice_submit", { _id: id })); })} />
       <BulkButton count={aDecider.length} label={tr("payables:transactions.approve_level")} disabled={bulk.isPending}
         onClick={() => go(aDecider, tr("payables:transactions.bulk_approve_q", { count: aDecider.length }), tr("payables:transactions.bulk_approved"),
           async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/ap/invoice-approvals/${pendingOf(id)!.id}/decision`, { approve: true, comment: "Approbation groupée" }); return; }
             check(await db.rpc("ap_invoice_decide", { _approval_id: pendingOf(id)!.id, _approve: true, _comment: "Approbation groupée" })); })} />
+      {extra}
       <BulkButton count={editables.length} label={tr("payables:transactions.delete")} danger disabled={bulk.isPending}
         onClick={() => go(editables, tr("payables:transactions.bulk_delete_q", { count: editables.length }), tr("payables:transactions.bulk_deleted"), async (id) => {
           if (isApiEnabled()) { await apiDelete(`/api/v1/ap/invoices/${id}`); return; }
@@ -533,6 +560,29 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
 }
 
 /* ──────── MAIN ──────── */
+/* ──────── AVANCES ET AVOIRS : listes, remboursement, avoir sans facture ──────── */
+function SupplierCreditsTab({ view }: { view: "advances" | "credit-notes" }) {
+  const { data: access } = useMyAccess();
+  const can = (p: string) => (access?.permissions ?? []).includes(p);
+  const [refund, setRefund] = useState<SupplierCredit | null>(null);
+  const [direct, setDirect] = useState(false);
+  const trigger = useRef<HTMLElement | null>(null);
+  const open = (c: SupplierCredit, el: HTMLElement) => { trigger.current = el; setRefund(c); };
+  return (
+    <div className="space-y-3">
+      {view === "advances"
+        ? <SupplierAdvancesList onRefund={can("ap.refund") ? (a, el) => open({ kind: "advance", id: a.id, number: a.advance_number, supplier_id: a.supplier_id, supplier_name: a.supplier_name ?? "", date: a.paid_date, available: Number(a.available) }, el) : undefined} />
+        : <>
+          {can("ap.credit_note") && <div className="flex justify-end"><Button size="sm" className="text-xs max-sm:min-h-11" onClick={(e) => { trigger.current = e.currentTarget; setDirect(true); }}>{tr("payables:credits.direct")}</Button></div>}
+          <APCreditNotesList onRefund={can("ap.refund") ? (c, el) => open({ kind: "credit_note", id: c.id, number: c.credit_note_number, supplier_id: c.supplier_id, supplier_name: c.supplier_name, date: c.credit_date,
+            available: Math.round((c.total - c.amount_allocated - c.amount_refunded) * 100) / 100 }, el) : undefined} />
+        </>}
+      {refund && <RefundSupplierCreditDialog credit={refund} onClose={() => setRefund(null)} returnFocusRef={trigger} />}
+      {direct && <SupplierCreditNoteDialog onClose={() => setDirect(false)} returnFocusRef={trigger} />}
+    </div>
+  );
+}
+
 /* ──────── RÈGLEMENTS (onglet) ──────── */
 const METHOD_LABELS = lazyValue((): Record<string, string> => ({ bank_transfer: tr("payables:transactions.method_bank_transfer"), cash: tr("payables:transactions.method_cash"),
   check: tr("payables:transactions.method_check"), mobile_money: tr("payables:transactions.method_mobile_money") }));
@@ -548,17 +598,7 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
   const [target, setTarget] = useState<any | null>(null);
   const reversalTrigger = useRef<HTMLButtonElement | null>(null);
   const [reason, setReason] = useState("");
-  const { data: rows = [], isLoading } = useQuery({
-    queryKey: ["ap-payments", "all"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/ap/payments");
-      const { data, error } = await (supabase as any).from("payments")
-        .select("id, payment_date, amount, cash_amount, withholding_amount, currency, fx_amount, payment_method, reference, reversal_of, reversal_reason, ap_invoice_id, invoice:ap_invoices(invoice_number, invoice_date, supplier:suppliers(name, legal_name))")
-        .eq("payment_type", "ap_payment").order("payment_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
-      if (error) throw error;
-      return (data ?? []) as any[];
-    },
-  });
+  const { data: rows = [], isLoading } = useAPPayments();
   // Annulation d'un paiement : contre-passation motivée (V42, droit ap.reverse_payment).
   const reverse = useMutation({
     mutationFn: async ({ id, motif }: { id: string; motif: string }) => {
@@ -737,9 +777,10 @@ function APTransactionsContent() {
   const [settlementOpen, setSettlementOpen] = useState(false);
   const [paymentInv, setPaymentInv] = useState<APInvoice | null>(null);
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
+  const [newInvoiceBatch, setNewInvoiceBatch] = useState<string>();
   const [editInv, setEditInv] = useState<APInvoice | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
-  const TABS = ["invoices", "payments", "credit-notes", "approvals", "opening", "posting"];
+  const TABS = ["invoices", "batches", "payments", "credit-notes", "approvals", "opening", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const { data: approvals = [] } = useAPInvoiceApprovals();
   const { data: myAccess } = useMyAccess();
@@ -798,7 +839,7 @@ function APTransactionsContent() {
       <Breadcrumb items={[{ label: tr("payables:transactions.breadcrumb_purchasing"), href: "/" }, { label: tr("payables:transactions.breadcrumb_payables"), href: "/payables" }, { label: tr("payables:transactions.breadcrumb_transactions") }]} />
 
       <PageHeader title={tr("payables:transactions.title")} description={tr("payables:transactions.description")} actions={<>
-          <Button size="sm" className="text-xs gap-1.5" ref={createTrigger} onClick={() => setShowCreateInvoice(true)}><Plus className="w-3.5 h-3.5" /> {tr("payables:transactions.new_invoice")}</Button>
+          <Button size="sm" className="text-xs gap-1.5" onClick={(e) => { createTrigger.current = e.currentTarget; setNewInvoiceBatch(undefined); setShowCreateInvoice(true); }}><Plus className="w-3.5 h-3.5" /> {tr("payables:transactions.new_invoice")}</Button>
           {canPay && <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={event => { settlementTrigger.current = event.currentTarget; setPaymentInv(null); setSettlementOpen(true); }}><CreditCard className="w-3.5 h-3.5" /> {tr("payables:transactions.supplier_payment")}</Button>}
           {canPay && <Button ref={advanceTrigger} variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setAdvanceOpen(true)}>{tr("payables:transactions.supplier_advance")}</Button>}
           <SupplierAdvanceDialog open={advanceOpen} onClose={() => setAdvanceOpen(false)} suppliers={(suppliersForAdvance ?? []) as any[]} returnFocusRef={advanceTrigger} />
@@ -825,9 +866,10 @@ function APTransactionsContent() {
       </div>
 
       {/* Une pièce par onglet, comme Approvisionnement (standard de présentation des modules). */}
-      <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); return sp; }, { replace: true })}>
+      <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); sp.delete("batch"); return sp; }, { replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="invoices">{tr("payables:transactions.tab_invoices", { count: invoices.length })}</TabsTrigger>
+          <TabsTrigger value="batches">{tr("payables:batches.tab")}</TabsTrigger>
           <TabsTrigger value="payments">{tr("payables:transactions.tab_payments")}</TabsTrigger>
           <TabsTrigger value="credit-notes">{tr("payables:transactions.tab_credits")}</TabsTrigger>
           <TabsTrigger value="approvals">{tr("payables:transactions.tab_approvals", { count: invoices.filter((i) => i.approval_status === "submitted").length })}</TabsTrigger>
@@ -879,15 +921,23 @@ function APTransactionsContent() {
 
         </TabsContent>
 
+        <TabsContent value="batches">
+          {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("payables:batches.loading")}</p> : <APInvoiceBatches invoices={invoices} canWrite={(myAccess?.permissions ?? []).includes("ap.invoice")}
+            openBatchId={searchParams.get("batch")} onOpenInvoice={openInvoice}
+            onOpenBatch={(id) => setSearchParams((sp) => { if (id) sp.set("batch", id); else sp.delete("batch"); return sp; }, { replace: true })}
+            onNewInvoice={(b, trigger) => { createTrigger.current = trigger; setNewInvoiceBatch(b.auto_period ? undefined : b.id); setShowCreateInvoice(true); }}
+            bulkBar={(sel, submit, extra) => <APBulkBar sel={sel} approvals={approvals} onSubmit={submit} extra={extra} />} />}
+        </TabsContent>
+
         <TabsContent value="payments" className="space-y-3">
           <PaymentsTab onOpenInvoice={(id, trigger) => { const inv = invoices.find((i) => i.id === id); if (inv) openInvoice(inv, trigger); }} />
           <h3 className="text-xs font-semibold text-foreground pt-2">{tr("payables:transactions.advances")}</h3>
-          <SupplierAdvancesList />
+          <SupplierCreditsTab view="advances" />
         </TabsContent>
 
         <TabsContent value="credit-notes">
           <div className="rounded-md border border-border bg-card p-4">
-            <APCreditNotesList />
+            <SupplierCreditsTab view="credit-notes" />
           </div>
         </TabsContent>
 
@@ -910,7 +960,7 @@ function APTransactionsContent() {
       </Tabs>
 
       {/* Dialogs */}
-      {showCreateInvoice && <CreateInvoiceDialog returnFocusRef={createTrigger} open onClose={() => setShowCreateInvoice(false)} />}
+      {showCreateInvoice && <CreateInvoiceDialog batchId={newInvoiceBatch} returnFocusRef={createTrigger} open onClose={() => setShowCreateInvoice(false)} />}
       {editInv && <CreateInvoiceDialog returnFocusRef={editTrigger} open edit={editInv} onClose={() => setEditInv(null)} />}
 
       {selectedInv && (

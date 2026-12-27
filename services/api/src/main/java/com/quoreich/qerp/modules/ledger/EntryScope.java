@@ -32,10 +32,13 @@ record EntryScope(String period, UUID lot, String batch, UUID entry, String q, I
          GROUP BY l.entry_id),
       ar AS (SELECT i.journal_entry_id, jsonb_agg(jsonb_build_object('entry_batch', b.entry_batch)) AS ar_invoices FROM public.ar_invoices i
           LEFT JOIN (SELECT id, jsonb_build_object('id', id, 'batch_number', batch_number) AS entry_batch FROM public.ar_invoice_batches) b ON b.id = i.entry_batch_id
+         WHERE i.journal_entry_id IN (SELECT id FROM s) GROUP BY i.journal_entry_id),
+      ap AS (SELECT i.journal_entry_id, jsonb_agg(jsonb_build_object('entry_batch', b.entry_batch)) AS ap_invoices FROM public.ap_invoices i
+          LEFT JOIN (SELECT id, jsonb_build_object('id', id, 'batch_number', batch_number) AS entry_batch FROM public.ap_invoice_batches) b ON b.id = i.entry_batch_id
          WHERE i.journal_entry_id IN (SELECT id FROM s) GROUP BY i.journal_entry_id)
       SELECT s.id, s.entry_number, s.piece_number, s.journal_code, s.entry_date, s.description, s.source, s.status, s.approval_status,
-             jb.batch, ar.ar_invoices, s.entry_batch_id, eb.entry_batch, coalesce(li.lines, '[]'::jsonb) AS lines
-        FROM s LEFT JOIN li ON li.entry_id = s.id LEFT JOIN ar ON ar.journal_entry_id = s.id
+             jb.batch, ar.ar_invoices, ap.ap_invoices, s.entry_batch_id, eb.entry_batch, coalesce(li.lines, '[]'::jsonb) AS lines
+        FROM s LEFT JOIN li ON li.entry_id = s.id LEFT JOIN ar ON ar.journal_entry_id = s.id LEFT JOIN ap ON ap.journal_entry_id = s.id
         LEFT JOIN (SELECT id, jsonb_build_object('batch_number', batch_number) AS batch FROM public.journal_batches) jb ON jb.id = s.batch_id
         LEFT JOIN (SELECT id, jsonb_build_object('id', id, 'batch_number', batch_number, 'description', description) AS entry_batch
                      FROM public.gl_entry_batches) eb ON eb.id = s.entry_batch_id

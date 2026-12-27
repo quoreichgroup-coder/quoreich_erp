@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agingByCustomer, agingCustomerTotals, collectionsByMonth, daysSalesOutstanding, ledgerGap, receivablesSummary, type ARAgingDocument } from "@/lib/ar-aging";
+import { agingByCustomer, agingCustomerTotals, collectionsByMonth, daysSalesOutstanding, ledgerGap, payableGap, receivablesSummary, type ARAgingDocument } from "@/lib/ar-aging";
 import { filterReport, groupReport, reportRows, reportTotals, type ReportData } from "@/lib/ar-report";
 
 const doc = (d: Partial<ARAgingDocument>): ARAgingDocument => ({
@@ -57,5 +57,12 @@ describe("générateur de rapports clients", () => {
   it("lit chaque source avec ses colonnes", () => {
     expect(reportRows("receipts", data, "2026-12-26", [30], "XOF")[0]).toMatchObject({ client: "A", invoice_no: "F1", amount: 18, currency: "XOF" });
     expect(reportTotals("aging", reportRows("aging", data, "2026-12-26", [30, 60, 90], "XOF")).balance).toBe(1200);
+  });
+});
+
+describe("rapprochement fournisseurs (V510)", () => {
+  it("compte la part en attente de transfert, sans la cacher", () => {
+    expect(payableGap(160000, { payable: 100000, payable_pending: 60000 })).toEqual({ books: 160000, pending: 60000, gap: 0 });
+    expect(payableGap(160000, null)).toBeNull();
   });
 });

@@ -1,6 +1,7 @@
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -21,10 +22,11 @@ export type SupplierReturn = {
   supplier_name: string; gr_number: string; po_number: string; credit_note_number: string | null;
   lines: SupplierReturnLine[];
 };
+export type APCreditNoteLine = { line_no: number; description: string; net_amount: number; tax_amount: number; account: { code: string; name: string } | null };
 export type APCreditNote = {
-  id: string; credit_note_number: string; invoice_id: string; invoice_number: string; supplier_id: string; supplier_name: string;
+  id: string; credit_note_number: string; invoice_id: string | null; invoice_number: string; supplier_id: string; supplier_name: string;
   supplier_reference: string | null; credit_date: string; reason: string; subtotal: number; tax_amount: number; total: number;
-  amount_allocated: number; return_number: string | null;
+  amount_allocated: number; amount_refunded: number; return_number: string | null; lines?: APCreditNoteLine[];
 };
 
 const INVALIDER = [...INVENTORY_QUERY_KEYS, "supplier-returns", "goods-receipts", "purchase-orders", "items", "ap-invoices", "ap-payments",
@@ -68,7 +70,7 @@ export function useCreateSupplierReturn() {
     },
     onSuccess: (_d, p) => {
       for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(p.invoiceId ? "Retour enregistré, avoir fournisseur comptabilisé" : "Retour fournisseur enregistré");
+      toast.success(p.invoiceId ? tr("payables:returns.saved_credited") : tr("payables:returns.saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -87,7 +89,7 @@ export function useCreditSupplierReturn() {
     },
     onSuccess: () => {
       for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Avoir fournisseur comptabilisé et imputé sur la facture");
+      toast.success(tr("payables:returns.credited"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -102,40 +104,63 @@ export function useAPCreditNotes(invoiceId?: string) {
       if (isApiEnabled()) {
         const data = await apiGet<any[]>(`/api/v1/ap/credit-notes${invoiceId ? `?invoiceId=${invoiceId}` : ""}`);
         return data.map((r: any) => ({ ...r, subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total),
-          amount_allocated: Number(r.amount_allocated), invoice_number: r.invoice?.invoice_number ?? "", supplier_name: r.supplier?.name ?? "",
+          amount_allocated: Number(r.amount_allocated), amount_refunded: Number(r.amount_refunded ?? 0), invoice_number: r.invoice?.invoice_number ?? "", supplier_name: r.supplier?.name ?? "",
           return_number: r.supplier_return?.return_number ?? null }));
       }
       let q = (supabase as any).from("ap_credit_notes")
         .select("*, invoice:ap_invoices(invoice_number), supplier:suppliers(name),"
-          + " supplier_return:supplier_returns!ap_credit_notes_supplier_return_id_fkey(return_number)")
+          + " supplier_return:supplier_returns!ap_credit_notes_supplier_return_id_fkey(return_number), lines:ap_credit_note_lines(line_no, description, net_amount, tax_amount, account:gl_accounts(code, name))")
         .order("credit_date", { ascending: false }).order("created_at", { ascending: false });
       if (invoiceId) q = q.eq("invoice_id", invoiceId);
       const { data, error } = await q;
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         ...r, subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total),
-        amount_allocated: Number(r.amount_allocated), invoice_number: r.invoice?.invoice_number ?? "",
+        amount_allocated: Number(r.amount_allocated), amount_refunded: Number(r.amount_refunded ?? 0), invoice_number: r.invoice?.invoice_number ?? "",
         supplier_name: r.supplier?.name ?? "", return_number: r.supplier_return?.return_number ?? null,
       }));
     },
   });
 }
 
+/** Part du HT d'un avoir : compte et sections analytiques (identifiants séparés par des virgules). */
+export type CreditNoteAccount = { account_id: string; account_code?: string | null; account_name?: string | null; sections: string; section_label?: string | null; amount: number };
+/** Répartition proposée par la base : comptes et sections de la facture, au prorata (V510). */
+export function useAPCreditNoteDistribution(invoiceId: string | undefined, subtotal: number) {
+  return useQuery({
+    queryKey: ["ap-credit-note-distribution", invoiceId, subtotal],
+    enabled: !!invoiceId && subtotal > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<CreditNoteAccount[]> => {
+      let rows: any[];
+      if (isApiEnabled()) rows = await apiGet<any[]>(`/api/v1/ap/invoices/${invoiceId}/credit-notes/distribution?subtotal=${subtotal}`);
+      else {
+        const { data, error } = await (supabase as any).rpc("ap_credit_note_distribution", { _invoice_id: invoiceId, _subtotal: subtotal });
+        if (error) throw error;
+        rows = data ?? [];
+      }
+      return rows.map((r) => ({ ...r, amount: Number(r.amount) }));
+    },
+    retry: false,
+  });
+}
+
 export function useCreateAPCreditNote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { invoiceId: string; reason: string; date: string; subtotal: number; tax: number; supplierReference: string }) => {
+    mutationFn: async (p: { invoiceId: string; reason: string; date: string; subtotal: number; tax: number; supplierReference: string; accounts?: CreditNoteAccount[] }) => {
+      const accounts = p.accounts?.map((a) => ({ account_id: a.account_id, sections: a.sections, amount: a.amount })) ?? null;
       if (isApiEnabled()) { await apiPost(`/api/v1/ap/invoices/${p.invoiceId}/credit-notes`, { reason: p.reason, credit_date: p.date, subtotal: p.subtotal,
-        tax_amount: p.tax, supplier_reference: p.supplierReference || null }); return; }
+        tax_amount: p.tax, supplier_reference: p.supplierReference || null, accounts }); return; }
       const { error } = await (supabase as any).rpc("create_ap_credit_note", {
         _invoice_id: p.invoiceId, _reason: p.reason, _credit_date: p.date, _subtotal: p.subtotal, _tax_amount: p.tax,
-        _supplier_reference: p.supplierReference || null,
+        _supplier_reference: p.supplierReference || null, _accounts: accounts,
       });
       if (error) throw error;
     },
     onSuccess: () => {
       for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Avoir fournisseur comptabilisé et imputé sur la facture");
+      toast.success(tr("payables:returns.credited"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

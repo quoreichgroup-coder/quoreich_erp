@@ -383,8 +383,8 @@ class ArParityIT {
             () ->
                 asUser(
                     PostgresFixture.BETA_USER,
-                    "INSERT INTO payments (ar_invoice_id, amount, tenant_id, payment_type,"
-                        + " created_by) VALUES (?::uuid, 100.00, get_user_tenant_id(auth.uid()),"
+                    "INSERT INTO payments (ar_invoice_id, amount, payment_date, tenant_id, payment_type,"
+                        + " created_by) VALUES (?::uuid, 100.00, '2030-01-31', get_user_tenant_id(auth.uid()),"
                         + " 'ar_receipt', auth.uid())",
                     facture))
         .isInstanceOf(SQLException.class)
@@ -394,7 +394,7 @@ class ArParityIT {
             post("/api/v1/ar/invoices/" + facture + "/payments")
                 .with(jwt().jwt(j -> j.subject(PostgresFixture.BETA_USER)))
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"amount\":100.00}"))
+                .content("{\"amount\":100.00,\"paymentDate\":\"2030-01-31\"}"))
         .andExpect(status().is(422))
         .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("Banque (BANK)")));
     assertThat(
