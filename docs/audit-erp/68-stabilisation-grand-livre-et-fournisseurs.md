@@ -91,8 +91,16 @@ Leurs tests sont rejoués à chaque lot.
 | E | V513 | F12 | Lots `LS-FF-######` : vérifier, soumettre, comptes prévus, lien depuis le grand livre. |
 | F | aucune | F14 | Retours, reprise des dettes et retenues traduits. Tutoriel : `docs/guides/tutoriel-fournisseurs.md`. |
 
+### Contrôles du 27/12/2026
+
+- Java : 904 tests d'intégration et 66 tests unitaires. Cinq anciens tests ont été adaptés : règlement antérieur à la facture (D4), nombre de droits (`ap.refund`).
+- Écrans : 2 037 tests Vitest. Parcours simulés rejoués ; trois fichiers de réponses simulées mis à jour (`ap_ledger_at`, `amount_refunded`).
+- Sur site, base neuve en V513 : parcours fournisseurs, achats, clients, trésorerie, comptabilité, budget, immobilisations, paie, notes de frais et projets.
+- Nouveau parcours réel : `152-lots-saisie-fournisseurs`. Les parcours 96, 99 et 100 dépendent des données des parcours 70 et 95 : sur une base neuve, les lancer après eux.
+
 ### Reste à décider ou à faire
 
+- Le tutoriel Fournisseurs existe en français seulement.
 - D3 (retenue sur le net après avoir) : à confirmer par l'expert-comptable.
 - Déclaration de TVA : un avoir tiré d'une facture apparaît sans code de TVA. Le total est juste. Un avoir sans facture porte le code par ligne.
 - L'écran de reprise des dettes est traduit, mais les anomalies du fichier et le modèle Excel restent en français.
