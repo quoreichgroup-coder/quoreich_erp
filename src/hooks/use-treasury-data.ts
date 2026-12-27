@@ -131,48 +131,6 @@ export function useCashflowForecast13w() {
   });
 }
 
-export function useBankStatements(accountId?: string) {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["bank-statements", tenantId, accountId],
-    enabled: !!tenantId,
-    retry: false,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`/api/v1/treasury/statements${accountId ? `?accountId=${accountId}` : ""}`);
-      let q = supabase.from("bank_statements" as never).select("*").retry(false).eq("tenant_id", tenantId!);
-      if (accountId) q = (q as any).eq("bank_account_id", accountId);
-      const { data, error } = await (q as any).order("statement_date", { ascending: false });
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string; bank_account_id: string; statement_date: string; period_start: string; period_end: string;
-        opening_balance: number; closing_balance: number; file_name: string | null; status: string;
-      }>;
-    },
-  });
-}
-
-export function useStatementLines(statementId: string | null) {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["statement-lines", tenantId, statementId],
-    retry: false,
-    enabled: !!tenantId && !!statementId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`/api/v1/treasury/statements/${statementId}/lines`);
-      const { data, error } = await supabase
-        .from("bank_statement_lines" as never)
-        .select("*").retry(false).eq("tenant_id", tenantId!)
-        .eq("statement_id", statementId!)
-        .order("line_date");
-      if (error) throw error;
-      return (data ?? []) as Array<{
-        id: string; statement_id: string; line_date: string; description: string | null;
-        amount: number; reference: string | null; matched_transaction_id: string | null;
-      }>;
-    },
-  });
-}
-
 export function useReconciliations() {
   const { data: tenantId } = useTenantId();
   return useQuery({
