@@ -201,6 +201,64 @@ class StabilisationFournisseursIT {
     assertThat(s.concordance("AP", "2031-06-30")).isEqualTo("226000 108000 pending");
   }
 
+  @Test
+  @DisplayName("F6 / F7 : le surplus d'un avoir s'impute sur une autre facture ou se rembourse ; une avance se rembourse")
+  void creditsUtilisables() throws SQLException {
+    Societe s = Societe.creer(6);
+    String payee = s.facture("TS-010", "2031-05-05");
+    s.regler(payee, "2031-05-10", "118000");
+    String avoir = s.demander("SELECT create_ap_credit_note('" + payee + "', 'Marchandise avariée', '2031-05-12', 50000, 9000)::text");
+    String autre = s.facture("TS-011", "2031-05-08");
+    assertThatThrownBy(() -> s.demander("SELECT apply_supplier_credit_note('" + autre + "', '" + avoir + "', 60000, '2031-05-15')::text")).hasMessageContaining("crédit disponible");
+    assertThatThrownBy(() -> s.demander("SELECT apply_supplier_credit_note('" + autre + "', '" + avoir + "', 1000, '2031-05-11')::text")).hasMessageContaining("ne peut pas précéder");
+    s.demander("SELECT apply_supplier_credit_note('" + autre + "', '" + avoir + "', 40000, '2031-05-15')::text");
+    assertThat(texte("SELECT amount_paid::int || ' ' || status FROM ap_invoices WHERE id = '" + autre + "'")).isEqualTo("40000 partially_paid");
+    s.demander("SELECT refund_supplier_credit('credit_note', '" + avoir + "', 19000, '2031-05-20', 'bank_transfer', 'VIR-1')::text");
+    assertThatThrownBy(() -> s.demander("SELECT refund_supplier_credit('credit_note', '" + avoir + "', 1, '2031-05-20')::text")).hasMessageContaining("crédit disponible");
+    assertThat(texte("SELECT string_agg(g.code || ':' || l.debit::int || '/' || l.credit::int, ' ' ORDER BY g.code) FROM ap_supplier_refunds r"
+        + " JOIN journal_lines l ON l.entry_id = r.journal_entry_id JOIN gl_accounts g ON g.id = l.account_id WHERE r.credit_note_id = '" + avoir + "'"))
+        .isEqualTo("401:0/19000 521:19000/0");
+    assertThat(texte("SELECT journal_code || ' ' || source FROM journal_entries WHERE id = (SELECT journal_entry_id FROM ap_supplier_refunds WHERE credit_note_id = '" + avoir + "')"))
+        .isEqualTo("BQ ap_refund");
+    assertThat(s.concordance("AP", "2031-05-16")).as("avant le remboursement").isEqualTo("59000 59000 pass");
+    assertThat(s.concordance("AP", "2031-05-31")).isEqualTo("78000 78000 pass");
+    assertThat(s.demander("SELECT sum(outstanding)::int::text FROM ap_aging_at('2031-05-16')")).isEqualTo("59000");
+    assertThat(s.demander("SELECT sum(outstanding)::int::text FROM ap_aging_at('2031-05-31')")).isEqualTo("78000");
+
+    String avance = s.demander("SELECT record_supplier_advance('" + s.fournisseur + "', '2031-06-02', 'bank_transfer', 'VIR-2', 30000)::text");
+    s.demander("SELECT refund_supplier_credit('advance', '" + avance + "', 25000, '2031-06-10', 'bank_transfer')::text");
+    assertThat(s.concordance("AP_ADVANCES", "2031-06-05")).isEqualTo("30000 30000 pass");
+    assertThat(s.concordance("AP_ADVANCES", "2031-06-30")).isEqualTo("5000 5000 pass");
+    assertThatThrownBy(() -> s.demander("SELECT apply_supplier_advance('" + autre + "', '" + avance + "', 6000, '2031-06-12')::text")).hasMessageContaining("disponible");
+    assertThatThrownBy(() -> s.demander("INSERT INTO ap_supplier_refunds (tenant_id, supplier_id, source_type, advance_id, refund_date, amount, created_by) VALUES ('" + s.id + "', '"
+        + s.fournisseur + "', 'advance', '" + avance + "', '2031-06-10', 1, '" + s.user + "') RETURNING id::text")).hasMessageContaining("permission denied");
+  }
+
+  @Test
+  @DisplayName("F13 / D5 : avoir sans facture d'origine, compte et motif obligatoires, TVA par ligne, puis imputé")
+  void avoirSansFacture() throws SQLException {
+    Societe s = Societe.creer(7);
+    String lignes = "'[{\"account_id\":\"" + s.honoraires + "\",\"amount\":20000,\"tax_code_id\":\"" + s.tva + "\"}]'::jsonb";
+    assertThatThrownBy(() -> s.demander("SELECT create_supplier_credit_note('" + s.fournisseur + "', ' ', '2031-12-31', " + lignes + ")::text")).hasMessageContaining("Motif");
+    assertThatThrownBy(() -> s.demander("SELECT create_supplier_credit_note('" + s.fournisseur + "', 'Ristourne', '2031-12-31', '[{\"amount\":100}]'::jsonb)::text"))
+        .hasMessageContaining("compte actif");
+    String avoir = s.demander("SELECT create_supplier_credit_note('" + s.fournisseur + "', 'Ristourne annuelle 2031', '2031-12-31', " + lignes + ", 'AV-F-9')::text");
+    assertThat(ecriture(avoir)).isEqualTo("401:23600/0 44529:0/3600 61899:0/20000");
+    assertThat(texte("SELECT net::int || ' ' || tax::int || ' ' || (tax_code_id = '" + s.tva + "') FROM vat_return_documents('" + s.id + "', '2031-12-01', '2031-12-31') v(direction, kind, tax_code_id, net, tax, entry_status) WHERE kind = 'ap_credit_note'"))
+        .isEqualTo("-20000 -3600 true");
+    assertThat(s.concordance("AP", "2031-12-31")).isEqualTo("-23600 -23600 pass");
+    String f = s.facture("TS-012", "2032-01-05");
+    s.demander("SELECT apply_supplier_credit_note('" + f + "', '" + avoir + "', 23600, '2032-01-06')::text");
+    s.regler(f, "2032-01-20", "94400");
+    assertThat(texte("SELECT status FROM ap_invoices WHERE id = '" + f + "'")).isEqualTo("paid");
+    assertThat(s.concordance("AP", "2032-01-31")).isEqualTo("0 0 pass");
+    // Un autre fournisseur ne profite pas du crédit.
+    owner("INSERT INTO suppliers (id, tenant_id, name) VALUES ('" + s.tva + "', '" + s.id + "', 'Garage du Centre')");
+    String reste = s.demander("SELECT create_supplier_credit_note('" + s.tva + "', 'Remise', '2032-01-10', " + lignes + ")::text");
+    String g = s.facture("TS-013", "2032-01-12");
+    assertThatThrownBy(() -> s.demander("SELECT apply_supplier_credit_note('" + g + "', '" + reste + "', 100, '2032-01-15')::text")).hasMessageContaining("autre fournisseur");
+  }
+
   private static void owner(String sql) {
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), sql);
   }

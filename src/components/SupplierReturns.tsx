@@ -416,12 +416,14 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "ap_credit_note", docId: note.id }}
           print={{ amountInWords: false, bankDetails: false, notes: printNotes(apSettings, "credit_note"), signatures: printSignatures(apSettings, "credit_note") }}
-          header={[["Fournisseur", note.supplier_name], ["Facture d'origine", note.invoice_number], ["Date de l'avoir", dateFr(note.credit_date)],
+          header={[["Fournisseur", note.supplier_name], ["Facture d'origine", note.invoice_number || tr("payables:credits.no_invoice")], ["Date de l'avoir", dateFr(note.credit_date)],
             ["Réf. fournisseur", note.supplier_reference ?? "—"], ["Retour", note.return_number ?? "—"], ["Motif", note.reason]]}
           columns={[{ label: "Libellé" }, { label: "Montant", align: "right" }]}
-          rows={[["Achats (HT)", fmt(note.subtotal)], ["TVA récupérable", fmt(note.tax_amount)]]}
-          footer={[["Total TTC", `${fmt(note.total)} ${base}`, true], ["Imputé sur la facture", `${fmt(note.amount_allocated)} ${base}`],
-            ["Crédit fournisseur non imputé", `${fmt(note.total - note.amount_allocated)} ${base}`]]}
+          rows={note.lines?.length ? [...note.lines].sort((a, b) => a.line_no - b.line_no).map((l) => [`${l.account?.code ?? ""} ${l.description}`.trim(), fmt(Number(l.net_amount))]).concat([["TVA récupérable", fmt(note.tax_amount)]])
+            : [["Achats (HT)", fmt(note.subtotal)], ["TVA récupérable", fmt(note.tax_amount)]]}
+          footer={[["Total TTC", `${fmt(note.total)} ${base}`, true], ["Imputé sur factures", `${fmt(note.amount_allocated)} ${base}`],
+            ...(note.amount_refunded > 0 ? [[tr("payables:credits.refunded"), `${fmt(note.amount_refunded)} ${base}`] as [string, string]] : []),
+            ["Crédit fournisseur non imputé", `${fmt(note.total - note.amount_allocated - note.amount_refunded)} ${base}`]]}
         />
       </SidePanelContent>
     </Dialog>
@@ -429,7 +431,7 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
 }
 
 /** Avoirs fournisseurs (d'une facture, ou de la société) ; clic → vue imprimable. */
-export function APCreditNotesList({ invoiceId, title = "Avoirs fournisseurs" }: { invoiceId?: string; title?: string }) {
+export function APCreditNotesList({ invoiceId, title = "Avoirs fournisseurs", onRefund }: { invoiceId?: string; title?: string; onRefund?: (n: APCreditNote, trigger: HTMLElement) => void }) {
   const { data: notes = [], isLoading } = useAPCreditNotes(invoiceId);
   const base = useBaseCurrency();
   const [view, setView] = useState<APCreditNote | null>(null);
@@ -437,7 +439,7 @@ export function APCreditNotesList({ invoiceId, title = "Avoirs fournisseurs" }: 
   const section = useRef<HTMLElement>(null);
   const { t } = useTranslation(["payables", "maintenance"]);
   if (invoiceId && (isLoading || notes.length === 0)) return null;
-  const free = (n: APCreditNote) => Number(n.total) - Number(n.amount_allocated);
+  const free = (n: APCreditNote) => Number(n.total) - Number(n.amount_allocated) - Number(n.amount_refunded);
   return (
     <section ref={section} aria-label={title} className="min-w-0 space-y-2">
       <h3 className="text-xs font-semibold text-foreground">{title}</h3>
@@ -450,12 +452,15 @@ export function APCreditNotesList({ invoiceId, title = "Avoirs fournisseurs" }: 
               onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(n); }}>{n.credit_note_number}</Button> },
           day("date", "Date", (n) => n.credit_date),
           ...(invoiceId ? [] : [
-            text<APCreditNote>("invoice", "Facture", (n) => n.invoice_number, { cellClassName: "font-mono" }),
+            text<APCreditNote>("invoice", "Facture", (n) => n.invoice_number || "—", { cellClassName: "font-mono" }),
             text<APCreditNote>("supplier", "Fournisseur", (n) => n.supplier_name, { wide: true })]),
           text("reference", "Réf. fournisseur", (n) => n.supplier_reference),
           text("reason", "Motif", (n) => n.reason, { wide: true }),
           amount("total", "TTC", (n) => Number(n.total)),
           amount("free", "Non imputé", free),
+          ...(onRefund ? [{ key: "actions", label: tr("payables:transactions.col_actions"), kind: "actions" as const, pin: "end" as const,
+            cell: (n: APCreditNote) => free(n) > 0 && <Button size="sm" variant="outline" className="h-11 text-xs md:h-7" aria-label={tr("payables:credits.refund_label", { number: n.credit_note_number })}
+              onClick={(e) => { e.stopPropagation(); onRefund(n, e.currentTarget); }}>{tr("payables:credits.refund")}</Button> }] : []),
         ]}
         total={(rows) => <TotalBar testId={invoiceId ? "ap-credit-notes-invoice-total" : "ap-credit-notes-total"} label={t("payables:transactions.col_total")}
           values={[["TTC", `${fmt(rows.reduce((s, n) => s + Number(n.total), 0))} ${base}`], ["Non imputé", `${fmt(rows.reduce((s, n) => s + free(n), 0))} ${base}`]]} />} />

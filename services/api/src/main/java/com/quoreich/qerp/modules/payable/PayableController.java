@@ -193,7 +193,7 @@ public class PayableController {
   @GetMapping("/supplier-advances")
   @Operation(operationId = "listSupplierAdvances", summary = "Avances versées aux fournisseurs : versé, imputé, disponible (V127)")
   public JsonNode supplierAdvances() {
-    return sql.list("SELECT a.*, s.name AS supplier_name, a.amount - a.amount_applied AS available FROM public.ap_supplier_advances a"
+    return sql.list("SELECT a.*, s.name AS supplier_name, a.amount - a.amount_applied - a.amount_refunded AS available FROM public.ap_supplier_advances a"
         + " JOIN public.suppliers s ON s.id = a.supplier_id ORDER BY a.paid_date DESC, a.advance_number DESC");
   }
 

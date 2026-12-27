@@ -21,10 +21,11 @@ export type SupplierReturn = {
   supplier_name: string; gr_number: string; po_number: string; credit_note_number: string | null;
   lines: SupplierReturnLine[];
 };
+export type APCreditNoteLine = { line_no: number; description: string; net_amount: number; tax_amount: number; account: { code: string; name: string } | null };
 export type APCreditNote = {
-  id: string; credit_note_number: string; invoice_id: string; invoice_number: string; supplier_id: string; supplier_name: string;
+  id: string; credit_note_number: string; invoice_id: string | null; invoice_number: string; supplier_id: string; supplier_name: string;
   supplier_reference: string | null; credit_date: string; reason: string; subtotal: number; tax_amount: number; total: number;
-  amount_allocated: number; return_number: string | null;
+  amount_allocated: number; amount_refunded: number; return_number: string | null; lines?: APCreditNoteLine[];
 };
 
 const INVALIDER = [...INVENTORY_QUERY_KEYS, "supplier-returns", "goods-receipts", "purchase-orders", "items", "ap-invoices", "ap-payments",
@@ -102,19 +103,19 @@ export function useAPCreditNotes(invoiceId?: string) {
       if (isApiEnabled()) {
         const data = await apiGet<any[]>(`/api/v1/ap/credit-notes${invoiceId ? `?invoiceId=${invoiceId}` : ""}`);
         return data.map((r: any) => ({ ...r, subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total),
-          amount_allocated: Number(r.amount_allocated), invoice_number: r.invoice?.invoice_number ?? "", supplier_name: r.supplier?.name ?? "",
+          amount_allocated: Number(r.amount_allocated), amount_refunded: Number(r.amount_refunded ?? 0), invoice_number: r.invoice?.invoice_number ?? "", supplier_name: r.supplier?.name ?? "",
           return_number: r.supplier_return?.return_number ?? null }));
       }
       let q = (supabase as any).from("ap_credit_notes")
         .select("*, invoice:ap_invoices(invoice_number), supplier:suppliers(name),"
-          + " supplier_return:supplier_returns!ap_credit_notes_supplier_return_id_fkey(return_number)")
+          + " supplier_return:supplier_returns!ap_credit_notes_supplier_return_id_fkey(return_number), lines:ap_credit_note_lines(line_no, description, net_amount, tax_amount, account:gl_accounts(code, name))")
         .order("credit_date", { ascending: false }).order("created_at", { ascending: false });
       if (invoiceId) q = q.eq("invoice_id", invoiceId);
       const { data, error } = await q;
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         ...r, subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total),
-        amount_allocated: Number(r.amount_allocated), invoice_number: r.invoice?.invoice_number ?? "",
+        amount_allocated: Number(r.amount_allocated), amount_refunded: Number(r.amount_refunded ?? 0), invoice_number: r.invoice?.invoice_number ?? "",
         supplier_name: r.supplier?.name ?? "", return_number: r.supplier_return?.return_number ?? null,
       }));
     },

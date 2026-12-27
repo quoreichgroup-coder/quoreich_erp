@@ -743,6 +743,7 @@
       "ap_credit_note": "Avoir fournisseur",
       "ap_payment": "Paiement fournisseur",
       "ap_advance": "Avance fournisseur",
+      "ap_refund": "Remboursement fournisseur",
       "ap_advance_application": "Imputation d'avance fournisseur",
       "goods_receipt": "Réception (FNP)",
       "grni_return": "Retour fournisseur (FNP)",

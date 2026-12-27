@@ -33,7 +33,7 @@ const methodLabel = (m: string) => ((METHODS as readonly string[]).includes(m) ?
 
 export interface SupplierAdvance {
   id: string; advance_number: string; supplier_id: string; supplier_name?: string; paid_date: string; amount: number;
-  amount_applied: number; available: number; currency: string | null; fx_amount: number | null; reference: string | null;
+  amount_applied: number; amount_refunded: number; available: number; currency: string | null; fx_amount: number | null; reference: string | null;
 }
 
 export function useSupplierAdvances() {
@@ -45,7 +45,7 @@ export function useSupplierAdvances() {
       if (isApiEnabled()) return apiGet<SupplierAdvance[]>("/api/v1/ap/supplier-advances");
       const { data, error } = await db.from("ap_supplier_advances").select("*, supplier:suppliers(name)").order("paid_date", { ascending: false }).limit(1000);
       if (error) throw error;
-      return (data ?? []).map((a: any) => ({ ...a, supplier_name: a.supplier?.name, available: Number(a.amount) - Number(a.amount_applied) }));
+      return (data ?? []).map((a: any) => ({ ...a, supplier_name: a.supplier?.name, available: Number(a.amount) - Number(a.amount_applied) - Number(a.amount_refunded) }));
     },
   });
 }
@@ -62,6 +62,7 @@ export function supplierAdvanceDocument(a: SupplierAdvance & { payment_method?: 
     columns: [{ label: tr("payables:advances.line_label") }, { label: tr("payables:advances.amount_in", { currency: base }), align: "right" as const }],
     rows: [[tr("payables:advances.line_text"), fmt(a.amount)]],
     footer: [[tr("payables:advances.paid"), `${fmt(a.amount)} ${base}`], [tr("payables:advances.applied_invoices"), `${fmt(a.amount_applied)} ${base}`],
+      ...(Number(a.amount_refunded) > 0 ? [[tr("payables:credits.refunded"), `${fmt(a.amount_refunded)} ${base}`] as [string, string]] : []),
       [tr("payables:advances.available"), `${fmt(a.available)} ${base}`, true]] as [string, string, boolean?][],
     currency: base, amountInWords: false, bankDetails: false, signatures: printSignatures(settings, "advance"),
   };
@@ -84,19 +85,6 @@ export function useRecordSupplierAdvance() {
       if (error) throw error;
     },
     onSuccess: () => { invalidate(qc); toast.success(tr("payables:advances.recorded")); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
-
-export function useApplySupplierAdvance() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (a: { advance_id: string; invoice_id: string; amount: number }) => {
-      if (isApiEnabled()) { await apiPost(`/api/v1/ap/supplier-advances/${a.advance_id}/applications`, { invoice_id: a.invoice_id, amount: a.amount, apply_date: today() }); return; }
-      const { error } = await db.rpc("apply_supplier_advance", { _invoice_id: a.invoice_id, _advance_id: a.advance_id, _amount: a.amount, _apply_date: today() });
-      if (error) throw error;
-    },
-    onSuccess: () => { invalidate(qc); toast.success(tr("payables:advances.applied_done")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -161,7 +149,7 @@ export function SupplierAdvanceDialog({ open, onClose, suppliers, returnFocusRef
 }
 
 /** Registre des avances : versé, imputé, disponible. */
-export function SupplierAdvancesList() {
+export function SupplierAdvancesList({ onRefund }: { onRefund?: (a: SupplierAdvance, trigger: HTMLElement) => void } = {}) {
   const { data = [], isLoading } = useSupplierAdvances();
   const base = useBaseCurrency();
   const { data: apSettings } = useAPGeneralSettings();
@@ -177,37 +165,15 @@ export function SupplierAdvancesList() {
           { ...amount<SupplierAdvance>("paid", tr("payables:advances.paid"), (a) => Number(a.amount)),
             cell: (a) => <>{fmt(a.amount)} {base}{a.currency ? ` (${fmt(Number(a.fx_amount))} ${a.currency})` : ""}</> },
           amount("applied", tr("payables:advances.applied"), (a) => Number(a.amount_applied)),
+          amount("refunded", tr("payables:credits.refunded"), (a) => Number(a.amount_refunded)),
           { ...amount<SupplierAdvance>("available", tr("payables:advances.available"), (a) => Number(a.available)), cellClassName: "text-right font-medium tabular-nums whitespace-nowrap" },
-          { key: "actions", label: tr("payables:advances.document"), kind: "actions", pin: "end", cell: (a) => <Button size="sm" variant="outline" className="h-11 text-xs md:h-7" data-testid="supplier-advance-print"
-            aria-label={tr("payables:advances.print_label", { number: a.advance_number })} onClick={() => void exportDocument("pdf", supplierAdvanceDocument(a, base, apSettings))}>{tr("payables:advances.print")}</Button> },
+          { key: "actions", label: tr("payables:advances.document"), kind: "actions", pin: "end", cell: (a) => <div className="flex flex-wrap justify-end gap-1"><Button size="sm" variant="outline" className="h-11 text-xs md:h-7" data-testid="supplier-advance-print"
+            aria-label={tr("payables:advances.print_label", { number: a.advance_number })} onClick={() => void exportDocument("pdf", supplierAdvanceDocument(a, base, apSettings))}>{tr("payables:advances.print")}</Button>
+            {onRefund && Number(a.available) > 0 && <Button size="sm" variant="outline" className="h-11 text-xs md:h-7" aria-label={tr("payables:credits.refund_label", { number: a.advance_number })}
+              onClick={(e) => onRefund(a, e.currentTarget)}>{tr("payables:credits.refund")}</Button>}</div> },
         ]}
         total={(rows) => <TotalBar testId="ap-supplier-advances-total" label={tr("payables:advances.total")} values={[[tr("payables:advances.paid"), sum(rows, (a) => a.amount)],
           [tr("payables:advances.applied"), sum(rows, (a) => a.amount_applied)], [tr("payables:advances.available"), sum(rows, (a) => a.available)]]} />} />
-    </div>
-  );
-}
-
-/** Dans le panneau d'une facture approuvée : avances disponibles du fournisseur, imputation. */
-export function InvoiceSupplierAdvances({ invoice, canApply }: { invoice: { id: string; supplier_id: string; total: number; amount_paid: number; approval_status: string; status: string }; canApply: boolean }) {
-  const { data = [] } = useSupplierAdvances();
-  const apply = useApplySupplierAdvance();
-  const base = useBaseCurrency();
-  const outstanding = Math.round((Number(invoice.total) - Number(invoice.amount_paid)) * 100) / 100;
-  const open = data.filter((a) => a.supplier_id === invoice.supplier_id && Number(a.available) > 0);
-  if (open.length === 0 || invoice.approval_status !== "approved" || invoice.status === "paid") return null;
-  return (
-    <div className="rounded-md border border-border p-3 space-y-2" data-testid="invoice-supplier-advances">
-      <p className="text-xs font-medium">{tr("payables:advances.available_for")}</p>
-      {open.map((a) => {
-        const proposed = Math.min(Number(a.available), outstanding);
-        return (
-          <div key={a.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 break-words">{tr("payables:advances.available_line", { number: a.advance_number, date: dateFr(a.paid_date), amount: `${fmt(a.available)} ${base}` })}</span>
-            {canApply && <Button size="sm" variant="outline" className="text-xs" disabled={apply.isPending || proposed <= 0}
-              onClick={() => apply.mutate({ advance_id: a.id, invoice_id: invoice.id, amount: proposed })}>{tr("payables:advances.apply", { amount: `${fmt(proposed)} ${base}` })}</Button>}
-          </div>
-        );
-      })}
     </div>
   );
 }

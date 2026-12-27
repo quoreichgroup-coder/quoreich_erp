@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "510";
+  private static final String DERNIERE_MIGRATION = "511";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -415,6 +415,8 @@ class SchemaMigrationIT {
           "ar_invoice_batches",
           // V495 — lots de saisie des écritures manuelles.
           "gl_entry_batches",
+          // V511 — crédits fournisseurs.
+          "ap_credit_note_lines", "ap_supplier_refunds",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -994,7 +996,9 @@ class SchemaMigrationIT {
           // V497 — balance âgée clients et comptes clients à date ; V498 — droit de comptabiliser ; V499 — résumé des écritures.
           "ar_aging_at", "ar_ledger_at", "guard_entry_posting_right", "gl_entry_summary",
           // V510 — fournisseurs : date comptable, répartition d'un avoir, comptes fournisseurs à date.
-          "ap_first_open_date", "ap_invoice_posting_date", "ap_invoice_expected_posting_date", "ap_credit_note_distribution", "ap_ledger_at");
+          "ap_first_open_date", "ap_invoice_posting_date", "ap_invoice_expected_posting_date", "ap_credit_note_distribution", "ap_ledger_at",
+          // V511 — crédits fournisseurs : imputation, remboursement, avoir sans facture.
+          "apply_supplier_credit_note", "refund_supplier_credit", "create_supplier_credit_note");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1375,7 +1379,9 @@ class SchemaMigrationIT {
           // V492 — lots de saisie des factures clients.
           "ar_invoice_batches/Lecture société",
           // V495 — lots de saisie des écritures manuelles.
-          "gl_entry_batches/Lecture société");
+          "gl_entry_batches/Lecture société",
+          // V511 — crédits fournisseurs.
+          "ap_credit_note_lines/Lecture société", "ap_supplier_refunds/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =

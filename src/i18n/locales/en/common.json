@@ -743,6 +743,7 @@
       "ap_credit_note": "Supplier credit note",
       "ap_payment": "Supplier payment",
       "ap_advance": "Supplier advance",
+      "ap_refund": "Supplier refund",
       "ap_advance_application": "Supplier advance applied",
       "goods_receipt": "Goods receipt (GRNI)",
       "grni_return": "Supplier return (GRNI)",

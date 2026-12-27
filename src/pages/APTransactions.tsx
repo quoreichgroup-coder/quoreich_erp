@@ -4,7 +4,8 @@ import { appConfirm } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
-import { InvoiceSupplierAdvances, SupplierAdvanceDialog, SupplierAdvancesList } from "@/components/SupplierAdvances";
+import { SupplierAdvanceDialog, SupplierAdvancesList } from "@/components/SupplierAdvances";
+import { InvoiceSupplierCredits, RefundSupplierCreditDialog, SupplierCreditNoteDialog, type SupplierCredit } from "@/components/SupplierCredits";
 import { WithholdingSelect } from "@/components/Withholding";
 import { APOpeningBalances } from "@/components/APOpeningBalances";
 import { amount, ClearGrid, day, LedgerList, LedgerTable, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
@@ -426,7 +427,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
           />
           <JournalEntryPreview entryId={(inv as any).journal_entry_id} />
           <APCreditNotesList invoiceId={inv.id} title={tr("payables:transactions.credits_on_invoice")} />
-          <InvoiceSupplierAdvances invoice={inv as any} canApply={canPay} />
+          <InvoiceSupplierCredits invoice={inv as any} canApply={canPay} />
 
       </DocumentDrawer>
   );
@@ -542,6 +543,29 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
 }
 
 /* ──────── MAIN ──────── */
+/* ──────── AVANCES ET AVOIRS : listes, remboursement, avoir sans facture ──────── */
+function SupplierCreditsTab({ view }: { view: "advances" | "credit-notes" }) {
+  const { data: access } = useMyAccess();
+  const can = (p: string) => (access?.permissions ?? []).includes(p);
+  const [refund, setRefund] = useState<SupplierCredit | null>(null);
+  const [direct, setDirect] = useState(false);
+  const trigger = useRef<HTMLElement | null>(null);
+  const open = (c: SupplierCredit, el: HTMLElement) => { trigger.current = el; setRefund(c); };
+  return (
+    <div className="space-y-3">
+      {view === "advances"
+        ? <SupplierAdvancesList onRefund={can("ap.refund") ? (a, el) => open({ kind: "advance", id: a.id, number: a.advance_number, supplier_id: a.supplier_id, supplier_name: a.supplier_name ?? "", date: a.paid_date, available: Number(a.available) }, el) : undefined} />
+        : <>
+          {can("ap.credit_note") && <div className="flex justify-end"><Button size="sm" className="text-xs max-sm:min-h-11" onClick={(e) => { trigger.current = e.currentTarget; setDirect(true); }}>{tr("payables:credits.direct")}</Button></div>}
+          <APCreditNotesList onRefund={can("ap.refund") ? (c, el) => open({ kind: "credit_note", id: c.id, number: c.credit_note_number, supplier_id: c.supplier_id, supplier_name: c.supplier_name, date: c.credit_date,
+            available: Math.round((c.total - c.amount_allocated - c.amount_refunded) * 100) / 100 }, el) : undefined} />
+        </>}
+      {refund && <RefundSupplierCreditDialog credit={refund} onClose={() => setRefund(null)} returnFocusRef={trigger} />}
+      {direct && <SupplierCreditNoteDialog onClose={() => setDirect(false)} returnFocusRef={trigger} />}
+    </div>
+  );
+}
+
 /* ──────── RÈGLEMENTS (onglet) ──────── */
 const METHOD_LABELS = lazyValue((): Record<string, string> => ({ bank_transfer: tr("payables:transactions.method_bank_transfer"), cash: tr("payables:transactions.method_cash"),
   check: tr("payables:transactions.method_check"), mobile_money: tr("payables:transactions.method_mobile_money") }));
@@ -881,12 +905,12 @@ function APTransactionsContent() {
         <TabsContent value="payments" className="space-y-3">
           <PaymentsTab onOpenInvoice={(id, trigger) => { const inv = invoices.find((i) => i.id === id); if (inv) openInvoice(inv, trigger); }} />
           <h3 className="text-xs font-semibold text-foreground pt-2">{tr("payables:transactions.advances")}</h3>
-          <SupplierAdvancesList />
+          <SupplierCreditsTab view="advances" />
         </TabsContent>
 
         <TabsContent value="credit-notes">
           <div className="rounded-md border border-border bg-card p-4">
-            <APCreditNotesList />
+            <SupplierCreditsTab view="credit-notes" />
           </div>
         </TabsContent>
 
