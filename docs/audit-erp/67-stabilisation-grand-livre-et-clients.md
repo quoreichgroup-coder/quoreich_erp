@@ -106,3 +106,31 @@ Démonstration : http://127.0.0.1:8197, société « Sahel Équipements SARL (d�
 4. Grand livre → Transactions → Livres auxiliaires : transférer les factures en attente.
 5. Grand livre → Rapports : balance générale, grand livre, bilan.
 6. Grand livre → Contrôle : concordance des livres, intégrité, piste d'audit.
+
+## 8. Vérification finale avec tous les modules (27/12/2026)
+
+Version réunie : cette branche et `main` avec Maintenance WM-5, WM-7 et WM-8 (V506). Base neuve, vraie API, tous les parcours.
+
+| Vérification | Résultat |
+|---|---|
+| CI de la version réunie (Java complet, navigateur, client web, image) | 4 sur 4 |
+| Parcours sur la vraie base | 121 réussis sur 128 |
+| Écritures nées dans les modules | toutes équilibrées, avec des lignes et une origine connue |
+| Factures, règlements, stocks, paie, notes de frais, amortissements | aucune pièce sans son écriture, hors cas prévus ci-dessous |
+| Montant de la facture et de son écriture | identiques, clients et fournisseurs |
+| Intégrité du grand livre | 7 contrôles sur 7 |
+
+Modules qui ont écrit pendant l'essai : Clients, Ventes, Fournisseurs, Achats et import, Stocks, Trésorerie, Immobilisations, Paie,
+Notes de frais, Maintenance. Budget et Projets lisent le grand livre et ont leurs propres parcours, réussis.
+
+**Sans écriture, et c'est voulu :** un transfert entre deux dépôts de même nature ; une dette reprise, dont le solde vient de l'à-nouveau.
+Tant que cet à-nouveau n'est pas saisi, la concordance Fournisseurs affiche l'écart (190 000,50 dans l'essai).
+
+**Les sept parcours non réussis ne touchent pas le Grand livre :**
+
+- 121, 130, 136, 137, 138 : écrans Maintenance et Arrêts. Trois cherchent encore l'ancien libellé « Code * » ; 130 suppose une société
+  sans salarié ; 121 attend un parent verrouillé, à trancher par la session Maintenance ;
+- 127 : contraste insuffisant sur deux éléments du planning Maintenance ;
+- 134 : le service de sauvegarde n'était pas démarré sur la pile d'essai.
+
+Un parcours Ventes (142) prenait le premier client venu, étranger et plafonné. Il choisit maintenant un client en devise de la société.
