@@ -1,5 +1,5 @@
 import { appConfirm } from "@/lib/app-dialogs";
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -98,19 +98,23 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
         return (
           <div key={g} className="space-y-1">
             <h4 className="text-xs font-medium">{DOC_LABEL[g]}</h4>
-            <Table aria-label={tr("settings:approval_thresholds.table")} className="w-full text-xs min-w-[28rem]">
-              <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left py-1">{tr("settings:approval_thresholds.level")}</th><th className="text-right">{tr("settings:approval_thresholds.ceiling")}</th><th className="text-left pl-3">{tr("settings:approval_thresholds.approver")}</th><th className="text-right">{tr("settings:approval_thresholds.sla")}</th><th><span className="sr-only">{tr("settings:approval_thresholds.actions")}</span></th></tr></thead>
-              <tbody>
-                {list.length === 0 && <tr><td colSpan={5} className="py-2 text-muted-foreground">{tr("settings:approval_thresholds.none")}</td></tr>}
+            <Table aria-label={tr("settings:approval_thresholds.table")} className="text-xs [&_td]:px-2 [&_td]:py-1.5 [&_th]:h-8 [&_th]:px-2" mobileColumns={[
+              { label: tr("settings:approval_thresholds.level"), kind: "primary" }, { label: tr("settings:approval_thresholds.ceiling") },
+              { label: tr("settings:approval_thresholds.approver") }, { label: tr("settings:approval_thresholds.sla") }, { label: tr("settings:approval_thresholds.actions"), kind: "actions" }]}>
+              <TableHeader><TableRow><TableHead scope="col">{tr("settings:approval_thresholds.level")}</TableHead><TableHead scope="col" className="text-right">{tr("settings:approval_thresholds.ceiling")}</TableHead>
+                <TableHead scope="col">{tr("settings:approval_thresholds.approver")}</TableHead><TableHead scope="col" className="text-right">{tr("settings:approval_thresholds.sla")}</TableHead>
+                <TableHead scope="col"><span className="sr-only">{tr("settings:approval_thresholds.actions")}</span></TableHead></TableRow></TableHeader>
+              <TableBody>
+                {list.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">{tr("settings:approval_thresholds.none")}</TableCell></TableRow>}
                 {list.map((r) => (
-                  <tr key={r.id} className="border-b border-border/50" data-testid="approval-threshold-row">
-                    <td className="py-1.5">{r.level}</td><td className="text-right tabular-nums">{r.max_amount == null ? tr("settings:approval_thresholds.no_ceiling") : fmt(Number(r.max_amount))}</td>
-                    <td className="pl-3">{r.approver}</td><td className="text-right tabular-nums">{r.sla_hours}</td>
-                    <td className="text-right">{can && <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={tr("settings:approval_thresholds.delete_label", { level: r.level })} disabled={remove.isPending}
-                      onClick={async () => { if ((await appConfirm(tr("settings:approval_thresholds.delete_q", { level: r.level })))) remove.mutate(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>}</td>
-                  </tr>
+                  <TableRow key={r.id} data-testid="approval-threshold-row">
+                    <TableCell>{r.level}</TableCell><TableCell className="tabular-nums md:text-right">{r.max_amount == null ? tr("settings:approval_thresholds.no_ceiling") : fmt(Number(r.max_amount))}</TableCell>
+                    <TableCell>{r.approver}</TableCell><TableCell className="tabular-nums md:text-right">{r.sla_hours}</TableCell>
+                    <TableCell className="md:text-right">{can && <Button size="icon" variant="ghost" className="h-7 w-7 max-md:w-11" aria-label={tr("settings:approval_thresholds.delete_label", { level: r.level })} disabled={remove.isPending}
+                      onClick={async () => { if ((await appConfirm(tr("settings:approval_thresholds.delete_q", { level: r.level })))) remove.mutate(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
             </Table>
           </div>
         );

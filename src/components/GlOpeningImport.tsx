@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, day, LedgerList, text } from "@/components/ledger-grid";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
@@ -16,10 +16,7 @@ import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { exportToXLSX } from "@/lib/xlsx";
 
 import { tr } from "@/i18n";
-import { formatDate, formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
-const fmt = (n: number) => formatNumber(Number(n) || 0, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const dateFr = (d: string) => formatDate(d);
 const STATUS: Record<GlOpeningImport["status"], string> = lazyValue(() => ({ prepared: tr("gl:opening_import.preparee"), validated: tr("gl:opening_import.comptabilisee"), cancelled: tr("gl:opening_import.annulee") }));
 
 /**
@@ -113,25 +110,17 @@ export function GlOpeningImport() {
             : error ? <p className="text-xs text-destructive">{(error as Error).message}</p>
             : runs.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:opening_import.aucune_reprise")}</p>
             : (
-              <Table aria-label={tr("gl:opening_import.reprises")}>
-                <TableHeader><TableRow>
-                  <TableHead>{tr("gl:opening_import.date_des_soldes")}</TableHead><TableHead>{tr("gl:opening_import.fichier")}</TableHead><TableHead>{tr("gl:opening_import.etat")}</TableHead>
-                  <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead><TableHead />
-                </TableRow></TableHeader>
-                <TableBody>
-                  {runs.map((r) => {
+              <LedgerList<(typeof runs)[number]> id="gl-openings" rows={runs} rowKey={(r) => r.id} rowTestId="opening-run" rowClass={(r) => (r.id === current?.id ? "bg-muted/50" : undefined)} onRow={(r) => setSelected(r.id)}
+                label={tr("gl:opening_import.reprises")} empty={tr("gl:opening_import.aucune_reprise")}
+                columns={[
+                  day("date", tr("gl:opening_import.date_des_soldes"), (r) => r.balance_date), text("file", tr("gl:opening_import.fichier"), (r) => r.file_name, { kind: "primary" }),
+                  { key: "status", label: tr("gl:opening_import.etat"), filter: "values", text: (r) => STATUS[r.status], cell: (r) => <Badge variant={r.status === "validated" ? "default" : "secondary"}>{STATUS[r.status]}</Badge> },
+                  amount("debit", tr("gl:opening_import.debit"), (r) => Number(r.total_debit)), amount("credit", tr("gl:opening_import.credit"), (r) => Number(r.total_credit)),
+                  text("control", tr("gl:opening_import.controle"), (r) => (r.status === "prepared" ? r.blocking ?? tr("gl:opening_import.prete_a_valider") : ""), { wide: true }),
+                  { key: "actions", label: "", kind: "actions", pin: "end", cell: (r) => {
                     const own = r.created_by === user?.id;
                     const blocked = r.id === concordImport && concordance?.mode === "block" && !concordance.concordant;
-                    return (
-                      <TableRow key={r.id} data-testid="opening-run" className={r.id === current?.id ? "bg-muted/50" : undefined} onClick={() => setSelected(r.id)}>
-                        <TableCell>{dateFr(r.balance_date)}</TableCell>
-                        <TableCell className="text-xs">{r.file_name ?? "—"}</TableCell>
-                        <TableCell><Badge variant={r.status === "validated" ? "default" : "secondary"}>{STATUS[r.status]}</Badge></TableCell>
-                        <TableCell className="text-right">{fmt(r.total_debit)}</TableCell>
-                        <TableCell className="text-right">{fmt(r.total_credit)}</TableCell>
-                        <TableCell className="text-xs">{r.status === "prepared" ? (r.blocking ?? tr("gl:opening_import.prete_a_valider")) : ""}</TableCell>
-                        <TableCell className="flex justify-end gap-1">
-                          {r.status === "prepared" && canValidate && !r.blocking && (
+                    return <div className="flex flex-wrap gap-1 md:justify-end">{r.status === "prepared" && canValidate && !r.blocking && (
                             <Button size="sm" data-testid="opening-validate" disabled={own || blocked || decide.isPending}
                               title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : blocked ? tr("gl:opening_concordance.validation_bloquee") : undefined}
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
@@ -160,30 +149,19 @@ export function GlOpeningImport() {
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "cancel" }); }}>
                               <X className="mr-1 h-4 w-4" />{tr("gl:opening_import.annuler")}
                             </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+                          )}</div>;
+                  } },
+                ]} />
             )}
           {current && lines.length > 0 && (
-            <Table data-testid="opening-rows" aria-label={tr("gl:opening_import.soldes_d_ouverture")}>
-              <TableHeader><TableRow>
-                <TableHead>{tr("gl:opening_import.ligne")}</TableHead><TableHead>{tr("gl:opening_import.compte")}</TableHead><TableHead>{tr("gl:opening_import.intitule")}</TableHead>
-                <TableHead className="text-right">{tr("gl:opening_import.debit")}</TableHead><TableHead className="text-right">{tr("gl:opening_import.credit")}</TableHead><TableHead>{tr("gl:opening_import.controle")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {lines.map((l) => (
-                  <TableRow key={l.id} className={l.status === "error" ? "text-destructive" : l.status === "ignored" ? "text-muted-foreground" : undefined}>
-                    <TableCell>{l.row_no}</TableCell><TableCell>{l.account_code ?? "—"}</TableCell><TableCell>{l.label ?? ""}</TableCell>
-                    <TableCell className="text-right">{fmt(l.debit)}</TableCell><TableCell className="text-right">{fmt(l.credit)}</TableCell>
-                    <TableCell className="text-xs">{l.message ?? "OK"}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <LedgerList<(typeof lines)[number]> id="gl-opening-lines" rows={lines} rowKey={(l) => l.id} testId="opening-rows" scope={current.id}
+              rowClass={(l) => (l.status === "error" ? "text-destructive" : l.status === "ignored" ? "text-muted-foreground" : undefined)}
+              label={tr("gl:opening_import.soldes_d_ouverture")} empty="—"
+              columns={[
+                { key: "line", label: tr("gl:opening_import.ligne"), text: (l) => String(l.row_no), sort: (l) => l.row_no }, text("account", tr("gl:opening_import.compte"), (l) => l.account_code, { kind: "primary", cellClassName: "font-mono" }),
+                text("label", tr("gl:opening_import.intitule"), (l) => l.label, { wide: true }), amount("debit", tr("gl:opening_import.debit"), (l) => Number(l.debit)), amount("credit", tr("gl:opening_import.credit"), (l) => Number(l.credit)),
+                text("control", tr("gl:opening_import.controle"), (l) => l.message ?? "OK", { filter: "values", wide: true }),
+              ]} />
           )}
         </CardContent>
       </Card>

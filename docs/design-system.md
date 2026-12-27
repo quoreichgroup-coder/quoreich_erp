@@ -49,7 +49,9 @@ La vérification des routes à 320/390/768/1440 px est définie dans `tests/e2e/
 | Densité | Boutons de 44 px sur téléphone ; `size="sm"` : 36 px au bureau ; `compact` : jusqu’à 32 px au bureau ; `touch` : 44 px |
 | Statut métier | `StatusBadge`, avec un libellé français explicite pour les codes serveur |
 | Liste | `Table` pour contenir le défilement du tableau ; `FilterBar`, `SortableHead` et `PaginationBar` pour les contrôles partagés |
-| Fenêtre | `DialogContent` : marge extérieure, hauteur bornée au viewport dynamique, défilement intérieur |
+| Pièce ou fiche (consulter, créer, modifier) | `SidePanelContent` dans `Dialog` : panneau à droite, la liste reste visible ; titre et boutons fixes, plein écran au téléphone ; `size` `form`, `document` ou `wide` |
+| Tableau de données | `LedgerList` ou `useGrid` + `LedgerTable` : tri, filtres, ordre et largeur des colonnes, 15 lignes par page, cartes au téléphone |
+| Fenêtre (confirmation, motif, décision de trois champs au plus) | `DialogContent` : marge extérieure, hauteur bornée au viewport dynamique, défilement intérieur |
 | Confirmation | Primitives `AlertDialog`, avec des actions nommées et le motif métier requis |
 | Onglets | `TabsList` et `TabsTrigger` : défilement horizontal local, navigation Radix au clavier |
 | Navigation vers d'autres pages | Liens avec `aria-current="page"` ; ne pas leur donner un rôle d'onglet sans panneaux et gestion clavier correspondants |

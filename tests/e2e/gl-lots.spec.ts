@@ -32,7 +32,7 @@ async function seed(page: Page) {
   await page.route("**/rest/v1/journal_entries?*", (r) => rows(r, entries));
   await page.route("**/rest/v1/journal_batch_summary?*", (r) => rows(r, [batch("OD", 2, 1540, 1), batch("VT", 0, 0, 4)]));
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"],
-    permissions: ["accounting.transfer", "ar.invoice", "ar.receipt", "ar.settings", "accounting.controls"] } }));
+    permissions: ["accounting.entry", "accounting.post_entry", "accounting.transfer", "ar.invoice", "ar.receipt", "ar.settings", "accounting.controls"] } }));
   await page.route("**/rest/v1/rpc/gl_transfer_configuration", (r) => r.fulfill({ json: {
     module_code: r.request().postDataJSON()._module, timing: "on_request", batch_mode: "append", consolidation: "account_period" } }));
 }
@@ -229,7 +229,8 @@ test("comptabiliser des brouillons manuels : la refusée reste cochée avec son 
   await expect(list.filter({ hasText: "La période 2026-12 est close" })).toHaveCount(1);
   await expect(list.filter({ hasText: "000008" }).getByRole("checkbox")).toBeChecked();
   await expect(list.filter({ hasText: "000007" }).getByRole("checkbox")).not.toBeChecked();
-  expect(sent).toEqual([["000007", "000008"]]);
+  // L'ordre d'envoi est indifférent : la base comptabilise par date.
+  expect(sent.map((ids) => [...ids].sort())).toEqual([["000007", "000008"]]);
   await page.getByRole("button", { name: /OD-2026-000008/ }).first().click();
   await expect(page.getByTestId("je-post")).toBeVisible();
 });

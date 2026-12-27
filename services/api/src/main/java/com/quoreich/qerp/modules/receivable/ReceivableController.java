@@ -197,6 +197,18 @@ public class ReceivableController {
     return sql.list("SELECT * FROM public.ar_aging_view ORDER BY days_overdue DESC");
   }
 
+  @GetMapping("/api/v1/ar/aging/at")
+  @Operation(operationId = "listArAgingAt", summary = "Balance âgée clients à une date : factures émises, avoirs et acomptes non utilisés (V497)")
+  public JsonNode agingAt(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.ar_aging_at(?) ORDER BY customer_name, due_date, document_number", asOf == null ? java.time.LocalDate.now() : asOf);
+  }
+
+  @GetMapping("/api/v1/ar/aging/ledger")
+  @Operation(operationId = "listArLedgerAt", summary = "Comptes clients et avances clients au grand livre à une date, vide si le grand livre n'est pas actif (V497)")
+  public JsonNode ledgerAt(@RequestParam(required = false) java.time.LocalDate asOf) {
+    return sql.list("SELECT * FROM public.ar_ledger_at(?)", asOf == null ? java.time.LocalDate.now() : asOf);
+  }
+
   @GetMapping("/api/v1/ar/credit-exposure")
   @Operation(operationId = "listArCreditExposure", summary = "Encours et limites de crédit par client")
   public JsonNode exposure() {
@@ -232,10 +244,12 @@ public class ReceivableController {
   }
 
   @GetMapping("/api/v1/ar/customers/{id}/statement-sources")
-  @Operation(operationId = "getCustomerStatementSources", summary = "Avoirs, acomptes et remboursements d'un client (relevé de compte)")
+  @Operation(operationId = "getCustomerStatementSources", summary = "Encaissements, avoirs, acomptes et remboursements d'un client (relevé de compte)")
   public JsonNode statement(@PathVariable UUID id) {
     String c = id.toString();
     ObjectNode out = JSON.createObjectNode();
+    out.set("payments", sql.list("SELECT p.payment_date, p.amount, p.reference, i.invoice_number FROM public.payments p JOIN public.ar_invoices i ON i.id = p.ar_invoice_id"
+        + " WHERE p.payment_type = 'ar_receipt' AND i.customer_id = ?::uuid", c));
     out.set("creditNotes", sql.list("SELECT n.credit_note_number, n.credit_date, n.total, n.reason,"
         + " (SELECT to_jsonb(x) FROM (SELECT invoice_number FROM public.ar_invoices WHERE id = n.invoice_id) x) AS invoice FROM public.ar_credit_notes n WHERE n.customer_id = ?::uuid", c));
     out.set("advances", sql.list("SELECT advance_number, received_date, amount, reference FROM public.ar_customer_advances WHERE customer_id = ?::uuid", c));

@@ -1,11 +1,14 @@
 import { useRef, useState, type RefObject } from "react";
 import { dateFr } from "@/lib/document-pdf";
 import { Loader2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
 import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
@@ -259,7 +262,7 @@ export function SupplierReturnsList() {
             {returns.map((r) => (
               <TableRow key={r.id} data-testid="supplier-return-row" className="cursor-pointer" onClick={event => { viewTrigger.current = event.currentTarget.querySelector<HTMLButtonElement>("button"); setView(r); }}>
                 <TableCell className="px-3 py-2 font-mono"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap" onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(r); }}><span className="min-w-0 break-words">{r.return_number}</span></Button></TableCell>
-                <TableCell className="px-3 py-2 md:whitespace-nowrap">{r.return_date}</TableCell>
+                <TableCell className="px-3 py-2 md:whitespace-nowrap">{dateFr(r.return_date)}</TableCell>
                 <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.gr_number}</TableCell>
                 <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.po_number}</TableCell>
                 <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={r.supplier_name}>{r.supplier_name}</span></TableCell>
@@ -303,7 +306,7 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
     : t > room.tax ? `TVA au plus ${fmt(room.tax)}.` : null;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base">
+      <SidePanelContent size="form" returnFocusRef={returnFocusRef} className="max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base">
         <DialogHeader>
           <DialogTitle className="text-sm">Avoir fournisseur sur la facture {inv.invoice_number}</DialogTitle>
           <DialogDescription className="text-xs">
@@ -316,7 +319,7 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
             <Label className="text-xs" htmlFor="ap-credit-reason">Motif (obligatoire)</Label>
             <Input id="ap-credit-reason" className="h-8 text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Remise, erreur de prix, ristourne…" />
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="ap-credit-subtotal">Montant HT (reste {fmt(room.subtotal)})</Label>
               <Input id="ap-credit-subtotal" className="h-8 text-xs text-right" inputMode="decimal" value={sub}
@@ -346,7 +349,7 @@ export function APCreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv
             Comptabiliser l'avoir
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -358,7 +361,7 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
   const title = `Avoir fournisseur ${note.credit_note_number}`;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-2xl">
+      <SidePanelContent readOnly returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "ap_credit_note", docId: note.id }}
@@ -370,7 +373,7 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
           footer={[["Total TTC", `${fmt(note.total)} ${base}`, true], ["Imputé sur la facture", `${fmt(note.amount_allocated)} ${base}`],
             ["Crédit fournisseur non imputé", `${fmt(note.total - note.amount_allocated)} ${base}`]]}
         />
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -378,43 +381,34 @@ function APCreditNoteView({ note, onClose, returnFocusRef }: { note: APCreditNot
 /** Avoirs fournisseurs (d'une facture, ou de la société) ; clic → vue imprimable. */
 export function APCreditNotesList({ invoiceId, title = "Avoirs fournisseurs" }: { invoiceId?: string; title?: string }) {
   const { data: notes = [], isLoading } = useAPCreditNotes(invoiceId);
+  const base = useBaseCurrency();
   const [view, setView] = useState<APCreditNote | null>(null);
   const viewTrigger = useRef<HTMLButtonElement | null>(null);
-  const columns: MobileTableColumn[] = [
-    { label: "N° avoir", kind: "primary" }, { label: "Date" },
-    ...(!invoiceId ? [{ label: "Facture" }, { label: "Fournisseur", wide: true }] : []),
-    { label: "Réf. fournisseur" }, { label: "Motif", wide: true }, { label: "TTC" }, { label: "Non imputé" },
-  ];
+  const section = useRef<HTMLElement>(null);
+  const { t } = useTranslation(["payables", "maintenance"]);
   if (invoiceId && (isLoading || notes.length === 0)) return null;
+  const free = (n: APCreditNote) => Number(n.total) - Number(n.amount_allocated);
   return (
-    <section aria-label={title} className="space-y-2">
+    <section ref={section} aria-label={title} className="min-w-0 space-y-2">
       <h3 className="text-xs font-semibold text-foreground">{title}</h3>
-      {notes.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{isLoading ? "Chargement…" : "Aucun avoir fournisseur."}</p>
-      ) : (
-        <Table className="text-xs" mobileColumns={columns} aria-label={title}>
-          <TableHeader><TableRow>
-            <TableHead>N° avoir</TableHead><TableHead>Date</TableHead>
-            {!invoiceId && <TableHead>Facture</TableHead>}
-            {!invoiceId && <TableHead>Fournisseur</TableHead>}
-            <TableHead>Réf. fournisseur</TableHead><TableHead>Motif</TableHead><TableHead className="text-right">TTC</TableHead><TableHead className="text-right">Non imputé</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {notes.map((n) => (
-              <TableRow key={n.id} data-testid="ap-credit-note-row" className="cursor-pointer" onClick={event => { viewTrigger.current = event.currentTarget.querySelector<HTMLButtonElement>("button"); setView(n); }}>
-                <TableCell className="px-3 py-2 font-mono"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap" onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(n); }}>{n.credit_note_number}</Button></TableCell>
-                <TableCell className="px-3 py-2 md:whitespace-nowrap">{n.credit_date}</TableCell>
-                {!invoiceId && <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{n.invoice_number}</TableCell>}
-                {!invoiceId && <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={n.supplier_name}>{n.supplier_name}</span></TableCell>}
-                <TableCell className="px-3 py-2 md:whitespace-nowrap">{n.supplier_reference ?? "—"}</TableCell>
-                <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={n.reason}>{n.reason}</span></TableCell>
-                <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(n.total)}</TableCell>
-                <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(n.total - n.amount_allocated)}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
+      <LedgerList<APCreditNote> id={invoiceId ? "ap-credit-notes-invoice" : "ap-credit-notes"} rows={notes} rowKey={(n) => n.id} rowTestId="ap-credit-note-row" label={title}
+        empty={isLoading ? "Chargement…" : "Aucun avoir fournisseur."}
+        onRow={(n) => { viewTrigger.current = section.current?.querySelector<HTMLButtonElement>(`[data-credit-note="${n.id}"]`) ?? null; setView(n); }}
+        columns={[
+          { key: "number", label: "N° avoir", kind: "primary", cellClassName: "font-mono", text: (n) => n.credit_note_number,
+            cell: (n) => <Button type="button" variant="link" data-credit-note={n.id} className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+              onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(n); }}>{n.credit_note_number}</Button> },
+          day("date", "Date", (n) => n.credit_date),
+          ...(invoiceId ? [] : [
+            text<APCreditNote>("invoice", "Facture", (n) => n.invoice_number, { cellClassName: "font-mono" }),
+            text<APCreditNote>("supplier", "Fournisseur", (n) => n.supplier_name, { wide: true })]),
+          text("reference", "Réf. fournisseur", (n) => n.supplier_reference),
+          text("reason", "Motif", (n) => n.reason, { wide: true }),
+          amount("total", "TTC", (n) => Number(n.total)),
+          amount("free", "Non imputé", free),
+        ]}
+        total={(rows) => <TotalBar testId={invoiceId ? "ap-credit-notes-invoice-total" : "ap-credit-notes-total"} label={t("payables:transactions.col_total")}
+          values={[["TTC", `${fmt(rows.reduce((s, n) => s + Number(n.total), 0))} ${base}`], ["Non imputé", `${fmt(rows.reduce((s, n) => s + free(n), 0))} ${base}`]]} />} />
       <APCreditNoteView note={view} onClose={() => setView(null)} returnFocusRef={viewTrigger} />
     </section>
   );

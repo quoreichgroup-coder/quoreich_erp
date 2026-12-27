@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -97,6 +97,10 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
     notes: body || null,
   });
 
+  const heads = isBalance ? [tr("gl:annex_notes.ouverture"), tr("gl:annex_notes.augmentations"), tr("gl:annex_notes.diminutions"), tr("gl:annex_notes.cloture")]
+    : [tr("gl:annex_notes.exercice"), tr("gl:annex_notes.n_1")];
+  const amounts = (v: { opening: number; increase: number; decrease: number; closing: number }, prior: number | null) =>
+    (isBalance ? [v.opening, v.increase, v.decrease, v.closing] : [v.closing, prior]).map((n, k) => <TableCell key={k} className="p-2 text-right tabular-nums">{n == null ? "" : fmt(n)}</TableCell>);
   return (
     <div className="min-w-0 bg-card border border-border rounded-lg p-3 space-y-3" data-testid={`annex-detail-${note.code}`}>
       <div className="flex flex-wrap items-center gap-2">
@@ -107,24 +111,19 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
       {note.kind !== "text" && (lines.isLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : lines.error
         ? <p className="text-xs text-destructive" role="alert">{(lines.error as Error).message}</p>
         : groups.length === 0 ? <p className="text-xs text-muted-foreground" data-testid="annex-empty">{tr("gl:annex_notes.aucun_mouvement_ni_solde_sur_les_comptes")}</p> : (
-        <div className="overflow-x-auto">
-          <Table aria-label={tr("gl:annex_notes.notes_annexes")} className="w-full text-xs" data-testid="annex-table">
-            <thead><tr className="text-muted-foreground bg-muted/30">
-              <th className="text-left p-2">{tr("gl:annex_notes.rubrique_compte")}</th>
-              {isBalance ? <><th className="text-right pr-2">{tr("gl:annex_notes.ouverture")}</th><th className="text-right pr-2">{tr("gl:annex_notes.augmentations")}</th><th className="text-right pr-2">{tr("gl:annex_notes.diminutions")}</th><th className="text-right pr-2">{tr("gl:annex_notes.cloture")}</th></>
-                : <><th className="text-right pr-2">{tr("gl:annex_notes.exercice")}</th><th className="text-right pr-2">{tr("gl:annex_notes.n_1")}</th></>}
-            </tr></thead>
-            <tbody>
-              {groups.map((g) => (
-                <GroupRows key={g.code} g={g} isBalance={isBalance} prior={priorByGroup.get(g.code) ?? 0} />
-              ))}
-              <tr className="border-t-2 border-border font-semibold" data-testid="annex-total">
-                <td className="p-2">{tr("gl:annex_notes.total")}</td>
-                {isBalance ? <><td className="text-right pr-2 tabular-nums">{fmt(total.opening)}</td><td className="text-right pr-2 tabular-nums">{fmt(total.increase)}</td>
-                  <td className="text-right pr-2 tabular-nums">{fmt(total.decrease)}</td><td className="text-right pr-2 tabular-nums">{fmt(total.closing)}</td></>
-                  : <><td className="text-right pr-2 tabular-nums">{fmt(total.closing)}</td><td className="text-right pr-2 tabular-nums">{fmt(priorTotal)}</td></>}
-              </tr>
-            </tbody>
+        <div className="min-w-0">
+          <Table mobileColumns={[{ label: tr("gl:annex_notes.rubrique_compte"), kind: "primary" }, ...heads.map((label) => ({ label }))]} aria-label={title} className="w-full text-xs" data-testid="annex-table">
+            <TableHeader><TableRow className="bg-muted/30 text-muted-foreground">
+              <TableHead className="h-auto p-2 text-left">{tr("gl:annex_notes.rubrique_compte")}</TableHead>
+              {heads.map((h) => <TableHead key={h} className="h-auto p-2 text-right">{h}</TableHead>)}
+            </TableRow></TableHeader>
+            <TableBody>
+              {groups.flatMap((g) => [
+                <TableRow key={g.code} className="border-t border-border bg-muted/10 font-medium" data-testid="annex-group"><TableCell className="p-2">{g.label}</TableCell>{amounts(g, priorByGroup.get(g.code) ?? 0)}</TableRow>,
+                ...g.accounts.map((a) => <TableRow key={`${g.code}-${a.account_code}`} className="text-muted-foreground"><TableCell className="py-1 pl-6 pr-2 max-md:pl-0">{a.account_code} — {a.account_name}</TableCell>{amounts(a, null)}</TableRow>),
+              ])}
+              <TableRow className="border-t-2 border-border font-semibold" data-testid="annex-total"><TableCell className="p-2">{tr("gl:annex_notes.total")}</TableCell>{amounts(total, priorTotal)}</TableRow>
+            </TableBody>
           </Table>
         </div>
       ))}
@@ -137,26 +136,5 @@ function NoteDetail({ note, from, to }: { note: AnnexNote; from: string; to: str
           onClick={() => save.mutate({ code: note.code, body })} data-testid={`annex-save-${note.code}`}>{tr("gl:annex_notes.enregistrer_le_commentaire")}</Button>}
       </div>
     </div>
-  );
-}
-
-function GroupRows({ g, isBalance, prior }: { g: ReturnType<typeof groupAnnexLines>["groups"][number]; isBalance: boolean; prior: number }) {
-  return (
-    <>
-      <tr className="border-t border-border bg-muted/10 font-medium" data-testid="annex-group">
-        <td className="p-2">{g.label}</td>
-        {isBalance ? <><td className="text-right pr-2 tabular-nums">{fmt(g.opening)}</td><td className="text-right pr-2 tabular-nums">{fmt(g.increase)}</td>
-          <td className="text-right pr-2 tabular-nums">{fmt(g.decrease)}</td><td className="text-right pr-2 tabular-nums">{fmt(g.closing)}</td></>
-          : <><td className="text-right pr-2 tabular-nums">{fmt(g.closing)}</td><td className="text-right pr-2 tabular-nums">{fmt(prior)}</td></>}
-      </tr>
-      {g.accounts.map((a) => (
-        <tr key={a.account_code} className="text-muted-foreground">
-          <td className="pl-6 py-1">{a.account_code} — {a.account_name}</td>
-          {isBalance ? <><td className="text-right pr-2 tabular-nums">{fmt(a.opening)}</td><td className="text-right pr-2 tabular-nums">{fmt(a.increase)}</td>
-            <td className="text-right pr-2 tabular-nums">{fmt(a.decrease)}</td><td className="text-right pr-2 tabular-nums">{fmt(a.closing)}</td></>
-            : <><td className="text-right pr-2 tabular-nums">{fmt(a.closing)}</td><td /></>}
-        </tr>
-      ))}
-    </>
   );
 }

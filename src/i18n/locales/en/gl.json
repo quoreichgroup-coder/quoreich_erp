@@ -28,7 +28,6 @@
   "chart_import": {
     "acces_reserve_droit_preparer_un_import_de": "Restricted access: \"Prepare a chart of accounts import\" or \"Validate a prepared chart of accounts import\" right.",
     "imports_du_plan_comptable": "Chart of accounts imports",
-    "chart_import": "Chart Import",
     "date": "Date",
     "fichier": "File",
     "etat": "Status",
@@ -109,7 +108,6 @@
   },
   "chart_mappings": {
     "correspondances": "Mappings",
-    "chart_mappings": "Chart Mappings",
     "correspondance": "Mapping",
     "cible": "Target",
     "etat": "Status",
@@ -306,7 +304,6 @@
     "exporter": "Export",
     "tableau_calcule_sur_le_grand_livre_la": "Statement computed from the general ledger: cash (line A) groups the accounts of the cash perimeter; each movement of the other accounts is classified by account and side (debit / credit) into a line. Transfers between cash accounts and the year-end result entry are excluded. Control lines must be zero: a difference comes from an unclassified movement or from a non-cash operation only partly neutralised.",
     "cliquez_sur_la_reference_dune_rubrique_pour": "Click a line's reference to see its accounts, then an account's entries and their document. Lines are computed on posted entries; prior year compares the same period or the same closing date. Without prior-year accounting history, the comparison is unavailable. SYSCOHADA mappings must be validated by the chartered accountant.",
-    "financial_statement_panel": "Financial Statement Panel",
     "ref": "Ref.",
     "rubrique": "Line item",
     "montant": "Amount (",
@@ -391,6 +388,7 @@
     "actif_key": "Active {{key}}"
   },
   "books": {
+    "total_filtre": "Total of filtered lines",
     "du": "From",
     "au": "To",
     "inclure_l_ecriture_de_determination_du_resultat": "Include the year-end result entry",
@@ -723,7 +721,6 @@
     "referentiel": "Framework:",
     "par_defaut_aucun_referentiel_applique": " (default, no framework applied)",
     "changer_de_referentiel_est_une_migration_comptab": "Changing framework is an accounting migration (validated mappings, reclassification by OD entry), not a setting.",
-    "chart_frameworks": "Chart Frameworks",
     "referentiel_2": "Framework",
     "nature": "Type",
     "pays_zone": "Country / area",
@@ -889,6 +886,7 @@
     "anomalies_a_examiner": "Anomalies to review",
     "controles_d_integrite_en_defaut": "Failed integrity checks",
     "livres_non_concordants": "Unreconciled ledgers",
+    "livres_en_attente": "{{n}} awaiting transfer",
     "periodes_ouvertes": "Open periods",
     "comptabilite_et_finance": "Accounting and finance",
     "ouvrir_les_parametres": "Control settings",
@@ -907,6 +905,7 @@
     "gap_adopt_confirm": "Create the missing movements of {{account}} from the general ledger? No journal entry will be created or changed."
   },
   "master_data": {
+    "tous_les_comptes": "All accounts",
     "inactif": "Inactive",
     "gerez_le_plan_comptable_hierarchique_creez_modif": "Manage the hierarchical chart of accounts. Create, edit and deactivate accounts. Balances are computed from posted accounting entries.",
     "plan_comptable": "Chart of accounts",
@@ -964,13 +963,36 @@
     "ajouter_un_compte": "Add an account",
     "nombre_de_comptes": "{{n}} accounts"
   },
+  "account_statements": {
+    "income_title": "Income statement from {{from}} to {{to}}",
+    "income_export_title": "Income statement by account from {{from}} to {{to}}",
+    "balance_title": "Balance sheet as at {{date}}",
+    "open_result": "Result not yet closed",
+    "loading": "Loading balances…",
+    "load_error": "Balances not loaded: {{message}}",
+    "empty": "No posted entry up to the end of this period.",
+    "period_missing": "Choose the start month and the end month.",
+    "period_inverted": "The start month is after the end month. Correct the period."
+  },
+  "recent": {
+    "title": "Latest journal entries",
+    "loading": "Loading entries…",
+    "load_error": "Entries not loaded. Refresh the page.",
+    "empty": "No entries",
+    "date": "Date",
+    "reference": "Ref.",
+    "description": "Description",
+    "debit": "Debit ({{currency}})",
+    "credit": "Credit ({{currency}})",
+    "status": "Status"
+  },
   "reporting": {
     "rapports_du_grand_livre": "General ledger reports",
-    "editions_legales_balance_generale_a_six_colonnes": "Statutory reports (six-column trial balance, general ledger) and statements computed on posted entries, reversals included. Income statement and balance sheet by account: cumulative balances to date; intermediate balances filtered by month.",
+    "editions_legales_balance_generale_a_six_colonnes": "Statutory reports (six-column trial balance, general ledger) and statements computed on posted entries, reversals included. Income statement by account: movements of the selected period; balance sheet by account: balances on the last day of the period; intermediate balances filtered by month.",
     "periode_debut": "Start period",
     "periode_fin": "End period",
     "reinitialiser": "Reset",
-    "filtre_actif_uniquement_sur_l_onglet_sig": "Filter applies only to the intermediate balances tab",
+    "period_scope": "Period of the income statement, the balance sheet (as at the last day) and the intermediate balances. The other reports have their own period.",
     "vues_du_module": "Module views",
     "total_produits": "Total revenue",
     "total_charges": "Total expenses",
@@ -1017,7 +1039,6 @@
     "resultat_net_2": "Net result",
     "rubrique": "Line item",
     "montant_currency": "Amount ({{currency}})",
-    "compte_de_resultat_par_comptes_au_editedon": "Income statement by account as at {{editedOn}}",
     "capitaux_propres_2": "Equity",
     "solde_currency": "Balance ({{currency}})",
     "bilan_par_comptes_au_editedon": "Balance sheet by account as at {{editedOn}}",
@@ -1809,6 +1830,28 @@
     "total": "Total",
     "manual_share": "Manual share",
     "not_available": "not calculated"
+  },
+  "scope": {
+    "partial": "{{shown}} of {{total}} entries shown.",
+    "partial_unknown": "Only the {{shown}} most recent entries are shown.",
+    "pick_month": "Choose a month or search for an entry to see the others.",
+    "search_more": "Search for an entry to see the others.",
+    "exact_total_one": "Exact total: {{count}} entry, debit {{debit}} {{currency}}, credit {{credit}} {{currency}}.",
+    "exact_total_other": "Exact total: {{count}} entries, debit {{debit}} {{currency}}, credit {{credit}} {{currency}}.",
+    "partial_tools": "Filters, list totals, printing and export cover the entries shown. Drafts and pending entries are always shown, even old ones.",
+    "partial_export": "Partial export: {{shown}} of {{total}} entries loaded. Choose a month to export it in full.",
+    "partial_export_unknown": "Partial export: not all entries are loaded.",
+    "partial_print": "Partial printout: not all entries are loaded",
+    "searching": "Searching all entries…",
+    "search_failed": "The search across all entries failed: {{message}}",
+    "search_done_one": "{{count}} entry found by number, document or description across all entries.",
+    "search_done_other": "{{count}} entries found by number, document or description across all entries.",
+    "search_capped": "More than {{found}} results: only the most recent are shown. Refine your search.",
+    "entry_not_found": "Entry not found in this company.",
+    "month": "Month",
+    "summary_failed": "The exact figures could not be read: {{message}}",
+    "missing_post_right": "Missing permission: Post manual journal entries (accounting.post_entry).",
+    "missing_entry_right": "Missing permission: Enter, correct and submit manual journal entries (accounting.entry)."
   },
   "entries": {
     "edit": "Edit",

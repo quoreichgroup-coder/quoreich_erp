@@ -11,7 +11,11 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LedgerList, text } from "@/components/ledger-grid";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { tr } from "@/i18n";
+import { formatDateTime } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Plus, Search, Pencil, Trash2, Truck, Loader2, ShieldCheck } from "lucide-react";
@@ -34,6 +38,7 @@ type Form = Record<string, string>;
 const FIELDS = ["name", "legal_name", "rccm", "tax_id", "tax_regime", "category", "contact_name", "email", "phone", "address", "city",
   "country", "currency", "default_incoterm", "lead_time_days", "payment_terms", "bank_name", "bank_account", "bank_swift", "notes", "status", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
   "default_forwarder_id", "default_transport_mode", "terms_date_basis"] as const;
+const SELECT = "h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-base sm:h-8 sm:text-xs";
 const emptyForm: Form = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Form;
 Object.assign(emptyForm, { currency: "", payment_terms: "30", lead_time_days: "0", status: "active" });
 
@@ -60,9 +65,9 @@ function Field({ id, label, value, onChange, placeholder, type = "text" }: {
   id: string; label: string; value: string; onChange: (v: string) => void; placeholder?: string; type?: string;
 }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 content-start gap-1.5">
       <Label htmlFor={id} className="text-xs">{label}</Label>
-      <Input id={id} type={type} className="h-8 text-xs" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
+      <Input id={id} type={type} className="h-11 min-w-0 text-base sm:h-8 sm:text-xs" value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -71,11 +76,11 @@ function ChangeLog({ supplierId }: { supplierId: string }) {
   const { data: rows = [] } = useSupplierChangeLog(supplierId);
   if (rows.length === 0) return null;
   return (
-    <section aria-label="Historique des changements sensibles" className="space-y-1">
-      <h3 className="text-xs font-semibold">Historique des changements sensibles</h3>
+    <section aria-label={tr("payables:suppliers.changes")} className="space-y-1">
+      <h3 className="text-xs font-semibold">{tr("payables:suppliers.changes")}</h3>
       <ul className="text-[11px] text-muted-foreground space-y-0.5 max-h-28 overflow-auto">
         {rows.map((r) => (
-          <li key={r.id}>{new Date(r.changed_at).toLocaleString("fr-FR")} — {SUPPLIER_FIELD_LABELS[r.field] ?? r.field} : {r.old_value || "∅"} → {r.new_value || "∅"}</li>
+          <li key={r.id}>{formatDateTime(r.changed_at)} — {SUPPLIER_FIELD_LABELS[r.field] ?? r.field} : {r.old_value || "∅"} → {r.new_value || "∅"}</li>
         ))}
       </ul>
     </section>
@@ -83,6 +88,7 @@ function ChangeLog({ supplierId }: { supplierId: string }) {
 }
 
 const Suppliers = () => {
+  useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
   const { data: suppliers = [], isLoading } = useSuppliers();
   const createSupplier = useCreateSupplier();
@@ -122,23 +128,25 @@ const Suppliers = () => {
       setDialogOpen(false);
     } catch { /* déjà affiché */ }
   };
+  const bankLabel = (s: Supplier) => ({ none: null, verified: tr("payables:suppliers.bank_verified"), pending: tr("payables:suppliers.bank_pending") })[bankStatus(s)];
+  const statusLabel = (s: Supplier) => (s.status === "active" ? tr("payables:suppliers.active") : tr("payables:suppliers.inactive"));
   const current = editing ? suppliers.find((s) => s.id === editing.id) ?? editing : null;
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Comptes fournisseurs", href: "/payables" }, { label: "Données de base" }]} />
-      <GuidanceBanner title="Fournisseurs" description="Fiches fournisseurs : identité légale, coordonnées, devise, Incoterm, délai, jeu de comptes. Toute modification des coordonnées bancaires doit être vérifiée par une autre personne avant un virement." />
-      <PageHeader title="Fournisseurs" description={<p className="text-xs text-muted-foreground">Fiches tiers : identification, coordonnées, conditions d'achat et coordonnées bancaires</p>} actions={canManage && <Button onClick={openCreate} className="gap-1.5"><Plus className="w-4 h-4" /> Ajouter un fournisseur</Button>} />
+      <Breadcrumb items={[{ label: tr("payables:suppliers.breadcrumb_group") }, { label: tr("payables:suppliers.breadcrumb_payables"), href: "/payables" }, { label: tr("payables:suppliers.breadcrumb_master") }]} />
+      <GuidanceBanner title={tr("payables:suppliers.title")} description={tr("payables:suppliers.banner")} />
+      <PageHeader title={tr("payables:suppliers.title")} description={<p className="text-xs text-muted-foreground">{tr("payables:suppliers.description")}</p>} actions={canManage && <Button onClick={openCreate} className="gap-1.5"><Plus className="w-4 h-4" /> {tr("payables:suppliers.add")}</Button>} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
         <Card className="border border-border"><CardContent className="p-4">
-          <p className="text-xs text-muted-foreground">Fournisseurs</p><p className="text-2xl font-bold">{suppliers.length}</p>
+          <p className="text-xs text-muted-foreground">{tr("payables:suppliers.title")}</p><p className="text-2xl font-bold">{suppliers.length}</p>
         </CardContent></Card>
         <Card className="border border-border"><CardContent className="p-4">
-          <p className="text-xs text-muted-foreground">Actifs</p><p className="text-2xl font-bold text-success">{suppliers.filter((s) => s.status === "active").length}</p>
+          <p className="text-xs text-muted-foreground">{tr("payables:suppliers.kpi_active")}</p><p className="text-2xl font-bold text-success">{suppliers.filter((s) => s.status === "active").length}</p>
         </CardContent></Card>
         <Card className="border border-border"><CardContent className="p-4">
-          <p className="text-xs text-muted-foreground">Coordonnées bancaires à valider</p>
+          <p className="text-xs text-muted-foreground">{tr("payables:suppliers.kpi_to_verify")}</p>
           <p className={aValider > 0 ? "text-2xl font-bold text-destructive" : "text-2xl font-bold"}>{aValider}</p>
         </CardContent></Card>
       </div>
@@ -146,135 +154,118 @@ const Suppliers = () => {
       <Card className="border border-border">
         <CardHeader className="pb-3">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <CardTitle className="text-base flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> Répertoire des fournisseurs</CardTitle>
+            <CardTitle className="text-base flex items-center gap-2"><Truck className="w-5 h-5 text-primary" /> {tr("payables:suppliers.directory")}</CardTitle>
             <div className="relative w-full sm:w-72">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input placeholder="Rechercher un fournisseur…" aria-label="Rechercher un fournisseur" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
+              <Input placeholder={tr("payables:suppliers.search_ph")} aria-label={tr("payables:suppliers.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" />
             </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table aria-label="Répertoire des fournisseurs">
-              <TableHeader><TableRow>
-                <TableHead>Nom</TableHead><TableHead className="hidden md:table-cell">Contact</TableHead>
-                <TableHead className="hidden md:table-cell">IFU</TableHead><TableHead className="hidden lg:table-cell">Ville</TableHead>
-                <TableHead>Conditions</TableHead><TableHead>Banque</TableHead><TableHead>Statut</TableHead><TableHead className="text-right">Actions</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {isLoading ? (
-                  <TableRow><TableCell colSpan={8} className="text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-                ) : filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">Aucun fournisseur.</TableCell></TableRow>
-                ) : filtered.map((s) => {
-                  const b = bankStatus(s);
-                  return (
-                    <TableRow key={s.id} data-testid="supplier-row">
-                      <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="hidden md:table-cell text-muted-foreground text-xs">{s.contact_name || s.email || s.phone || "—"}</TableCell>
-                      <TableCell className="hidden md:table-cell font-mono text-xs text-muted-foreground">{s.tax_id || "—"}</TableCell>
-                      <TableCell className="hidden lg:table-cell text-xs">{[s.city, s.country].filter(Boolean).join(", ") || "—"}</TableCell>
-                      <TableCell className="text-xs">{s.payment_terms ?? 30} j · {s.currency ?? base}{s.default_incoterm ? ` · ${s.default_incoterm}` : ""}{s.lead_time_days ? ` · livré en ${s.lead_time_days} j` : ""}</TableCell>
-                      <TableCell>{b === "none" ? <span className="text-xs text-muted-foreground">—</span>
-                        : b === "verified" ? <StatusBadge status="success" label="Validées" /> : <StatusBadge status="error" label="À valider" />}</TableCell>
-                      <TableCell>{s.status === "active" ? <StatusBadge status="success" label="Actif" /> : <StatusBadge status="neutral" label="Inactif" />}</TableCell>
-                      <TableCell className="text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1">
-                          {canManage && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Modifier ${s.name}`} onClick={() => openEdit(s)}><Pencil className="w-4 h-4 text-muted-foreground" /></Button>}
-                          {canDelete && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Supprimer ${s.name}`} onClick={() => setDeleting(s)}><Trash2 className="w-4 h-4 text-destructive" /></Button>}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
+          <LedgerList<Supplier> id="suppliers" rows={filtered} scope={search} rowKey={(s) => s.id} rowTestId="supplier-row" label={tr("payables:suppliers.directory")}
+            empty={isLoading ? <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /> : tr("payables:suppliers.empty")}
+            columns={[
+              text("name", tr("payables:suppliers.col_name"), (s) => s.name, { kind: "primary", cellClassName: "font-medium" }),
+              text("contact", tr("payables:suppliers.col_contact"), (s) => s.contact_name || s.email || s.phone, { wide: true, cellClassName: "text-muted-foreground [overflow-wrap:anywhere]" }),
+              text("tax", tr("payables:suppliers.col_tax"), (s) => s.tax_id, { cellClassName: "font-mono text-muted-foreground" }),
+              text("city", tr("payables:suppliers.col_city"), (s) => [s.city, s.country].filter(Boolean).join(", ")),
+              text("terms", tr("payables:suppliers.col_terms"), (s) => [tr("payables:suppliers.days", { count: s.payment_terms ?? 30 }), s.currency ?? base, s.default_incoterm,
+                s.lead_time_days ? tr("payables:suppliers.delivered_in", { count: s.lead_time_days }) : ""].filter(Boolean).join(" · "), { wide: true }),
+              { key: "bank", label: tr("payables:suppliers.col_bank"), filter: "values", text: bankLabel,
+                cell: (s) => { const b = bankStatus(s); return b === "none" ? "—" : <StatusBadge status={b === "verified" ? "success" : "error"} label={bankLabel(s)!} />; } },
+              { key: "status", label: tr("payables:suppliers.col_status"), filter: "values", text: statusLabel,
+                cell: (s) => <StatusBadge status={s.status === "active" ? "success" : "neutral"} label={statusLabel(s)} /> },
+              { key: "actions", label: tr("payables:suppliers.col_actions"), kind: "actions", pin: "end", headClassName: "text-right", cell: (s) => (
+                <div className="flex flex-wrap items-center justify-end gap-1">
+                  {canManage && <Button variant="ghost" size="icon" className="md:h-8 md:w-8" aria-label={tr("payables:suppliers.edit", { name: s.name })} onClick={() => openEdit(s)}><Pencil className="w-4 h-4 text-muted-foreground" /></Button>}
+                  {canDelete && <Button variant="ghost" size="icon" className="md:h-8 md:w-8" aria-label={tr("payables:suppliers.delete", { name: s.name })} onClick={() => setDeleting(s)}><Trash2 className="w-4 h-4 text-destructive" /></Button>}
+                </div>) },
+            ]} />
         </CardContent>
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+        <SidePanelContent size="document">
           <DialogHeader>
-            <DialogTitle>{editing ? `Fournisseur ${editing.name}` : "Nouveau fournisseur"}</DialogTitle>
-            <DialogDescription className="text-xs">Un changement de compte bancaire ou de BIC devra être validé par une autre personne avant tout virement.</DialogDescription>
+            <DialogTitle>{editing ? tr("payables:suppliers.form_edit", { name: editing.name }) : tr("payables:suppliers.form_new")}</DialogTitle>
+            <DialogDescription className="text-xs">{tr("payables:suppliers.form_hint")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-1">
-            <section aria-label="Identification" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field id="sup-name" label="Nom du fournisseur *" value={form.name} onChange={set("name")} placeholder="Nom commercial" />
-              <Field id="sup-legal" label="Raison sociale" value={form.legal_name} onChange={set("legal_name")} />
-              <Field id="sup-tax" label="IFU / NIF" value={form.tax_id} onChange={set("tax_id")} />
-              <Field id="sup-rccm" label="RCCM" value={form.rccm} onChange={set("rccm")} />
-              <Field id="sup-regime" label="Régime fiscal" value={form.tax_regime} onChange={set("tax_regime")} placeholder="RNI, RSI, CME…" />
-              <Field id="sup-category" label="Catégorie" value={form.category} onChange={set("category")} />
+            <section aria-label={tr("payables:suppliers.identification")} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field id="sup-name" label={tr("payables:suppliers.name")} value={form.name} onChange={set("name")} placeholder={tr("payables:suppliers.name_ph")} />
+              <Field id="sup-legal" label={tr("payables:suppliers.legal_name")} value={form.legal_name} onChange={set("legal_name")} />
+              <Field id="sup-tax" label={tr("payables:suppliers.tax_id")} value={form.tax_id} onChange={set("tax_id")} />
+              <Field id="sup-rccm" label={tr("payables:suppliers.rccm")} value={form.rccm} onChange={set("rccm")} />
+              <Field id="sup-regime" label={tr("payables:suppliers.tax_regime")} value={form.tax_regime} onChange={set("tax_regime")} placeholder={tr("payables:suppliers.tax_regime_ph")} />
+              <Field id="sup-category" label={tr("payables:suppliers.category")} value={form.category} onChange={set("category")} />
             </section>
-            <section aria-label="Coordonnées" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Field id="sup-contact" label="Contact" value={form.contact_name} onChange={set("contact_name")} />
-              <Field id="sup-email" label="E-mail" type="email" value={form.email} onChange={set("email")} />
-              <Field id="sup-phone" label="Téléphone" value={form.phone} onChange={set("phone")} placeholder="+226 70 00 00 00" />
-              <Field id="sup-address" label="Adresse" value={form.address} onChange={set("address")} />
-              <Field id="sup-city" label="Ville" value={form.city} onChange={set("city")} />
-              <Field id="sup-country" label="Pays (code ISO, ex. BF, CI, FR)" value={form.country} onChange={set("country")} />
+            <section aria-label={tr("payables:suppliers.contact_details")} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <Field id="sup-contact" label={tr("payables:suppliers.contact")} value={form.contact_name} onChange={set("contact_name")} />
+              <Field id="sup-email" label={tr("payables:suppliers.email")} type="email" value={form.email} onChange={set("email")} />
+              <Field id="sup-phone" label={tr("payables:suppliers.phone")} value={form.phone} onChange={set("phone")} placeholder="+226 70 00 00 00" />
+              <Field id="sup-address" label={tr("payables:suppliers.address")} value={form.address} onChange={set("address")} />
+              <Field id="sup-city" label={tr("payables:suppliers.city")} value={form.city} onChange={set("city")} />
+              <Field id="sup-country" label={tr("payables:suppliers.country")} value={form.country} onChange={set("country")} />
             </section>
-            <section aria-label="Conditions d'achat" className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <Field id="sup-terms" label="Délai de paiement (jours)" type="number" value={form.payment_terms} onChange={set("payment_terms")} />
-              <div className="grid gap-1.5">
-                <Label htmlFor="sup-terms-basis" className="text-xs">Départ du délai de paiement</Label>
-                <select id="sup-terms-basis" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.terms_date_basis} onChange={(e) => set("terms_date_basis")(e.target.value)}>
-                  <option value="">Règle de la société</option>
+            <section aria-label={tr("payables:suppliers.terms")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Field id="sup-terms" label={tr("payables:suppliers.payment_terms")} type="number" value={form.payment_terms} onChange={set("payment_terms")} />
+              <div className="grid min-w-0 content-start gap-1.5">
+                <Label htmlFor="sup-terms-basis" className="text-xs">{tr("payables:suppliers.terms_basis")}</Label>
+                <select id="sup-terms-basis" className={SELECT} value={form.terms_date_basis} onChange={(e) => set("terms_date_basis")(e.target.value)}>
+                  <option value="">{tr("payables:suppliers.company_rule")}</option>
                   {TERMS_DATE_BASES.map((b) => <option key={b} value={b}>{TERMS_DATE_BASIS_LABELS[b]}</option>)}
                 </select>
               </div>
-              <Field id="sup-lead" label="Délai de livraison (jours)" type="number" value={form.lead_time_days} onChange={set("lead_time_days")} />
-              <Field id="sup-currency" label="Devise" value={form.currency} onChange={set("currency")} />
-              <div className="grid gap-1.5">
-                <Label htmlFor="sup-incoterm" className="text-xs">Incoterm par défaut</Label>
-                <select id="sup-incoterm" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.default_incoterm} onChange={(e) => set("default_incoterm")(e.target.value)}>
+              <Field id="sup-lead" label={tr("payables:suppliers.lead_time")} type="number" value={form.lead_time_days} onChange={set("lead_time_days")} />
+              <Field id="sup-currency" label={tr("payables:suppliers.currency")} value={form.currency} onChange={set("currency")} />
+              <div className="grid min-w-0 content-start gap-1.5">
+                <Label htmlFor="sup-incoterm" className="text-xs">{tr("payables:suppliers.incoterm")}</Label>
+                <select id="sup-incoterm" className={SELECT} value={form.default_incoterm} onChange={(e) => set("default_incoterm")(e.target.value)}>
                   <option value="">—</option>{INCOTERMS.map((i) => <option key={i.code} value={i.code}>{i.code} — {i.label}</option>)}
                 </select>
               </div>
               {/* V188 : repris par le dossier d'import ouvert à l'approbation d'une commande import. */}
-              <div className="grid gap-1.5">
-                <Label htmlFor="sup-forwarder" className="text-xs">Transitaire par défaut</Label>
-                <select id="sup-forwarder" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.default_forwarder_id} onChange={(e) => set("default_forwarder_id")(e.target.value)}>
+              <div className="grid min-w-0 content-start gap-1.5">
+                <Label htmlFor="sup-forwarder" className="text-xs">{tr("payables:suppliers.forwarder")}</Label>
+                <select id="sup-forwarder" className={SELECT} value={form.default_forwarder_id} onChange={(e) => set("default_forwarder_id")(e.target.value)}>
                   <option value="">—</option>
                   {suppliers.filter((x) => x.id !== editing?.id && x.status !== "inactive").map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
               </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="sup-transport" className="text-xs">Transport par défaut</Label>
-                <select id="sup-transport" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={form.default_transport_mode} onChange={(e) => set("default_transport_mode")(e.target.value)}>
-                  <option value="">—</option><option value="sea">Maritime</option><option value="air">Aérien</option>
-                  <option value="road">Routier</option><option value="rail">Ferroviaire</option><option value="multimodal">Multimodal</option>
+              <div className="grid min-w-0 content-start gap-1.5">
+                <Label htmlFor="sup-transport" className="text-xs">{tr("payables:suppliers.transport")}</Label>
+                <select id="sup-transport" className={SELECT} value={form.default_transport_mode} onChange={(e) => set("default_transport_mode")(e.target.value)}>
+                  <option value="">—</option><option value="sea">{tr("payables:suppliers.sea")}</option><option value="air">{tr("payables:suppliers.air")}</option>
+                  <option value="road">{tr("payables:suppliers.road")}</option><option value="rail">{tr("payables:suppliers.rail")}</option><option value="multimodal">{tr("payables:suppliers.multimodal")}</option>
                 </select>
               </div>
-              <div className="sm:col-span-2"><AccountSetSelect kind="supplier" value={form.account_set_id} onChange={(v) => set("account_set_id")(v ?? "")} /></div>
-              <div className="sm:col-span-2"><WithholdingSelect id="sup-withholding" value={form.withholding_rate_id} onChange={(v) => set("withholding_rate_id")(v ?? "")} /></div>
-              <Field id="sup-exempt-ref" label="Attestation d'exonération (n°)" value={form.withholding_exempt_ref} onChange={set("withholding_exempt_ref")} />
-              <Field id="sup-exempt-until" label="Exonéré jusqu'au" type="date" value={form.withholding_exempt_until} onChange={set("withholding_exempt_until")} />
+              <div className="min-w-0 sm:col-span-2 lg:col-span-1"><AccountSetSelect kind="supplier" value={form.account_set_id} onChange={(v) => set("account_set_id")(v ?? "")} /></div>
+              <div className="min-w-0 sm:col-span-2 lg:col-span-1"><WithholdingSelect id="sup-withholding" value={form.withholding_rate_id} onChange={(v) => set("withholding_rate_id")(v ?? "")} /></div>
+              <Field id="sup-exempt-ref" label={tr("payables:suppliers.exempt_ref")} value={form.withholding_exempt_ref} onChange={set("withholding_exempt_ref")} />
+              <Field id="sup-exempt-until" label={tr("payables:suppliers.exempt_until")} type="date" value={form.withholding_exempt_until} onChange={set("withholding_exempt_until")} />
             </section>
-            <section aria-label="Coordonnées bancaires" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Field id="sup-bank" label="Banque" value={form.bank_name} onChange={set("bank_name")} />
-              <Field id="sup-account" label="Compte / RIB / IBAN" value={form.bank_account} onChange={set("bank_account")} />
-              <Field id="sup-swift" label="BIC / SWIFT" value={form.bank_swift} onChange={set("bank_swift")} />
+            <section aria-label={tr("payables:suppliers.bank_details")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Field id="sup-bank" label={tr("payables:suppliers.bank")} value={form.bank_name} onChange={set("bank_name")} />
+              <Field id="sup-account" label={tr("payables:suppliers.account")} value={form.bank_account} onChange={set("bank_account")} />
+              <Field id="sup-swift" label={tr("payables:suppliers.swift")} value={form.bank_swift} onChange={set("bank_swift")} />
             </section>
             {current && bankStatus(current) === "pending" && (
               <div className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-xs flex items-center justify-between gap-2 flex-wrap" role="status">
                 <span>{dualControl
-                  ? "Coordonnées bancaires à valider : aucun paiement contrôlé n'est possible tant qu'une autre personne ne les a pas validées."
-                  : "Coordonnées bancaires non validées (double contrôle désactivé dans les paramètres des achats)."}</span>
+                  ? tr("payables:suppliers.pending_dual")
+                  : tr("payables:suppliers.pending_simple")}</span>
                 {canVerify && (!dualControl || current.bank_changed_by !== user?.id) && (
                   <Button size="sm" variant="outline" className="gap-1.5" disabled={verify.isPending} onClick={() => verify.mutate(current.id)}>
-                    <ShieldCheck className="w-3.5 h-3.5" /> Valider les coordonnées bancaires
+                    <ShieldCheck className="w-3.5 h-3.5" /> {tr("payables:suppliers.verify")}
                   </Button>
                 )}
               </div>
             )}
             {editing && (
-              <div className="grid gap-1.5">
-                <Label htmlFor="sup-status" className="text-xs">Statut</Label>
-                <select id="sup-status" className="h-8 w-40 rounded-md border border-input bg-background px-2 text-xs" value={form.status} onChange={(e) => set("status")(e.target.value)}>
-                  <option value="active">Actif</option><option value="inactive">Inactif</option>
+              <div className="grid min-w-0 content-start gap-1.5">
+                <Label htmlFor="sup-status" className="text-xs">{tr("payables:suppliers.col_status")}</Label>
+                <select id="sup-status" className={`${SELECT} sm:w-40`} value={form.status} onChange={(e) => set("status")(e.target.value)}>
+                  <option value="active">{tr("payables:suppliers.active")}</option><option value="inactive">{tr("payables:suppliers.inactive")}</option>
                 </select>
               </div>
             )}
@@ -283,25 +274,25 @@ const Suppliers = () => {
             {error && form.name && <p className="text-xs text-destructive" role="alert">{error}</p>}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Annuler</Button>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>{tr("payables:suppliers.cancel")}</Button>
             <Button onClick={handleSave} disabled={!!error || createSupplier.isPending || updateSupplier.isPending}>
-              {(createSupplier.isPending || updateSupplier.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editing ? "Enregistrer" : "Créer"}
+              {(createSupplier.isPending || updateSupplier.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editing ? tr("payables:suppliers.save") : tr("payables:suppliers.create")}
             </Button>
           </DialogFooter>
-        </DialogContent>
+        </SidePanelContent>
       </Dialog>
 
       <Dialog open={!!deleting} onOpenChange={(o) => { if (!o) setDeleting(null); }}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Supprimer le fournisseur</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{tr("payables:suppliers.delete_title")}</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Supprimer <span className="font-medium text-foreground">{deleting?.name}</span> ? Un fournisseur cité par une pièce ne se supprime pas : désactivez-le.
+            {tr("payables:suppliers.delete_before")} <span className="font-medium text-foreground">{deleting?.name}</span> {tr("payables:suppliers.delete_after")}
           </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleting(null)}>Annuler</Button>
+            <Button variant="outline" onClick={() => setDeleting(null)}>{tr("payables:suppliers.cancel")}</Button>
             <Button variant="destructive" disabled={deleteSupplier.isPending}
               onClick={async () => { if (deleting) { try { await deleteSupplier.mutateAsync(deleting.id); setDeleting(null); } catch { /* déjà affiché */ } } }}>
-              {deleteSupplier.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : "Supprimer"}
+              {deleteSupplier.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : tr("payables:suppliers.delete_action")}
             </Button>
           </DialogFooter>
         </DialogContent>

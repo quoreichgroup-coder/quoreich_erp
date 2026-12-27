@@ -9,7 +9,7 @@ import { i18n, tr } from "@/i18n";
  */
 
 /** Libellé d'un code, ou null quand le catalogue ne le connaît pas (aucune clé brute affichée). */
-const known = (table: "sources" | "statuses" | "approval" | "checks", code: string): string | null =>
+const known = (table: "sources" | "statuses" | "approval" | "checks" | "audit", code: string): string | null =>
   i18n.exists(`common:gl_labels.${table}.${code}`) ? tr(`common:gl_labels.${table}.${code}`) : null;
 
 export function sourceLabel(code: string | null | undefined): string {
@@ -45,4 +45,19 @@ export function entryStatusLabel(e: { status: string; approval_status?: string |
 /** Contrôle du grand livre (anomalie, intégrité, concordance). */
 export function checkLabel(code: string): string {
   return known("checks", code) ?? code;
+}
+
+/** Action de la piste d'audit du grand livre. */
+export function auditActionLabel(code: string): string {
+  return known("audit", code) ?? code;
+}
+
+/**
+ * Détail lisible d'un maillon : numéro et libellé de l'écriture au moment de l'événement. Le texte écrit par la base
+ * est en anglais et cite des identifiants ; il reste intact (il est scellé dans la chaîne) mais ne s'affiche qu'à défaut.
+ */
+export function auditDetail(row: { details?: string | null; snapshot?: { piece_number?: string | null; entry_number?: string | null; description?: string | null } | null }): string {
+  const s = row.snapshot;
+  const parts = [s?.piece_number || s?.entry_number, s?.description].filter(Boolean);
+  return parts.length ? parts.join(" — ") : row.details || "—";
 }

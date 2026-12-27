@@ -4,12 +4,11 @@ import { Link2, Link2Off, Loader2, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { amount, day, LedgerList } from "@/components/ledger-grid";
+import { amount, day, LedgerList, text } from "@/components/ledger-grid";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useLetterableAccounts, useLetterings, useLetteringProposals, useLetterLines, useOpenItems, useUnletter, type GlLettering } from "@/hooks/use-gl-lettering";
 import { selectionSummary, toggleLine } from "@/lib/gl-lettering";
@@ -144,35 +143,16 @@ export function GlLettering() {
         <CardHeader className="pb-2"><CardTitle className="text-sm">{tr("gl:lettering.historique_des_lettrages")}</CardTitle></CardHeader>
         <CardContent>
           {history.length === 0 ? <p className="text-xs text-muted-foreground">{tr("gl:lettering.aucun_lettrage_manuel_sur_ce_compte")}</p> : (
-            <Table data-testid="lettering-history">
-              <TableHeader><TableRow>
-                <TableHead>{tr("gl:lettering.code")}</TableHead><TableHead>{tr("gl:lettering.lettre_le")}</TableHead><TableHead className="text-right">{tr("gl:lettering.debit")}</TableHead>
-                <TableHead className="text-right">{tr("gl:lettering.credit")}</TableHead><TableHead className="text-right">{tr("gl:lettering.reste")}</TableHead><TableHead>{tr("gl:lettering.etat")}</TableHead><TableHead />
-              </TableRow></TableHeader>
-              <TableBody>
-                {history.map((g) => (
-                  <TableRow key={g.id}>
-                    <TableCell className="font-mono">{g.code}</TableCell>
-                    <TableCell>{dateFr(g.lettered_on)}</TableCell>
-                    <TableCell className="text-right">{fmt(g.debit_total)}</TableCell>
-                    <TableCell className="text-right">{fmt(g.credit_total)}</TableCell>
-                    <TableCell className="text-right">{fmt(g.residual)}</TableCell>
-                    <TableCell className="text-xs">
-                      {g.end_reason === "cancelled" ? <>{tr("gl:lettering.delettre_le")} {dateFr(g.ended_on)} : {g.cancel_reason}</>
-                        : g.end_reason === "merged" ? <>{tr("gl:lettering.repris_le")} {dateFr(g.ended_on)}</>
-                        : <Badge variant={g.kind === "full" ? "default" : "secondary"}>{g.kind === "full" ? tr("gl:lettering.complet") : tr("gl:lettering.partiel")}</Badge>}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {!g.ended_on && canLetter && (
-                        <Button size="sm" variant="outline" data-testid="gl-unletter" onClick={() => { setCancelling(g); setReason(""); }}>
-                          <Link2Off className="mr-1 h-4 w-4" />{tr("gl:lettering.delettrer")}
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <LedgerList<(typeof history)[number]> id="gl-lettering-history" rows={history} rowKey={(g) => g.id} testId="lettering-history"
+              label={tr("gl:lettering.historique_des_lettrages")} empty={tr("gl:lettering.aucun_lettrage_manuel_sur_ce_compte")}
+              columns={[
+                text("code", tr("gl:lettering.code"), (g) => g.code, { kind: "primary", cellClassName: "font-mono" }), day("date", tr("gl:lettering.lettre_le"), (g) => g.lettered_on),
+                amount("debit", tr("gl:lettering.debit"), (g) => Number(g.debit_total)), amount("credit", tr("gl:lettering.credit"), (g) => Number(g.credit_total)), amount("rest", tr("gl:lettering.reste"), (g) => Number(g.residual)),
+                { key: "status", label: tr("gl:lettering.etat"), wide: true, cell: (g) => g.end_reason === "cancelled" ? <>{tr("gl:lettering.delettre_le")} {dateFr(g.ended_on)} : {g.cancel_reason}</>
+                  : g.end_reason === "merged" ? <>{tr("gl:lettering.repris_le")} {dateFr(g.ended_on)}</>
+                  : <Badge variant={g.kind === "full" ? "default" : "secondary"}>{g.kind === "full" ? tr("gl:lettering.complet") : tr("gl:lettering.partiel")}</Badge> },
+                { key: "action", label: "", kind: "actions", pin: "end", cell: (g) => !g.ended_on && canLetter && <Button size="sm" variant="outline" data-testid="gl-unletter" onClick={() => { setCancelling(g); setReason(""); }}><Link2Off className="mr-1 h-4 w-4" />{tr("gl:lettering.delettrer")}</Button> },
+              ]} />
           )}
         </CardContent>
       </Card>

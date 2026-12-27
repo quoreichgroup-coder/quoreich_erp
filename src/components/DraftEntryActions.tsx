@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDeleteJournalEntry } from "@/hooks/use-journal-data";
-import { useMyAccess } from "@/hooks/use-my-access";
+import { useEntryRights } from "@/hooks/use-entry-rights";
 import { appConfirm } from "@/lib/app-dialogs";
 import { entryLabel, isDeletableDraft, isPostableDraft, type GlEntry } from "@/lib/gl-entries";
 import { editEntryPath } from "@/lib/gl-entry-batches";
@@ -10,9 +10,9 @@ import { tr } from "@/i18n";
 
 /** Corriger ou supprimer un brouillon d'écriture manuelle (V496). Rien ne s'affiche pour une autre écriture ou sans droit. */
 export function DraftEntryActions({ entry, onLeave }: { entry: GlEntry; onLeave: () => void }) {
-  const { data: access } = useMyAccess();
+  const { canEnter } = useEntryRights();
   const remove = useDeleteJournalEntry();
-  if (!isPostableDraft(entry) || !access?.roles?.some((r) => r === "admin" || r === "accountant")) return null;
+  if (!isPostableDraft(entry) || !canEnter) return null;
   return (
     <span className="inline-flex flex-wrap gap-1.5">
       <Button asChild size="sm" variant="outline" className="gap-1 text-xs"><Link to={editEntryPath(entry.id)} onClick={onLeave} data-testid="je-edit"><Pencil className="h-3 w-3" /> {tr("gl:entries.edit")}</Link></Button>

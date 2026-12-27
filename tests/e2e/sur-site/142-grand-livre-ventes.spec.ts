@@ -65,9 +65,10 @@ test("API : livraison datée, livré non facturé, ligne Ventes de la concordanc
   const headers = await jeton(page);
   const { lire, action, regler, ligneVentes, livrer } = outils(page, headers);
 
-  const clients = await lire<Array<{ id: string; isActive?: boolean; is_active?: boolean }>>("/api/v1/customers");
-  expect(clients.length, "un client (parcours 10)").toBeGreaterThan(0);
-  const client = clients[0].id;
+  const clients = await lire<Array<{ id: string; currency?: string | null; creditLimit?: number | null }>>("/api/v1/customers");
+  // En devise de la société et sans plafond : un client étranger ferait refuser la commande (QG010).
+  const client = clients.find((c) => (!c.currency || c.currency === "XOF") && !c.creditLimit)?.id;
+  if (!client) throw new Error("Aucun client en devise de la société, sans plafond de crédit (parcours 10).");
   const run = Date.now().toString().slice(-8);
 
   const dn = await livrer(client, `E2E-${run} prestation livrée`);

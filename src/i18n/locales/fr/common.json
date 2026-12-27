@@ -720,6 +720,16 @@
     "noSite": "Aucun site"
   },
   "gl_labels": {
+    "audit": {
+      "Created": "Créée",
+      "Posted": "Comptabilisée",
+      "Reversed": "Contre-passée",
+      "Cancelled": "Annulée",
+      "Updated": "Modifiée",
+      "Approved": "Validée",
+      "Rejected": "Rejetée",
+      "Deleted": "Brouillon supprimé"
+    },
     "sources": {
       "manual": "Saisie manuelle",
       "reversal": "Contre-passation",
@@ -838,6 +848,14 @@
     "warning_authorized": "Budget dépassé (autorisé)",
     "action": "Autoriser le dépassement",
     "prompt": "Motif de l'autorisation de dépassement de budget"
+  },
+  "fiscal_year": {
+    "current": "Exercice {{code}} ({{from}} au {{to}})",
+    "none": "Aucun exercice en cours"
+  },
+  "side_panel": {
+    "unsaved": "Des valeurs saisies ne sont pas enregistrées. Fermer sans enregistrer ?",
+    "close": "Fermer le panneau"
   },
   "ledger_grid": {
     "clear": "Effacer les filtres et le tri",

@@ -1,4 +1,5 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -90,7 +91,7 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <SidePanelContent size="form">
         <DialogHeader>
           <DialogTitle className="text-sm">{mode === "create" ? tr("gl:account_form.nouveau_compte") : tr("gl:account_form.compte_code", { code: account?.code })}</DialogTitle>
           <DialogDescription className="text-xs">{used ? tr("gl:account_form.compte_mouvemente_son_code_et_son_type") : tr("gl:account_form.tous_les_attributs_sont_parametrables")}</DialogDescription>
@@ -166,7 +167,7 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
           <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>{tr("gl:account_form.annuler")}</Button>
           <Button size="sm" className="text-xs" disabled={!!error} onClick={save}>{mode === "create" ? tr("gl:account_form.creer") : tr("gl:account_form.enregistrer")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -192,23 +193,23 @@ export function AttributeDefinitionsDialog({ open, onClose }: { open: boolean; o
   const keyOk = /^[a-z][a-z0-9_]{0,39}$/.test(n.key);
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
+      <SidePanelContent size="form">
         <DialogHeader>
           <DialogTitle className="text-sm">{tr("gl:account_form.attributs_personnalises_des_comptes")}</DialogTitle>
           <DialogDescription className="text-xs">{tr("gl:account_form.champs_propres_a_la_societe_texte_nombre")}</DialogDescription>
         </DialogHeader>
-        <Table aria-label={tr("gl:account_form.attributs_personnalises_des_comptes")} className="w-full text-xs">
-          <thead><tr className="text-muted-foreground border-b border-border"><th className="text-left py-1">{tr("gl:account_form.cle")}</th><th className="text-left">{tr("gl:account_form.libelle")}</th><th className="text-left">{tr("gl:account_form.type")}</th><th className="text-left">{tr("gl:account_form.obligatoire")}</th><th className="text-left">{tr("gl:account_form.actif")}</th></tr></thead>
-          <tbody>
+        <Table mobileColumns={[{ label: tr("gl:account_form.cle"), kind: "primary" }, { label: tr("gl:account_form.libelle") }, { label: tr("gl:account_form.type") }, { label: tr("gl:account_form.obligatoire") }, { label: tr("gl:account_form.actif") }]} aria-label={tr("gl:account_form.attributs_personnalises_des_comptes")} className="w-full text-xs">
+          <TableHeader><TableRow className="text-muted-foreground border-b border-border"><TableHead className="text-left py-1">{tr("gl:account_form.cle")}</TableHead><TableHead className="text-left">{tr("gl:account_form.libelle")}</TableHead><TableHead className="text-left">{tr("gl:account_form.type")}</TableHead><TableHead className="text-left">{tr("gl:account_form.obligatoire")}</TableHead><TableHead className="text-left">{tr("gl:account_form.actif")}</TableHead></TableRow></TableHeader>
+          <TableBody>
             {defs.map((d) => (
-              <tr key={d.id} className="border-b border-border/50">
-                <td className="py-1 font-mono">{d.key}</td><td>{d.label}</td><td>{d.data_type}{d.options?.length ? ` (${d.options.join(", ")})` : ""}</td>
-                <td>{d.required ? tr("gl:account_form.oui") : tr("gl:account_form.non")}</td>
-                <td>{canAdmin ? <Switch checked={d.is_active} onCheckedChange={(v) => save.mutate({ ...d, is_active: v })} aria-label={tr("gl:account_form.actif_key", { key: d.key })} /> : d.is_active ? tr("gl:account_form.oui") : tr("gl:account_form.non")}</td>
-              </tr>
+              <TableRow key={d.id} className="border-b border-border/50">
+                <TableCell className="py-1 font-mono">{d.key}</TableCell><TableCell>{d.label}</TableCell><TableCell>{d.data_type}{d.options?.length ? ` (${d.options.join(", ")})` : ""}</TableCell>
+                <TableCell>{d.required ? tr("gl:account_form.oui") : tr("gl:account_form.non")}</TableCell>
+                <TableCell>{canAdmin ? <Switch checked={d.is_active} onCheckedChange={(v) => save.mutate({ ...d, is_active: v })} aria-label={tr("gl:account_form.actif_key", { key: d.key })} /> : d.is_active ? tr("gl:account_form.oui") : tr("gl:account_form.non")}</TableCell>
+              </TableRow>
             ))}
-            {defs.length === 0 && <tr><td colSpan={5} className="py-3 text-center text-muted-foreground">{tr("gl:account_form.aucun_attribut")}</td></tr>}
-          </tbody>
+            {defs.length === 0 && <TableRow><TableCell colSpan={5} className="py-3 text-center text-muted-foreground">{tr("gl:account_form.aucun_attribut")}</TableCell></TableRow>}
+          </TableBody>
         </Table>
         {canAdmin && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 border-t border-border pt-3">
@@ -231,7 +232,7 @@ export function AttributeDefinitionsDialog({ open, onClose }: { open: boolean; o
                 options: n.data_type === "list" ? n.options.split(",").map((o) => o.trim()).filter(Boolean) : null });
             }}>{tr("gl:account_form.ajouter_l_attribut")}</Button>}
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }

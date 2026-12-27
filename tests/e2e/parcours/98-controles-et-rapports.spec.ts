@@ -20,8 +20,8 @@ test("contrôles du grand livre, limites de trésorerie, rapports et seuils d'ap
   await verifierSocieteE2E(page);
   await expect(page.getByTestId("gl-control-kpis")).toBeVisible();
   await page.getByRole("tab", { name: "Concordance des livres" }).click();
-  await expect(page.getByTestId("gl-recon-row").filter({ hasText: /^Clients : factures/ })).toBeVisible();
-  testInfo.annotations.push({ type: "concordance clients", description: await page.getByTestId("gl-recon-row").filter({ hasText: /^Clients : factures/ }).innerText() });
+  await expect(page.getByTestId("gl-recon-row").filter({ hasText: /Clients : factures/ })).toBeVisible();
+  testInfo.annotations.push({ type: "concordance clients", description: await page.getByTestId("gl-recon-row").filter({ hasText: /Clients : factures/ }).innerText() });
   await page.getByRole("tab", { name: "Intégrité" }).click();
   await expect(page.getByTestId("gl-integrity-check").filter({ hasText: "équilibrées" })).toContainText("Réussi");
   // V120 : chaîne SHA-256 de la piste d'audit vérifiée à chaque contrôle.

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, ALL_PERMISSIONS, type Page } from "./fixtures/test";
+import { test, expect, ALL_PERMISSIONS, type Locator, type Page } from "./fixtures/test";
 
 const party = "Société internationale de services et équipements avec un nom particulièrement long";
 const date = () => new Date().toISOString().slice(0, 10);
@@ -28,6 +28,15 @@ test.beforeEach(async ({ page }) => {
     decided_at: `${date()}T09:00:00Z`, comment: "Validation après contrôle des justificatifs et des conditions de règlement fournisseur.",
   }, { id: "pending-2", invoice_id: "ap-2", level_order: 1, level_label: "Direction financière", status: "pending", amount: 20000 }] }));
 });
+
+/** Échap sur une saisie commencée : un panneau demande confirmation, une fenêtre se ferme aussitôt. */
+async function leave(page: Page, dialog: Locator) {
+  const ask = page.getByRole("alertdialog");
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await ask.count()) > 0 || (await dialog.count()) === 0).toBe(true);
+  if (await ask.count()) await ask.getByRole("button").last().click();
+  await expect(dialog).toHaveCount(0);
+}
 
 const table = (page: Page, index = 0) => page.getByRole("tabpanel").locator("table").nth(index);
 async function contained(page: Page) {
@@ -141,7 +150,7 @@ test("les nouvelles factures et l’annulation d’un paiement conservent la sai
     await expect(dates.first()).toHaveValue("2026-10-05");
     await page.setViewportSize({ width: 390, height: 600 });
     expect(await dialog.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
-    await page.keyboard.press("Escape");
+    await leave(page, dialog);
     await expect(trigger).toBeFocused();
   }
   await page.goto("/payables/transactions?tab=payments");
@@ -222,6 +231,6 @@ test("les champs de devise restent empilés et conservent leur cours sur télép
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await dialog.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
     await page.screenshot({ path: info.outputPath(`${kind}-facture-devise-mobile.png`), fullPage: true });
-    await page.keyboard.press("Escape");
+    await leave(page, dialog);
   }
 });

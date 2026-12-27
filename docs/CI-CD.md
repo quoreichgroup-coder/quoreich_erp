@@ -20,7 +20,7 @@ Chaque nuit ──► Parcours métier sur la RECETTE (main validé, pas de rapp
 
 | Workflow | Déclencheur | Ce qu'il fait |
 |---|---|---|
-| `ci.yml` | PR, poussée sur `main` | Lint, types, Vitest, contrat API, migrations jumelles, construction, failles critiques npm ; E2E simulés (Playwright, aucun secret) ; `mvnw verify` ; image non root |
+| `ci.yml` | PR, poussée sur `main` | Lint, types, Vitest, contrat API, migrations jumelles, construction, failles critiques npm ; E2E simulés (Playwright, aucun secret, deux moitiés simultanées réunies sous le contrôle « E2E simulés ») ; `mvnw verify` ; image non root |
 | `livraison.yml` | CI push/main du dépôt QERP ; étiquette stricte vX.Y.Z | Image GHCR ; version sur un commit de main validé par les quatre contrôles et autorisé pour la tentative courante |
 | `deploy-supabase.yml` | CI verte sur `main` (recette) ; à la demande (recette ou production) | Migrations absentes appliquées avec registre et empreintes ; simulation par défaut à la demande |
 | `deploy-fonctions.yml` | À la demande | Fonctions edge choisies, CLI Supabase épinglé |

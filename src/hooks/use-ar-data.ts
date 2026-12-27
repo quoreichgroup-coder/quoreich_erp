@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { ApiHttpError, apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { ApiSchemas } from "@/api";
 import { toARInvoice } from "@/lib/ar-api-mapping";
+import type { ARAgingDocument, ARLedger } from "@/lib/ar-aging";
 
 // ============================================================
 //  AR CONFIG HOOKS — DB-driven (no mocks)
@@ -23,6 +24,11 @@ export interface ARPaymentTerm {
   days: number;
   discount_percent: number;
   is_active: boolean;
+}
+
+/** Supabase ne signale pas une écriture filtrée par les droits : zéro ligne touchée est un refus, pas un succès. */
+function assertTouched(rows: unknown[] | null) {
+  if (!rows?.length) throw new Error("Droit insuffisant, ou ligne modifiée entre-temps : rien n'a été enregistré.");
 }
 
 export function useARPaymentTerms() {
@@ -102,8 +108,9 @@ export function useUpdateARNumberingSeries() {
   return useMutation({
     mutationFn: async ({ id, ...updates }: Partial<ARNumberingSeries> & { id: string }) => {
       if (isApiEnabled()) { await apiPatch(`/api/v1/ar/numbering/${id}`, updates); return; }
-      const { error } = await sb.from("ar_numbering_series").update(updates).eq("id", id);
+      const { data: touched, error } = await sb.from("ar_numbering_series").update(updates).eq("id", id).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-numbering-series"] }); toast.success("Série mise à jour"); },
     onError: (e: any) => toast.error(e.message),
@@ -189,8 +196,9 @@ export function useToggleARNotificationRule() {
   return useMutation({
     mutationFn: async ({ id, is_active }: { id: string; is_active: boolean }) => {
       if (isApiEnabled()) { await apiPut("/api/v1/ar/settings/notification-rules", { id, is_active }); return; }
-      const { error } = await sb.from("ar_notification_rules").update({ is_active }).eq("id", id);
+      const { data: touched, error } = await sb.from("ar_notification_rules").update({ is_active }).eq("id", id).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ar-notification-rules"] }),
     onError: (e: any) => toast.error(e.message),
@@ -273,6 +281,9 @@ export function useTogglePeriodLock() {
 
 // ─── AR General Settings ───
 export interface ARGeneralSettings {
+  /** Seuils de retard du score de risque, en jours (V426). */
+  risk_medium_days?: number;
+  risk_high_days?: number;
   tenant_id: string;
   default_payment_term_code: string;
   default_currency: string;
@@ -333,7 +344,7 @@ export function useARAuditTrail(limit = 100) {
       if (isApiEnabled()) return apiGet<any[]>(`/api/v1/ar/audit-trail?limit=${limit}`);
       const { data, error } = await (supabase as any)
         .from("gl_audit_logs")
-        .select("id, seq, batch_id, action, user_name, details, created_at")
+        .select("id, seq, batch_id, action, user_name, details, snapshot, created_at")
         .ilike("batch_id", "GLB-AR%")
         .order("seq", { ascending: false })
         .limit(limit);
@@ -401,8 +412,9 @@ export function useDeleteReportTemplate() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiDelete(`/api/v1/report-templates/${id}`); return; }
-      const { error } = await sb.from("report_templates").delete().eq("id", id);
+      const { data: touched, error } = await sb.from("report_templates").delete().eq("id", id).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["report-templates"] }); toast.success("Modèle supprimé"); },
     onError: (e: any) => toast.error(e.message),
@@ -461,9 +473,24 @@ export interface Payment {
   /** V42 : une annulation est une ligne négative liée au règlement d'origine. */
   reversal_of?: string | null;
   reversal_reason?: string | null;
+  /** V124 : montant encaissé au cours du paiement ; `amount` est la part de facture réglée au cours de la facture. */
+  cash_amount?: number | null;
+  currency?: string | null;
 }
 
 // tenant_id is now fetched dynamically via fetchTenantId()
+
+/** Toutes les pages : Supabase plafonne une réponse à 1 000 lignes, un total calculé sur la première serait faux. */
+async function allPages<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await page(from, from + 999);
+    if (error) throw error;
+    const rows = (data ?? []) as T[];
+    out.push(...rows);
+    if (rows.length < 1000) return out;
+  }
+}
 
 // ─── AR Invoices ───
 export function useARInvoices() {
@@ -480,12 +507,10 @@ export function useARInvoices() {
         const byId = new Map(customers.map((c) => [c.id, c]));
         return invoices.map((i) => toARInvoice(i, byId)) as ARInvoice[];
       }
-      const { data, error } = await supabase
+      return await allPages<any>((from, to) => supabase
         .from("ar_invoices")
         .select("*, customer:customers(id, name, credit_limit, payment_terms, address, tax_id, phone, email)")
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as ARInvoice[];
+        .order("created_at", { ascending: false }).order("id").range(from, to)) as ARInvoice[];
     },
   });
 }
@@ -609,8 +634,9 @@ export function useEmitARInvoice() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiPost(`/api/v1/ar/drafts/${id}/emit`, {}); return; }
-      const { error } = await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", id).eq("status", "draft");
+      const { data: touched, error } = await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", id).eq("status", "draft").select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
@@ -626,8 +652,9 @@ export function useDeleteARDraft() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiDelete(`/api/v1/ar/drafts/${id}`); return; }
-      const { error } = await supabase.from("ar_invoices").delete().eq("id", id).eq("status", "draft");
+      const { data: touched, error } = await supabase.from("ar_invoices").delete().eq("id", id).eq("status", "draft").select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
@@ -677,8 +704,9 @@ export function useSetARDraftLineTax() {
   return useMutation({
     mutationFn: async ({ lineId, taxCodeId }: { lineId: string; taxCodeId: string | null }) => {
       if (isApiEnabled()) { await apiPatch(`/api/v1/ar/draft-lines/${lineId}/tax`, { tax_code_id: taxCodeId }); return; }
-      const { error } = await (supabase as any).from("ar_invoice_lines").update({ tax_code_id: taxCodeId }).eq("id", lineId);
+      const { data: touched, error } = await (supabase as any).from("ar_invoice_lines").update({ tax_code_id: taxCodeId }).eq("id", lineId).select("id");
       if (error) throw error;
+      assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
@@ -694,11 +722,11 @@ export function useARPayments(invoiceId?: string) {
     queryKey: ["ar-payments", invoiceId],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<Payment[]>(`/api/v1/ar/payments${invoiceId ? `?invoiceId=${invoiceId}` : ""}`);
-      let q = supabase.from("payments").select("*").eq("payment_type", "ar_receipt");
-      if (invoiceId) q = q.eq("ar_invoice_id", invoiceId);
-      const { data, error } = await q.order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as Payment[];
+      return await allPages<any>((from, to) => {
+        let q = supabase.from("payments").select("*").eq("payment_type", "ar_receipt");
+        if (invoiceId) q = q.eq("ar_invoice_id", invoiceId);
+        return q.order("created_at", { ascending: false }).order("id").range(from, to);
+      }) as Payment[];
     },
     enabled: !!invoiceId || invoiceId === undefined,
   });
@@ -1013,33 +1041,36 @@ export function useDeleteCustomer() {
   });
 }
 
-// ─── AR Aging (server-side via view) ───
-export interface ARAgingRow {
-  tenant_id: string;
-  invoice_id: string;
-  invoice_number: string;
-  customer_id: string;
-  customer_name: string | null;
-  invoice_date: string;
-  due_date: string;
-  total: number;
-  amount_paid: number;
-  outstanding: number;
-  days_overdue: number;
-  bucket: "current" | "1-30" | "31-60" | "61-90" | "90+";
-  status: string;
+// ─── Balance âgée à date ───
+const agingNumbers = (r: any): ARAgingDocument => ({ ...r, total: Number(r.total), settled: Number(r.settled), outstanding: Number(r.outstanding), days_overdue: Number(r.days_overdue) });
+
+/** Balance âgée clients à une date (V497) : factures émises, avoirs et acomptes non utilisés, règlements datés jusqu'à ce jour. */
+export function useARAgingAt(asOf: string) {
+  return useQuery({
+    queryKey: ["ar-aging", asOf],
+    enabled: !!asOf,
+    retry: false,
+    queryFn: async () => isApiEnabled()
+      ? (await apiGet<any[]>(`/api/v1/ar/aging/at?asOf=${encodeURIComponent(asOf)}`)).map(agingNumbers)
+      : (await allPages<any>((from, to) => (supabase as any).rpc("ar_aging_at", { _as_of: asOf }).order("kind").order("document_id").range(from, to))).map(agingNumbers),
+  });
 }
 
-export function useARAging() {
+/** Comptes clients et avances clients au grand livre à la même date (V497) ; null quand le grand livre n'est pas actif. */
+export function useARLedgerAt(asOf: string) {
   return useQuery({
-    queryKey: ["ar-aging"],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/ar/aging"), error: null } : await (supabase as any)
-        .from("ar_aging_view")
-        .select("*")
-        .order("days_overdue", { ascending: false });
-      if (error) throw error;
-      return (data || []) as ARAgingRow[];
+    queryKey: ["ar-aging", "ledger", asOf],
+    enabled: !!asOf,
+    retry: false,
+    queryFn: async (): Promise<ARLedger | null> => {
+      let row: any;
+      if (isApiEnabled()) row = (await apiGet<any[]>(`/api/v1/ar/aging/ledger?asOf=${encodeURIComponent(asOf)}`))[0];
+      else {
+        const { data, error } = await (supabase as any).rpc("ar_ledger_at", { _as_of: asOf });
+        if (error) throw error;
+        row = data?.[0];
+      }
+      return row ? { receivable: Number(row.receivable), receivable_pending: Number(row.receivable_pending), advances: Number(row.advances), advances_pending: Number(row.advances_pending) } : null;
     },
   });
 }

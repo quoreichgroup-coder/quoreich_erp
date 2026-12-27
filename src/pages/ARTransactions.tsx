@@ -1,6 +1,11 @@
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { appConfirm } from "@/lib/app-dialogs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { amount, ClearGrid, day, LedgerTable, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
+import { ARListState } from "@/components/ARListState";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
@@ -51,8 +56,10 @@ import { CreditNoteDialog, CreditNotesList } from "@/components/ARCreditNotes";
 import { CustomerStatementDialog } from "@/components/CustomerStatement";
 import { AdvanceDialog, CustomerCreditsList, InvoiceCredits } from "@/components/ARCustomerCredits";
 import { useARLetterings } from "@/hooks/use-ar-credits";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDate, formatNumber, localIsoDate, parseDecimalInput } from "@/lib/locale-format";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { apiDownloadCsv, apiGet, isApiEnabled } from "@/api/client";
-import { exportToCSV } from "@/lib/csv-export";
 import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { useAnalyticsSetup, useCustomerAnalyticDefaults } from "@/hooks/use-analytics-setup";
 import { useAccountingSetup } from "@/hooks/use-accounting-setup";
@@ -62,83 +69,16 @@ import { emptyLine, invoiceTotals, type DraftLine } from "@/lib/invoice-lines";
 import { decimalWireValue, documentPricesReady } from "@/lib/document-item-price";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 
-
-const financeMobileColumns = {
-  "invoices": [
-    {
-      "label": "Sélection",
-      "kind": "selection"
-    },
-    {
-      "label": "N° facture",
-      "kind": "primary"
-    },
-    {
-      "label": "Client",
-      "wide": true
-    },
-    {
-      "label": "Date"
-    },
-    {
-      "label": "Échéance"
-    },
-    {
-      "label": "Total"
-    },
-    {
-      "label": "Restant"
-    },
-    {
-      "label": "Statut"
-    },
-    {
-      "label": "Lettrage"
-    }
-  ],
-  "receipts": [
-    {
-      "label": "Date"
-    },
-    {
-      "label": "Référence",
-      "kind": "primary"
-    },
-    {
-      "label": "Client",
-      "wide": true
-    },
-    {
-      "label": "Facture",
-      "wide": true
-    },
-    {
-      "label": "Mode"
-    },
-    {
-      "label": "Montant"
-    },
-    {
-      "label": "État",
-      "wide": true
-    }
-  ]
-} satisfies Record<string, MobileTableColumn[]>;
-
 /* ──────── HELPERS ──────── */
-const fmt = (n: number) => n.toLocaleString("fr-FR");
-const fmtCurrency = (n: number) => `${fmt(n)} XOF`;
-
-function daysDiff(due: string): number {
-  const d = new Date(due);
-  const today = new Date();
-  return Math.floor((today.getTime() - d.getTime()) / 86400000);
-}
+const fmt = (n: number) => formatNumber(n);
+/** Total avec la devise, sans arrondir aux décimales ISO : il doit rester égal à la somme de la colonne. */
+const withCurrency = (n: number, currency: string) => `${fmt(n)} ${currency}`;
 
 function statusLabel(s: string) {
   const map: Record<string, string> = {
-    draft: "Brouillon", sent: "Émise", open: "Émise", posted: "Émise", partially_paid: "Partiellement réglée",
-    paid: "Réglée", overdue: "En retard", cancelled: "Annulée",
+    draft: tr("receivables:transactions.status_draft"), sent: tr("receivables:transactions.status_issued"), open: tr("receivables:transactions.status_issued"), posted: tr("receivables:transactions.status_issued"),
+    partially_paid: tr("receivables:transactions.status_partially_paid"), paid: tr("receivables:transactions.status_paid"),
+    overdue: tr("receivables:transactions.status_overdue"), cancelled: tr("receivables:transactions.status_cancelled"),
   };
   return map[s] || s;
 }
@@ -146,7 +86,6 @@ function statusType(s: string) {
   const map: Record<string, string> = { draft: "info", sent: "info", open: "info", posted: "info", partially_paid: "warning", paid: "success", overdue: "error", cancelled: "error" };
   return map[s] || "info";
 }
-const today = () => new Date().toISOString().split("T")[0];
 const addDays = (iso: string, days: number) => {
   const d = new Date(iso + "T00:00:00Z");
   d.setUTCDate(d.getUTCDate() + days);
@@ -167,8 +106,9 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
     exchange_rate: "",
     customer_id: "",
     invoice_number: "",
-    invoice_date: new Date().toISOString().split("T")[0],
-    due_date: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
+    // Date locale : en UTC, une saisie du soir ou du matin portait la date de la veille ou du lendemain.
+    invoice_date: localIsoDate(),
+    due_date: addDays(localIsoDate(), 30),
   });
 
   // Lignes (V21) : l'aperçu reproduit le calcul de la base, qui fait foi.
@@ -196,15 +136,15 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
   const required = useMemo(() => requiredAxisIds(analyticsSetup.data, salesAccount), [analyticsSetup.data, salesAccount]);
 
   const handleCreate = async (draft: boolean) => {
-    if (!form.customer_id) { toast.error("Choisissez un client"); return; }
-    if (!allValid || !documentPricesReady(lines, priceContext)) { toast.error("Chaque ligne doit avoir un libellé, une quantité positive, un prix et une remise entre 0 et 100 %"); return; }
-    if (totalText === "0.00") { toast.error("Le total de la facture doit être positif"); return; }
+    if (!form.customer_id) { toast.error(tr("receivables:transactions.choose_client")); return; }
+    if (!allValid || !documentPricesReady(lines, priceContext)) { toast.error(tr("receivables:transactions.lines_invalid")); return; }
+    if (totalText === "0.00") { toast.error(tr("receivables:transactions.total_positive")); return; }
     const foreign = Boolean(form.currency) && form.currency !== baseCurrency;
-    const rateN = form.exchange_rate === "" ? null : Number(form.exchange_rate.replace(",", "."));
-    if (foreign && rateN != null && (!Number.isFinite(rateN) || rateN <= 0)) { toast.error("Cours de la facture invalide"); return; }
+    const rateN = form.exchange_rate === "" ? null : parseDecimalInput(form.exchange_rate);
+    if (foreign && rateN != null && (!Number.isFinite(rateN) || rateN <= 0)) { toast.error(tr("receivables:transactions.rate_invalid")); return; }
     const missing = (analyticsSetup.data?.axes ?? []).filter((a) => required.has(a.id) && !analytics[a.id]);
     if (missing.length > 0) {
-      toast.error(`Section obligatoire sur le compte de ventes ${salesAccount} : ${missing.map((a) => a.name).join(", ")}`);
+      toast.error(tr("receivables:transactions.section_required", { account: salesAccount, sections: missing.map((a) => a.name).join(", ") }));
       return;
     }
     try {
@@ -223,37 +163,39 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent returnFocusRef={returnFocusRef} className="min-w-0 max-w-3xl">
+      <SidePanelContent returnFocusRef={returnFocusRef} size="document">
         <DialogHeader>
-          <DialogTitle className="text-sm">Nouvelle facture client</DialogTitle>
+          <DialogTitle className="text-sm">{tr("receivables:transactions.new_invoice")}</DialogTitle>
         </DialogHeader>
         <div className="max-w-full min-w-0 space-y-3">
           <div className="max-w-full min-w-0 space-y-1.5">
-            <Label htmlFor="ar-invoice-field-1" className="text-xs">Client *</Label>
+            <Label htmlFor="ar-invoice-field-1" className="text-xs">{tr("receivables:transactions.client_required")}</Label>
             <select id="ar-invoice-field-1" className="max-w-full min-w-0 w-full h-11 sm:h-9 px-3 rounded-md border border-input bg-background text-sm" value={form.customer_id} onChange={e => {
               const id = e.target.value;
               // Échéance = date de facture + conditions de paiement du client (modifiable).
-              const terms = Number(customers.find(c => c.id === id)?.payment_terms ?? 30) || 30;
+              // Zéro jour = comptant : seule une condition absente prend 30 jours.
+              const days = Number(customers.find(c => c.id === id)?.payment_terms ?? 30);
+              const terms = Number.isFinite(days) ? days : 30;
               setForm(f => ({ ...f, customer_id: id, due_date: addDays(f.invoice_date, terms) }));
             }}>
-              <option value="">— Sélectionner —</option>
+              <option value="">{tr("receivables:transactions.select")}</option>
               {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="max-w-full min-w-0 space-y-1.5">
-              <Label className="text-xs" htmlFor="invoice-number">N° Facture</Label>
-              <Input id="invoice-number" className="h-11 sm:h-8 text-base sm:text-xs" placeholder="Attribué à l'émission" value={form.invoice_number} onChange={e => setForm(f => ({ ...f, invoice_number: e.target.value }))} />
-              <p className="text-[11px] text-muted-foreground">En numérotation automatique, la série de la société fixe le numéro à l'émission.</p>
+              <Label className="text-xs" htmlFor="invoice-number">{tr("receivables:transactions.invoice_no")}</Label>
+              <Input id="invoice-number" className="h-11 sm:h-8 text-base sm:text-xs" placeholder={tr("receivables:transactions.assigned_at_issue")} value={form.invoice_number} onChange={e => setForm(f => ({ ...f, invoice_number: e.target.value }))} />
+              <p className="text-[11px] text-muted-foreground">{tr("receivables:transactions.numbering_hint")}</p>
             </div>
             <div className="max-w-full min-w-0 space-y-1.5">
-              <Label htmlFor="ar-invoice-field-2" className="text-xs">Date</Label>
+              <Label htmlFor="ar-invoice-field-2" className="text-xs">{tr("receivables:transactions.col_date")}</Label>
               <Input id="ar-invoice-field-2" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.invoice_date} onChange={e => setForm(f => ({ ...f, invoice_date: e.target.value }))} />
             </div>
           </div>
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="max-w-full min-w-0 space-y-1.5">
-              <Label htmlFor="ar-invoice-field-3" className="text-xs">Échéance</Label>
+              <Label htmlFor="ar-invoice-field-3" className="text-xs">{tr("receivables:transactions.col_due")}</Label>
               <Input id="ar-invoice-field-3" type="date" className="h-11 sm:h-8 text-base sm:text-xs" value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
             </div>
             <div className="max-w-full min-w-0 space-y-1.5">
@@ -266,21 +208,20 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
           </div>
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="ar-invoice-currency">
             <div className="max-w-full min-w-0 space-y-1.5">
-              <Label className="text-xs" htmlFor="ar-currency">Devise</Label>
+              <Label className="text-xs" htmlFor="ar-currency">{tr("receivables:transactions.currency")}</Label>
               <select id="ar-currency" className="max-w-full min-w-0 w-full h-11 sm:h-8 px-2 rounded-md border border-input bg-background text-base sm:text-xs"
                 value={form.currency || baseCurrency} onChange={(e) => setForm((f) => ({ ...f, currency: e.target.value === baseCurrency ? "" : e.target.value }))}>
-                {currencies.map((c) => <option key={c} value={c}>{c === baseCurrency ? `${c} (devise de la société)` : c}</option>)}
+                {currencies.map((c) => <option key={c} value={c}>{c === baseCurrency ? tr("receivables:transactions.company_currency", { currency: c }) : c}</option>)}
               </select>
             </div>
             {form.currency && form.currency !== baseCurrency && (
               <>
                 <div className="max-w-full min-w-0 space-y-1.5">
-                  <Label className="text-xs" htmlFor="ar-rate">Cours (1 {form.currency} en {baseCurrency})</Label>
-                  <Input id="ar-rate" inputMode="decimal" className="h-11 sm:h-8 text-base sm:text-xs text-right" placeholder="vide = cours du jour de la facture"
+                  <Label className="text-xs" htmlFor="ar-rate">{tr("receivables:transactions.rate_label", { currency: form.currency, base: baseCurrency })}</Label>
+                  <Input id="ar-rate" inputMode="decimal" className="h-11 sm:h-8 text-base sm:text-xs text-right" placeholder={tr("receivables:transactions.rate_placeholder")}
                     value={form.exchange_rate} onChange={(e) => setForm((f) => ({ ...f, exchange_rate: e.target.value }))} />
                 </div>
-                <p className="col-span-1 sm:col-span-2 text-[11px] text-muted-foreground self-end">Prix saisis en {form.currency} ; chaque ligne est convertie en {baseCurrency} au
-                  cours de la facture, figé à l'émission. La créance est suivie en {baseCurrency} et en {form.currency}.</p>
+                <p className="col-span-1 sm:col-span-2 text-[11px] text-muted-foreground self-end">{tr("receivables:transactions.fx_hint", { currency: form.currency, base: baseCurrency })}</p>
               </>
             )}
           </div>
@@ -298,81 +239,84 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
           <CommercialTotals priceContext={priceContext} lines={lines} taxCodes={taxCodes} />
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>{tr("receivables:transactions.cancel")}</Button>
           <Button variant={batchId ? "default" : "outline"} size="sm" className="text-xs" onClick={() => void handleCreate(true)} disabled={createInvoice.isPending}>{tr("receivables:batches.save_draft")}</Button>
           <Button variant={batchId ? "outline" : "default"} size="sm" className="text-xs" onClick={() => void handleCreate(false)} disabled={createInvoice.isPending}>
-            {createInvoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Créer"}
+            {createInvoice.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : tr("receivables:transactions.create")}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
 
 /* ──────── PAYMENT RECORDING DIALOG ──────── */
-const fmtNum = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmtNum = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 
 /* ──────── SIDE PANEL ──────── */
 /* Règlements de la facture : encaissements et annulations (V42, contre-passation motivée). */
 function InvoicePayments({ inv, canReverse }: { inv: ARInvoice; canReverse: boolean }) {
-  const { data: payments = [], isLoading } = useARInvoicePayments(inv.id);
+  const { data: payments = [], isLoading, error } = useARInvoicePayments(inv.id);
   const reverse = useReverseARReceipt();
   const [target, setTarget] = useState<Payment | null>(null);
   const [reason, setReason] = useState("");
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(localIsoDate());
   const reversed = new Set(payments.filter((p) => p.reversal_of).map((p) => p.reversal_of));
   // Encaissements et imputations d'avoir (V45).
+  if (error) return <p role="alert" className="text-xs text-destructive">{tr("receivables:common.unavailable", { message: (error as Error).message })}</p>;
   if (isLoading || payments.length === 0) return null;
   return (
-    <section aria-label="Règlements" className="space-y-2">
-      <h3 className="text-xs font-semibold text-foreground">Règlements</h3>
-      <Table aria-label="Règlements" className="w-full text-xs">
-        <thead><tr className="text-muted-foreground"><th className="text-left">Date</th><th className="text-left">Référence</th>
-          <th className="text-right">Montant</th><th /></tr></thead>
-        <tbody>
+    <section aria-label={tr("receivables:transactions.payments")} className="space-y-2">
+      <h3 className="text-xs font-semibold text-foreground">{tr("receivables:transactions.payments")}</h3>
+      <Table aria-label={tr("receivables:transactions.payments")} className="text-xs" mobileColumns={[
+        { label: tr("receivables:transactions.col_date") }, { label: tr("receivables:transactions.col_reference"), wide: true },
+        { label: tr("receivables:transactions.col_amount") }, { label: "", kind: "actions" }]}>
+        <TableHeader><TableRow><TableHead className="h-9 px-3">{tr("receivables:transactions.col_date")}</TableHead><TableHead className="h-9 px-3">{tr("receivables:transactions.col_reference")}</TableHead>
+          <TableHead className="h-9 px-3 text-right">{tr("receivables:transactions.col_amount")}</TableHead><TableHead className="h-9 px-3"><span className="sr-only">{tr("receivables:transactions.col_state")}</span></TableHead></TableRow></TableHeader>
+        <TableBody>
           {payments.map((p) => (
-            <tr key={p.id} data-testid="ar-payment-row" className={cn(p.reversal_of && "text-muted-foreground")}>
-              <td className="tabular-nums">{p.payment_date}</td>
-              <td>{p.reference || "—"}{p.reversal_reason ? ` · ${p.reversal_reason}` : ""}</td>
-              <td className="text-right tabular-nums">{fmt(Number(p.amount))}</td>
-              <td className="text-right">
-                {p.payment_type === "ar_credit" ? <span>Avoir</span>
-                  : p.payment_type === "ar_advance" ? <span>Acompte</span>
-                  : p.reversal_of ? <span>Annulation</span>
-                  : reversed.has(p.id) ? <span>Annulé</span>
+            <TableRow key={p.id} data-testid="ar-payment-row" className={cn(p.reversal_of && "text-muted-foreground")}>
+              <TableCell className="px-3 py-2 tabular-nums md:whitespace-nowrap">{formatDate(p.payment_date)}</TableCell>
+              <TableCell className="px-3 py-2">{p.reference || "—"}{p.reversal_reason ? ` · ${p.reversal_reason}` : ""}</TableCell>
+              <TableCell className="px-3 py-2 text-right tabular-nums">{fmt(Number(p.amount))}</TableCell>
+              <TableCell className="px-3 py-2 text-right">
+                {p.payment_type === "ar_credit" ? <span>{tr("receivables:transactions.credit_note")}</span>
+                  : p.payment_type === "ar_advance" ? <span>{tr("receivables:transactions.advance")}</span>
+                  : p.reversal_of ? <span>{tr("receivables:transactions.reversal")}</span>
+                  : reversed.has(p.id) ? <span>{tr("receivables:transactions.reversed")}</span>
                   : canReverse ? (
                     <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive"
-                      onClick={() => { setTarget(p); setReason(""); setDate(today()); }}>Annuler</Button>
+                      onClick={() => { setTarget(p); setReason(""); setDate(localIsoDate()); }}>{tr("receivables:transactions.cancel")}</Button>
                   ) : null}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
+        </TableBody>
       </Table>
       <Dialog open={!!target} onOpenChange={(o) => { if (!o) setTarget(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle className="text-sm">Annuler l'encaissement {target?.reference || ""}</DialogTitle>
+            <DialogTitle className="text-sm">{tr("receivables:transactions.reverse_title", { reference: target?.reference || "" })}</DialogTitle>
             <DialogDescription className="text-xs">
-              L'écriture bancaire est contre-passée et la facture redevient due. L'encaissement d'origine reste visible.
+              {tr("receivables:transactions.reverse_hint")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="ar-reversal-reason">Motif (obligatoire)</Label>
-              <Input id="ar-reversal-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Chèque impayé, erreur de saisie…" />
+              <Label className="text-xs" htmlFor="ar-reversal-reason">{tr("receivables:transactions.reason_required")}</Label>
+              <Input id="ar-reversal-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("receivables:transactions.reason_ph")} />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs" htmlFor="ar-reversal-date">Date d'annulation</Label>
+              <Label className="text-xs" htmlFor="ar-reversal-date">{tr("receivables:transactions.reverse_date")}</Label>
               <Input id="ar-reversal-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button size="sm" variant="outline" onClick={() => setTarget(null)}>Retour</Button>
+            <Button size="sm" variant="outline" onClick={() => setTarget(null)}>{tr("receivables:transactions.back")}</Button>
             <Button size="sm" variant="destructive" disabled={!reason.trim() || reverse.isPending}
               onClick={() => target && reverse.mutate({ invoiceId: inv.id, paymentId: target.id, reason: reason.trim(), date },
                 { onSuccess: () => setTarget(null) })}>
-              Annuler l'encaissement
+              {tr("receivables:transactions.reverse")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -390,19 +334,18 @@ function DraftActions({ inv, onDone }: { inv: ARInvoice; onDone: () => void }) {
   const remove = useDeleteARDraft();
   const sansCode = (lines.data ?? []).filter((l) => !l.tax_code_id).length;
   return (
-    <section aria-label="Brouillon" className="space-y-2 rounded border border-border p-3">
-      <h3 className="text-xs font-semibold text-foreground">Brouillon à compléter</h3>
+    <section aria-label={tr("receivables:transactions.status_draft")} className="space-y-2 rounded border border-border p-3">
+      <h3 className="text-xs font-semibold text-foreground">{tr("receivables:transactions.draft_title")}</h3>
       <p className="text-[11px] text-muted-foreground">
-        Choisir le code TVA de chaque ligne (exonérée : laisser « Sans TVA »), puis émettre : le numéro légal
-        et l'écriture comptable sont attribués à l'émission. Une facture émise ne se modifie plus.
+        {tr("receivables:transactions.draft_hint")}
       </p>
       {(lines.data ?? []).map((l) => (
-        <div key={l.id ?? l.line_no} className="flex items-center gap-2 text-xs">
-          <span className="flex-1 truncate">{l.line_no}. {l.description}</span>
-          <select aria-label={`Code TVA ligne ${l.line_no}`} className="h-7 rounded border border-input bg-background px-2 text-xs"
+        <div key={l.id ?? l.line_no} className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="min-w-0 basis-full break-words sm:flex-1 sm:basis-0">{l.line_no}. {l.description}</span>
+          <select aria-label={tr("receivables:transactions.vat_line", { line: l.line_no })} className="h-8 w-full min-w-0 rounded border border-input bg-background px-2 text-xs sm:w-56"
             value={l.tax_code_id ?? ""} disabled={!l.id || setTax.isPending}
             onChange={(e) => l.id && setTax.mutate({ lineId: l.id, taxCodeId: e.target.value || null })}>
-            <option value="">Sans TVA</option>
+            <option value="">{tr("receivables:transactions.no_vat")}</option>
             {taxCodes.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.code} — {fmtNum(t.rate)} %</option>)}
           </select>
         </div>
@@ -410,14 +353,14 @@ function DraftActions({ inv, onDone }: { inv: ARInvoice; onDone: () => void }) {
       <div className="flex flex-wrap gap-2 pt-1">
         <Button size="sm" className="text-xs gap-1.5" disabled={emit.isPending}
           onClick={async () => {
-            if (sansCode > 0 && !(await appConfirm(sansCode + " ligne(s) sans code TVA : émettre sans TVA sur ces lignes ?"))) return;
+            if (sansCode > 0 && !(await appConfirm(tr("receivables:transactions.confirm_no_vat", { n: sansCode })))) return;
             emit.mutate(inv.id, { onSuccess: onDone });
           }}>
-          <Send className="w-3.5 h-3.5" /> Émettre la facture
+          <Send className="w-3.5 h-3.5" /> {tr("receivables:transactions.issue")}
         </Button>
         <Button size="sm" variant="ghost" className="text-xs text-destructive" disabled={remove.isPending}
-          onClick={async () => { if ((await appConfirm("Supprimer ce brouillon ?"))) remove.mutate(inv.id, { onSuccess: onDone }); }}>
-          Supprimer le brouillon
+          onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_delete_draft")))) remove.mutate(inv.id, { onSuccess: onDone }); }}>
+          {tr("receivables:transactions.delete_draft")}
         </Button>
       </div>
     </section>
@@ -425,12 +368,14 @@ function DraftActions({ inv, onDone }: { inv: ARInvoice; onDone: () => void }) {
 }
 
 function InvoicePanel({ inv, onClose, onRecordPayment, returnFocusRef }: { inv: ARInvoice; onClose: () => void; onRecordPayment: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
-  const outstanding = inv.total - inv.amount_paid;
   const lines = useARInvoiceLines(inv.id);
   const base = useBaseCurrency();
   const printModel = invoicePrintModel(inv as PrintableInvoice, lines.data ?? [], base);
   const { data: arSettings } = useARGeneralSettings();
-  const mentions = invoiceMentions({ paymentTerms: (inv as any).customer?.payment_terms, lateInterestPct: arSettings?.late_payment_interest_pct,
+  // L'API ne joint pas les conditions du client à la facture (0) : la fiche client les donne, sinon la mention manquait à l'impression.
+  const { data: customers = [] } = useCustomers();
+  const paymentTerms = customers.find((x) => x.id === inv.customer_id)?.payment_terms ?? inv.customer?.payment_terms;
+  const mentions = invoiceMentions({ paymentTerms, lateInterestPct: arSettings?.late_payment_interest_pct,
     graceDays: arSettings?.grace_period_days, terms: arSettings?.print_invoice_terms });
   const { data: access } = useMyAccess();
   const perms = new Set(access?.permissions ?? []);
@@ -439,11 +384,11 @@ function InvoicePanel({ inv, onClose, onRecordPayment, returnFocusRef }: { inv: 
   const creditTrigger = useRef<HTMLButtonElement | null>(null);
 
   return (
-    <DocumentDrawer title={`Facture ${inv.invoice_number}`} description={inv.customer?.name} status={<StatusBadge status={statusType(inv.status)} label={statusLabel(inv.status)} />} onClose={onClose} returnFocusRef={returnFocusRef} footer={<>
+    <DocumentDrawer title={tr("receivables:transactions.invoice_title", { number: inv.invoice_number })} description={inv.customer?.name} status={<StatusBadge status={statusType(inv.status)} label={statusLabel(inv.status)} />} onClose={onClose} returnFocusRef={returnFocusRef} footer={<>
 
           {!["draft", "cancelled"].includes(inv.status) && perms.has("ar.credit_note") && (
             <Button ref={creditTrigger} size="sm" variant="outline" className="text-xs gap-1.5" onClick={() => setCreditOpen(true)}>
-              <FileText className="w-3.5 h-3.5" /> Créer un avoir
+              <FileText className="w-3.5 h-3.5" /> {tr("receivables:transactions.create_credit")}
             </Button>
           )}
           <CreditNoteDialog inv={inv} open={creditOpen} onClose={() => setCreditOpen(false)} returnFocusRef={creditTrigger} />
@@ -451,10 +396,10 @@ function InvoicePanel({ inv, onClose, onRecordPayment, returnFocusRef }: { inv: 
         </>}>
 
           <BusinessProcessGuide status={statusLabel(inv.status)}
-            next={inv.status === "draft" ? (isWriter ? "Choisissez la TVA des lignes dans « Brouillon à compléter », puis émettez la facture." : "Un utilisateur habilité doit compléter et émettre la facture.")
-              : ["paid", "cancelled"].includes(inv.status) ? "Aucune action de progression n'est attendue pour cette facture."
-                : perms.has("ar.receipt") ? "Enregistrez l'encaissement reçu du client." : "Un utilisateur habilité peut enregistrer l'encaissement."}
-            action={!["paid", "draft", "cancelled"].includes(inv.status) && perms.has("ar.receipt") ? <Button size="sm" onClick={onRecordPayment}>Enregistrer un encaissement</Button> : undefined} />
+            next={inv.status === "draft" ? (isWriter ? tr("receivables:transactions.next_draft") : tr("receivables:transactions.next_draft_other"))
+              : ["paid", "cancelled"].includes(inv.status) ? tr("receivables:transactions.next_done")
+                : perms.has("ar.receipt") ? tr("receivables:transactions.next_receive") : tr("receivables:transactions.next_receive_other")}
+            action={!["paid", "draft", "cancelled"].includes(inv.status) && perms.has("ar.receipt") ? <Button size="sm" onClick={onRecordPayment}>{tr("receivables:transactions.record_receipt")}</Button> : undefined} />
           <DocumentDetail
             title={printModel.title}
             attachments={{ docType: "ar_invoice", docId: inv.id }}
@@ -463,7 +408,7 @@ function InvoicePanel({ inv, onClose, onRecordPayment, returnFocusRef }: { inv: 
             header={printModel.header}
             columns={printModel.columns}
             rows={printModel.rows}
-            emptyLines={lines.isLoading ? "Chargement des lignes…" : "Facture sans lignes (saisie en en-tête seul)."}
+            emptyLines={lines.isLoading ? tr("receivables:transactions.loading_lines") : tr("receivables:transactions.header_only")}
             footer={printModel.footer}
           />
           {!["draft", "cancelled"].includes(inv.status) && <DocumentEditions key={inv.id} invoiceId={inv.id} canIssue={isWriter} />}
@@ -480,72 +425,77 @@ function InvoicePanel({ inv, onClose, onRecordPayment, returnFocusRef }: { inv: 
 }
 
 /* ──────── ENCAISSEMENTS (onglet) ──────── */
-const METHOD_LABELS: Record<string, string> = { bank_transfer: "Virement", cash: "Espèces", check: "Chèque", mobile_money: "Mobile money" };
+const METHOD_LABELS = lazyValue<Record<string, string>>(() => ({
+  bank_transfer: tr("receivables:transactions.method_bank_transfer"), cash: tr("receivables:common.method_cash"),
+  check: tr("receivables:common.method_check"), mobile_money: tr("receivables:common.method_mobile_money"), card: tr("receivables:common.method_card"),
+}));
+/** Plafond de lecture des encaissements (API et Supabase) : au-delà, la liste et le net sont partiels et l'écran le dit. */
+const RECEIPTS_LIMIT = 1000;
 
 function ReceiptsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, trigger?: HTMLButtonElement) => void }) {
   const [search, setSearch] = useState("");
-  const { data: rows = [], isLoading } = useQuery({
+  const currency = useTenantCurrency();
+  const { data: rows = [], isLoading, error } = useQuery({
     queryKey: ["ar-payments", "all-receipts"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/ar/receipts");
       const { data, error } = await (supabase as any).from("payments")
         .select("id, payment_date, amount, payment_method, reference, reversal_of, reversal_reason, ar_invoice_id, invoice:ar_invoices(invoice_number, customer:customers(name))")
-        .eq("payment_type", "ar_receipt").order("payment_date", { ascending: false }).order("created_at", { ascending: false }).limit(1000);
+        .eq("payment_type", "ar_receipt").order("payment_date", { ascending: false }).order("created_at", { ascending: false }).limit(RECEIPTS_LIMIT);
       if (error) throw error;
       return (data ?? []) as any[];
     },
   });
   const reversed = new Set(rows.filter((r) => r.reversal_of).map((r) => r.reversal_of));
+  const receiptState = (r: any) => r.reversal_of ? tr("receivables:transactions.reversal") : reversed.has(r.id) ? tr("receivables:transactions.reversed") : tr("receivables:transactions.recorded");
   const q = search.trim().toLowerCase();
   const shown = rows.filter((r) => !q || `${r.reference ?? ""} ${r.invoice?.invoice_number ?? ""} ${r.invoice?.customer?.name ?? ""}`.toLowerCase().includes(q));
-  const total = shown.reduce((s2, r) => s2 + Number(r.amount), 0);
+  const grid = useGrid<any>("ar-receipts", [
+    day("date", tr("receivables:transactions.col_date"), (r) => r.payment_date),
+    text("reference", tr("receivables:transactions.col_reference"), (r) => r.reference, { kind: "primary" }),
+    text("client", tr("receivables:transactions.col_client"), (r) => r.invoice?.customer?.name, { wide: true }),
+    { key: "invoice", label: tr("receivables:transactions.col_invoice"), wide: true, cellClassName: "font-mono", text: (r) => r.invoice?.invoice_number,
+      cell: (r) => <Button type="button" variant="link" disabled={!r.ar_invoice_id} title={tr("receivables:transactions.open_invoice")} className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
+        onClick={(event) => { event.stopPropagation(); if (r.ar_invoice_id) onOpenInvoice(r.ar_invoice_id, event.currentTarget); }}>{r.invoice?.invoice_number ?? "—"}</Button> },
+    text("method", tr("receivables:transactions.col_method"), (r) => METHOD_LABELS[r.payment_method] ?? r.payment_method, { filter: "values" }),
+    { ...amount<any>("amount", tr("receivables:transactions.col_amount"), (r) => Number(r.amount)),
+      cell: (r) => <span className={cn(Number(r.amount) < 0 && "text-destructive")}>{fmt(Number(r.amount))}</span> },
+    { key: "state", label: tr("receivables:transactions.col_state"), wide: true, filter: "values", cellClassName: "text-muted-foreground", text: receiptState,
+      cell: (r) => <>{receiptState(r)}{r.reversal_of && r.reversal_reason ? ` · ${r.reversal_reason}` : ""}</> },
+  ], error ? [] : shown);
+  const page = useLedgerPage(grid, q);
+  const total = grid.rows.reduce((s2, r) => s2 + Number(r.amount), 0);
   return (
     <div className="space-y-3">
       <div className="card-elevated p-3 flex items-center gap-3 flex-wrap">
         <div className="relative flex-1 min-w-0 basis-60">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-          <input type="text" aria-label="Rechercher un encaissement" placeholder="Rechercher par référence, facture ou client..."
+          <input type="text" aria-label={tr("receivables:transactions.search_receipt")} placeholder={tr("receivables:transactions.search_receipt_ph")}
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" onPick={(f) => exportTable(f, shown.map((r) => ({
+        <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" onPick={(f) => exportTable(f, grid.rows.map((r) => ({
           date: r.payment_date, reference: r.reference ?? "", client: r.invoice?.customer?.name ?? "", facture: r.invoice?.invoice_number ?? "",
           montant: Number(r.amount), mode: METHOD_LABELS[r.payment_method] ?? r.payment_method,
-          etat: r.reversal_of ? "Annulation" : reversed.has(r.id) ? "Annulé" : "Enregistré",
-        })), [{ key: "date", header: "Date" }, { key: "reference", header: "Référence" }, { key: "client", header: "Client" },
-          { key: "facture", header: "Facture" }, { key: "montant", header: "Montant" }, { key: "mode", header: "Mode" }, { key: "etat", header: "État" }], "encaissements-clients")}>
-          <Download className="w-3.5 h-3.5" /> Exporter
+          etat: receiptState(r),
+        })), [{ key: "date", header: tr("receivables:transactions.col_date") }, { key: "reference", header: tr("receivables:transactions.col_reference") }, { key: "client", header: tr("receivables:transactions.col_client") },
+          { key: "facture", header: tr("receivables:transactions.col_invoice") }, { key: "montant", header: tr("receivables:transactions.col_amount") }, { key: "mode", header: tr("receivables:transactions.col_method") }, { key: "etat", header: tr("receivables:transactions.col_state") }], "encaissements-clients", tr("receivables:transactions.receipts_title"))}>
+          <Download className="w-3.5 h-3.5" /> {tr("receivables:transactions.export")}
         </ExportMenu>
-        <span className="text-xs text-muted-foreground ml-auto tabular-nums">{shown.length} encaissements · Net : {fmtCurrency(total)}</span>
+        <ClearGrid grid={grid} />
       </div>
-      <div className="card-elevated overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table className="data-table" mobileColumns={financeMobileColumns.receipts} aria-label="Encaissements clients">
-            <TableHeader><TableRow><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Date</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Référence</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Client</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Facture</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Mode</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case text-right">Montant</TableHead><TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">État</TableHead></TableRow></TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={7} className="max-md:border-b-0 px-4 py-2.5 text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-              ) : shown.length === 0 ? (
-                <TableRow><TableCell colSpan={7} className="max-md:border-b-0 px-4 py-2.5 text-center py-8 text-muted-foreground">Aucun encaissement</TableCell></TableRow>
-              ) : shown.map((r) => (
-                <TableRow key={r.id} data-testid="receipt-row" className="cursor-pointer" title="Ouvrir la facture" onClick={() => r.ar_invoice_id && onOpenInvoice(r.ar_invoice_id)}>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 tabular-nums md:whitespace-nowrap">{r.payment_date}</TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 md:whitespace-nowrap">{r.reference || "—"}</TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5"><span className="block md:max-w-64 md:truncate" title={r.invoice?.customer?.name ?? "—"}>{r.invoice?.customer?.name ?? "—"}</span></TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 font-mono"><Button type="button" variant="link" disabled={!r.ar_invoice_id} className="h-auto min-h-11 max-w-full md:min-h-0 md:whitespace-nowrap whitespace-normal break-words p-0 text-left font-mono" onClick={event => { event.stopPropagation(); if (r.ar_invoice_id) onOpenInvoice(r.ar_invoice_id, event.currentTarget); }}>{r.invoice?.invoice_number ?? "—"}</Button></TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5">{METHOD_LABELS[r.payment_method] ?? r.payment_method}</TableCell>
-                  <TableCell className={cn("max-md:border-b-0 px-4 py-2.5", cn("text-right tabular-nums", Number(r.amount) < 0 && "text-destructive"))}>{fmt(Number(r.amount))}</TableCell>
-                  <TableCell className="max-md:border-b-0 px-4 py-2.5 text-xs text-muted-foreground">{r.reversal_of ? `Annulation${r.reversal_reason ? ` · ${r.reversal_reason}` : ""}` : reversed.has(r.id) ? "Annulé" : "Enregistré"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+      {rows.length >= RECEIPTS_LIMIT && <p role="status" className="text-xs text-warning">{tr("receivables:transactions.receipts_truncated", { limit: formatNumber(RECEIPTS_LIMIT) })}</p>}
+      <div className="card-elevated min-w-0">
+        <LedgerTable grid={grid} page={page} label={tr("receivables:transactions.receipts_title")} rowKey={(r) => r.id} rowTestId="receipt-row" onRow={(r) => { if (r.ar_invoice_id) onOpenInvoice(r.ar_invoice_id); }}
+          empty={<ARListState loading={isLoading} error={error}>{tr("receivables:transactions.no_receipt")}</ARListState>} />
+        {grid.rows.length > 0 && <TotalBar testId="ar-receipts-total" label={tr("receivables:transactions.receipts_total", { count: grid.rows.length, amount: withCurrency(total, currency) })} values={[]} />}
       </div>
     </div>
   );
 }
 
 /* ──────── MAIN ──────── */
+const idOf = (i: ARInvoice) => i.id;
+const remaining = (i: ARInvoice) => i.total - i.amount_paid;
 export default function ARTransactions() {
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
@@ -554,12 +504,12 @@ export default function ARTransactions() {
   const settlementTrigger = useRef<HTMLButtonElement | null>(null);
   const advanceTrigger = useRef<HTMLButtonElement | null>(null);
   const openInvoice = (inv: ARInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setSelectedInv(inv); };
-  const { data: invoices = [], isLoading } = useARInvoices();
+  const { data: invoices = [], isLoading, error } = useARInvoices();
+  const currency = useTenantCurrency();
   const { data: customers = [] } = useCustomers();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedInv, setSelectedInv] = useState<ARInvoice | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [settlementOpen, setSettlementOpen] = useState(false);
   const [paymentInv, setPaymentInv] = useState<ARInvoice | null>(null);
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
@@ -591,6 +541,31 @@ export default function ARTransactions() {
     return true;
   });
 
+  const sel = useSelection<ARInvoice>(invoices, idOf);
+  const grid = useGrid<ARInvoice>("ar-invoices", [
+    { key: "select", label: tr("receivables:transactions.col_selection"), kind: "selection", pin: "start",
+      render: (i) => <SelectCell sel={sel} id={i.id} label={tr("receivables:transactions.select_invoice", { number: i.invoice_number })} /> },
+    { key: "number", label: tr("receivables:transactions.invoice_no"), kind: "primary", cellClassName: "font-medium text-foreground tabular-nums", text: (i) => i.invoice_number,
+      cell: (i) => <Button type="button" variant="link" ref={(element) => { if (element && requestedInvoiceId === i.id && !selectedInv) invoiceTrigger.current = element; }}
+        className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-medium md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); openInvoice(i, event.currentTarget); }}>{i.invoice_number}</Button> },
+    text("client", tr("receivables:transactions.col_client"), (i) => i.customer?.name, { wide: true }),
+    day("date", tr("receivables:transactions.col_date"), (i) => i.invoice_date),
+    { ...day<ARInvoice>("due", tr("receivables:transactions.col_due"), (i) => i.due_date),
+      cell: (i) => <span className={cn(i.status === "overdue" && "font-medium text-destructive")}>{i.due_date ? formatDate(i.due_date) : "—"}</span> },
+    amount("total", tr("receivables:transactions.col_total"), (i) => i.total),
+    { ...amount<ARInvoice>("remaining", tr("receivables:transactions.col_remaining"), remaining),
+      cell: (i) => <span className={cn("font-medium", remaining(i) === 0 && "text-success")}>{fmt(remaining(i))}</span> },
+    { key: "status", label: tr("receivables:transactions.col_status"), filter: "values", text: (i) => statusLabel(i.status), cell: (i) => <StatusBadge status={statusType(i.status)} label={statusLabel(i.status)} /> },
+    { key: "lettering", label: tr("receivables:transactions.col_lettering"), text: (i) => letterings?.get(i.id)?.code,
+      render: (i) => <TableCell className="font-mono text-xs text-muted-foreground" data-testid="ar-lettering" title={tr("receivables:transactions.lettering_hint")}>{letterings?.get(i.id)?.code ?? ""}</TableCell> },
+  ], error ? [] : filtered);
+  const page = useLedgerPage(grid, `${search}|${statusFilter}`);
+  // Une facture masquée par la recherche ou un filtre ne reste pas dans une action groupée.
+  const { clear } = sel, view = `${grid.filterKey}|${search}|${statusFilter}`;
+  useEffect(() => { clear(); }, [view, clear]);
+  // Un brouillon ou une facture annulée n'est pas une créance.
+  const totalOutstanding = grid.rows.filter((i) => !["draft", "cancelled"].includes(i.status)).reduce((s, i) => s + remaining(i), 0);
+
   // Avec l'API, l'export est celui du serveur (périmètre société garanti côté serveur, AR-REC) :
   // il couvre toutes les factures visibles, pas seulement le filtre affiché. Sans API, on
   // exporte les lignes filtrées déjà chargées.
@@ -601,7 +576,7 @@ export default function ARTransactions() {
         return;
       }
       exportTable(f,
-        filtered.map((i) => ({
+        grid.rows.map((i) => ({
           invoice_number: i.invoice_number,
           customer: i.customer?.name ?? "",
           invoice_date: i.invoice_date,
@@ -609,59 +584,46 @@ export default function ARTransactions() {
           total: i.total,
           amount_paid: i.amount_paid,
           balance: i.total - i.amount_paid,
-          status: i.status,
+          status: statusLabel(i.status),
         })),
         [
-          { key: "invoice_number", header: "Numéro" },
-          { key: "customer", header: "Client" },
-          { key: "invoice_date", header: "Date" },
-          { key: "due_date", header: "Échéance" },
-          { key: "total", header: "Total TTC" },
-          { key: "amount_paid", header: "Encaissé" },
-          { key: "balance", header: "Solde" },
-          { key: "status", header: "Statut" },
+          { key: "invoice_number", header: tr("receivables:transactions.col_number") },
+          { key: "customer", header: tr("receivables:transactions.col_client") },
+          { key: "invoice_date", header: tr("receivables:transactions.col_date") },
+          { key: "due_date", header: tr("receivables:transactions.col_due") },
+          { key: "total", header: tr("receivables:transactions.total_ttc") },
+          { key: "amount_paid", header: tr("receivables:transactions.received") },
+          { key: "balance", header: tr("receivables:transactions.balance") },
+          { key: "status", header: tr("receivables:transactions.col_status") },
         ],
-        "factures-clients",
+        "factures-clients", tr("receivables:transactions.invoices_title"),
       );
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Export impossible");
+      toast.error(e instanceof Error ? e.message : tr("receivables:transactions.export_failed"));
     }
   };
 
-  const toggleSelect = (id: string) => {
-    const next = new Set(selectedIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedIds(next);
-  };
-  const toggleAll = () => {
-    if (selectedIds.size === filtered.length) setSelectedIds(new Set());
-    else setSelectedIds(new Set(filtered.map(i => i.id)));
-  };
-
-  const totalOutstanding = filtered.reduce((s, i) => s + (i.total - i.amount_paid), 0);
-
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Ventes et clients", href: "/" }, { label: "Comptes clients", href: "/receivables" }, { label: "Transactions" }]} />
+      <Breadcrumb items={[{ label: tr("receivables:transactions.crumb_sales"), href: "/" }, { label: tr("receivables:common.module"), href: "/receivables" }, { label: tr("receivables:transactions.crumb") }]} />
 
-      <PageHeader title="Comptes clients — Transactions" description="Factures, encaissements, avoirs, acomptes et crédits clients, comptabilisation" actions={<>
-          {isWriter && <Button size="sm" className="text-xs gap-1.5" ref={createTrigger} onClick={() => { setNewInvoiceBatch(undefined); setShowCreateInvoice(true); }}><Plus className="w-3.5 h-3.5" /> Nouvelle facture client</Button>}
-          {canReceive && <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={event => { settlementTrigger.current = event.currentTarget; setPaymentInv(null); setSettlementOpen(true); }}><CreditCard className="w-3.5 h-3.5" /> Encaissement client</Button>}
-          {canReceive && <Button ref={advanceTrigger} variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setAdvanceOpen(true)}><Receipt className="w-3.5 h-3.5" /> Acompte client</Button>}
-          <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setStatementOpen(true)}><BookOpen className="w-3.5 h-3.5" /> Relevé de compte</Button>
-          <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" data-testid="btn-export-csv" onPick={(f) => void handleExport(f)}><Download className="w-3.5 h-3.5" /> Exporter</ExportMenu></>} />
+      <PageHeader title={tr("receivables:transactions.title")} description={tr("receivables:transactions.description")} actions={<>
+          {isWriter && <Button size="sm" className="text-xs gap-1.5" ref={createTrigger} onClick={() => { setNewInvoiceBatch(undefined); setShowCreateInvoice(true); }}><Plus className="w-3.5 h-3.5" /> {tr("receivables:transactions.new_invoice")}</Button>}
+          {canReceive && <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={event => { settlementTrigger.current = event.currentTarget; setPaymentInv(null); setSettlementOpen(true); }}><CreditCard className="w-3.5 h-3.5" /> {tr("receivables:transactions.customer_receipt")}</Button>}
+          {canReceive && <Button ref={advanceTrigger} variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setAdvanceOpen(true)}><Receipt className="w-3.5 h-3.5" /> {tr("receivables:transactions.customer_advance")}</Button>}
+          <Button variant="outline" size="sm" className="text-xs gap-1.5" onClick={() => setStatementOpen(true)}><BookOpen className="w-3.5 h-3.5" /> {tr("receivables:transactions.statement")}</Button>
+          <ExportMenu variant="outline" size="sm" className="text-xs gap-1.5" data-testid="btn-export-csv" onPick={(f) => void handleExport(f)}><Download className="w-3.5 h-3.5" /> {tr("receivables:transactions.export")}</ExportMenu></>} />
 
       {/* Une pièce par onglet, comme Approvisionnement (standard de présentation des modules). */}
-      {requestedInvoiceId && !isLoading && !linkedInvoice && <p role="status" className="mb-4 rounded-md border border-border p-3 text-sm text-muted-foreground">Pièce associée indisponible dans la société active.</p>}
+      {requestedInvoiceId && !isLoading && !linkedInvoice && <p role="status" className="mb-4 rounded-md border border-border p-3 text-sm text-muted-foreground">{tr("receivables:transactions.linked_unavailable")}</p>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); sp.delete("batch"); return sp; }, { replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start">
-          <TabsTrigger value="invoices">Factures ({invoices.length})</TabsTrigger>
+          <TabsTrigger value="invoices">{tr("receivables:transactions.tab_invoices", { n: invoices.length })}</TabsTrigger>
           <TabsTrigger value="batches">{tr("receivables:batches.tab")}</TabsTrigger>
-          <TabsTrigger value="receipts">Encaissements</TabsTrigger>
-          <TabsTrigger value="credit-notes">Avoirs</TabsTrigger>
-          {<TabsTrigger value="credits">Acomptes et crédits</TabsTrigger>}
-          <TabsTrigger value="posting">Comptabilisation</TabsTrigger>
+          <TabsTrigger value="receipts">{tr("receivables:transactions.tab_receipts")}</TabsTrigger>
+          <TabsTrigger value="credit-notes">{tr("receivables:transactions.tab_credit_notes")}</TabsTrigger>
+          {<TabsTrigger value="credits">{tr("receivables:transactions.tab_credits")}</TabsTrigger>}
+          <TabsTrigger value="posting">{tr("receivables:transactions.tab_posting")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="invoices" className="space-y-3">
@@ -671,101 +633,57 @@ export default function ARTransactions() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <input
             type="text"
-            aria-label="Rechercher une facture client"
-            placeholder="Rechercher par numéro ou client..."
+            aria-label={tr("receivables:transactions.search_invoice")}
+            placeholder={tr("receivables:transactions.search_invoice_ph")}
             className="w-full h-9 pl-9 pr-3 rounded-md border border-input bg-background text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
             value={search}
             onChange={e => setSearch(e.target.value)}
           />
         </div>
-        <select aria-label="Statut des factures" className="h-9 px-3 rounded-md border border-input bg-background text-sm" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-          {statusOptions.map(s => <option key={s} value={s}>{s === "all" ? "Tous" : statusLabel(s)}</option>)}
+        <select aria-label={tr("receivables:transactions.status_filter")} className="h-9 px-3 rounded-md border border-input bg-background text-sm" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+          {statusOptions.map(s => <option key={s} value={s}>{s === "all" ? tr("receivables:transactions.all") : statusLabel(s)}</option>)}
         </select>
-        <span className="text-xs text-muted-foreground ml-auto tabular-nums">{filtered.length} factures · Restant: {fmtCurrency(totalOutstanding)}</span>
+        <ClearGrid grid={grid} />
       </div>
 
       {/* Actions groupées sur la sélection */}
-      {selectedIds.size > 0 && (() => {
-        const choix = invoices.filter((i) => selectedIds.has(i.id));
+      {sel.chosen.length > 0 && (() => {
+        const choix = sel.chosen;
         const brouillons = emissionOrder(choix.filter((i) => i.status === "draft"));
         return (
           <div className="flex flex-wrap items-center gap-2 mb-2 px-3 py-2 rounded-md border border-border bg-muted/30 text-xs" data-testid="ar-bulk-bar">
-            <span className="font-medium">{choix.length} facture(s) sélectionnée(s)</span>
+            <span className="font-medium">{tr("receivables:transactions.selected", { n: choix.length })}</span>
             <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, choix.map((i) => ({
               numero: i.invoice_number, client: i.customer?.name ?? "", date: i.invoice_date, echeance: i.due_date,
               ht: i.subtotal, tva: i.tax_amount, ttc: i.total, regle: i.amount_paid, reste: i.total - i.amount_paid, statut: statusLabel(i.status),
-            })), [{ key: "numero", header: "N° facture" }, { key: "client", header: "Client" }, { key: "date", header: "Date" },
-              { key: "echeance", header: "Échéance" }, { key: "ht", header: "HT" }, { key: "tva", header: "TVA" }, { key: "ttc", header: "TTC" },
-              { key: "regle", header: "Réglé" }, { key: "reste", header: "Reste dû" }, { key: "statut", header: "Statut" }], "factures-clients-selection")}>
-              Exporter la sélection
+            })), [{ key: "numero", header: tr("receivables:transactions.col_invoice_no") }, { key: "client", header: tr("receivables:transactions.col_client") }, { key: "date", header: tr("receivables:transactions.col_date") },
+              { key: "echeance", header: tr("receivables:transactions.col_due") }, { key: "ht", header: tr("receivables:transactions.net") }, { key: "tva", header: tr("receivables:transactions.vat") }, { key: "ttc", header: tr("receivables:transactions.ttc") },
+              { key: "regle", header: tr("receivables:transactions.settled") }, { key: "reste", header: tr("receivables:transactions.still_due") }, { key: "statut", header: tr("receivables:transactions.col_status") }], "factures-clients-selection", tr("receivables:transactions.invoices_title"))}>
+              {tr("receivables:transactions.export_selection")}
             </ExportMenu>
             {isWriter && brouillons.length > 0 && (
               <>
                 <Button size="sm" variant="outline" className="h-7 text-xs" disabled={bulk.isPending}
-                  onClick={async () => { if ((await appConfirm(`Émettre ${brouillons.length} brouillon(s) ? Le numéro légal et l'écriture seront attribués.`))) bulk.mutate({ ids: brouillons, action: "emit" }, { onSuccess: () => setSelectedIds(new Set()) }); }}>
-                  Émettre les brouillons ({brouillons.length})
+                  onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_issue", { n: brouillons.length })))) bulk.mutate({ ids: brouillons, action: "emit" }, { onSuccess: () => clear() }); }}>
+                  {tr("receivables:transactions.issue_drafts", { n: brouillons.length })}
                 </Button>
                 <Button size="sm" variant="ghost" className="h-7 text-xs text-destructive" disabled={bulk.isPending}
-                  onClick={async () => { if ((await appConfirm(`Supprimer ${brouillons.length} brouillon(s) ?`))) bulk.mutate({ ids: brouillons, action: "delete" }, { onSuccess: () => setSelectedIds(new Set()) }); }}>
-                  Supprimer les brouillons ({brouillons.length})
+                  onClick={async () => { if ((await appConfirm(tr("receivables:transactions.confirm_delete", { n: brouillons.length })))) bulk.mutate({ ids: brouillons, action: "delete" }, { onSuccess: () => clear() }); }}>
+                  {tr("receivables:transactions.delete_drafts", { n: brouillons.length })}
                 </Button>
               </>
             )}
-            <span className="text-muted-foreground">Une facture émise se corrige par un avoir ; les encaissements se font par client (« Encaissement client »).</span>
-            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => setSelectedIds(new Set())}>Effacer la sélection</Button>
+            <span className="text-muted-foreground">{tr("receivables:transactions.bulk_hint")}</span>
+            <Button size="sm" variant="ghost" className="h-7 text-xs ml-auto" onClick={() => clear()}>{tr("receivables:transactions.clear_selection")}</Button>
           </div>
         );
       })()}
 
-      {/* Data Table */}
-      <div className="card-elevated overflow-hidden">
-        <div className="overflow-x-auto">
-          <Table className="data-table" mobileColumns={financeMobileColumns.invoices} aria-label="Factures clients">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case w-10"><input type="checkbox" aria-label="Sélectionner toutes les factures clients" className="rounded border-input" checked={selectedIds.size === filtered.length && filtered.length > 0} onChange={toggleAll} /></TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">N° Facture</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Client</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Date</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Échéance</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case text-right">Total</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case text-right">Restant</TableHead>
-                <TableHead className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Statut</TableHead>
-                <TableHead title="Code de lettrage : facture soldée et pièces qui la soldent" className="h-auto bg-muted/50 py-2.5 text-xs uppercase tracking-wider max-md:normal-case">Lettrage</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {isLoading ? (
-                <TableRow><TableCell colSpan={9} className="max-md:border-b-0 px-4 py-2.5 text-center py-8"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></TableCell></TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow><TableCell colSpan={9} className="max-md:border-b-0 px-4 py-2.5 text-center py-8 text-muted-foreground">
-                  {invoices.length === 0 ? "Aucune facture — créez votre première facture client" : "Aucun résultat"}
-                </TableCell></TableRow>
-              ) : (
-                filtered.map(inv => {
-                  const outstanding = inv.total - inv.amount_paid;
-                  return (
-                    <TableRow key={inv.id} className="cursor-pointer" onClick={() => openInvoice(inv)}>
-                      <TableCell onClick={e => e.stopPropagation()} className="max-md:border-b-0 px-4 py-2.5">
-                        <input type="checkbox" aria-label={`Sélectionner ${inv.invoice_number}`} className="rounded border-input" checked={selectedIds.has(inv.id)} onChange={() => toggleSelect(inv.id)} />
-                      </TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 font-medium text-foreground tabular-nums"><Button type="button" variant="link" ref={element => { if (element && requestedInvoiceId === inv.id && !selectedInv) invoiceTrigger.current = element; }} className="h-auto min-h-11 max-w-full md:min-h-0 md:whitespace-nowrap whitespace-normal break-words p-0 text-left font-medium" onClick={event => { event.stopPropagation(); openInvoice(inv, event.currentTarget); }}>{inv.invoice_number}</Button></TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5"><span className="block md:max-w-64 md:truncate" title={inv.customer?.name || "—"}>{inv.customer?.name || "—"}</span></TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 tabular-nums text-muted-foreground md:whitespace-nowrap">{inv.invoice_date}</TableCell>
-                      <TableCell className={cn("md:whitespace-nowrap", cn("max-md:border-b-0 px-4 py-2.5", cn("tabular-nums", inv.status === "overdue" ? "text-destructive font-medium" : "text-muted-foreground")))}>{inv.due_date}</TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 text-right tabular-nums">{fmt(inv.total)}</TableCell>
-                      <TableCell className={cn("max-md:border-b-0 px-4 py-2.5", cn("text-right tabular-nums font-medium", outstanding === 0 ? "text-success" : "text-foreground"))}>{fmt(outstanding)}</TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5">
-                        <StatusBadge status={statusType(inv.status)} label={statusLabel(inv.status)} />
-                      </TableCell>
-                      <TableCell className="max-md:border-b-0 px-4 py-2.5 font-mono text-xs text-muted-foreground" data-testid="ar-lettering">{letterings?.get(inv.id)?.code ?? ""}</TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
+      <div className="card-elevated min-w-0">
+        <LedgerTable grid={grid} page={page} label={tr("receivables:transactions.invoices_title")} rowKey={idOf} rowTestId="ar-invoice-row" onRow={(i) => openInvoice(i)}
+          heads={{ select: <SelectAllHead sel={sel} pageIds={grid.rows.map(idOf)} label={tr("receivables:transactions.select_all")} /> }}
+          empty={<ARListState loading={isLoading} error={error}>{invoices.length === 0 ? tr("receivables:transactions.empty") : tr("receivables:transactions.no_result")}</ARListState>} />
+        {grid.rows.length > 0 && <TotalBar testId="ar-invoices-total" label={tr("receivables:transactions.invoices_total", { count: grid.rows.length, amount: withCurrency(totalOutstanding, currency) })} values={[]} />}
       </div>
 
         </TabsContent>
@@ -782,13 +700,13 @@ export default function ARTransactions() {
         </TabsContent>
 
         <TabsContent value="credit-notes">
-          <div className="rounded-md border border-border bg-card p-4">
-            <CreditNotesList title="Avoirs clients" />
+          <div className="card-elevated min-w-0 p-4">
+            <CreditNotesList title={tr("receivables:transactions.credit_notes_title")} />
           </div>
         </TabsContent>
 
         <TabsContent value="credits">
-          <div className="rounded-md border border-border bg-card p-4">
+          <div className="card-elevated min-w-0 p-4">
             <CustomerCreditsList canRefund={(access?.permissions ?? []).includes("ar.refund")} />
           </div>
         </TabsContent>
@@ -796,7 +714,7 @@ export default function ARTransactions() {
         <TabsContent value="posting" className="space-y-4">
           <div className="flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-primary" />
-            <h2 className="text-sm font-semibold text-foreground">Comptabilisation — journaux et lots des comptes clients</h2>
+            <h2 className="text-sm font-semibold text-foreground">{tr("receivables:transactions.posting_title")}</h2>
           </div>
           <GLPostingKPIsLive module="AR" />
           <GLBatchHistoryLive module="AR" />

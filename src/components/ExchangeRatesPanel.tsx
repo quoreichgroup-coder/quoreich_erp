@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -77,29 +77,16 @@ export function ExchangeRatesPanel() {
       )}
       <div className="bg-card border border-border rounded-lg overflow-x-auto">
         {rates.isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : (
-          <Table aria-label="Devises et cours de change" className="w-full text-xs" data-testid="exchange-rates">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Devise</th><th className="text-left">Date</th>
-              <th className="text-right pr-3">Cours ({base})</th><th className="text-right pr-3">Achat / vente</th><th className="text-left">Source</th><th className="text-left">Origine</th><th /></tr></thead>
-            <tbody>
-              {(rates.data ?? []).length === 0 && <tr><td colSpan={7} className="p-3 text-muted-foreground">Aucun cours pour la devise {base}.</td></tr>}
-              {(rates.data ?? []).map((r) => (
-                <tr key={r.id} className="border-t border-border/50">
-                  <td className="p-2 font-mono">{r.currency}</td>
-                  <td>{new Date(r.rate_date).toLocaleDateString("fr-FR")}</td>
-                  <td className="text-right pr-3 tabular-nums">{fmtRate(r.rate)}</td>
-                  <td className="text-right pr-3 tabular-nums text-muted-foreground">{r.buy_rate != null ? `${fmtRate(r.buy_rate)} / ${fmtRate(Number(r.sell_rate))}` : "—"}</td>
-                  <td>{r.source}</td>
-                  <td>{r.tenant_id ? "Société" : "Référence"}</td>
-                  <td className="text-right pr-2">
-                    {canEdit && r.tenant_id && (
-                      <Button size="icon" variant="ghost" className="h-7 w-7" aria-label={`Supprimer le cours ${r.currency} du ${r.rate_date}`}
-                        disabled={remove.isPending} onClick={() => remove.mutate(r.id)}><Trash2 className="w-3.5 h-3.5" /></Button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<NonNullable<typeof rates.data>[number]> id="exchange-rates" rows={rates.data ?? []} rowKey={(r) => r.id} testId="exchange-rates" label="Devises et cours de change" empty={`Aucun cours pour la devise ${base}.`}
+            columns={[
+              text("currency", "Devise", (r) => r.currency, { kind: "primary", filter: "values", cellClassName: "font-mono" }), day("date", "Date", (r) => r.rate_date),
+              { key: "rate", label: `Cours (${base})`, ...RIGHT, text: (r) => fmtRate(r.rate), sort: (r) => Number(r.rate) },
+              { key: "spread", label: "Achat / vente", ...RIGHT, text: (r) => r.buy_rate != null ? `${fmtRate(r.buy_rate)} / ${fmtRate(Number(r.sell_rate))}` : "—" },
+              text("source", "Source", (r) => r.source, { filter: "values" }), text("origin", "Origine", (r) => (r.tenant_id ? "Société" : "Référence"), { filter: "values" }),
+              { key: "action", label: "", kind: "actions", pin: "end", cell: (r) => canEdit && r.tenant_id && (
+                <Button size="icon" variant="ghost" className="md:h-7 md:w-7" aria-label={`Supprimer le cours ${r.currency} du ${r.rate_date}`}
+                  disabled={remove.isPending} onClick={() => remove.mutate(r.id)}><Trash2 className="w-3.5 h-3.5" /></Button>) },
+            ]} />
         )}
       </div>
       <FxRevaluationPanel />

@@ -7,7 +7,8 @@ import { useGrid } from "@/components/maintenance/common/grid";
 import { amount, ClearGrid, day, LedgerTable, useLedgerPage } from "@/components/ledger-grid";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAuth } from "@/contexts/AuthContext";
 import { useGlControlSettings } from "@/hooks/use-gl-controls";
@@ -103,11 +104,11 @@ export function GlApprovalQueue() {
       </div>
       <Dialog open={!!opened} onOpenChange={(o) => { if (!o) setOpenId(null); }}>
         {opened && (
-          <DialogContent className="max-w-3xl">
+          <SidePanelContent size="document" readOnly>
             <DialogHeader><DialogTitle className="text-sm">{tr("gl:approval.ecriture")} {opened.entry_number} · {formatDate(opened.entry_date)}</DialogTitle></DialogHeader>
             {opened.description && <p className="text-xs">{opened.description}</p>}
-            <div className="overflow-x-auto">
-              <Table aria-label={tr("gl:approval.lignes")} className="text-xs">
+            <div className="min-w-0">
+              <Table mobileColumns={[{ label: tr("gl:approval.compte"), kind: "primary" }, { label: tr("gl:approval.libelle"), wide: true }, { label: tr("gl:approval.debit") }, { label: tr("gl:approval.credit") }]} aria-label={tr("gl:approval.lignes")} className="text-xs">
                 <TableHeader><TableRow>
                   <TableHead>{tr("gl:approval.compte")}</TableHead><TableHead>{tr("gl:approval.libelle")}</TableHead>
                   <TableHead className="text-right">{tr("gl:approval.debit")}</TableHead><TableHead className="text-right">{tr("gl:approval.credit")}</TableHead>
@@ -124,7 +125,7 @@ export function GlApprovalQueue() {
               </Table>
             </div>
             <JournalEntryApproval entry={opened} />
-          </DialogContent>
+          </SidePanelContent>
         )}
       </Dialog>
     </div>

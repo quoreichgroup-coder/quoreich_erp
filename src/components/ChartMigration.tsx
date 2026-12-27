@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -136,34 +136,31 @@ export function ChartMigration() {
                 onClick={() => apply.mutate(current.id)}>{tr("gl:chart_migration.appliquer_la_migration")}</Button>}
             </div>
           </div>
-          <div className="overflow-x-auto max-h-[28rem] overflow-y-auto rounded-md border border-border">
-            <Table aria-label={tr("gl:chart_migration.au")} className="w-full text-xs" data-testid="migration-plan">
-              <thead className="sticky top-0 bg-card"><tr className="text-muted-foreground border-b border-border">
-                <th className="text-left p-2">{tr("gl:chart_migration.compte_source")}</th><th className="text-left">{tr("gl:chart_migration.compte_cible")}</th><th className="text-left">{tr("gl:chart_migration.action")}</th><th className="text-right">{tr("gl:chart_migration.cle")}</th>
-                <th className="text-right">{tr("gl:chart_migration.solde")}</th><th className="text-right">{tr("gl:chart_migration.reclasse")}</th><th className="text-left pl-2">{tr("gl:chart_migration.roles")}</th><th className="text-left">{tr("gl:chart_migration.anomalie")}</th>
-              </tr></thead>
-              <tbody>{current.plan.map((p, i) => (
-                <tr key={i} data-testid="migration-plan-row" className="border-b border-border/50">
-                  <td className="p-2"><span className="font-mono">{p.source_code}</span> {p.source_name}</td><td><span className="font-mono">{p.target_code}</span> {p.target_name}</td>
-                  <td>{p.action ? ACTION[p.action] : ""}</td><td className="text-right tabular-nums">{p.ratio != null ? `${fmt(p.ratio)} %` : ""}</td>
-                  <td className="text-right tabular-nums">{p.balance != null ? fmt(p.balance) : ""}</td><td className="text-right tabular-nums">{p.moved != null ? fmt(p.moved) : ""}</td>
-                  <td className="pl-2">{p.roles ?? ""}</td><td className={cn(p.problem && "text-destructive")}>{p.problem ?? ""}</td>
-                </tr>))}</tbody>
-            </Table>
-          </div>
+          <LedgerList<(typeof current.plan)[number]> id="gl-migration-plan" rows={current.plan} rowKey={(p) => `${p.source_code}-${p.target_code}-${current.plan.indexOf(p)}`} testId="migration-plan" rowTestId="migration-plan-row" scope={current.id}
+            label={tr("gl:chart_migration.au")} empty="—"
+            columns={[
+              { key: "source", label: tr("gl:chart_migration.compte_source"), kind: "primary", text: (p) => `${p.source_code} ${p.source_name}`, cell: (p) => <><span className="font-mono">{p.source_code}</span> {p.source_name}</> },
+              { key: "target", label: tr("gl:chart_migration.compte_cible"), wide: true, text: (p) => `${p.target_code ?? ""} ${p.target_name ?? ""}`, cell: (p) => <><span className="font-mono">{p.target_code}</span> {p.target_name}</> },
+              text("action", tr("gl:chart_migration.action"), (p) => (p.action ? ACTION[p.action] : ""), { filter: "values" }),
+              { key: "ratio", label: tr("gl:chart_migration.cle"), ...RIGHT, text: (p) => p.ratio != null ? `${fmt(p.ratio)} %` : "", sort: (p) => Number(p.ratio ?? 0) },
+              { key: "balance", label: tr("gl:chart_migration.solde"), ...RIGHT, text: (p) => p.balance != null ? fmt(p.balance) : "", sort: (p) => Number(p.balance ?? 0) },
+              { key: "moved", label: tr("gl:chart_migration.reclasse"), ...RIGHT, text: (p) => p.moved != null ? fmt(p.moved) : "", sort: (p) => Number(p.moved ?? 0) },
+              text("roles", tr("gl:chart_migration.roles"), (p) => (p.roles == null ? "" : String(p.roles))),
+              { key: "problem", label: tr("gl:chart_migration.anomalie"), filter: "values", text: (p) => p.problem, cell: (p) => <span className={cn(p.problem && "text-destructive")}>{p.problem ?? ""}</span> },
+            ]} />
         </section>
       )}
 
       {migrations.length > 0 && (
-        <section aria-label={tr("gl:chart_migration.historique_des_migrations")} className="card-elevated overflow-x-auto">
-          <Table aria-label={tr("gl:chart_migration.au")} className="w-full text-xs">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("gl:chart_migration.simulee_le")}</th><th className="text-left">{tr("gl:chart_migration.date_de_migration")}</th><th className="text-left">{tr("gl:chart_migration.motif")}</th><th className="text-left">{tr("gl:chart_migration.etat")}</th></tr></thead>
-            <tbody>{migrations.map((m) => (
-              <tr key={m.id} data-testid="migration-row" onClick={() => setSelected(m.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", current?.id === m.id && "bg-primary/5")}>
-                <td className="p-2">{formatDateTime(m.simulated_at)}</td><td><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{formatDate(m.migration_date)}</Button></td><td>{m.reason}</td>
-                <td><StatusBadge status={STATUS[m.status][0]} label={STATUS[m.status][1]} /></td>
-              </tr>))}</tbody>
-          </Table>
+        <section aria-label={tr("gl:chart_migration.historique_des_migrations")} className="card-elevated min-w-0">
+          <LedgerList<(typeof migrations)[number]> id="gl-migrations" rows={migrations} rowKey={(m) => m.id} rowTestId="migration-row" onRow={(m) => setSelected(m.id)} rowClass={(m) => (current?.id === m.id ? "bg-primary/5" : undefined)}
+            label={tr("gl:chart_migration.historique_des_migrations")} empty="—"
+            columns={[
+              { key: "simulated", label: tr("gl:chart_migration.simulee_le"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (m) => formatDateTime(m.simulated_at), sort: (m) => m.simulated_at },
+              { key: "date", label: tr("gl:chart_migration.date_de_migration"), kind: "primary", text: (m) => formatDate(m.migration_date), sort: (m) => m.migration_date, cell: (m) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelected(m.id); }}>{formatDate(m.migration_date)}</Button> },
+              text("reason", tr("gl:chart_migration.motif"), (m) => m.reason, { wide: true }),
+              { key: "status", label: tr("gl:chart_migration.etat"), filter: "values", text: (m) => STATUS[m.status][1], cell: (m) => <StatusBadge status={STATUS[m.status][0]} label={STATUS[m.status][1]} /> },
+            ]} />
         </section>
       )}
     </div>

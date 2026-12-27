@@ -1,5 +1,5 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useSearchParams } from "react-router-dom";
 import { Loader2 } from "lucide-react";
@@ -72,30 +72,21 @@ function FrameworksTab() {
           {chart?.framework_version ? ` · version ${chart.framework_version}` : ""}{chart?.framework_code ? "" : tr("gl:frameworks.par_defaut_aucun_referentiel_applique")}</p>
         <p className="text-muted-foreground">{tr("gl:frameworks.changer_de_referentiel_est_une_migration_comptab")}</p>
       </div>
-      <div className="card-elevated overflow-x-auto">
-        <Table aria-label={tr("gl:frameworks.chart_frameworks")} className="w-full text-xs" data-testid="frameworks-table">
-          <thead><tr className="bg-muted/30 text-muted-foreground">
-            <th className="text-left p-2">{tr("gl:frameworks.referentiel_2")}</th><th className="text-left">{tr("gl:frameworks.nature")}</th><th className="text-left">{tr("gl:frameworks.pays_zone")}</th>
-            <th className="text-left">{tr("gl:frameworks.versions")}</th><th className="text-right">{tr("gl:frameworks.comptes_de_reference")}</th><th className="text-left pl-3">{tr("gl:frameworks.validation")}</th>
-          </tr></thead>
-          <tbody>
-            {(data?.frameworks ?? []).map((f) => (
-              <tr key={f.code} data-testid="framework-row" className={cn("border-t border-border/50 align-top", f.code === current && "bg-primary/5")}>
-                <td className="p-2"><p className="font-medium">{f.short_label ?? f.code} {f.code === current && <span className="text-primary">{tr("gl:frameworks.applique")}</span>}</p>
-                  <p className="text-muted-foreground">{f.name}</p></td>
-                <td>{KIND[f.kind] ?? f.kind}</td>
-                <td>{f.country ?? "—"}</td>
-                <td>{(data?.versions ?? []).filter((v) => v.framework_code === f.code).map((v) => (
-                  <div key={v.version} className="flex items-center gap-1.5 py-0.5">
-                    <span className="font-mono">{v.version}</span><span className="text-muted-foreground">{tr("gl:frameworks.des_le")} {formatDate(v.effective_from)}</span>
-                    <StatusBadge status={VERSION_STATUS[v.status]?.[0] ?? "neutral"} label={VERSION_STATUS[v.status]?.[1] ?? v.status} />
-                  </div>))}</td>
-                <td className="text-right tabular-nums">{data?.referenceCounts[f.code] ?? 0}</td>
-                <td className="pl-3">{f.is_validated ? <StatusBadge status="success" label={tr("gl:frameworks.valide")} /> : <StatusBadge status="warning" label={tr("gl:frameworks.a_valider_par_l_expert_comptable")} />}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+      <div className="card-elevated min-w-0">
+        <LedgerList<NonNullable<typeof data>["frameworks"][number]> id="gl-frameworks" rows={data?.frameworks ?? []} rowKey={(f) => f.code} testId="frameworks-table" rowTestId="framework-row" rowClass={(f) => (f.code === current ? "bg-primary/5" : undefined)}
+          label={tr("gl:frameworks.plans_et_referentiels")} empty="—"
+          columns={[
+            { key: "name", label: tr("gl:frameworks.referentiel_2"), kind: "primary", text: (f) => `${f.short_label ?? f.code} ${f.name}`, cell: (f) => <><p className="font-medium">{f.short_label ?? f.code} {f.code === current && <span className="text-primary">{tr("gl:frameworks.applique")}</span>}</p>
+              <p className="text-muted-foreground">{f.name}</p></> },
+            text("kind", tr("gl:frameworks.nature"), (f) => KIND[f.kind] ?? f.kind, { filter: "values" }), text("country", tr("gl:frameworks.pays_zone"), (f) => f.country),
+            { key: "versions", label: tr("gl:frameworks.versions"), wide: true, cell: (f) => (data?.versions ?? []).filter((v) => v.framework_code === f.code).map((v) => (
+              <div key={v.version} className="flex flex-wrap items-center gap-1.5 py-0.5">
+                <span className="font-mono">{v.version}</span><span className="text-muted-foreground">{tr("gl:frameworks.des_le")} {formatDate(v.effective_from)}</span>
+                <StatusBadge status={VERSION_STATUS[v.status]?.[0] ?? "neutral"} label={VERSION_STATUS[v.status]?.[1] ?? v.status} />
+              </div>)) },
+            { key: "accounts", label: tr("gl:frameworks.comptes_de_reference"), ...RIGHT, text: (f) => String(data?.referenceCounts[f.code] ?? 0), sort: (f) => data?.referenceCounts[f.code] ?? 0 },
+            { key: "valid", label: tr("gl:frameworks.validation"), filter: "values", text: (f) => f.is_validated ? tr("gl:frameworks.valide") : tr("gl:frameworks.a_valider_par_l_expert_comptable"), cell: (f) => f.is_validated ? <StatusBadge status="success" label={tr("gl:frameworks.valide")} /> : <StatusBadge status="warning" label={tr("gl:frameworks.a_valider_par_l_expert_comptable")} /> },
+          ]} />
       </div>
     </div>
   );
@@ -110,38 +101,28 @@ function RulesTab() {
   const set = useSetQualityRule();
   if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>;
   if (error) return <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>;
+  const rules = data?.rules ?? [];
+  const ruleOf = (r: (typeof rules)[number]) => { const o = data?.overrides.find((x) => x.rule_code === r.rule_code); return { o, eff: effectiveRule(r, o) }; };
   return (
     <div className="space-y-2">
       {!canEdit && <p className="text-[11px] text-muted-foreground">{tr("gl:frameworks.lecture_seule_le_droit_administrer_les_plans")}</p>}
-      <div className="card-elevated overflow-x-auto">
-        <Table aria-label={tr("gl:frameworks.chart_frameworks")} className="w-full text-xs" data-testid="quality-rules">
-          <thead><tr className="bg-muted/30 text-muted-foreground">
-            <th className="text-left p-2">{tr("gl:frameworks.regle")}</th><th className="text-left">{tr("gl:frameworks.gravite_du_referentiel")}</th><th className="text-left">{tr("gl:frameworks.actif")}</th>
-            <th className="text-left">{tr("gl:frameworks.gravite_pour_la_societe")}</th><th />
-          </tr></thead>
-          <tbody>
-            {(data?.rules ?? []).map((r) => {
-              const o = data?.overrides.find((x) => x.rule_code === r.rule_code);
-              const eff = effectiveRule(r, o);
-              return (
-                <tr key={r.rule_code} data-testid="quality-rule-row" className="border-t border-border/50">
-                  <td className="p-2"><p className="font-medium">{r.label}</p><p className="text-muted-foreground font-mono text-[10px]">{r.rule_code}
-                    {typeof r.params?.pattern === "string" ? ` · motif ${r.params.pattern}` : ""}</p></td>
-                  <td>{SEVERITIES.find(([v]) => v === r.severity)?.[1]}</td>
-                  <td><Switch aria-label={tr("gl:frameworks.activer_la_regle_label", { label: r.label })} checked={eff.enabled} disabled={!canEdit || set.isPending}
-                    onCheckedChange={(v) => set.mutate({ rule_code: r.rule_code, enabled: v, severity: o?.severity ?? null })} /></td>
-                  <td><select aria-label={tr("gl:frameworks.gravite_de_la_regle_label", { label: r.label })} className="h-7 rounded-md border border-input bg-background px-2 text-xs"
-                    value={eff.severity} disabled={!canEdit || !eff.enabled || set.isPending}
-                    onChange={(e) => set.mutate({ rule_code: r.rule_code, enabled: eff.enabled, severity: e.target.value as Severity })}>
-                    {SEVERITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                  </select></td>
-                  <td className="pr-2 text-right">{canEdit && o && <Button size="sm" variant="ghost" className="h-6 text-[10px]"
-                    onClick={() => set.mutate({ rule_code: r.rule_code, reset: true })}>{tr("gl:frameworks.retablir")}</Button>}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
+      <div className="card-elevated min-w-0">
+        <LedgerList<(typeof rules)[number]> id="gl-quality-rules" rows={rules} rowKey={(r) => r.rule_code} testId="quality-rules" rowTestId="quality-rule-row"
+          label={tr("gl:frameworks.regle")} empty="—"
+          columns={[
+            { key: "rule", label: tr("gl:frameworks.regle"), kind: "primary", text: (r) => r.label, cell: (r) => <><p className="font-medium">{r.label}</p><p className="font-mono text-[10px] text-muted-foreground">{r.rule_code}
+              {typeof r.params?.pattern === "string" ? ` · motif ${r.params.pattern}` : ""}</p></> },
+            text("severity", tr("gl:frameworks.gravite_du_referentiel"), (r) => SEVERITIES.find(([v]) => v === r.severity)?.[1], { filter: "values" }),
+            { key: "active", label: tr("gl:frameworks.actif"), cell: (r) => <Switch aria-label={tr("gl:frameworks.activer_la_regle_label", { label: r.label })} checked={ruleOf(r).eff.enabled} disabled={!canEdit || set.isPending}
+              onCheckedChange={(v) => set.mutate({ rule_code: r.rule_code, enabled: v, severity: ruleOf(r).o?.severity ?? null })} /> },
+            { key: "own", label: tr("gl:frameworks.gravite_pour_la_societe"), cell: (r) => <select aria-label={tr("gl:frameworks.gravite_de_la_regle_label", { label: r.label })} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs md:w-auto"
+              value={ruleOf(r).eff.severity} disabled={!canEdit || !ruleOf(r).eff.enabled || set.isPending}
+              onChange={(e) => set.mutate({ rule_code: r.rule_code, enabled: ruleOf(r).eff.enabled, severity: e.target.value as Severity })}>
+              {SEVERITIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select> },
+            { key: "reset", label: "", kind: "actions", pin: "end", cell: (r) => canEdit && ruleOf(r).o && <Button size="sm" variant="ghost" className="text-xs md:h-7"
+              onClick={() => set.mutate({ rule_code: r.rule_code, reset: true })}>{tr("gl:frameworks.retablir")}</Button> },
+          ]} />
       </div>
       <p className="text-[11px] text-muted-foreground">{tr("gl:frameworks.une_regle_desactivee_n_est_plus_controlee")}</p>
     </div>

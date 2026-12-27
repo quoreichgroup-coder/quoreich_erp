@@ -24,6 +24,10 @@ export const amount = <T,>(key: string, label: string, of: (row: T) => number, b
 export const day = <T,>(key: string, label: string, of: (row: T) => string | null): GridColumn<T> =>
   ({ key, label, cellClassName: "tabular-nums md:whitespace-nowrap", text: (row) => dateFr(of(row) ?? ""), sort: (row) => of(row), cell: (row) => (of(row) ? dateFr(of(row)!) : "—") });
 
+/** Texte simple ; une valeur absente s'affiche « — ». */
+export const text = <T,>(key: string, label: string, of: (row: T) => string | null | undefined, extra: Partial<GridColumn<T>> = {}): GridColumn<T> =>
+  ({ key, label, text: of, cell: (row) => of(row) || "—", ...extra });
+
 /** Efface filtres, tri et ordre des colonnes ; absent tant que la liste est dans son état normal. */
 export function ClearGrid<T>({ grid }: { grid: Grid<T> }) {
   if (grid.activeFilters === 0 && grid.sorts.length === 0) return null;
@@ -40,19 +44,19 @@ export function TotalBar({ testId, label, values, note }: { testId: string; labe
 }
 
 /** Page affichée d'une liste ; un tri, un filtre ou une autre recherche (`scope`) ramène à la première page. */
-export function useLedgerPage<T>(grid: Grid<T>, scope = "") {
+export function useLedgerPage<T>(grid: Grid<T>, scope = "", size = PAGE) {
   const [page, setPage] = useState(0);
   const key = `${grid.viewKey}|${scope}`;
   useEffect(() => { setPage(0); }, [key]);
-  const pages = Math.max(1, Math.ceil(grid.rows.length / PAGE));
+  const pages = Math.max(1, Math.ceil(grid.rows.length / size));
   const current = Math.min(page, pages - 1);
-  return { rows: grid.rows.slice(current * PAGE, (current + 1) * PAGE),
-    bar: <PaginationBar page={current} totalPages={pages} totalItems={grid.rows.length} pageSize={PAGE} onPageChange={setPage} /> };
+  return { rows: grid.rows.slice(current * size, (current + 1) * size),
+    bar: <PaginationBar page={current} totalPages={pages} totalItems={grid.rows.length} pageSize={size} onPageChange={setPage} /> };
 }
 
 type LedgerRows<T> = {
   label: string; empty: ReactNode; rowKey: (row: T) => string;
-  testId?: string; rowTestId?: string; onRow?: (row: T) => void; rowClass?: (row: T) => string | undefined;
+  testId?: string; rowTestId?: string | ((row: T) => string); onRow?: (row: T) => void; rowClass?: (row: T) => string | undefined;
   /** Cellules d'en-tête entières (case « tout sélectionner »). */
   heads?: Record<string, ReactElement>;
   /** Détail ouvert sous la ligne ; il garde la largeur visible même si la liste défile. */
@@ -60,6 +64,7 @@ type LedgerRows<T> = {
 };
 
 export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTestId, onRow, rowClass, heads, detail }: LedgerRows<T> & { grid: Grid<T>; page: ReturnType<typeof useLedgerPage<T>> }) {
+  const idOfRow = (row: T) => (typeof rowTestId === "function" ? rowTestId(row) : rowTestId);
   return <div className="@container min-w-0">
     <div className="overflow-x-auto">
       <Table className={DENSE} mobileColumns={grid.mobileColumns} aria-label={label} data-testid={testId}>
@@ -70,8 +75,8 @@ export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTe
           {page.rows.map((row) => {
             const open = detail?.(row);
             return <Fragment key={rowKey(row)}>
-              <TableRow data-testid={rowTestId} className={cn(onRow && "cursor-pointer", rowClass?.(row))} onClick={onRow && (() => onRow(row))}>{grid.cells(row)}</TableRow>
-              {open && <TableRow data-testid={rowTestId && `${rowTestId}-detail`} className="bg-muted/20 hover:bg-muted/20"><TableCell colSpan={grid.span} className="md:!px-0">
+              <TableRow data-testid={idOfRow(row)} className={cn(onRow && "cursor-pointer", rowClass?.(row))} onClick={onRow && (() => onRow(row))}>{grid.cells(row)}</TableRow>
+              {open && <TableRow data-testid={rowTestId && `${idOfRow(row)}-detail`} className="bg-muted/20 hover:bg-muted/20"><TableCell colSpan={grid.span} className="md:!px-0">
                 <div className="md:sticky md:left-0 md:w-[100cqw] md:px-6">{open}</div></TableCell></TableRow>}
             </Fragment>;
           })}
@@ -82,16 +87,25 @@ export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTe
   </div>;
 }
 
-/** Liste comptable complète : colonnes, tri, filtres et pages. `onFilter` : un filtre a changé, une sélection doit se vider. */
-export function LedgerList<T>({ id, columns, rows, scope, onFilter, ...table }: LedgerRows<T> & {
+/**
+ * Liste comptable complète : colonnes, tri, filtres et pages. `onFilter` : un filtre a changé, une sélection doit se vider.
+ * `tools` (export, impression) et `total` reçoivent les lignes filtrées, toutes pages confondues.
+ */
+export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total, sortable, pageSize, heads, ...table }: Omit<LedgerRows<T>, "heads"> & {
   id: string; columns: GridColumn<T>[]; rows: readonly T[]; scope?: string; onFilter?: () => void;
+  tools?: (rows: T[]) => ReactNode; total?: (rows: T[]) => ReactNode;
+  /** Faux quand l'ordre des lignes porte le sens (solde progressif). */
+  sortable?: boolean; pageSize?: number;
+  heads?: Record<string, ReactElement> | ((shown: T[], page: T[]) => Record<string, ReactElement>);
 }) {
-  const grid = useGrid<T>(id, columns, rows);
-  const page = useLedgerPage(grid, scope);
+  const grid = useGrid<T>(id, columns, rows, { sortable });
+  const page = useLedgerPage(grid, scope, pageSize);
   const latest = useRef(onFilter);
   latest.current = onFilter;
   useEffect(() => { latest.current?.(); }, [grid.filterKey]);
-  return <><div className="flex justify-end empty:hidden"><ClearGrid grid={grid} /></div><LedgerTable {...table} grid={grid} page={page} /></>;
+  return <><div className="flex flex-wrap items-center justify-end gap-2 empty:hidden"><ClearGrid grid={grid} />{tools?.(grid.rows)}</div>
+    <LedgerTable {...table} heads={typeof heads === "function" ? heads(grid.rows, page.rows) : heads} grid={grid} page={page} />
+    {grid.rows.length > 0 && total?.(grid.rows)}</>;
 }
 
 /** Un total par compte : le résumé comptable d'un lot. */

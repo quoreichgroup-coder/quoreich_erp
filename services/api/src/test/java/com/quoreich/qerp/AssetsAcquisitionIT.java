@@ -296,6 +296,11 @@ class AssetsAcquisitionIT {
       assertThat(query(ADMIN, "SELECT list_asset_acquisition_sources()::text")).doesNotContain(pending.line());
       assertThatThrownBy(() -> allocate(ADMIN, pending, category("2441"))).hasMessageContaining("indisponible");
       reverse(pending);
+      // V497 : annulée à une autre date, la facture et son annulation attendent toutes les deux et partent ensemble.
+      String jour = query(ADMIN, "SELECT max(entry_date)::text FROM journal_entries WHERE status = 'pending' AND tenant_id = '" + TENANT + "'");
+      if (jour != null) {
+        query(ADMIN, "SELECT transfer_gl_snapshot('AP', '" + jour + "', gl_transfer_snapshot('AP', '" + jour + "') ->> 'token')::text");
+      }
     } finally {
       owner("UPDATE public.gl_transfer_settings SET timing = 'on_post' WHERE tenant_id = '" + TENANT + "' AND module_code = 'AP'");
     }

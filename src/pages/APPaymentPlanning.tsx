@@ -1,10 +1,10 @@
-import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useRef, useState } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { SettlementDialog } from "@/components/SettlementDialog";
@@ -18,7 +18,7 @@ import { useAPInvoices, useAPPaymentMethods, useSuppliers } from "@/hooks/use-ap
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import { useMyAccess } from "@/hooks/use-my-access";
 import {
-  availableCash, dueState, DUE_STATE_LABELS, methodOptions, outflowTimeline, payableInvoices, planningTotals, type DueState,
+  availableCash, dueState, DUE_STATE_LABELS, methodOptions, outflowTimeline, payableInvoices, planningTotals, type DueState, type PlannedInvoice,
 } from "@/lib/ap-payment-planning";
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
@@ -31,7 +31,7 @@ const STATE_BADGE: Record<DueState, string> = { overdue: "error", week: "warning
  * (V36), qui refuse un montant supérieur au reste dû et un double paiement.
  */
 export default function APPaymentPlanning() {
-  useTranslation("payables");
+  useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
   const today = new Date().toISOString().slice(0, 10);
   const { data: invoices = [], isPending, isError, error } = useAPInvoices();
@@ -89,46 +89,25 @@ export default function APPaymentPlanning() {
                 <p className="text-xs font-medium text-foreground">{tr("payables:planning.schedule")}</p>
                 <p className="text-[10px] text-muted-foreground mt-0.5">{tr("payables:planning.schedule_hint", { count: items.length, method: defaultMethod })}</p>
               </div>
-              <p className="text-xs tabular-nums">{tr("payables:planning.total_due")} <span className="font-semibold">{fmt(totals.total)} {base}</span></p>
             </div>
-            <div className="overflow-x-auto">
-              <Table aria-label={tr("payables:planning.schedule")} className="data-table">
-                <thead>
-                  <tr>
-                    <th>{tr("payables:planning.col_supplier")}</th>
-                    <th>{tr("payables:planning.col_invoice")}</th>
-                    <th>{tr("payables:planning.col_due")}</th>
-                    <th>{tr("payables:planning.col_state")}</th>
-                    <th className="text-right">{tr("payables:planning.col_outstanding", { currency: base })}</th>
-                    <th><span className="sr-only">{tr("payables:planning.col_actions")}</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {items.length === 0 ? (
-                    <tr><td colSpan={6} className="text-center py-6 text-muted-foreground">{tr("payables:planning.empty")}</td></tr>
-                  ) : items.map((inv) => {
-                    const state = dueState(inv.due_date, today);
-                    return (
-                      <tr key={inv.id}>
-                        <td className="font-medium text-foreground">{inv.supplier_name}</td>
-                        <td className="tabular-nums text-muted-foreground">{inv.invoice_number}</td>
-                        <td className={cn("tabular-nums", state === "overdue" && "text-destructive font-medium")}>{dateFr(inv.due_date)}</td>
-                        <td><StatusBadge status={STATE_BADGE[state]} label={DUE_STATE_LABELS[state]} /></td>
-                        <td className="text-right tabular-nums font-medium">{fmt(inv.outstanding)}</td>
-                        <td className="text-right">
-                          {canPay && (
-                            <Button size="sm" variant="outline" className="h-7 text-xs" aria-label={tr("payables:planning.pay_label", { number: inv.invoice_number })}
-                              onClick={(e) => { trigger.current = e.currentTarget; setPayInv({ id: inv.id, supplier_id: inv.supplier_id }); }}>
-                              {tr("payables:planning.pay")}
-                            </Button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </Table>
-            </div>
+            <LedgerList<PlannedInvoice> id="ap-payment-planning" rows={items} rowKey={(inv) => inv.id} label={tr("payables:planning.schedule")}
+              empty={tr("payables:planning.empty")}
+              columns={[
+                text("supplier", tr("payables:planning.col_supplier"), (inv) => inv.supplier_name, { cellClassName: "font-medium text-foreground" }),
+                text("invoice", tr("payables:planning.col_invoice"), (inv) => inv.invoice_number, { kind: "primary", cellClassName: "tabular-nums" }),
+                { ...day<PlannedInvoice>("due", tr("payables:planning.col_due"), (inv) => inv.due_date),
+                  cell: (inv) => <span className={cn(dueState(inv.due_date, today) === "overdue" && "font-medium text-destructive")}>{dateFr(inv.due_date)}</span> },
+                { key: "state", label: tr("payables:planning.col_state"), filter: "values", text: (inv) => DUE_STATE_LABELS[dueState(inv.due_date, today)],
+                  cell: (inv) => { const state = dueState(inv.due_date, today); return <StatusBadge status={STATE_BADGE[state]} label={DUE_STATE_LABELS[state]} />; } },
+                amount("outstanding", tr("payables:planning.col_outstanding", { currency: base }), (inv) => inv.outstanding),
+                { key: "actions", label: tr("payables:planning.col_actions"), kind: "actions", pin: "end", cell: (inv) => canPay && (
+                  <Button size="sm" variant="outline" className="min-h-11 text-xs md:h-7 md:min-h-0" aria-label={tr("payables:planning.pay_label", { number: inv.invoice_number })}
+                    onClick={(e) => { trigger.current = e.currentTarget; setPayInv({ id: inv.id, supplier_id: inv.supplier_id }); }}>
+                    {tr("payables:planning.pay")}
+                  </Button>) },
+              ]}
+              total={(rows) => <TotalBar testId="ap-payment-planning-total" label={tr("payables:planning.total_due")}
+                values={[[tr("payables:planning.col_outstanding", { currency: base }), fmt(rows.reduce((s, inv) => s + inv.outstanding, 0))]]} />} />
           </div>
 
           {timeline.length > 0 && (

@@ -8,6 +8,7 @@ import { PageShell } from "@/components/PageShell";
 import { useDashboardKpis } from "@/hooks/use-dashboard-data";
 import { useERPAlerts } from "@/hooks/use-alerts-data";
 import { useAccessibleTenants, useConsolidatedCfoKpis } from "@/hooks/use-consolidated-cfo";
+import { fiscalYearText } from "@/components/FiscalYearLabel";
 import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
 import { Link, useNavigate } from "react-router-dom";
 import { RevenueChart } from "@/components/RevenueChart";
@@ -118,7 +119,7 @@ const Index = () => {
             <div>
               <PageHeader className="mb-4" title={<>Tableau de bord</>} />
               <p className="text-xs text-muted-foreground">
-                {fiscalYear ? `Exercice ${fiscalYear.code} (${fiscalYear.start_date} → ${fiscalYear.end_date})` : "Aucun exercice en cours : définissez-le dans Paramètres → Exercices et périodes"}
+                {fiscalYear ? fiscalYearText(fiscalYear) : "Aucun exercice en cours : définissez-le dans Paramètres → Exercices et périodes"}
               </p>
             </div>
 
