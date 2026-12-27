@@ -41,7 +41,7 @@ function nextDue(plan: MaintenancePlan): string {
   const next = plan.next ?? [];
   const known = next.filter((n) => !n.waiting_completion)
     .sort((a, b) => (a.due_date ?? "").localeCompare(b.due_date ?? "") || Number(a.due_counter ?? 0) - Number(b.due_counter ?? 0))[0];
-  if (known) return due(known, plan.point_unit);
+  if (known) return `${due(known, plan.point_unit)}${known.held ? ` (${tr("maintenance:plan.held")})` : ""}`;
   return next.length ? tr("maintenance:plan.waiting") : "—";
 }
 
@@ -219,10 +219,11 @@ function PlanPanel({ tenantId, plan, setup, canEdit, busy, onClose, onEdit, onSc
     [tr("maintenance:preventive.echeance_suivante_calculee"), plan.scheduling === "from_completion"
       ? tr("maintenance:messages.depuis_la_realisation_precedente") : tr("maintenance:messages.sur_un_rythme_fixe")],
     [tr("maintenance:plan.start"), byCounter ? counter(plan.start_counter, unit) : formatDate(plan.start_date)],
-    [tr("maintenance:plan.horizon"), byCounter ? counter(plan.counter_call_offset, unit)
-      : tr(plan.call_horizon_days == null ? "maintenance:plan.horizon_inherited" : "maintenance:plan.horizon_own",
+    [tr("maintenance:plan.horizon"), plan.call_horizon_pct != null ? tr("maintenance:plan.horizon_percent", { n: plan.call_horizon_pct })
+      : byCounter ? counter(plan.counter_call_offset, unit) : tr(plan.call_horizon_days == null ? "maintenance:plan.horizon_inherited" : "maintenance:plan.horizon_own",
         { n: plan.call_horizon_days ?? setup.settings.default_call_horizon_days ?? 14 })],
   ];
+  if (plan.scheduling === "fixed") facts.push([tr("maintenance:plan.wait_fact"), tr(plan.wait_previous ? "maintenance:plan.wait_yes" : "maintenance:plan.wait_no")]);
   if (byCounter) facts.push([tr("maintenance:preventive.compteur"), `${plan.point_code} : ${plan.current_counter !== null
     ? counter(plan.current_counter, unit) : tr("maintenance:preventive.aucun_releve_2")}`]);
   if (plan.strategy_code) facts.push([tr("maintenance:preventive.strategie"), plan.strategy_code]);
@@ -258,7 +259,8 @@ function PlanPanel({ tenantId, plan, setup, canEdit, busy, onClose, onEdit, onSc
           rows={plan.cycles.map((c) => {
             const next = active ? plan.next?.find((n) => n.cycle_id === c.id) : undefined;
             return { key: c.id, cells: [c.label, every(c), c.task_list_code ?? tr("maintenance:plan.no_task_list"),
-              !next ? "—" : next.waiting_completion ? tr("maintenance:plan.waiting") : due(next, unit)] };
+              !next ? "—" : next.waiting_completion ? tr("maintenance:plan.waiting")
+                : <>{due(next, unit)}{next.held && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.held")}</div>}</>] };
           })} />
       </Section>
       <PlanForecastSection tenantId={tenantId} prefix="eam-plan-panel" data={{ id: plan.id }} unit={unit}

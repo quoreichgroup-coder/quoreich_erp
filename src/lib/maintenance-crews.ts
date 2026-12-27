@@ -113,6 +113,42 @@ export function presetLabel(cycle: string): string {
   return tr("maintenance:crews.preset", { worked: worked.length, rest: hours.length - worked.length, hours: String(worked[0] ?? 0) });
 }
 
+const shiftDay = (iso: string, n: number) => new Date((dayNumber(iso) + n) * 86_400_000).toISOString().slice(0, 10);
+const validDay = (iso: string) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && !Number.isNaN(Date.parse(iso));
+
+/** Rotation « travail puis repos » à heures égales : jours travaillés, jours de repos, heures par jour. null pour un cycle plus composé. */
+export interface SimpleCycle { work: number; rest: number; hours: number }
+export function simpleCycle(pattern: number[]): SimpleCycle | null {
+  const work = pattern.findIndex((h) => h === 0), n = work === -1 ? pattern.length : work;
+  if (n === 0 || pattern.slice(0, n).some((h) => h !== pattern[0]) || pattern.slice(n).some((h) => h !== 0)) return null;
+  return { work: n, rest: pattern.length - n, hours: pattern[0] };
+}
+export const cyclePattern = (c: SimpleCycle): number[] => [...Array<number>(c.work).fill(c.hours), ...Array<number>(c.rest).fill(0)];
+
+/** Dates d'un tour : la montée et la descente sont travaillées, le repos va du lendemain à la veille de la montée suivante. */
+export interface TurnDates { up: string; down: string; next: string }
+export const turnDates = (up: string, c: SimpleCycle): TurnDates => ({ up, down: shiftDay(up, c.work - 1), next: shiftDay(up, c.work + c.rest) });
+/** Nouvelle descente : le nombre de jours travaillés change, la durée du repos reste. null si elle précède la montée. */
+export function withDown(c: SimpleCycle, up: string, down: string): SimpleCycle | null {
+  if (![up, down].every(validDay)) return null;
+  const work = dayNumber(down) - dayNumber(up) + 1;
+  return work >= 1 && work + c.rest <= 366 ? { ...c, work } : null;
+}
+/** Cycle donné par trois dates ; null si la descente précède la montée, si la montée suivante ne la suit pas, ou au-delà de 366 jours. */
+export function cycleFromDates({ up, down, next }: TurnDates, hours: number): SimpleCycle | null {
+  if (![up, down, next].every(validDay) || !(hours > 0 && hours <= 24)) return null;
+  const work = dayNumber(down) - dayNumber(up) + 1, rest = dayNumber(next) - dayNumber(down) - 1;
+  return work >= 1 && rest >= 0 && work + rest <= 366 ? { work, rest, hours } : null;
+}
+
+/** Où en est une équipe un jour donné : en service jusqu'à la descente, ou en repos jusqu'à la montée. null sans rotation simple. */
+export function crewTurn(pattern: number[], start: string, day: string): { on: boolean; until: string } | null {
+  const c = simpleCycle(pattern);
+  if (!c || c.rest === 0) return null;
+  const i = cycleIndex(day, start, pattern.length);
+  return i < c.work ? { on: true, until: shiftDay(day, c.work - 1 - i) } : { on: false, until: shiftDay(day, pattern.length - i) };
+}
+
 /** Ce que suit la capacité d'un poste : ses équipes et leurs cycles, sinon son effectif et son calendrier. */
 export function capacityBasis(center: { hours_per_day?: number; headcount?: number;
   crews?: { code: string; name: string; day_hours: number[] | null; headcount: number | null; members: number }[] }): string {

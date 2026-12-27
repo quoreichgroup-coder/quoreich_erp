@@ -76,3 +76,30 @@ test("lot E : actions groupées sur les plans, prévision dans la fiche", async 
   await page.getByRole("button", { name: "Ouvrir le plan PL-0" }).click();
   await expect(page.getByTestId("eam-plan-panel").getByTestId("eam-plan-forecast").locator("tbody tr")).toHaveCount(12);
 });
+
+for (const width of [390, 1440]) test(`V509 à ${width}px : avance en part du cycle, avance trop longue signalée, attente de l'ordre précédent`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(PLANS);
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Nom *").fill("Graissage hebdomadaire");
+  await d.getByLabel("Intervalle *").fill("1");
+  await d.locator("#eam-plan-lead").selectOption("own");
+  await expect(d.getByRole("button", { name: "Enregistrer et programmer" })).toBeDisabled();
+  await d.getByLabel("Appel en avance, en jours *").fill("45");
+  await expect(d.getByTestId("eam-plan-lead-capped")).toContainText("au plus tôt à l'échéance précédente");
+  await expect(d.getByTestId("eam-plan-forecast")).toContainText("pour préparer");
+
+  await d.locator("#eam-plan-lead").selectOption("percent");
+  await expect(d.getByTestId("eam-plan-lead-capped")).toHaveCount(0);
+  await expect(d.locator("#eam-plan-percent")).toHaveValue("80");
+  await d.locator("#eam-plan-percent").fill("120");
+  await expect(d.getByRole("button", { name: "Enregistrer et programmer" })).toBeDisabled();
+  await d.locator("#eam-plan-percent").fill("75");
+  await d.getByLabel("Attendre que l'ordre précédent soit fait").click();
+  await tenue(page, "formulaire");
+  const envoi = ecriture(page, "save_plan");
+  await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
+  expect(await envoi).toMatchObject({ call_horizon_pct: 75, call_horizon_days: null, wait_previous: true });
+});

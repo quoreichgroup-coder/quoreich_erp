@@ -92,6 +92,14 @@ test("gantt : tableau des ordres, situations, opérations, indicateur, légende 
   await expect(ressources.getByTestId("eam-gantt-person")).toHaveCount(3);
   await expect(ressources.getByTestId("eam-gantt-person").last()).toContainText("hors équipe");
   await expect(ressources.getByTestId("eam-gantt-person").last()).toContainText("/—");
+  // V508 : l'équipe dit quand elle travaille et quand elle se repose ; un jour de repos porte sa lettre, jamais une couleur seule.
+  const equipe = ressources.getByTestId("eam-gantt-crew");
+  await expect(equipe).toHaveCount(1);
+  await expect(equipe.locator("[data-state=work]").first()).toContainText("travail");
+  await expect(equipe.locator("[data-state=rest]").first()).toHaveAttribute("title", /Équipe A · repos : .+ → .+/);
+  const issa = ressources.getByTestId("eam-gantt-person").nth(1);
+  await expect(issa.locator("[data-off=rest]").first()).toHaveText("R");
+  await expect(page.getByTestId("eam-gantt-crew-legend")).toContainText("Repos (R)");
   await expect(ressources).toContainText("12 h sans personne affectée");
 
   // Les deux cadres défilent ensemble : une colonne du bas reste sous la même colonne du haut.

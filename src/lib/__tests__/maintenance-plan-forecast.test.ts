@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cyclesReady, forecastMonths, immediateCalls, type PlanForecast, type PlanForecastCall } from "@/lib/maintenance-plan-forecast";
+import { cyclesReady, forecastMonths, immediateCalls, leadExceedsCycle, preparationDays, type PlanForecast, type PlanForecastCall } from "@/lib/maintenance-plan-forecast";
 
 const call = (due: string | null, on: string | null = due): PlanForecastCall =>
   ({ due_date: due, due_counter: null, call_date: on, estimated: false, waiting_completion: false, cycles: ["Mensuel"] });
@@ -16,6 +16,18 @@ describe("prévision d'un plan", () => {
   });
   it("arrête la frise au dernier appel listé quand la liste est coupée", () => {
     expect(forecastMonths(forecast([call("2026-12-28"), call("2027-01-04")], { more: true, months: 12 })).map((m) => m.month)).toEqual(["2026-12", "2027-01"]);
+  });
+  it("donne les jours pour préparer, comptés d'aujourd'hui quand l'ordre naît tout de suite", () => {
+    expect(preparationDays(call("2027-01-26", "2027-01-20"), "2026-12-27")).toBe(6);
+    expect(preparationDays(call("2026-12-30", "2026-12-01"), "2026-12-27")).toBe(3);
+    expect(preparationDays(call("2026-12-20", "2026-12-20"), "2026-12-27")).toBe(0);
+    expect(preparationDays(call(null, null), "2026-12-27")).toBeNull();
+  });
+  it("signale une avance plus longue que le cycle le plus court", () => {
+    expect(leadExceedsCycle([cycle("1")], 30)).toBe(false);
+    expect(leadExceedsCycle([cycle("1")], 31)).toBe(true);
+    expect(leadExceedsCycle([cycle("12"), { ...cycle("1"), unit: "week" }], 14)).toBe(true);
+    expect(leadExceedsCycle([cycle("")], 14)).toBe(false);
   });
   it("sans date connue, pas de frise", () => expect(forecastMonths(forecast([call(null)]))).toEqual([]));
   it("refuse un intervalle nul ou décimal, sauf au compteur", () => {

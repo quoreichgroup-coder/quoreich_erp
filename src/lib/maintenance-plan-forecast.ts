@@ -3,6 +3,7 @@ import { parseAmount, type PlanCycleDraft } from "@/lib/maintenance";
 /** Un appel prévu : un ordre, même quand plusieurs cycles tombent ensemble. */
 export interface PlanForecastCall {
   due_date: string | null; due_counter: number | null; call_date: string | null; estimated: boolean; waiting_completion: boolean; cycles: string[];
+  /** V509 : le plan attend que l'ordre précédent soit fait. */ held?: boolean;
 }
 export interface PlanForecast { calls: PlanForecastCall[]; more: boolean; months: number; today: string }
 
@@ -12,6 +13,20 @@ export function cyclesReady(cycles: PlanCycleDraft[], kind: "time" | "counter"):
     const n = parseAmount(c.interval) ?? 0;
     return n > 0 && (kind === "counter" || (Number.isInteger(n) && n <= 1200));
   });
+}
+
+const DAY = 86_400_000;
+/** Jours pour préparer le travail : de la création de l'ordre (aujourd'hui au plus tôt) à l'échéance. */
+export function preparationDays(call: PlanForecastCall, today: string): number | null {
+  if (!call.due_date || !call.call_date) return null;
+  const from = call.call_date > today ? call.call_date : today;
+  return Math.max(0, Math.round((Date.parse(call.due_date) - Date.parse(from)) / DAY));
+}
+
+/** Avance plus longue que le cycle le plus court : l'ordre attend alors l'échéance précédente (même règle que la base, V509). */
+export function leadExceedsCycle(cycles: PlanCycleDraft[], days: number): boolean {
+  const length = { day: 1, week: 7, month: 30, counter: Infinity };
+  return cycles.some((c) => { const n = parseAmount(c.interval) ?? 0; return n > 0 && days > n * length[c.unit]; });
 }
 
 /** Ordres créés dès que le plan est programmé : la date de création est déjà atteinte. */

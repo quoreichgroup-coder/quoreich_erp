@@ -100,7 +100,9 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 6. **Calendriers** : jours ouvrés et exceptions datées. Une exception remplace les heures du jour.
 7. **Équipes** : chaque société définit ses propres rotations.
    - **Cycle** : choisir un cycle courant (7/7, 14/14, 21/21, 2/2, 5/2) ou écrire le sien. « 7x12, 7x0 » veut dire 7 jours à 12 h puis 7 jours de repos ;
-   - **Équipe** : poste, cycle et premier jour du cycle. Pour deux équipes qui se relaient en 7/7, prendre le même cycle et décaler le premier jour de 7 jours ;
+   - **Équipe** : poste, cycle, puis trois dates. Le **jour de montée** peut tomber n'importe quel jour de la semaine. Le **jour de descente** est le dernier jour travaillé. La **montée suivante** ferme le repos. Changer la descente garde la durée du repos ;
+   - **Dates au choix** : prendre « Choisir mes jours de montée et de descente » dans la liste des cycles, ou modifier les dates proposées. Le cycle correspondant est repris s'il existe, sinon créé ;
+   - **Relève** : pour deux équipes qui se relaient en 7/7, garder les mêmes durées et décaler le jour de montée de 7 jours ;
    - **Membres ou effectif** : nommer les personnes, ou saisir seulement l'effectif. L'effectif compte les jours où aucun membre n'est rattaché ;
    - un poste **sans équipe** suit son effectif et son calendrier de jours ouvrés.
    La maintenance voit seulement « absent », jamais le motif.
@@ -200,7 +202,9 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 - **Stratégies** : cycles (jours, semaines, mois, compteur) et paquets ;
 - **Plans** : calendaires ou au compteur. Pour chaque cycle, choisir la **gamme** (*task list* dans SAP) : l'ordre créé reprend ses opérations, contrôles et pièces. Sans gamme, l'ordre naît vide et reste à préparer. Une gamme avec pièces exige le **dépôt de sortie**. Si la gamme n'existe pas encore, **Créer une gamme** l'ouvre sans quitter le plan ; elle est libérée puis choisie (`maintenance.engineering`) ;
 - **Prévision des appels** : avant d'enregistrer, le plan montre ses prochains appels et la date de création de chaque ordre. Vous pouvez aussi l'enregistrer sans le programmer ;
-- **Appel en avance** : nombre de jours avant l'échéance où l'ordre est créé (vide : réglage de la société) ;
+- **Appel en avance** : quand l'ordre est créé. Trois choix : le réglage de la société, un nombre de jours avant l'échéance, ou une **part du cycle écoulée** (80 % d'un cycle de 30 jours : jour 24, soit 6 jours pour préparer). L'ordre n'est jamais créé avant l'échéance précédente du même cycle. La prévision affiche les jours restants pour préparer ;
+- **Attendre que l'ordre précédent soit fait** (rythme fixe) : un seul ordre ouvert à la fois pour chaque cycle, sans changer les dates du plan ;
+- **Cycles qui tombent le même jour** : un seul ordre, avec les gammes de chaque cycle ;
 - **Détail d'un plan** : cliquer sur son code. On y voit la prochaine échéance, la dernière réalisation, l'erreur éventuelle avec « Relancer ce plan », et **tout l'historique des appels** ;
 - **Modifier** : nom, gamme, dépôt, priorité, nouveaux cycles. Une fois le plan appelé, le départ, le mode de calcul et l'intervalle des cycles appelés ne changent plus, et un cycle appelé ne se retire plus ;
 - **Suspendre** : le plan ne crée plus d'ordres. À la réactivation, une seule échéance dépassée est rattrapée par cycle ;
@@ -214,7 +218,9 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 
 Onglet **Planification** :
 - **Gantt** des ordres ; on déplace un ordre à la souris ou au clavier. La frise montre une période du calendrier : semaine, mois, trimestre ou semestre. « Période précédente » et « Période suivante » ajoutent la période voisine sans enlever celle affichée ;
-- **sous le Gantt**, l'onglet Ressources donne la charge et la capacité de chaque poste par jour, puis de chaque technicien quand on déplie le poste. Le poste déplié dit aussi quelle rotation il suit. L'onglet Indicateurs donne les ordres, les heures, le taux de charge et les arrêts ;
+- **sous le Gantt**, l'onglet Ressources donne la charge et la capacité de chaque poste par jour, puis de chaque technicien quand on déplie le poste. Le poste déplié dit aussi quelle rotation il suit. Chaque équipe y montre ses périodes : bande bleue « Travail », bande hachurée « Repos ». Un technicien absent du planning ce jour-là porte une lettre : R repos, F férié, A absent ;
+- sur un jour de repos, des heures prévues restent affichées en rouge : le travail est planifié sur une personne qui n'est pas là ;
+- l'onglet **Indicateurs** donne les ordres, les heures, le taux de charge et les arrêts ;
 - **Semaine** : heures disponibles, prévues, terminées, réalisées et ajoutées par jour ; qui travaille quand, avec les surcharges ; ce qui était prévu et n'est pas terminé ; les motifs de report. L'objectif de charge se règle dans Paramètres, Fiabilité ;
 - **charge des postes** : un tableau trié et filtré comme les autres. Un poste ouvre sa charge dans le temps et les opérations qui la font ;
 - **calcul de la charge** : heures **restantes** des ordres ouverts. Les heures déjà confirmées et les opérations terminées ne comptent plus. Une opération longue se répartit sur les jours travaillés de la rotation, de son jour prévu à la fin de l'ordre. Sans jour propre, elle part du début de l'ordre. Exemple : 40 h pour une personne à 12 h par jour donnent 12, 12, 12 et 4 h. Avec deux personnes, la charge du jour double ;

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { FieldSelect, formatDate } from "@/components/maintenance/MaintenanceCommon";
 import { Section } from "@/components/maintenance/common/lines";
 import { usePlanForecast } from "@/hooks/use-maintenance";
-import { forecastMonths, immediateCalls } from "@/lib/maintenance-plan-forecast";
+import { forecastMonths, immediateCalls, preparationDays } from "@/lib/maintenance-plan-forecast";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -33,6 +33,8 @@ export function PlanForecastSection({ tenantId, data, unit, note, prefix }: {
   const now = forecast ? immediateCalls(forecast) : 0;
   const strip = forecast ? forecastMonths(forecast) : [];
   const counter = (value: number) => `${formatNumber(Number(value))} ${unit ?? ""}`.trim();
+  const preparation = (days: number | null) => days === null ? null : <div className={cn("text-xs", days === 0 ? "text-destructive" : "text-muted-foreground")}>
+    {days === 0 ? tr("maintenance:plan.prepare_none") : tr("maintenance:plan.prepare_days", { n: days })}</div>;
   const estimated = <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>;
 
   return <Section title={tr("maintenance:plan.forecast_title")} action={<div className="w-32"><FieldSelect id={`${prefix}-forecast-months`}
@@ -63,7 +65,9 @@ export function PlanForecastSection({ tenantId, data, unit, note, prefix }: {
               <td className="py-2 pr-2">{c.waiting_completion ? tr("maintenance:plan.waiting") : <>{c.due_date ? formatDate(c.due_date) : counter(c.due_counter ?? 0)}
                 {c.due_date && c.due_counter != null && <span className="text-xs text-muted-foreground"> · {counter(c.due_counter)}</span>}
                 {c.estimated && estimated}</>}</td>
-              <td className="py-2 pr-2">{c.call_date === null ? "—" : c.call_date <= forecast.today ? tr("maintenance:plan.forecast_at_once") : formatDate(c.call_date)}</td>
+              <td className="py-2 pr-2">{c.held ? tr("maintenance:plan.held") : c.call_date === null ? "—"
+                : c.call_date <= forecast.today ? tr("maintenance:plan.forecast_at_once") : formatDate(c.call_date)}
+                {!c.held && preparation(preparationDays(c, forecast.today))}</td>
               <td className="break-words py-2">{c.cycles.join(" + ")}</td>
             </tr>)}</tbody>
           </table>}

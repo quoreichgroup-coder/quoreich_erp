@@ -100,7 +100,9 @@ When the chart of accounts replaces an account chosen here (account replacement 
 6. **Calendars**: working days and dated exceptions. An exception replaces that day's hours.
 7. **Crews**: each company defines its own rotations.
    - **Cycle**: pick a common cycle (7/7, 14/14, 21/21, 2/2, 5/2) or write your own. "7x12, 7x0" means 7 days at 12 h then 7 days off;
-   - **Crew**: work center, cycle and first day of the cycle. For two crews in 7/7 relay, use the same cycle and shift the first day by 7 days;
+   - **Crew**: work center, cycle, then three dates. The **first day on** can be any day of the week. The **last day on** is the last day worked. The **next first day on** closes the rest period. Changing the last day keeps the length of the rest;
+   - **Your own dates**: pick "Choose my own days on and off" in the cycle list, or change the proposed dates. The matching cycle is reused if it exists, otherwise created;
+   - **Relay**: for two crews in 7/7 relay, keep the same lengths and shift the first day on by 7 days;
    - **Members or headcount**: name the people, or enter only the headcount. The headcount applies on days without an assigned member;
    - a work center **without a crew** follows its headcount and its working-day calendar.
    Maintenance only sees "absent", never the reason.
@@ -200,7 +202,9 @@ Tab **Preventive**, right `maintenance.preventive`:
 - **Strategies**: cycles (days, weeks, months, counter units) and packages;
 - **Plans**: calendar-based or counter-based. For each cycle, choose the **task list**: the created order takes its operations, checks and parts. Without a task list the order is created empty and must be prepared. A task list with parts requires the **issue warehouse**. If the task list does not exist yet, **Create a task list** opens it without leaving the plan; it is released then selected (`maintenance.engineering`);
 - **Call forecast**: before you save, the plan shows its next calls and the day each order will be created. You can also save it without scheduling it;
-- **Call in advance**: number of days before the due date when the order is created (empty: company setting);
+- **Call in advance**: when the order is created. Three choices: the company setting, a number of days before the due date, or an **elapsed share of the cycle** (80% of a 30-day cycle: day 24, leaving 6 days to prepare). The order is never created before the previous due date of the same cycle. The forecast shows the days left to prepare;
+- **Wait until the previous order is done** (fixed schedule): only one open order at a time for each cycle, without changing the plan's dates;
+- **Cycles due on the same day**: a single order, with the task lists of each cycle;
 - **Plan details**: click its code. It shows the next due date, the last completion, any error with "Run this plan again", and the **full call history**;
 - **Edit**: name, task list, warehouse, priority, new cycles. Once the plan has been called, its start, its calculation mode and the interval of called cycles no longer change, and a called cycle can no longer be removed;
 - **Suspend**: the plan creates no more orders. When resumed, only one missed due date is caught up per cycle;
@@ -214,7 +218,9 @@ Tab **Preventive**, right `maintenance.preventive`:
 
 Tab **Planning**:
 - **Gantt** of orders; move an order with the mouse or the keyboard. The timeline shows a calendar period: week, month, quarter or half-year. "Previous period" and "Next period" add the neighbouring period and keep the current one;
-- **below the Gantt**, the Resources tab gives the load and capacity of each work center per day, then of each technician when you expand the work center. The expanded work center also shows which rotation it follows. The Indicators tab gives orders, hours, load rate and shutdowns;
+- **below the Gantt**, the Resources tab gives the load and capacity of each work center per day, then of each technician when you expand the work center. The expanded work center also shows which rotation it follows. Each crew shows its periods there: blue band "Work", hatched band "Rest". A technician who is off that day carries a letter: R rest, F holiday, A absent;
+- on a rest day, planned hours stay visible in red: work is planned on a person who is not there;
+- the **Indicators** tab gives orders, hours, load rate and shutdowns;
 - **Week**: available, planned, completed, actual and added hours per day; who works when, with overloads; what was planned and is not completed; postponement reasons. The load target is set in Settings, Reliability;
 - **load table**: sorted and filtered like the others. A work center opens its load over time and the operations behind it;
 - **load calculation**: **remaining** hours of open orders. Confirmed hours and completed operations no longer count. A long operation is spread over the working days of the rotation, from its planned day to the end of the order. Without its own day, it starts when the order starts. Example: 40 h for one person at 12 h per day give 12, 12, 12 and 4 h. With two people, the daily load doubles;

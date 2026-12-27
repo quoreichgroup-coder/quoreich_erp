@@ -64,7 +64,8 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await d.getByLabel("Nom *").fill(`Équipe ${suffixe}`);
   await d.getByLabel("Poste de travail").selectOption({ label: `${poste} · Équipes ${suffixe}` });
   await d.getByLabel("Cycle de rotation").selectOption({ label: `${cycle} · Quatorze-quatorze ${suffixe}` });
-  await d.getByLabel("Premier jour du cycle *").fill(iso(lundi));
+  await d.getByLabel("Jour de montée *").fill(iso(lundi));
+  await expect(d.getByLabel("Montée suivante *")).not.toHaveValue("");
 
   await expect(d.getByRole("heading", { name: "Membres" })).toBeVisible();
   await d.getByRole("button", { name: "Enregistrer" }).click();
@@ -95,6 +96,20 @@ test("maintenance : équipe et cycle de rotation, capacité du poste", async ({ 
   await page.goto("/maintenance/transactions?tab=planning");
   await voirPeriode(page, iso(lundi), "Semaine");
   await expect(await capacitePoste(page, poste)).toHaveText("336 h", { useInnerText: true });
+
+  obs.etape("descente au choix : dix jours travaillés, repos inchangé, cycle créé avec l'équipe");
+  await page.goto("/maintenance/master-data?tab=crews");
+  await zone.getByRole("table", { name: "Équipes" }).locator("tr").filter({ hasText: equipe }).getByRole("button", { name: "Modifier" }).click();
+  d = page.getByRole("dialog");
+  const jour = (n: number) => iso(new Date(lundi.getTime() + n * 864e5));
+  await d.getByLabel("Jour de descente (dernier jour travaillé) *").fill(jour(9));
+  await expect(d.getByLabel("Montée suivante *")).toHaveValue(jour(24));
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await expect(zone.getByRole("table", { name: "Équipes" }).locator("tr").filter({ hasText: equipe }).getByTestId("eam-crew-turn")).toContainText(/En service|En repos/);
+  await page.goto("/maintenance/transactions?tab=planning");
+  await voirPeriode(page, jour(7), "Semaine");
+  await expect(await capacitePoste(page, poste)).toHaveText("144 h", { useInnerText: true });
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

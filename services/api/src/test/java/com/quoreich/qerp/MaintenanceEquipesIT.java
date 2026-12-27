@@ -207,6 +207,36 @@ class MaintenanceEquipesIT {
   }
 
   @Test
+  @DisplayName("V508 : l'équipe apporte ses jours de montée et de descente ; cycle créé une fois, repris ensuite ; état de chaque jour")
+  void monteeEtDescenteAuChoix() throws Exception {
+    String wc = workCenter("EQ508", 8, 1);
+    String awa = employee(tenant, "E6-508", "Aïcha", null);
+    int[] hours = {12, 12, 0};
+    ObjectNode a = request().put("code", "M508A").put("name", "Équipe montée A").put("work_center_id", wc).put("cycle_start", d.toString());
+    a.putObject("cycle").put("name", "2/1 à 12 h").set("day_hours", JSON.valueToTree(hours));
+    a.putArray("members").add(member(awa, d, null));
+    String first = rpc(planner, "save_crew", a).path("crew").path("rotation_id").asString();
+    ObjectNode b = request().put("code", "M508B").put("name", "Équipe montée B").put("work_center_id", wc).put("cycle_start", d.plusDays(2).toString()).put("headcount", 2);
+    b.putObject("cycle").put("name", "autre nom").set("day_hours", JSON.valueToTree(hours));
+    assertThat(rpc(planner, "save_crew", b).path("crew").path("rotation_id").asString()).isEqualTo(first);
+
+    JsonNode r = rpc(planner, "read_center_people", scope().put("work_center_id", wc).put("from", d.minusDays(1).toString()).put("to", d.plusDays(2).toString()));
+    assertThat(r.path("crews").size()).isEqualTo(2);
+    assertThat(r.path("crews").get(0).path("days").findValuesAsString("state")).containsExactly("rest", "work", "work", "rest");
+    JsonNode days = r.path("people").get(0).path("days");
+    assertThat(days.findValuesAsString("state")).containsExactly("outside", "work", "work", "rest");
+    assertThat(days.get(0).path("capacity").isNull()).isTrue();
+    assertThat(days.get(3).path("capacity").asDouble()).isZero();
+
+    // Un cycle invalide refuse l'équipe entière : ni cycle ni équipe créés.
+    ObjectNode bad = request().put("code", "M508C").put("name", "Équipe montée C").put("work_center_id", wc).put("cycle_start", d.toString());
+    bad.putObject("cycle").put("name", "vide").set("day_hours", JSON.valueToTree(new int[] {0, 0}));
+    assertRefusal("QG050", () -> rpc(planner, "save_crew", bad));
+    assertRefusal("22023", () -> rpc(planner, "save_crew", request().put("code", "M508D").put("name", "D").put("work_center_id", wc).put("cycle", "x")));
+    assertRefusal("42501", () -> rpc(technician, "save_crew", a.deepCopy().put("request_id", uuid()).put("code", "M508E")));
+  }
+
+  @Test
   @DisplayName("V506 : technicien choisi par matricule et poste, même sans compte ; affectation, confirmation, charge et heures le suivent")
   void technicienSansCompte() throws Exception {
     String wc = workCenter("EQ7", 8, 1);
