@@ -517,6 +517,146 @@ class MaintenancePreventifIT {
     assertThat(reading(point, 180, 0)).isEqualTo(1);
   }
 
+  @Test
+  @DisplayName("V520 : échéance un jour non travaillé, gardée, avancée ou reculée ; le rythme du plan ne bouge pas")
+  void echeanceJourNonTravaille() throws Exception {
+    LocalDate today = LocalDate.now();
+    // Poste fermé aux jours 7 et 8, puis au jour 21.
+    restingList("G-REP", today.plusDays(7), today.plusDays(8), today.plusDays(21));
+    for (String[] c : new String[][] {{"keep", "7", "21"}, {"before", "6", "20"}, {"after", "9", "22"}}) {
+      ObjectNode data = planData("PL-REP-" + c[0], today, "fixed").put("call_horizon_days", 7).put("non_working_day", c[0]);
+      data.putArray("cycles").add(cycle(7, "G-REP"));
+      JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+      assertThat(plan.path("non_working_day").asString()).isEqualTo(c[0]);
+      JsonNode calls = forecast(plan);
+      assertThat(days(today, calls, "due_date")).startsWith(7L, 14L, 21L);
+      assertThat(days(today, calls, "planned_on")).startsWith(Long.parseLong(c[1]), 14L, Long.parseLong(c[2]));
+      assertThat(launch(plan)).isEqualTo(1);
+      // L'ordre part au jour prévu ; l'échéance de l'appel, elle, reste celle du plan.
+      assertThat(order(plan, 0).path("planned_start").asString()).startsWith(today.plusDays(Long.parseLong(c[1])).toString());
+      assertThat(calls(plan, "max(due_date)::text")).isEqualTo(today.plusDays(7).toString());
+      assertThat(calls(plan, "coalesce(max(planned_on)::text,'')")).isEqualTo("keep".equals(c[0]) ? "" : today.plusDays(Long.parseLong(c[1])).toString());
+      assertThat(days(today, forecast(plan), "due_date")).startsWith(14L, 21L);
+    }
+  }
+
+  @Test
+  @DisplayName("V520 : avancé, l'ordre existe au plus tard le jour prévu ; en retard, il est reporté au prochain jour travaillé")
+  void creationEtRetardJourNonTravaille() throws Exception {
+    LocalDate today = LocalDate.now();
+    // Échéance demain, poste fermé demain : sans avance d'appel, l'ordre naît quand même aujourd'hui.
+    restingList("G-VEI", today.plusDays(1));
+    ObjectNode before = planData("PL-VEI", today.minusDays(6), "fixed").put("call_horizon_days", 0).put("non_working_day", "before");
+    before.putArray("cycles").add(cycle(7, "G-VEI"));
+    JsonNode eve = rpc(planner, "save_plan", before).path("plan");
+    assertThat(forecast(eve).get(0).path("call_date").asString()).isEqualTo(today.toString());
+    assertThat(launch(eve)).isEqualTo(1);
+    assertThat(order(eve, 0).path("planned_start").asString()).startsWith(today.toString());
+
+    // Échéance il y a deux jours, poste fermé aujourd'hui : travaux demain.
+    restingList("G-RET", today);
+    ObjectNode after = planData("PL-RET", today.minusDays(9), "fixed").put("call_horizon_days", 0).put("non_working_day", "after");
+    after.putArray("cycles").add(cycle(7, "G-RET"));
+    JsonNode late = rpc(planner, "save_plan", after).path("plan");
+    assertThat(launch(late)).isEqualTo(1);
+    assertThat(order(late, 0).path("planned_start").asString()).startsWith(today.plusDays(1).toString());
+  }
+
+  @Test
+  @DisplayName("V520 : date gardée si le cycle est quotidien, si le poste est inconnu ou toujours fermé ; compteur et valeur inconnue refusés")
+  void limitesJourNonTravaille() throws Exception {
+    LocalDate today = LocalDate.now();
+    restingList("G-JOUR", today.plusDays(1));
+    ObjectNode daily = planData("PL-JOUR", today, "fixed").put("non_working_day", "after");
+    daily.putArray("cycles").add(cycle(1, "G-JOUR"));
+    assertThat(days(today, forecast(rpc(planner, "save_plan", daily).path("plan")), "planned_on")).startsWith(1L, 2L);
+
+    LocalDate[] closed = new LocalDate[8];
+    for (int i = 0; i < 8; i++) closed[i] = today.plusDays(7 + i);
+    restingList("G-FERME", closed);
+    ObjectNode shut = planData("PL-FERME", today, "fixed").put("non_working_day", "after");
+    shut.putArray("cycles").add(cycle(7, "G-FERME"));
+    assertThat(days(today, forecast(rpc(planner, "save_plan", shut).path("plan")), "planned_on")).startsWith(7L, 15L);
+
+    taskList("G-SANS", 1, false, false);
+    ObjectNode unknown = scope().put("kind", "time").put("equipment_id", equipment).put("start_date", today.toString()).put("non_working_day", "after");
+    unknown.putArray("cycles").add(cycle(7, "G-SANS"));
+    JsonNode reply = rpc(planner, "read_plan_forecast", unknown);
+    assertThat(reply.path("no_center").asBoolean()).isTrue();
+    assertThat(days(today, reply.path("calls"), "planned_on")).startsWith(7L);
+
+    String point = rpc(planner, "save_measuring_point", request().put("equipment_id", equipment).put("code", "CPT-V520").put("label", "Heures")
+        .put("kind", "counter").put("unit", "h")).path("point").path("id").asString();
+    JsonNode counter = counterPlan("PL-CPT520", point, "fixed", 100, "G-SANS");
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", versioned(read(counter)).put("non_working_day", "after")));
+    ObjectNode wrong = planData("PL-FAUX", today, "fixed").put("non_working_day", "demain");
+    wrong.putArray("cycles").add(cycle(7, "G-SANS"));
+    assertRefusal("22023", () -> rpc(planner, "save_plan", wrong));
+  }
+
+  @Test
+  @DisplayName("V520 : le dimanche d'un calendrier et le repos d'une équipe comptent ; un ordre reculé et fait ce jour-là est à l'heure")
+  void calendrierEquipeEtRespect() throws Exception {
+    LocalDate today = LocalDate.now();
+    // Calendrier ouvert tous les jours sauf celui de la semaine où tombe l'échéance.
+    int closed = today.plusDays(7).getDayOfWeek().getValue();
+    String weekly = center("P-HEBDO", closed);
+    centerList("G-HEBDO", weekly);
+    ObjectNode data = planData("PL-HEBDO", today, "fixed").put("non_working_day", "after");
+    data.putArray("cycles").add(cycle(7, "G-HEBDO"));
+    assertThat(days(today, forecast(rpc(planner, "save_plan", data).path("plan")), "planned_on")).startsWith(8L, 15L, 22L);
+
+    // Équipe : six jours de travail puis un jour de repos, le jour 7 du cycle.
+    String crewed = center("P-EQUIPE", 0);
+    ObjectNode crew = request().put("code", "EQ-520").put("name", "Équipe 520").put("work_center_id", crewed).put("headcount", 3)
+        .put("cycle_start", today.plusDays(1).toString());
+    var hours = crew.putObject("cycle").put("name", "6/1").putArray("day_hours");
+    for (int i = 0; i < 7; i++) hours.add(i == 6 ? 0 : 8);
+    rpc(planner, "save_crew", crew);
+    centerList("G-EQUIPE", crewed);
+    ObjectNode rested = planData("PL-EQUIPE", today, "fixed").put("non_working_day", "before");
+    rested.putArray("cycles").add(cycle(7, "G-EQUIPE"));
+    assertThat(days(today, forecast(rpc(planner, "save_plan", rested).path("plan")), "planned_on")).startsWith(6L, 13L);
+
+    // Respect du préventif : échéance il y a 5 jours, reculée et faite il y a 4 jours.
+    restingList("G-RESP", today.minusDays(5));
+    ObjectNode kept = planData("PL-RESP", today.minusDays(12), "fixed").put("non_working_day", "after").put("call_horizon_days", 0);
+    kept.putArray("cycles").add(cycle(7, "G-RESP"));
+    JsonNode plan = rpc(planner, "save_plan", kept).path("plan");
+    ObjectNode run = scope().put("from", today.minusDays(6).toString()).put("to", today.minusDays(3).toString());
+    assertThat(launch(plan)).isEqualTo(1);
+    assertThat(calls(plan, "max(planned_on)::text")).isEqualTo(today.minusDays(4).toString());
+    finish(plan, today.minusDays(4));
+    JsonNode kpis = rpc(planner, "read_kpis", run);
+    assertThat(kpis.path("preventive_on_time").asInt()).isEqualTo(kpis.path("preventive_due").asInt()).isPositive();
+  }
+
+  private static java.util.List<Long> days(LocalDate from, JsonNode calls, String field) {
+    var out = new java.util.ArrayList<Long>();
+    for (JsonNode c : calls) out.add(java.time.temporal.ChronoUnit.DAYS.between(from, LocalDate.parse(c.path(field).asString())));
+    return out;
+  }
+
+  /** Poste ouvert tous les jours, sauf un jour de semaine (0 : aucun) et des dates exceptionnelles. */
+  private String center(String code, int closed, LocalDate... off) throws Exception {
+    ObjectNode calendar = request().put("code", "CAL-" + code).put("name", code);
+    var week = calendar.putArray("working_days");
+    for (int i = 1; i <= 7; i++) if (i != closed) week.add(i);
+    var exceptions = calendar.putArray("exceptions");
+    for (LocalDate d : off) exceptions.add(JSON.createObjectNode().put("day", d.toString()).put("hours", 0));
+    String id = rpc(planner, "save_calendar", calendar).path("calendar").path("id").asString();
+    return rpc(planner, "save_work_center", request().put("code", code).put("name", code).put("calendar_id", id))
+        .path("work_center").path("id").asString();
+  }
+
+  private void centerList(String code, String center) throws Exception {
+    ObjectNode list = request().put("code", code).put("name", code).put("kind", "generic");
+    list.putArray("operations").add(JSON.createObjectNode().put("description", code).put("planned_hours", 2).put("work_center_id", center));
+    rpc(planner, "release_task_list", versioned(rpc(planner, "save_task_list", list).path("task_list")));
+  }
+
+  private void restingList(String code, LocalDate... off) throws Exception { centerList(code, center("P-" + code, 0, off)); }
+
   private JsonNode percentPlan(String code, LocalDate start, int percent) throws Exception {
     ObjectNode data = planData(code, start, "fixed").put("call_horizon_pct", percent);
     data.putArray("cycles").add(cycle(10, "G-PCT"));

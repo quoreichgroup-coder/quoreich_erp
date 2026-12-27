@@ -4,8 +4,9 @@ import { parseAmount, type PlanCycleDraft } from "@/lib/maintenance";
 export interface PlanForecastCall {
   due_date: string | null; due_counter: number | null; call_date: string | null; estimated: boolean; waiting_completion: boolean; cycles: string[];
   /** V509 : le plan attend que l'ordre précédent soit fait. */ held?: boolean;
+  /** V520 : jour prévu des travaux (jour travaillé voisin de l'échéance, selon le réglage du plan). */ planned_on?: string | null;
 }
-export interface PlanForecast { calls: PlanForecastCall[]; more: boolean; months: number; today: string }
+export interface PlanForecast { calls: PlanForecastCall[]; more: boolean; months: number; today: string; /** V520 : une gamme sans poste de travail. */ no_center?: boolean }
 
 /** Un intervalle que la base accepte : positif, et entier hors compteur. */
 export function cyclesReady(cycles: PlanCycleDraft[], kind: "time" | "counter"): boolean {
@@ -16,11 +17,15 @@ export function cyclesReady(cycles: PlanCycleDraft[], kind: "time" | "counter"):
 }
 
 const DAY = 86_400_000;
-/** Jours pour préparer le travail : de la création de l'ordre (aujourd'hui au plus tôt) à l'échéance. */
+/** Jour des travaux à annoncer : seulement s'il diffère de l'échéance et n'est pas déjà passé. */
+export const shiftedDay = (call: { due_date: string | null; planned_on?: string | null }, today: string): string | null =>
+  call.planned_on && call.planned_on !== call.due_date && call.planned_on >= today ? call.planned_on : null;
+
+/** Jours pour préparer le travail : de la création de l'ordre (aujourd'hui au plus tôt) au jour prévu des travaux. */
 export function preparationDays(call: PlanForecastCall, today: string): number | null {
   if (!call.due_date || !call.call_date) return null;
   const from = call.call_date > today ? call.call_date : today;
-  return Math.max(0, Math.round((Date.parse(call.due_date) - Date.parse(from)) / DAY));
+  return Math.max(0, Math.round((Date.parse(call.planned_on ?? call.due_date) - Date.parse(from)) / DAY));
 }
 
 /** Avance plus longue que le cycle le plus court : l'ordre attend alors l'échéance précédente (même règle que la base, V509). */

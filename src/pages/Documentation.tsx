@@ -813,6 +813,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li>Stratégies et plans calendaires ou au compteur ; les prochains appels s'affichent avant l'enregistrement du plan ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
             <li>Ordre créé à l'avance selon la société, en jours ou en part du cycle écoulée ; jamais avant l'échéance précédente ; le plan peut attendre que l'ordre précédent soit fait.</li>
+            <li>Échéance un jour non travaillé : date gardée, avancée ou reculée au jour travaillé voisin, selon le poste de travail de la gamme ; le rythme du plan ne change pas.</li>
             <li>La gamme (task list) d'un cycle se choisit ou se crée depuis le plan.</li>
             <li>« Semaine » : heures disponibles, prévues et réalisées par jour, qui travaille quand, travail prévu non terminé et motifs de report.</li>
             <li>Gantt par semaine, mois, trimestre ou semestre (souris ou clavier), charge des postes jusqu'aux techniciens (heures restantes, réparties selon la rotation de chaque équipe : 7/7, 14/14 ou la vôtre, jour de montée et de descente au choix ; périodes de travail et de repos visibles par équipe ; bleu sous-chargé, vert normal, rouge surcharge), technicien choisi par matricule et poste à l'affectation comme à la confirmation, avec ou sans compte, conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>

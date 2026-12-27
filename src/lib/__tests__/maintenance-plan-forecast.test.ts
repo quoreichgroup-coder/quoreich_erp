@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cyclesReady, forecastMonths, immediateCalls, leadExceedsCycle, preparationDays, type PlanForecast, type PlanForecastCall } from "@/lib/maintenance-plan-forecast";
+import { cyclesReady, forecastMonths, immediateCalls, leadExceedsCycle, preparationDays, shiftedDay, type PlanForecast, type PlanForecastCall } from "@/lib/maintenance-plan-forecast";
 
 const call = (due: string | null, on: string | null = due): PlanForecastCall =>
   ({ due_date: due, due_counter: null, call_date: on, estimated: false, waiting_completion: false, cycles: ["Mensuel"] });
@@ -28,6 +28,13 @@ describe("prévision d'un plan", () => {
     expect(leadExceedsCycle([cycle("1")], 31)).toBe(true);
     expect(leadExceedsCycle([cycle("12"), { ...cycle("1"), unit: "week" }], 14)).toBe(true);
     expect(leadExceedsCycle([cycle("")], 14)).toBe(false);
+  });
+  it("annonce le jour des travaux déplacé, et compte la préparation jusqu'à ce jour", () => {
+    const moved = { ...call("2027-01-03", "2026-12-27"), planned_on: "2027-01-02" };
+    expect(shiftedDay(moved, "2026-12-27")).toBe("2027-01-02");
+    expect(preparationDays(moved, "2026-12-27")).toBe(6);
+    expect(shiftedDay({ ...moved, planned_on: "2027-01-03" }, "2026-12-27")).toBeNull();
+    expect(shiftedDay(moved, "2027-01-05")).toBeNull();
   });
   it("sans date connue, pas de frise", () => expect(forecastMonths(forecast([call(null)]))).toEqual([]));
   it("refuse un intervalle nul ou décimal, sauf au compteur", () => {

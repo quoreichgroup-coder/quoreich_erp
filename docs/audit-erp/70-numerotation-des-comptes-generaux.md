@@ -91,6 +91,7 @@ Règles retenues pendant le développement :
 
 - Les comptes de regroupement et les comptes désactivés gardent leur numéro. Sage 100 exempte aussi les comptes de totalisation de la longueur fixe.
 - Un compte terminé par un seul zéro ne regroupe pas ses voisins : `60510010` ne couvre pas `60510011`, sauf parent choisi à la main.
+- Un numéro complété de zéros représente son compte du référentiel le plus précis : au plan français, 120 (bénéfice) ne regroupe pas 129 (perte).
 - L'application d'un complément s'arrête si la couverture d'une ligne de budget changerait.
 - Les règles analytiques restent des débuts de numéro : écrire `605`.
 - La règle de la deuxième personne est celle de la migration du plan.
@@ -98,3 +99,5 @@ Règles retenues pendant le développement :
 Contrôle principal : une société à 8 caractères donne les mêmes montants que le cas à numéros courts du tutoriel du grand livre (résultat 2 395 000, bilan 7 503 000, trésorerie 7 403 000).
 
 Reste à faire : confirmation de N4 par l'expert-comptable, comptage en lecture seule avant toute mise en production.
+
+Essai de mise à niveau (27/12/2026) : copie de la base de démonstration (38 comptes, 26 écritures, 25 factures), passée de V501 à V533. Comptes, écritures, soldes, bilan et compte de résultat identiques. Puis passage des 38 comptes à 8 chiffres : seuls les numéros changent.
