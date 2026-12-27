@@ -20,9 +20,9 @@ test.beforeEach(async ({ page }) => {
     ];
     return r.fulfill({ json: rows });
   });
-  await page.route("**/rest/v1/rpc/ap_payable_ledger_at", async r => {
+  await page.route("**/rest/v1/rpc/ap_ledger_at", async r => {
     const asOf = JSON.parse(r.request().postData() ?? "{}")._as_of;
-    return r.fulfill({ json: asOf < "2010-01-01" ? 0 : 160000 });
+    return r.fulfill({ json: [{ payable: asOf < "2010-01-01" ? 0 : 160000, payable_pending: 0, advances: 0, advances_pending: 0 }] });
   });
   await page.route("**/rest/v1/rpc/seed_ap_defaults", r => r.fulfill({ json: null }));
   await page.route("**/rest/v1/ap_payment_methods?*", r => r.fulfill({ json: [

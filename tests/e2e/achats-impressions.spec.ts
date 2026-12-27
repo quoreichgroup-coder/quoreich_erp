@@ -182,7 +182,7 @@ test("avis de paiement : un règlement = ses factures, retenue et net décaissé
 test("avance fournisseur : pièce versé / imputé / disponible", async ({ page }) => {
   await seed(page);
   await page.route("**/rest/v1/ap_supplier_advances?*", route => route.fulfill({ json: [{ id: "a1", advance_number: "ACF-2026-0007", supplier_id: "s1",
-    supplier: { name: "COMAFRIQUE" }, paid_date: "2026-11-15", amount: 1_000_000, amount_applied: 400_000, currency: null, fx_amount: null, reference: "VIR-AV-12" }] }));
+    supplier: { name: "COMAFRIQUE" }, paid_date: "2026-11-15", amount: 1_000_000, amount_applied: 400_000, amount_refunded: 0, currency: null, fx_amount: null, reference: "VIR-AV-12" }] }));
   await page.goto("/payables/transactions");
   await page.getByRole("tab", { name: "Règlements" }).click();
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByTestId("supplier-advance-print").click()]);

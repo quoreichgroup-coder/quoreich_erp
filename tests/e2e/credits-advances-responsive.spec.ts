@@ -31,7 +31,7 @@ test.beforeEach(async ({ page }) => {
   }] }));
   await page.route("**/rest/v1/ap_supplier_advances?*", r => r.fulfill({ json: [{
     id: "ap-advance-1", advance_number: "AF-001", supplier_id: "supplier-1", supplier: { name: party }, paid_date: date(),
-    amount: 50000, amount_applied: 10000, currency: "EUR", fx_amount: 76.22,
+    amount: 50000, amount_applied: 10000, amount_refunded: 0, currency: "EUR", fx_amount: 76.22,
   }] }));
   await page.route("**/rest/v1/ar_invoice_lines?*", r => r.fulfill({ json: [{
     id: "line-1", line_no: 1, description: reason, quantity: 3, unit_price: 10000, discount_pct: 0, net_amount: 30000, tax_amount: 5400,
