@@ -2,11 +2,14 @@ import { useEffect, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 import { TreasuryAccountSelect } from "@/components/TreasuryAccountSelect";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -23,9 +26,10 @@ import { printNotes, printSignatures } from "@/lib/purchase-print";
  * (débit 401 / crédit 4091), registre versé / imputé / disponible.
  */
 const db = supabase as any;
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
-const METHODS = [["bank_transfer", "Virement"], ["check", "Chèque"], ["cash", "Espèces"], ["mobile_money", "Mobile money"]] as const;
+const METHODS = ["bank_transfer", "check", "cash", "mobile_money"] as const;
+const methodLabel = (m: string) => ((METHODS as readonly string[]).includes(m) ? tr(`payables:advances.${m}`) : m);
 
 export interface SupplierAdvance {
   id: string; advance_number: string; supplier_id: string; supplier_name?: string; paid_date: string; amount: number;
@@ -46,21 +50,19 @@ export function useSupplierAdvances() {
   });
 }
 
-const METHOD_LABEL: Record<string, string> = Object.fromEntries(METHODS);
-
 /** Pièce de l'avance versée : en-tête (fournisseur, date, mode), ligne du versement, pied versé / imputé / disponible. */
 export function supplierAdvanceDocument(a: SupplierAdvance & { payment_method?: string | null }, base: string, settings: Record<string, unknown> | null = null) {
-  const title = `Avance fournisseur ${a.advance_number}`;
+  const title = tr("payables:advances.doc_title", { number: a.advance_number });
   const foreign = !!a.currency && a.currency !== base;
   return {
     title, fileName: documentFileName(title),
-    header: [["Fournisseur", a.supplier_name ?? "—"], ["Date de versement", dateFr(a.paid_date)],
-      ["Mode de règlement", a.payment_method ? METHOD_LABEL[a.payment_method] ?? a.payment_method : "—"], ["Référence", a.reference || "—"],
-      ...(foreign ? [["Devise", `${a.currency} · ${fmt(Number(a.fx_amount))} ${a.currency}`] as [string, string]] : [])] as [string, string][],
-    columns: [{ label: "Libellé" }, { label: `Montant (${base})`, align: "right" as const }],
-    rows: [["Avance versée au fournisseur, à imputer sur ses factures", fmt(a.amount)]],
-    footer: [["Versé", `${fmt(a.amount)} ${base}`], ["Imputé sur factures", `${fmt(a.amount_applied)} ${base}`],
-      ["Disponible", `${fmt(a.available)} ${base}`, true]] as [string, string, boolean?][],
+    header: [[tr("payables:advances.supplier"), a.supplier_name ?? "—"], [tr("payables:advances.paid_on"), dateFr(a.paid_date)],
+      [tr("payables:advances.method"), a.payment_method ? methodLabel(a.payment_method) : "—"], [tr("payables:advances.reference"), a.reference || "—"],
+      ...(foreign ? [[tr("payables:advances.currency"), `${a.currency} · ${fmt(Number(a.fx_amount))} ${a.currency}`] as [string, string]] : [])] as [string, string][],
+    columns: [{ label: tr("payables:advances.line_label") }, { label: tr("payables:advances.amount_in", { currency: base }), align: "right" as const }],
+    rows: [[tr("payables:advances.line_text"), fmt(a.amount)]],
+    footer: [[tr("payables:advances.paid"), `${fmt(a.amount)} ${base}`], [tr("payables:advances.applied_invoices"), `${fmt(a.amount_applied)} ${base}`],
+      [tr("payables:advances.available"), `${fmt(a.available)} ${base}`, true]] as [string, string, boolean?][],
     currency: base, amountInWords: false, bankDetails: false, signatures: printSignatures(settings, "advance"),
   };
 }
@@ -81,7 +83,7 @@ export function useRecordSupplierAdvance() {
       });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(qc); toast.success("Avance fournisseur enregistrée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("payables:advances.recorded")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -94,7 +96,7 @@ export function useApplySupplierAdvance() {
       const { error } = await db.rpc("apply_supplier_advance", { _invoice_id: a.invoice_id, _advance_id: a.advance_id, _amount: a.amount, _apply_date: today() });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(qc); toast.success("Avance imputée sur la facture"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("payables:advances.applied_done")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -117,43 +119,43 @@ export function SupplierAdvanceDialog({ open, onClose, suppliers, returnFocusRef
   const supplierCurrency = suppliers.find((s) => s.id === f.supplier)?.currency ?? null;
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11 max-sm:[&_select]:text-base">
+      <SidePanelContent size="form" returnFocusRef={returnFocusRef} className="max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11 max-sm:[&_select]:text-base">
         <DialogHeader>
-          <DialogTitle className="text-sm">Avance fournisseur</DialogTitle>
-          <DialogDescription className="text-xs">Acompte versé avant la facture (compte 4091) ; il s'impute ensuite sur une facture approuvée du fournisseur.</DialogDescription>
+          <DialogTitle className="text-sm">{tr("payables:advances.title")}</DialogTitle>
+          <DialogDescription className="text-xs">{tr("payables:advances.hint")}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="col-span-1 space-y-1.5 sm:col-span-2"><Label className="text-xs" htmlFor="adv-supplier">Fournisseur *</Label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+          <div className="col-span-1 space-y-1.5 sm:col-span-2"><Label className="text-xs" htmlFor="adv-supplier">{tr("payables:advances.supplier_required")}</Label>
             <select id="adv-supplier" className="w-full h-9 px-3 rounded-md border border-input bg-background text-sm" value={f.supplier}
               onChange={(e) => { const c = suppliers.find((s) => s.id === e.target.value)?.currency ?? ""; setF((x) => ({ ...x, supplier: e.target.value, currency: c && c !== base ? c : "" })); }}>
-              <option value="">— Sélectionner —</option>
+              <option value="">{tr("payables:advances.select")}</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-date">Date</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-date">{tr("payables:advances.date")}</Label>
             <Input id="adv-date" type="date" className="h-8 text-xs" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-method">Mode de règlement</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-method">{tr("payables:advances.method")}</Label>
             <select id="adv-method" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={f.method} onChange={(e) => setF((x) => ({ ...x, method: e.target.value }))}>
-              {METHODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              {METHODS.map((v) => <option key={v} value={v}>{methodLabel(v)}</option>)}
             </select></div>
           <TreasuryAccountSelect id="adv-treasury" method={f.method} value={f.bank} onChange={(v) => setF((x) => ({ ...x, bank: v }))} />
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-ref">Référence</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-ref">{tr("payables:advances.reference")}</Label>
             <Input id="adv-ref" className="h-8 text-xs" value={f.reference} onChange={(e) => setF((x) => ({ ...x, reference: e.target.value }))} /></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-currency">Devise</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-currency">{tr("payables:advances.currency")}</Label>
             <select id="adv-currency" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={f.currency || base}
               onChange={(e) => setF((x) => ({ ...x, currency: e.target.value === base ? "" : e.target.value }))}>
-              {currencyChoices(base, rates, supplierCurrency).map((c) => <option key={c} value={c}>{c === base ? `${c} (devise de la société)` : c}</option>)}
+              {currencyChoices(base, rates, supplierCurrency).map((c) => <option key={c} value={c}>{c === base ? tr("payables:advances.company_currency", { currency: c }) : c}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-amount">Montant ({foreign ? f.currency : base}) *</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-amount">{tr("payables:advances.amount_required", { currency: foreign ? f.currency : base })}</Label>
             <Input id="adv-amount" inputMode="decimal" className="h-8 text-xs text-right" value={f.amount} onChange={(e) => setF((x) => ({ ...x, amount: e.target.value }))} /></div>
-          {foreign && <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-rate">Cours (1 {f.currency} en {base})</Label>
-            <Input id="adv-rate" inputMode="decimal" className="h-8 text-xs text-right" placeholder="vide = cours du jour" value={f.rate} onChange={(e) => setF((x) => ({ ...x, rate: e.target.value }))} /></div>}
+          {foreign && <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-rate">{tr("payables:advances.rate", { currency: f.currency, base })}</Label>
+            <Input id="adv-rate" inputMode="decimal" className="h-8 text-xs text-right" placeholder={tr("payables:advances.rate_ph")} value={f.rate} onChange={(e) => setF((x) => ({ ...x, rate: e.target.value }))} /></div>}
         </div>
         <DialogFooter>
-          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>Annuler</Button>
+          <Button variant="outline" size="sm" className="text-xs" onClick={onClose}>{tr("payables:advances.cancel")}</Button>
           <Button size="sm" className="text-xs" disabled={!valid || record.isPending} onClick={submit} data-testid="supplier-advance-save">
-            {record.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}Enregistrer l'avance</Button>
+            {record.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}{tr("payables:advances.save")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -163,32 +165,24 @@ export function SupplierAdvancesList() {
   const { data = [], isLoading } = useSupplierAdvances();
   const base = useBaseCurrency();
   const { data: apSettings } = useAPGeneralSettings();
-  const columns: MobileTableColumn[] = [
-    { label: "N°", kind: "primary" }, { label: "Fournisseur", wide: true }, { label: "Date" },
-    { label: "Versé" }, { label: "Imputé" }, { label: "Disponible" }, { label: "Pièce", kind: "actions" },
-  ];
-  if (isLoading) return <Loader2 className="w-4 h-4 animate-spin" />;
+  const sum = (rows: SupplierAdvance[], of: (a: SupplierAdvance) => number) => `${fmt(rows.reduce((s, a) => s + Number(of(a)), 0))} ${base}`;
   return (
-    <div className="rounded-lg border border-border bg-card" data-testid="supplier-advances">
-      <Table className="text-xs" mobileColumns={columns} aria-label="Avances fournisseurs">
-        <TableHeader className="bg-muted/30"><TableRow>
-          <TableHead>N°</TableHead><TableHead>Fournisseur</TableHead><TableHead>Date</TableHead>
-          <TableHead className="text-right">Versé</TableHead><TableHead className="text-right">Imputé</TableHead><TableHead className="text-right">Disponible</TableHead><TableHead>Pièce</TableHead></TableRow></TableHeader>
-        <TableBody>
-          {data.length === 0 && <TableRow><TableCell colSpan={7} className="p-3 text-muted-foreground">Aucune avance fournisseur.</TableCell></TableRow>}
-          {data.map((a) => (
-            <TableRow key={a.id} data-testid="supplier-advance-row">
-              <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{a.advance_number}</TableCell>
-              <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={a.supplier_name}>{a.supplier_name}</span></TableCell><TableCell className="px-3 py-2 md:whitespace-nowrap">{a.paid_date}</TableCell>
-              <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(a.amount)} {base}{a.currency ? ` (${fmt(Number(a.fx_amount))} ${a.currency})` : ""}</TableCell>
-              <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(a.amount_applied)}</TableCell>
-              <TableCell className="px-3 py-2 text-right tabular-nums font-medium md:whitespace-nowrap">{fmt(a.available)}</TableCell>
-              <TableCell className="px-3 py-2"><Button size="sm" variant="outline" className="h-11 text-xs md:h-7" data-testid="supplier-advance-print"
-                aria-label={`Imprimer l'avance ${a.advance_number}`} onClick={() => void exportDocument("pdf", supplierAdvanceDocument(a, base, apSettings))}>Imprimer</Button></TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+    <div className="min-w-0 rounded-lg border border-border bg-card" data-testid="supplier-advances">
+      <LedgerList<SupplierAdvance> id="ap-supplier-advances" rows={data} rowKey={(a) => a.id} rowTestId="supplier-advance-row" label={tr("payables:advances.list")}
+        empty={isLoading ? <Loader2 className="mx-auto h-4 w-4 animate-spin" /> : tr("payables:advances.empty")}
+        columns={[
+          text("number", tr("payables:advances.number"), (a) => a.advance_number, { kind: "primary", cellClassName: "font-mono md:whitespace-nowrap" }),
+          text("supplier", tr("payables:advances.supplier"), (a) => a.supplier_name, { wide: true }),
+          day("date", tr("payables:advances.date"), (a) => a.paid_date),
+          { ...amount<SupplierAdvance>("paid", tr("payables:advances.paid"), (a) => Number(a.amount)),
+            cell: (a) => <>{fmt(a.amount)} {base}{a.currency ? ` (${fmt(Number(a.fx_amount))} ${a.currency})` : ""}</> },
+          amount("applied", tr("payables:advances.applied"), (a) => Number(a.amount_applied)),
+          { ...amount<SupplierAdvance>("available", tr("payables:advances.available"), (a) => Number(a.available)), cellClassName: "text-right font-medium tabular-nums whitespace-nowrap" },
+          { key: "actions", label: tr("payables:advances.document"), kind: "actions", pin: "end", cell: (a) => <Button size="sm" variant="outline" className="h-11 text-xs md:h-7" data-testid="supplier-advance-print"
+            aria-label={tr("payables:advances.print_label", { number: a.advance_number })} onClick={() => void exportDocument("pdf", supplierAdvanceDocument(a, base, apSettings))}>{tr("payables:advances.print")}</Button> },
+        ]}
+        total={(rows) => <TotalBar testId="ap-supplier-advances-total" label={tr("payables:advances.total")} values={[[tr("payables:advances.paid"), sum(rows, (a) => a.amount)],
+          [tr("payables:advances.applied"), sum(rows, (a) => a.amount_applied)], [tr("payables:advances.available"), sum(rows, (a) => a.available)]]} />} />
     </div>
   );
 }
@@ -203,14 +197,14 @@ export function InvoiceSupplierAdvances({ invoice, canApply }: { invoice: { id: 
   if (open.length === 0 || invoice.approval_status !== "approved" || invoice.status === "paid") return null;
   return (
     <div className="rounded-md border border-border p-3 space-y-2" data-testid="invoice-supplier-advances">
-      <p className="text-xs font-medium">Avances disponibles du fournisseur</p>
+      <p className="text-xs font-medium">{tr("payables:advances.available_for")}</p>
       {open.map((a) => {
         const proposed = Math.min(Number(a.available), outstanding);
         return (
           <div key={a.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="min-w-0 break-words">{a.advance_number} · {a.paid_date} · disponible {fmt(a.available)} {base}</span>
+            <span className="min-w-0 break-words">{tr("payables:advances.available_line", { number: a.advance_number, date: dateFr(a.paid_date), amount: `${fmt(a.available)} ${base}` })}</span>
             {canApply && <Button size="sm" variant="outline" className="text-xs" disabled={apply.isPending || proposed <= 0}
-              onClick={() => apply.mutate({ advance_id: a.id, invoice_id: invoice.id, amount: proposed })}>Imputer {fmt(proposed)} {base}</Button>}
+              onClick={() => apply.mutate({ advance_id: a.id, invoice_id: invoice.id, amount: proposed })}>{tr("payables:advances.apply", { amount: `${fmt(proposed)} ${base}` })}</Button>}
           </div>
         );
       })}

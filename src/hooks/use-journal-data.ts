@@ -4,6 +4,8 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { tr } from "@/i18n";
+import { readEntries } from "@/hooks/use-gl-entry-list";
+import { RECENT_LIMIT, scopeQuery, type EntryScope } from "@/lib/gl-entry-scope";
 
 export interface JournalEntry {
   id: string;
@@ -42,31 +44,18 @@ export interface JournalLine {
   account?: { id: string; code: string; name: string };
 }
 
-export function useJournalEntries() {
+/**
+ * Écritures avec leurs lignes, de la plus récente à la plus ancienne. Sans portée : les plus récentes et toutes celles
+ * qui restent à traiter, jamais toute la base ; les nombres exacts viennent de useGlEntrySummary.
+ */
+export function useJournalEntries(scope: EntryScope = { limit: RECENT_LIMIT }, enabled = true) {
   const { data: tenantId } = useTenantId();
   return useQuery({
     // La société est dans la clé : l'invalidation par préfixe ["journal-entries"] reste valable.
-    queryKey: ["journal-entries", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<JournalEntry[]>("/api/v1/gl/journal-entries");
-      // Toutes les pages : PostgREST plafonne une réponse à 1 000 lignes, et les KPI, filtres
-      // et exports de l'écran portent sur l'ensemble des écritures.
-      const all: JournalEntry[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await supabase
-          .from("journal_entries")
-          .select("*, lines:journal_lines(*, account:gl_accounts(id, code, name))")
-          .eq("tenant_id", tenantId!)
-          .order("entry_date", { ascending: false })
-          .order("id")
-          .range(from, from + 999);
-        if (error) throw error;
-        all.push(...((data || []) as JournalEntry[]));
-        if (!data || data.length < 1000) break;
-      }
-      return all;
-    },
+    queryKey: ["journal-entries", tenantId, scope],
+    enabled: enabled && !!tenantId,
+    queryFn: () => isApiEnabled() ? apiGet<JournalEntry[]>(`/api/v1/gl/journal-entries${scopeQuery(scope)}`)
+      : readEntries<JournalEntry>(tenantId!, "*, lines:journal_lines(*, account:gl_accounts(id, code, name))", scope),
   });
 }
 

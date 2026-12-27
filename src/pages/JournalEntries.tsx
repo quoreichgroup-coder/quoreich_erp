@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { ExportMenu } from "@/components/ExportMenu";
 import { DraftEntryActions } from "@/components/DraftEntryActions";
@@ -24,7 +24,6 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { ArrowLeft, CalendarIcon, Plus, Trash2, Check, AlertCircle, X, Search, Download, RotateCcw, Filter, Loader2 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { FiscalYearLabel, useCurrentFiscalYear } from "@/components/FiscalYearLabel";
-import { journalKpis } from "@/lib/gl-dashboard-kpis";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { GLSetupBanner } from "@/components/GLSetupChecklist";
@@ -38,6 +37,10 @@ import { cn } from "@/lib/utils";
 import { useJournalEntries, useGLAccounts, useCreateJournalEntry, useJournalDraft, useUpdateJournalEntry, type JournalEntry } from "@/hooks/use-journal-data";
 import { useReverseJournalEntry } from "@/hooks/use-gl-data";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useEntryRights } from "@/hooks/use-entry-rights";
+import { EntryScopeNotice, MissingRight } from "@/components/GlEntryScope";
+import { useGlEntrySummary, useServerSearch } from "@/hooks/use-gl-entry-list";
+import { exactKpis, isMonth, isTruncated, mergeEntries, monthBounds, periodScope, summaryTotal } from "@/lib/gl-entry-scope";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { requirementsFor, usableValues, type AnalyticAxis, type Requirement } from "@/lib/analytics-setup";
 import { toast } from "sonner";
@@ -84,7 +87,18 @@ function entryPrintout(e: JournalEntry, currency: string, journals: AccountingJo
 const JournalEntries = () => {
   // Charge le catalogue du grand livre (suspend jusqu'au chargement) et rerend la page au changement de langue.
   useTranslation(["gl", "documents", "maintenance"]);
-  const { data: entries = [], isPending: isLoading } = useJournalEntries();
+  const [search, setSearch] = useState("");
+  // Sans mois : les plus récentes et tout ce qui reste à traiter. Avec un mois : toutes ses écritures.
+  const [period, setPeriod] = useState("");
+  const scope = periodScope(period);
+  const { data: listed, isPending: isLoading, error: loadError } = useJournalEntries(scope);
+  const truncated = isTruncated(listed?.length ?? 0, scope);
+  // Liste incomplète : la recherche part au serveur.
+  const searchScope = useServerSearch(search, truncated, scope);
+  const found = useJournalEntries(searchScope ?? undefined, !!searchScope);
+  const searchCapped = !!searchScope && isTruncated(found.data?.length ?? 0, searchScope);
+  const partial = truncated && !(searchScope && found.data && !searchCapped);
+  const entries = useMemo(() => found.data && searchScope ? mergeEntries(listed ?? [], found.data) : listed ?? [], [listed, found.data, searchScope]);
   const { data: glAccounts = [] } = useGLAccounts();
   const createEntry = useCreateJournalEntry();
   const navigate = useNavigate();
@@ -99,7 +113,7 @@ const JournalEntries = () => {
   const reverseEntry = useReverseJournalEntry();
   const { data: access } = useMyAccess();
   const canReverse = !!access?.permissions.includes("accounting.reverse_entry");
-  const canPost = !!access?.roles?.some((r) => r === "admin" || r === "accountant");
+  const { ready, canEnter, canPost } = useEntryRights();
   const postEntries = usePostManualEntries();
   const postDraft = async (e: JournalEntry) => {
     if (await appConfirm(tr("gl:entries.confirm_post", { count: 1, total: fmt(entryAmount(e as GlEntry, "debit")), currency }))) postEntries.mutate({ ids: [e.id] });
@@ -115,7 +129,6 @@ const JournalEntries = () => {
     const fresh = entries.find((e) => e.id === selectedEntry.id);
     if (fresh && fresh !== selectedEntry) setSelectedEntry(fresh);
   }, [entries, selectedEntry]);
-  const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [filterSource, setFilterSource] = useState("all");
   // Saisie ouverte depuis un lot : /journal?new=1&batch=<id>. Elle reste ouverte après chaque écriture, pour enchaîner.
@@ -189,19 +202,28 @@ const JournalEntries = () => {
   // Recherche et boutons d'état ; les colonnes ajoutent leur tri et leurs filtres.
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return (entries as GlEntry[]).filter((e) => (filterStatus === "all" || e.status === filterStatus) && (filterSource === "all" || e.source === filterSource)
+    return (entries as GlEntry[]).filter((e) => (!period || e.entry_date.startsWith(period)) && (filterStatus === "all" || e.status === filterStatus) && (filterSource === "all" || e.source === filterSource)
       && (!q || [e.entry_number, e.piece_number, e.description, glSourceLabel(e.source)].some((v) => v?.toLowerCase().includes(q))))
       .sort((a, b) => b.entry_date.localeCompare(a.entry_date));
-  }, [entries, search, filterStatus, filterSource]);
-  const exporter = (f: ExportFormat, list: GlEntry[]) => exportTable(f,
+  }, [entries, search, period, filterStatus, filterSource]);
+  const exporter = (f: ExportFormat, list: GlEntry[], chosen: boolean) => {
+    if (partial && !chosen) toast.warning(total && !month ? tr("gl:scope.partial_export", { shown: fmt(listed!.length), total: fmt(total.count) }) : tr("gl:scope.partial_export_unknown"));
+    return exportTable(f,
     list.map((e) => ({ piece: e.piece_number ?? "", journal: e.journal_code ?? "", numero: e.entry_number, date: e.entry_date, libelle: e.description ?? "", source: sourceLabel(e.source), statut: entryStatusLabel(e), debit: entryAmount(e, "debit"), credit: entryAmount(e, "credit") })),
     [{ key: "piece", header: tr("gl:journal_entries.n_piece") }, { key: "journal", header: tr("gl:journal_entries.journal") }, { key: "numero", header: tr("gl:journal_entries.reference_interne") }, { key: "date", header: tr("gl:journal_entries.date") }, { key: "libelle", header: tr("gl:journal_entries.libelle") }, { key: "source", header: tr("gl:journal_entries.source") },
       { key: "statut", header: tr("gl:journal_entries.statut") }, { key: "debit", header: tr("gl:journal_entries.debit") }, { key: "credit", header: tr("gl:journal_entries.credit") }], "ecritures-comptables");
+  };
 
   // KPIs
-  // WP23 : bornés à l'exercice en cours (voir src/lib/gl-dashboard-kpis.ts).
+  // WP23 : bornés à l'exercice en cours, calculés par la base sur toutes les écritures (V499), pas sur la liste chargée.
   const fiscalYear = useCurrentFiscalYear();
-  const kpis = useMemo(() => journalKpis(entries, fiscalYear), [entries, fiscalYear]);
+  const { data: summary, error: summaryError } = useGlEntrySummary(fiscalYear ? { from: fiscalYear.start_date, to: fiscalYear.end_date } : null);
+  const kpis = useMemo(() => exactKpis(summary, listed && !truncated && !scope.period ? listed : null, fiscalYear), [summary, listed, truncated, scope.period, fiscalYear]);
+  // Nombre exact du mois choisi : lu seulement si même le mois dépasse ce que l'écran charge.
+  const month = isMonth(period) ? monthBounds(period) : null;
+  const { data: monthSummary } = useGlEntrySummary(month, truncated && !!month);
+  const exact = month ? monthSummary : summary;
+  const total = exact ? summaryTotal(exact, !!month) : null;
   const kpiScope = fiscalYear ? tr("gl:journal_entries.kpi_exercice", { code: fiscalYear.code }) : tr("gl:journal_entries.kpi_toutes_dates");
 
   const sourceColors: Record<string, string> = {
@@ -212,8 +234,8 @@ const JournalEntries = () => {
   };
   const sourceLabel = glSourceLabel;
   const statusLabel = glStatusLabel;
-  // Seules les origines présentes dans les écritures sont proposées au filtre.
-  const sources = [...new Set(entries.map(e => e.source))].sort((a, b) => sourceLabel(a).localeCompare(sourceLabel(b), "fr"));
+  // Seules les origines présentes dans les écritures de la société sont proposées au filtre.
+  const sources = [...new Set([...(summary ?? []), ...entries].map(e => e.source))].sort((a, b) => sourceLabel(a).localeCompare(sourceLabel(b), "fr"));
 
   const handleSave = async (status: "draft" | "posted") => {
     const ref = entryRef || `JE-${format(new Date(), "yyyyMMdd-HHmmss")}`;
@@ -322,35 +344,35 @@ const JournalEntries = () => {
 
         <div className="card-elevated overflow-hidden">
           <div className="overflow-x-auto">
-            <Table aria-label={tr("gl:journal_entries.lignes_de_l_ecriture")} className="w-full text-xs">
-              <thead>
-                <tr className="bg-muted/50 border-b border-border">
-                  <th className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.compte")}</th>
-                  <th className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.description")}</th>
-                  <th className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.debit")}</th>
-                  <th className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.credit")}</th>
+            <Table mobileColumns={[{ label: tr("gl:journal_entries.compte"), wide: true }, { label: tr("gl:journal_entries.description"), wide: true }, { label: tr("gl:journal_entries.debit") }, { label: tr("gl:journal_entries.credit") }, ...activeAxes.map((a) => ({ label: a.name, wide: true })), { label: "", kind: "actions" }]} aria-label={tr("gl:journal_entries.lignes_de_l_ecriture")} className="w-full text-xs">
+              <TableHeader>
+                <TableRow className="bg-muted/50 border-b border-border">
+                  <TableHead className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.compte")}</TableHead>
+                  <TableHead className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.description")}</TableHead>
+                  <TableHead className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.debit")}</TableHead>
+                  <TableHead className="text-right py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.credit")}</TableHead>
                   {activeAxes.map(a => (
-                    <th key={a.id} className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{a.name}</th>
+                    <TableHead key={a.id} className="text-left py-2.5 px-3 font-medium text-muted-foreground uppercase tracking-wider">{a.name}</TableHead>
                   ))}
-                  <th className="w-10"></th>
-                </tr>
-              </thead>
-              <tbody>
+                  <TableHead className="w-10"></TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {lines.map((line) => (
-                  <tr key={line.id} className="border-b border-border/50 hover:bg-muted/20">
-                    <td className="py-1.5 px-3">
+                  <TableRow key={line.id} className="border-b border-border/50 hover:bg-muted/20">
+                    <TableCell className="py-1.5 px-3">
                       <Select value={line.account_id} onValueChange={(v) => updateLine(line.id, "account_id", v)}>
                         <SelectTrigger aria-label={tr("gl:journal_entries.compte_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs"><SelectValue placeholder={tr("gl:journal_entries.compte")} /></SelectTrigger>
                         <SelectContent>{glAccounts.map(a => <SelectItem key={a.id} value={a.id}>{a.code} {tr("gl:journal_entries.texte_2")} {a.name}</SelectItem>)}</SelectContent>
                       </Select>
-                    </td>
-                    <td className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.libelle_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs" placeholder={tr("gl:journal_entries.libelle")} value={line.label} onChange={(e) => updateLine(line.id, "label", e.target.value)} /></td>
-                    <td className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.debit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.debit} onChange={(e) => updateLine(line.id, "debit", e.target.value)} /></td>
-                    <td className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.credit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.credit} onChange={(e) => updateLine(line.id, "credit", e.target.value)} /></td>
+                    </TableCell>
+                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.libelle_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs" placeholder={tr("gl:journal_entries.libelle")} value={line.label} onChange={(e) => updateLine(line.id, "label", e.target.value)} /></TableCell>
+                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.debit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.debit} onChange={(e) => updateLine(line.id, "debit", e.target.value)} /></TableCell>
+                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.credit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.credit} onChange={(e) => updateLine(line.id, "credit", e.target.value)} /></TableCell>
                     {activeAxes.map(axis => {
                       const need = requirementFor(axis, line.account_id);
                       return (
-                        <td key={axis.id} className="py-1.5 px-3">
+                        <TableCell key={axis.id} className="py-1.5 px-3">
                           <select
                             aria-label={`${axis.name}, ligne ${line.id}`}
                             data-testid={`je-line-${line.id}-axis-${axis.code}`}
@@ -363,13 +385,13 @@ const JournalEntries = () => {
                             <option value="">{need === "forbidden" ? tr("gl:journal_entries.interdit") : need === "required" ? tr("gl:journal_entries.obligatoire") : "—"}</option>
                             {usableValues(axis, isoDate(entryDate)).map(v => <option key={v.id} value={v.id}>{v.code} {v.name}</option>)}
                           </select>
-                        </td>
+                        </TableCell>
                       );
                     })}
-                    <td className="py-1.5 px-3 text-center"><Button aria-label={tr("gl:journal_entries.supprimer_la_ligne")} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeRow(line.id)}><Trash2 className="w-3.5 h-3.5" /></Button></td>
-                  </tr>
+                    <TableCell className="py-1.5 px-3 text-center"><Button aria-label={tr("gl:journal_entries.supprimer_la_ligne")} variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => removeRow(line.id)}><Trash2 className="w-3.5 h-3.5" /></Button></TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
+              </TableBody>
             </Table>
           </div>
           <div className="p-3 border-t border-border">
@@ -403,10 +425,11 @@ const JournalEntries = () => {
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" size="sm" className="text-xs" disabled={saving} onClick={() => handleSave("draft")}>{tr("gl:journal_entries.enregistrer_en_brouillon")}</Button>
-              <Button size="sm" disabled={!isBalanced || saving} className="text-xs gap-1.5" onClick={() => handleSave("posted")}>
+              <Button variant="outline" size="sm" className="text-xs" disabled={saving || !canEnter} onClick={() => handleSave("draft")}>{tr("gl:journal_entries.enregistrer_en_brouillon")}</Button>
+              <Button size="sm" disabled={!isBalanced || saving || !canEnter || !canPost} title={canPost ? undefined : tr("gl:scope.missing_post_right")} className="text-xs gap-1.5" onClick={() => handleSave("posted")}>
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />} {tr("gl:journal_entries.comptabiliser")}
               </Button>
+              {ready && !canEnter ? <span className="text-xs text-muted-foreground">{tr("gl:scope.missing_entry_right")}</span> : ready && !canPost && <MissingRight />}
             </div>
           </div>
         </div>
@@ -422,16 +445,16 @@ const JournalEntries = () => {
 
       {/* Header */}
       <PageHeader title={tr("gl:journal_entries.ecritures")} description={<FiscalYearLabel prefix={tr("gl:journal_entries.grand_livre")} />} actions={<div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> {tr("gl:journal_entries.nouvelle_ecriture")}</Button>
+          {canEnter && <Button size="sm" onClick={() => setShowNewEntry(true)} className="gap-1.5 text-xs h-8"><Plus className="w-3.5 h-3.5" /> {tr("gl:journal_entries.nouvelle_ecriture")}</Button>}
         </div>} />
 
       {/* KPIs (WP23) : chaque tuile porte sa définition. */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" data-testid="gl-dashboard-kpis">
         {[
-          { key: "posted", label: tr("gl:journal_entries.ecritures_comptabilisees"), value: String(kpis.posted), def: tr("gl:journal_entries.kpi_def_posted", { scope: kpiScope }) },
-          { key: "drafts", label: tr("gl:journal_entries.ecritures_en_brouillon"), value: String(kpis.drafts), def: tr("gl:journal_entries.kpi_def_drafts"), warn: kpis.drafts > 0 },
-          { key: "movements", label: tr("gl:journal_entries.kpi_mouvements"), value: fmt(kpis.movements), unit: currency, def: tr("gl:journal_entries.kpi_def_movements", { scope: kpiScope }) },
-          { key: "reversed", label: tr("gl:journal_entries.kpi_contre_passees"), value: String(kpis.reversed), def: tr("gl:journal_entries.kpi_def_reversed", { scope: kpiScope }) },
+          { key: "posted", label: tr("gl:journal_entries.ecritures_comptabilisees"), value: kpis ? fmt(kpis.posted) : "—", def: tr("gl:journal_entries.kpi_def_posted", { scope: kpiScope }) },
+          { key: "drafts", label: tr("gl:journal_entries.ecritures_en_brouillon"), value: kpis ? fmt(kpis.drafts) : "—", def: tr("gl:journal_entries.kpi_def_drafts"), warn: !!kpis?.drafts },
+          { key: "movements", label: tr("gl:journal_entries.kpi_mouvements"), value: kpis ? fmt(kpis.movements) : "—", unit: kpis ? currency : undefined, def: tr("gl:journal_entries.kpi_def_movements", { scope: kpiScope }) },
+          { key: "reversed", label: tr("gl:journal_entries.kpi_contre_passees"), value: kpis ? fmt(kpis.reversed) : "—", def: tr("gl:journal_entries.kpi_def_reversed", { scope: kpiScope }) },
         ].map((k) => (
           <div key={k.key} className="card-elevated p-4" title={k.def} data-testid={`gl-kpi-${k.key}`}>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{k.label}</p>
@@ -440,6 +463,8 @@ const JournalEntries = () => {
           </div>
         ))}
       </div>
+
+      {summaryError && <p role="alert" className="text-sm text-destructive">{tr("gl:scope.summary_failed", { message: (summaryError as Error).message })}</p>}
 
       {/* Main Table with Filters + Detail Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -466,14 +491,18 @@ const JournalEntries = () => {
                 <option value="all">{tr("gl:journal_entries.toutes_les_origines")}</option>
                 {sources.map(s => <option key={s} value={s}>{sourceLabel(s)}</option>)}
               </select>
+              <Input aria-label={tr("gl:scope.month")} type="month" className="h-8 w-48 text-xs max-md:min-h-11" value={period} onChange={(e) => setPeriod(e.target.value)} />
             </div>
 
           </div>
+          {!isLoading && !loadError && truncated && <EntryScopeNotice shown={listed?.length ?? 0} total={total} currency={currency} canPickMonth={!month}
+            search={searchScope ? { pending: found.isPending, error: found.error as Error | null, found: found.data?.length ?? 0, capped: searchCapped } : null} />}
           {isLoading ? <p role="status" className="flex justify-center py-12"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></p>
+            : loadError ? <p role="alert" className="p-6 text-center text-sm text-destructive">{(loadError as Error).message}</p>
             : <GlEntryList id="gl-journal" rows={filtered} currency={currency} label={tr("gl:journal_entries.ecritures_comptables")} empty={tr("gl:journal_entries.aucune_ecriture")}
-                scope={`${filterStatus}|${filterSource}|${search}`} withLot={false} compact={!!selectedEntry} activeId={selectedEntry?.id} rowTestId="gl-journal-row"
+                scope={`${filterStatus}|${filterSource}|${period}|${search}`} withLot={false} compact={!!selectedEntry} activeId={selectedEntry?.id} rowTestId="gl-journal-row"
                 onOpen={(e) => setSelectedEntry(entries.find((x) => x.id === e.id) ?? null)}
-                tools={(grid, chosen) => <ExportMenu variant="outline" size="sm" className="ml-auto gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exporter(f, chosen.length ? chosen : grid.rows)}><Download className="w-3.5 h-3.5" /> {tr("gl:journal_entries.exporter")}</ExportMenu>} />}
+                tools={(grid, chosen) => <ExportMenu variant="outline" size="sm" className="ml-auto gap-1.5 text-xs h-8" data-testid="btn-export-csv" onPick={(f) => exporter(f, chosen.length ? chosen : grid.rows, chosen.length > 0)}><Download className="w-3.5 h-3.5" /> {tr("gl:journal_entries.exporter")}</ExportMenu>} />}
         </div>
 
         {/* Detail Panel (Right) */}
@@ -504,11 +533,12 @@ const JournalEntries = () => {
                     </AlertDialogContent>
                   </AlertDialog>
                 )}
-                {canPost && isPostableDraft(selectedEntry as GlEntry) && (
-                  <Button size="sm" className="h-7 text-[11px] gap-1" data-testid="je-post" disabled={postEntries.isPending} onClick={() => void postDraft(selectedEntry)}>
+                {(canEnter || canPost) && isPostableDraft(selectedEntry as GlEntry) && (
+                  <Button size="sm" className="h-7 text-[11px] gap-1" data-testid="je-post" disabled={postEntries.isPending || !canPost} title={canPost ? undefined : tr("gl:scope.missing_post_right")} onClick={() => void postDraft(selectedEntry)}>
                     {postEntries.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />} {tr("gl:entries.post_draft")}
                   </Button>
                 )}
+                {canEnter && !canPost && isPostableDraft(selectedEntry as GlEntry) && <MissingRight />}
                 <DraftEntryActions entry={selectedEntry as GlEntry} onLeave={() => setSelectedEntry(null)} />
                 <DocumentPrintButtons testId="je-print" build={() => entryPrintout(selectedEntry, currency, journals, settings)} />
                 <Button aria-label={tr("gl:journal_entries.fermer_le_detail")} variant="ghost" type="button" onClick={() => setSelectedEntry(null)} className="p-1 rounded hover:bg-muted"><X className="w-3.5 h-3.5 text-muted-foreground" /></Button>

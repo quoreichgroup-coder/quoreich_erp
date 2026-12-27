@@ -27,6 +27,7 @@ test("contrôle du grand livre : ligne Stock non comparable, hors des livres non
   await page.route("**/rest/v1/rpc/gl_subledger_reconciliation", (r) => r.fulfill({ json: [
     { area: "AR", label: "Clients : factures ouvertes − crédits non imputés / comptes clients", subledger: 500, ledger: 500, difference: 0, status: "pass", detail: "Comptes du rôle « Compte clients »." },
     { area: "TRE", label: "Trésorerie : Banque / compte 521", subledger: 100, ledger: 0, difference: 100, status: "warning", detail: "Solde du compte de trésorerie." },
+    { area: "ADVANCES", label: "Acomptes clients non imputés / comptes d'avances", subledger: 50, ledger: 0, difference: 50, status: "pending", detail: "Dont 50.00 en attente de transfert au grand livre." },
     { area: "STK", label: "Stock : valeur (quantité × coût moyen) / comptes de stock et de stock en route", subledger: 1_000_000, ledger: 0, difference: 1_000_000,
       status: "info", detail: "Inventaire intermittent : le compte de stock ne bouge qu'à l'inventaire, la comparaison n'a pas de sens." },
   ] }));
@@ -35,7 +36,8 @@ test("contrôle du grand livre : ligne Stock non comparable, hors des livres non
   await expect(stock).toContainText("Non comparable");
   await expect(stock).toContainText("Inventaire intermittent");
   await expect(page.getByTestId("gl-recon-row").filter({ hasText: "Trésorerie" })).toContainText("Écart à justifier");
-  // Seule la trésorerie compte comme livre non concordant.
+  // Seule la trésorerie compte comme livre non concordant ; l'écart dû au transfert à faire est annoncé à part.
+  await expect(page.getByTestId("gl-control-kpis")).toContainText("1 en attente de transfert");
   await expect(page.getByText("Livres non concordants", { exact: true }).locator("xpath=following-sibling::div[1]")).toHaveText("1");
 });
 

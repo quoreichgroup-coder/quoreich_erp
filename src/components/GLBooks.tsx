@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { Table } from "@/components/ui/table";
+import { amount, day, LedgerList, RIGHT, text, TotalBar } from "@/components/ledger-grid";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -98,29 +98,16 @@ export function GeneralBalancePanel() {
       {q.isLoading && <div className="p-6"><Loader2 className="w-4 h-4 animate-spin" /></div>}
       {q.error && <p className="text-xs text-destructive" role="alert">{(q.error as Error).message}</p>}
       {!q.isLoading && !q.error && (
-        <div className="bg-card border border-border rounded-lg overflow-x-auto">
+        <div className="min-w-0 bg-card border border-border rounded-lg">
           <h3 className="p-3 text-sm font-semibold">{tr("gl:books.balance_generale_2")} {period}</h3>
-          <Table aria-label={tr("gl:books.balance_generale_a_six_colonnes")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              <th className="px-3 py-2 text-left font-medium text-muted-foreground">{tr("gl:books.compte")}</th>
-              <th className="px-3 py-2 text-left font-medium text-muted-foreground">{tr("gl:books.intitule")}</th>
-              {COLS.map(([k, l]) => <th key={k} className="px-3 py-2 text-right font-medium text-muted-foreground whitespace-nowrap">{l}</th>)}
-            </tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.account_id} className="border-b border-border hover:bg-muted/20" data-testid="gl-balance-row">
-                  <td className="px-3 py-2 font-mono font-medium">{r.code}</td>
-                  <td className="px-3 py-2">{r.name}</td>
-                  {COLS.map(([k]) => <td key={k} className="px-3 py-2 text-right font-mono whitespace-nowrap">{cell(Number(r[k]))}</td>)}
-                </tr>
-              ))}
-              {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-muted-foreground">{tr("gl:books.aucune_ecriture_validee_sur_la_periode")}</td></tr>}
-            </tbody>
-            <tfoot><tr className="bg-muted/30 font-semibold">
-              <td className="px-3 py-2" colSpan={2}>{tr("gl:books.total")} {balanceIsBalanced(t) ? "" : tr("gl:books.desequilibree")}</td>
-              {COLS.map(([k]) => <td key={k} className="px-3 py-2 text-right font-mono whitespace-nowrap">{fmt(t[k as keyof typeof t])}</td>)}
-            </tr></tfoot>
-          </Table>
+          <LedgerList<BalanceRow> id="gl-balance" rows={rows} rowKey={(r) => r.account_id} rowTestId="gl-balance-row" pageSize={50} scope={`${p.from}|${p.to}`}
+            label={tr("gl:books.balance_generale_a_six_colonnes")} empty={tr("gl:books.aucune_ecriture_validee_sur_la_periode")}
+            columns={[
+              text("code", tr("gl:books.compte"), (r) => r.code, { kind: "primary", cellClassName: "font-mono font-medium" }), text("name", tr("gl:books.intitule"), (r) => r.name, { wide: true }),
+              ...COLS.map(([k, l]) => amount<BalanceRow>(k, l, (r) => Number(r[k]), true)),
+            ]}
+            total={(shown) => { const s = balanceTotals(shown); return <TotalBar testId="gl-balance-total" label={`${tr("gl:books.total")}${shown.length === rows.length && !balanceIsBalanced(t) ? ` ${tr("gl:books.desequilibree")}` : ""}`}
+              values={COLS.map(([k, l]) => [l, fmt(s[k as keyof typeof s])])} />; }} />
         </div>
       )}
     </section>
@@ -175,32 +162,23 @@ export function GeneralLedgerPanel() {
       {q.error && <p className="text-xs text-destructive" role="alert">{(q.error as Error).message}</p>}
       {!q.isLoading && !q.error && groups.length === 0 && <p className="text-xs text-muted-foreground p-3">{tr("gl:books.aucun_mouvement_sur_la_periode")}</p>}
       {groups.map((g) => (
-        <div key={g.account_id} className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="gl-ledger-account">
+        <div key={g.account_id} className="min-w-0 bg-card border border-border rounded-lg" data-testid="gl-ledger-account">
           <h3 className="p-3 text-sm font-semibold"><span className="font-mono">{g.code}</span> — {g.name}</h3>
-          <Table aria-label={tr("gl:books.grand_livre_du_compte_code", { code: g.code })} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("gl:books.date"), tr("gl:books.piece"), tr("gl:books.journal"), tr("gl:books.libelle"), tr("gl:books.debit"), tr("gl:books.credit"), tr("gl:books.solde")].map((h, i) => (
-                <th key={h} className={`px-3 py-2 font-medium text-muted-foreground ${i >= 4 ? "text-right" : "text-left"}`}>{h}</th>))}
-            </tr></thead>
-            <tbody>
-              <tr className="border-b border-border italic"><td className="px-3 py-2">{dateFr(p.from)}</td><td /><td /><td className="px-3 py-2">{tr("gl:books.report_a_nouveau")}</td><td /><td />
-                <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{signedBalance(g.opening, fmt)}</td></tr>
-              {g.lines.map((l, i) => (
-                <tr key={`${l.entry_id}-${i}`} className="border-b border-border">
-                  <td className="px-3 py-2 whitespace-nowrap">{dateFr(l.entry_date)}</td>
-                  <td className="px-3 py-2 font-mono whitespace-nowrap">{l.piece_number ?? "—"}</td>
-                  <td className="px-3 py-2">{l.journal_code ?? "—"}</td>
-                  <td className="px-3 py-2 min-w-48">{l.label ?? sourceLabel(l.source)}</td>
-                  <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{cell(l.debit)}</td>
-                  <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{cell(l.credit)}</td>
-                  <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{signedBalance(l.balance, fmt)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot><tr className="bg-muted/30 font-semibold"><td className="px-3 py-2" colSpan={4}>{tr("gl:books.total_du_compte")}</td>
-              <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{fmt(g.debit)}</td><td className="px-3 py-2 text-right font-mono whitespace-nowrap">{fmt(g.credit)}</td>
-              <td className="px-3 py-2 text-right font-mono whitespace-nowrap">{signedBalance(g.closing, fmt)}</td></tr></tfoot>
-          </Table>
+          <p className="flex flex-wrap justify-between gap-2 border-t border-border px-4 py-2 text-xs italic"><span>{dateFr(p.from)} · {tr("gl:books.report_a_nouveau")}</span><span className="tabular-nums">{signedBalance(g.opening, fmt)}</span></p>
+          {/* Le solde est progressif : les lignes gardent l'ordre des écritures, seuls les filtres s'appliquent. */}
+          <LedgerList<(typeof g.lines)[number]> id="gl-ledger-lines" sortable={false} rows={g.lines} rowKey={(l) => `${l.entry_id}-${g.lines.indexOf(l)}`} pageSize={50} scope={`${p.from}|${p.to}`}
+            label={tr("gl:books.grand_livre_du_compte_code", { code: g.code })} empty={tr("gl:books.aucun_mouvement_sur_la_periode")}
+            columns={[
+              day("date", tr("gl:books.date"), (l) => l.entry_date),
+              text("piece", tr("gl:books.piece"), (l) => l.piece_number, { kind: "primary", cellClassName: "font-mono md:whitespace-nowrap" }),
+              text("journal", tr("gl:books.journal"), (l) => l.journal_code, { filter: "values" }),
+              text("label", tr("gl:books.libelle"), (l) => l.label ?? sourceLabel(l.source), { wide: true }),
+              amount("debit", tr("gl:books.debit"), (l) => Number(l.debit), true), amount("credit", tr("gl:books.credit"), (l) => Number(l.credit), true),
+              { key: "balance", label: tr("gl:books.solde"), ...RIGHT, text: (l) => signedBalance(l.balance, fmt), cell: (l) => signedBalance(l.balance, fmt) },
+            ]}
+            total={(shown) => shown.length === g.lines.length
+              ? <TotalBar testId="gl-ledger-total" label={tr("gl:books.total_du_compte")} values={[[tr("gl:books.debit"), fmt(g.debit)], [tr("gl:books.credit"), fmt(g.credit)], [tr("gl:books.solde"), signedBalance(g.closing, fmt)]]} />
+              : <TotalBar testId="gl-ledger-total" label={tr("gl:books.total_filtre")} values={[[tr("gl:books.debit"), fmt(shown.reduce((s, l) => s + Number(l.debit), 0))], [tr("gl:books.credit"), fmt(shown.reduce((s, l) => s + Number(l.credit), 0))]]} />} />
         </div>
       ))}
     </section>

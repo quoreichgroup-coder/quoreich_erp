@@ -275,7 +275,7 @@ function AnomalyCard({ anomaly, currency }: { anomaly: GLAnomaly; currency: stri
         </div>
         {anomaly.entry_id && (
           <Button asChild variant="ghost" size="sm" className="h-7 px-2">
-            <Link to={`/journal-entries?entry=${anomaly.entry_id}`}>
+            <Link to={`/journal/transactions?entry=${anomaly.entry_id}`}>
               <ExternalLink className="w-3 h-3 mr-1" /> Ouvrir
             </Link>
           </Button>

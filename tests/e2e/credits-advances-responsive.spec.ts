@@ -43,6 +43,15 @@ async function contained(page: Page, root?: Locator) {
   if (root) expect(await root.evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
 }
 
+/** Échap sur une saisie commencée : un panneau demande confirmation, une fenêtre se ferme aussitôt. */
+async function leave(page: Page, dialog: Locator) {
+  const ask = page.getByRole("alertdialog");
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await ask.count()) > 0 || (await dialog.count()) === 0).toBe(true);
+  if (await ask.count()) await ask.getByRole("button").last().click();
+  await expect(dialog).toHaveCount(0);
+}
+
 async function touchForm(dialog: Locator, ids: string[]) {
   await expect(dialog).toBeVisible();
   await dialog.evaluate(async element => { await Promise.all(element.getAnimations().map(animation => animation.finished.catch(() => {}))); });
@@ -182,7 +191,7 @@ test("les acomptes et avances restent sur une colonne avec leurs valeurs et le f
     await page.setViewportSize({ width: 1440, height: 900 }); await expect(dialog.locator(`#${amountId}`)).toHaveValue("12345");
     await page.setViewportSize({ width: 390, height: 700 }); await expect(dialog.locator(`#${referenceId}`)).toHaveValue("ACOMPTE-MOBILE");
     await dialog.screenshot({ path: info.outputPath(`${amountId}-390.png`) });
-    await page.keyboard.press("Escape"); await expect(trigger).toBeFocused();
+    await leave(page, dialog); await expect(trigger).toBeFocused();
   }
 });
 
@@ -202,14 +211,15 @@ test("les avoirs intégrés conservent leurs légendes et leur formulaire dans l
     await touchForm(form, kind === "ar" ? ["credit-reason", "credit-date"] : ["ap-credit-reason", "ap-credit-subtotal", "ap-credit-tax", "ap-credit-reference", "ap-credit-date"]);
     await contained(page, form); await form.locator(`#${reasonId}`).fill("Motif conservé pendant le redimensionnement");
     if (kind === "ar") {
-      const grid = form.getByRole("region", { name: "Lignes à créditer", exact: true });
-      expect(await grid.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
-      await grid.evaluate(e => { e.scrollLeft = e.scrollWidth; });
-      await form.getByLabel("Quantité à créditer ligne 1", { exact: true }).fill("1");
+      // Une fiche par ligne : le champ se saisit sans défilement horizontal.
+      const quantity = form.getByRole("table", { name: "Lignes à créditer", exact: true }).getByLabel("Quantité à créditer ligne 1", { exact: true });
+      expect((await quantity.boundingBox())!.width).toBeGreaterThan(180);
+      await contained(page, form);
+      await quantity.fill("1");
     }
     await page.setViewportSize({ width: 1024, height: 900 }); await expect(form.locator(`#${reasonId}`)).toHaveValue("Motif conservé pendant le redimensionnement");
     await page.setViewportSize({ width: 390, height: 800 }); await form.screenshot({ path: info.outputPath(`${kind}-credit-form.png`) });
-    await page.keyboard.press("Escape"); await expect(trigger).toBeFocused(); await expect(panel).toBeVisible();
+    await leave(page, form); await expect(trigger).toBeFocused(); await expect(panel).toBeVisible();
     await page.keyboard.press("Escape"); await expect(reference).toBeFocused();
   }
 });

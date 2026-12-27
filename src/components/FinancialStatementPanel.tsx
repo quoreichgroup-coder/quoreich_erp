@@ -1,4 +1,4 @@
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -165,37 +165,37 @@ export function FinancialStatementPanel() {
       <p className="text-[11px] text-muted-foreground">{tr("gl:statements.cliquez_sur_la_reference_dune_rubrique_pour")}</p>
       {(error || layoutsQuery.error) && <p className="text-xs text-destructive" role="alert">{((error ?? layoutsQuery.error) as Error).message}</p>}
       {isLoading || layoutsQuery.isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div> : (
-        <div className="card-elevated overflow-x-auto">
-          <Table aria-label={tr("gl:statements.financial_statement_panel")} className="w-full text-xs" data-testid="financial-statement">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2 w-16">{tr("gl:statements.ref")}</th><th className="text-left">{tr("gl:statements.rubrique")}</th><th className="text-right pr-3">{tr("gl:statements.montant")}{currency})</th><th className="text-right pr-3">{tr("gl:statements.n_1")}{currency})</th></tr></thead>
-            <tbody>
+        <div className="card-elevated min-w-0">
+          <Table mobileColumns={[{ label: tr("gl:statements.ref") }, { label: tr("gl:statements.rubrique"), kind: "primary" }, { label: currency }, { label: tr("gl:statements.n_1") }]} aria-label={layoutName} className="w-full text-xs" data-testid="financial-statement">
+            <TableHeader><TableRow className="bg-muted/30 text-muted-foreground"><TableHead className="text-left p-2 w-16">{tr("gl:statements.ref")}</TableHead><TableHead className="text-left">{tr("gl:statements.rubrique")}</TableHead><TableHead className="text-right pr-3">{tr("gl:statements.montant")}{currency})</TableHead><TableHead className="text-right pr-3">{tr("gl:statements.n_1")}{currency})</TableHead></TableRow></TableHeader>
+            <TableBody>
               {lines.map((l) => (
-                <tr key={l.line_code} data-testid="statement-line" className={cn("border-t border-border/50", (l.kind === "total" || l.kind === "cash_open") && "bg-muted/20 font-semibold",
+                <TableRow key={l.line_code} data-testid="statement-line" className={cn("border-t border-border/50", (l.kind === "total" || l.kind === "cash_open") && "bg-muted/20 font-semibold",
                   isCashFlow && controls.includes(l.line_code) && "text-muted-foreground italic")}>
-                  <td className="p-2 font-mono">
+                  <TableCell className="p-2 font-mono">
                     {/* Forage (V367) : rubrique → comptes → écritures → pièce. */}
                     <Button variant="link" className="h-auto p-0 font-mono text-xs" title={tr("gl:statements.detail_de_la_rubrique_line_code", { line_code: l.line_code })}
                       onClick={() => setDrill({ line_code: l.line_code, label: l.label, amount: Number(l.amount) })}>{l.line_code}</Button>
-                  </td><td>{l.label}</td>
-                  <td className={cn("text-right pr-3 tabular-nums", Number(l.amount) < 0 && "text-destructive")}>{fmt(l.amount)} {currency}</td>
-                  <td className={cn("text-right pr-3 tabular-nums", l.amount_prior != null && Number(l.amount_prior) < 0 && "text-destructive")}>{l.amount_prior == null ? "—" : `${fmt(l.amount_prior)} ${currency}`}</td>
-                </tr>
+                  </TableCell><TableCell>{l.label}</TableCell>
+                  <TableCell className={cn("text-right pr-3 tabular-nums", Number(l.amount) < 0 && "text-destructive")}>{fmt(l.amount)} {currency}</TableCell>
+                  <TableCell className={cn("text-right pr-3 tabular-nums", l.amount_prior != null && Number(l.amount_prior) < 0 && "text-destructive")}>{l.amount_prior == null ? "—" : `${fmt(l.amount_prior)} ${currency}`}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
+            </TableBody>
           </Table>
         </div>
       )}
       {isCashFlow && !isLoading && lines.length > 0 && (controlsOff ? (
         <div className="card-elevated p-3 space-y-2" data-testid="cash-flow-controls" role="alert">
           <p className="text-xs font-medium text-destructive">{tr("gl:statements.le_tableau_nest_pas_equilibre_mouvements_a")}</p>
-          <Table aria-label={tr("gl:statements.financial_statement_panel")} className="w-full text-xs">
-            <thead><tr className="text-muted-foreground"><th className="text-left">{tr("gl:statements.controle")}</th><th className="text-left">{tr("gl:statements.compte")}</th><th className="text-left">{tr("gl:statements.sens")}</th><th className="text-right">{tr("gl:statements.montant_2")}</th></tr></thead>
-            <tbody>{(flowDetails ?? []).map((d) => (
-              <tr key={`${d.line_code}-${d.account_code}-${d.side}`} className="border-t border-border/50">
-                <td className="py-1">{d.line_code === model?.controls.unclassified ? tr("gl:statements.non_classe") : tr("gl:statements.sans_effet_de_tresorerie")}</td>
-                <td>{d.account_code} — {d.account_name}</td><td>{d.side === "debit" ? tr("gl:statements.debit") : tr("gl:statements.credit")}</td>
-                <td className="text-right tabular-nums">{fmt(d.amount)} {currency}</td>
-              </tr>))}</tbody>
+          <Table mobileColumns={[{ label: tr("gl:statements.controle") }, { label: tr("gl:statements.compte"), kind: "primary" }, { label: tr("gl:statements.sens") }, { label: tr("gl:statements.montant_2") }]} aria-label={tr("gl:statements.controle")} className="w-full text-xs">
+            <TableHeader><TableRow className="text-muted-foreground"><TableHead className="text-left">{tr("gl:statements.controle")}</TableHead><TableHead className="text-left">{tr("gl:statements.compte")}</TableHead><TableHead className="text-left">{tr("gl:statements.sens")}</TableHead><TableHead className="text-right">{tr("gl:statements.montant_2")}</TableHead></TableRow></TableHeader>
+            <TableBody>{(flowDetails ?? []).map((d) => (
+              <TableRow key={`${d.line_code}-${d.account_code}-${d.side}`} className="border-t border-border/50">
+                <TableCell className="py-1">{d.line_code === model?.controls.unclassified ? tr("gl:statements.non_classe") : tr("gl:statements.sans_effet_de_tresorerie")}</TableCell>
+                <TableCell>{d.account_code} — {d.account_name}</TableCell><TableCell>{d.side === "debit" ? tr("gl:statements.debit") : tr("gl:statements.credit")}</TableCell>
+                <TableCell className="text-right tabular-nums">{fmt(d.amount)} {currency}</TableCell>
+              </TableRow>))}</TableBody>
           </Table>
           <p className="text-[11px] text-muted-foreground">{tr("gl:statements.une_operation_sans_effet_de_tresorerie_nest")}</p>
         </div>

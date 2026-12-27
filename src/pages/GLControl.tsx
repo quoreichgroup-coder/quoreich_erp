@@ -1,5 +1,7 @@
+import { useTenantProfiles } from "@/hooks/use-rbac-data";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table } from "@/components/ui/table";
+import { amount, day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -7,7 +9,7 @@ import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { StatusBadge } from "@/components/StatusBadge";
-import { checkLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
+import { auditDetail, checkLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
 import { ExportButtons } from "@/components/ExportButtons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +25,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useAdoptLedgerEntries } from "@/hooks/use-treasury-accounts";
 import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { lazyValue } from "@/i18n/lazy-value";
 import {
@@ -97,42 +99,33 @@ function Anomalies({ canReview }: { canReview: boolean }) {
       <div className="p-3 border-b border-border flex flex-wrap items-center gap-3">
         <Periode from={from} to={to} onFrom={setFrom} onTo={setTo} />
         <label className="flex min-h-11 items-center gap-2 text-xs"><input type="checkbox" checked={showReviewed} onChange={(e) => setShowReviewed(e.target.checked)} /> {tr("gl:control.afficher_les_anomalies_examinees")}</label>
-        <div className="ml-auto">
-          <ExportButtons label={tr("gl:control.exporter_les_anomalies")} rows={rows.map((f) => ({ controle: checkLabel(f.check_code), gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
-            piece: f.piece_number ?? "", date: f.entry_date, montant: f.amount, detail: f.detail, examen: f.reviewed ? f.review_comment ?? tr("gl:control.examinee_2") : "" }))}
-            columns={[{ key: "controle", header: tr("gl:control.controle") }, { key: "gravite", header: tr("gl:control.gravite") }, { key: "piece", header: tr("gl:control.piece") }, { key: "date", header: tr("gl:control.date") },
-              { key: "montant", header: tr("gl:control.montant") }, { key: "detail", header: tr("gl:control.detail") }, { key: "examen", header: tr("gl:control.examen") }]} filename={`anomalies-grand-livre-${to}`} />
-        </div>
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message} <Button size="sm" variant="outline" className="h-6 ml-2 text-xs" onClick={() => q.refetch()}>{tr("gl:control.reessayer")}</Button></div>
         : (
-          <div className="overflow-x-auto">
-            <Table aria-label={tr("gl:control.anomalies_du_grand_livre")} className="w-full text-xs" data-testid="gl-findings">
-              <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-                <th className="px-3 py-2 text-left">{tr("gl:control.controle")}</th><th className="text-left">{tr("gl:control.gravite")}</th><th className="text-left">{tr("gl:control.piece")}</th><th className="text-left">{tr("gl:control.date")}</th>
-                <th className="text-right">{tr("gl:control.montant")}</th><th className="text-left pl-3">{tr("gl:control.detail")}</th><th className="text-left">{tr("gl:control.examen")}</th>
-              </tr></thead>
-              <tbody>
-                {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucune_anomalie_sur_la_periode")}</td></tr>}
-                {rows.map((f) => (
-                  <tr key={`${f.check_code}-${f.entry_id}`} data-testid="gl-finding" className="border-b border-border/50">
-                    <td className="px-3 py-2">{checkLabel(f.check_code)}</td>
-                    <td><StatusBadge status={SEVERITY[f.severity]?.[0] ?? "info"} label={SEVERITY[f.severity]?.[1] ?? f.severity} /></td>
-                    <td className="font-mono">{f.piece_number}</td><td className="tabular-nums">{f.entry_date}</td>
-                    <td className="text-right tabular-nums">{fmt(f.amount)}</td><td className="pl-3 max-w-[28rem]">{f.detail}</td>
-                    <td>{f.reviewed ? <span className="text-success" title={f.review_comment ?? ""}>{tr("gl:control.examinee")}</span>
-                      : canReview ? <Button size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setOpen(f)}>{tr("gl:control.examiner_2")}</Button> : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
+          <LedgerList<GlFinding> id="gl-findings" rows={rows} rowKey={(f) => `${f.check_code}-${f.entry_id}`} testId="gl-findings" rowTestId="gl-finding" scope={`${from}|${to}|${showReviewed}`}
+            label={tr("gl:control.anomalies_du_grand_livre")} empty={tr("gl:control.aucune_anomalie_sur_la_periode")}
+            tools={(shown) => <ExportButtons label={tr("gl:control.exporter_les_anomalies")} rows={shown.map((f) => ({ controle: checkLabel(f.check_code), gravite: SEVERITY[f.severity]?.[1] ?? f.severity,
+              piece: f.piece_number ?? "", date: f.entry_date, montant: f.amount, detail: f.detail, examen: f.reviewed ? f.review_comment ?? tr("gl:control.examinee_2") : "" }))}
+              columns={[{ key: "controle", header: tr("gl:control.controle") }, { key: "gravite", header: tr("gl:control.gravite") }, { key: "piece", header: tr("gl:control.piece") }, { key: "date", header: tr("gl:control.date") },
+                { key: "montant", header: tr("gl:control.montant") }, { key: "detail", header: tr("gl:control.detail") }, { key: "examen", header: tr("gl:control.examen") }]} filename={`anomalies-grand-livre-${to}`} />}
+            columns={[
+              text("check", tr("gl:control.controle"), (f) => checkLabel(f.check_code), { filter: "values", wide: true }),
+              { key: "severity", label: tr("gl:control.gravite"), filter: "values", text: (f) => SEVERITY[f.severity]?.[1] ?? f.severity, cell: (f) => <StatusBadge status={SEVERITY[f.severity]?.[0] ?? "info"} label={SEVERITY[f.severity]?.[1] ?? f.severity} /> },
+              text("piece", tr("gl:control.piece"), (f) => f.piece_number, { kind: "primary", cellClassName: "font-mono md:whitespace-nowrap" }), day("date", tr("gl:control.date"), (f) => f.entry_date),
+              amount("amount", tr("gl:control.montant"), (f) => f.amount), text("detail", tr("gl:control.detail"), (f) => f.detail, { wide: true }),
+              { key: "review", label: tr("gl:control.examen"), kind: "actions", pin: "end", cell: (f) => f.reviewed ? <span className="text-success" title={f.review_comment ?? ""}>{tr("gl:control.examinee")}</span>
+                : canReview ? <Button size="sm" variant="outline" className="text-xs md:h-7" onClick={() => setOpen(f)}>{tr("gl:control.examiner_2")}</Button> : "—" },
+            ]} />
         )}
       {open && <ReviewDialog finding={open} onClose={() => setOpen(null)} />}
     </section>
   );
 }
+
+const reconState = (r: { status: string; area: string }): [string, string] => r.status === "pass" ? ["success", tr("gl:control.concordant")]
+  : r.status === "pending" ? ["info", statusLabel("pending")]
+  : r.status === "info" ? ["Draft", r.area === "SALES" ? tr("gl:control.a_rattacher") : tr("gl:control.non_comparable")] : ["warning", tr("gl:control.ecart_a_justifier")];
 
 function Concordance() {
   const [asOf, setAsOf] = useState(today());
@@ -148,23 +141,15 @@ function Concordance() {
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
         : (
-          <Table aria-label={tr("gl:control.concordance_des_livres")} className="w-full text-xs" data-testid="gl-reconciliation">
-            <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-              <th className="px-3 py-2 text-left">{tr("gl:control.livre")}</th><th className="text-right">{tr("gl:control.livre_auxiliaire")}</th><th className="text-right">{tr("gl:control.grand_livre")}</th>
-              <th className="text-right">{tr("gl:control.ecart")}</th><th className="text-left pl-3">{tr("gl:control.etat")}</th><th className="text-left">{tr("gl:control.explication")}</th>
-            </tr></thead>
-            <tbody>
-              {(q.data ?? []).map((r, i) => (
-                <tr key={`${r.area}-${i}`} data-testid="gl-recon-row" className="border-b border-border/50">
-                  <td className="px-3 py-2">{r.label}</td>
-                  <td className="text-right tabular-nums">{fmt(r.subledger)}</td><td className="text-right tabular-nums">{fmt(r.ledger)}</td>
-                  <td className={cn("text-right tabular-nums", r.difference !== 0 && r.status === "warning" && "text-destructive font-medium")}>{fmt(r.difference)}</td>
-                  <td className="pl-3">{r.status === "pass" ? <StatusBadge status="success" label={tr("gl:control.concordant")} /> : r.status === "pending" ? <StatusBadge status="info" label={statusLabel("pending")} /> : r.status === "info" ? <StatusBadge status="Draft" label={r.area === "SALES" ? tr("gl:control.a_rattacher") : tr("gl:control.non_comparable")} /> : <StatusBadge status="warning" label={tr("gl:control.ecart_a_justifier")} />}</td>
-                  <td className="text-muted-foreground max-w-[24rem]">{r.detail}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<NonNullable<typeof q.data>[number]> id="gl-reconciliation" rows={q.data ?? []} rowKey={(r) => `${r.area}-${r.label}`} testId="gl-reconciliation" rowTestId="gl-recon-row" pageSize={50}
+            label={tr("gl:control.concordance_des_livres")} empty="—"
+            columns={[
+              text("book", tr("gl:control.livre"), (r) => r.label, { kind: "primary" }),
+              amount("subledger", tr("gl:control.livre_auxiliaire"), (r) => r.subledger), amount("ledger", tr("gl:control.grand_livre"), (r) => r.ledger),
+              { ...amount<NonNullable<typeof q.data>[number]>("gap", tr("gl:control.ecart"), (r) => r.difference), cell: (r) => <span className={cn(r.difference !== 0 && r.status === "warning" && "text-destructive font-medium")}>{fmt(r.difference)}</span> },
+              { key: "status", label: tr("gl:control.etat"), filter: "values", text: (r) => reconState(r)[1], cell: (r) => <StatusBadge status={reconState(r)[0]} label={reconState(r)[1]} /> },
+              text("detail", tr("gl:control.explication"), (r) => r.detail, { wide: true, cellClassName: "text-muted-foreground md:max-w-[26rem]" }),
+            ]} />
         )}
       {treasuryOff && <TreasuryGaps asOf={asOf} />}
     </section>
@@ -194,20 +179,15 @@ function TreasuryGaps({ asOf }: { asOf: string }) {
             <Button key={id} size="sm" variant="outline" className="h-auto max-w-full whitespace-normal py-1.5 text-xs min-h-11 sm:min-h-8" disabled={adopt.isPending}
               onClick={async () => { if (await appConfirm(tr("gl:control.gap_adopt_confirm", { account: name }))) adopt.mutate(id); }}>{tr("gl:control.gap_adopt", { account: name })}</Button>))}
         </div>)}
-      <div className="overflow-x-auto">
-        <Table aria-label={tr("gl:control.gap_title")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            <th className="px-3 py-2 text-left">{tr("gl:control.gap_account")}</th><th className="text-left">{tr("gl:control.gap_date")}</th><th className="text-left">{tr("gl:control.gap_piece")}</th>
-            <th className="text-left">{tr("gl:control.explication")}</th><th className="text-right">{tr("gl:control.livre_auxiliaire")}</th><th className="text-right pr-3">{tr("gl:control.grand_livre")}</th>
-          </tr></thead>
-          <tbody>{q.data.map((g, i) => (
-            <tr key={`${g.bank_account_id}-${g.piece_number}-${i}`} data-testid="treasury-gap-row" className="border-b border-border/50">
-              <td className="px-3 py-2">{g.account_name} ({g.gl_code})</td><td className="whitespace-nowrap">{g.entry_date ? formatDate(g.entry_date) : "—"}</td><td className="font-mono">{g.piece_number ?? "—"}</td>
-              <td>{GAP_LABEL[g.kind]}{g.description && <span className="block text-muted-foreground">{g.source ? `${sourceLabel(g.source)} : ` : ""}{g.description}</span>}</td>
-              <td className="text-right tabular-nums">{fmt(g.treasury_amount)}</td><td className="text-right tabular-nums pr-3">{fmt(g.ledger_amount)}</td>
-            </tr>))}</tbody>
-        </Table>
-      </div>
+      <LedgerList<NonNullable<typeof q.data>[number]> id="gl-treasury-gaps" rows={q.data} rowKey={(g) => `${g.bank_account_id}-${g.piece_number}-${q.data.indexOf(g)}`} rowTestId="treasury-gap-row"
+        label={tr("gl:control.gap_title")} empty="—"
+        columns={[
+          text("account", tr("gl:control.gap_account"), (g) => `${g.account_name} (${g.gl_code})`, { filter: "values" }), day("date", tr("gl:control.gap_date"), (g) => g.entry_date),
+          text("piece", tr("gl:control.gap_piece"), (g) => g.piece_number, { kind: "primary", cellClassName: "font-mono" }),
+          { key: "why", label: tr("gl:control.explication"), wide: true, text: (g) => `${GAP_LABEL[g.kind]} ${g.description ?? ""}`,
+            cell: (g) => <>{GAP_LABEL[g.kind]}{g.description && <span className="block text-muted-foreground">{g.source ? `${sourceLabel(g.source)} : ` : ""}{g.description}</span>}</> },
+          amount("treasury", tr("gl:control.livre_auxiliaire"), (g) => g.treasury_amount), amount("ledger", tr("gl:control.grand_livre"), (g) => g.ledger_amount),
+        ]} />
     </div>
   );
 }
@@ -242,7 +222,10 @@ function PisteAudit() {
   const [to, setTo] = useState(today());
   const [search, setSearch] = useState("");
   const q = useGlAuditTrail(from, to);
-  const rows = (q.data ?? []).filter((r) => `${r.action} ${r.user_name ?? ""} ${r.details ?? ""} ${r.piece_number ?? ""}`.toLowerCase().includes(search.toLowerCase()));
+  const { data: profiles = [] } = useTenantProfiles();
+  // Noms et détails lisibles : la chaîne garde les identifiants et le texte d'origine, scellés.
+  const rows = (q.data ?? []).map((r) => ({ ...r, user_name: profiles.find((p) => p.id === r.user_name)?.full_name || r.user_name, details: auditDetail(r) }))
+    .filter((r) => `${r.action} ${r.user_name ?? ""} ${r.details ?? ""} ${r.piece_number ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const ACTIONS: Record<string, string> = { Created: tr("gl:control.creee"), Posted: tr("gl:control.comptabilisee"), Reversed: tr("gl:control.contre_passee"), Cancelled: tr("gl:control.annulee"), Updated: tr("gl:control.modifiee"), Approved: tr("gl:control.validee"), Rejected: tr("gl:control.rejetee"), Deleted: tr("gl:control.brouillon_supprime") };
   return (
     <section className="bg-card border border-border rounded-lg" aria-label={tr("gl:control.piste_d_audit")}>
@@ -250,28 +233,20 @@ function PisteAudit() {
         <Periode from={from} to={to} onFrom={setFrom} onTo={setTo} />
         <Input aria-label={tr("gl:control.rechercher_dans_la_piste_d_audit")} placeholder={tr("gl:control.piece_utilisateur_action")} className="h-8 w-56 text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
         <span className="text-[11px] text-muted-foreground">{tr("gl:control.lecture_seule_ecrite_par_la_base_a")}</span>
-        <div className="ml-auto">
-          <ExportButtons label={tr("gl:control.exporter_la_piste_d_audit")} rows={rows.map((r) => ({ date: formatDateTime(r.created_at), action: ACTIONS[r.action] ?? r.action,
-            piece: r.piece_number ?? "", utilisateur: r.user_name ?? "", detail: r.details ?? "" }))}
-            columns={[{ key: "date", header: tr("gl:control.date") }, { key: "action", header: tr("gl:control.action") }, { key: "piece", header: tr("gl:control.piece") }, { key: "utilisateur", header: tr("gl:control.utilisateur") }, { key: "detail", header: tr("gl:control.detail") }]}
-            filename={`piste-audit-${from}-${to}`} />
-        </div>
       </div>
       {q.isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div>
         : q.isError ? <div className="p-4 text-xs text-destructive" role="alert">{(q.error as Error).message}</div>
         : (
-          <div className="overflow-x-auto max-h-[60vh]">
-            <Table aria-label={tr("gl:control.piste_daudit_du_grand_livre")} className="w-full text-xs" data-testid="gl-audit-trail">
-              <thead className="sticky top-0 bg-muted"><tr className="text-muted-foreground"><th className="px-3 py-2 text-left">{tr("gl:control.date")}</th><th className="text-left">{tr("gl:control.action")}</th><th className="text-left">{tr("gl:control.piece")}</th><th className="text-left">{tr("gl:control.utilisateur")}</th><th className="text-left">{tr("gl:control.detail")}</th></tr></thead>
-              <tbody>
-                {rows.length === 0 && <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucun_evenement_sur_la_periode")}</td></tr>}
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-border/50"><td className="px-3 py-1.5 whitespace-nowrap">{formatDateTime(r.created_at)}</td>
-                    <td>{ACTIONS[r.action] ?? r.action}</td><td className="font-mono">{r.piece_number ?? "—"}</td><td>{r.user_name ?? "—"}</td><td className="text-muted-foreground">{r.details}</td></tr>
-                ))}
-              </tbody>
-            </Table>
-          </div>
+          <LedgerList<(typeof rows)[number]> id="gl-audit" rows={rows} rowKey={(r) => String(r.id)} testId="gl-audit-trail" scope={`${from}|${to}|${search}`}
+            label={tr("gl:control.piste_daudit_du_grand_livre")} empty={tr("gl:control.aucun_evenement_sur_la_periode")} tools={(shown) => <ExportButtons label={tr("gl:control.exporter_la_piste_d_audit")} rows={shown.map((r) => ({ date: formatDateTime(r.created_at), action: ACTIONS[r.action] ?? r.action,
+            piece: r.piece_number ?? "", utilisateur: r.user_name ?? "", detail: r.details ?? "" }))}
+            columns={[{ key: "date", header: tr("gl:control.date") }, { key: "action", header: tr("gl:control.action") }, { key: "piece", header: tr("gl:control.piece") }, { key: "utilisateur", header: tr("gl:control.utilisateur") }, { key: "detail", header: tr("gl:control.detail") }]}
+            filename={`piste-audit-${from}-${to}`} />}
+            columns={[
+              { key: "date", label: tr("gl:control.date"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (r) => formatDateTime(r.created_at), sort: (r) => r.created_at },
+              text("action", tr("gl:control.action"), (r) => ACTIONS[r.action] ?? r.action, { filter: "values" }), text("piece", tr("gl:control.piece"), (r) => r.piece_number, { kind: "primary", cellClassName: "font-mono md:whitespace-nowrap" }),
+              text("user", tr("gl:control.utilisateur"), (r) => r.user_name, { filter: "values" }), text("detail", tr("gl:control.detail"), (r) => r.details, { wide: true, cellClassName: "text-muted-foreground" }),
+            ]} />
         )}
     </section>
   );
@@ -286,23 +261,16 @@ function Periodes() {
         <Button asChild size="sm" variant="outline" className="h-7 text-xs"><Link to="/settings?tab=fiscal">{tr("gl:control.cloturer_ou_rouvrir_dans_le_calendrier_fiscal")}</Link></Button>
       </div>
       {isLoading ? <div className="p-8 flex justify-center"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-        <Table aria-label={tr("gl:control.ecritures_par_periode")} className="w-full text-xs">
-          <thead><tr className="border-b border-border bg-muted/30 text-muted-foreground">
-            {[tr("gl:control.periode"), tr("gl:control.statut"), tr("gl:control.comptabilisees"), tr("gl:control.brouillons"), tr("gl:control.debit"), tr("gl:control.credit"), tr("gl:control.equilibree")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {periods.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("gl:control.aucune_ecriture_comptable_enregistree")}</td></tr>}
-            {periods.map((p: any) => (
-              <tr key={p.period} className="border-b border-border/50">
-                <td className="px-3 py-2 font-mono">{p.period}</td>
-                <td><StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? tr("gl:control.cloturee") : tr("gl:control.ouverte")} /></td>
-                <td className="tabular-nums">{p.posted_count}</td><td className={cn("tabular-nums", p.draft_count > 0 && "text-warning font-medium")}>{p.draft_count}</td>
-                <td className="tabular-nums">{fmt(Number(p.total_debit))}</td><td className="tabular-nums">{fmt(Number(p.total_credit))}</td>
-                <td>{Number(p.total_debit) === Number(p.total_credit) ? <span className="text-success">{tr("gl:control.oui")}</span> : <span className="text-destructive">{tr("gl:control.non")}</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<any> id="gl-periods" rows={periods} rowKey={(p) => p.period} label={tr("gl:control.ecritures_par_periode")} empty={tr("gl:control.aucune_ecriture_comptable_enregistree")}
+          columns={[
+            text("period", tr("gl:control.periode"), (p) => p.period, { kind: "primary", cellClassName: "font-mono" }),
+            { key: "status", label: tr("gl:control.statut"), filter: "values", text: (p) => p.status === "closed" ? tr("gl:control.cloturee") : tr("gl:control.ouverte"), cell: (p) => <StatusBadge status={p.status === "closed" ? "success" : "info"} label={p.status === "closed" ? tr("gl:control.cloturee") : tr("gl:control.ouverte")} /> },
+            amount("posted", tr("gl:control.comptabilisees"), (p) => Number(p.posted_count)),
+            { key: "drafts", label: tr("gl:control.brouillons"), ...RIGHT, text: (p) => String(p.draft_count), sort: (p) => Number(p.draft_count), cell: (p) => <span className={cn(p.draft_count > 0 && "text-warning font-medium")}>{p.draft_count}</span> },
+            amount("debit", tr("gl:control.debit"), (p) => Number(p.total_debit)), amount("credit", tr("gl:control.credit"), (p) => Number(p.total_credit)),
+            { key: "balanced", label: tr("gl:control.equilibree"), filter: "values", text: (p) => Number(p.total_debit) === Number(p.total_credit) ? tr("gl:control.oui") : tr("gl:control.non"),
+              cell: (p) => Number(p.total_debit) === Number(p.total_credit) ? <span className="text-success">{tr("gl:control.oui")}</span> : <span className="text-destructive">{tr("gl:control.non")}</span> },
+          ]} />
       )}
     </section>
   );
@@ -329,20 +297,20 @@ function Simulateur() {
   return (
     <section className="bg-card border border-border rounded-lg p-4 space-y-3 max-w-3xl" aria-label={tr("gl:control.simulateur_d_ecriture")}>
       <p className="text-xs text-muted-foreground">{tr("gl:control.tester_une_ecriture_avant_de_la_saisir")}</p>
-      <Table aria-label={tr("gl:control.simulation_decriture")} className="w-full text-xs">
-        <thead><tr className="text-muted-foreground"><th className="text-left">{tr("gl:control.compte")}</th><th className="text-right">{tr("gl:control.debit")}</th><th className="text-right">{tr("gl:control.credit")}</th><th /></tr></thead>
-        <tbody>
+      <Table mobileColumns={[{ label: tr("gl:control.compte"), wide: true }, { label: tr("gl:control.debit") }, { label: tr("gl:control.credit") }, { label: "", kind: "actions" }]} aria-label={tr("gl:control.simulation_decriture")} className="w-full text-xs">
+        <TableHeader><TableRow className="text-muted-foreground"><TableHead className="text-left">{tr("gl:control.compte")}</TableHead><TableHead className="text-right">{tr("gl:control.debit")}</TableHead><TableHead className="text-right">{tr("gl:control.credit")}</TableHead><TableHead /></TableRow></TableHeader>
+        <TableBody>
           {lines.map((l, i) => (
-            <tr key={i}>
-              <td className="py-1 pr-2"><select aria-label={tr("gl:control.compte_ligne_v0", { v0: i + 1 })} className="h-8 w-full rounded border border-input bg-background px-1 text-xs" value={l.account} onChange={(e) => set(i, "account", e.target.value)}>
-                <option value="">{tr("gl:control.compte_2")}</option>{options.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}</select></td>
-              <td className="pr-2"><Input aria-label={tr("gl:control.debit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.debit} onChange={(e) => set(i, "debit", e.target.value)} /></td>
-              <td className="pr-2"><Input aria-label={tr("gl:control.credit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.credit} onChange={(e) => set(i, "credit", e.target.value)} /></td>
-              <td><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={tr("gl:control.retirer_la_ligne_v0", { v0: i + 1 })} disabled={lines.length <= 2} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" /></Button></td>
-            </tr>
+            <TableRow key={i}>
+              <TableCell className="py-1 pr-2"><select aria-label={tr("gl:control.compte_ligne_v0", { v0: i + 1 })} className="h-8 w-full rounded border border-input bg-background px-1 text-xs" value={l.account} onChange={(e) => set(i, "account", e.target.value)}>
+                <option value="">{tr("gl:control.compte_2")}</option>{options.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}</select></TableCell>
+              <TableCell className="pr-2"><Input aria-label={tr("gl:control.debit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.debit} onChange={(e) => set(i, "debit", e.target.value)} /></TableCell>
+              <TableCell className="pr-2"><Input aria-label={tr("gl:control.credit_ligne_v0", { v0: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.credit} onChange={(e) => set(i, "credit", e.target.value)} /></TableCell>
+              <TableCell><Button size="icon" variant="ghost" className="h-7 w-7" aria-label={tr("gl:control.retirer_la_ligne_v0", { v0: i + 1 })} disabled={lines.length <= 2} onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" /></Button></TableCell>
+            </TableRow>
           ))}
-        </tbody>
-        <tfoot><tr className="font-medium"><td className="pt-2">{tr("gl:control.total")}</td><td className="text-right tabular-nums pt-2">{fmt(debit)}</td><td className="text-right tabular-nums pt-2">{fmt(credit)}</td><td /></tr></tfoot>
+        </TableBody>
+        <TableFooter><TableRow className="font-medium"><TableCell className="pt-2">{tr("gl:control.total")}</TableCell><TableCell className="text-right tabular-nums pt-2">{fmt(debit)}</TableCell><TableCell className="text-right tabular-nums pt-2">{fmt(credit)}</TableCell><TableCell /></TableRow></TableFooter>
       </Table>
       <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setLines([...lines, { account: "", debit: "", credit: "" }])}><Plus className="w-3.5 h-3.5" /> {tr("gl:control.ajouter_une_ligne")}</Button>
       <div data-testid="simulation-result" className={cn("text-xs rounded-md p-2", issues.length ? "bg-warning/10 text-warning" : "bg-success/10 text-success")}>
@@ -366,11 +334,14 @@ export default function GLControl() {
   const { data: periods = [] } = useGLPeriods();
 
   const open = (findings.data ?? []).filter((f) => !f.reviewed);
-  const kpis = [
+  const waiting = (recon.data ?? []).filter((r) => r.status === "pending").length;
+  const kpis: { label: string; value: number; icon: typeof Scale; bad: boolean; note?: string }[] = [
     { label: tr("gl:control.anomalies_critiques"), value: open.filter((f) => f.severity === "critical").length, icon: AlertTriangle, bad: true },
     { label: tr("gl:control.anomalies_a_examiner"), value: open.filter((f) => f.severity !== "critical").length, icon: Eye, bad: false },
     { label: tr("gl:control.controles_d_integrite_en_defaut"), value: (integrity.data ?? []).filter((c) => c.status !== "pass").length, icon: ShieldCheck, bad: true },
-    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => r.status !== "pass" && r.status !== "info").length, icon: Scale, bad: true },
+    { label: tr("gl:control.livres_non_concordants"), value: (recon.data ?? []).filter((r) => !["pass", "info", "pending"].includes(r.status)).length, icon: Scale, bad: true,
+      // Un écart entièrement expliqué par le transfert à faire n'est pas une discordance : il est annoncé à part.
+      note: waiting ? tr("gl:control.livres_en_attente", { n: waiting }) : undefined },
     { label: tr("gl:control.periodes_ouvertes"), value: periods.filter((p: any) => p.status === "open").length, icon: Clock, bad: false },
   ];
 
@@ -384,7 +355,7 @@ export default function GLControl() {
         {kpis.map((k) => (
           <div key={k.label} className="bg-card border border-border rounded-lg p-3 flex flex-wrap items-center gap-2.5">
             <k.icon className={cn("w-4 h-4", k.value > 0 && k.bad ? "text-destructive" : "text-primary")} />
-            <div><div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div><div className="text-lg font-semibold">{k.value}</div></div>
+            <div><div className="text-[10px] text-muted-foreground uppercase tracking-wider">{k.label}</div><div className="text-lg font-semibold">{k.value}</div>{k.note && <div className="text-[10px] text-muted-foreground">{k.note}</div>}</div>
           </div>
         ))}
       </div>

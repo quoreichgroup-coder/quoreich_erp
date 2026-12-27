@@ -48,7 +48,7 @@ test("rapports fournisseurs : compte de charge, prévision par semaine, piste d'
   obs.etape("piste d'audit AP : lots GLB-AP seulement");
   await page.goto("/payables/control");
   await page.getByRole("tab", { name: "Piste d'audit" }).click();
-  const audit = page.getByRole("table", { name: "Piste d'audit AP" });
+  const audit = page.getByRole("table", { name: /Piste d'audit/ });
   await expect(audit).toContainText("GLB-AP");
   await expect(audit).not.toContainText("GLB-AR");
 

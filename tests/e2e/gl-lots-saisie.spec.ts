@@ -32,7 +32,7 @@ async function seed(page: Page, role = "accountant") {
     ? r.fulfill({ json: data(), headers: { "content-range": `0-${Math.max(0, data().length - 1)}/${data().length}`, "access-control-expose-headers": "content-range" } }) : r.fallback();
   await page.route("**/rest/v1/journal_entries?*", get(() => entries));
   await page.route("**/rest/v1/gl_entry_batch_summary?*", get(() => batches));
-  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [role], permissions: ["accounting.view", "accounting.transfer"] } }));
+  await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [role], permissions: ["accounting.view", "accounting.transfer", ...(role === "viewer" ? [] : ["accounting.entry", "accounting.post_entry"])] } }));
   for (const name of ["create_gl_entry_batch", "delete_gl_entry_batch", "move_journal_entries_to_batch", "post_manual_journal_entries", "create_journal_entry"]) {
     await page.route(`**/rest/v1/rpc/${name}`, (r) => {
       const body = r.request().postDataJSON(); calls.push({ name, body });

@@ -1,3 +1,4 @@
+import { sourceLabel } from "@/lib/gl-labels";
 import { toast } from "sonner";
 import { useState } from "react";
 import { CheckCircle2, AlertTriangle, Loader2, Lock, ShieldCheck, Undo2 } from "lucide-react";
@@ -9,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { ExportMenu } from "@/components/ExportMenu";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { previousMonth, recheckVatReturn, useCancelVatReturn, useFreezeVatReturn, useVatReturnPreview, useVatReturns, useVatSettings,
@@ -118,22 +119,14 @@ export function GlVatReturn() {
                 onPick={(f) => exportTable(f, lineRows, lineCols, `declaration-tva-${from}-${to}`,
                   tr("gl:vat.titre_export", { from: formatDate(from), to: formatDate(to) }))}>{tr("gl:vat.exporter")}</ExportMenu>
             </CardHeader>
-            <CardContent className="overflow-x-auto">
-              <Table aria-label={tr("gl:vat.detail_par_code")}>
-                <TableHeader><TableRow>{lineCols.map((c) => <TableHead key={c.key}>{c.header}</TableHead>)}</TableRow></TableHeader>
-                <TableBody>
-                  {lineRows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{tr("gl:vat.aucune_piece")}</TableCell></TableRow>}
-                  {lineRows.map((l, i) => (
-                    <TableRow key={i}>
-                      <TableCell>{l.side_label}</TableCell><TableCell>{l.origin_label}</TableCell><TableCell>{l.tax_code}</TableCell>
-                      <TableCell className="tabular-nums">{l.rate == null ? "" : fmt(l.rate)}</TableCell>
-                      <TableCell className="tabular-nums">{l.documents}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(l.base)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(l.vat)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <CardContent>
+              <LedgerList<(typeof lineRows)[number]> id="gl-vat-lines" rows={lineRows} rowKey={(l) => `${l.side}-${l.origin}-${l.tax_code}-${l.rate ?? ""}`} scope={`${from}|${to}`} label={tr("gl:vat.detail_par_code")} empty={tr("gl:vat.aucune_piece")}
+                columns={[
+                  text("side", tr("gl:vat.sens"), (l) => l.side_label, { filter: "values" }), text("origin", tr("gl:vat.origine"), (l) => l.origin_label, { filter: "values" }), text("code", tr("gl:vat.code_tva"), (l) => l.tax_code, { kind: "primary" }),
+                  { key: "rate", label: tr("gl:vat.taux"), ...RIGHT, text: (l) => l.rate == null ? "" : fmt(l.rate), sort: (l) => Number(l.rate ?? 0) },
+                  { key: "documents", label: tr("gl:vat.pieces"), ...RIGHT, text: (l) => String(l.documents), sort: (l) => Number(l.documents) },
+                  amount("base", tr("gl:vat.base_ht"), (l) => l.base), amount("vat", tr("gl:vat.tva"), (l) => l.vat),
+                ]} />
             </CardContent>
           </Card>
 
@@ -145,45 +138,22 @@ export function GlVatReturn() {
                 {p.concordant ? tr("gl:vat.concordante") : tr("gl:vat.ecart", { gap: fmt(p.gap) })}
               </Badge>
             </CardHeader>
-            <CardContent className="flex flex-col gap-3 overflow-x-auto">
+            <CardContent className="flex flex-col gap-3">
               {p.pending_documents > 0 && <p className="text-sm text-destructive">{tr("gl:vat.pieces_en_attente", { count: p.pending_documents })}</p>}
               {p.gl.mixed_accounts > 0 && <p className="text-sm text-muted-foreground">{tr("gl:vat.comptes_mixtes", { count: p.gl.mixed_accounts })}</p>}
-              <Table aria-label={tr("gl:vat.concordance_grand_livre")}>
-                <TableHeader><TableRow>
-                  <TableHead>{tr("gl:vat.compte")}</TableHead><TableHead>{tr("gl:vat.intitule")}</TableHead><TableHead>{tr("gl:vat.sens")}</TableHead>
-                  <TableHead className="text-right">{tr("gl:vat.debit")}</TableHead><TableHead className="text-right">{tr("gl:vat.credit")}</TableHead>
-                  <TableHead className="text-right">{tr("gl:vat.dont_pieces")}</TableHead>
-                </TableRow></TableHeader>
-                <TableBody>
-                  {p.gl.accounts.map((a) => (
-                    <TableRow key={a.account_id}>
-                      <TableCell>{a.code}</TableCell><TableCell>{a.name}</TableCell><TableCell>{sideLabel(a.side)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(a.debit)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(a.credit)}</TableCell>
-                      <TableCell className="text-right tabular-nums">{fmt(a.explained)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <LedgerList<(typeof p.gl.accounts)[number]> id="gl-vat-accounts" rows={p.gl.accounts} rowKey={(a) => a.account_id} label={tr("gl:vat.concordance_grand_livre")} empty="—"
+                columns={[
+                  text("code", tr("gl:vat.compte"), (a) => a.code, { kind: "primary", cellClassName: "font-mono" }), text("name", tr("gl:vat.intitule"), (a) => a.name, { wide: true }), text("side", tr("gl:vat.sens"), (a) => sideLabel(a.side)),
+                  amount("debit", tr("gl:vat.debit"), (a) => Number(a.debit)), amount("credit", tr("gl:vat.credit"), (a) => Number(a.credit)), amount("explained", tr("gl:vat.dont_pieces"), (a) => Number(a.explained)),
+                ]} />
               {p.unexplained_entries.length > 0 && (
                 <>
                   <p className="text-sm font-medium">{tr("gl:vat.ecritures_a_justifier")}</p>
-                  <Table data-testid="vat-unexplained" aria-label={tr("gl:vat.ecritures_a_justifier")}>
-                    <TableHeader><TableRow>
-                      <TableHead>{tr("gl:vat.piece")}</TableHead><TableHead>{tr("gl:vat.date")}</TableHead><TableHead>{tr("gl:vat.origine")}</TableHead>
-                      <TableHead>{tr("gl:vat.libelle")}</TableHead><TableHead>{tr("gl:vat.compte")}</TableHead>
-                      <TableHead className="text-right">{tr("gl:vat.montant")}</TableHead>
-                    </TableRow></TableHeader>
-                    <TableBody>
-                      {p.unexplained_entries.map((u) => (
-                        <TableRow key={`${u.entry_id}-${u.account_code}`}>
-                          <TableCell>{u.piece_number}</TableCell><TableCell>{formatDate(u.entry_date)}</TableCell><TableCell>{u.source}</TableCell>
-                          <TableCell>{u.description}</TableCell><TableCell>{u.account_code}</TableCell>
-                          <TableCell className="text-right tabular-nums">{fmt(u.amount)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                  <LedgerList<(typeof p.unexplained_entries)[number]> id="gl-vat-unexplained" rows={p.unexplained_entries} rowKey={(u) => `${u.entry_id}-${u.account_code}`} testId="vat-unexplained" label={tr("gl:vat.ecritures_a_justifier")} empty="—"
+                    columns={[
+                      text("piece", tr("gl:vat.piece"), (u) => u.piece_number, { kind: "primary", cellClassName: "font-mono" }), day("date", tr("gl:vat.date"), (u) => u.entry_date), text("source", tr("gl:vat.origine"), (u) => sourceLabel(u.source), { filter: "values" }),
+                      text("label", tr("gl:vat.libelle"), (u) => u.description, { wide: true }), text("account", tr("gl:vat.compte"), (u) => u.account_code, { filter: "values" }), amount("amount", tr("gl:vat.montant"), (u) => Number(u.amount)),
+                    ]} />
                 </>
               )}
               {canWrite && (
@@ -207,44 +177,24 @@ export function GlVatReturn() {
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">{tr("gl:vat.declarations_gelees")}</CardTitle></CardHeader>
-        <CardContent className="overflow-x-auto">
-          <Table data-testid="vat-returns" aria-label={tr("gl:vat.declarations_gelees")}>
-            <TableHeader><TableRow>
-              <TableHead>{tr("gl:vat.periode")}</TableHead><TableHead>{tr("gl:vat.statut")}</TableHead>
-              <TableHead className="text-right">{tr("gl:vat.tva_collectee")}</TableHead><TableHead className="text-right">{tr("gl:vat.tva_deductible")}</TableHead>
-              <TableHead className="text-right">{tr("gl:vat.tva_due")}</TableHead><TableHead className="text-right">{tr("gl:vat.credit_a_reporter")}</TableHead>
-              <TableHead className="text-right">{tr("gl:vat.ecart_gl")}</TableHead><TableHead>{tr("gl:vat.gelee_le")}</TableHead><TableHead />
-            </TableRow></TableHeader>
-            <TableBody>
-              {(returns.data ?? []).length === 0 && <TableRow><TableCell colSpan={9} className="text-center text-muted-foreground">{tr("gl:vat.aucune_declaration")}</TableCell></TableRow>}
-              {(returns.data ?? []).map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{tr("gl:vat.periode_du_au", { from: formatDate(r.period_from), to: formatDate(r.period_to) })}</TableCell>
-                  <TableCell>
-                    <Badge variant={r.status === "frozen" ? "secondary" : "outline"} title={r.cancel_reason ?? r.note ?? undefined}>
-                      {r.status === "frozen" ? tr("gl:vat.gelee") : tr("gl:vat.annulee")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(r.output_vat)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(r.input_vat)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(r.vat_due)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(r.credit_to_carry)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(r.gl_gap)}</TableCell>
-                  <TableCell>{formatDateTime(r.frozen_at)}</TableCell>
-                  <TableCell className="flex gap-1">
-                    <Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => doRecheck(r)}>
+        <CardContent>
+          <LedgerList<VatReturn> id="gl-vat-returns" rows={returns.data ?? []} rowKey={(r) => r.id} testId="vat-returns" label={tr("gl:vat.declarations_gelees")} empty={tr("gl:vat.aucune_declaration")}
+            columns={[
+              { key: "period", label: tr("gl:vat.periode"), kind: "primary", text: (r) => tr("gl:vat.periode_du_au", { from: formatDate(r.period_from), to: formatDate(r.period_to) }), sort: (r) => r.period_from },
+              { key: "status", label: tr("gl:vat.statut"), filter: "values", text: (r) => r.status === "frozen" ? tr("gl:vat.gelee") : tr("gl:vat.annulee"),
+                cell: (r) => <Badge variant={r.status === "frozen" ? "secondary" : "outline"} title={r.cancel_reason ?? r.note ?? undefined}>{r.status === "frozen" ? tr("gl:vat.gelee") : tr("gl:vat.annulee")}</Badge> },
+              amount("output", tr("gl:vat.tva_collectee"), (r) => Number(r.output_vat)), amount("input", tr("gl:vat.tva_deductible"), (r) => Number(r.input_vat)), amount("due", tr("gl:vat.tva_due"), (r) => Number(r.vat_due)),
+              amount("carry", tr("gl:vat.credit_a_reporter"), (r) => Number(r.credit_to_carry)), amount("gap", tr("gl:vat.ecart_gl"), (r) => Number(r.gl_gap)),
+              { key: "frozen", label: tr("gl:vat.gelee_le"), text: (r) => formatDateTime(r.frozen_at), sort: (r) => r.frozen_at },
+              { key: "actions", label: "", kind: "actions", pin: "end", cell: (r) => <div className="flex flex-wrap gap-1"><Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => doRecheck(r)}>
                       <ShieldCheck className="w-3 h-3" /> {tr("gl:vat.verifier")}
                     </Button>
                     {canWrite && r.status === "frozen" && (
                       <Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => { setCancelling(r); setReason(""); }}>
                         <Undo2 className="w-3 h-3" /> {tr("gl:vat.annuler")}
                       </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                    )}</div> },
+            ]} />
         </CardContent>
       </Card>
 

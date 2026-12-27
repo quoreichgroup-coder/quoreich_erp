@@ -2,36 +2,34 @@ import { GlLettering } from "@/components/GlLettering";
 import { GlRecurring } from "@/components/GlRecurring";
 import { GlEntryImport } from "@/components/GlEntryImport";
 import { GlApprovalQueue } from "@/components/GlApprovalQueue";
-import { useJournalEntries } from "@/hooks/use-journal-data";
-import { approvalQueue } from "@/lib/gl-approval";
+import { EntryScopeNotice } from "@/components/GlEntryScope";
+import { useGLEntries, useGlEntrySummary, useServerSearch } from "@/hooks/use-gl-entry-list";
+import { isMonth, isTruncated, mergeEntries, monthBounds, scopeFromUrl, summaryTotal, tabCounts, tabOf, toApproveCount } from "@/lib/gl-entry-scope";
+import { toast } from "sonner";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
-import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ClipboardCheck, Download, FileText, Layers, Link2, Loader2, PenLine, RefreshCcw, Repeat, RotateCcw, Search, Upload } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { DocumentDetail, DocumentPrintButtons, documentFileName } from "@/components/DocumentDetail";
 import { EntryMaintenanceOrders } from "@/components/MaintenanceGlConcordance";
-import { supabase } from "@/integrations/supabase/client";
-import { useTenantId } from "@/hooks/use-tenant";
-import { isApiEnabled } from "@/api/client";
 import { cn } from "@/lib/utils";
-import { apiGet } from "@/api/client";
 import { journalLabel, sourceLabel, statusLabel } from "@/lib/gl-labels";
 import { useAccountingJournals } from "@/hooks/use-accounting-journals";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { printSignatures } from "@/lib/gl-books";
 import { dateFr } from "@/lib/document-pdf";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
-import { GLBatchHistoryLive } from "@/hooks/use-gl-batches";
+import { GLBatchHistoryLive, useGLBatches } from "@/hooks/use-gl-batches";
 import { bookedEntries, lotSummary } from "@/lib/gl-lots";
 import { GlTransferOrigins } from "@/components/GlTransferOrigins";
 import { DraftEntryActions } from "@/components/DraftEntryActions";
@@ -70,31 +68,6 @@ const LOT_VIEWS = [["entries", FileText, "gl:entries.view_entries"], ["lines", B
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const sum = entryAmount;
 
-function useGLEntries() {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: ["gl-transactions", tenantId],
-    enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<GlEntry[]>("/api/v1/gl/transactions");
-      const all: GlEntry[] = [];
-      // Toutes les pages : aucune écriture tronquée (la liste sert aussi à l'export).
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await (supabase as any).from("journal_entries")
-          .select("id, entry_number, piece_number, journal_code, entry_date, description, source, status, approval_status, entry_batch_id, entry_batch:gl_entry_batches(id, batch_number, description),"
-            + " batch:journal_batches(batch_number), ar_invoices(entry_batch:ar_invoice_batches(id, batch_number)), lines:journal_lines(debit, credit, description, account:gl_accounts(code, name))")
-          .eq("tenant_id", tenantId)
-          .order("entry_date", { ascending: false }).order("piece_number", { ascending: false })
-          .range(from, from + 999);
-        if (error) throw error;
-        all.push(...(data ?? []));
-        if (!data || data.length < 1000) break;
-      }
-      return all;
-    },
-  });
-}
-
 /** Lot où la pièce a été saisie : facture client (V492) ou écriture manuelle (V495). */
 const entryBatch = (e: GlEntry) => {
   const ar = e.ar_invoices?.[0]?.entry_batch;
@@ -110,7 +83,7 @@ function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () =>
   const title = tr("gl:transactions.ecriture_v0", { v0: entry.piece_number ?? entry.entry_number });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-3xl">
+      <SidePanelContent size="document" readOnly>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DraftEntryActions entry={entry} onLeave={onClose} />
         <EntryMaintenanceOrders entryId={entry.id} />
@@ -132,7 +105,7 @@ function EntryDialog({ entry, onClose }: { entry: GlEntry | null; onClose: () =>
         />
         {entryBatch(entry) && <Link className="text-sm text-primary underline-offset-2 hover:underline" onClick={onClose} to={entryBatch(entry)!.to}>{tr("gl:transactions.lot_saisie")} {entryBatch(entry)!.batch_number}</Link>}
         <GlTransferOrigins entryId={entry.id} />
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -153,47 +126,72 @@ export default function GLTransactions() {
   const [period, setPeriod] = useState("");
   const [view, setView] = useState<"entries" | "lines">("entries");
   const [selected, setSelected] = useState<GlEntry | null>(null);
-  const { data: entries = [], isLoading, error } = useGLEntries();
-  const { data: withApproval = [] } = useJournalEntries();
-  const toApprove = useMemo(() => approvalQueue(withApproval, "submitted").length, [withApproval]);
   // Lot ouvert depuis une liste de lots : /journal/transactions?lot=LOT-VT-2026-12. Toutes ses écritures, quelle que
   // soit leur origine (un lot OD mêle auxiliaires, écritures manuelles et contre-passations).
   const askedLot = params.get("lot");
+  // La liste ne charge que ce qu'on regarde : un lot, un mois, sinon les plus récentes et tout ce qui reste à traiter.
+  const scope = scopeFromUrl({ tab: activeTab, lot: askedLot, batch: params.get("batch"), period });
+  const { data: loaded, isLoading, error } = useGLEntries(scope);
+  const truncated = isTruncated(loaded?.length ?? 0, scope);
+  const month = isMonth(period) ? monthBounds(period) : null;
+  const { data: summary, error: summaryError } = useGlEntrySummary(month);
+  // Liste incomplète : la recherche part au serveur, dans la même portée.
+  const searchScope = useServerSearch(search, truncated && !TOOL_TABS.includes(activeTab), scope);
+  const found = useGLEntries(searchScope ?? undefined, !!searchScope);
+  const searchCapped = !!searchScope && isTruncated(found.data?.length ?? 0, searchScope);
+  // Seule une recherche complète fait disparaître le caractère partiel de la liste.
+  const partial = truncated && !(searchScope && found.data && !searchCapped);
+  const entries = useMemo(() => found.data && searchScope ? mergeEntries(loaded ?? [], found.data) : loaded ?? [], [loaded, found.data, searchScope]);
+  const toApprove = toApproveCount(summary, entries);
   const closeLot = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("lot"); return n; }, { replace: true });
   const lotEntry = askedLot ? entries.find((e) => e.batch?.batch_number === askedLot) : undefined;
   // Lien direct vers une pièce (forage des états, V367) : /journal/transactions?entry=<id>.
   const askedEntry = params.get("entry");
-  useEffect(() => {
-    if (!askedEntry || isLoading) return;
-    const found = entries.find((e) => e.id === askedEntry);
-    if (found) setSelected(found);
-  }, [askedEntry, entries, isLoading]);
+  // Lue à part : la pièce s'ouvre même si elle est trop ancienne pour la liste.
+  const linked = useGLEntries({ entry: askedEntry ?? "" }, !!askedEntry);
+  const linkedEntry = askedEntry ? linked.data?.find((e) => e.id === askedEntry) : undefined;
+  useEffect(() => { if (linkedEntry) setSelected(linkedEntry); }, [linkedEntry]);
   const closeEntry = () => {
     setSelected(null);
     if (askedEntry) setParams((p) => { const n = new URLSearchParams(p); n.delete("entry"); return n; }, { replace: true });
   };
 
-  const inTab = (e: GlEntry) => askedLot ? e.batch?.batch_number === askedLot : activeTab === "manual" ? e.source === "manual"
-    : activeTab === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source);
+  const inTab = (e: GlEntry) => askedLot ? e.batch?.batch_number === askedLot : tabOf(e.source) === activeTab;
   const rows = useMemo(() => entries.filter((e) => inTab(e)
     && (!journal || e.journal_code === journal)
     && (!period || e.entry_date.startsWith(period))
-    && (!search || `${e.piece_number ?? ""} ${e.entry_number} ${e.description ?? ""} ${sourceLabel(e.source)}`.toLowerCase().includes(search.toLowerCase()))),
+    && (!search || `${e.piece_number ?? ""} ${e.entry_number} ${e.description ?? ""} ${sourceLabel(e.source)}`.toLowerCase().includes(search.trim().toLowerCase()))),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [entries, activeTab, askedLot, journal, period, search]);
-  const lot = useMemo(() => askedLot ? lotSummary(entries.filter((e) => e.batch?.batch_number === askedLot)) : null, [entries, askedLot]);
+  // Lot incomplet à l'écran : ses totaux viennent de la base, pas des lignes chargées.
+  const { data: lots, error: lotError } = useGLBatches(undefined, !!askedLot && truncated);
+  const lot = useMemo(() => {
+    if (!askedLot) return null;
+    if (!truncated) return lotSummary((loaded ?? []).filter((e) => e.batch?.batch_number === askedLot));
+    const b = lots?.find((x) => x.id === askedLot);
+    return b ? { booked: b.entries, debit: b.totalDebit, pending: b.pending, pendingDebit: b.pendingDebit ?? 0, drafts: b.drafts } : null;
+  }, [loaded, askedLot, truncated, lots]);
   // « Transférer le lot » porte sur tout ce qui attend dans le lot, quels que soient la recherche et les filtres.
   const pendingOfLot = useMemo(() => askedLot ? entries.filter((e) => e.status === "pending" && e.batch?.batch_number === askedLot) : [], [entries, askedLot]);
-  const counts = useMemo(() => Object.fromEntries(tabs.map((t) => [t.id, entries.filter((e) =>
-    t.id === "manual" ? e.source === "manual" : t.id === "reversal" ? e.source === "reversal" : !["manual", "reversal"].includes(e.source)).length])), [entries]);
+  // Compteurs de toute la société ; sans eux, ceux d'une liste complète, sinon aucun nombre plutôt qu'un faux.
+  const counts: Record<string, number> | null = tabCounts(summary, loaded && !truncated && !scope.period && !scope.lot && !scope.batch ? loaded : null);
+  // Le nombre exact d'un lot est dans son bandeau.
+  const total = summary && !askedLot ? summaryTotal(summary, !!month, (r) => tabOf(r.source) === activeTab) : null;
+  const shownInTab = (loaded ?? []).filter(inTab).length;
+  const canPickMonth = !askedLot && !month;
+  const notice = !isLoading && !error && truncated && <EntryScopeNotice shown={shownInTab} total={total} currency={currency} canPickMonth={canPickMonth}
+    search={searchScope ? { pending: found.isPending, error: found.error as Error | null, found: found.data?.length ?? 0, capped: searchCapped } : null} />;
 
   // Export : les écritures cochées, sinon toutes les lignes filtrées. Dates AAAA-MM-JJ, lisibles par un tableur.
-  const exporter = (f: ExportFormat, list: GlEntry[]) => exportTable(f, list.map((e) => ({
+  const exporter = (f: ExportFormat, list: GlEntry[], chosen: boolean) => {
+    if (partial && !chosen) toast.warning(total && canPickMonth ? tr("gl:scope.partial_export", { shown: fmt(shownInTab), total: fmt(total.count) }) : tr("gl:scope.partial_export_unknown"));
+    return exportTable(f, list.map((e) => ({
     piece: e.piece_number ?? e.entry_number, date: e.entry_date, journal: e.journal_code ?? "", origine: sourceLabel(e.source),
     libelle: e.description ?? "", debit: sum(e, "debit"), credit: sum(e, "credit"), statut: statusLabel(e.status), lot: e.batch?.batch_number ?? "",
   })), [{ key: "piece", header: tr("gl:transactions.n_piece") }, { key: "date", header: tr("gl:transactions.date") }, { key: "journal", header: tr("gl:transactions.journal") },
     { key: "origine", header: tr("gl:transactions.origine") }, { key: "libelle", header: tr("gl:transactions.libelle") }, { key: "debit", header: tr("gl:transactions.debit") },
     { key: "credit", header: tr("gl:transactions.credit") }, { key: "statut", header: tr("gl:transactions.statut") }, { key: "lot", header: tr("gl:transactions.lot") }], "ecritures-grand-livre");
+  };
 
   // L'édition ne garde que les écritures des livres, comptées une fois : ni celles en attente, ni les origines d'un regroupement.
   const journalPrint = (shown: GlEntry[]) => {
@@ -205,7 +203,7 @@ export default function GLTransactions() {
       const titre = journal ? tr("gl:transactions.journal_v0", { v0: journalLabel(journal, journals) }) : tr("gl:transactions.livre_journal");
       return {
         title: titre, fileName: `journal-${journal || "general"}-${period || "toutes-periodes"}`, currency, amountInWords: false, orientation: "landscape",
-        subtitle: tr("gl:transactions.v0_length_piece_s_montants_en_currency", { v0: period ? `Période ${period}` : "Toutes périodes", length: docs.length, currency: currency }),
+        subtitle: tr("gl:transactions.v0_length_piece_s_montants_en_currency", { v0: period ? `Période ${period}` : "Toutes périodes", length: docs.length, currency: currency }) + (partial ? ` · ${tr("gl:scope.partial_print")}` : ""),
         draft: docs.some((e) => e.status === "draft"),
         header: [[tr("gl:transactions.journal"), journal ? journalLabel(journal, journals) : tr("gl:transactions.tous_les_journaux")], [tr("gl:transactions.periode"), period || tr("gl:transactions.toutes")],
           [tr("gl:transactions.du"), dateFr(docs[0]?.entry_date ?? "") || "—"], [tr("gl:transactions.au"), dateFr(docs.at(-1)?.entry_date ?? "") || "—"]],
@@ -227,6 +225,8 @@ export default function GLTransactions() {
       <GuidanceBanner title={tr("gl:transactions.transactions_du_grand_livre")}
         description={tr("gl:transactions.ecritures_comptabilisees_depuis_les_livres_auxil")} />
 
+      {askedEntry && !linked.isPending && !linkedEntry && <p role="alert" className="text-sm text-destructive">{(linked.error as Error | null)?.message ?? tr("gl:scope.entry_not_found")}</p>}
+      {(summaryError ?? lotError) && <p role="alert" className="text-sm text-destructive">{tr("gl:scope.summary_failed", { message: ((summaryError ?? lotError) as Error).message })}</p>}
       {(
         <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0">
           <TabsList aria-label={tr("gl:transactions.origines_des_ecritures")} className="max-w-full overflow-x-auto">
@@ -234,7 +234,7 @@ export default function GLTransactions() {
               <TabsTrigger value={t.id} key={t.id}
                 className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
                   activeTab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-                <t.icon className="w-3.5 h-3.5" />{t.label} {!TOOL_TABS.includes(t.id) && <span className="text-muted-foreground">({counts[t.id] ?? 0})</span>}
+                <t.icon className="w-3.5 h-3.5" />{t.label} {!TOOL_TABS.includes(t.id) && counts && <span className="text-muted-foreground">({fmt(counts[t.id] ?? 0)})</span>}
                 {t.id === "approval" && toApprove > 0 && <span className="text-muted-foreground" data-testid="gl-approval-count">({toApprove})</span>}
               </TabsTrigger>
             ))}
@@ -242,18 +242,18 @@ export default function GLTransactions() {
           <TabsContent value="lots" className="mt-3">{activeTab === "lots" && <GLBatchHistoryLive module="GL" selectable />}</TabsContent>
           <TabsContent value="entry-batches" className="mt-3">{activeTab === "entry-batches" && (isLoading ? <p role="status" className="p-6 text-center"><Loader2 className="inline h-4 w-4 animate-spin" /></p>
             : error ? <p role="alert" className="p-6 text-center text-destructive">{(error as Error).message}</p>
-            : <GlEntryBatches entries={entries} currency={currency} openId={params.get("batch")} onOpen={openEntryBatch} onEntry={setSelected} />)}</TabsContent>
+            : <div className="space-y-3">{scope.lot && notice}<GlEntryBatches entries={entries} currency={currency} openId={params.get("batch")} onOpen={openEntryBatch} onEntry={setSelected} /></div>)}</TabsContent>
           <TabsContent value="approval" className="mt-3">{activeTab === "approval" && <GlApprovalQueue />}</TabsContent>
           <TabsContent value="lettering" className="mt-3">{activeTab === "lettering" && <GlLettering />}</TabsContent>
           <TabsContent value="recurring" className="mt-3">{activeTab === "recurring" && <GlRecurring />}</TabsContent>
           <TabsContent value="import" className="mt-3">{activeTab === "import" && <GlEntryImport />}</TabsContent>
           {!TOOL_TABS.includes(activeTab) && <TabsContent value={activeTab} className="space-y-3">
-          {lot && !isLoading && !error && <div role="status" data-testid="gl-lot-banner" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+          {askedLot && !isLoading && !error && <div role="status" data-testid="gl-lot-banner" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
             <span className="font-mono font-medium text-foreground">{askedLot}</span>
             {lotEntry && <span>{tr("gl:transactions.lot_identity", { journal: journalLabel(lotEntry.journal_code ?? "", journals), period: lotEntry.entry_date.slice(0, 7) })}</span>}
-            <span>{tr("gl:transactions.lot_booked", { count: lot.booked, amount: fmt(lot.debit), currency })}</span>
+            {lot && <><span>{tr("gl:transactions.lot_booked", { count: lot.booked, amount: fmt(lot.debit), currency })}</span>
             {lot.pending > 0 && <span className="text-warning">{tr("gl:transactions.lot_pending", { count: lot.pending, amount: fmt(lot.pendingDebit), currency })}</span>}
-            {lot.drafts > 0 && <span className="text-muted-foreground">{tr("gl:transactions.lot_drafts", { count: lot.drafts })}</span>}
+            {lot.drafts > 0 && <span className="text-muted-foreground">{tr("gl:transactions.lot_drafts", { count: lot.drafts })}</span>}</>}
             <span className="ml-auto" />
             {pendingOfLot.length > 0 && <GlTransferSelection entries={pendingOfLot} prominent testId="gl-transfer-lot" label={tr("gl:entries.transfer_lot", { count: pendingOfLot.length })} />}
             <Button type="button" variant="outline" size="sm" onClick={() => setActiveTab("lots")}>{tr("gl:transactions.lot_back")}</Button>
@@ -268,20 +268,21 @@ export default function GLTransactions() {
               <option value="">{tr("gl:transactions.tous_les_journaux")}</option>
               {journals.map((j) => <option key={j.code} value={j.code}>{j.code} — {j.label}</option>)}
             </select>
-            <Input aria-label={tr("gl:transactions.periode")} type="month" className="h-8 text-xs w-40" value={period} onChange={(e) => setPeriod(e.target.value)} />
+            <Input aria-label={tr("gl:transactions.periode")} type="month" className="h-8 text-xs w-48" value={period} onChange={(e) => setPeriod(e.target.value)} />
           </div>
-          {lot && <div role="group" aria-label={tr("gl:entries.view")} className="flex flex-wrap gap-2">
+          {notice}
+          {askedLot && <div role="group" aria-label={tr("gl:entries.view")} className="flex flex-wrap gap-2">
             {LOT_VIEWS.map(([id, Icon, text]) =>
               <Button key={id} type="button" size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} className="gap-1.5 text-xs" onClick={() => setView(id)}><Icon className="h-3.5 w-3.5" /> {tr(text)}</Button>)}
           </div>}
           {isLoading ? <p role="status" className="p-6 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></p>
             : error ? <p role="alert" className="p-6 text-center text-destructive">{(error as Error).message}</p>
-            : lot && view === "lines" ? <GlLotLines key={askedLot} lot={askedLot!} rows={rows} currency={currency} tools={(shown) => journalPrint([...new Set(shown.map((l) => l.entry))])} />
-            : <GlEntryList key={lot ? "lot" : "all"} id={lot ? "gl-lot-entries" : "gl-entries"} rows={rows} inLot={!!lot} currency={currency} label={tr("gl:transactions.ecritures_du_grand_livre")}
+            : askedLot && view === "lines" ? <GlLotLines key={askedLot} lot={askedLot} rows={rows} currency={currency} tools={(shown) => journalPrint([...new Set(shown.map((l) => l.entry))])} />
+            : <GlEntryList key={askedLot ? "lot" : "all"} id={askedLot ? "gl-lot-entries" : "gl-entries"} rows={rows} inLot={!!askedLot} currency={currency} label={tr("gl:transactions.ecritures_du_grand_livre")}
                 scope={`${activeTab}|${askedLot}|${journal}|${period}|${search}`} empty={<><BookOpen className="w-4 h-4 inline mr-1" />{tr("gl:transactions.aucune_ecriture_pour_ces_criteres")}</>} onOpen={setSelected}
                 tools={(grid, chosen) => <>
                   {journalPrint(grid.rows)}
-                  <ExportMenu variant="outline" size="sm" className="h-8 text-xs gap-1 ml-auto" data-testid="btn-export-csv" onPick={(f) => void exporter(f, chosen.length ? chosen : grid.rows)}>
+                  <ExportMenu variant="outline" size="sm" className="h-8 text-xs gap-1 ml-auto" data-testid="btn-export-csv" onPick={(f) => void exporter(f, chosen.length ? chosen : grid.rows, chosen.length > 0)}>
                     <Download className="w-3.5 h-3.5" /> {tr("gl:transactions.exporter")}
                   </ExportMenu></>} />}
         </TabsContent>}</Tabs>

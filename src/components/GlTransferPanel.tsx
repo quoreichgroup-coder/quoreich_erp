@@ -1,3 +1,4 @@
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -9,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
@@ -114,11 +115,11 @@ export function TransferDialog({ preview, error, busy, trigger, description, not
     || (entryRank?.(a.row.group_key) ?? 0) - (entryRank?.(b.row.group_key) ?? 0) || a.row.group_key.localeCompare(b.row.group_key) || Number(!Number(a.row.debit)) - Number(!Number(b.row.debit)) || a.n - b.n).map(({ row }) => row) ?? [];
   const heads: { key: string; right?: boolean }[] = [{ key: "period" }, { key: "journal" }, ...(entryName ? [{ key: "entry" }] : []), { key: "account" }, { key: "analytics" }, { key: "debit", right: true }, { key: "credit", right: true }];
   return <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent returnFocusRef={trigger} className="sm:max-w-4xl" onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onPointerDownOutside={(event) => { if (busy) event.preventDefault(); }}>
+    <SidePanelContent size="document" readOnly returnFocusRef={trigger} onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onInteractOutside={(event) => { if (busy) event.preventDefault(); }}>
       <DialogHeader><DialogTitle>{t("glTransfer.previewTitle")}</DialogTitle><DialogDescription>{description}</DialogDescription></DialogHeader>
       {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
       {notice}
-      <div className="max-h-[50vh] min-w-0 overflow-auto">
+      <div className="min-w-0">
         <Table className="md:text-xs" aria-label={t("glTransfer.previewTitle")} mobileColumns={heads.map(({ key }) => ({
           label: t(`glTransfer.${key}`), kind: key === "account" ? "primary" as const : undefined, wide: ["account", "analytics", "entry"].includes(key) }))}>
           <TableHeader><TableRow>{heads.map(({ key, right }) => <TableHead key={key} className={right ? "p-2 text-right" : "p-2"}>{t(`glTransfer.${key}`)}</TableHead>)}</TableRow></TableHeader>
@@ -140,7 +141,7 @@ export function TransferDialog({ preview, error, busy, trigger, description, not
         {error && <Button variant="outline" disabled={busy} onClick={onResimulate}>{t("glTransfer.resimulate")}</Button>}
         <Button disabled={busy || !preview?.entry_count || Boolean(error)} onClick={onConfirm}>{t("glTransfer.confirm")}</Button>
       </DialogFooter>
-    </DialogContent>
+    </SidePanelContent>
   </Dialog>;
 }
 

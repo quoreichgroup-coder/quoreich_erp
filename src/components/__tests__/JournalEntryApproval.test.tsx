@@ -25,7 +25,7 @@ const entry = (over: Record<string, unknown> = {}) => ({
   status: "draft", created_by: "author", created_at: "", posted_at: null, posted_by: null, lines: [], approval_status: null, ...over,
 }) as any;
 
-beforeEach(() => { mocks.user = "author"; mocks.permissions = ["accounting.approve_entry"]; mocks.manualApproval = true; mocks.submit.mockReset(); mocks.decide.mockReset(); });
+beforeEach(() => { mocks.user = "author"; mocks.permissions = ["accounting.entry", "accounting.approve_entry"]; mocks.manualApproval = true; mocks.submit.mockReset(); mocks.decide.mockReset(); });
 afterEach(cleanup);
 
 describe("JournalEntryApproval (V361)", () => {
@@ -33,6 +33,12 @@ describe("JournalEntryApproval (V361)", () => {
     render(<JournalEntryApproval entry={entry()} />);
     fireEvent.click(screen.getByTestId("je-submit"));
     expect(mocks.submit).toHaveBeenCalledWith("je-1");
+  });
+
+  it("sans le droit de saisie, un brouillon ne se soumet pas", () => {
+    mocks.permissions = ["accounting.approve_entry"];
+    const { container } = render(<JournalEntryApproval entry={entry()} />);
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("rien n'est proposé quand l'approbation est désactivée ou pour une écriture d'un module", () => {

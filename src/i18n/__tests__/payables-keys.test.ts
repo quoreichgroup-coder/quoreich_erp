@@ -3,7 +3,7 @@ import fr from "@/i18n/locales/fr/payables.json";
 import en from "@/i18n/locales/en/payables.json";
 
 /** Comptes fournisseurs (audit 55) : chaque clé « payables:… » appelée dans le code existe en français et en anglais. */
-const sources = import.meta.glob<string>(["../../pages/AP*.tsx", "../../components/AP*.tsx"], { eager: true, query: "?raw", import: "default" });
+const sources = import.meta.glob<string>(["../../pages/AP*.tsx", "../../components/AP*.tsx", "../../pages/Suppliers.tsx", "../../components/SupplierAdvances.tsx", "../../components/SupplierReturns.tsx", "../../components/Withholding.tsx"], { eager: true, query: "?raw", import: "default" });
 const lookup = (catalog: unknown, key: string) =>
   key.split(".").reduce<unknown>((node, part) => (node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined), catalog);
 

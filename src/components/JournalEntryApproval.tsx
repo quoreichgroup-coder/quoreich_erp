@@ -27,7 +27,8 @@ export function JournalEntryApproval({ entry }: { entry: JournalEntry }) {
   const status = entry.approval_status ?? null;
   const isAuthor = user?.id === entry.created_by || user?.id === entry.submitted_by;
   const canApprove = (access?.permissions ?? []).includes("accounting.approve_entry") && !isAuthor;
-  const canSubmit = entry.status === "draft" && status !== "submitted" && Boolean(settings?.manual_approval);
+  // Soumettre relève du droit de saisie (V498) ; approuver garde le sien.
+  const canSubmit = (access?.permissions ?? []).includes("accounting.entry") && entry.status === "draft" && status !== "submitted" && Boolean(settings?.manual_approval);
   if (!status && !canSubmit) return null;
 
   return (

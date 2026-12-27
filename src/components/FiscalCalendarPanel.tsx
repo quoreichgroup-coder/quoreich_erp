@@ -1,3 +1,4 @@
+import { LedgerList, text } from "@/components/ledger-grid";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -341,28 +342,14 @@ function AuditTable({ modules }: { modules: { code: string; label: string }[] })
   if (audit.isError) return <p className="text-sm text-destructive mt-2" role="alert">{t("fiscal_calendar.log_unreadable", { message: (audit.error as Error)?.message })}</p>;
   const rows = audit.data ?? [];
   return (
-    <div className="mt-2 bg-card border border-border rounded-lg overflow-x-auto" data-testid="fiscal-audit">
-      <Table aria-label={t("fiscal_calendar.log")} className="w-full text-xs">
-        <thead>
-          <tr className="border-b border-border text-left text-muted-foreground">
-            <th className="py-2 px-4 font-medium">{t("fiscal_calendar.col_date")}</th><th className="py-2 px-4 font-medium">{t("fiscal_calendar.col_change")}</th>
-            <th className="py-2 px-4 font-medium">{t("fiscal_calendar.col_period")}</th><th className="py-2 px-4 font-medium">{t("fiscal_calendar.col_module")}</th>
-            <th className="py-2 px-4 font-medium">{t("fiscal_calendar.col_reason")}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && <tr><td colSpan={5} className="py-4 px-4 text-muted-foreground">{t("fiscal_calendar.log_empty")}</td></tr>}
-          {rows.map((r) => (
-            <tr key={r.seq} className="border-b border-border last:border-0">
-              <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{formatDateTime(r.created_at)}</td>
-              <td className="py-2 px-4">{AUDIT_ACTIONS.includes(r.action) ? t(`fiscal_calendar.audit.${r.action}`) : r.action}</td>
-              <td className="py-2 px-4">{r.period ? periodName(r.period) : r.fiscal_year_code ?? ""}</td>
-              <td className="py-2 px-4">{r.module ? label.get(r.module) ?? r.module : ""}</td>
-              <td className="py-2 px-4 text-muted-foreground">{r.reason ?? ""}</td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
+    <div className="mt-2 min-w-0 bg-card border border-border rounded-lg" data-testid="fiscal-audit">
+      <LedgerList<(typeof rows)[number]> id="fiscal-log" rows={rows} rowKey={(r) => String(r.seq)} label={t("fiscal_calendar.log")} empty={t("fiscal_calendar.log_empty")}
+        columns={[
+          { key: "date", label: t("fiscal_calendar.col_date"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (r) => formatDateTime(r.created_at), sort: (r) => r.created_at },
+          text("change", t("fiscal_calendar.col_change"), (r) => (AUDIT_ACTIONS.includes(r.action) ? t(`fiscal_calendar.audit.${r.action}`) : r.action), { kind: "primary", filter: "values" }),
+          text("period", t("fiscal_calendar.col_period"), (r) => (r.period ? periodName(r.period) : r.fiscal_year_code)),
+          text("module", t("fiscal_calendar.col_module"), (r) => (r.module ? label.get(r.module) ?? r.module : ""), { filter: "values" }), text("reason", t("fiscal_calendar.col_reason"), (r) => r.reason, { wide: true }),
+        ]} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table } from "@/components/ui/table";
+import { LedgerList, text } from "@/components/ledger-grid";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
 import {
@@ -32,6 +32,7 @@ export function GlJournalSettings() {
   const usable = q.data.journals.filter((j) => j.active);
   const codeOk = draft && /^[A-Z][A-Z0-9]{1,5}$/.test(draft.code) && !q.data.journals.some((j) => j.code === draft.code);
 
+  const lastOf = (code: string) => q.data.counters.find((x) => x.journal_code === code && x.year === year)?.last_value ?? 0;
   return (
     <div className="space-y-4 max-w-4xl">
       <section className="bg-card border border-border rounded-lg" data-testid="gl-journals">
@@ -63,30 +64,18 @@ export function GlJournalSettings() {
             {draft.code && !codeOk && <p className="sm:col-span-4 text-destructive">{tr("gl:journal_settings.code_deja_utilise_ou_invalide_lettres_majuscules")}</p>}
           </div>
         )}
-        <Table aria-label={tr("gl:journal_settings.journaux_et_numerotation_des_pieces")} className="w-full text-xs">
-          <thead><tr className="bg-muted/30 text-muted-foreground">
-            {[tr("gl:journal_settings.code"), tr("gl:journal_settings.journal"), tr("gl:journal_settings.origine"), tr("gl:journal_settings.derniere_piece_year", { year: year }), tr("gl:journal_settings.prochaine_piece"), tr("gl:journal_settings.etat"), ""].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {q.data.journals.map((j) => {
-              const c = q.data.counters.find((x) => x.journal_code === j.code && x.year === year);
+        <LedgerList<(typeof q.data.journals)[number]> id="gl-journals" rows={q.data.journals} rowKey={(j) => j.code} pageSize={50} label={tr("gl:journal_settings.journaux_et_numerotation_des_pieces")} empty="—"
+          columns={[
+            text("code", tr("gl:journal_settings.code"), (j) => j.code, { kind: "primary", cellClassName: "font-mono" }), text("label", tr("gl:journal_settings.journal"), (j) => j.label, { wide: true }),
+            text("origin", tr("gl:journal_settings.origine"), (j) => (j.is_reference ? tr("gl:journal_settings.reference") : tr("gl:journal_settings.societe_v0", { v0: JOURNAL_KINDS[j.kind as JournalKind] ?? "" })), { filter: "values" }),
+            text("last", tr("gl:journal_settings.derniere_piece_year", { year }), (j) => (lastOf(j.code) ? piece(j.code, lastOf(j.code)) : ""), { cellClassName: "font-mono" }),
+            text("next", tr("gl:journal_settings.prochaine_piece"), (j) => piece(j.code, lastOf(j.code) + 1), { cellClassName: "font-mono" }),
+            { key: "status", label: tr("gl:journal_settings.etat"), filter: "values", text: (j) => j.active ? tr("gl:journal_settings.actif") : tr("gl:journal_settings.inactif"), cell: (j) => <StatusBadge status={j.active ? "success" : "info"} label={j.active ? tr("gl:journal_settings.actif") : tr("gl:journal_settings.inactif")} /> },
+            { key: "action", label: "", kind: "actions", pin: "end", cell: (j) => {
               const own = q.data.own.find((o) => o.code === j.code);
-              return (
-                <tr key={j.code} className="border-t border-border/50">
-                  <td className="px-3 py-2 font-mono">{j.code}</td><td>{j.label}</td>
-                  <td>{j.is_reference ? tr("gl:journal_settings.reference") : tr("gl:journal_settings.societe_v0", { v0: JOURNAL_KINDS[j.kind as JournalKind] ?? "" })}</td>
-                  <td className="tabular-nums font-mono">{c ? piece(j.code, c.last_value) : "—"}</td>
-                  <td className="font-mono">{piece(j.code, (c?.last_value ?? 0) + 1)}</td>
-                  <td><StatusBadge status={j.active ? "success" : "info"} label={j.active ? tr("gl:journal_settings.actif") : tr("gl:journal_settings.inactif")} /></td>
-                  <td className="text-right pr-3">{own && (
-                    <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={!can || save.isPending}
-                      onClick={() => save.mutate({ id: own.id, active: !own.active })}>{own.active ? tr("gl:journal_settings.desactiver") : tr("gl:journal_settings.reactiver")}</Button>
-                  )}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </Table>
+              return own && <Button size="sm" variant="ghost" className="text-xs md:h-7" disabled={!can || save.isPending} onClick={() => save.mutate({ id: own.id, active: !own.active })}>{own.active ? tr("gl:journal_settings.desactiver") : tr("gl:journal_settings.reactiver")}</Button>;
+            } },
+          ]} />
       </section>
 
       <section className="bg-card border border-border rounded-lg" data-testid="gl-journal-sources">
@@ -94,26 +83,17 @@ export function GlJournalSettings() {
           <h3 className="text-sm font-semibold">{tr("gl:journal_settings.journal_de_chaque_origine")}</h3>
           <p className="text-xs text-muted-foreground">{tr("gl:journal_settings.une_ecriture_prend_le_journal_choisi_ici")}</p>
         </div>
-        <Table aria-label={tr("gl:journal_settings.journal_de_chaque_origine")} className="w-full text-xs">
-          <thead><tr className="bg-muted/30 text-muted-foreground">
-            {[tr("gl:journal_settings.module"), tr("gl:journal_settings.origine"), tr("gl:journal_settings.journal_de_reference"), tr("gl:journal_settings.journal_utilise")].map((h) => <th key={h} className="px-3 py-2 text-left">{h}</th>)}
-          </tr></thead>
-          <tbody>
-            {(sources.data ?? []).map((s) => (
-              <tr key={s.source} className="border-t border-border/50">
-                <td className="px-3 py-2">{s.module_label}</td><td>{sourceLabel(s.source)}</td><td className="font-mono">{s.default_journal}</td>
-                <td className="py-1">
-                  <select aria-label={tr("gl:journal_settings.journal_pour_v0", { v0: sourceLabel(s.source) })} className="h-8 rounded-md border border-input bg-background px-2"
-                    disabled={!can || setRule.isPending} value={s.rule_journal ?? ""}
-                    onChange={(e) => setRule.mutate({ source: s.source, journal: e.target.value })}>
-                    <option value="">{tr("gl:journal_settings.journal_de_reference_2")}{s.default_journal})</option>
-                    {usable.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.label}</option>)}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+        <LedgerList<NonNullable<typeof sources.data>[number]> id="gl-journal-sources" rows={sources.data ?? []} rowKey={(s) => s.source} pageSize={50} label={tr("gl:journal_settings.journal_de_chaque_origine")} empty="—"
+          columns={[
+            text("module", tr("gl:journal_settings.module"), (s) => s.module_label, { filter: "values" }), text("source", tr("gl:journal_settings.origine"), (s) => sourceLabel(s.source), { kind: "primary" }),
+            text("default", tr("gl:journal_settings.journal_de_reference"), (s) => s.default_journal, { cellClassName: "font-mono" }),
+            { key: "journal", label: tr("gl:journal_settings.journal_utilise"), wide: true, cell: (s) => (
+              <select aria-label={tr("gl:journal_settings.journal_pour_v0", { v0: sourceLabel(s.source) })} className="h-8 w-full rounded-md border border-input bg-background px-2 md:min-w-64"
+                disabled={!can || setRule.isPending} value={s.rule_journal ?? ""} onChange={(e) => setRule.mutate({ source: s.source, journal: e.target.value })}>
+                <option value="">{tr("gl:journal_settings.journal_de_reference_2")}{s.default_journal})</option>
+                {usable.map((j) => <option key={j.code} value={j.code}>{j.code} · {j.label}</option>)}
+              </select>) },
+          ]} />
       </section>
     </div>
   );

@@ -2,7 +2,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, LedgerList, RIGHT } from "@/components/ledger-grid";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGlOpeningApConcordance, useGlOpeningSettings, type ApConcordanceMode } from "@/hooks/use-gl-opening";
 import { tr } from "@/i18n";
@@ -34,7 +34,7 @@ export function GlOpeningConcordance({ balanceDate, importId }: { balanceDate: s
         )}
         <CardDescription className="basis-full">{tr("gl:opening_concordance.intro")}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3 overflow-x-auto">
+      <CardContent className="flex flex-col gap-3">
         <div className="flex flex-col gap-1 max-w-xs">
           <Label htmlFor="opening-ap-mode" className="text-xs">{tr("gl:opening_concordance.controle")}</Label>
           <select id="opening-ap-mode" className="h-11 sm:h-8 px-2 rounded-md border border-input bg-background text-base sm:text-xs"
@@ -47,27 +47,12 @@ export function GlOpeningConcordance({ balanceDate, importId }: { balanceDate: s
         {error && <p className="text-sm text-destructive">{(error as { message?: string }).message}</p>}
         {c && (
           <>
-            <Table aria-label={tr("gl:opening_concordance.titre")}>
-              <TableHeader><TableRow>
-                <TableHead>{tr("gl:opening_concordance.compte")}</TableHead>
-                <TableHead className="text-right">{tr("gl:opening_concordance.grand_livre")}</TableHead>
-                <TableHead className="text-right">{tr("gl:opening_concordance.factures_reprises")}</TableHead>
-                <TableHead className="text-right">{tr("gl:opening_concordance.ecart_colonne")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {c.accounts.length === 0 && (
-                  <TableRow><TableCell colSpan={4} className="text-center text-muted-foreground">{tr("gl:opening_concordance.rien_a_comparer")}</TableCell></TableRow>
-                )}
-                {c.accounts.map((a) => (
-                  <TableRow key={a.account_id ?? "sans-compte"}>
-                    <TableCell>{a.code} {a.name}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmt(a.gl)}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmt(a.ap)} <span className="text-xs text-muted-foreground">({a.invoices})</span></TableCell>
-                    <TableCell className="text-right tabular-nums">{fmt(a.gap)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <LedgerList<(typeof c.accounts)[number]> id="gl-opening-ap" rows={c.accounts} rowKey={(a) => a.account_id ?? "sans-compte"} label={tr("gl:opening_concordance.titre")} empty={tr("gl:opening_concordance.rien_a_comparer")}
+              columns={[
+                { key: "account", label: tr("gl:opening_concordance.compte"), kind: "primary", text: (a) => `${a.code} ${a.name}` }, amount("gl", tr("gl:opening_concordance.grand_livre"), (a) => Number(a.gl)),
+                { key: "ap", label: tr("gl:opening_concordance.factures_reprises"), ...RIGHT, text: (a) => fmt(a.ap), sort: (a) => Number(a.ap), cell: (a) => <>{fmt(a.ap)} <span className="text-xs text-muted-foreground">({a.invoices})</span></> },
+                amount("gap", tr("gl:opening_concordance.ecart_colonne"), (a) => Number(a.gap)),
+              ]} />
             {c.other_dates.length > 0 && (
               <p className="text-sm text-destructive" data-testid="opening-ap-other-dates">
                 {tr("gl:opening_concordance.autres_dates", {

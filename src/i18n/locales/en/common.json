@@ -720,6 +720,16 @@
     "noSite": "No site"
   },
   "gl_labels": {
+    "audit": {
+      "Created": "Created",
+      "Posted": "Posted",
+      "Reversed": "Reversed",
+      "Cancelled": "Cancelled",
+      "Updated": "Changed",
+      "Approved": "Validated",
+      "Rejected": "Rejected",
+      "Deleted": "Draft deleted"
+    },
     "sources": {
       "manual": "Manual entry",
       "reversal": "Reversal",
@@ -838,6 +848,14 @@
     "warning_authorized": "Over budget (authorised)",
     "action": "Authorise the overrun",
     "prompt": "Reason for authorising the budget overrun"
+  },
+  "fiscal_year": {
+    "current": "Fiscal year {{code}} ({{from}} to {{to}})",
+    "none": "No current fiscal year"
+  },
+  "side_panel": {
+    "unsaved": "Some values are not saved. Close without saving?",
+    "close": "Close panel"
   },
   "ledger_grid": {
     "clear": "Clear filters and sorting",

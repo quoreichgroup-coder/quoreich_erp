@@ -31,6 +31,7 @@ import {
   Legend,
 } from "recharts";
 import { useAPInvoices, useSuppliers } from "@/hooks/use-ap-data";
+import { formatDate } from "@/lib/locale-format";
 import { differenceInDays, format, subMonths, startOfMonth, parseISO } from "date-fns";
 import { fr } from "date-fns/locale";
 import { useNavigate } from "react-router-dom";
@@ -278,7 +279,7 @@ export default function AccountsPayable() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm font-medium tabular-nums">{fmt(b.total)}</p>
-                  <p className="text-[10px] text-muted-foreground">{b.invoice_date}</p>
+                  <p className="text-[10px] text-muted-foreground">{formatDate(b.invoice_date)}</p>
                 </div>
               </div>
             ))}
@@ -309,7 +310,7 @@ export default function AccountsPayable() {
                 <div className="text-right flex items-center gap-2">
                   <div>
                     <p className="text-sm font-medium tabular-nums">{fmt(p.total - p.amount_paid)}</p>
-                    <p className="text-[10px] text-muted-foreground">{p.due_date}</p>
+                    <p className="text-[10px] text-muted-foreground">{formatDate(p.due_date)}</p>
                   </div>
                   <StatusBadge status={differenceInDays(parseISO(p.due_date), now) < 0 ? "Overdue" : "Approved"} />
                 </div>

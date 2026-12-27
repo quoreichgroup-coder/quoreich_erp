@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   decide: vi.fn(),
 }));
 
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: mocks.user } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: mocks.user } }), useOptionalAuth: () => ({ user: { id: mocks.user } }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: mocks.permissions } }) }));
 vi.mock("@/hooks/use-journal-data", () => ({ useGLAccounts: () => ({ data: [] }) }));
 vi.mock("@/hooks/use-gl-opening", () => ({

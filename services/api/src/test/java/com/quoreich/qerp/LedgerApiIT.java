@@ -105,6 +105,50 @@ class LedgerApiIT {
   }
 
   @Test
+  @DisplayName("V499 : écritures par mois, lot, pièce, recherche et limite ; un ancien brouillon reste visible ; même contenu que sans portée")
+  void porteeDesEcritures() throws Exception {
+    String achats = compte("601"), banque = compte("521");
+    String[] ids = new String[4];
+    for (int i = 0; i < 4; i++) {
+      // Trois écritures comptabilisées de mars à mai 2039, un brouillon oublié en janvier.
+      String date = "2039-0" + (i == 3 ? 1 : i + 3) + "-15";
+      ids[i] = envoyer("/api/v1/gl/journal-entries", "{\"entry_number\":\"OD-PORTEE-" + i + "\",\"entry_date\":\"" + date + "\",\"description\":\"Loyer 100% du mois " + i + "\",\"source\":\"manual\",\"status\":\""
+          + (i == 3 ? "draft" : "posted") + "\",\"lines\":[{\"account_id\":\"" + achats + "\",\"debit\":900,\"credit\":0},{\"account_id\":\"" + banque + "\",\"debit\":0,\"credit\":900}]}", 201).get("id").asString();
+    }
+    for (String route : new String[] {"journal-entries", "transactions"}) {
+      JsonNode toutes = lire("/api/v1/gl/" + route);
+      JsonNode avril = lire("/api/v1/gl/" + route + "?period=2039-04");
+      assertThat(avril.size()).isEqualTo(1);
+      assertThat(avril.get(0)).as("même forme que sans portée : " + route).isEqualTo(parId(toutes, ids[1]));
+      assertThat(lire("/api/v1/gl/" + route + "?entry=" + ids[0]).get(0)).isEqualTo(parId(toutes, ids[0]));
+      JsonNode limite = lire("/api/v1/gl/" + route + "?limit=1");
+      assertThat(parId(limite, ids[3])).as("brouillon ancien gardé malgré la limite").isNotNull();
+      assertThat(parId(limite, ids[0])).as("écriture terminée au-delà de la limite").isNull();
+      assertThat(lire("/api/v1/gl/" + route + "?q={q}", "OD-PORTEE-2").size()).isEqualTo(1);
+      assertThat(lire("/api/v1/gl/" + route + "?q={q}", "100% du mois").size()).as("le signe % se cherche tel quel").isEqualTo(4);
+      assertThat(lire("/api/v1/gl/" + route + "?q={q}", "' OR 1=1 --").size()).isZero();
+      mvc.perform(get("/api/v1/gl/" + route + "?q=OD-PORTEE").with(as(PostgresFixture.BETA_USER))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+    long nombre = 0;
+    java.math.BigDecimal debit = java.math.BigDecimal.ZERO;
+    for (JsonNode r : lire("/api/v1/gl/journal-entries/summary?from=2039-03-01&to=2039-04-30")) {
+      nombre += r.get("entry_count").asLong();
+      debit = debit.add(r.get("period_debit").decimalValue());
+    }
+    assertThat(nombre).as("compte exact de toute la société").isEqualTo(lire("/api/v1/gl/journal-entries").size());
+    assertThat(debit).isEqualByComparingTo("1800");
+  }
+
+  private JsonNode lire(String path, Object... values) throws Exception {
+    return json.readTree(mvc.perform(get(path, values).with(as(ADMIN))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+  }
+
+  private static JsonNode parId(JsonNode rows, String id) {
+    for (JsonNode r : rows) if (r.get("id").asString().equals(id)) return r;
+    return null;
+  }
+
+  @Test
   @DisplayName("approbation des écritures manuelles (V361) : soumise au lieu d'être comptabilisée, l'auteur ne décide pas")
   void approbationDesEcritures() throws Exception {
     String banque = compte("521"), achats = compte("601");

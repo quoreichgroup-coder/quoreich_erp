@@ -1,8 +1,10 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appPrompt } from "@/lib/app-dialogs";
-import { Table } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { GridNoMatch, useGrid, type GridColumn } from "@/components/maintenance/common/grid";
+import { amount, ClearGrid, day, DENSE, LedgerList, text, useLedgerPage } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
-import { useState, useMemo } from "react";
+import { useState, useMemo, type ReactNode } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { WithholdingStatement } from "@/components/Withholding";
 import { PageShell } from "@/components/PageShell";
@@ -22,7 +24,7 @@ import { formatDate, formatNumber } from "@/lib/locale-format";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import { useAPAging, useAPPayableLedger, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
 import { useGLAccounts } from "@/hooks/use-gl-data";
-import { expenseAnalysis, weeklyPaymentForecast } from "@/lib/ap-reporting";
+import { expenseAnalysis, weeklyPaymentForecast, type ExpenseRow } from "@/lib/ap-reporting";
 import { Input } from "@/components/ui/input";
 import { payableInvoices } from "@/lib/ap-payment-planning";
 import { supplierPaymentPerformance } from "@/lib/ap-supplier-performance";
@@ -42,8 +44,46 @@ const fmtM = (n: number) => formatNumber(n, { notation: "compact", maximumFracti
 const fmt = (n: number) => formatNumber(Number(n || 0));
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 
+type Stat = ReturnType<typeof supplierPaymentPerformance>[number];
+const statusLabel = (s: Stat) => tr(s.status === "none" ? "payables:reporting.no_paid" : s.status === "overdue" ? "payables:reporting.status_overdue"
+  : s.status === "warning" ? "payables:reporting.status_warning" : "payables:reporting.status_ok");
+
+/**
+ * Tableau dont le total reste une ligne du tableau (état imprimé) : une cellule par colonne visible, dans l'ordre choisi,
+ * calculée sur toutes les lignes filtrées. `inBody` : le total est la dernière ligne du corps, sans pagination.
+ */
+function TotalledTable<T>({ id, columns, rows, label, empty, rowKey, tools, totals, totalTestIds = {}, inBody = false }: {
+  id: string; columns: GridColumn<T>[]; rows: readonly T[]; label: string; empty: ReactNode; rowKey: (row: T) => string;
+  tools: (rows: T[]) => ReactNode; totals: (rows: T[]) => Record<string, string>; totalTestIds?: Record<string, string>; inBody?: boolean;
+}) {
+  const grid = useGrid<T>(id, columns, rows);
+  const page = useLedgerPage(grid);
+  const sums = totals(grid.rows);
+  // Le libellé du téléphone est porté par la feuille de style : le texte de la cellule reste le seul montant.
+  const total = grid.rows.length > 0 && <tr className="border-t-2 border-border font-semibold max-md:grid max-md:grid-cols-2 max-md:gap-x-4 max-md:gap-y-2 max-md:p-4">
+    {grid.columns.map((c) => <td key={c.key} data-testid={totalTestIds[c.key]} data-label={c.label}
+      className={cn("md:px-2 md:py-2", c.kind === "primary" ? "max-md:col-span-2" : sums[c.key] ? "text-right font-mono md:whitespace-nowrap max-md:text-left max-md:before:block max-md:before:font-sans max-md:before:text-xs max-md:before:font-normal max-md:before:text-muted-foreground max-md:before:content-[attr(data-label)]" : "max-md:hidden")}>{sums[c.key]}</td>)}
+  </tr>;
+  return <>
+    <div className="flex flex-wrap items-center justify-end gap-2 p-2"><ClearGrid grid={grid} />{tools(grid.rows)}</div>
+    <div className="overflow-x-auto">
+      <Table aria-label={label} className={DENSE} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
+        <TableBody>
+          {rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="py-6 text-center text-muted-foreground">{empty}</TableCell></TableRow>}
+          <GridNoMatch grid={grid} />
+          {(inBody ? grid.rows : page.rows).map((row) => <TableRow key={rowKey(row)}>{grid.cells(row)}</TableRow>)}
+          {inBody && total}
+        </TableBody>
+        {!inBody && total && <tfoot className="max-md:block">{total}</tfoot>}
+      </Table>
+    </div>
+    {!inBody && page.bar}
+  </>;
+}
+
 export default function APReporting() {
-  useTranslation("payables");
+  useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("aging");
 
@@ -86,6 +126,14 @@ export default function APReporting() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [invoices, linesQuery.data, glAccounts, catFrom, catTo, i18n.language]);
 
+  const agingColumns: GridColumn<(typeof agingRows)[number]>[] = [
+    text("supplier", tr("payables:reporting.col_supplier"), (r) => r.supplier_name, { kind: "primary", cellClassName: "font-medium" }),
+    ...labels.map((label, i) => ({ ...amount<(typeof agingRows)[number]>(`b${i}`, label, (r) => r.buckets[i]),
+      cell: (r: (typeof agingRows)[number]) => <span className={cn("font-mono", i === labels.length - 1 && r.buckets[i] > 0 && "text-destructive")}>{fmt(r.buckets[i])}</span> })),
+    { ...amount<(typeof agingRows)[number]>("total", tr("payables:reporting.col_balance", { currency: base }), (r) => r.total), cellClassName: "text-right font-mono font-semibold whitespace-nowrap" },
+    amount("days", tr("payables:reporting.col_max_days_short"), (r) => r.max_days_overdue),
+  ];
+
   const handleSaveTemplate = async () => {
     const name = (await appPrompt(tr("payables:reporting.template_name")));
     if (!name) return;
@@ -113,10 +161,10 @@ export default function APReporting() {
         <div className="grid lg:grid-cols-2 gap-4">
           <div className="lg:col-span-2 bg-card border border-border rounded-lg p-3 flex flex-wrap items-end gap-4">
             <label className="text-xs text-muted-foreground flex flex-col gap-1">{tr("payables:reporting.as_of")}
-              <Input type="date" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} className="h-8 w-40" aria-label={tr("payables:reporting.as_of")} />
+              <Input type="date" value={asOf} onChange={(e) => e.target.value && setAsOf(e.target.value)} className="h-8" aria-label={tr("payables:reporting.as_of")} />
             </label>
             <label className="text-xs text-muted-foreground flex flex-col gap-1">{tr("payables:reporting.limits")}
-              <Input value={limitsText} onChange={(e) => setLimitsText(e.target.value)} className="h-8 w-40" aria-label={tr("payables:reporting.limits")} placeholder={DEFAULT_AGING_LIMITS.join(" ")} />
+              <Input value={limitsText} onChange={(e) => setLimitsText(e.target.value)} className="h-8" aria-label={tr("payables:reporting.limits")} placeholder={DEFAULT_AGING_LIMITS.join(" ")} />
             </label>
             <div className="text-xs flex flex-col gap-0.5 min-w-0" data-testid="ap-aging-reconciliation">
               <span className="text-muted-foreground">{tr("payables:reporting.reconciliation")}</span>
@@ -155,46 +203,18 @@ export default function APReporting() {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="lg:col-span-2 bg-card border border-border rounded-lg overflow-x-auto">
-            <div className="p-3 border-b border-border flex flex-wrap justify-between gap-2">
+          <div className="lg:col-span-2 bg-card border border-border rounded-lg min-w-0">
+            <div className="p-3 border-b border-border">
               <h3 className="text-sm font-semibold text-foreground">{tr("payables:reporting.by_supplier_at", { date: formatDate(asOf) })}</h3>
-              <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={agingRows.length === 0}
-                onPick={(f) => exportTable(f, agingRows.map((r) => ({ supplier: r.supplier_name, ...Object.fromEntries(r.buckets.map((v, i) => [`b${i}`, v])), total: r.total, days: r.max_days_overdue })) as any[],
-                  [{ key: "supplier", header: tr("payables:reporting.col_supplier") }, ...labels.map((l, i) => ({ key: `b${i}`, header: l })), { key: "total", header: tr("payables:reporting.col_balance", { currency: base }) }, { key: "days", header: tr("payables:reporting.col_max_days") }],
-                  `balance-agee-fournisseurs-${asOf}`, tr("payables:reporting.export_aging_title", { date: formatDate(asOf) }))}><Download className="w-3 h-3" />{tr("payables:reporting.export")}</ExportMenu>
             </div>
-            <Table aria-label={tr("payables:reporting.by_supplier")} className="w-full text-xs">
-              <thead><tr className="border-b border-border bg-muted/30">
-                {[tr("payables:reporting.col_supplier"), ...labels, tr("payables:reporting.col_balance", { currency: base }), tr("payables:reporting.col_max_days_short")].map((h) => (
-                  <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground whitespace-nowrap">{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {agingRows.map((r) => (
-                  <tr key={r.supplier_id} className="border-b border-border hover:bg-muted/20">
-                    <td className="px-3 py-2 font-medium">{r.supplier_name}</td>
-                    {r.buckets.map((v, i) => (
-                      <td key={i} className={cn("px-3 py-2 font-mono text-right", i === r.buckets.length - 1 && v > 0 && "text-destructive")}>{fmt(v)}</td>
-                    ))}
-                    <td className="px-3 py-2 font-mono text-right font-semibold">{fmt(r.total)}</td>
-                    <td className="px-3 py-2 text-center">{r.max_days_overdue}</td>
-                  </tr>
-                ))}
-                {agingRows.length === 0 && (
-                  <tr><td colSpan={labels.length + 3} className="text-center text-muted-foreground py-6">
-                    {agingQuery.isError ? tr("payables:reporting.aging_unavailable", { message: (agingQuery.error as Error)?.message ?? "" }) : agingQuery.isPending ? tr("payables:reporting.loading") : tr("payables:reporting.no_debt")}
-                  </td></tr>
-                )}
-              </tbody>
-              {agingRows.length > 0 && (
-                <tfoot><tr className="border-t-2 border-border font-semibold">
-                  <td className="px-3 py-2">{tr("payables:reporting.total")}</td>
-                  {agingSum.buckets.map((v, i) => <td key={i} className="px-3 py-2 font-mono text-right">{fmt(v)}</td>)}
-                  <td className="px-3 py-2 font-mono text-right" data-testid="ap-aging-total">{fmt(agingSum.total)}</td>
-                  <td />
-                </tr></tfoot>
-              )}
-            </Table>
+            <TotalledTable<(typeof agingRows)[number]> id="ap-aging" rows={agingRows} rowKey={(r) => r.supplier_id} label={tr("payables:reporting.by_supplier")}
+              empty={agingQuery.isError ? tr("payables:reporting.aging_unavailable", { message: (agingQuery.error as Error)?.message ?? "" }) : agingQuery.isPending ? tr("payables:reporting.loading") : tr("payables:reporting.no_debt")}
+              columns={agingColumns} totalTestIds={{ total: "ap-aging-total" }}
+              totals={(rows) => { const s = agingTotals(rows, limits); return { supplier: tr("payables:reporting.total"), total: fmt(s.total), ...Object.fromEntries(s.buckets.map((v, i) => [`b${i}`, fmt(v)])) }; }}
+              tools={(rows) => <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={rows.length === 0}
+                onPick={(f) => exportTable(f, rows.map((r) => ({ supplier: r.supplier_name, ...Object.fromEntries(r.buckets.map((v, i) => [`b${i}`, v])), total: r.total, days: r.max_days_overdue })) as any[],
+                  [{ key: "supplier", header: tr("payables:reporting.col_supplier") }, ...labels.map((l, i) => ({ key: `b${i}`, header: l })), { key: "total", header: tr("payables:reporting.col_balance", { currency: base }) }, { key: "days", header: tr("payables:reporting.col_max_days") }],
+                  `balance-agee-fournisseurs-${asOf}`, tr("payables:reporting.export_aging_title", { date: formatDate(asOf) }))}><Download className="w-3 h-3" />{tr("payables:reporting.export")}</ExportMenu>} />
           </div>
         </div>
       )}</TabsContent>
@@ -203,48 +223,31 @@ export default function APReporting() {
         <div className="bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border flex flex-wrap justify-between">
             <h3 className="text-sm font-semibold text-foreground">{tr("payables:reporting.perf_title")}</h3>
-            <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={supplierStats.length === 0}
-              onPick={(f) => exportTable(f, supplierStats as any[], [{ key: "supplier", header: tr("payables:reporting.col_supplier") }, { key: "total", header: tr("payables:reporting.col_invoiced", { currency: base }) },
+          </div>
+          <LedgerList<Stat> id="ap-supplier-performance" rows={supplierStats} rowKey={(s) => s.supplierId} label={tr("payables:reporting.perf_title")} empty={tr("payables:reporting.no_supplier")}
+            tools={(rows) => <ExportMenu size="sm" variant="outline" className="h-7 text-xs gap-1" disabled={rows.length === 0}
+              onPick={(f) => exportTable(f, rows as any[], [{ key: "supplier", header: tr("payables:reporting.col_supplier") }, { key: "total", header: tr("payables:reporting.col_invoiced", { currency: base }) },
                 { key: "invoices", header: tr("payables:reporting.col_invoices") }, { key: "paidCount", header: tr("payables:reporting.col_paid") }, { key: "avgDaysToPay", header: tr("payables:reporting.col_days_to_pay_long") },
                 { key: "paidLate", header: tr("payables:reporting.col_paid_late") }, { key: "avgDaysLate", header: tr("payables:reporting.col_avg_late_long") }, { key: "onTimeRate", header: tr("payables:reporting.col_on_time") }],
-                "performance-fournisseurs", tr("payables:reporting.perf_title"))}><Download className="w-3 h-3" />{tr("payables:reporting.export")}</ExportMenu>
-          </div>
-          <div className="overflow-x-auto"><Table aria-label={tr("payables:reporting.perf_title")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("payables:reporting.col_supplier"), tr("payables:reporting.col_invoiced", { currency: base }), tr("payables:reporting.col_invoices"), tr("payables:reporting.col_paid"), tr("payables:reporting.col_days_to_pay"), tr("payables:reporting.col_avg_late"), tr("payables:reporting.col_on_time"), tr("payables:reporting.col_status")].map((h) => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {supplierStats.map((s) => (
-                <tr key={s.supplierId} className="border-b border-border hover:bg-muted/20">
-                  <td className="px-3 py-2 font-medium">{s.supplier}</td>
-                  <td className="px-3 py-2 font-mono text-right">{fmt(s.total)}</td>
-                  <td className="px-3 py-2 text-center">{s.invoices}</td>
-                  <td className="px-3 py-2 text-center" title={s.unknownDate > 0 ? tr("payables:reporting.unknown_date", { count: s.unknownDate }) : undefined}>
-                    {s.paidCount}{s.unknownDate > 0 && <span className="text-muted-foreground"> (+{s.unknownDate})</span>}
-                  </td>
-                  <td className="px-3 py-2 text-center">{s.avgDaysToPay === null ? "—" : tr("payables:reporting.days", { count: s.avgDaysToPay })}</td>
-                  <td className="px-3 py-2 text-center">{s.avgDaysLate === null ? "—" : tr("payables:reporting.days_late", { days: s.avgDaysLate, count: s.paidLate })}</td>
-                  <td className="px-3 py-2 w-28">
-                    {s.onTimeRate === null ? <span className="text-muted-foreground">—</span> : (
-                      <div className="flex items-center gap-2">
-                        <Progress value={s.onTimeRate} className={cn("h-1.5", s.onTimeRate < 70 ? "[&>div]:bg-destructive" : s.onTimeRate < 90 ? "[&>div]:bg-warning" : "")} />
-                        <span className={cn("text-[10px] tabular-nums", s.onTimeRate < 70 ? "text-destructive" : "")}>{formatNumber(s.onTimeRate / 100, { style: "percent", maximumFractionDigits: 0 })}</span>
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{s.status === "none"
-                    ? <span className="text-muted-foreground">{tr("payables:reporting.no_paid")}</span>
-                    : <StatusBadge status={s.status === "overdue" ? "error" : s.status === "warning" ? "warning" : "success"}
-                        label={s.status === "overdue" ? tr("payables:reporting.status_overdue") : s.status === "warning" ? tr("payables:reporting.status_warning") : tr("payables:reporting.status_ok")} />}</td>
-                </tr>
-              ))}
-              {supplierStats.length === 0 && (
-                <tr><td colSpan={8} className="text-center text-muted-foreground py-6">{tr("payables:reporting.no_supplier")}</td></tr>
-              )}
-            </tbody>
-          </Table></div>
+                "performance-fournisseurs", tr("payables:reporting.perf_title"))}><Download className="w-3 h-3" />{tr("payables:reporting.export")}</ExportMenu>}
+            columns={[
+              text("supplier", tr("payables:reporting.col_supplier"), (s) => s.supplier, { kind: "primary", cellClassName: "font-medium" }),
+              amount("total", tr("payables:reporting.col_invoiced", { currency: base }), (s) => s.total),
+              amount("invoices", tr("payables:reporting.col_invoices"), (s) => s.invoices),
+              { ...amount<Stat>("paid", tr("payables:reporting.col_paid"), (s) => s.paidCount),
+                cell: (s) => <span title={s.unknownDate > 0 ? tr("payables:reporting.unknown_date", { count: s.unknownDate }) : undefined}>{s.paidCount}{s.unknownDate > 0 && <span className="text-muted-foreground"> (+{s.unknownDate})</span>}</span> },
+              text("days", tr("payables:reporting.col_days_to_pay"), (s) => (s.avgDaysToPay === null ? null : tr("payables:reporting.days", { count: s.avgDaysToPay })), { sort: (s) => s.avgDaysToPay }),
+              text("late", tr("payables:reporting.col_avg_late"), (s) => (s.avgDaysLate === null ? null : tr("payables:reporting.days_late", { days: s.avgDaysLate, count: s.paidLate })), { sort: (s) => s.avgDaysLate }),
+              { key: "on_time", label: tr("payables:reporting.col_on_time"), text: (s) => (s.onTimeRate === null ? null : String(s.onTimeRate)), sort: (s) => s.onTimeRate,
+                cell: (s) => s.onTimeRate === null ? <span className="text-muted-foreground">—</span> : (
+                  <div className="flex min-w-24 items-center gap-2">
+                    <Progress value={s.onTimeRate} className={cn("h-1.5", s.onTimeRate < 70 ? "[&>div]:bg-destructive" : s.onTimeRate < 90 ? "[&>div]:bg-warning" : "")} />
+                    <span className={cn("text-[10px] tabular-nums", s.onTimeRate < 70 ? "text-destructive" : "")}>{formatNumber(s.onTimeRate / 100, { style: "percent", maximumFractionDigits: 0 })}</span>
+                  </div>) },
+              { key: "status", label: tr("payables:reporting.col_status"), filter: "values", text: statusLabel, cell: (s) => s.status === "none"
+                ? <span className="text-muted-foreground">{statusLabel(s)}</span>
+                : <StatusBadge status={s.status === "overdue" ? "error" : s.status === "warning" ? "warning" : "success"} label={statusLabel(s)} /> },
+            ]} />
         </div>
       )}</TabsContent>
 
@@ -253,40 +256,29 @@ export default function APReporting() {
           <div className="p-3 border-b border-border flex flex-wrap items-end justify-between gap-3">
             <div className="flex flex-wrap items-end gap-3">
               <label className="text-xs text-muted-foreground flex flex-col gap-1">{tr("payables:reporting.from")}
-                <Input type="date" value={catFrom} onChange={(e) => setCatFrom(e.target.value)} className="h-8 w-40" aria-label={tr("payables:reporting.period_start")} />
+                <Input type="date" value={catFrom} onChange={(e) => setCatFrom(e.target.value)} className="h-8" aria-label={tr("payables:reporting.period_start")} />
               </label>
               <label className="text-xs text-muted-foreground flex flex-col gap-1">{tr("payables:reporting.to")}
-                <Input type="date" value={catTo} onChange={(e) => setCatTo(e.target.value)} className="h-8 w-40" aria-label={tr("payables:reporting.period_end")} />
+                <Input type="date" value={catTo} onChange={(e) => setCatTo(e.target.value)} className="h-8" aria-label={tr("payables:reporting.period_end")} />
               </label>
             </div>
-            <ExportMenu size="sm" variant="outline" className="h-7 text-xs" disabled={analysis.rows.length === 0}
-              onPick={(f) => exportTable(f, analysis.rows as any[], [
+          </div>
+          <TotalledTable<ExpenseRow> id="ap-expense-analysis" inBody rows={analysis.rows} rowKey={(r) => r.key} label={tr("payables:reporting.by_expense")}
+            empty={linesQuery.isPending ? tr("payables:reporting.loading") : tr("payables:reporting.no_approved")}
+            columns={[
+              // Titre de la fiche au téléphone : la cellule ne contient que le compte.
+              { key: "label", label: tr("payables:reporting.col_expense_account"), kind: "primary", text: (r) => r.label,
+                render: (r) => <td role="cell" className="align-middle max-md:col-span-2 max-md:text-base max-md:font-semibold">{r.label}</td> },
+              { ...amount<ExpenseRow>("amount", tr("payables:reporting.col_net"), (r) => r.amount), cell: (r) => `${fmt(r.amount)} ${base}` },
+              amount("invoices", tr("payables:reporting.col_invoices"), (r) => r.invoices),
+              { ...amount<ExpenseRow>("share", tr("payables:reporting.col_share"), (r) => r.share), cell: (r) => formatNumber(r.share / 100, { style: "percent", maximumFractionDigits: 2 }) },
+            ]}
+            totals={(rows) => ({ label: tr("payables:reporting.total"), amount: `${fmt(rows.reduce((s, r) => s + r.amount, 0))} ${base}` })}
+            tools={(rows) => <ExportMenu size="sm" variant="outline" className="h-7 text-xs" disabled={rows.length === 0}
+              onPick={(f) => exportTable(f, rows as any[], [
                 { key: "label", header: tr("payables:reporting.col_expense_account") }, { key: "amount", header: tr("payables:reporting.col_net_currency", { currency: base }) },
                 { key: "invoices", header: tr("payables:reporting.col_invoices") }, { key: "share", header: tr("payables:reporting.col_share_pct") },
-              ], "analyse-par-compte-de-charge", tr("payables:reporting.by_expense"))}>{tr("payables:reporting.export")}</ExportMenu>
-          </div>
-          <div className="overflow-x-auto"><Table aria-label={tr("payables:reporting.by_expense")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              <th className="text-left p-2">{tr("payables:reporting.col_expense_account")}</th><th className="text-right p-2">{tr("payables:reporting.col_net")}</th>
-              <th className="text-right p-2">{tr("payables:reporting.col_invoices")}</th><th className="text-right p-2">{tr("payables:reporting.col_share")}</th>
-            </tr></thead>
-            <tbody>
-              {analysis.rows.map((r) => (
-                <tr key={r.key} className="border-b border-border/50">
-                  <td className="p-2">{r.label}</td><td className="p-2 text-right font-mono">{fmt(r.amount)} {base}</td>
-                  <td className="p-2 text-right">{r.invoices}</td><td className="p-2 text-right">{formatNumber(r.share / 100, { style: "percent", maximumFractionDigits: 2 })}</td>
-                </tr>
-              ))}
-              {analysis.rows.length > 0 && (
-                <tr className="font-semibold"><td className="p-2">{tr("payables:reporting.total")}</td><td className="p-2 text-right font-mono">{fmt(analysis.total)} {base}</td><td /><td /></tr>
-              )}
-              {analysis.rows.length === 0 && (
-                <tr><td colSpan={4} className="text-center text-muted-foreground py-6">
-                  {linesQuery.isPending ? tr("payables:reporting.loading") : tr("payables:reporting.no_approved")}
-                </td></tr>
-              )}
-            </tbody>
-          </Table></div>
+              ], "analyse-par-compte-de-charge", tr("payables:reporting.by_expense"))}>{tr("payables:reporting.export")}</ExportMenu>} />
         </div>
       )}</TabsContent>
 
@@ -315,30 +307,17 @@ export default function APReporting() {
             <h3 className="text-sm font-semibold text-foreground">{tr("payables:reporting.templates_title")}</h3>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleSaveTemplate} disabled={saveTemplate.isPending}>{tr("payables:reporting.new_template")}</Button>
           </div>
-          <div className="overflow-x-auto"><Table aria-label={tr("payables:reporting.templates_title")} className="w-full text-xs">
-            <thead><tr className="border-b border-border bg-muted/30">
-              {[tr("payables:reporting.col_name"), tr("payables:reporting.col_source"), tr("payables:reporting.col_created"), tr("payables:reporting.col_status"), tr("payables:reporting.col_actions")].map((h) => (
-                <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-              ))}
-            </tr></thead>
-            <tbody>
-              {templates.map((t: any) => (
-                <tr key={t.id} className="border-b border-border hover:bg-muted/20">
-                  <td className="px-3 py-2 font-medium">{t.name}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{tabs.find((x) => x.id === t.data_source)?.label ?? t.data_source}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{formatDate(String(t.created_at).slice(0, 10))}</td>
-                  <td className="px-3 py-2"><StatusBadge status={t.status === "active" ? "success" : "info"} label={t.status === "active" ? tr("payables:reporting.status_active") : t.status} /></td>
-                  <td className="px-3 py-2 flex flex-wrap gap-1">
-                    <Button aria-label={tr("payables:reporting.view", { name: t.name })} size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setActiveTab(t.data_source)}><Eye className="w-3 h-3" /></Button>
-                    <Button aria-label={tr("payables:reporting.delete", { name: t.name })} size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={() => deleteTemplate.mutate(t.id)}><Trash2 className="w-3 h-3" /></Button>
-                  </td>
-                </tr>
-              ))}
-              {templates.length === 0 && (
-                <tr><td colSpan={5} className="text-center text-muted-foreground py-6">{tr("payables:reporting.no_template")}</td></tr>
-              )}
-            </tbody>
-          </Table></div>
+          <LedgerList<any> id="ap-report-templates" rows={templates} rowKey={(t) => t.id} label={tr("payables:reporting.templates_title")} empty={tr("payables:reporting.no_template")}
+            columns={[
+              text("name", tr("payables:reporting.col_name"), (t) => t.name, { kind: "primary", cellClassName: "font-medium" }),
+              text("source", tr("payables:reporting.col_source"), (t) => tabs.find((x) => x.id === t.data_source)?.label ?? t.data_source, { filter: "values" }),
+              day("created", tr("payables:reporting.col_created"), (t) => String(t.created_at).slice(0, 10)),
+              { key: "status", label: tr("payables:reporting.col_status"), filter: "values", text: (t) => (t.status === "active" ? tr("payables:reporting.status_active") : t.status),
+                cell: (t) => <StatusBadge status={t.status === "active" ? "success" : "info"} label={t.status === "active" ? tr("payables:reporting.status_active") : t.status} /> },
+              { key: "actions", label: tr("payables:reporting.col_actions"), kind: "actions", pin: "end", cell: (t) => <div className="flex flex-wrap gap-1">
+                <Button aria-label={tr("payables:reporting.view", { name: t.name })} size="sm" variant="outline" className="h-6 text-[10px]" onClick={() => setActiveTab(t.data_source)}><Eye className="w-3 h-3" /></Button>
+                <Button aria-label={tr("payables:reporting.delete", { name: t.name })} size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" onClick={() => deleteTemplate.mutate(t.id)}><Trash2 className="w-3 h-3" /></Button></div> },
+            ]} />
         </div>
       )}</TabsContent>
 

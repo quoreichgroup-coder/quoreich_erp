@@ -5,6 +5,8 @@ import { apiPost, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { useGlEntryBatches, useMoveGlEntries } from "@/hooks/use-gl-entry-batches";
+import { MissingRight } from "@/components/GlEntryScope";
+import { useEntryRights } from "@/hooks/use-entry-rights";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { usePostManualEntries, type ManualPosting } from "@/hooks/use-post-manual-entries";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -30,13 +32,13 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
   // Un regroupement et ses origines cochés ensemble : montants et brouillard ne les comptent qu'une fois.
   const docs = selectionCounted(sel.chosen);
   const canReverse = !!access?.permissions.includes("accounting.reverse_entry");
-  const canPost = !!access?.roles.some((r) => r === "admin" || r === "accountant");
+  const { canEnter, canPost } = useEntryRights();
   const reversible = docs.filter((e) => e.source === "manual" && e.status === "posted");
   const drafts = docs.filter(isPostableDraft);
   const pending = sel.chosen.filter((e) => e.status === "pending");
   const debit = docs.reduce((t, e) => t + entryAmount(e, "debit"), 0);
   const move = useMoveGlEntries();
-  const { data: batches = [] } = useGlEntryBatches(canPost && drafts.length > 0);
+  const { data: batches = [] } = useGlEntryBatches(canEnter && drafts.length > 0);
 
   const postDrafts = async () => {
     const total = fmt(drafts.reduce((t, e) => t + entryAmount(e, "debit"), 0));
@@ -52,8 +54,9 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
     <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-gl">
       <span className="text-muted-foreground tabular-nums">{fmt(debit)} {currency}</span>
       {pending.length > 0 && <GlTransferSelection entries={pending} label={tr("gl:entries.transfer_selection", { count: pending.length })} onDone={sel.clear} />}
-      {canPost && <BulkButton count={drafts.length} label={tr("gl:entries.post_drafts")} disabled={post.isPending} onClick={() => void postDrafts()} />}
-      {canPost && drafts.length > 0 && <select aria-label={tr("gl:entry_batches.move")} className="h-7 rounded-md border border-input bg-background px-2 text-xs max-md:min-h-11 max-md:max-w-full" value="" disabled={move.isPending}
+      {(canEnter || canPost) && <BulkButton count={drafts.length} label={tr("gl:entries.post_drafts")} disabled={post.isPending || !canPost} title={canPost ? undefined : tr("gl:scope.missing_post_right")} onClick={() => void postDrafts()} />}
+      {canEnter && !canPost && drafts.length > 0 && <MissingRight />}
+      {canEnter && drafts.length > 0 && <select aria-label={tr("gl:entry_batches.move")} className="h-7 rounded-md border border-input bg-background px-2 text-xs max-md:min-h-11 max-md:max-w-full" value="" disabled={move.isPending}
         onChange={(e) => move.mutate({ entries: drafts.map((d) => d.id), batch: e.target.value === "none" ? null : e.target.value }, { onSuccess: sel.clear })}>
         <option value="" disabled>{tr("gl:entry_batches.move")}</option>
         <option value="none">{tr("gl:entry_batches.no_batch")}</option>
