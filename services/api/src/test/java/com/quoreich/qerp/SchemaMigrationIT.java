@@ -225,6 +225,7 @@ class SchemaMigrationIT {
           "production_item_policies", "production_orders", "production_order_components", "production_order_operations",
           "production_order_confirmations", "production_order_movements", "production_order_events", "production_order_requests",
           "production_wip_runs", // V382
+          "stock_revaluations", // V551
           // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
           "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -478,6 +479,9 @@ class SchemaMigrationIT {
           "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
           "check_availability_on_production_order", // V384
+          "revalue_receipt_layers", // V551
+          "assign_stock_posting_seq", "assign_import_allocation_seq", "guard_backdated_stock_movement", "inventory_month_end_replay", // V553
+          "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
           "pp_copy_child_link", "pp_preserve_links", "pp_validate_children",
@@ -1051,7 +1055,8 @@ class SchemaMigrationIT {
           "inventory_campaign_bin_adjustments/Lecture société", "inventory_campaign_bin_counts/Lecture société", "item_units/Lecture société",
           "stock_availability_warnings/Lecture société", "stock_reservations/Lecture société",
           // V346 — types de stock.
-          "item_stock_types/Lecture société", "stock_type_postings/Lecture société",
+          "item_stock_types/Lecture société", "stock_type_postings/Lecture société", "stock_revaluations/Lecture société", // V551
+         
           // V344 — numéros de série.
           "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
           // V343 — lots et péremption.
@@ -1434,6 +1439,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
+          "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",

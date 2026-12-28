@@ -44,7 +44,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const update = useUpdateInventorySettings();
   const { data: perms } = useMyInventoryRoles();
   const canEdit = Boolean(perms?.canSettings);
-  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string; availability_check?: string }>({});
+  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string; availability_check?: string; backdated_movements?: string }>({});
   const [depot, setDepot] = useState<string>();
   const [scope, setScope] = useState<CampaignSettingsItemScope>();
   const [permanent, setPermanent] = useState<boolean>();
@@ -53,6 +53,8 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const reasonRequired = processing.adjustment_reason_required ?? Boolean(settings.data?.adjustment_reason_required ?? true);
   // V343 : lots périmés exclus du prélèvement automatique (FEFO) des livraisons, de toutes les sorties, ou jamais.
   const availabilityCheck = processing.availability_check ?? String((settings.data as { availability_check?: string } | undefined)?.availability_check ?? "off");
+  // V553 : mouvement daté avant le dernier mouvement de l'article, accepté ou refusé à la saisie.
+  const backdated = processing.backdated_movements ?? String((settings.data as { backdated_movements?: string } | undefined)?.backdated_movements ?? "allow");
   const expiredPolicy = processing.expired_batch_policy ?? String((settings.data as { expired_batch_policy?: string } | undefined)?.expired_batch_policy ?? "block_deliveries");
   const defaultDepot = depot ?? String(settings.data?.default_warehouse_id ?? "");
   const itemScope = scope ?? (settings.data?.campaign_item_scope as CampaignSettingsItemScope | undefined) ?? "warehouse";
@@ -114,6 +116,15 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
               <option value="block">{tr("inventory:settings.av_block")}</option>
             </select>
             <p className="text-xs text-muted-foreground">{tr("inventory:settings.availability_help")}</p>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="inventory-backdated">{tr("inventory:settings.backdated")}</Label>
+            <select id="inventory-backdated" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={backdated} disabled={formsDisabled} onChange={(e) => setProcessing({ ...processing, backdated_movements: e.target.value })}>
+              <option value="allow">{tr("inventory:settings.backdated_allow")}</option>
+              <option value="block">{tr("inventory:settings.backdated_block")}</option>
+            </select>
+            <p className="text-xs text-muted-foreground">{tr("inventory:settings.backdated_help")}</p>
           </div>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || !Object.keys(processing).length}

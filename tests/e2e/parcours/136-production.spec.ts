@@ -105,7 +105,7 @@ test("production : des articles à la version productive approuvée par un tiers
   await assurerRole(page);
   await assurerRoleApprobateur(browser, baseURL, page, ROLE);
 
-  obs.etape("dépôt, produit fabriqué, composant acheté et son stock");
+  obs.etape("dépôt, produit fabriqué, composant acheté sans stock ni coût");
   await page.goto("/inventory/master-data?tab=warehouses");
   await page.getByRole("button", { name: "Nouveau dépôt" }).click();
   let d = page.getByRole("dialog");
@@ -115,20 +115,6 @@ test("production : des articles à la version productive approuvée par un tiers
   await expect(d).toBeHidden();
   await creerArticle(page, produit, "manufactured");
   await creerArticle(page, composant, "purchased");
-  // Deux entrées : deux lots automatiques (60 + 40), pour choisir un lot autre que le FEFO.
-  for (const quantite of ["60", "40"]) {
-    await page.goto("/inventory/transactions");
-    await page.getByRole("button", { name: "Ajustement de stock" }).click();
-    d = page.getByRole("dialog");
-    await choisir(d.getByLabel("Article"), composant);
-    await choisir(d.getByLabel("Dépôt"), depot);
-    await d.getByLabel("Quantité (±)").fill(quantite);
-    await d.getByLabel("Coût unitaire (excédent)").fill("50");
-    await d.getByLabel("Motif (obligatoire)").fill(`Stock initial ${RUN}`);
-    await d.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
-    await expect(d).toBeHidden();
-  }
-
   obs.etape("site, poste valorisé et rattachement");
   await page.goto("/production/master-data?tab=sites");
   await page.getByLabel("Nom du site").fill(site);
@@ -193,9 +179,52 @@ test("production : des articles à la version productive approuvée par un tiers
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
+async function entrerLeComposant(page: Page) {
+  // Deux entrées : deux lots automatiques (60 + 40), pour choisir un lot autre que le FEFO.
+  for (const quantite of ["60", "40"]) {
+    await page.goto("/inventory/transactions");
+    await page.getByRole("button", { name: "Ajustement de stock" }).click();
+    const d = page.getByRole("dialog");
+    await choisir(d.getByLabel("Article"), composant);
+    await choisir(d.getByLabel("Dépôt"), depot);
+    await d.getByLabel("Quantité (±)").fill(quantite);
+    await d.getByLabel("Coût unitaire (excédent)").fill("50");
+    await d.getByLabel("Motif (obligatoire)").fill(`Stock initial ${RUN}`);
+    await d.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
+    await expect(d).toBeHidden();
+  }
+}
+
+/** Réglage du composant sans coût moyen (V554) : avertir par défaut. */
+async function composantSansCout(page: Page, valeur: "warning" | "block") {
+  await page.goto("/production/settings?tab=rules");
+  const niveau = page.getByLabel("Composant sans coût moyen au lancement");
+  await expect(niveau).toBeVisible();
+  if ((await niveau.inputValue()) === valeur) return;
+  await niveau.selectOption(valeur);
+  await page.getByLabel("Motif du changement").fill("Essai du coût manquant");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Paramètre enregistré.")).toBeVisible();
+}
+
+/** L'en-cours du mois en cours se comptabilise avant sa fin seulement si la société accepte les dates futures (V552). */
+async function datesFutures(page: Page, active: boolean) {
+  await page.goto("/production/settings?tab=rules");
+  const reglage = page.getByRole("switch", { name: /Accepter les dates futures/ });
+  await expect(reglage).toBeVisible();
+  if ((await reglage.getAttribute("aria-checked")) === String(active)) return;
+  await reglage.click();
+  await page.getByLabel("Motif du changement").fill(active ? "Essai de l'en-cours avant la fin du mois" : "Fin de l'essai");
+  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Paramètre enregistré.")).toBeVisible();
+}
+
 test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock et clôturé au coût réel", async ({ page }, testInfo) => {
   test.setTimeout(300_000);
   const obs = surveiller(page);
+
+  obs.etape("dates futures acceptées pour cet essai");
+  await datesFutures(page, true);
 
   obs.etape("ordre de 6 créé puis lancé au coût prévu");
   await page.goto("/production/transactions?tab=orders");
@@ -209,6 +238,29 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   const ligne = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit });
   await expect(ligne).toContainText("Créé");
   await expect(ligne).toContainText(/OF-/);
+
+  obs.etape("composant sans coût moyen : signalé, et refusé si la société le demande");
+  const manque = page.getByRole("status").filter({ hasText: "Coût moyen absent" });
+  const ouvrir = async () => {
+    await page.goto("/production/transactions?tab=orders");
+    await ligne.getByRole("button", { name: /^OF-/ }).click();
+    await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
+  };
+  await expect(manque).toContainText(composant);
+  try {
+    await composantSansCout(page, "block");
+    await ouvrir();
+    obs.refusAttendu(/Coût moyen absent/);
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Coût moyen absent" })).toBeVisible();
+  } finally {
+    await composantSansCout(page, "warning");
+  }
+
+  obs.etape("composant entré en stock avec son prix : l'avertissement disparaît, l'ordre se lance");
+  await entrerLeComposant(page);
+  await ouvrir();
+  await expect(manque).toHaveCount(0);
   await page.getByRole("button", { name: "Lancer", exact: true }).click();
   await expect(ligne).toContainText("Lancé");
   await expect(resume(page, "Coût prévu")).toHaveText(/^2\s100$/);
@@ -249,19 +301,31 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await confirmer();
 
   obs.etape("en-cours du jour : 500 − 100 + 1 500 = 1 900");
-  await page.getByLabel("Date de fin de période").fill(new Date().toISOString().slice(0, 10));
+  await page.locator("#production-wip-month").fill(new Date().toISOString().slice(0, 7));
   const enCours = page.getByRole("table", { name: "En-cours de fabrication en fin de période" }).getByRole("row").filter({ hasText: produit });
   await expect(enCours.getByRole("cell").last()).toHaveText(/^1\s900$/);
-  // Une seule comptabilisation par date pour toute la société : une exécution précédente du jour a pu la faire.
+  // Un essai précédent interrompu a pu laisser le calcul du mois actif : il est annulé d'abord.
   const comptabiliser = page.getByRole("button", { name: "Comptabiliser l'en-cours" });
-  if (await comptabiliser.isEnabled()) await comptabiliser.click();
-  await expect(page.getByText(/déjà comptabilisé à cette date/)).toBeVisible();
-  await expect(page.getByRole("listitem").filter({ hasText: /pièce OD-.*contre-passation OD-/ }).first()).toBeVisible();
+  const annulerCalcul = async (motif: string) => {
+    await page.getByRole("button", { name: /^Annuler l'en-cours du/ }).first().click();
+    await page.getByLabel("Motif de l'annulation").fill(motif);
+    await page.getByRole("button", { name: "Annuler l'en-cours", exact: true }).click();
+  };
+  if (await comptabiliser.isDisabled()) await annulerCalcul("Essai précédent interrompu");
+  await comptabiliser.click();
+  await expect(page.getByText(/déjà comptabilisé pour ce mois/)).toBeVisible();
+  const calcul = page.getByRole("listitem").filter({ hasText: /pièce OD-.*contre-passation OD-/ }).first();
+  await expect(calcul).toBeVisible();
 
   obs.etape("entrée de 6 produits au coût prévu");
   await page.locator("#production-receive-quantity").fill("6");
   await page.getByRole("button", { name: "Entrer en stock" }).click();
   await expect(resume(page, "Entré")).toHaveText(/^2\s100$/);
+
+  obs.etape("en-cours à refaire après cette entrée, annulé avec motif");
+  await expect(calcul).toContainText("À refaire");
+  await annulerCalcul("Produit entré après le calcul");
+  await expect(calcul).toContainText(/Annulé par .* · Produit entré après le calcul/);
   await expect(page.getByRole("region", { name: "Mouvements de stock" }).getByRole("row")).toHaveCount(4);
 
   obs.etape("fin technique puis clôture : coût réel 1 900, écart −200");
@@ -276,6 +340,9 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await page.goto("/inventory/transactions");
   const mouvements = page.getByTestId("stock-movement-row").filter({ hasText: produit });
   await expect(mouvements.first()).toContainText(/OD-\d{4}-\d{6}/);
+
+  obs.etape("réglage par défaut rétabli");
+  await datesFutures(page, false);
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);

@@ -521,22 +521,44 @@
       "require_activity_rate": "Require an hourly rate on every work centre at release",
       "release_requires_availability": "Refuse release when a component is short",
       "over_receipt_pct": "Receipt tolerance above the order quantity (%)",
-      "approval_second_person": "Approval by another person"
+      "approval_second_person": "Approval by another person",
+      "check_confirmed_quantity": "Check confirmed quantities",
+      "allow_future_dates": "Accept future dates on the shop floor",
+      "close_control": "Production in the general ledger close",
+      "missing_cost_control": "Component without average cost at release"
     },
     "help": {
-      "backflush_default": "Default for new orders; an item may have its own setting. Off: every issue is entered.",
+      "backflush_default": "Default for new orders; an item may have its own setting. On: components of both yield and scrap are issued at the last operation. Off: every issue is entered.",
       "require_activity_rate": "On: a work centre without an hourly rate blocks the release; cost is never assumed to be zero.",
       "release_requires_availability": "Off: the release reports shortages without blocking.",
-      "over_receipt_pct": "0: never receive more than the order quantity."
+      "over_receipt_pct": "0: never receive more than the order quantity.",
+      "check_confirmed_quantity": "On: an operation cannot process more than the good parts of the previous one, and the last one cannot exceed the order and its tolerance.",
+      "allow_future_dates": "Off: an issue, a confirmation, a receipt or a close dated tomorrow is refused.",
+      "close_control": "Completed orders to close, work in progress of the month to post or to redo.",
+      "missing_cost_control": "A component without average cost counts as 0: the product enters stock undervalued."
     },
     "itemPolicyForm": "Set an item",
     "itemPolicyItem": "Stocked item",
     "itemPolicyMode": "Component",
     "itemPolicyDefault": "company setting applies",
     "itemPolicyApply": "Apply to item",
-    "itemPolicyReason": "Reason for the item setting"
+    "itemPolicyReason": "Reason for the item setting",
+    "missingCost": {
+      "off": "Do not check",
+      "warning": "Warn",
+      "block": "Block the release"
+    },
+    "closeControl": {
+      "off": "Do not check",
+      "info": "Inform",
+      "warning": "Warn",
+      "block": "Block the close"
+    }
   },
   "orders": {
+    "missingCostCreated": "No average cost: {{items}}. The planned cost will count them as 0. Receive them into stock with their price before releasing the order.",
+    "missingCostReleased": "Order released without average cost for: {{items}}. The planned cost counts them as 0, so the product enters stock undervalued. Closing the order takes up the actual cost.",
+    "missingCostIssued": "Issued at a cost of 0: {{items}}. The actual cost of the order is undervalued. Check the price of their stock receipt.",
     "title": "Production orders",
     "loading": "Loading orders…",
     "filterStatus": "Status",
@@ -614,14 +636,22 @@
     "value": "Value",
     "wip": {
       "title": "Work in progress at period end",
-      "help": "Value of unfinished orders at the chosen date (issues − returns + activity − receipts). The entry is reversed the next day.",
-      "date": "Period end date",
+      "help": "Value of unfinished orders on the last day of the chosen month (issues − returns + activity − receipts). The entry is reversed the next day.",
+      "date": "Month",
       "post": "Post work in progress",
       "total": "Work in progress: {{total}}",
-      "alreadyPosted": "already posted for this date",
+      "alreadyPosted": "already posted for this month",
       "value": "In progress",
       "history": "Postings",
-      "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}"
+      "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}",
+      "monthNotOver": "The month is not over: preview only.",
+      "stale": "To redo: some facts have changed",
+      "cancel": "Cancel",
+      "cancelRun": "Cancel the work in progress of {{date}}",
+      "cancelReason": "Reason for cancelling",
+      "cancelConfirm": "Cancel the work in progress",
+      "cancelBack": "Keep",
+      "cancelled": "Cancelled by {{actor}} · {{reason}}"
     },
     "batchFor": "Batch for {{item}}",
     "batchAuto": "Automatic batch",
