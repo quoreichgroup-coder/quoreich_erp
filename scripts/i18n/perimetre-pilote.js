@@ -210,4 +210,15 @@ export const FICHIERS_PILOTES = [
   "src/hooks/use-asset-read.ts",
   "src/hooks/use-fixed-assets-data.ts",
   "src/components/FixedAssetsRolesPanel.tsx",
+  // Module Arrêts (28 déc. 2026)
+  "src/pages/DowntimeWorkspace.tsx",
+  "src/pages/DowntimePreview.tsx",
+  "src/components/downtime/DowntimeChecks.tsx",
+  "src/components/downtime/DowntimeMasterData.tsx",
+  "src/components/downtime/DowntimeReport.tsx",
+  "src/components/downtime/DowntimeRulesCard.tsx",
+  "src/components/downtime/DowntimeShifts.tsx",
+  "src/components/downtime/DowntimeStopPanel.tsx",
+  "src/components/downtime/DowntimeStops.tsx",
+  "src/components/downtime/DowntimeTrend.tsx",
 ];

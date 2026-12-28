@@ -135,7 +135,7 @@
     "downtime__shifts": "Quarts"
   },
   "module": {
-    "downtime": "Downtime",
+    "downtime": "Arrêts",
     "assets": "Immobilisations",
     "budget": "Budget et prévisions",
     "compliance": "Conformité",

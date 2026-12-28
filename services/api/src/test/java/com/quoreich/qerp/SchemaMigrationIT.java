@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "550";
+  private static final String DERNIERE_MIGRATION = "561";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -204,7 +204,7 @@ class SchemaMigrationIT {
           "downtime_import_batches", "downtime_import_rows", "downtime_pilot_points", "downtime_pilot_events", "downtime_pilot_event_history",
           // V432 — Downtime : données de base et règles.
           "downtime_settings", "downtime_lines", "downtime_points", "downtime_reasons", "downtime_reason_points", "downtime_shifts",
-          "downtime_master_history",
+          "downtime_master_history", "downtime_point_periods",
           // V433 — Downtime : arrêts réels.
           "downtime_stops", "downtime_stop_segments", "downtime_stop_history", "downtime_point_checks",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
