@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { productionKeys, productionOrderRequest as rpc } from "@/api/production";
+import { productionOrderWrite } from "@/api/production-order-write";
 
 type Num = number | string;
 interface WipRow { order_id: string; number: string; item_code: string; item_name: string; issued: Num; returned: Num; activity: Num; received: Num; value: Num }
@@ -30,7 +31,7 @@ export function ProductionWip({ tenant, canPost }: { tenant: string; canPost: bo
   async function post() {
     setPending(true); setError("");
     try {
-      await rpc(tenant, "wip_post", { request_id: crypto.randomUUID(), date: day });
+      await productionOrderWrite(tenant, "wip_post", { date: day });
       await client.invalidateQueries({ queryKey: scope });
     } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
     finally { setPending(false); }

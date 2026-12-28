@@ -97,7 +97,7 @@
     "av_off": "Off",
     "av_warn": "Warn",
     "av_block": "Block",
-    "availability_help": "When a sales order is confirmed, a maintenance order is released and at every reservation, reserved needs are compared with the warehouse’s free stock. Issues are never blocked by this check.",
+    "availability_help": "When a sales order is confirmed, a maintenance order or a production order is released, and at every reservation, reserved needs are compared with the warehouse’s free stock. Issues are never blocked by this check.",
     "save_processing": "Save processing",
     "campaign_prep": "Count campaign preparation",
     "default_depot": "Default warehouse",

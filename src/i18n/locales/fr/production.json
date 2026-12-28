@@ -231,7 +231,9 @@
     "version-reviews": "Validation des versions",
     "version-history": "Historique des versions",
     "version-requirements": "Besoins par version",
-    "orders": "Ordres de fabrication"
+    "orders": "Ordres de fabrication",
+    "conversion": "Programme directeur à convertir",
+    "genealogy": "Traçabilité des lots"
   },
   "view": {
     "dashboard": {
@@ -497,6 +499,7 @@
   },
   "settingsCard": {
     "title": "Paramètres de la Production",
+    "availabilityInStock": "Contrôle de disponibilité au lancement : il suit le réglage des Stocks (arrêté, avertir, bloquer). Un ordre lancé réserve ses composants non consommés dans son dépôt de sortie.",
     "loading": "Chargement des paramètres…",
     "secondPerson": "Approbation par une autre personne que le préparateur",
     "secondPersonOn": "Activée : une nomenclature, une gamme ou une version est approuvée par une personne habilitée qui n’a pas contribué à sa préparation.",
@@ -619,6 +622,60 @@
       "value": "En-cours",
       "history": "Comptabilisations",
       "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}"
-    }
+    },
+    "batchFor": "Lot pour {{item}}",
+    "batchAuto": "Lot automatique",
+    "batchStock": "{{batch}} · en stock {{quantity}}",
+    "batchIssued": "{{batch}} · sorti {{quantity}}",
+    "batchNumber": "Numéro de lot",
+    "batchNumberAuto": "Automatique si vide"
+  },
+  "conversion": {
+    "title": "Programme directeur à convertir",
+    "loading": "Chargement des besoins…",
+    "openOnly": "Reste à convertir seulement",
+    "help": "Dernier besoin publié par article, site et date. La quantité proposée est le reste brut : stock et ordres ouverts ne sont pas déduits. Plusieurs ordres peuvent couvrir un besoin, jamais plus que sa quantité ; un ordre annulé rend sa quantité.",
+    "table": "Besoins du programme directeur",
+    "select": "Sélection",
+    "selectRow": "Sélectionner {{item}}",
+    "needDate": "Date du besoin",
+    "site": "Site",
+    "demand": "Besoin",
+    "converted": "Converti",
+    "remaining": "Reste",
+    "orders": "Ordres",
+    "versionFor": "Version pour {{item}}",
+    "quantityFor": "Quantité à convertir pour {{item}}",
+    "convert": "Convertir",
+    "convertSelection": "Convertir la sélection",
+    "done": "besoin(s) converti(s) en ordre",
+    "empty": "Aucun besoin publié à convertir.",
+    "noVersion": "{{item}} : aucune version de fabrication choisie",
+    "noVersionShort": "Aucune version approuvée valide"
+  },
+  "genealogy": {
+    "title": "Traçabilité des lots",
+    "intro": "Choisissez un lot : ses composants à tous les niveaux, ou les lots où il a servi (rappel de produit).",
+    "search": "Lot ou article",
+    "find": "Rechercher",
+    "none": "Aucun lot trouvé.",
+    "batches": "Lots trouvés",
+    "tree": "Généalogie du lot",
+    "direction": "Sens",
+    "down": "Composants du lot",
+    "up": "Utilisations du lot",
+    "loading": "Chargement de la généalogie…",
+    "empty": {
+      "down": "Ce lot ne vient d'aucun ordre de fabrication.",
+      "up": "Ce lot n'a servi dans aucun ordre de fabrication."
+    },
+    "level": "Niveau",
+    "batch": "Lot",
+    "order": "Ordre",
+    "quantity": {
+      "down": "Quantité consommée",
+      "up": "Quantité produite"
+    },
+    "expiry": "Péremption"
   }
 }
