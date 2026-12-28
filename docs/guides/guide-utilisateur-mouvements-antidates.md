@@ -1,12 +1,12 @@
 # Stocks : mouvements antidatés
 
-Un mouvement antidaté porte une date antérieure au dernier mouvement de l'article. Exemple : une livraison du 28 novembre, saisie le 3 décembre.
+Un mouvement antidaté porte une date antérieure au dernier mouvement ou changement de coût de l'article. Exemple : une livraison du 28 novembre, saisie le 3 décembre.
 
 ## Choisir la règle
 Ouvrez **Stocks → Paramètres → Traitement**, puis **Mouvements antidatés**. Le droit « Modifier les paramètres de stock » est requis.
 
 - **Acceptés** (par défaut) : le mouvement est enregistré à sa date.
-- **Refusés** : la date doit être celle du dernier mouvement de l'article, ou une date suivante.
+- **Refusés** : la date doit être celle du dernier mouvement ou changement de coût de l'article, ou une date suivante.
 
 ## Ce que fait QERP quand vous acceptez
 - La sortie prend le coût moyen du jour de la saisie, pas celui de sa date.

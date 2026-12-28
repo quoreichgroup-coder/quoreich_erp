@@ -1,12 +1,12 @@
 # Inventory: backdated movements
 
-A backdated movement is dated before the item's latest movement. Example: a delivery of 28 November, entered on 3 December.
+A backdated movement is dated before the item's latest movement or cost change. Example: a delivery of 28 November, entered on 3 December.
 
 ## Choose the rule
 Open **Inventory → Settings → Processing**, then **Backdated movements**. The right "Edit inventory settings" is required.
 
 - **Accepted** (default): the movement is recorded on its own date.
-- **Refused**: the date must be that of the item's latest movement, or later.
+- **Refused**: the date must be that of the item's latest movement or cost change, or later.
 
 ## What QERP does when you accept
 - The issue takes the average cost of the day it is entered, not that of its date.

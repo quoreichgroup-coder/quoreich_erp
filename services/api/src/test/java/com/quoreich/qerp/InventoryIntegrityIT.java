@@ -376,25 +376,49 @@ class InventoryIntegrityIT {
     assertThat(quantity(item, other)).isEqualTo("2");
   }
 
-  @ParameterizedTest(name = "{0}")
-  @ValueSource(strings = {"CMP", "FIFO"})
-  @DisplayName("V553 : transfert puis frais d'approche, croisés par une sortie antidatée")
-  void lateIssueAcrossATransferAndLandedCosts(String method) throws Exception {
-    String item = item(), warehouse = warehouse("standard"), other = warehouse("standard"), supplier = UUID.randomUUID().toString();
-    String po = UUID.randomUUID().toString(), gr = UUID.randomUUID().toString(), file = UUID.randomUUID().toString();
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"CMP,allow", "FIFO,allow", "CMP,block"})
+  @DisplayName("V553 : des frais d'approche datés après la sortie comptent aussi comme un changement de coût")
+  void landedCostsDatedLaterAreSeenByTheEntryGuard(String method, String policy) throws Exception {
+    String item = item(), warehouse = warehouse("standard");
     method(method);
-    adjustment(item, warehouse, 5, 90, "2020-01-01");
+    String file = receivedImportFile(item, warehouse, "2020-01-28");
+    asUser("SELECT allocate_import_costs('" + file + "','2020-02-03')::text");
+    owner("UPDATE inventory_settings SET backdated_movements='" + policy + "' WHERE tenant_id='" + tenant + "'");
+    assertThatThrownBy(() -> adjustment(item, warehouse, -8, 0, "2020-01-30")).isInstanceOf(SQLException.class)
+        .hasMessageContaining(policy.equals("block") ? "antidaté" : "négative au 31/01/2020");
+    owner("UPDATE inventory_settings SET backdated_movements='allow' WHERE tenant_id='" + tenant + "'");
+    adjustment(item, warehouse, -2, 0, "2020-01-30");
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    asUser("SELECT close_inventory_period('2020-02')::text");
+    assertThat(closedMonth("2020-01")).isEqualTo("8/600");
+    assertThat(closedMonth("2020-02")).isEqualTo("8/1600");
+  }
+
+  private String receivedImportFile(String item, String warehouse, String receiptDate) {
+    String supplier = UUID.randomUUID().toString(), po = UUID.randomUUID().toString(), gr = UUID.randomUUID().toString(), file = UUID.randomUUID().toString();
     owner("INSERT INTO suppliers(id,tenant_id,name) VALUES ('" + supplier + "','" + tenant + "','Supplier');"
         + "INSERT INTO purchase_orders(id,tenant_id,po_number,supplier_id,order_date,status,created_by) VALUES ('" + po + "','" + tenant
         + "','PO','" + supplier + "','2020-01-01','approved','" + actor + "');"
         + "INSERT INTO po_lines(po_id,item_id,description,quantity,unit_cost) VALUES ('" + po + "','" + item + "','Goods',10,100);"
         + "INSERT INTO goods_receipts(id,tenant_id,gr_number,po_id,warehouse_id,receipt_date,received_by) VALUES ('" + gr + "','" + tenant
-        + "','GR','" + po + "','" + warehouse + "','2020-01-10','" + actor + "');"
+        + "','GR','" + po + "','" + warehouse + "','" + receiptDate + "','" + actor + "');"
         + "INSERT INTO gr_lines(gr_id,po_line_id,item_id,quantity_received) SELECT '" + gr + "',id,item_id,quantity FROM po_lines WHERE po_id='" + po + "';"
         + "UPDATE goods_receipts SET status='completed' WHERE id='" + gr + "';"
         + "INSERT INTO import_files(id,tenant_id,supplier_id,created_by) VALUES ('" + file + "','" + tenant + "','" + supplier + "','" + actor + "');"
         + "INSERT INTO import_file_orders(import_file_id,po_id) VALUES ('" + file + "','" + po + "');"
         + "INSERT INTO import_file_costs(import_file_id,cost_type_id,amount) SELECT '" + file + "',id,1000 FROM landed_cost_types WHERE tenant_id='" + tenant + "' AND code='FRET'");
+    return file;
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"CMP", "FIFO"})
+  @DisplayName("V553 : transfert puis frais d'approche, croisés par une sortie antidatée")
+  void lateIssueAcrossATransferAndLandedCosts(String method) throws Exception {
+    String item = item(), warehouse = warehouse("standard"), other = warehouse("standard");
+    method(method);
+    adjustment(item, warehouse, 5, 90, "2020-01-01");
+    String file = receivedImportFile(item, warehouse, "2020-01-10");
     asUser("SELECT allocate_import_costs('" + file + "','2020-01-15')::text");
     adjustment(item, warehouse, -3, 0, "2020-01-05");
     asUser("SELECT transfer_stock('" + item + "','" + warehouse + "','" + other + "',4,NULL)::text");

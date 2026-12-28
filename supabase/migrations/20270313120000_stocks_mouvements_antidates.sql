@@ -236,13 +236,19 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public,pg_temp AS $
 DECLARE _last date; _code text; _policy text; _negative boolean; _month date;
 BEGIN
   IF NEW.status<>'posted' OR coalesce(NEW.quantity,0)=0 THEN RETURN NULL; END IF;
-  SELECT max(m.movement_date) INTO _last FROM public.stock_movements m
-    WHERE m.item_id=NEW.item_id AND m.tenant_id=NEW.tenant_id AND m.status='posted' AND m.posting_seq<NEW.posting_seq;
+  -- Frais d'approche et revalorisations changent le coût sans mouvement : leur date compte aussi.
+  _last:=greatest(
+    (SELECT max(m.movement_date) FROM public.stock_movements m
+      WHERE m.item_id=NEW.item_id AND m.tenant_id=NEW.tenant_id AND m.status='posted' AND m.posting_seq<NEW.posting_seq),
+    (SELECT max(v.revaluation_date) FROM public.stock_revaluations v
+      WHERE v.item_id=NEW.item_id AND v.tenant_id=NEW.tenant_id AND v.posting_seq<NEW.posting_seq),
+    (SELECT max(f.allocation_date) FROM public.import_file_allocations a JOIN public.import_files f ON f.id=a.import_file_id
+      WHERE a.item_id=NEW.item_id AND a.tenant_id=NEW.tenant_id AND a.to_stock>0 AND f.allocation_seq<NEW.posting_seq));
   IF _last IS NULL OR NEW.movement_date>=_last THEN RETURN NULL; END IF;
   SELECT i.code INTO _code FROM public.items i WHERE i.id=NEW.item_id;
   SELECT s.backdated_movements,s.negative_stock_allowed INTO _policy,_negative FROM public.inventory_settings s WHERE s.tenant_id=NEW.tenant_id;
   IF _policy='block' THEN
-    RAISE EXCEPTION 'Mouvement antidaté refusé pour % : le dernier mouvement date du %. Choisissez cette date ou une date suivante.',_code,to_char(_last,'DD/MM/YYYY')
+    RAISE EXCEPTION 'Mouvement antidaté refusé pour % : le dernier mouvement ou changement de coût date du %. Choisissez cette date ou une date suivante.',_code,to_char(_last,'DD/MM/YYYY')
       USING ERRCODE='QG015'; END IF;
   -- Un transfert ne change ni la quantité ni la valeur de l'article.
   IF NEW.quantity>0 OR coalesce(_negative,false) OR NEW.reference_type='stock_transfer' THEN RETURN NULL; END IF;
@@ -260,6 +266,8 @@ BEGIN
   END LOOP;
   RETURN NULL;
 END $fn$;
+-- Lue à chaque mouvement par le contrôle ci-dessus.
+CREATE INDEX import_file_allocations_item ON public.import_file_allocations(tenant_id,item_id);
 CREATE TRIGGER trg_stock_mov_zz_backdated AFTER INSERT ON public.stock_movements FOR EACH ROW EXECUTE FUNCTION public.guard_backdated_stock_movement();
 
 REVOKE ALL ON FUNCTION public.assign_stock_posting_seq(),public.assign_import_allocation_seq(),public.guard_backdated_stock_movement(),
