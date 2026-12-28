@@ -59,6 +59,34 @@ it("releases with the row version, then issues only the typed component quantiti
   await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "issue", expect.objectContaining({
     id: "o1", lines: [{ component_id: "c1", quantity: "10" }] })));
 });
+it("retries a lost issue with the same request key, then uses a new key for the next one", async () => {
+  order = { ...order, status: "released", row_version: 2 };
+  const base = backend.request.getMockImplementation()!;
+  let lost = true;
+  backend.request.mockImplementation(async (tenant: string, action: string, data: Record<string, unknown>) => {
+    if (action === "issue" && lost) { lost = false; throw new Error("Connexion perdue"); }
+    return base(tenant, action, data);
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  const issue = async () => {
+    fireEvent.change(await screen.findByLabelText("Quantité à mouvementer pour C-1"), { target: { value: "4" } });
+    const button = screen.getByRole("button", { name: "Sortir" });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+  };
+  const keys = () => backend.request.mock.calls.filter(c => c[1] === "issue").map(c => (c[2] as { request_id: string }).request_id);
+  await issue();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Connexion perdue");
+  await issue();
+  await waitFor(() => expect(keys()).toHaveLength(2));
+  await waitFor(() => expect(screen.getByLabelText("Quantité à mouvementer pour C-1")).toHaveValue(""));
+  await issue();
+  await waitFor(() => expect(keys()).toHaveLength(3));
+  const [first, retry, next] = keys();
+  expect(retry).toBe(first);
+  expect(next).not.toBe(first);
+});
 it("shows the database refusal and keeps cancel disabled without a reason", async () => {
   backend.request.mockImplementation(async (_tenant: string, action: string) => {
     if (action === "context") return context;
@@ -74,4 +102,25 @@ it("shows the database refusal and keeps cancel disabled without a reason", asyn
   fireEvent.click(screen.getByRole("button", { name: "Lancer" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("Taux horaire manquant pour le poste OVEN");
   expect(within(screen.getByRole("table", { name: "Ordres de fabrication" })).getByText("Créé")).toBeInTheDocument();
+});
+it("keeps a quantity typed while the previous action is still refreshing", async () => {
+  // Nuage : le détail affiche déjà « Lancé » alors que la liste se relit encore ; la fin du lancement ne doit pas
+  // effacer la quantité saisie entre-temps pour la sortie.
+  const base = backend.request.getMockImplementation()!;
+  let finishList: () => void = () => undefined;
+  let holdList = false;
+  backend.request.mockImplementation(async (tenant: string, action: string, data: Record<string, unknown>) => {
+    if (action === "list" && holdList) { holdList = false; await new Promise<void>(resolve => { finishList = resolve; }); }
+    if (action === "release") holdList = true;
+    return base(tenant, action, data);
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Lancer" }));
+  const input = await screen.findByLabelText("Quantité à mouvementer pour C-1");
+  fireEvent.change(input, { target: { value: "10" } });
+  finishList();
+  await waitFor(() => expect(within(screen.getByRole("table", { name: "Ordres de fabrication" })).getByText("Lancé")).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole("button", { name: "Sortir" })).toBeEnabled());
+  expect(screen.getByLabelText("Quantité à mouvementer pour C-1")).toHaveValue("10");
 });
