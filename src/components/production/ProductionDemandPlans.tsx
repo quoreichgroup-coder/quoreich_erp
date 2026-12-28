@@ -150,7 +150,7 @@ function MpsReleaseRow({ tenant, release }: { tenant: string; release: MpsReleas
       <span className="ml-2">{t(release.complete ? "demandPlans.mps.coverageComplete" : "demandPlans.mps.coveragePartial", {
         published: release.published_bucket_count, expected: release.expected_bucket_count,
       })}</span> · <time dateTime={release.created_at}>{formatDateTime(release.created_at)}</time></summary>
-    {detail.isPending && <p role="status">{t("demandPlans.mps.loading")}</p>}
+    {open && detail.isPending && <p role="status">{t("demandPlans.mps.loading")}</p>}
     {detail.isError && <div role="alert" className="space-y-1"><p>{detail.error.message}</p>
       <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t("retry")}</Button></div>}
     {detail.data && <ul className="list-disc space-y-2 pl-6">{detail.data.buckets.map(bucket => <li key={bucket.id}>
@@ -169,7 +169,7 @@ function PlanSources({ tenant, plan }: { tenant: string; plan: PlanSourceSummary
   });
   return <details onToggle={event => setOpen(event.currentTarget.open)}>
     <summary>{t("demandPlans.trace", { forecasts: plan.forecast_source_count, sales: plan.sales_line_count })}</summary>
-    {detail.isPending && <p role="status">{t("demandPlans.loadingSources")}</p>}
+    {open && detail.isPending && <p role="status">{t("demandPlans.loadingSources")}</p>}
     {detail.isError && <div role="alert" className="space-y-1"><p>{detail.error.message}</p>
       <Button size="sm" variant="outline" onClick={() => void detail.refetch()}>{t("retry")}</Button></div>}
     {detail.data && <div className="space-y-2">

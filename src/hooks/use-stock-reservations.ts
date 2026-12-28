@@ -18,7 +18,7 @@ export interface StockReservation {
   cancel_reason: string | null; created_at: string;
 }
 export interface AvailabilityWarning {
-  id: string; source_kind: "sales_order" | "work_order" | "reservation"; source_number: string | null; item_id: string;
+  id: string; source_kind: "sales_order" | "work_order" | "production_order" | "reservation"; source_number: string | null; item_id: string;
   warehouse_id: string | null; free_quantity: string | number; reserved_quantity: string | number; shortfall: string | number; created_at: string;
 }
 

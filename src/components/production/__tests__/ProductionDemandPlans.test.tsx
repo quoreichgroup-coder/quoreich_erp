@@ -32,3 +32,21 @@ it("offers every forecast with demand plans in the MPS choice, beyond the loaded
   // La liste affichée reste paginée : la prévision ancienne est choisie sans cliquer « Afficher la suite ».
   expect(screen.getByRole("button", { name: "Afficher la suite" })).toBeVisible();
 });
+
+it("announces loading of sources only once their section is opened", async () => {
+  // Requête désactivée tant que la section est fermée : TanStack la garde « en attente », sans rien charger.
+  backend.forecast.mockImplementation(async (_tenant: string, action: string) => {
+    if (action === "list_mps") return { rows: [] };
+    if (action === "list_plans") return { rows: [plan(1, "recent", 1)] };
+    if (action === "read_plan") return new Promise(() => undefined);
+    throw new Error(action);
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const { container } = render(<QueryClientProvider client={client}><MemoryRouter><ProductionDemandPlans tenant="tenant" /></MemoryRouter></QueryClientProvider>);
+  await screen.findByRole("table", { name: "Programme directeur publié" });
+  expect(screen.queryByText("Chargement des références sources…")).toBeNull();
+  const section = container.querySelector("details")!;
+  section.open = true;
+  section.dispatchEvent(new Event("toggle"));
+  expect(await screen.findByText("Chargement des références sources…")).toBeInTheDocument();
+});
