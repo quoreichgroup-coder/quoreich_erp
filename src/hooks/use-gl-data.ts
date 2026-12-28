@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { AFTER_POSTING } from "@/hooks/use-journal-data";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 export interface GLAccount {
@@ -312,10 +313,7 @@ export function useReverseJournalEntry() {
       return data as string;
     },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["journal-entries"] });
-      qc.invalidateQueries({ queryKey: ["gl-trial-balance"] });
-      qc.invalidateQueries({ queryKey: ["gl-periods"] });
-      qc.invalidateQueries({ queryKey: ["account-balances"] });
+      for (const k of AFTER_POSTING) qc.invalidateQueries({ queryKey: [k] });
       toast.success("Écriture contre-passée");
     },
     onError: (e: any) => toast.error(e.message),

@@ -8,7 +8,7 @@ export type DowntimePart = {
 export type DowntimeStop = {
   id: string; number: string; status: "OPEN" | "CLOSED" | "CANCELLED"; version: number; point_id: string; point_code: string; point_name: string; line_code: string;
   timezone: string; equipment_code: string | null; started: string; ended: string | null; minutes: number; observation: string | null; cancel_reason: string | null;
-  notice_number: string | null; notice_status: string | null; segments: DowntimePart[];
+  notice_number: string | null; notice_status: string | null; order_id: string | null; order_number: string | null; segments: DowntimePart[];
 };
 export type DowntimePointState = {
   id: string; code: string; name: string; line_code: string; timezone: string; equipment_code: string | null;
@@ -20,8 +20,15 @@ export type DowntimeRegister = {
 export type DowntimeStopDetail = {
   tenant_id: string; stop: DowntimeStop; off_shift_minutes: number;
   shifts: { code: string; name: string; day: string; from: string; until: string; minutes: number }[];
-  history: { version: number; action: string; actor: string | null; at: string }[];
+  history: { version: number; action: string; actor: string | null; at: string; reason: string | null; started: string; ended: string | null }[];
 };
+/** Constat de marche : heure observée et heure de saisie, à l'heure du site. Un constat retiré reste lisible. */
+export type DowntimeCheck = {
+  id: string; observed: string; recorded: string; actor: string | null; reason: string | null;
+  withdrawn: string | null; withdrawn_by: string | null; withdraw_reason: string | null;
+};
+/** Droits de la personne connectée ; la base refuse de toute façon ce qui n'est pas permis. */
+export type DowntimeRights = { observe: boolean; declare: boolean; correct: boolean; notify: boolean };
 /** Part en cours de saisie ; la fin de la dernière est toujours celle de l'arrêt. */
 export type PartDraft = { until: string; reason_id: string; note: string };
 

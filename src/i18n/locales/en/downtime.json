@@ -1,4 +1,5 @@
 {
+  "module": "Downtime",
   "views": {
     "overview": {
       "title": "Downtime — Overview",
@@ -6,7 +7,7 @@
     },
     "control": {
       "title": "Downtime — Control",
-      "description": "Confirm that points are running and report their stops; no state is inferred."
+      "description": "Confirm that points are running and report their stops. No state is inferred."
     },
     "transactions": {
       "title": "Downtime — Transactions",
@@ -22,83 +23,31 @@
     },
     "settings": {
       "title": "Downtime — Settings",
-      "description": "Downtime calculation rules and pilot scope."
+      "description": "Company rules for calculation and data entry."
     },
     "shifts": {
       "title": "Downtime — Shifts",
-      "description": "Q1/Q2 handover and event portions for the selected shift.",
-      "schedule": "Shift schedule"
+      "description": "Handover: the stops and availability of one shift."
     }
   },
-  "pilotNotice": "SYN-01 / SYN-A / SYN-L1 pilot: synthetic data only. No official KPI is published.",
   "importCsv": "CSV import",
-  "loading": "Loading Downtime…",
+  "loading": "Loading downtime…",
   "retry": "Retry",
-  "actionFailed": "Downtime action failed.",
-  "invalidStart": "Select a point and a valid start time.",
-  "emptyPilot": "No synthetic points have been initialized for this company.",
-  "initialize": "Initialize synthetic points",
-  "metrics": {
-    "openEvents": "Open events",
-    "closedStopMinutes": "Minutes of closed stops",
-    "plannedEvents": "Planned events",
-    "unknownPoints": "Points in unknown state"
-  },
-  "availability": "Operational availability",
+  "actionFailed": "The action failed.",
   "notCalculable": "Not calculable",
-  "availabilityReason": "Required time, unknown periods and loss qualification are not established yet.",
-  "points": "Operational points",
-  "observedAt": "Last observation",
-  "noObservation": "No observation",
-  "observeTitle": "Record an explicit observation",
-  "point": "Point",
-  "state": "State",
-  "observation": "Observation",
-  "recordObservation": "Record observation",
-  "declareTitle": "Declare an event",
-  "start": "Start",
-  "end": "End",
-  "planned": "Planned stop",
-  "declare": "Declare event",
-  "events": "Event register",
-  "number": "Number",
   "actions": "Actions",
-  "confirmResumption": "Confirm resumption",
-  "noEvents": "No events for this company.",
   "previous": "Previous",
   "next": "Next",
-  "pilotSettings": "Pilot scope",
-  "pilotScope": "Four fictitious points are created in an unknown state. Repeating setup does not duplicate them.",
-  "shiftDay": "Shift date",
-  "shift": "Shift",
-  "shiftHandover": "Shift handover",
-  "shiftEvents": "Events during this shift",
-  "shiftMinutes": "Downtime minutes in this shift",
-  "noShiftEvents": "No event overlaps this shift.",
-  "shiftPortion": "Shift portion",
-  "continuesFromPrevious": "started earlier",
-  "continuesToNext": "continues later",
-  "openEvents": "Events still open",
-  "tenantMismatch": "The Downtime response does not match the current company.",
-  "invalidEnd": "Enter a valid resumption time.",
-  "resumeTitle": "Confirm resumption — {{number}}",
-  "resumeHelp": "The stop started on {{start}}. Enter the actual resumption time: it sets the length of the stop.",
-  "resumedAt": "Resumption time",
+  "tenantMismatch": "The response does not match the current company.",
+  "resumedAt": "Restart time",
   "cancel": "Cancel",
   "states": {
     "RUNNING": "Running",
     "STOPPED": "Stopped",
-    "DEGRADED": "Degraded",
-    "IDLE": "Idle",
-    "STANDBY": "Standby",
     "UNKNOWN": "Unknown"
   },
-  "statuses": {
-    "OPEN": "Open",
-    "CLOSED": "Closed"
-  },
   "import": {
-    "back": "Back to Downtime",
+    "back": "Back to downtime",
     "title": "Downtime — CSV import",
     "description": "Load a CSV, check its rows and save a batch for review.",
     "pilot": "Pilot phase: only synthetic files with SYN identifiers are accepted. No operational event or indicator is published.",
@@ -113,7 +62,7 @@
     "stageHelp": "Staging a synthetic batch: rows are saved for review, no operational event is created.",
     "stage": "Save the batch for review",
     "staging": "Saving…",
-    "stageDenied": "Saving unavailable: Downtime module inactive or import right missing.",
+    "stageDenied": "Cannot save: the Downtime module is inactive or you lack the import right.",
     "stageBlocked": "Rows the server would refuse: {{total}}. Correct the file, then load it again.",
     "stageFailed": "The batch could not be saved.",
     "staged": "Batch pending review: {{batch}}",
@@ -221,26 +170,30 @@
       "start_time": "Start",
       "end_time": "End",
       "calendar_id": "Working days",
-      "breaks": "Breaks"
-    }
+      "breaks": "Breaks",
+      "line_from": "On the new line since"
+    },
+    "pastWarning": "Past date: since {{day}}, shifts without a check will count as time without proof.",
+    "lineFromHelp": "Before this date, stops and time stay on the old line.",
+    "breaksExample": "12:00-12:30, 15:00-15:10"
   },
   "rules": {
-    "title": "Calculation rules",
-    "help": "Late entry and mandatory reason apply to data entry. The other rules apply to the indicators; the line rule will be used later. Changing a rule also recalculates past periods.",
     "minor_stop_minutes": "Minor stop: up to (minutes)",
     "late_entry_hours": "Refuse late entry after (hours)",
     "noLimit": "No limit",
-    "line_rule": "The line is stopped when",
-    "any_bottleneck": "one bottleneck is stopped",
-    "all_bottlenecks": "all bottlenecks are stopped",
     "include_minor_stops": "Count minor stops as stops",
     "reason_required": "Reason required to close a stop",
     "readOnly": "Read only: you need the right to change the downtime rules.",
     "check_grace_minutes": "Proof tolerance at shift start (minutes)",
     "graceHelp": "A confirmation or a stop recorded within this time counts from the shift start. 0: no tolerance.",
-    "exclude_scheduled": "Remove scheduled stops and flow from the required time"
+    "exclude_scheduled": "Remove scheduled stops and flow from the required time",
+    "tabs": {
+      "calculation": "Calculation",
+      "entry": "Data entry"
+    },
+    "calculationHelp": "Changing a rule also recalculates past periods.",
+    "entryHelp": "These rules apply to new entries and corrections."
   },
-  "pilotData": "Synthetic pilot",
   "stops": {
     "title": "Stop register",
     "pointsTitle": "Stop point status",
@@ -315,8 +268,16 @@
       "qualify": "Reasons changed",
       "cancel": "Cancelled",
       "link_notice": "Notification linked or unlinked",
-      "create_notice": "Notification created"
-    }
+      "create_notice": "Notification created",
+      "correct": "Times corrected"
+    },
+    "correct": "Correct the times",
+    "correctReason": "Correction reason",
+    "saveCorrection": "Save the correction",
+    "order": "Order {{number}}",
+    "breakdownNow": "breakdown during this stop",
+    "asBreakdown": "This is a breakdown: the notification starts at the stop time",
+    "cannotNotify": "You need the Maintenance right to create a notification."
   },
   "report": {
     "title": "Downtime indicators",
@@ -340,7 +301,7 @@
       "mean": "Average stop duration"
     },
     "noRequired": "No required time in this period.",
-    "missingProof": "Running or stopped is proven for {{coverage}} of the required time.",
+    "missingProof": "Proof covers {{coverage}} of the required time. Time without proof counts as stopped, then as running.",
     "fullProof": "All the required time is proven.",
     "requiredHelp": "Shifts minus breaks, scheduled stops and flow.",
     "requiredAllHelp": "Shifts minus breaks.",
@@ -357,8 +318,8 @@
     "exportPoints": "Export points",
     "exportCauses": "Export causes",
     "trend": "Availability per day",
-    "noTrend": "No day can be calculated in this period: confirm running at the start of each shift.",
-    "trendHelp": "A day without full proof stays empty. A night shift counts on the day it starts.",
+    "noTrend": "No proof in this period: confirm running at the start of each shift.",
+    "trendHelp": "The band shows the range of a day with partial proof. A day without any proof stays empty. A night shift counts on the day it starts.",
     "dayTable": "Show the table per day",
     "pareto": "Stop causes",
     "noCause": "No stop minutes during the shifts of this period.",
@@ -389,7 +350,46 @@
       "timeElement": "Time effect",
       "minutes": "Duration",
       "share": "Share",
-      "cumulative": "Cumulative"
+      "cumulative": "Cumulative",
+      "availabilityLow": "Lowest availability",
+      "availabilityHigh": "Highest availability"
+    },
+    "range": "between {{low}} and {{high}}",
+    "rangeLabel": "Range"
+  },
+  "noAccess": "You need the right to view downtime.",
+  "shifts": {
+    "title": "Shift handover",
+    "day": "Production day",
+    "noShift": "No active shift: create one in Master data.",
+    "journal": "Stops of the shift",
+    "empty": "No stop during this shift.",
+    "portion": "Time in the shift",
+    "before": "started before",
+    "after": "continues after",
+    "cards": {
+      "availability": "Availability",
+      "required": "Required time",
+      "stopped": "Stopped time",
+      "unknown": "Time without proof"
     }
+  },
+  "checks": {
+    "title": "Running checks of {{code}}",
+    "help": "A check proves that the machine was running at a given time. A withdrawn check stays on record.",
+    "open": "Checks",
+    "openOf": "Checks of {{code}}",
+    "late": "Forgotten check",
+    "observed": "Observed time",
+    "reason": "Reason for the late entry",
+    "add": "Add the check",
+    "list": "Latest checks",
+    "empty": "No check.",
+    "recorded": "Recorded on {{at}}",
+    "withdraw": "Withdraw",
+    "withdrawOf": "Withdraw the check of {{at}}",
+    "withdrawReason": "Withdrawal reason",
+    "confirmWithdraw": "Confirm the withdrawal",
+    "withdrawn": "Withdrawn on {{at}}: {{reason}}"
   }
 }

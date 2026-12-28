@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "554";
+  private static final String DERNIERE_MIGRATION = "561";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -204,7 +204,7 @@ class SchemaMigrationIT {
           "downtime_import_batches", "downtime_import_rows", "downtime_pilot_points", "downtime_pilot_events", "downtime_pilot_event_history",
           // V432 — Downtime : données de base et règles.
           "downtime_settings", "downtime_lines", "downtime_points", "downtime_reasons", "downtime_reason_points", "downtime_shifts",
-          "downtime_master_history",
+          "downtime_master_history", "downtime_point_periods",
           // V433 — Downtime : arrêts réels.
           "downtime_stops", "downtime_stop_segments", "downtime_stop_history", "downtime_point_checks",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -439,6 +439,8 @@ class SchemaMigrationIT {
           "bank_matches", "bank_transaction_lines", "cash_counts",
           // V531, V532 — numérotation des comptes généraux.
           "gl_account_code_settings", "gl_code_completions",
+          // V543 — reprise des créances clients ; V544 — TVA exigible à l'encaissement.
+          "ar_opening_batches", "gl_vat_exigibility",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -1035,7 +1037,15 @@ class SchemaMigrationIT {
           // V530 à V533 — numérotation des comptes généraux.
           "gl_account_prefix", "gl_account_groups", "gl_account_scope", "gl_account_ancestor_codes", "complete_gl_account_code", "resolve_gl_account",
           "gl_account_code_pattern", "gl_account_code_completes", "set_gl_account_code_settings", "simulate_gl_code_completion",
-          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references");
+          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references",
+          // V535 — société portée par les lignes d'écriture.
+          "set_journal_line_tenant", "guard_journal_entry_tenant",
+          // V538 — verrou du brouillon dont une ligne change.
+          "lock_draft_entry_of_line",
+          // V541 à V544 — réouverture d'exercice, import avec journal et sections, reprise des créances, TVA à l'encaissement.
+          "reopen_fiscal_year", "usable_journal_code", "gl_import_sections", "guard_ar_opening_invoice", "guard_ar_opening_batch_gl_date",
+          "import_ar_opening_balances", "cancel_ar_opening_batch", "gl_opening_ar_concordance_for", "gl_opening_ar_concordance",
+          "set_gl_opening_ar_concordance", "guard_tax_code_exigibility", "on_vat_exigibility", "vat_deferred_items");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1422,7 +1432,9 @@ class SchemaMigrationIT {
           // V515, V518, V519 — trésorerie.
           "bank_matches/Lecture société", "bank_transaction_lines/Lecture société", "cash_counts/Lecture société",
           // V531, V532 — numérotation des comptes généraux.
-          "gl_account_code_settings/Lecture société", "gl_code_completions/Lecture société");
+          "gl_account_code_settings/Lecture société", "gl_code_completions/Lecture société",
+          // V543, V544.
+          "ar_opening_batches/Lecture société", "gl_vat_exigibility/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
@@ -1746,7 +1758,13 @@ class SchemaMigrationIT {
           // V510 — date comptable des factures fournisseurs.
           "ap_invoices/trg_ap_invoice_posting_date",
           // V515 — comptes des paramètres de trésorerie, rapprochement d'un mouvement enregistré après le relevé.
-          "treasury_settings/trg_guard_treasury_setting_accounts", "bank_transactions/trg_auto_match_new_movement");
+          "treasury_settings/trg_guard_treasury_setting_accounts", "bank_transactions/trg_auto_match_new_movement",
+          // V535 — société portée par les lignes d'écriture.
+          "journal_lines/trg_aa_journal_line_tenant", "journal_entries/trg_guard_journal_entry_tenant",
+          "journal_lines/trg_ab_lock_draft_entry",
+          // V543, V544.
+          "ar_invoices/trg_guard_ar_opening_invoice", "ar_opening_batches/trg_ar_opening_batch_gl_date", "tax_codes/trg_guard_tax_code_exigibility",
+          "payments/trg_vat_exigibility", "ar_credit_notes/trg_vat_exigibility", "ap_credit_notes/trg_vat_exigibility");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

@@ -488,6 +488,7 @@
     "annuler": "Annuler",
     "enregistrer": "Enregistrer",
     "conforme": "Conforme",
+    "information": "Information",
     "exception": "Exception",
     "en_defaut": "En défaut"
   },
@@ -961,7 +962,8 @@
     "importer": "Importer",
     "attributs_personnalises": "Attributs personnalisés",
     "ajouter_un_compte": "Ajouter un compte",
-    "nombre_de_comptes": "{{n}} comptes"
+    "nombre_de_comptes": "{{n}} comptes",
+    "droit_plan_requis": "Droit requis : gérer le plan comptable"
   },
   "account_statements": {
     "income_title": "Compte de résultat du {{from}} au {{to}}",
@@ -1153,7 +1155,9 @@
     "import_d_ecritures": "Import d'écritures",
     "a_approuver": "À approuver",
     "lot_drafts_one": "{{count}} brouillon",
-    "lot_drafts_other": "{{count}} brouillons"
+    "lot_drafts_other": "{{count}} brouillons",
+    "periode_v0": "Période {{v0}}",
+    "toutes_les_periodes_titre": "Toutes périodes"
   },
   "journal_entries": {
     "nouvelle_ecriture": "Nouvelle écriture",
@@ -1231,7 +1235,8 @@
     "source": "Source",
     "grand_livre": "Grand livre",
     "exporter": "Exporter",
-    "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}"
+    "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}",
+    "axe_sur_compte": "{{axe}} sur le compte {{compte}}"
   },
   "vat": {
     "declaration_de_tva": "Déclaration de TVA",
@@ -1301,12 +1306,23 @@
       "ar_credit_note": "Avoirs clients",
       "ap_invoice": "Factures fournisseurs",
       "ap_credit_note": "Avoirs fournisseurs",
-      "expense_report": "Notes de frais"
+      "expense_report": "Notes de frais",
+      "ar_vat_exigibility": "Encaissements clients (TVA différée)",
+      "ap_vat_exigibility": "Règlements fournisseurs (TVA différée)"
     },
     "side": {
       "output": "Collectée",
       "input": "Déductible",
       "mixed": "Mixte"
+    },
+    "differee": {
+      "titre": "TVA à l'encaissement en attente",
+      "intro": "TVA facturée mais pas encore exigible : {{output}} à collecter, {{input}} à déduire. Elle entre dans la déclaration du mois du règlement.",
+      "tiers": "Tiers",
+      "compte_attente": "Compte d'attente",
+      "tva_facture": "TVA facturée",
+      "tva_exigible": "Déjà exigible",
+      "tva_en_attente": "En attente"
     }
   },
   "opening_concordance": {
@@ -1327,7 +1343,14 @@
       "block": "Bloquer la validation",
       "off": "Désactivé"
     },
-    "validation_bloquee": "Validation bloquée : le 401 repris ne concorde pas avec les dettes fournisseurs reprises"
+    "validation_bloquee": "Validation bloquée : le 401 repris ne concorde pas avec les dettes fournisseurs reprises",
+    "clients": {
+      "titre": "Concordance avec les créances clients reprises",
+      "intro": "Le solde clients repris au grand livre doit égaler le total des factures clients reprises à la même date, compte par compte.",
+      "rien_a_comparer": "Aucun solde clients ni facture reprise à cette date.",
+      "autres_dates": "Lots de reprise des créances datés autrement que le {{date}} : {{lots}}.",
+      "validation_bloquee": "Validation bloquée : le 411 repris ne concorde pas avec les créances clients reprises"
+    }
   },
   "fiscal_calendar": {
     "audit": {
@@ -1335,7 +1358,8 @@
       "fiscal_year_opened": "Exercice ouvert",
       "fiscal_year_closed": "Exercice clôturé",
       "period_closed": "Période clôturée",
-      "period_reopened": "Période rouverte"
+      "period_reopened": "Période rouverte",
+      "fiscal_year_reopened": "Exercice rouvert"
     },
     "status": {
       "not_open": "Non ouvert",
@@ -1347,7 +1371,7 @@
     "unreadable": "Calendrier fiscal illisible : {{message}}",
     "retry": "Réessayer",
     "title": "Exercices et périodes",
-    "intro": "Un exercice dure douze mois et suit l'année civile par défaut (SYSCOHADA, AUDCIF art. 7) ; seul le premier peut être plus court ou plus long, et commencer un autre mois. Chaque période se clôture module par module : les modules opérationnels d'abord, le Grand livre en dernier. Rouvrir demande un motif et commence par le Grand livre. Une fois clôturé, un exercice ne se rouvre plus.",
+    "intro": "Un exercice dure douze mois et suit l'année civile par défaut (SYSCOHADA, AUDCIF art. 7) ; seul le premier peut être plus court ou plus long, et commencer un autre mois. Chaque période se clôture module par module : les modules opérationnels d'abord, le Grand livre en dernier. Rouvrir demande un motif et commence par le Grand livre. Un exercice clôturé ne se rouvre qu'à titre exceptionnel : le plus récent d'abord, avec un motif et un droit réservé.",
     "no_year": "Aucun exercice défini : seules les clôtures de période s'appliquent. Créez le premier exercice pour que la base refuse toute saisie hors d'un exercice ouvert.",
     "read_only": "Consultation seule : la gestion des exercices et des clôtures demande le droit « Clôturer une période ».",
     "no_years": "Aucun exercice.",
@@ -1365,9 +1389,9 @@
     "next_hint": " — à la suite du dernier exercice, 12 mois.",
     "create": "Créer l'exercice",
     "open": "Ouvrir",
-    "final_close": "Clôture définitive de l'exercice",
+    "final_close": "Clôture de l'exercice",
     "all_periods": "Toutes les périodes de tous les modules doivent être clôturées",
-    "confirm_close": "Clôturer définitivement l'exercice {{code}} ? Il ne pourra plus être rouvert.",
+    "confirm_close": "Clôturer l'exercice {{code}} ? Seule une réouverture exceptionnelle, motivée, permet ensuite d'y revenir.",
     "close_year": "Clôturer l'exercice",
     "period": "Période",
     "cell_closed": "clôturée",
@@ -1420,7 +1444,13 @@
     "c_credit": "Crédit",
     "f_debit": "Total débit",
     "f_credit": "Total crédit",
-    "f_gap": "Écart"
+    "f_gap": "Écart",
+    "reopen_year": "Rouvrir l'exercice",
+    "reopen_year_hint": "Réouverture exceptionnelle : l'écriture de résultat est contre-passée, les périodes restent clôturées et se rouvrent une à une.",
+    "reopen_year_reason": "Motif de la réouverture exceptionnelle de l'exercice {{code}} (enregistré au journal des clôtures)",
+    "setting_second": "Rouvrir un exercice clos demande une autre personne que celle qui l'a clôturé",
+    "setting_second_aria": "Seconde personne pour rouvrir un exercice",
+    "setting_second_hint": "Recommandé. À désactiver seulement si une seule personne tient la comptabilité."
   },
   "entry_import": {
     "titre": "Import d'écritures",
@@ -1453,7 +1483,10 @@
     "libelle": "Libellé",
     "prepare": "Préparé",
     "importe": "Importé",
-    "annule": "Annulé"
+    "annule": "Annulé",
+    "journal": "Journal",
+    "section": "Section analytique",
+    "colonnes_facultatives": "Colonnes facultatives : Journal (code d'un journal ; OD si vide) et Section analytique (CODE, ou AXE/CODE ; plusieurs axes séparés par « ; »)."
   },
   "batches": {
     "title": "Lots comptables",
@@ -1982,5 +2015,14 @@
     "reference": "Référentiel",
     "reference_long": "Compte du référentiel",
     "root": "racine {{root}}"
+  },
+  "tax_codes": {
+    "exigibility": "TVA exigible",
+    "debit": "À la facture",
+    "receipt": "À l'encaissement",
+    "receipt_on": "À l'encaissement ({{account}})",
+    "deferred_account": "Compte d'attente",
+    "choose_account": "Choisir un compte",
+    "receipt_hint": "La TVA reste sur ce compte jusqu'au règlement, puis passe sur le compte de TVA, au prorata encaissé. Le choix se fige dès la première facture comptabilisée."
   }
 }

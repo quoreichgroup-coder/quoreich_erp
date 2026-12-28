@@ -44,6 +44,8 @@ test("Treasury close — ON CONFLICT failure shows clear toast and does not dupl
   await page.goto(`${BASE}/treasury/control`, { waitUntil: "domcontentloaded" });
   await page.getByRole("tab", { name: /Clôture de période/i }).click();
 
+  // L'historique arrive après l'onglet : compter avant donnait 0, puis 1.
+  await expect(page.getByTestId("treasury-close-row-2025-04")).toBeVisible();
   const historyBefore = await page.getByTestId(/^treasury-close-row-/).count();
 
   await page.getByTestId("treasury-close-period").fill(PERIOD);

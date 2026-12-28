@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { AFTER_POSTING } from "@/hooks/use-journal-data";
 import type { Frequency, RecurringLine } from "@/lib/gl-recurring";
 
 /*
@@ -86,7 +87,7 @@ export function useRunRecurring() {
     },
     onSuccess: (rows, { simulate }) => {
       if (simulate) return;
-      for (const k of ["gl-recurring", "gl-transactions", "gl-periods", "gl-close"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["gl-recurring", ...AFTER_POSTING]) qc.invalidateQueries({ queryKey: [k] });
       const generated = rows.filter((r) => r.action === "generate").length;
       const reversed = rows.filter((r) => r.action === "reverse").length;
       toast.success(`${generated} écriture(s) générée(s), ${reversed} extourne(s) passée(s)`);

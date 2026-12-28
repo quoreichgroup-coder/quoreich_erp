@@ -15,7 +15,7 @@ const master = {
   sites: [{ id: "s1", code: "S1", name: "Usine", timezone: "Africa/Ouagadougou", active: true }, { id: "s2", code: "S2", name: "Annexe", timezone: "UTC", active: true }],
   work_centers: [{ id: "w1", code: "W1", name: "Concassage", site_id: "s1", active: true }, { id: "w2", code: "W2", name: "Broyage", site_id: "s2", active: true }],
   calendars: [],
-  lines: [{ ...common, id: "l1", code: "L1", name: "Ligne 1", site_id: "s1" }],
+  lines: [{ ...common, id: "l1", code: "L1", name: "Ligne 1", site_id: "s1" }, { ...common, id: "l2", code: "L2", name: "Ligne 2", site_id: "s1" }],
   points: [{ ...common, id: "p1", code: "P1", name: "Concasseur", line_id: "l1", work_center_id: "w1", equipment_code: "EQ-1", equipment_name: "CR 1", bottleneck: true, valid_from: "2026-01-01", valid_to: null }],
   reasons: [{ ...common, id: "f", code: "F", name: "Famille", parent_id: null, level: 1, time_element: null, point_ids: [] },
     { ...common, id: "c", code: "C", name: "Catégorie", parent_id: "f", level: 2, time_element: null, point_ids: [] }],
@@ -44,6 +44,21 @@ describe("Données de base Downtime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(saved("save_point")).toMatchObject({ id: "p1", version: 3, line_id: "l1", work_center_id: "w1", equipment_code: "EQ-1", bottleneck: true });
+  });
+
+  it("date un changement de ligne et avertit d'une date passée", async () => {
+    show("points");
+    fireEvent.click(await screen.findByRole("button", { name: "Modifier P1" }));
+    // La date déjà enregistrée n'est pas une nouveauté : aucun avertissement.
+    expect(screen.queryByRole("note")).toBeNull();
+    expect(screen.queryByLabelText("Sur la nouvelle ligne depuis le")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Ligne"), { target: { value: "l2" } });
+    fireEvent.change(screen.getByLabelText("Poste de production"), { target: { value: "w1" } });
+    fireEvent.change(screen.getByLabelText("Sur la nouvelle ligne depuis le"), { target: { value: "2026-03-05" } });
+    fireEvent.change(screen.getByLabelText("Valable du"), { target: { value: "2025-12-01" } });
+    expect(screen.getByRole("note")).toHaveTextContent("depuis le 01/12/2025, les quarts sans constat");
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(saved("save_point")).toMatchObject({ line_id: "l2", line_from: "2026-03-05" }));
   });
 
   it("demande l'effet sur le temps au seul troisième niveau", async () => {
@@ -82,7 +97,7 @@ describe("Données de base Downtime", () => {
   });
 
   it("envoie les règles avec la version lue", async () => {
-    render(<QueryClientProvider client={new QueryClient()}><DowntimeRulesCard tenant="t-1" canEdit /></QueryClientProvider>);
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DowntimeRulesCard tenant="t-1" canEdit /></MemoryRouter></QueryClientProvider>);
     fireEvent.change(await screen.findByLabelText("Micro-arrêt : jusqu'à (minutes)"), { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(saved("save_settings")).toMatchObject({ minor_stop_minutes: "5", late_entry_hours: "", version: 0 }));

@@ -11,13 +11,14 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useFiscalCalendar, useSetPeriodStatus } from "@/hooks/use-fiscal-calendar";
 import { useGlControlSettings } from "@/hooks/use-gl-controls";
 import { useGlCloseChecklist, useGlCloseEvidence, useJustifyGlClose } from "@/hooks/use-gl-close";
-import { closeReadiness, defaultClosePeriod, pendingJustification, type CloseCheck } from "@/lib/gl-close";
+import { closeReadiness, defaultClosePeriod, isException, pendingJustification, type CloseCheck } from "@/lib/gl-close";
 
 import { tr } from "@/i18n";
 import { formatDateTime } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 const BADGE: Record<CloseCheck["status"], { status: string; label: string }> = lazyValue(() => ({
   pass: { status: "success", label: tr("gl:close_cockpit.conforme") },
+  info: { status: "info", label: tr("gl:close_cockpit.information") },
   warning: { status: "warning", label: tr("gl:close_cockpit.exception") },
   fail: { status: "error", label: tr("gl:close_cockpit.en_defaut") },
 }));
@@ -97,7 +98,7 @@ export function GlCloseCockpit() {
             { key: "date", label: tr("gl:close_cockpit.date"), kind: "primary", cellClassName: "tabular-nums md:whitespace-nowrap", text: (e) => dateFr(e.created_at), sort: (e) => e.created_at },
             column("kind", tr("gl:close_cockpit.type"), (e) => (e.kind === "closing" ? tr("gl:close_cockpit.cloture") : tr("gl:close_cockpit.justification")), { filter: "values" }),
             column("why", tr("gl:close_cockpit.justification"), (e) => e.justification, { wide: true }),
-            column("open", tr("gl:close_cockpit.controles_en_defaut_ou_en_exception"), (e) => (e.checklist ?? []).filter((c) => c.status !== "pass").map((c) => c.label).join(" ; ") || tr("gl:close_cockpit.aucun"), { wide: true }),
+            column("open", tr("gl:close_cockpit.controles_en_defaut_ou_en_exception"), (e) => (e.checklist ?? []).filter(isException).map((c) => c.label).join(" ; ") || tr("gl:close_cockpit.aucun"), { wide: true }),
           ]} />
       </div>
 

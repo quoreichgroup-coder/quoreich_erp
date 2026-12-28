@@ -205,7 +205,7 @@ export default function GLTransactions() {
       const titre = journal ? tr("gl:transactions.journal_v0", { v0: journalLabel(journal, journals) }) : tr("gl:transactions.livre_journal");
       return {
         title: titre, fileName: `journal-${journal || "general"}-${period || "toutes-periodes"}`, currency, amountInWords: false, orientation: "landscape",
-        subtitle: tr("gl:transactions.v0_length_piece_s_montants_en_currency", { v0: period ? `Période ${period}` : "Toutes périodes", length: docs.length, currency: currency }) + (partial ? ` · ${tr("gl:scope.partial_print")}` : ""),
+        subtitle: tr("gl:transactions.v0_length_piece_s_montants_en_currency", { v0: period ? tr("gl:transactions.periode_v0", { v0: period }) : tr("gl:transactions.toutes_les_periodes_titre"), length: docs.length, currency: currency }) + (partial ? ` · ${tr("gl:scope.partial_print")}` : ""),
         draft: docs.some((e) => e.status === "draft"),
         header: [[tr("gl:transactions.journal"), journal ? journalLabel(journal, journals) : tr("gl:transactions.tous_les_journaux")], [tr("gl:transactions.periode"), period || tr("gl:transactions.toutes")],
           [tr("gl:transactions.du"), dateFr(docs[0]?.entry_date ?? "") || "—"], [tr("gl:transactions.au"), dateFr(docs.at(-1)?.entry_date ?? "") || "—"]],
