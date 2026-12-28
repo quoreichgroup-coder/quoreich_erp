@@ -79,7 +79,7 @@ Rejouer : `node scripts/volume/montee-en-charge.mjs --api http://localhost:8198 
 
 | Suite | Résultat le 28/12/2026 |
 |---|---|
-| Tests d'écran (Vitest) | 2 078 verts, puis 582 rejoués après les dernières corrections |
+| Tests d'écran (Vitest) | 2 082 tests, 368 fichiers. 5 ont dépassé leur délai sur ce poste chargé, dans des fichiers non modifiés ; verts rejoués seuls |
 | Intégration (base réelle), classes liées au grand livre | 203 tests verts, 44 classes, dont les migrations de V1 à V544 |
 | Parcours complets, API Java et base réelle | 70 tests verts (hors connexions), 1 sauté faute de données de décembre. Quatre échecs au premier passage, tous dus à des données laissées par un essai antérieur (réglage Maintenance resté « bloquer », année tirée au hasard) ; verts après remise en état. |
 | Nouveau parcours 145 | 5 étapes : reprise des créances, import, TVA à l'encaissement, clôture et réouverture |
