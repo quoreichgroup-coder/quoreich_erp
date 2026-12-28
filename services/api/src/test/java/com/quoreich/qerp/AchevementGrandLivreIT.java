@@ -129,33 +129,6 @@ class AchevementGrandLivreIT {
     assertThatThrownBy(() -> as(LECTEUR, "SELECT reopen_fiscal_year('" + fy + "', 'Essai')::text")).hasMessageContaining("Droit requis");
   }
 
-  // ─── V545 ───
-
-  @Test
-  @DisplayName("société sans Stocks ni Trésorerie : l'exercice se clôture quand même")
-  void clotureSansModuleAuxiliaire() throws SQLException {
-    String s = "33333333-3333-3333-3333-333333333545";
-    String u = "cccccccc-0000-0000-0000-000000000545";
-    owner("INSERT INTO tenants (id, name) VALUES ('" + s + "', 'Cabinet Sahel Conseil');INSERT INTO auth.users (id) VALUES ('" + u + "');"
-        + "INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + u + "', '" + s + "', 'Mariam') ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id");
-    PostgresFixture.completeCompanyFixture(DATABASE, s);
-    PostgresFixture.applySyscohada(DATABASE, s);
-    PostgresFixture.grantRoles(DATABASE, u, "admin", s);
-    owner("UPDATE tenant_modules SET status = 'inactive' WHERE tenant_id = '" + s + "' AND module_name IN ('Inventory', 'Treasury')");
-    owner("INSERT INTO gl_control_settings (tenant_id, close_checklist_blocking) VALUES ('" + s + "', false)"
-        + " ON CONFLICT (tenant_id) DO UPDATE SET close_checklist_blocking = false");
-    String fy = as(u, "SELECT create_fiscal_year('2031-01-01')::text");
-    as(u, "SELECT open_fiscal_year('" + fy + "')::text");
-    for (int m = 1; m <= 12; m++) {
-      for (String mod : new String[] {"SALES", "PURCHASING", "INVENTORY", "AR", "AP", "TREASURY", "ASSETS", "PAYROLL", "GL"}) {
-        as(u, "SELECT set_period_status('" + String.format("2031-%02d", m) + "', '" + mod + "', 'closed')::text");
-      }
-    }
-    as(u, "SELECT close_fiscal_year('" + fy + "')::text");
-    assertThat(texte("SELECT status FROM fiscal_years WHERE id = '" + fy + "'")).isEqualTo("closed");
-    assertThat(texte("SELECT count(*) FROM inventory_period_closes WHERE tenant_id = '" + s + "'")).as("rien à photographier").isEqualTo("0");
-  }
-
   // ─── V542 ───
 
   @Test

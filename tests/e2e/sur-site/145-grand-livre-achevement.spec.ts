@@ -47,7 +47,8 @@ test("société neuve : mise en route, exercices, client et soldes d'ouverture",
   await api(page, "put", "/api/v1/company/setup/steps/2", { legal_name: `Moulins du Faso ${marque} SARL`, address: "Zone industrielle de Kossodo, Ouagadougou" });
   await api(page, "put", "/api/v1/company/setup/steps/3", { currency: "XOF", language: "fr", locale: "fr-BF", timezone: "Africa/Ouagadougou", languages: ["fr", "en"] });
   await api(page, "post", "/api/v1/company/setup/complete", {});
-  for (const m of ["GL", "Treasury", "AR", "AP"]) {
+  // La clôture exige Trésorerie et Gestion des stocks (décision du propriétaire, 20/12/2026, tutoriel A1).
+  for (const m of ["GL", "Treasury", "AR", "AP", "Inventory"]) {
     const apercu = await api<{ modules: string[] }>(page, "post", `/api/v1/admin/modules/${m}/preview`, {});
     await api(page, "post", `/api/v1/admin/modules/${m}/activate`, { modules: apercu.modules });
   }
