@@ -74,7 +74,8 @@ BEGIN
   RETURN jsonb_build_object('line_code',place.code,'line_name',place.name,'site_code',place.site_code,'timezone',place.tz,'shift_code',place.shift_code,'shift_name',place.shift_name,
     'day',_day,'from',qerp_module_internal.dt_local(_from,place.tz),'until',qerp_module_internal.dt_local(_until,place.tz),'from_at',_from,'until_at',_until,'ended',_until<=now(),
     'breaks',place.breaks,'rules',report->'rules','totals',report->'totals','points',report->'points','stops',stops,'stops_total',listed->'total','stopped',listed->'minutes','facts',facts,
-    'to_qualify',(SELECT count(*) FROM jsonb_array_elements(stops) e WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(e->'parts') g WHERE g->>'reason_code' IS NULL)),
+    -- Compté sur les causes : la liste des arrêts s'arrête aux 200 plus longs, pas ce contrôle.
+    'to_qualify',(SELECT coalesce(sum((e->>'stops')::integer),0) FROM jsonb_array_elements(report->'pareto') e WHERE e->>'reason_id' IS NULL),
     'seen',md5(jsonb_build_array(extract(epoch FROM _from),extract(epoch FROM _until),place.breaks,report->'rules',facts)::text));
 END $fn$;
 
@@ -133,7 +134,7 @@ BEGIN
     live AS (SELECT o.line_id,o.day,o.shift_id,sum(o.unknown)::integer AS unknown,sum(k.stops)::integer AS stops,sum(k.open)::integer AS open,sum(k.to_qualify)::integer AS to_qualify
       FROM opened o CROSS JOIN LATERAL (SELECT count(*) AS stops,count(*) FILTER (WHERE x.ended_at IS NULL) AS open,
           count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.downtime_stop_segments g WHERE g.tenant_id=t AND g.stop_id=x.id AND g.reason_id IS NULL
-            AND g.from_at<upper(o.opening) AND coalesce(g.until_at,'infinity')>lower(o.opening))) AS to_qualify
+            AND o.opening && tstzrange(g.from_at,g.until_at))) AS to_qualify
         FROM qerp_module_internal.dt_stops_in(t,o.point_id,lower(o.opening),upper(o.opening)) x WHERE o.opening && tstzrange(x.started_at,x.ended_at)) k
       GROUP BY 1,2,3),
     kept AS (SELECT * FROM public.downtime_shift_records r WHERE r.tenant_id=t AND r.day BETWEEN _from AND _to AND (_line IS NULL OR r.line_id=_line) AND (_shift IS NULL OR r.shift_id=_shift)),
@@ -252,5 +253,5 @@ END $shift$;
 REVOKE ALL ON FUNCTION qerp_module_internal.dt_shift_facts(uuid,uuid,timestamptz,timestamptz),qerp_module_internal.dt_guard_approved(uuid,uuid,timestamptz,timestamptz),
   qerp_module_internal.dt_shift_sheet(uuid,uuid,date,uuid),qerp_module_internal.dt_shift_record_json(uuid,uuid,text),
   qerp_module_internal.dt_shift_blockers(uuid,public.downtime_shift_records,jsonb,uuid) FROM PUBLIC,anon,authenticated,service_role;
-REVOKE ALL ON FUNCTION public.downtime_shift(text,jsonb) FROM PUBLIC,anon;
+REVOKE ALL ON FUNCTION public.downtime_shift(text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.downtime_shift(text,jsonb) TO authenticated;

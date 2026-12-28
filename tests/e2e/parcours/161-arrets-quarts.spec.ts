@@ -126,9 +126,27 @@ test("quart : soumettre, accuser réception, approuver, rouvrir et approuver de 
   await page.getByRole("button", { name: "Soumettre le quart" }).click();
   await expect(page.getByRole("button", { name: "Soumettre le quart" })).toBeHidden();
 
+  obs.etape("le chef renvoie avec un motif, l'auteur ouvre l'arrêt depuis le quart puis soumet encore");
+  await ouvrir(chef, "Soumis");
+  await chef.getByRole("button", { name: "Renvoyer" }).click();
+  await chef.getByRole("dialog", { name: "Renvoyer" }).getByLabel("Motif").fill("Préciser la panne de 14 h");
+  await chef.getByRole("dialog", { name: "Renvoyer" }).getByRole("button", { name: "Renvoyer" }).click();
+  await expect(chef.getByText("À reprendre : Préciser la panne de 14 h")).toBeVisible();
+  await ouvrir(page, "Renvoyé");
+  await page.getByRole("table", { name: "Arrêts du quart" }).getByRole("button").last().click();
+  const panneau = page.getByRole("dialog", { name: /^ARR-/ });
+  await panneau.getByLabel("Commentaire 1").fill("Courroie du convoyeur");
+  await panneau.getByRole("button", { name: "Enregistrer les motifs" }).click();
+  await expect(panneau.getByRole("region", { name: "Historique" })).toContainText("Motifs modifiés");
+  await page.keyboard.press("Escape");
+  await expect(panneau).toBeHidden();
+  await page.getByRole("button", { name: "Soumettre le quart" }).click();
+  await expect(page.getByRole("button", { name: "Soumettre le quart" })).toBeHidden();
+
   obs.etape("seconde approbation : 80 %, et la première révision reste lisible et imprimable");
   await ouvrir(chef, "Soumis");
   await chef.getByRole("button", { name: "Approuver", exact: true }).click();
+  await expect(chef.getByText(/^Révision 2, approuvée par/)).toBeVisible();
   await expect(chef.getByTestId("dt-quart-availability")).toContainText("80 %");
   await chef.screenshot({ path: test.info().outputPath("approuve.png") });
   await choisir(chef, "Version affichée", "Révision 1");

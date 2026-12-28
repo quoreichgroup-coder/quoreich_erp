@@ -82,6 +82,6 @@ export function shiftDocument(detail: ShiftDetail, sheet: ShiftSheet, t: T): Omi
     rows: sheet.stops.map((stop) => [stop.number, stop.point_code, when(stop.started), when(stop.ended), duration(stop.minutes), [reasonsText(stop, t), carriedText(stop, t)].filter(Boolean).join(" · ")]),
     footer: [[t("shifts.cards.required"), duration(sheet.totals.required)], [t("shifts.cards.stopped"), duration(sheet.stopped)], [t("shifts.cards.unknown"), duration(sheet.totals.unknown)],
       [t("shifts.cards.availability"), availabilityText(sheet.totals, t), true]],
-    notes: notes ? `${t("shifts.notes")}\n${notes}` : null, signatures: [t("shifts.submittedBy"), t("shifts.acknowledgedBy"), t("shifts.approvedBy")],
+    notes: [notes ? `${t("shifts.notes")}\n${notes}` : "", sheet.stops_total > sheet.stops.length ? t("report.contributionsLimit", { shown: sheet.stops.length }) : ""].filter(Boolean).join("\n") || null, signatures: [t("shifts.submittedBy"), t("shifts.acknowledgedBy"), t("shifts.approvedBy")],
   };
 }

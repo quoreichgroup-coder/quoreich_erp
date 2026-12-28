@@ -53,8 +53,10 @@ class DowntimeConcurrenceIT {
         + "SELECT downtime_shift('submit'," + releve("0", "NULL") + "); COMMIT;");
     String approuver = "SELECT downtime_shift('approve'," + releve("1", "(downtime_shift('detail'," + releve("1", "NULL") + ")->'sheet'->>'seen')") + ")";
     seconde(url, qui, String.format(action, "declare", "2026-03-02T14:00", "'2026-03-02T15:00'"), approuver, "changé depuis son affichage");
-    seconde(url, qui, approuver, String.format(action, "declare", "2026-03-02T16:00", "'2026-03-02T17:00'"), "faites-le rouvrir");
-    assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM downtime_shift_revisions")).isEqualTo(1);
+    seconde(url, qui, approuver, approuver, "rechargez la page");
+    PostgresFixture.execute(url, "BEGIN;" + String.format(qui, "true") + "SELECT downtime_shift('reopen'," + releve("2", "NULL") + "||'{\"reason\":\"Essai\"}');SELECT downtime_shift('submit'," + releve("3", "NULL") + "); COMMIT;");
+    seconde(url, qui, approuver.replace("'version',1", "'version',4"), String.format(action, "declare", "2026-03-02T16:00", "'2026-03-02T17:00'"), "faites-le rouvrir");
+    assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM downtime_shift_revisions")).isEqualTo(2);
   }
 
   private static String releve(String version, String vu) {

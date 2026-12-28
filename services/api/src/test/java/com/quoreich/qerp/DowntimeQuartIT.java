@@ -176,7 +176,27 @@ class DowntimeQuartIT {
   @Test void openMaintenanceIsShownToThoseWhoMaySeeIt() {
     scenario("s:=pg_temp.agir('create_notice'," + arret("p", "10:00", "11:00", "m1") + ");r:=pg_temp.voir()->'maintenance';"
         + check("r->'notices'->0->>'number'=s->>'notice_number' AND r->'notices'->0->>'equipment_code'='DT-E1' AND r->'permits'='[]'", "avis ouvert", "r")
+        // Un permis délivré sur la machine de la ligne ; il n'apparaît que si la société a activé les permis.
+        + "RESET ROLE; INSERT INTO eam_work_orders(tenant_id,number,equipment_id,title,priority,created_by,created_by_name) SELECT '" + A + "','OT-562',id,'Palier','high','" + ADMIN + "','Alpha' FROM inventory_equipment WHERE code='DT-E1' AND tenant_id='" + A + "';"
+        + "INSERT INTO eam_permit_types(tenant_id,code,name) VALUES ('" + A + "','DTQ','Travail à chaud');"
+        + "INSERT INTO eam_permits(tenant_id,number,work_order_id,type_id,requires_isolation,status,hazards,prepared_by,prepared_by_name,issued_at,valid_to) SELECT '" + A + "','PT-562',w.id,y.id,false,'issued','Feu','" + ADMIN + "','Alpha',now(),now()+interval '4 hours'"
+        + " FROM eam_work_orders w,eam_permit_types y WHERE w.number='OT-562' AND y.code='DTQ' AND w.tenant_id='" + A + "' AND y.tenant_id='" + A + "'; SET LOCAL ROLE authenticated;"
+        + check("pg_temp.voir()->'maintenance'->'permits'='[]'", "permis non activés", "r")
+        + "RESET ROLE; INSERT INTO eam_permit_settings(tenant_id,enabled) VALUES ('" + A + "',true) ON CONFLICT (tenant_id) DO UPDATE SET enabled=true; SET LOCAL ROLE authenticated; r:=pg_temp.voir()->'maintenance'->'permits';"
+        + check("r->0->>'number'='PT-562' AND r->0->>'status'='issued' AND r->0->>'order_number'='OT-562' AND r->0->>'equipment_code'='DT-E1'", "permis délivré", "r")
         + devenir(CHEF) + check("NOT pg_temp.voir() ? 'maintenance'", "sans accès Maintenance", "pg_temp.voir()"));
+  }
+
+  /** La liste des arrêts s'arrête aux 200 plus longs ; un arrêt court sans motif bloque quand même. */
+  @Test void aShortStopWithoutReasonIsNeverHiddenByTheList() {
+    scenario("RESET ROLE; INSERT INTO downtime_stops(tenant_id,number,point_id,line_id,work_center_id,started_at,ended_at,status,request_key,created_by,updated_by)"
+        + " SELECT x.tenant_id,'QC-'||n,x.id,x.line_id,x.work_center_id,h,h+CASE WHEN n=200 THEN interval '1 minute' ELSE interval '2 minutes' END,'CLOSED',gen_random_uuid(),x.updated_by,x.updated_by"
+        + " FROM downtime_points x,generate_series(0,200) n,LATERAL (SELECT '2026-03-02T08:00Z'::timestamptz+make_interval(mins=>n*3) AS h) z WHERE x.id=p AND n<200 OR x.id=q AND n=200;"
+        + "INSERT INTO downtime_stop_segments(tenant_id,stop_id,seq,from_at,until_at,reason_id,time_element) SELECT tenant_id,id,1,started_at,ended_at,CASE WHEN number='QC-200' THEN NULL ELSE m1 END,'unscheduled' FROM downtime_stops WHERE number LIKE 'QC-%';"
+        + "UPDATE downtime_stops SET started_at='2026-03-02T09:00Z',ended_at='2026-03-02T09:01Z' WHERE number='QC-200';UPDATE downtime_stop_segments SET from_at='2026-03-02T09:00Z',until_at='2026-03-02T09:01Z' WHERE stop_id=(SELECT id FROM downtime_stops WHERE number='QC-200');"
+        + "SET LOCAL ROLE authenticated; PERFORM pg_temp.q('submit');" + regles("0", ",'approval_requires_proof',false").replace("'reason_required',false", "'reason_required',true") + devenir(CHEF) + "r:=pg_temp.voir();"
+        + check("r->'sheet'->>'stops_total'='201' AND jsonb_array_length(r->'sheet'->'stops')=200 AND r->'sheet'->>'to_qualify'='1' AND r->'blockers'='[\"no_reason\"]'", "arrêt caché", "r->'sheet'->'to_qualify'")
+        + refused("pg_temp.q('approve')", "22023", "pas de motif"));
   }
 
   /** Un mois, dix lignes, trois quarts : la liste répond en moins d'une seconde. */
