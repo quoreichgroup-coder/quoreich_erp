@@ -7,8 +7,8 @@ Le module dit quand une machine a tourné, quand elle s'est arrêtée, et pourqu
 | Rôle | Peut faire |
 |---|---|
 | Opérateur | Constater la marche, déclarer un arrêt, saisir la reprise et le motif |
-| Chef de quart | En plus : corriger les heures d'un arrêt, retirer un constat faux |
-| Responsable des arrêts | En plus : lignes, points d'arrêt, motifs, quarts et règles |
+| Chef de quart | En plus : corriger les heures d'un arrêt, retirer un constat faux, approuver ou renvoyer un quart |
+| Responsable des arrêts | En plus : lignes, points d'arrêt, motifs, quarts et règles ; rouvrir un quart approuvé |
 
 Ces rôles se donnent dans Paramètres → Rôles et autorisations. Pour créer un avis de maintenance, ajoutez un rôle de la Maintenance.
 
@@ -50,8 +50,23 @@ La Maintenance enregistre elle-même la fin de la panne. Si un avis existe déj�
 
 Exemple : quart de 600 min, 60 min d'arrêt, 60 min sans preuve. Au pire 480 / 600 = 80 %, au mieux 540 / 600 = 90 %.
 
-**Arrêts → Quarts** montre la relève : un jour, un quart, ses arrêts et sa disponibilité.
 **Arrêts → Rapports** montre une période, les causes et les exports Excel, CSV et PDF.
+
+## Passer le quart et l'approuver
+
+**Arrêts → Transactions → Quarts** liste les quarts, leur statut et ce qui reste à traiter.
+
+1. **En fin de quart**, ouvrez-le, écrivez les consignes, cliquez « Soumettre le quart ». Avant la fin, « Enregistrer les consignes » suffit.
+2. **L'équipe suivante** ouvre le quart et clique « Accuser réception ».
+3. **Le chef de quart** clique « Approuver », ou « Renvoyer » avec un motif.
+
+Un quart approuvé garde ses chiffres et ses arrêts. Pour les changer, le responsable clique « Rouvrir » avec un motif. Chaque approbation reste lisible dans « Version affichée ».
+
+Un arrêt encore ouvert à la fin du quart se reprend normalement : seule sa part dans le quart approuvé est figée.
+
+**Paramètres → Approbation** décide de trois règles : une autre personne approuve (oui au départ), la preuve complète est exigée (oui), l'accusé est exigé (non).
+
+Le rapport général reste provisoire : il est recalculé, même pour un quart approuvé.
 
 ## Changer une machine de ligne
 

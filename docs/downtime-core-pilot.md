@@ -120,3 +120,20 @@ Décisions du propriétaire : D1, D5, D6 et D9 de l'audit du 28/12/2026. Ni publ
 
 Preuves : `DowntimeFiabiliteIT`, `DowntimeStops.test.tsx`, `DowntimeShifts.test.tsx`, `DowntimeReport.test.tsx`, parcours 160.
 Guides : `docs/guides/guide-utilisateur-arrets.md`, `docs/guides/user-guide-downtime.en.md`.
+
+## V562 et V563 : quart, passation, approbation (lot B, 28 décembre 2026)
+
+Décisions du propriétaire : renvoi avec motif sans circuit de contestation (D3), une autre personne approuve (D8, réglable), accusé manquant signalé sans bloquer (réglable). Ni publié, ni déployé.
+
+- **Relevé** : `downtime_shift_records`, une ligne × un jour × un quart, créé au premier geste. Statuts : en cours, soumis, approuvé, renvoyé. L'accusé est une marque à part ; de nouvelles consignes l'effacent.
+- **Aucun second calcul** : le relevé appelle `downtime_report` pour une ligne, un jour et un quart.
+- **Photographie** : `downtime_shift_revisions` garde une copie immuable par approbation (bornes, pauses, règles, mesures, arrêts, consignes, noms).
+- **Faits tenus** : `downtime_shift_frozen` garde, par point, les parts d'arrêt et les constats coupés au quart. Après chaque geste, `dt_guard_approved` les compare.
+  Il compare des faits, jamais des mesures : reprendre un arrêt resté ouvert, lier un avis ou changer une règle, un quart ou une ligne ne provoque pas de faux refus.
+- **Un nouveau geste qui écrit un arrêt ou un constat doit appeler `dt_guard_approved`**, sous le verrou du point.
+- **Approuver ce qui est affiché** : l'écran renvoie l'empreinte `seen` ; un changement entre-temps donne un refus 40001.
+- **Droits** : `downtime.approve` (Chef de quart, Responsable), `downtime.reopen` (Responsable). L'administrateur a les deux.
+- **Maintenance** : avis et permis ouverts affichés en lecture, à l'instant présent, avec l'accès Maintenance de l'utilisateur.
+- **Limite jusqu'au lot C** : le rapport général reste recalculé, même pour un quart approuvé. L'écran le dit.
+
+Preuves : `DowntimeQuartIT`, `DowntimeConcurrenceIT`, `DowntimeShifts.test.tsx`, `downtime-shifts.test.ts`, parcours 161.

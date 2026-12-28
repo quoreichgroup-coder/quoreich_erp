@@ -45,6 +45,20 @@ class DowntimeConcurrenceIT {
     seconde(url, qui, String.format(action, "declare", "2026-03-02T08:00", "'2026-03-02T10:00'"), String.format(action, "declare", "2026-03-02T09:00", "'2026-03-02T11:00'"), "couvre déjà");
     seconde(url, qui, String.format(action, "declare", "2026-03-03T08:00", "NULL"), String.format(action, "confirm_running", "", "NULL"), "confirmez d'abord sa reprise");
     assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM downtime_stops")).isEqualTo(2);
+    // V563 : approbation et geste sur le même quart, dans les deux ordres. Chacun voit ce que l'autre vient d'enregistrer.
+    PostgresFixture.execute(url, "BEGIN;" + String.format(qui, "true")
+        + "SELECT downtime_master('save_shift',jsonb_build_object('expected_tenant','" + A + "','code','J','name','Jour','site_id','" + S1 + "','start_time','08:00','end_time','18:00','valid_from','2026-01-01'));"
+        + "SELECT downtime_master('save_settings','{\"expected_tenant\":\"" + A + "\",\"version\":0,\"minor_stop_minutes\":10,\"include_minor_stops\":false,\"line_rule\":\"any_bottleneck\",\"reason_required\":false,"
+        + "\"approval_second_person\":false,\"approval_requires_proof\":false}');"
+        + "SELECT downtime_shift('submit'," + releve("0", "NULL") + "); COMMIT;");
+    String approuver = "SELECT downtime_shift('approve'," + releve("1", "(downtime_shift('detail'," + releve("1", "NULL") + ")->'sheet'->>'seen')") + ")";
+    seconde(url, qui, String.format(action, "declare", "2026-03-02T14:00", "'2026-03-02T15:00'"), approuver, "changé depuis son affichage");
+    seconde(url, qui, approuver, String.format(action, "declare", "2026-03-02T16:00", "'2026-03-02T17:00'"), "faites-le rouvrir");
+    assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM downtime_shift_revisions")).isEqualTo(1);
+  }
+
+  private static String releve(String version, String vu) {
+    return "jsonb_build_object('expected_tenant','" + A + "','line_id',(SELECT id FROM downtime_lines WHERE code='L1'),'shift_id',(SELECT id FROM downtime_shifts WHERE code='J'),'day','2026-03-02','version'," + version + ",'seen'," + vu + ")";
   }
 
   private static void seconde(String url, String qui, String premiere, String autre, String refus) throws Exception {

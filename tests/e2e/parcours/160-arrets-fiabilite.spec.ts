@@ -140,8 +140,10 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
 
   obs.etape("relève du quart d'hier");
   await page.goto("/downtime/shifts");
-  await page.getByLabel("Jour de production").fill(HIER);
-  await choisir(page, "Quart", `J${S}`);
+  await choisir(page, "Ligne", `L${S}`);
+  const releve = page.getByRole("table", { name: "Quarts" }).getByRole("row").filter({ hasText: HIER.split("-").reverse().join("/") });
+  await expect(releve).toHaveCount(1);
+  await releve.getByRole("button").click();
   await expect(page.getByTestId("dt-quart-stopped")).toContainText("30 min");
   await expect(page.getByTestId("dt-quart-availability")).toContainText("entre 80 % et 95 %");
   await expect(page.getByRole("table", { name: "Arrêts du quart" }).locator("tbody tr")).toHaveCount(1);

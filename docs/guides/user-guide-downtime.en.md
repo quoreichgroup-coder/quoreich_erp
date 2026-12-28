@@ -7,8 +7,8 @@ The module shows when a machine ran, when it stopped, and why. All figures are *
 | Role | Can do |
 |---|---|
 | Opérateur (operator) | Confirm running, report a stop, record the restart and the reason |
-| Chef de quart (shift lead) | Also: correct stop times, withdraw a wrong check |
-| Responsable des arrêts (downtime manager) | Also: lines, stop points, reasons, shifts and rules |
+| Chef de quart (shift lead) | Also: correct stop times, withdraw a wrong check, approve or return a shift |
+| Responsable des arrêts (downtime manager) | Also: lines, stop points, reasons, shifts and rules; reopen an approved shift |
 
 Assign these roles in Settings → Roles and permissions. To create a maintenance notification, add a Maintenance role.
 
@@ -50,8 +50,23 @@ Maintenance records the end of the breakdown. If a notification already exists, 
 
 Example: a 600 min shift, 60 min stopped, 60 min without proof. At worst 480 / 600 = 80 %, at best 540 / 600 = 90 %.
 
-**Downtime → Shifts** is the handover: one day, one shift, its stops and availability.
 **Downtime → Reports** shows a period, the causes, and Excel, CSV and PDF exports.
+
+## Hand over and approve the shift
+
+**Downtime → Transactions → Shifts** lists the shifts, their status and what is left to do.
+
+1. **At the end of the shift**, open it, write the notes, click "Submit the shift". Before the end, "Save the notes" is enough.
+2. **The next team** opens the shift and clicks "Acknowledge".
+3. **The shift lead** clicks "Approve", or "Return" with a reason.
+
+An approved shift keeps its figures and stops. To change them, the downtime manager clicks "Reopen" with a reason. Each approval stays readable under "Version shown".
+
+A stop still open at the end of the shift is restarted as usual: only its part in the approved shift is frozen.
+
+**Settings → Approval** sets three rules: someone else approves (on by default), full proof is required (on), the acknowledgement is required (off).
+
+The general report stays provisional: it is recalculated, even for an approved shift.
 
 ## Move a machine to another line
 
