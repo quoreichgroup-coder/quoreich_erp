@@ -63,7 +63,9 @@ Rights are granted in **Settings → Roles and permissions**. Column "Default": 
 | `accounting.vat` | Prepare, freeze and cancel VAT returns. | admin, accountant |
 | `accounting.annex` | Write the notes to the financial statements. | admin, accountant |
 | `accounting.export` | Export the chart of accounts. | admin, accountant, compliance auditor |
-| `periods.close` / `periods.reopen` | Close / reopen a period or a fiscal year. | **admin only** |
+| `periods.close` / `periods.reopen` | Close a period or a fiscal year / reopen a period. | **admin only** |
+| `periods.reopen_year` | Reopen a closed fiscal year (exceptional). | **admin only** |
+| `ar.opening_import` | Take over open customer invoices. | admin, accountant |
 
 **Segregation of duties**, enforced by the database, admin included:
 - the author of a manual entry does not approve it;
@@ -139,7 +141,14 @@ The setting "Check at validation" (right `accounting.controls`) has three values
 
 Debt batches dated otherwise are listed: correct one of the two takeovers.
 
-Once PR #75 (Purchasing) is merged, the debt takeover screen will propose the balance takeover date itself and show the same card. It will then refuse a debt takeover dated other than that date or the next day (company setting, on by default).
+The takeover screen proposes the balance takeover date itself. It refuses any other date than that one or the next day (company setting, on by default).
+
+**Customer receivables (V543).** *Accounts receivable → Transactions → Opening receivables* (right `ar.opening_import`).
+- The file holds one line per unpaid invoice: customer, number, dates, amount due.
+- One line in error refuses the whole file; the faulty lines are listed.
+- Invoices keep their original number. No entry is posted: account 411 comes from the balance takeover.
+- The same reconciliation card compares 411 with the invoices taken over.
+- The batch can be cancelled as long as no invoice is settled.
 
 ---
 
@@ -157,6 +166,10 @@ Once PR #75 (Purchasing) is merged, the debt takeover screen will propose the ba
   - account inactive, a heading, or reserved for automatic entries;
   - required analytic section missing.
 - **If approval is on**, the entry becomes "to approve". Another person holding `accounting.approve_entry` approves it, which posts it, or rejects it with a reason. A rejected entry becomes an editable draft again.
+
+**Import entries**: Transactions → "Entry import" (right `accounting.import`). The file accepts two optional columns:
+- **Journal**: journal code; empty = OD. One piece carries one journal.
+- **Analytic section**: section code, or `AXIS/CODE` when the code exists on several axes; separate several sections with `|`.
 
 ### Module entries
 
@@ -249,8 +262,11 @@ Reopening needs `periods.reopen` and a reason. It is done from the fiscal calend
    - Freezing posts the **settlement** entry: DR 4431 / CR 4452, balance to 4441 (VAT due) or 4449 (credit). A company setting can switch this entry off.
 4. **Check** recomputes and compares with the archive. **Cancel** needs a reason; only the latest return can be cancelled, and its settlement is reversed.
 
+**VAT on receipt (V544).** In *Settings → VAT codes*, a code can be "on receipt", with a holding account. The invoice's VAT waits there; each settlement moves its share to output or input VAT, and the return of the settlement's month includes it. The "VAT on receipt still pending" card lists the invoices concerned. A code's basis is frozen once used.
+
 Limits:
-- VAT on invoices only (no cash-based VAT);
+- VAT on an advance is not computed when it is received;
+- expense reports, treasury lines and invoices taken over at opening: VAT at invoice only;
 - no electronic filing;
 - the official form and accounts 4441 / 4449 must be validated by your chartered accountant.
 
@@ -283,10 +299,16 @@ Limits:
 
 1. Every period of every module must be closed. No draft may remain in the year.
 2. **Closing preview** shows revenue, expenses, the result, periods still open, drafts and missing roles.
-3. **Close the fiscal year**: the close is final.
+3. **Close the fiscal year**: afterwards, only an exceptional reopening allows a correction.
    - An entry `CLO-<year>` clears the income and expense accounts to 131 (profit) or 139 (loss).
    - No opening entry: balance-sheet balances carry forward by themselves.
 4. **Opening balances statement**: printed for the next year.
+5. **Reopen the fiscal year** (right `periods.reopen_year`, reason required), for an error found after the close:
+   - only the last closed year can be reopened, by another person than the one who closed it (setting, on by default);
+   - the result entry is reversed; months stay closed, and each one is then reopened with its own reason;
+   - the new close is numbered `CLO-<year>-2`.
+
+The Treasury and Inventory modules must be active to close.
 
 ---
 
