@@ -631,6 +631,80 @@ class MaintenancePreventifIT {
     assertThat(kpis.path("preventive_on_time").asInt()).isEqualTo(kpis.path("preventive_due").asInt()).isPositive();
   }
 
+  @Test
+  @DisplayName("V521 : des échéances proches font un seul ordre, à la première date, et chaque cycle garde son rythme")
+  void regrouperEcheancesProches() throws Exception {
+    LocalDate today = LocalDate.now();
+    taskList("G-GR7", 1, false, false);
+    taskList("G-GR10", 1, false, false);
+    ObjectNode data = planData("PL-GRP", today, "fixed").put("call_horizon_days", 0);
+    data.putArray("cycles").add(cycle(7, "G-GR7")).add(cycle(10, "G-GR10"));
+    JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+    assertThat(plan.path("group_days").asInt(-1)).isZero();
+    assertThat(days(today, forecast(plan), "due_date")).startsWith(7L, 10L, 14L, 20L, 21L);
+
+    plan = rpc(planner, "save_plan", versioned(plan).put("group_days", 3)).path("plan");
+    JsonNode calls = forecast(plan);
+    // 7+10, 14, 20+21, 28+30 : le travail le plus proche fixe la date, l'autre est avancé.
+    assertThat(days(today, calls, "due_date")).startsWith(7L, 14L, 20L, 28L, 35L);
+    assertThat(calls.get(0).path("cycles").size()).isEqualTo(2);
+    assertThat(calls.get(0).path("advanced").size()).isEqualTo(1);
+    assertThat(calls.get(0).path("advanced").get(0).path("due_date").asString()).isEqualTo(today.plusDays(10).toString());
+    assertThat(calls.get(1).path("advanced").size()).isZero();
+
+    String id = plan.path("id").asString();
+    for (int d = 0; d <= 30; d++) {
+      observe("WITH u AS MATERIALIZED (SELECT set_config('request.jwt.claims','{\"sub\":\"" + planner + "\"}',true) AS c)"
+          + " SELECT qerp_module_internal.eam_schedule('" + tenant + "','" + id + "',NULL,CURRENT_DATE+" + d + ")::text FROM u WHERE u.c IS NOT NULL");
+    }
+    JsonNode done = read(plan);
+    var dues = days(today, done.path("calls"), "due_date");
+    java.util.Collections.sort(dues);
+    assertThat(dues).containsExactly(7L, 14L, 20L, 28L);
+    // Chaque échéance propre est servie une fois : le cycle de 10 jours reprend à 40, pas à 38.
+    assertThat(days(today, done.path("next"), "due_date")).containsExactly(35L, 40L);
+    assertThat(observe("SELECT count(*) FROM eam_work_order_operations o JOIN eam_plan_calls c ON c.work_order_id=o.work_order_id WHERE c.plan_id='" + id
+        + "' AND c.due_date=CURRENT_DATE+7")).isEqualTo("2");
+  }
+
+  @Test
+  @DisplayName("V521 : une échéance dépassée emmène celle des prochains jours")
+  void regrouperAvecRetard() throws Exception {
+    LocalDate today = LocalDate.now();
+    ObjectNode data = planData("PL-GRP-RET", today.minusDays(9), "fixed").put("call_horizon_days", 0).put("group_days", 3);
+    data.putArray("cycles").add(cycle(7, null)).add(cycle(11, null));
+    JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+    assertThat(launch(plan)).isEqualTo(1);
+    JsonNode call = read(plan).path("calls").get(0);
+    assertThat(call.path("due_date").asString()).isEqualTo(today.minusDays(2).toString());
+    assertThat(call.path("cycle_ids").size()).isEqualTo(2);
+    assertThat(launch(plan)).isZero();
+  }
+
+  @Test
+  @DisplayName("V521 : limites du regroupement")
+  void limitesRegroupement() throws Exception {
+    LocalDate today = LocalDate.now();
+    ObjectNode data = planData("PL-GRP-LIM", today, "fixed").put("group_days", 6);
+    data.putArray("cycles").add(cycle(7, null)).add(cycle(30, null));
+    JsonNode plan = rpc(planner, "save_plan", data).path("plan");
+    assertThat(plan.path("group_days").asInt()).isEqualTo(6);
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", versioned(read(plan)).put("group_days", 7)));
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", versioned(read(plan)).put("group_days", 1.5)));
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", versioned(read(plan)).put("wait_previous", true)));
+    // Un cycle plus court que la tolérance, même sans renvoyer celle-ci, est refusé.
+    ObjectNode shorter = versioned(read(plan));
+    shorter.putArray("cycles").add(cycle(5, null)).add(cycle(30, null));
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", shorter));
+    ObjectNode later = planData("PL-GRP-REA", today, "from_completion").put("group_days", 2);
+    later.putArray("cycles").add(cycle(7, null)).add(cycle(30, null));
+    assertRefusal("QG050", () -> rpc(planner, "save_plan", later));
+    ObjectNode seen = scope().put("id", plan.path("id").asString()).put("group_days", 9);
+    assertRefusal("QG050", () -> rpc(planner, "read_plan_forecast", seen));
+    // Retirer la tolérance et attendre l'ordre précédent en une seule fois est permis.
+    assertThat(rpc(planner, "save_plan", versioned(read(plan)).put("group_days", 0).put("wait_previous", true)).path("plan").path("group_days").asInt(-1)).isZero();
+  }
+
   private static java.util.List<Long> days(LocalDate from, JsonNode calls, String field) {
     var out = new java.util.ArrayList<Long>();
     for (JsonNode c : calls) out.add(java.time.temporal.ChronoUnit.DAYS.between(from, LocalDate.parse(c.path(field).asString())));

@@ -225,6 +225,7 @@ function PlanPanel({ tenantId, plan, setup, canEdit, busy, onClose, onEdit, onSc
   ];
   if (plan.scheduling === "fixed") facts.push([tr("maintenance:plan.wait_fact"), tr(plan.wait_previous ? "maintenance:plan.wait_yes" : "maintenance:plan.wait_no")]);
   if (!byCounter) facts.push([tr("maintenance:plan.non_working"), tr(`maintenance:plan.nwd_${plan.non_working_day ?? "keep"}`)]);
+  if ((plan.group_days ?? 0) > 0) facts.push([tr("maintenance:plan.group_fact"), tr("maintenance:plan.group_days", { n: plan.group_days })]);
   if (byCounter) facts.push([tr("maintenance:preventive.compteur"), `${plan.point_code} : ${plan.current_counter !== null
     ? counter(plan.current_counter, unit) : tr("maintenance:preventive.aucun_releve_2")}`]);
   if (plan.strategy_code) facts.push([tr("maintenance:preventive.strategie"), plan.strategy_code]);
@@ -272,7 +273,9 @@ function PlanPanel({ tenantId, plan, setup, canEdit, busy, onClose, onEdit, onSc
           { label: tr("maintenance:plan.order"), whole: true }, { label: tr("maintenance:plan.done_on"), whole: true },
           { label: tr("maintenance:preventive.motif"), wide: true }, { label: tr("maintenance:preventive.actions"), wide: true }]}
           rows={plan.calls.slice(0, shown).map((c) => ({ key: c.id, cells: [
-            <>{due(c, unit)}{c.planned_on && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.planned_on", { date: formatDate(c.planned_on) })}</div>}</>,
+            <>{due(c, unit)}{c.planned_on && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.planned_on", { date: formatDate(c.planned_on) })}</div>}
+              {plan.cycles.filter((k) => k.id && c.cycle_dues?.[k.id] && c.cycle_dues[k.id] !== c.due_date).map((k) => <div key={k.id} className="text-xs text-muted-foreground">
+                {tr("maintenance:plan.advanced", { cycle: k.label, date: formatDate(c.cycle_dues?.[k.id ?? ""] ?? null) })}</div>)}</>,
             <MaintenanceStatus status={c.status} label={CALL_STATUS_LABEL[c.status] ?? c.status} />,
             c.work_order_id ? <Link className={link} to={`/maintenance/transactions?tab=orders&order=${c.work_order_id}`}>{c.order_number}</Link> : null,
             c.status === "completed" ? <>{formatDate(c.completed_on)}{c.completed_counter != null &&

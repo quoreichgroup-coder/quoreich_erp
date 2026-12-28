@@ -55,7 +55,9 @@ export type MaintenanceWriteAction =
   // V501 : relations logiques entre ordres.
   | "save_order_link" | "delete_order_link" | "realign_successors"
   // V503 : ordre en attente, reprise, réouverture après la clôture technique.
-  | "wait_order" | "resume_order" | "reopen_order";
+  | "wait_order" | "resume_order" | "reopen_order"
+  // V523 : permis de travail et consignation.
+  | "save_permit_settings" | "save_permit_type" | "set_permit_requirement" | "save_permit" | "permit_lock_step" | "issue_permit" | "end_permit";
 
 /** Valeur d'un champ date-heure local (« 2026-12-10T08:30 ») pour un instant ISO ; vide si absent. */
 export function toLocalInput(iso: string | null | undefined): string {
@@ -79,7 +81,9 @@ export type MaintenanceReadAction = "read_setup" | "read_notifications" | "read_
   // V503 : jours d'attente par motif.
   | "read_order_waits"
   // V500 : prélèvement à part, sortie non prévue, semaine des ressources.
-  | "read_pick_orders" | "read_recent_issues" | "read_issue_stock" | "read_week_resources" | "read_order_links" | "read_successor_moves";
+  | "read_pick_orders" | "read_recent_issues" | "read_issue_stock" | "read_week_resources" | "read_order_links" | "read_successor_moves"
+  // V523 : permis de l'ordre, permis ouverts, réglages.
+  | "read_permits";
 
 export interface MaintenanceLocation { id: string; code: string; name: string; parent_id: string | null; active: boolean; version: number;
   /** V341 : structure de codification (null = poste antérieur, code libre). */
@@ -463,6 +467,7 @@ export interface MaintenanceAlert {
 export type NonWorkingDay = "keep" | "before" | "after";
 export interface MaintenancePlanCall {
   /** V520 : jour prévu des travaux quand il diffère de l'échéance. */ planned_on?: string | null;
+  /** V521 : échéance propre de chaque cycle, quand l'ordre en avance au moins une. */ cycle_dues?: Record<string, string> | null;
   id: string; due_date: string | null; due_counter: number | null; status: string; order_number: string | null;
   cycle_ids?: string[]; work_order_id?: string | null; order_status?: OrderStatus | null; skip_reason?: string | null;
   /** V436 : jour des derniers travaux confirmés, et compteur connu ce jour-là. */
@@ -485,6 +490,7 @@ export interface MaintenancePlan {
   call_horizon_pct?: number | null; wait_previous?: boolean;
   /** V520 : échéance un jour non travaillé : date gardée, avancée ou reculée au jour travaillé voisin. */
   non_working_day?: NonWorkingDay;
+  /** V521 : échéances des autres cycles qui suivent dans ce nombre de jours : même ordre. */ group_days?: number;
 }
 /** Cycle en cours de saisie. `id` : cycle existant, que la base garde pour ne pas couper ses appels passés. */
 export interface PlanCycleDraft { id?: string; label: string; interval: string; unit: CycleUnit; task_list_code: string }
@@ -520,7 +526,7 @@ export interface MaintenancePreventive {
 export function compatibleStrategies(strategies: MaintenanceStrategy[], kind: "time" | "counter") {
   return strategies.filter((s) => s.active && (s.unit === "counter") === (kind === "counter") && s.packages.length > 0);
 }
-export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean; waiting_completion?: boolean; planned_on?: string | null }
+export interface MaintenanceDue { plan_code: string; plan_name: string; cycle: string | null; due_date: string | null; due_counter?: number; estimated: boolean; waiting_completion?: boolean; planned_on?: string | null; /** V521 : échéance propre du cycle, avancée dans un ordre commun. */ cycle_due?: string | null }
 
 export interface MaintenancePlanningOrder {
   id: string; number: string; title: string; status: OrderStatus; priority: MaintenancePriority; equipment_id: string; equipment_code: string;
@@ -714,6 +720,16 @@ const EVENT_LABEL: Record<string, string> = lazyValue(() => ({
   assess_criticality: tr("maintenance:labels.event.assess_criticality"), clear_criticality: tr("maintenance:labels.event.clear_criticality"),
   replacement_value: tr("maintenance:labels.event.replacement_value"),
   issue_unplanned: tr("maintenance:labels.event.issue_unplanned"), save_order_link: tr("maintenance:labels.event.save_order_link"), delete_order_link: tr("maintenance:labels.event.delete_order_link"),
+  permit_create: tr("maintenance:labels.event.permit_create"),
+  permit_update: tr("maintenance:labels.event.permit_update"),
+  permit_lock_apply: tr("maintenance:labels.event.permit_lock_apply"),
+  permit_lock_verify: tr("maintenance:labels.event.permit_lock_verify"),
+  permit_lock_remove: tr("maintenance:labels.event.permit_lock_remove"),
+  permit_issue: tr("maintenance:labels.event.permit_issue"),
+  permit_extend: tr("maintenance:labels.event.permit_extend"),
+  permit_close: tr("maintenance:labels.event.permit_close"),
+  permit_cancel: tr("maintenance:labels.event.permit_cancel"),
+  permit_requirement: tr("maintenance:labels.event.permit_requirement"),
   create: tr("maintenance:labels.event.create"),
   update: tr("maintenance:labels.event.update"),
   release: tr("maintenance:labels.event.release"),
@@ -806,7 +822,7 @@ export interface MaintenanceEquipmentDetail {
   equipment: MaintenanceEquipment & { commissioned_on: string | null; decommissioned_on: string | null; manufacturer_serial: string | null };
   object: { version: number; technical_status: string; commissioned_on: string | null; decommissioned_on: string | null;
     decommission_reason: string | null; class_id: string | null; analytic_value_id?: string | null; class_code: string | null; class_name: string | null;
-    is_mobile: boolean; operating_calendar_id?: string | null; operating_hours_per_day?: number | null;
+    is_mobile: boolean; /** V523 : permis exigé pour tout travail. */ permit_type_id?: string | null; operating_calendar_id?: string | null; operating_hours_per_day?: number | null;
     /** V487 : absente sans droit sur les rapports ou les données de base. */
     criticality?: Criticality; replacement_value?: number | null; replacement_value_on?: string | null } | null;
   /** V487 : évaluation en cours ; null = criticité choisie à la main. */

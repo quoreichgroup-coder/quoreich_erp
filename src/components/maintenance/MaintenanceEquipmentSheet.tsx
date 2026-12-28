@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
+import { EquipmentPermit } from "@/components/maintenance/PermitSettings";
 import { CriticalitySection } from "@/components/maintenance/reliability/CriticalitySection";
 import { StructureTree } from "@/components/maintenance/equipment/StructureTree";
 import type { Structure } from "@/lib/maintenance-structure";
@@ -97,6 +98,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
               <ul>{d!.children.map((x) => <li key={x.id}><Link className={link} to={{ search: `?tab=equipment&equipment=${x.id}` }}>{x.code}</Link> — {x.name}</li>)}</ul></div>}
           </div></Section>
           <CriticalitySection tenantId={tenantId} detail={d!} canEdit={canEdit} />
+          <EquipmentPermit tenantId={tenantId} equipmentId={d!.equipment.id} value={d!.object?.permit_type_id ?? null} canEdit={canEdit} />
           <Section id="eam-sheet-orders" title={tr("maintenance:equipment_sheet.ordres_de_travail")}>
             <LinesTable label={tr("maintenance:equipment_sheet.ordres_de_travail")} empty={tr("maintenance:equipment_sheet.aucun")}
               columns={[{ label: tr("maintenance:ui.number"), whole: true, wide: true }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.actual"), numeric: true }]}

@@ -177,6 +177,17 @@ async function callOnce<T>(ids: RequestIds, tenantId: string, action: Maintenanc
   return reply;
 }
 
+/**
+ * Actions d'exécution et de planification : elles touchent un ordre ou un avis, jamais le référentiel (équipements,
+ * articles, réglages). Le référentiel, la plus grosse lecture du module, n'est donc pas relu après elles.
+ */
+const WORK_ACTIONS: ReadonlySet<MaintenanceWriteAction> = new Set<MaintenanceWriteAction>([
+  "notify", "update_notification", "qualify_notification", "reject_notification", "close_notification", "create_order", "save_order",
+  "release_order", "add_order_lines", "schedule_order", "assign_operation", "start_operation", "record_checks", "confirm", "reverse_confirmation",
+  "issue_parts", "issue_unplanned", "return_parts", "cancel_issue", "request_purchase", "wait_order", "resume_order", "close_technical", "cancel_order",
+  "save_permit_settings", "save_permit_type", "set_permit_requirement", "save_permit", "permit_lock_step", "issue_permit", "end_permit",
+]);
+
 export function useMaintenanceMutation(tenantId: string | undefined) {
   const client = useQueryClient();
   const ids = useRef(new RequestIds());
@@ -195,7 +206,7 @@ export function useMaintenanceMutation(tenantId: string | undefined) {
         void client.invalidateQueries({ queryKey: ["stock-movements"] });
         void client.invalidateQueries({ queryKey: ["items"] });
       }
-      await client.invalidateQueries({ queryKey: key(tenantId ?? "") });
+      await client.invalidateQueries({ queryKey: key(tenantId ?? ""), predicate: (q) => !(WORK_ACTIONS.has(action) && q.queryKey[2] === "setup") });
     },
   });
 }

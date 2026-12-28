@@ -75,7 +75,8 @@ export function MaintenancePreventive({ tenantId, setup }: { tenantId: string; s
         {d.estimated && !d.waiting_completion && <span className="text-xs text-muted-foreground"> {tr("maintenance:preventive.estimee")}</span>}
         {shiftedDay(d, setup.today) && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.planned_on", { date: formatDate(shiftedDay(d, setup.today)) })}</div>}</> },
     { key: "plan", label: tr("maintenance:preventive.plan"), text: (d) => `${d.plan_code} — ${d.plan_name}`, cell: (d) => <>{d.plan_code} — {d.plan_name}</> },
-    { key: "cycle", label: tr("maintenance:preventive.cycle"), filter: "values", text: (d) => d.cycle ?? "", cell: (d) => <>{d.cycle ?? "—"}</> },
+    { key: "cycle", label: tr("maintenance:preventive.cycle"), filter: "values", text: (d) => d.cycle ?? "", cell: (d) => <>{d.cycle ?? "—"}
+        {d.cycle_due && <div className="text-xs text-muted-foreground">{tr("maintenance:plan.own_due", { date: formatDate(d.cycle_due) })}</div>}</> },
   ], simulation.data?.dues ?? []);
   const pagedDues = usePaged(gridDues.rows);
 

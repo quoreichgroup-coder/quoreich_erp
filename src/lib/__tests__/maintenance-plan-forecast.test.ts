@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cyclesReady, forecastMonths, immediateCalls, leadExceedsCycle, preparationDays, shiftedDay, type PlanForecast, type PlanForecastCall } from "@/lib/maintenance-plan-forecast";
+import { cyclesReady, forecastMonths, groupLimit, immediateCalls, leadExceedsCycle, preparationDays, shiftedDay, type PlanForecast, type PlanForecastCall } from "@/lib/maintenance-plan-forecast";
 
 const call = (due: string | null, on: string | null = due): PlanForecastCall =>
   ({ due_date: due, due_counter: null, call_date: on, estimated: false, waiting_completion: false, cycles: ["Mensuel"] });
@@ -28,6 +28,13 @@ describe("prévision d'un plan", () => {
     expect(leadExceedsCycle([cycle("1")], 31)).toBe(true);
     expect(leadExceedsCycle([cycle("12"), { ...cycle("1"), unit: "week" }], 14)).toBe(true);
     expect(leadExceedsCycle([cycle("")], 14)).toBe(false);
+  });
+  it("borne le regroupement au cycle le plus court", () => {
+    const c = (interval: string, unit: "day" | "week" | "month") => ({ label: "", interval, unit, task_list_code: "" });
+    expect(groupLimit([c("1", "week"), c("1", "month")])).toBe(6);
+    expect(groupLimit([c("6", "month"), c("1", "month")])).toBe(27);
+    expect(groupLimit([c("6", "month"), c("12", "month")])).toBe(30);
+    expect(groupLimit([c("1", "day"), c("1", "month")])).toBe(0);
   });
   it("annonce le jour des travaux déplacé, et compte la préparation jusqu'à ce jour", () => {
     const moved = { ...call("2027-01-03", "2026-12-27"), planned_on: "2027-01-02" };

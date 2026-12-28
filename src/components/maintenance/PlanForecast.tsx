@@ -70,7 +70,8 @@ export function PlanForecastSection({ tenantId, data, unit, note, prefix }: {
               <td className="py-2 pr-2">{c.held ? tr("maintenance:plan.held") : c.call_date === null ? "—"
                 : c.call_date <= forecast.today ? tr("maintenance:plan.forecast_at_once") : formatDate(c.call_date)}
                 {!c.held && preparation(preparationDays(c, forecast.today))}</td>
-              <td className="break-words py-2">{c.cycles.join(" + ")}</td>
+              <td className="break-words py-2">{c.cycles.join(" + ")}
+                {(c.advanced ?? []).map((a) => <div key={a.cycle} className="text-xs text-muted-foreground">{tr("maintenance:plan.advanced", { cycle: a.cycle, date: formatDate(a.due_date) })}</div>)}</td>
             </tr>)}</tbody>
           </table>}
         {forecast.more && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.forecast_more", { n: forecast.calls.length })}</p>}

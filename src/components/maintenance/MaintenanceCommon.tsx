@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMaintenanceSetup } from "@/hooks/use-maintenance";
+import { useRealtimeInvalidation } from "@/hooks/use-realtime-invalidation";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 import { formatDate as formatLocaleDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 
@@ -39,6 +40,8 @@ export function MaintenancePage({ title, description, children, actions }: {
   const tenant = useTenantId();
   const setup = useMaintenanceSetup(tenant.data);
   const { search } = useLocation();
+  // Le travail des collègues arrive à l'écran sans recharger la page (relectures regroupées : maintenance-refresh).
+  useRealtimeInvalidation();
   useTabsInView(`${search}|${Boolean(setup.data)}`);
   return <PageShell>
     <Breadcrumb items={[{ label: tr("maintenance:messages.stocks") }, { label: tr("maintenance:messages.maintenance"), href: "/maintenance" }, { label: title }]} />
