@@ -95,7 +95,14 @@ export function useOpenFiscalYear() {
 }
 
 export function useCloseFiscalYear() {
-  return useCalendarMutation((id: string) => isApiEnabled() ? apiPost(`/api/v1/fiscal-calendar/years/${id}/close`, {}) : check(db.rpc("close_fiscal_year", { _id: id })), "Exercice clôturé définitivement");
+  return useCalendarMutation((id: string) => isApiEnabled() ? apiPost(`/api/v1/fiscal-calendar/years/${id}/close`, {}) : check(db.rpc("close_fiscal_year", { _id: id })), "Exercice clôturé");
+}
+
+/** V541 : réouverture exceptionnelle du dernier exercice clos (droit periods.reopen_year) ; les périodes restent clôturées. */
+export function useReopenFiscalYear() {
+  return useCalendarMutation((v: { id: string; reason: string }) => isApiEnabled()
+    ? apiPost(`/api/v1/fiscal-calendar/years/${v.id}/reopen`, { reason: v.reason })
+    : check(db.rpc("reopen_fiscal_year", { _id: v.id, _reason: v.reason })), "Exercice rouvert : ses périodes restent clôturées");
 }
 
 export function useSetPeriodStatus() {
@@ -136,21 +143,24 @@ export function useOpeningBalances(id: string | null) {
   });
 }
 
+export interface FiscalCloseSettings { post_result_entry: boolean; reopen_second_person: boolean }
+const CLOSE_DEFAULTS: FiscalCloseSettings = { post_result_entry: true, reopen_second_person: true };
+
 export function useFiscalCloseSettings() {
   const qc = useQueryClient();
   const query = useQuery({
     queryKey: ["fiscal-close-settings"],
-    queryFn: async (): Promise<{ post_result_entry: boolean }> => {
-      if (isApiEnabled()) return (await apiGet<{ post_result_entry: boolean } | null>("/api/v1/fiscal-calendar/close-settings")) ?? { post_result_entry: true };
-      const rows = await check<{ post_result_entry: boolean }[]>(db.from("fiscal_close_settings").select("post_result_entry").limit(1));
-      return rows[0] ?? { post_result_entry: true };
+    queryFn: async (): Promise<FiscalCloseSettings> => {
+      if (isApiEnabled()) return { ...CLOSE_DEFAULTS, ...(await apiGet<Partial<FiscalCloseSettings> | null>("/api/v1/fiscal-calendar/close-settings")) };
+      const rows = await check<FiscalCloseSettings[]>(db.from("fiscal_close_settings").select("post_result_entry, reopen_second_person").limit(1));
+      return rows[0] ?? CLOSE_DEFAULTS;
     },
   });
   const save = useMutation({
-    mutationFn: async (post_result_entry: boolean) => {
-      if (isApiEnabled()) { await apiPut("/api/v1/fiscal-calendar/close-settings", { post_result_entry }); return; }
+    mutationFn: async (changes: Partial<FiscalCloseSettings>) => {
+      if (isApiEnabled()) { await apiPut("/api/v1/fiscal-calendar/close-settings", changes); return; }
       const { data: tenant } = await db.rpc("get_user_tenant_id", { _user_id: (await db.auth.getUser()).data.user?.id });
-      const rows = await check<unknown[]>(db.from("fiscal_close_settings").upsert({ tenant_id: tenant, post_result_entry, updated_at: new Date().toISOString() },
+      const rows = await check<unknown[]>(db.from("fiscal_close_settings").upsert({ tenant_id: tenant, ...changes, updated_at: new Date().toISOString() },
         { onConflict: "tenant_id" }).select("tenant_id"));
       if (!rows?.length) throw new Error("Refusé : droit « Clôturer une période » requis.");
     },

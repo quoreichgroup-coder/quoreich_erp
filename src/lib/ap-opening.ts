@@ -1,5 +1,5 @@
 /*
- * Reprise des dettes fournisseurs (V330, BL-PRC-11). Le fichier vient de l'ancien logiciel (Sage, SAP, Excel) :
+ * Reprise des dettes fournisseurs (V330, BL-PRC-11) et des créances clients (V543). Le fichier vient de l'ancien logiciel (Sage, SAP, Excel) :
  * une ligne par facture non réglée à la date de reprise. Les colonnes sont reconnues quel que soit leur ordre et
  * leur libellé usuel. Dates : jj/mm/aaaa, ou mm/jj/aaaa quand le fichier le montre (un premier nombre jamais au-dessus
  * de 12 et un second au-dessus de 12) ; aaaa-mm-jj et numéro de série Excel. Un montant à un seul séparateur suivi de
@@ -19,25 +19,29 @@ export const AP_OPENING_COLUMNS = {
   originalTotal: ["montant d'origine", "montant ttc", "montant facture", "total", "original amount", "invoice amount"],
 } as const;
 export type APOpeningKey = keyof typeof AP_OPENING_COLUMNS;
+/** Livre repris : seule la colonne du tiers change de nom, la clé interne reste « supplier ». */
+export type OpeningKind = "ap" | "ar";
+const CUSTOMER_COLUMNS = ["client", "nom du client", "raison sociale", "tiers", "customer", "customer name"];
 export type APOpeningMapping = Partial<Record<APOpeningKey, string>>;
 
 const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, " ").trim();
 
-export function detectAPOpeningColumns(headers: string[]): APOpeningMapping {
+export function detectAPOpeningColumns(headers: string[], kind: OpeningKind = "ap"): APOpeningMapping {
   const byNorm = new Map(headers.map((h) => [norm(h), h]));
   const used = new Set<string>();
   const out: APOpeningMapping = {};
   for (const k of Object.keys(AP_OPENING_COLUMNS) as APOpeningKey[]) {
-    const hit = AP_OPENING_COLUMNS[k].map(norm).find((c) => byNorm.has(c) && !used.has(byNorm.get(c)!));
+    const names: readonly string[] = kind === "ar" && k === "supplier" ? CUSTOMER_COLUMNS : AP_OPENING_COLUMNS[k];
+    const hit = names.map(norm).find((c) => byNorm.has(c) && !used.has(byNorm.get(c)!));
     if (hit) { out[k] = byNorm.get(hit); used.add(out[k]!); }
   }
   return out;
 }
 
 /** Colonnes indispensables absentes du fichier (libellés montrés à l'utilisateur). */
-export function missingAPOpeningColumns(m: APOpeningMapping): string[] {
+export function missingAPOpeningColumns(m: APOpeningMapping, kind: OpeningKind = "ap"): string[] {
   const out: string[] = [];
-  if (!m.supplier && !m.taxId) out.push("Fournisseur (ou IFU / NIF)");
+  if (!m.supplier && !m.taxId) out.push(`${kind === "ar" ? "Client" : "Fournisseur"} (ou IFU / NIF)`);
   if (!m.number) out.push("N° facture");
   if (!m.invoiceDate) out.push("Date facture");
   if (!m.amount) out.push("Reste dû");
@@ -150,6 +154,13 @@ export function apOpeningSummary(rows: APOpeningRow[]) {
 
 /** Modèle à remplir : mêmes en-têtes que ceux reconnus en premier. */
 export const AP_OPENING_TEMPLATE_HEADERS = ["Fournisseur", "IFU / NIF", "N° facture", "Date facture", "Échéance", "Reste dû", "Montant d'origine"] as const;
+export const openingTemplateHeaders = (kind: OpeningKind): string[] =>
+  AP_OPENING_TEMPLATE_HEADERS.map((h) => (kind === "ar" && h === "Fournisseur" ? "Client" : h));
+
+/** Lignes attendues par import_ar_opening_balances (V543) : le tiers s'y nomme « customer ». */
+export const arOpeningPayload = (rows: APOpeningRow[]) => rows.map(({ supplier, supplier_tax_id, ...r }) => ({
+  ...r, customer: supplier, ...(supplier_tax_id ? { customer_tax_id: supplier_tax_id } : {}),
+}));
 
 /** Écart entre la balance âgée et le compte fournisseurs à une date (positif = la balance âgée dépasse le 401). */
 export function openingGap(aging: number, ledger: number) {

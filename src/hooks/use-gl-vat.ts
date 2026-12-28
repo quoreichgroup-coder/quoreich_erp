@@ -62,6 +62,23 @@ export function useVatReturns() {
   });
 }
 
+/** TVA à l'encaissement en attente (V544), facture par facture. */
+export interface VatDeferredItem {
+  side: "output" | "input"; invoice_id: string; invoice_number: string; party: string; invoice_date: string;
+  tax_code: string; account_code: string; vat_total: number; vat_due: number; vat_pending: number;
+}
+export function useVatDeferredItems() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["gl-vat-deferred", tenantId],
+    enabled: Boolean(tenantId),
+    retry: false,
+    queryFn: async () => (isApiEnabled()
+      ? await apiGet<VatDeferredItem[] | null>("/api/v1/gl/vat-deferred")
+      : await rpc<VatDeferredItem[] | null>("vat_deferred_items", {})) ?? [],
+  });
+}
+
 export function useVatSettings() {
   const { data: tenantId } = useTenantId();
   const qc = useQueryClient();
@@ -71,7 +88,7 @@ export function useVatSettings() {
     queryFn: async (): Promise<{ post_settlement: boolean }> => {
       const rows = isApiEnabled()
         ? await apiGet<{ post_settlement: boolean }[]>("/api/v1/gl/vat-settings")
-        : ((await db.from("gl_vat_settings").select("post_settlement")).data ?? []);
+        : await db.from("gl_vat_settings").select("post_settlement").then(({ data, error }: any) => { if (error) throw error; return data ?? []; });
       return { post_settlement: rows[0]?.post_settlement ?? true };
     },
   });

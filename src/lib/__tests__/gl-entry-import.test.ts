@@ -53,4 +53,14 @@ describe("import d'écritures (V420)", () => {
     expect(t.every((r) => r.date === "05/03/2027")).toBe(true);
     expect(entryImportTemplateRows([], new Date(2027, 2, 5)).map((r) => r.compte)).toEqual(["", ""]);
   });
+
+  it("journal et section analytique, facultatifs (V542) : envoyés seulement si le fichier les porte", () => {
+    const [row] = entryImportRowsFromFile({
+      headers: ["Pièce", "Date", "Compte", "Débit", "Crédit", "Journal", "Section analytique"],
+      records: [{ "Pièce": "AC-1", Date: "15/03/2042", Compte: "601", "Débit": "100", "Crédit": "", Journal: "AC", "Section analytique": "PROJET/PRJ-01" }],
+    } as any);
+    expect(row).toMatchObject({ journal: "AC", sections: "PROJET/PRJ-01" });
+    const [plain] = entryImportRowsFromFile({ headers: ["Pièce", "Compte"], records: [{ "Pièce": "OD-1", Compte: "601" }] } as any);
+    expect(Object.keys(plain)).not.toContain("journal");
+  });
 });

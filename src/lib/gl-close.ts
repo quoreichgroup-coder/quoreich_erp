@@ -2,7 +2,10 @@
  * V364 — cockpit de clôture mensuelle du grand livre. Les contrôles viennent de gl_close_checklist (base) ;
  * ce module ne fait que les lire : il ne décide rien que la base ne refuserait pas elle-même.
  */
-export type CloseCheckStatus = "pass" | "warning" | "fail";
+export type CloseCheckStatus = "pass" | "info" | "warning" | "fail";
+
+/** Même règle que gl_period_close_gate : « info » signale un fait, sans demander de justification. */
+export const isException = (c: { status: CloseCheckStatus }) => c.status === "warning" || c.status === "fail";
 
 export interface CloseCheck {
   seq: number; code: string; label: string; status: CloseCheckStatus; blocking: boolean; issues: number; detail: string;
@@ -39,7 +42,7 @@ export function pendingJustification(evidence: CloseEvidence[]): CloseEvidence |
 
 export function closeReadiness(checks: CloseCheck[], evidence: CloseEvidence[], strict: boolean): CloseReadiness {
   const blocking = checks.filter((c) => c.blocking);
-  const exceptions = checks.filter((c) => !c.blocking && c.status !== "pass");
+  const exceptions = checks.filter((c) => !c.blocking && isException(c));
   const justified = pendingJustification(evidence) != null;
   const canClose = blocking.length === 0 && (!strict || exceptions.length === 0 || justified);
   return { blocking, exceptions, justified, canClose };

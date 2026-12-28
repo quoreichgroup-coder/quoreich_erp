@@ -194,6 +194,13 @@ public class ShellController {
     return sql.call("close_fiscal_year", args("_id", id));
   }
 
+  @PostMapping("/fiscal-calendar/years/{id}/reopen")
+  @Operation(operationId = "reopenFiscalYear",
+      summary = "Rouvrir exceptionnellement le dernier exercice clos (droit periods.reopen_year, motif obligatoire, V541)")
+  public JsonNode reopenYear(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("reopen_fiscal_year", args("_id", id, "_reason", b.get("reason")));
+  }
+
   @GetMapping("/exchange-rates")
   @Operation(operationId = "listExchangeRates", summary = "Cours de change : référence (BCEAO / BEAC) et cours de la société (V124)")
   public JsonNode exchangeRates() {
@@ -276,15 +283,18 @@ public class ShellController {
   }
 
   @GetMapping("/fiscal-calendar/close-settings")
-  @Operation(operationId = "getFiscalCloseSettings", summary = "Paramètre de clôture : écriture de détermination du résultat")
+  @Operation(operationId = "getFiscalCloseSettings", summary = "Paramètres de clôture : écriture de résultat, seconde personne à la réouverture")
   public JsonNode closeSettings() {
-    return sql.one("SELECT post_result_entry FROM public.fiscal_close_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
+    return sql.one("SELECT post_result_entry, reopen_second_person FROM public.fiscal_close_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
   }
 
   @PutMapping("/fiscal-calendar/close-settings")
   @Operation(operationId = "saveFiscalCloseSettings", summary = "Enregistrer le paramètre de clôture (droit periods.close)")
   public JsonNode saveCloseSettings(@RequestBody Map<String, Object> b) {
-    return sql.upsertWith("fiscal_close_settings", Map.of("post_result_entry", b.get("post_result_entry")), Set.of("post_result_entry", "updated_at", "updated_by"),
+    // Seul le paramètre envoyé change : l'écran enregistre un réglage à la fois.
+    Map<String, Object> values = new java.util.LinkedHashMap<>();
+    for (String key : List.of("post_result_entry", "reopen_second_person")) if (b.get(key) != null) values.put(key, b.get(key));
+    return sql.upsertWith("fiscal_close_settings", values, Set.of("post_result_entry", "reopen_second_person", "updated_at", "updated_by"),
         List.of("tenant_id"), Map.of("updated_at", "now()", "updated_by", "auth.uid()"));
   }
 

@@ -13,8 +13,8 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { amount, day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { ExportMenu } from "@/components/ExportMenu";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { previousMonth, recheckVatReturn, useCancelVatReturn, useFreezeVatReturn, useVatReturnPreview, useVatReturns, useVatSettings,
-  type VatReturn } from "@/hooks/use-gl-vat";
+import { previousMonth, recheckVatReturn, useCancelVatReturn, useFreezeVatReturn, useVatDeferredItems, useVatReturnPreview, useVatReturns, useVatSettings,
+  type VatDeferredItem, type VatReturn } from "@/hooks/use-gl-vat";
 import { exportTable } from "@/lib/table-export";
 import { tr } from "@/i18n";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
@@ -175,6 +175,8 @@ export function GlVatReturn() {
         </>
       )}
 
+      <DeferredVat />
+
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">{tr("gl:vat.declarations_gelees")}</CardTitle></CardHeader>
         <CardContent>
@@ -211,5 +213,31 @@ export function GlVatReturn() {
         </DialogContent>
       </Dialog>
     </div>
+  );
+}
+
+/** V544 : TVA à l'encaissement pas encore exigible. La carte n'apparaît que s'il y en a. */
+function DeferredVat() {
+  const { data: items = [], error } = useVatDeferredItems();
+  if (error) return <p role="alert" className="text-sm text-destructive">{errorText(error)}</p>;
+  if (items.length === 0) return null;
+  const pending = (side: VatDeferredItem["side"]) => items.reduce((s, i) => (i.side === side ? s + Number(i.vat_pending) : s), 0);
+  return (
+    <Card data-testid="vat-deferred">
+      <CardHeader className="pb-2">
+        <CardTitle className="text-sm">{tr("gl:vat.differee.titre")}</CardTitle>
+        <CardDescription>{tr("gl:vat.differee.intro", { output: fmt(pending("output")), input: fmt(pending("input")) })}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <LedgerList<VatDeferredItem> id="gl-vat-deferred" rows={items} rowKey={(i) => `${i.side}-${i.invoice_id}-${i.tax_code}`} label={tr("gl:vat.differee.titre")} empty="—"
+          columns={[
+            text("side", tr("gl:vat.sens"), (i) => sideLabel(i.side), { filter: "values" }), text("invoice", tr("gl:vat.piece"), (i) => i.invoice_number, { kind: "primary" }),
+            text("party", tr("gl:vat.differee.tiers"), (i) => i.party, { filter: "values", wide: true }), day("date", tr("gl:vat.date"), (i) => i.invoice_date),
+            text("code", tr("gl:vat.code_tva"), (i) => i.tax_code, { filter: "values" }), text("account", tr("gl:vat.differee.compte_attente"), (i) => i.account_code, { cellClassName: "font-mono" }),
+            amount("total", tr("gl:vat.differee.tva_facture"), (i) => Number(i.vat_total)), amount("due", tr("gl:vat.differee.tva_exigible"), (i) => Number(i.vat_due)),
+            amount("pending", tr("gl:vat.differee.tva_en_attente"), (i) => Number(i.vat_pending)),
+          ]} />
+      </CardContent>
+    </Card>
   );
 }

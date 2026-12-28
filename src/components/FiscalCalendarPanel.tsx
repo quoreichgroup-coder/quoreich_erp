@@ -1,6 +1,6 @@
 import { LedgerList, text } from "@/components/ledger-grid";
 import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
-import { appConfirm } from "@/lib/app-dialogs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from "@/lib/utils";
 import { useMyAccess } from "@/hooks/use-my-access";
 import {
-  useCloseFiscalYear, useCreateFiscalYear, useFiscalCalendar, useFiscalCalendarAudit, useOpenFiscalYear, useSetPeriodStatus,
+  useCloseFiscalYear, useCreateFiscalYear, useFiscalCalendar, useFiscalCalendarAudit, useOpenFiscalYear, useReopenFiscalYear, useSetPeriodStatus,
   useFiscalClosePreview, useOpeningBalances, useFiscalCloseSettings,
 } from "@/hooks/use-fiscal-calendar";
 import {
@@ -25,7 +25,7 @@ import {
   suggestNextFiscalYear, yearProgress, type FiscalPeriod, type FiscalYear,
 } from "@/lib/fiscal-calendar";
 
-const AUDIT_ACTIONS = ["fiscal_year_created", "fiscal_year_opened", "fiscal_year_closed", "period_closed", "period_reopened"];
+const AUDIT_ACTIONS = ["fiscal_year_created", "fiscal_year_opened", "fiscal_year_closed", "fiscal_year_reopened", "period_closed", "period_reopened"];
 
 /**
  * Exercices et périodes : le seul endroit où se décident les clôtures (calendrier fiscal de
@@ -47,6 +47,7 @@ export function FiscalCalendarPanel() {
   const calendar = useFiscalCalendar();
   const access = useMyAccess();
   const canClose = access.data?.permissions.includes("periods.close") ?? false;
+  const canReopenYear = access.data?.permissions.includes("periods.reopen_year") ?? false;
   const canReopen = access.data?.permissions.includes("periods.reopen") ?? false;
   const [expanded, setExpanded] = useState<string | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -72,6 +73,8 @@ export function FiscalCalendarPanel() {
     );
   }
   const { periods, modules, locks } = calendar.data;
+  // La base ne rouvre que le plus récent des exercices clos : seul celui-là porte le bouton.
+  const lastClosed = years.filter((y) => y.status === "closed").sort((a, b) => b.start_date.localeCompare(a.start_date))[0]?.id;
 
   return (
     <div className="space-y-4" data-testid="fiscal-calendar-panel">
@@ -125,6 +128,7 @@ export function FiscalCalendarPanel() {
                   <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={() => setPreview(preview === fy.id ? null : fy.id)}
                     data-testid={`fiscal-preview-${fy.code}`}>{t("fiscal_calendar.preview")}</Button>
                 )}
+                {canReopenYear && fy.id === lastClosed && <ReopenYearButton fy={fy} />}
                 {canClose && <YearActions fy={fy} complete={progress.total > 0 && progress.closed === progress.total} />}
               </div>
               {preview === fy.id && <ClosePreview fy={fy} />}
@@ -198,6 +202,18 @@ function YearActions({ fy, complete }: { fy: FiscalYear; complete: boolean }) {
       }} data-testid={`fiscal-close-${fy.code}`}>{t("fiscal_calendar.close_year")}</Button>;
   }
   return null;
+}
+
+/** V541 : réouverture exceptionnelle, motivée ; l'écriture de résultat est contre-passée et les périodes restent clôturées. */
+function ReopenYearButton({ fy }: { fy: FiscalYear }) {
+  const { t } = useTranslation("gl");
+  const reopen = useReopenFiscalYear();
+  return <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" disabled={reopen.isPending} data-testid={`fiscal-reopen-${fy.code}`}
+    title={t("fiscal_calendar.reopen_year_hint")}
+    onClick={async () => {
+      const reason = await appPrompt(t("fiscal_calendar.reopen_year_reason", { code: fy.code }));
+      if (reason?.trim()) reopen.mutate({ id: fy.id, reason: reason.trim() });
+    }}><LockOpen className="h-3.5 w-3.5" />{t("fiscal_calendar.reopen_year")}</Button>;
 }
 
 function PeriodGrid({ fy, periods, canClose, canReopen, calendar }: {
@@ -357,18 +373,21 @@ function AuditTable({ modules }: { modules: { code: string; label: string }[] })
 // Locale de l'utilisateur (préférences de format), jamais « fr-FR » en dur.
 const fmtAmount = (n: number) => formatNumber(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 
-/** Paramètre V121 : la clôture passe l'écriture de détermination du résultat (131 / 139), ou pas. */
+/** Paramètres de clôture : écriture de détermination du résultat (V121), seconde personne à la réouverture (V541). */
 function CloseSettingSwitch() {
   const { t } = useTranslation("gl");
   const { query, save } = useFiscalCloseSettings();
-  const on = query.data?.post_result_entry ?? true;
   return (
-    <label className="flex flex-wrap items-start gap-3 text-xs bg-card border border-border rounded-lg p-3" data-testid="fiscal-close-setting">
-      <input type="checkbox" className="mt-0.5" checked={on} disabled={query.isLoading || save.isPending}
-        onChange={(e) => save.mutate(e.target.checked)} aria-label={t("fiscal_calendar.setting_aria")} />
-      <span>{t("fiscal_calendar.setting")}
-        <span className="block text-muted-foreground">{t("fiscal_calendar.setting_hint")}</span></span>
-    </label>
+    <div className="space-y-3 text-xs bg-card border border-border rounded-lg p-3" data-testid="fiscal-close-setting">
+      {([["post_result_entry", "setting"], ["reopen_second_person", "setting_second"]] as const).map(([key, label]) => (
+        <label key={key} className="flex items-start gap-3">
+          <input type="checkbox" className="mt-0.5" checked={query.data?.[key] ?? true} disabled={query.isLoading || save.isPending}
+            onChange={(e) => save.mutate({ [key]: e.target.checked })} aria-label={t(`fiscal_calendar.${label}_aria`)} />
+          <span>{t(`fiscal_calendar.${label}`)}
+            <span className="block text-muted-foreground">{t(`fiscal_calendar.${label}_hint`)}</span></span>
+        </label>
+      ))}
+    </div>
   );
 }
 

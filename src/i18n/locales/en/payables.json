@@ -642,7 +642,7 @@
     "file_label": "Supplier debt file",
     "right_required": "Right required: Take over supplier debts",
     "choose_file": "Choose file",
-    "summary": "{{count}} invoice(s), {{suppliers}} supplier(s), {{total}}",
+    "summary": "{{count}} invoice(s), {{parties}} supplier(s), {{total}}",
     "missing_columns": "Columns not recognised: {{columns}}. Use the template headers.",
     "run": "Take over invoices",
     "fix_lines": "File refused, nothing was taken over. Fix these lines:",
@@ -664,7 +664,6 @@
     "cancel_batch": "Cancel batch {{number}}",
     "batch_title": "Batch {{number}}",
     "cancelled_on": "Batch cancelled on {{date}}: {{reason}}",
-    "supplier": "Supplier",
     "invoice": "Invoice",
     "date": "Date",
     "due_date": "Due date",
@@ -673,7 +672,11 @@
     "invoices_of": "Invoices of batch {{number}}",
     "no_invoice": "No invoice.",
     "line": "Line",
-    "anomaly": "Anomaly"
+    "anomaly": "Anomaly",
+    "party": "Supplier",
+    "sheet": "Supplier debts",
+    "actions": "Actions",
+    "total": "Total"
   },
   "returns": {
     "invoice_none": "None, credit note expected later",

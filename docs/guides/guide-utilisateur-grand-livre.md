@@ -63,7 +63,9 @@ Les droits se donnent dans **Paramètres → Rôles et autorisations**. Colonne 
 | `accounting.vat` | Préparer, geler et annuler les déclarations de TVA. | admin, comptable |
 | `accounting.annex` | Rédiger les notes annexes. | admin, comptable |
 | `accounting.export` | Exporter le plan comptable. | admin, comptable, auditeur conformité |
-| `periods.close` / `periods.reopen` | Clôturer / rouvrir une période ou un exercice. | **admin seul** |
+| `periods.close` / `periods.reopen` | Clôturer une période ou un exercice / rouvrir une période. | **admin seul** |
+| `periods.reopen_year` | Rouvrir un exercice clôturé (exceptionnel). | **admin seul** |
+| `ar.opening_import` | Reprendre les créances clients ouvertes. | admin, comptable |
 
 **Séparation des tâches**, appliquée par la base, administrateur compris :
 - l'auteur d'une écriture manuelle ne l'approuve pas ;
@@ -146,7 +148,14 @@ Le réglage « Contrôle à la validation » (droit `accounting.controls`) a tro
 
 Les lots de dettes datés autrement sont listés : corrigez l'une des deux reprises.
 
-Quand la PR #75 (Achats) sera fusionnée, l'écran de reprise des dettes proposera lui-même la date de la reprise des soldes et affichera la même carte. Il refusera alors une reprise des dettes datée autrement que cette date ou son lendemain (paramètre de la société, actif par défaut).
+L'écran de reprise propose lui-même la date de la reprise des soldes. Il refuse une autre date que celle-ci ou son lendemain (paramètre de la société, actif par défaut).
+
+**Créances clients (V543).** *Comptes clients → Transactions → Reprise des créances* (droit `ar.opening_import`).
+- Le fichier porte une ligne par facture non soldée : client, numéro, dates, reste dû.
+- Une ligne en erreur refuse tout le fichier ; les lignes fautives sont listées.
+- Les factures gardent leur numéro d'origine. Aucune écriture n'est passée : le 411 vient de la reprise des soldes.
+- La même carte de concordance compare le 411 aux factures reprises.
+- Le lot s'annule tant qu'aucune facture n'est réglée.
 
 ---
 
@@ -172,6 +181,10 @@ Quand la PR #75 (Achats) sera fusionnée, l'écran de reprise des dettes propose
 - Une écriture soumise à approbation se corrige après un rejet. Une écriture comptabilisée se contre-passe.
 - Si une autre personne a modifié le brouillon entre-temps, votre enregistrement est refusé : rouvrez-le.
 - Un brouillon qui a déjà un numéro définitif, ou qui vient d'un import ou d'un abonnement, se modifie mais ne se supprime pas.
+
+**Importer des écritures** : Transactions → « Import d'écritures » (droit `accounting.import`). Le fichier accepte deux colonnes facultatives :
+- **Journal** : code du journal ; vide = OD. Une pièce ne porte qu'un journal.
+- **Section analytique** : code de section, ou `AXE/CODE` si le code existe sur plusieurs axes ; plusieurs sections se séparent par `|`.
 
 **Lots de saisie** : Transactions → « Lots de saisie » regroupe plusieurs écritures manuelles sous une description. Le lot se vérifie et se comptabilise en une fois ; une écriture refusée y reste en brouillon avec son motif.
 
@@ -260,6 +273,8 @@ Une réouverture demande `periods.reopen` et un motif. Elle se fait depuis le ca
    - TVA déductible (factures et avoirs fournisseurs, notes de frais) ;
    - crédit reporté ;
    - TVA due ou crédit à reporter.
+
+   **TVA à l'encaissement (V544).** Dans *Paramètres → Codes TVA*, un code peut être « à l'encaissement », avec un compte d'attente. La TVA de la facture attend sur ce compte ; chaque règlement en transfère sa part vers la TVA collectée ou déductible, et la déclaration du mois du règlement la reprend. La carte « TVA à l'encaissement en attente » liste les factures concernées. Le régime d'un code se fige dès sa première utilisation.
 2. **Concordance avec le grand livre** : les comptes de TVA sont comparés à la déclaration. Les écritures non expliquées par un document sont listées, par exemple une régularisation manuelle.
 3. Cliquez **Geler la déclaration**, ou **Geler et passer la liquidation** si l'écriture de liquidation est active. Si un écart existe, une justification est obligatoire.
    - La déclaration gelée est archivée avec son empreinte SHA-256.
@@ -267,7 +282,8 @@ Une réouverture demande `periods.reopen` et un motif. Elle se fait depuis le ca
 4. **Vérifier** recalcule et compare à l'archive. **Annuler** demande un motif ; seule la dernière déclaration s'annule, et sa liquidation est contre-passée.
 
 Limites :
-- TVA sur les débits seulement (pas de TVA sur encaissements) ;
+- la TVA d'un acompte n'est pas calculée à sa réception ;
+- notes de frais, lignes de trésorerie et factures reprises à l'ouverture : TVA à la facture seulement ;
 - pas de télédéclaration ;
 - le formulaire officiel et les comptes 4441 / 4449 sont à faire valider par votre expert-comptable.
 
@@ -305,10 +321,16 @@ départ ; aucune cible n'est fixée tant que vous ne l'avez pas décidée.
 
 1. Toutes les périodes de tous les modules doivent être clôturées. Aucun brouillon ne doit rester dans l'exercice.
 2. **Aperçu de clôture** montre les produits, les charges, le résultat, les périodes encore ouvertes, les brouillons et les rôles manquants.
-3. **Clôturer l'exercice** : la clôture est définitive.
+3. **Clôturer l'exercice** : ensuite, seule une réouverture exceptionnelle permet une correction.
    - Une écriture `CLO-<année>` solde les comptes de gestion sur 131 (bénéfice) ou 139 (perte).
    - Pas d'écriture d'à-nouveaux : les soldes de bilan se reportent d'eux-mêmes.
 4. **État des à-nouveaux** : l'état s'imprime pour l'exercice suivant.
+5. **Rouvrir l'exercice** (droit `periods.reopen_year`, motif obligatoire), pour une erreur découverte après la clôture :
+   - seul le dernier exercice clos se rouvre, par une autre personne que celle qui l'a clôturé (paramètre, actif par défaut) ;
+   - l'écriture de résultat est contre-passée ; les mois restent clos, chacun se rouvre ensuite avec son motif ;
+   - la nouvelle clôture porte le numéro `CLO-<année>-2`.
+
+Les modules Trésorerie et Gestion des stocks doivent être actifs pour clôturer.
 
 ---
 
