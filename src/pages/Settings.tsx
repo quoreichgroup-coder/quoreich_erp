@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/PageHeader";
 import { ExchangeRatesPanel } from "@/components/ExchangeRatesPanel";
+import { CapabilitiesPanel } from "@/components/CapabilitiesPanel";
 import { AttachmentSettingsPanel } from "@/components/AttachmentSettingsPanel";
 import { NumberingRegistryPanel } from "@/components/NumberingRegistryPanel";
 import { CodeStructuresPanel } from "@/components/CodeStructuresPanel";
@@ -18,7 +19,7 @@ import {
   CalendarDays, BookOpen, Receipt, CreditCard, GitBranch, Users, ShieldCheck,
   Plus, Pencil, Search, ChevronDown, ChevronRight, Trash2, Check, X,
   Clock, AlertTriangle, ArrowUp, Eye, FileText, Download, Play, UserMinus, RefreshCw,
-  Zap, Shield, Hash, Bot, Landmark, Layers, Building2, Coins, Paperclip } from "lucide-react";
+  Zap, Shield, Hash, Bot, Landmark, Layers, Building2, Coins, Paperclip, ToggleRight } from "lucide-react";
 import { PostingAccountsPanel } from "@/components/PostingAccountsPanel";
 import { ModulePostingSettings } from "@/components/AccountSets";
 import { AnalyticAxesPanel } from "@/components/AnalyticAxesPanel";
@@ -55,6 +56,7 @@ const tabs = [
   { id: "payment", label: "Conditions de paiement", icon: CreditCard },
   { id: "workflow", label: "Circuits d'approbation", icon: GitBranch },
   { id: "roles", label: "Rôles et autorisations", icon: Users },
+  { id: "capabilities", label: "Fonctionnalités par module", icon: ToggleRight },
   { id: "audit", label: "Audit et journaux", icon: ShieldCheck },
   { id: "ai", label: "Planification IA", icon: Bot },
 ];
@@ -138,6 +140,8 @@ const Settings = () => {
           {activeTab === "workflow" && <ApprovalCircuitsHub />}
 
           {activeTab === "roles" && <AuthorizationsPanel />}
+
+          {activeTab === "capabilities" && <div className="max-w-5xl"><CapabilitiesPanel /></div>}
 
           {activeTab === "audit" && <AuditJournalsHub />}
 

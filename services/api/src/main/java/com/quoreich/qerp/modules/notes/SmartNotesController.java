@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -36,12 +35,13 @@ public class SmartNotesController {
     this.sql = sql;
   }
 
-  @GetMapping
-  @Operation(operationId = "listSmartNotes", summary = "Mes notes, épinglées d'abord (recherche dans le titre et le texte)")
-  public JsonNode list(@RequestParam String module, @RequestParam(required = false) String search,
-      @RequestParam(defaultValue = "50") int limit, @RequestParam(defaultValue = "0") int offset) {
-    storable(search);
-    return sql.call("smart_notes_list", args("_module", module, "_search", search, "_limit", limit, "_offset", offset));
+  /** Lecture en POST : le texte cherché reste dans le corps, une adresse finit dans les journaux des serveurs. */
+  @PostMapping("/search")
+  @Operation(operationId = "searchSmartNotes", summary = "Mes notes, épinglées d'abord (search, limit, offset ; titre et texte)")
+  public JsonNode search(@RequestParam String module, @RequestBody Map<String, Object> b) {
+    storable(b);
+    return sql.call("smart_notes_list", args("_module", module, "_search", b.get("search"),
+        "_limit", b.getOrDefault("limit", 50), "_offset", b.getOrDefault("offset", 0)));
   }
 
   @PostMapping

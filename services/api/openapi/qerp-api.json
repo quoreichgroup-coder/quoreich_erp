@@ -11737,10 +11737,10 @@
       }
     },
     "/api/v1/notes" : {
-      "get" : {
+      "post" : {
         "tags" : [ "Smart Notes" ],
-        "summary" : "Mes notes, épinglées d'abord (recherche dans le titre et le texte)",
-        "operationId" : "listSmartNotes",
+        "summary" : "Créer une note (title, body, checklist, pinned)",
+        "operationId" : "createSmartNote",
         "parameters" : [ {
           "name" : "module",
           "in" : "query",
@@ -11748,32 +11748,18 @@
           "schema" : {
             "type" : "string"
           }
-        }, {
-          "name" : "search",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "limit",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 50
-          }
-        }, {
-          "name" : "offset",
-          "in" : "query",
-          "required" : false,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32",
-            "default" : 0
-          }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -11812,11 +11798,13 @@
             }
           }
         }
-      },
+      }
+    },
+    "/api/v1/notes/search" : {
       "post" : {
         "tags" : [ "Smart Notes" ],
-        "summary" : "Créer une note (title, body, checklist, pinned)",
-        "operationId" : "createSmartNote",
+        "summary" : "Mes notes, épinglées d'abord (search, limit, offset ; titre et texte)",
+        "operationId" : "searchSmartNotes",
         "parameters" : [ {
           "name" : "module",
           "in" : "query",

@@ -2455,11 +2455,27 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mes notes, épinglées d'abord (recherche dans le titre et le texte) */
-        get: operations["listSmartNotes"];
+        get?: never;
         put?: never;
         /** Créer une note (title, body, checklist, pinned) */
         post: operations["createSmartNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notes/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mes notes, épinglées d'abord (search, limit, offset ; titre et texte) */
+        post: operations["searchSmartNotes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22121,19 +22137,22 @@ export interface operations {
             };
         };
     };
-    listSmartNotes: {
+    createSmartNote: {
         parameters: {
             query: {
                 module: string;
-                search?: string;
-                limit?: number;
-                offset?: number;
             };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -22168,7 +22187,7 @@ export interface operations {
             };
         };
     };
-    createSmartNote: {
+    searchSmartNotes: {
         parameters: {
             query: {
                 module: string;

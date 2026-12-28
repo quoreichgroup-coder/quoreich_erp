@@ -210,4 +210,12 @@ export const FICHIERS_PILOTES = [
   "src/hooks/use-asset-read.ts",
   "src/hooks/use-fixed-assets-data.ts",
   "src/components/FixedAssetsRolesPanel.tsx",
+  "src/components/CapabilitiesPanel.tsx",
+  "src/components/notes/NoteEditor.tsx",
+  "src/components/notes/SmartNotesHost.tsx",
+  "src/components/notes/SmartNotesLauncher.tsx",
+  "src/components/notes/SmartNotesPanel.tsx",
+  "src/hooks/use-capabilities.ts",
+  "src/hooks/use-note-editor.ts",
+  "src/hooks/use-smart-notes.ts",
 ];

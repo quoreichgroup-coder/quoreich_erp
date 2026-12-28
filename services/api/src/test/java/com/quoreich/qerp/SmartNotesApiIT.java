@@ -91,7 +91,11 @@ class SmartNotesApiIT {
   }
 
   private JsonNode notes(String user, String module, int attendu) throws Exception {
-    return appeler(get(NOTES).param("module", module), user, attendu);
+    return chercher(user, module, "", attendu);
+  }
+
+  private JsonNode chercher(String user, String module, String texte, int attendu) throws Exception {
+    return poster(NOTES + "/search?module=" + module, user, "{\"search\":\"" + texte + "\"}", attendu);
   }
 
   @Test
@@ -150,8 +154,8 @@ class SmartNotesApiIT {
         "{\"title\":\"Confidentiel\",\"body\":\"remise 50%\",\"checklist\":[{\"text\":\"appeler\",\"done\":false}],\"pinned\":true}", 200);
     String chemin = NOTES + "/" + n.get("id").asString();
     assertThat(n.has("owner_id")).isFalse();
-    assertThat(appeler(get(NOTES).param("module", "GL").param("search", "50%"), ADMIN, 200).get("total").asInt()).isEqualTo(1);
-    assertThat(appeler(get(NOTES).param("module", "GL").param("search", "5_%"), ADMIN, 200).get("total").asInt()).isZero();
+    assertThat(chercher(ADMIN, "GL", "50%", 200).get("total").asInt()).isEqualTo(1);
+    assertThat(chercher(ADMIN, "GL", "5_%", 200).get("total").asInt()).isZero();
 
     assertThat(notes(SECOND, "GL", 200).get("total").asInt()).isZero();
     appeler(put(chemin).param("module", "GL").content("{\"expected_version\":1,\"body\":\"x\"}"), SECOND, 403);

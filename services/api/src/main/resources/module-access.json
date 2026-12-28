@@ -22,7 +22,7 @@
   {"web":["/reports"],"api":["/api/v1/reports"],"permissions":[]},
   {"web":["/admin/modules"],"api":["/api/v1/admin/modules","/api/v1/admin/invitations"],"permissions":[]},
   {"web":["/admin/backups"],"api":["/api/v1/admin/backups"],"permissions":["backups."]},
-  {"web":[],"api":["/api/v1/admin/capabilities"],"permissions":["capabilities."]},
+  {"web":["/settings?tab=capabilities"],"api":["/api/v1/admin/capabilities"],"permissions":["capabilities."]},
   {"web":[],"api":["/api/v1/notes"],"permissions":["notes."]},
   {"web":["/admin/import"],"api":["/api/v1/import"],"permissions":["accounting.import","procurement.import"]},
   {"web":[],"api":[],"exactApi":["/api/v1/import/items/{action}"],"methods":["POST"],"permissions":["inventory.import"]},

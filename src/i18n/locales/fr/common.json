@@ -364,6 +364,7 @@
     "save": "Enregistrer",
     "done": "Terminer"
   },
+  "smart_notes": { "open": "Mes notes" },
   "account": {
     "menu": "Compte utilisateur",
     "appearance": "Apparence",

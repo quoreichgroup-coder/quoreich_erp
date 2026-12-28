@@ -8,6 +8,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 const ProductionEngineering = lazy(() => import("./pages/ProductionEngineering"));
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
+import { SmartNotesHost } from "@/components/notes/SmartNotesHost";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
 import { queryClient } from "@/lib/query-client";
 import Login from "./pages/Login";
@@ -324,6 +325,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          <SmartNotesHost />
           </LanguageProvider>
         </AuthProvider>
       </BrowserRouter>
