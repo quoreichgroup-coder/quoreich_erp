@@ -1,6 +1,6 @@
 # 72. Grand livre : scan général, optimisation et avis de clôture
 
-**État : 28/12/2026. V534 à V540 écrites, branche `qualite/montee-en-charge`, pas en production. Le Scope Freeze n'est pas prononcé : il revient au propriétaire.**
+**État : 28/12/2026. V534 à V544 écrites, branche `qualite/montee-en-charge`, pas en production. Le Scope Freeze n'est pas prononcé : il revient au propriétaire.**
 
 Demande : scan général (logique métier, technique, fonctionnel), optimisation de la base, de la montée en charge et des caches, puis avis : peut-on boucler le module ?
 
@@ -57,7 +57,17 @@ Hors base : réponses de l'API compressées ; PostgreSQL réglé pour un disque 
 
 ### Montée en charge
 
-@@CHARGE@@
+Même base de 100 000 écritures, même poste (qui fait aussi tourner d'autres programmes), 15 % de saisies.
+
+| Situation | Utilisateurs | Avant : médiane / p95 | Après : médiane / p95 |
+|---|---|---|---|
+| Une action toutes les 3 s | 50 | 104 / 670 ms | 52 / 515 ms |
+| Une action toutes les 3 s | 100 | 115 / 1 543 ms | 67 / 995 ms |
+| Sans pause (débit maximal) | 100 | 2 454 / 4 329 ms, 36 appels/s | 1 440 / 2 750 ms, 63 appels/s |
+
+Aucun échec, toutes les écritures demandées acceptées, aucune anomalie d'intégrité nouvelle. Réserve : avant, l'API tournait dans un conteneur ; après, directement sur le poste, car Docker refusait d'en créer un nouveau. Une part du gain peut en venir. À refaire sur le serveur cible.
+
+Rejouer : `node scripts/volume/montee-en-charge.mjs --api http://localhost:8198 --acces <fichier> --paliers 25,50,100 --pause 3000`.
 
 ## 4. Tests
 
@@ -65,21 +75,40 @@ Hors base : réponses de l'API compressées ; PostgreSQL réglé pour un disque 
 
 **Restauration (T25).** La sauvegarde V501 de la démonstration a été rechargée dans une base jetable en 24 s, puis portée à V540 en 19 s : 26 écritures, 64 lignes, 24 341 600 au débit et au crédit, sept contrôles d'intégrité sur sept bons.
 
-## 5. Ce qui empêche encore de boucler
+## 5. Manques du scan : état
 
-| # | Exigence | Manque | Qui décide |
+Demande du propriétaire (28/12/2026) : traiter les cinq manques en même temps.
+
+| # | Exigence | Manque trouvé | État |
 |---|---|---|---|
-| R1 | WP19, T18 | La clôture annuelle est définitive ; l'exigence demande une réouverture exceptionnelle tracée. | Propriétaire |
-| R2 | WP32, T21 | L'import d'écritures ne porte ni journal ni section analytique : un compte à section obligatoire ne s'importe pas. | À construire |
-| R3 | WP26 | Pas de reprise des factures clients ouvertes (411) ; elle existe pour les fournisseurs. | À construire |
-| R4 | WP15 | TVA exigible à l'encaissement absente ; formulaire et comptes 4441 / 4449 à valider. | Expert-comptable, puis à construire |
-| R5 | WP02, WP22 | Référentiel SYSCOHADA et états financiers non validés. Point à trancher aussi : la correction par montants négatifs, refusée à la saisie (S12). | Expert-comptable |
-| R6 | T23 | V497 à V499, V510 à V519 et V530 à V540 ne sont pas en production. | Propriétaire |
+| R1 | WP19, T18 | Clôture annuelle définitive | **Fait, V541.** Réouverture exceptionnelle : droit `periods.reopen_year`, motif, autre personne (paramètre), dernier exercice clos seulement. L'écriture de résultat est contre-passée, les mois restent clos. |
+| R2 | WP32, T21 | Import d'écritures sans journal ni section | **Fait, V542.** Deux colonnes facultatives ; un ancien fichier donne le même résultat. |
+| R3 | WP26 | Pas de reprise des factures clients ouvertes | **Fait, V543.** Même règle que les fournisseurs : tout ou rien, aucune écriture, concordance du 411, lot annulable. |
+| R4 | WP15 | TVA à l'encaissement absente | **Fait, V544.** Code TVA avec compte d'attente ; transfert à chaque règlement, annulation et avoir compris. |
+| R5 | WP02, WP22 | Référentiel et états non validés | **Dossier prêt** (`73-dossier-de-validation-expert-comptable`). La signature revient à l'expert-comptable. |
+| R6 | T23 | V497 à V499, V510 à V519 et V530 à V544 ne sont pas en production | Accord du propriétaire. |
 
-Limites acceptables pour le MVP : pas de période spéciale (13e mois), pas de règle de comptes datée, part de saisie automatique non mesurée.
+### Limites déclarées de V544
 
-Restent aussi, sans bloquer : le grand livre en version nuage est recalculé à chaque page de 1 000 lignes ; changer la longueur des comptes bloque un court instant la création de comptes des autres sociétés ; une réévaluation annulée ne se refait pas à la même date.
+- **TVA des acomptes reçus.** QUOREICH ne la calcule pas à la réception. Le CGI du Burkina (édition 2023, art. 316) la dit exigible dès l'encaissement pour les services et travaux. Point 4 du dossier : à trancher avant d'ouvrir le module à une société de services assujettie.
+- Une facture reprise à l'ouverture ne porte pas de détail de TVA.
+- Notes de frais, lignes de trésorerie et avoirs fournisseurs sans facture restent à la facture.
+
+### Trouvé pendant la construction
+
+| Défaut | Correction |
+|---|---|
+| La carte de concordance affichait sa clé technique (`opening_concordance.concordante`) dans Clients et Fournisseurs quand le grand livre n'avait pas été ouvert avant. Même risque pour les codes TVA et les grilles de Trésorerie. | Chaque composant charge ses libellés ; le test `libelles-charges.test.ts` remonte les imports et refuse toute récidive. |
+| Le parcours 91 tirait une année au hasard : une cession ne s'annulait plus après certains passages. | Période toujours croissante. |
+
+### Décision rappelée
+
+La clôture exige les modules Trésorerie et Gestion des stocks. Le propriétaire a choisi le 20/12/2026 d'activer ces modules, sans changer le code (tutoriel, A1). Rien n'est changé ici.
+
+### Limites acceptables pour le MVP
+
+Pas de période spéciale (13e mois), pas de règle de comptes datée, part de saisie automatique non mesurée. Le grand livre en version nuage est recalculé à chaque page de 1 000 lignes. Changer la longueur des comptes bloque un court instant la création de comptes des autres sociétés. Une réévaluation annulée ne se refait pas à la même date.
 
 ## 6. À étendre plus tard à toute l'application
 
-@@RESTE@@ règles d'accès d'autres modules sont encore évaluées à chaque ligne. La méthode de V534 s'y applique telle quelle, module par module, avec sa mesure.
+417 règles de lecture, sur 310 tables d'autres modules, sont encore évaluées à chaque ligne. La méthode de V534 s'y applique telle quelle, module par module, avec sa mesure.
