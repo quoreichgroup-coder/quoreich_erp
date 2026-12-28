@@ -39,7 +39,7 @@
   "previous": "Previous",
   "next": "Next",
   "tenantMismatch": "The response does not match the current company.",
-  "resumedAt": "Resumption time",
+  "resumedAt": "Restart time",
   "cancel": "Cancel",
   "states": {
     "RUNNING": "Running",

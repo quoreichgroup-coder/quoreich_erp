@@ -23,7 +23,7 @@ export type DowntimeContributions = {
 };
 export type ReportFilter = { from: string; to: string; site_id: string; line_id: string; point_id: string; shift_id: string };
 
-export const percentText = (value: number) => `${formatNumber(value, { maximumFractionDigits: 2 })} %`;
+export const percentText = (value: number) => `${formatNumber(value, { maximumFractionDigits: 2 })}\u00a0%`;
 /** Un chiffre si tout est prouvé, deux bornes s'il manque des preuves, sinon « Non calculable ». */
 export function availabilityText(measures: DowntimeMeasures, t: TFunction<"downtime">): string {
   if (measures.availability !== null) return percentText(measures.availability);

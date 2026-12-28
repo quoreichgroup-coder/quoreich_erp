@@ -88,7 +88,7 @@ describe("Indicateurs provisoires", () => {
     expect(title).toContain("Provisoire, non officiel");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ from: "2026-03-02", availability: 92.5 });
-    expect(rows[2]).toMatchObject({ point: "Total", availability: "Non calculable", availabilityLow: 89.17, availabilityHigh: 92.5, figure: expect.stringContaining("96,66 %") });
+    expect(rows[2]).toMatchObject({ point: "Total", availability: "Non calculable", availabilityLow: 89.17, availabilityHigh: 92.5, figure: expect.stringContaining("96,66\u00a0%") });
     fireEvent.click(screen.getByTestId("dt-export-causes-pdf"));
     expect(exported.mock.calls[1][1].map((row: { reason: string; cumulative: number }) => [row.reason, row.cumulative])).toEqual([["M1 · Panne", 75], ["À qualifier", 100]]);
   });
