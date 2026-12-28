@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "552";
+  private static final String DERNIERE_MIGRATION = "553";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -478,6 +478,7 @@ class SchemaMigrationIT {
           "production_order", // V381
           "check_availability_on_production_order", // V384
           "revalue_receipt_layers", // V551
+          "assign_stock_posting_seq", "assign_import_allocation_seq", "guard_backdated_stock_movement", "inventory_month_end_replay", // V553
           "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
@@ -1426,6 +1427,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
+          "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",

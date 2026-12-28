@@ -77,6 +77,9 @@ class ProductionIT {
       }
       s.execute("INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason)"
           + " SELECT t,soap,'adjustment',-2,i.average_cost,wh,'2026-11-10',admin,'posted','Vente du même jour' FROM ctx JOIN public.items i ON i.id=soap");
+      // V553 : vente saisie après la clôture de l'ordre et datée avant elle ; avant V553, la clôture des Stocks refusait.
+      s.execute("INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason)"
+          + " SELECT t,soap,'adjustment',-1,i.average_cost,wh,'2026-11-08',admin,'posted','Vente saisie en retard' FROM ctx JOIN public.items i ON i.id=soap");
       s.execute("SELECT public.close_inventory_period('2026-11')");
       try (var r = s.executeQuery("SELECT o->>'variance_to_stock',(SELECT status FROM public.period_locks l WHERE l.tenant_id=t AND l.period='2026-11' AND l.module='INVENTORY') FROM ctx")) {
         assertThat(r.next()).isTrue();

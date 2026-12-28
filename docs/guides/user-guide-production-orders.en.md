@@ -65,4 +65,3 @@ If an action fails because the network dropped, repeat the same entry. QERP reco
 
 - A created order cannot be edited. Cancel it and create it again.
 - The list shows the 200 most recent orders.
-- A late stock movement dated before a cost change of the product causes the inventory closing to be refused. Date it on the order's closing date or later.

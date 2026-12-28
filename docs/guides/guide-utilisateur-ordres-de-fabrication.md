@@ -65,4 +65,3 @@ Si une action échoue par coupure réseau, refaites la même saisie. QERP reconn
 
 - Un ordre créé ne se modifie pas. Annulez-le et recréez-le.
 - La liste montre les 200 ordres les plus récents.
-- Un mouvement de stock saisi en retard, daté avant un changement de coût du produit, fait refuser la clôture des Stocks. Datez-le du jour de la clôture de l'ordre ou après.
