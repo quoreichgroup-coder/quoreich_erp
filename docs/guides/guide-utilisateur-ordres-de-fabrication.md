@@ -30,6 +30,15 @@ L'annulation demande un motif. Elle est refusée dès qu'un composant est sorti 
 
 Le contrôle suit **Stocks → Paramètres → Traitement → Contrôle de disponibilité** : arrêté, avertir ou bloquer.
 
+## Composant sans coût moyen
+
+Un composant jamais entré en stock avec un prix compte pour 0. L'ordre l'affiche avant le lancement. Entrez-le en stock avec son prix, puis lancez.
+
+**Production → Paramètres → Composant sans coût moyen au lancement** fixe la règle : ne pas contrôler, avertir (par défaut) ou bloquer le lancement.
+
+- **Lancé malgré l'avertissement.** Le coût prévu reste figé. Le produit entre en stock sous-évalué jusqu'à la clôture de l'ordre.
+- **Composant sorti à un coût de 0.** Le coût réel est lui aussi sous-évalué. L'ordre le signale, même clôturé.
+
 ## Contrôles des saisies
 
 - **Date.** Une date future est refusée. Un mois dont les Stocks sont clôturés est refusé, même pour des minutes seules.

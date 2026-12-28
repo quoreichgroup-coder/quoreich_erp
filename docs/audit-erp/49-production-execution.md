@@ -206,16 +206,17 @@ Mesure sur 10 000 ordres et 40 000 mouvements, résultats identiques (PostgreSQL
 | Lots d'un ordre | 42 ms | moins de 1 ms |
 | Arbre d'un lot (code inchangé) | 119 ms | 76 ms |
 
-## Justesse comptable (lot 2 après MVP, V551 et V552, 28/12/2026)
+## Justesse comptable (lot 2 après MVP, V551, V552 et V554, 28/12/2026)
 
 | Défaut | Correction |
 |---|---|
 | D1 | L'écart de clôture est une revalorisation datée (`stock_revaluations`), répartie sur les couches de l'ordre encore en stock et rejouée par `inventory_month_end_snapshot`. La part suit les quantités de **cet ordre**, et non plus tout le stock de l'article. Les ordres déjà clôturés sont repris si rien n'a bougé, sinon signalés. |
 | D4 | Une confirmation et sa contre-passation contrôlent la période des Stocks. |
+| D5 | `missing_cost_control` (avertir par défaut, décision du propriétaire) : l'ordre nomme les composants sans coût moyen, le lancement peut être bloqué, une sortie à un coût de 0 reste signalée. |
 | D6 | `wip_post` au dernier jour d'un mois terminé ; `wip_cancel` avec motif contre-passe les deux écritures à leurs dates ; « à refaire » si un fait du mois a changé. |
 | D10 | `production_close_issues` alimente l'étape 14 de `gl_close_checklist`, au niveau `production_settings.close_control` (avertir par défaut). |
 | D13 | `check_confirmed_quantity` (vrai) : enchaînement des opérations et quantité de l'ordre avec `over_receipt_pct`. |
 | D15 | `allow_future_dates` (faux) ; la clôture ne précède pas le dernier fait de l'ordre. |
 
-Une écriture d'écart ou d'en-cours ne se contre-passe plus seule depuis le grand livre. Restent à décider : D5 (composant sans coût
-moyen) et D14 (consommation automatique sur le rebut). Tests : `production-closing.sql`, `production-controls.sql`, parcours 136.
+Une écriture d'écart ou d'en-cours ne se contre-passe plus seule depuis le grand livre. Reste à décider : D14
+(consommation automatique sur le rebut). Tests : `production-closing.sql`, `production-controls.sql`, `production-missing-cost.sql`, parcours 136.

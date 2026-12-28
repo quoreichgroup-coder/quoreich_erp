@@ -14,7 +14,7 @@ function show() {
 }
 beforeEach(() => {
   settings = { tenant_id: "tenant", approval_second_person: true, backflush_default: false, require_activity_rate: true,
-    release_requires_availability: false, over_receipt_pct: 0, check_confirmed_quantity: true, allow_future_dates: false, close_control: "warning", updated_at: null, can_edit: true, events: [] };
+    release_requires_availability: false, over_receipt_pct: 0, check_confirmed_quantity: true, allow_future_dates: false, close_control: "warning", missing_cost_control: "warning", updated_at: null, can_edit: true, events: [] };
   backend.request.mockReset();
   backend.request.mockImplementation(async (_tenant, action, data) => {
     if (action === "item_policy") settings = { ...settings, item_policies: [{ item_id: data.item_id, item_code: "C-1", item_name: "Flour", backflush: data.backflush }] };
@@ -61,4 +61,13 @@ it("sets automatic consumption for one stocked item with a reason", async () => 
   fireEvent.click(apply);
   await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "item_policy", { item_id: "c1", backflush: true, reason: "Vrac" }));
   expect(await screen.findByText(/C-1 · Flour · consommé automatiquement/)).toBeInTheDocument();
+});
+it("saves what happens when a component has no average cost", async () => {
+  show();
+  const level = await screen.findByLabelText("Composant sans coût moyen au lancement");
+  expect(level).toHaveValue("warning");
+  fireEvent.change(level, { target: { value: "block" } });
+  fireEvent.change(screen.getByLabelText("Motif du changement"), { target: { value: "Coûts exigés" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "save", { missing_cost_control: "block", reason: "Coûts exigés" }));
 });

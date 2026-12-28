@@ -524,7 +524,8 @@
       "approval_second_person": "Approval by another person",
       "check_confirmed_quantity": "Check confirmed quantities",
       "allow_future_dates": "Accept future dates on the shop floor",
-      "close_control": "Production in the general ledger close"
+      "close_control": "Production in the general ledger close",
+      "missing_cost_control": "Component without average cost at release"
     },
     "help": {
       "backflush_default": "Default for new orders; an item may have its own setting. Off: every issue is entered.",
@@ -533,7 +534,8 @@
       "over_receipt_pct": "0: never receive more than the order quantity.",
       "check_confirmed_quantity": "On: an operation cannot process more than the good parts of the previous one, and the last one cannot exceed the order and its tolerance.",
       "allow_future_dates": "Off: an issue, a confirmation, a receipt or a close dated tomorrow is refused.",
-      "close_control": "Completed orders to close, work in progress of the month to post or to redo."
+      "close_control": "Completed orders to close, work in progress of the month to post or to redo.",
+      "missing_cost_control": "A component without average cost counts as 0: the product enters stock undervalued."
     },
     "itemPolicyForm": "Set an item",
     "itemPolicyItem": "Stocked item",
@@ -541,6 +543,11 @@
     "itemPolicyDefault": "company setting applies",
     "itemPolicyApply": "Apply to item",
     "itemPolicyReason": "Reason for the item setting",
+    "missingCost": {
+      "off": "Do not check",
+      "warning": "Warn",
+      "block": "Block the release"
+    },
     "closeControl": {
       "off": "Do not check",
       "info": "Inform",
@@ -549,6 +556,9 @@
     }
   },
   "orders": {
+    "missingCostCreated": "No average cost: {{items}}. The planned cost will count them as 0. Receive them into stock with their price before releasing the order.",
+    "missingCostReleased": "Order released without average cost for: {{items}}. The planned cost counts them as 0, so the product enters stock undervalued. Closing the order takes up the actual cost.",
+    "missingCostIssued": "Issued at a cost of 0: {{items}}. The actual cost of the order is undervalued. Check the price of their stock receipt.",
     "title": "Production orders",
     "loading": "Loading orders…",
     "filterStatus": "Status",

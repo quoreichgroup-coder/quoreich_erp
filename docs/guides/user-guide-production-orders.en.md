@@ -30,6 +30,15 @@ Cancelling requires a reason. It is refused once a component has been issued or 
 
 The check follows **Inventory → Settings → Processing → Availability check**: off, warn or block.
 
+## Component without average cost
+
+A component never received with a price counts as 0. The order shows it before the release. Receive it into stock with its price, then release.
+
+**Production → Settings → Component without average cost at release** sets the rule: do not check, warn (default) or block the release.
+
+- **Released despite the warning.** The planned cost stays frozen. The product enters stock undervalued until the order is closed.
+- **Component issued at a cost of 0.** The actual cost is undervalued too. The order shows it, even once closed.
+
 ## Entry checks
 
 - **Date.** A future date is refused. A month whose Inventory is closed is refused, even for minutes only.
