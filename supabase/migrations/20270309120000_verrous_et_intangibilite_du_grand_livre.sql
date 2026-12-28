@@ -241,7 +241,8 @@ CREATE OR REPLACE FUNCTION public.analytic_value_scope(_value uuid) RETURNS uuid
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN /* company_module_guard */
   PERFORM public.require_company_module('GL');
-  IF NOT EXISTS (SELECT 1 FROM public.analytic_values v WHERE v.id = _value AND v.tenant_id = public.get_user_tenant_id(auth.uid())) THEN
+  -- Sans utilisateur (déclencheur, reprise), la fonction appelante a déjà fixé la société : le contrôle budgétaire en dépend.
+  IF auth.uid() IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.analytic_values v WHERE v.id = _value AND v.tenant_id = public.get_user_tenant_id(auth.uid())) THEN
     RETURN '{}';
   END IF;
   RETURN qerp_module_internal.analytic_value_scope($1);
