@@ -2,6 +2,7 @@ package com.quoreich.qerp.modules.ledger;
 
 import static com.quoreich.qerp.platform.Sql.args;
 
+import com.quoreich.qerp.platform.ApiRefusal;
 import com.quoreich.qerp.platform.Sql;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -651,7 +652,8 @@ public class LedgerController {
   @PutMapping("/annex-notes/{code}/text")
   @Operation(operationId = "saveAnnexNoteText", summary = "Rédiger le commentaire d'une note annexe (droit accounting.annex)")
   public JsonNode saveAnnexNoteText(@PathVariable String code, @RequestBody Map<String, Object> b) {
-    return sql.upsertWith("annex_note_texts", Map.of("note_code", code, "period_end", b.get("period_end"), "body", b.get("body")),
+    if (b.get("period_end") == null) throw new ApiRefusal(400, "Date d'arrêté obligatoire");
+    return sql.upsertWith("annex_note_texts", Map.of("note_code", code, "period_end", b.get("period_end"), "body", b.get("body") == null ? "" : b.get("body")),
         Set.of("note_code", "period_end", "body", "updated_at", "updated_by"), List.of("tenant_id", "note_code", "period_end"),
         Map.of("updated_at", "now()", "updated_by", "auth.uid()"));
   }

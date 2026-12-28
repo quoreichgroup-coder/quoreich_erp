@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "533";
+  private static final String DERNIERE_MIGRATION = "540";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -1030,7 +1030,11 @@ class SchemaMigrationIT {
           // V530 à V533 — numérotation des comptes généraux.
           "gl_account_prefix", "gl_account_groups", "gl_account_scope", "gl_account_ancestor_codes", "complete_gl_account_code", "resolve_gl_account",
           "gl_account_code_pattern", "gl_account_code_completes", "set_gl_account_code_settings", "simulate_gl_code_completion",
-          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references");
+          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references",
+          // V535 — société portée par les lignes d'écriture.
+          "set_journal_line_tenant", "guard_journal_entry_tenant",
+          // V538 — verrou du brouillon dont une ligne change.
+          "lock_draft_entry_of_line");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1737,7 +1741,10 @@ class SchemaMigrationIT {
           // V510 — date comptable des factures fournisseurs.
           "ap_invoices/trg_ap_invoice_posting_date",
           // V515 — comptes des paramètres de trésorerie, rapprochement d'un mouvement enregistré après le relevé.
-          "treasury_settings/trg_guard_treasury_setting_accounts", "bank_transactions/trg_auto_match_new_movement");
+          "treasury_settings/trg_guard_treasury_setting_accounts", "bank_transactions/trg_auto_match_new_movement",
+          // V535 — société portée par les lignes d'écriture.
+          "journal_lines/trg_aa_journal_line_tenant", "journal_entries/trg_guard_journal_entry_tenant",
+          "journal_lines/trg_ab_lock_draft_entry");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

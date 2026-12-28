@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { useGLPeriods } from "@/hooks/use-gl-data";
 import { useGlAccountOptions } from "@/hooks/use-accounting-setup";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { useAdoptLedgerEntries } from "@/hooks/use-treasury-accounts";
 import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
@@ -39,7 +40,8 @@ import {
  */
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const today = () => new Date().toISOString().slice(0, 10);
-const yearStart = () => `${new Date().getFullYear()}-01-01`;
+/** Début de l'exercice en cours de la société ; à défaut d'exercice ouvert, de l'année civile. */
+const useYearStart = () => useCurrentFiscalYear()?.start_date ?? `${new Date().getFullYear()}-01-01`;
 const SEVERITY: Record<string, [string, string]> = lazyValue(() => ({ critical: ["error", tr("gl:control.critique")], warning: ["warning", tr("gl:control.a_examiner")], info: ["info", tr("gl:control.information")] }));
 
 const tabs = lazyValue(() => ([
@@ -88,7 +90,9 @@ function ReviewDialog({ finding, onClose }: { finding: GlFinding; onClose: () =>
 }
 
 function Anomalies({ canReview }: { canReview: boolean }) {
-  const [from, setFrom] = useState(yearStart());
+  const start = useYearStart();
+  const [picked, setFrom] = useState<string | null>(null);
+  const from = picked ?? start;
   const [to, setTo] = useState(today());
   const [showReviewed, setShowReviewed] = useState(false);
   const [open, setOpen] = useState<GlFinding | null>(null);
@@ -218,7 +222,9 @@ function Integrite() {
 }
 
 function PisteAudit() {
-  const [from, setFrom] = useState(yearStart());
+  const start = useYearStart();
+  const [picked, setFrom] = useState<string | null>(null);
+  const from = picked ?? start;
   const [to, setTo] = useState(today());
   const [search, setSearch] = useState("");
   const q = useGlAuditTrail(from, to);
@@ -283,8 +289,9 @@ function Simulateur() {
   const accounts = useGlAccountOptions();
   const options = (accounts.data ?? []).filter((a) => a.active);
   const [lines, setLines] = useState<SimLine[]>([{ account: "", debit: "", credit: "" }, { account: "", debit: "", credit: "" }]);
-  const debit = lines.reduce((s, l) => s + num(l.debit), 0);
-  const credit = lines.reduce((s, l) => s + num(l.credit), 0);
+  const cents = (v: number) => Math.round(v * 100) / 100; // 0,1 + 0,2 vaut 0,3 pour la base
+  const debit = cents(lines.reduce((s, l) => s + num(l.debit), 0));
+  const credit = cents(lines.reduce((s, l) => s + num(l.credit), 0));
   const issues = useMemo(() => {
     const out: string[] = [];
     if (lines.some((l) => (num(l.debit) || num(l.credit)) && !l.account)) out.push(tr("gl:control.une_ligne_chiffree_n_a_pas_de"));
@@ -328,7 +335,7 @@ export default function GLControl() {
   const [activeTab, setActiveTab] = useState<(typeof tabs)[number]["id"]>(initial);
   const { data: access } = useMyAccess();
   const canReview = (access?.permissions ?? []).includes("accounting.controls");
-  const findings = useGlFindings(yearStart(), today());
+  const findings = useGlFindings(useYearStart(), today());
   const integrity = useGlIntegrity();
   const recon = useGlReconciliation(today());
   const { data: periods = [] } = useGLPeriods();

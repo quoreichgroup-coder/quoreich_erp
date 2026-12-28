@@ -137,7 +137,7 @@ export function useGlOpeningSettings() {
     queryFn: async (): Promise<{ ap_concordance: ApConcordanceMode }> => {
       const rows = isApiEnabled()
         ? await apiGet<{ ap_concordance: ApConcordanceMode }[]>("/api/v1/gl/opening-settings")
-        : ((await db.from("gl_opening_settings").select("ap_concordance")).data ?? []);
+        : await db.from("gl_opening_settings").select("ap_concordance").then(({ data, error }: any) => { if (error) throw error; return data ?? []; });
       return { ap_concordance: rows[0]?.ap_concordance ?? "warn" };
     },
   });

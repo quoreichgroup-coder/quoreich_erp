@@ -71,7 +71,7 @@ export function useVatSettings() {
     queryFn: async (): Promise<{ post_settlement: boolean }> => {
       const rows = isApiEnabled()
         ? await apiGet<{ post_settlement: boolean }[]>("/api/v1/gl/vat-settings")
-        : ((await db.from("gl_vat_settings").select("post_settlement")).data ?? []);
+        : await db.from("gl_vat_settings").select("post_settlement").then(({ data, error }: any) => { if (error) throw error; return data ?? []; });
       return { post_settlement: rows[0]?.post_settlement ?? true };
     },
   });

@@ -961,7 +961,8 @@
     "importer": "Importer",
     "attributs_personnalises": "Attributs personnalisés",
     "ajouter_un_compte": "Ajouter un compte",
-    "nombre_de_comptes": "{{n}} comptes"
+    "nombre_de_comptes": "{{n}} comptes",
+    "droit_plan_requis": "Droit requis : gérer le plan comptable"
   },
   "account_statements": {
     "income_title": "Compte de résultat du {{from}} au {{to}}",
@@ -1153,7 +1154,9 @@
     "import_d_ecritures": "Import d'écritures",
     "a_approuver": "À approuver",
     "lot_drafts_one": "{{count}} brouillon",
-    "lot_drafts_other": "{{count}} brouillons"
+    "lot_drafts_other": "{{count}} brouillons",
+    "periode_v0": "Période {{v0}}",
+    "toutes_les_periodes_titre": "Toutes périodes"
   },
   "journal_entries": {
     "nouvelle_ecriture": "Nouvelle écriture",
@@ -1231,7 +1234,8 @@
     "source": "Source",
     "grand_livre": "Grand livre",
     "exporter": "Exporter",
-    "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}"
+    "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}",
+    "axe_sur_compte": "{{axe}} sur le compte {{compte}}"
   },
   "vat": {
     "declaration_de_tva": "Déclaration de TVA",

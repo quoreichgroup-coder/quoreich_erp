@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { AFTER_POSTING } from "@/hooks/use-journal-data";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -51,7 +52,7 @@ export function useGlEntryImportRows(importId: string | null) {
 }
 
 function refresh(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["gl-entry-imports", "gl-entry-import-rows", "journal-entries", "gl-trial-balance", "account-balances"]) {
+  for (const k of ["gl-entry-imports", "gl-entry-import-rows", ...AFTER_POSTING]) {
     qc.invalidateQueries({ queryKey: [k] });
   }
 }

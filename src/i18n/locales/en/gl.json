@@ -961,7 +961,8 @@
     "importer": "Import",
     "attributs_personnalises": "Custom attributes",
     "ajouter_un_compte": "Add an account",
-    "nombre_de_comptes": "{{n}} accounts"
+    "nombre_de_comptes": "{{n}} accounts",
+    "droit_plan_requis": "Right required: manage the chart of accounts"
   },
   "account_statements": {
     "income_title": "Income statement from {{from}} to {{to}}",
@@ -1153,7 +1154,9 @@
     "import_d_ecritures": "Entry import",
     "a_approuver": "To approve",
     "lot_drafts_one": "{{count}} draft",
-    "lot_drafts_other": "{{count}} drafts"
+    "lot_drafts_other": "{{count}} drafts",
+    "periode_v0": "Period {{v0}}",
+    "toutes_les_periodes_titre": "All periods"
   },
   "journal_entries": {
     "nouvelle_ecriture": "New entry",
@@ -1231,7 +1234,8 @@
     "source": "Source",
     "grand_livre": "General ledger",
     "exporter": "Export",
-    "ecritures_page_sur": "{{n}} entries · page {{page}} of {{pages}}"
+    "ecritures_page_sur": "{{n}} entries · page {{page}} of {{pages}}",
+    "axe_sur_compte": "{{axe}} on account {{compte}}"
   },
   "vat": {
     "declaration_de_tva": "VAT return",
