@@ -32,7 +32,8 @@ BEGIN
   SELECT c.oid, format('%I.%I', n.nspname, c.relname), 0, format('%%A%%.tenant_id = %L', _s)
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-   WHERE c.relkind = 'r' AND n.nspname IN ('public', 'qerp_module_internal');
+   -- qerp_notes (V562) : notes personnelles, dans un schéma fermé mais données de la société.
+   WHERE c.relkind = 'r' AND n.nspname IN ('public', 'qerp_module_internal', 'qerp_notes');
 
   -- Anciennes lignes sans société (tenant_id facultatif) : rattachées par leur pièce parente.
   FOR _r IN
