@@ -20,13 +20,32 @@ Only the administrator has these permissions by default. For other users, create
 3. **Issue** the components. Enter the quantity on each line.
 4. **Confirm** the minutes, yield and scrap of each operation.
 5. **Receive into stock** the finished product, in one or more receipts, at the planned unit cost.
-6. **Technically complete**, then **Close**. The variance between the actual cost and the received value goes to stock for the part still on hand. The rest stays in expenses.
+6. **Technically complete**, then **Close**. The variance between the actual cost and the received value goes to stock for this order's parts still on hand, in every warehouse. The rest stays in expenses.
+
+The closing date cannot be earlier than the order's last fact, or the product's last stock movement.
 
 Cancelling requires a reason. It is refused once a component has been issued or an operation confirmed.
 
 ## Availability at release
 
 The check follows **Inventory → Settings → Processing → Availability check**: off, warn or block.
+
+## Entry checks
+
+- **Date.** A future date is refused. A month whose Inventory is closed is refused, even for minutes only.
+- **Quantity.** An operation cannot process more than the good parts of the previous one. The last one cannot exceed the order and its tolerance.
+- **Reversal.** Start with the last operation.
+
+**Production → Settings** lets you accept future dates and turn off the quantity check.
+
+## Month end
+
+1. Close the completed orders.
+2. Under **Production orders**, choose the month in **Work in progress**, then post it. The entry is dated on the last day and reversed the next day.
+3. If "To redo" appears, facts of the month have changed. **Cancel** with a reason, then post again.
+4. Close Inventory, then the general ledger.
+
+The general ledger close reports the orders to close and the work in progress that is missing or to redo. Set the level in **Production → Settings**: do not check, inform, warn or block.
 
 ## Batches
 
@@ -46,4 +65,3 @@ If an action fails because the network dropped, repeat the same entry. QERP reco
 
 - A created order cannot be edited. Cancel it and create it again.
 - The list shows the 200 most recent orders.
-- An order closed with a variance may cause the period's inventory closing to be refused. The fix is planned in lot 2.

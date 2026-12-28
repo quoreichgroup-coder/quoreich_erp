@@ -39,17 +39,17 @@ BEGIN
  INSERT INTO public.items(id,tenant_id,code,name,unit_id,procurement_mode) VALUES(product,t,'ORD-P','Order product',unit,'manufactured'),
   (component,t,'ORD-C','Order component',unit,'purchased');
  INSERT INTO public.production_boms(id,tenant_id,code,site_id,item_id,unit_id,base_quantity,created_by,updated_by,state,valid_from,valid_until)
- VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2027-01-01','2030-01-01');
+ VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2026-01-01','2030-01-01');
  INSERT INTO public.production_bom_lines(tenant_id,bom_id,position,item_id,unit_id,quantity) VALUES(t,bom,10,component,unit,7);
  INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason)
- VALUES(t,component,'adjustment',100,50,wh,'2027-03-01',admin,'posted','Stock initial');
+ VALUES(t,component,'adjustment',100,50,wh,'2026-03-01',admin,'posted','Stock initial');
 
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  binding:=public.production_resources('bind',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'site_id',site,'work_center_id',wc,'source_version',1));
  routing:=public.production_routing('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'source_bom_id',bom,'source_bom_version',1,
   'name','Order assembly','operations',jsonb_build_array(jsonb_build_object('name','Assembly','binding_id',binding->'id','binding_version',1,'setup_minutes','10','run_minutes','2'))));
- routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2027-02-01','valid_until','2029-01-01'));
+ routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2026-02-01','valid_until','2029-01-01'));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reviewer)::text,true);
  routing:=public.production_routing('approve',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',2));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
@@ -66,15 +66,15 @@ BEGIN
  INSERT INTO public.production_forecasts(id,tenant_id,version,filename,created_by,request_id,payload_hash,line_count)
  VALUES(f1,t,1,'v1.csv',admin,gen_random_uuid(),'\x01',2),(f2,t,2,'v2.csv',admin,gen_random_uuid(),'\x02',1);
  INSERT INTO public.production_forecast_lines(forecast_id,position,source_ref,site_id,site_code,item_id,item_code,unit_id,unit_name,need_date,quantity)
- VALUES(f1,1,'L1',site,'ORD',product,'ORD-P',unit,'u','2027-03-10',10),(f1,2,'L2',site,'ORD',component,'ORD-C',unit,'u','2027-03-10',5),
-  (f2,1,'L1',site,'ORD',product,'ORD-P',unit,'u','2027-03-10',12);
+ VALUES(f1,1,'L1',site,'ORD',product,'ORD-P',unit,'u','2026-03-10',10),(f1,2,'L2',site,'ORD',component,'ORD-C',unit,'u','2026-03-10',5),
+  (f2,1,'L1',site,'ORD',product,'ORD-P',unit,'u','2026-03-10',12);
  p1:=gen_random_uuid();
  INSERT INTO public.production_demand_plans(id,tenant_id,version,forecast_id,site_code,item_code,need_date,forecast_quantity,sales_quantity,demand_quantity,simulation,created_by)
- VALUES(p1,t,1,f1,'ORD','ORD-P','2027-03-10',10,0,10,'{}',admin),(gen_random_uuid(),t,2,f1,'ORD','ORD-C','2027-03-10',5,0,5,'{}',admin);
+ VALUES(p1,t,1,f1,'ORD','ORD-P','2026-03-10',10,0,10,'{}',admin),(gen_random_uuid(),t,2,f1,'ORD','ORD-C','2026-03-10',5,0,5,'{}',admin);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  payload:=jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'demand_plan_id',p1,'version_id',version->'id','quantity','3',
-  'start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh);
+  'start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh);
  o:=public.production_order('convert',payload);
  replay:=public.production_order('convert',payload);
  IF replay<>o OR o->>'demand_plan_id'<>p1::text OR (o->>'quantity')::numeric<>3 OR o->>'status'<>'created' THEN
@@ -85,7 +85,7 @@ BEGIN
  EXECUTE 'RESET ROLE';
  p2:=gen_random_uuid();
  INSERT INTO public.production_demand_plans(id,tenant_id,version,forecast_id,site_code,item_code,need_date,forecast_quantity,sales_quantity,demand_quantity,simulation,created_by)
- VALUES(p2,t,3,f2,'ORD','ORD-P','2027-03-10',12,0,12,'{}',admin);
+ VALUES(p2,t,3,f2,'ORD','ORD-P','2026-03-10',12,0,12,'{}',admin);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reader)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  d:=public.production_order('demands',jsonb_build_object('expected_tenant',t));

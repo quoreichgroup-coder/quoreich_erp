@@ -39,17 +39,17 @@ BEGIN
  INSERT INTO public.items(id,tenant_id,code,name,unit_id,procurement_mode) VALUES(product,t,'ORD-P','Order product',unit,'manufactured'),
   (component,t,'ORD-C','Order component',unit,'purchased');
  INSERT INTO public.production_boms(id,tenant_id,code,site_id,item_id,unit_id,base_quantity,created_by,updated_by,state,valid_from,valid_until)
- VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2027-01-01','2030-01-01');
+ VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2026-01-01','2030-01-01');
  INSERT INTO public.production_bom_lines(tenant_id,bom_id,position,item_id,unit_id,quantity) VALUES(t,bom,10,component,unit,7);
  INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason)
- VALUES(t,component,'adjustment',100,50,wh,'2027-03-01',admin,'posted','Stock initial');
+ VALUES(t,component,'adjustment',100,50,wh,'2026-02-25',admin,'posted','Stock initial');
 
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  binding:=public.production_resources('bind',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'site_id',site,'work_center_id',wc,'source_version',1));
  routing:=public.production_routing('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'source_bom_id',bom,'source_bom_version',1,
   'name','Order assembly','operations',jsonb_build_array(jsonb_build_object('name','Assembly','binding_id',binding->'id','binding_version',1,'setup_minutes','10','run_minutes','2'))));
- routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2027-02-01','valid_until','2029-01-01'));
+ routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2026-02-01','valid_until','2029-01-01'));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reviewer)::text,true);
  routing:=public.production_routing('approve',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',2));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
@@ -61,7 +61,7 @@ BEGIN
  IF version->>'state'<>'approved' THEN RAISE EXCEPTION 'Version not approved: %',version; END IF;
 
  -- Création.
- payload:=jsonb_build_object('expected_tenant',t,'request_id',key,'version_id',version->'id','quantity','6','start_date','2027-03-02',
+ payload:=jsonb_build_object('expected_tenant',t,'request_id',key,'version_id',version->'id','quantity','6','start_date','2026-02-26',
   'issue_warehouse_id',wh,'receipt_warehouse_id',wh);
  PERFORM pg_temp.pp_order_refusal('approver without production.order cannot create an order','create',payload,'42501');
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
@@ -76,7 +76,7 @@ BEGIN
  RAISE NOTICE 'PASS order copies the approved version: 14 components and 14 minutes for 6 products, idempotent';
  comp_id:=(o->'components'->0->>'id')::uuid; op_id:=(o->'operations'->0->>'id')::uuid;
  PERFORM pg_temp.pp_order_refusal('components cannot be issued before release','issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'id',o->'id','date','2027-03-02','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1'))),'55000');
+  'id',o->'id','date','2026-02-26','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1'))),'55000');
 
  -- Lancement.
  PERFORM pg_temp.pp_order_refusal('release refuses a stale order','release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','row_version',9),'40001');
@@ -92,15 +92,15 @@ BEGIN
  -- Sorties et retours.
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reader)::text,true);
  PERFORM pg_temp.pp_order_refusal('reader cannot issue components','issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'id',o->'id','date','2027-03-02','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1'))),'42501');
+  'id',o->'id','date','2026-02-26','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1'))),'42501');
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  PERFORM pg_temp.pp_order_refusal('issue beyond stock is refused','issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'id',o->'id','date','2027-03-02','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1000'))),'QG015');
- o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+  'id',o->'id','date','2026-02-26','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1000'))),'QG015');
+ o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-02-26',
   'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','10'))));
  PERFORM pg_temp.pp_order_refusal('return beyond the net issue is refused','return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'id',o->'id','date','2027-03-02','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','20'))),'22023');
- o:=public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-03',
+  'id',o->'id','date','2026-02-26','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','20'))),'22023');
+ o:=public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-02-27',
   'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','2'))));
  IF (o->>'issued_value')::numeric<>500 OR (o->>'returned_value')::numeric<>100 OR (o->'components'->0->>'available')::numeric<>92 THEN
   RAISE EXCEPTION 'Wrong issue/return: %',o; END IF;
@@ -113,24 +113,24 @@ BEGIN
 
  -- Confirmations.
  o:=public.production_order('confirm',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','operation_id',op_id,
-  'date','2027-03-04','yield_quantity','6','minutes','15','final',true));
+  'date','2026-02-28','yield_quantity','6','minutes','15','final',true));
  conf_id:=(o->'confirmations'->0->>'id')::uuid;
  PERFORM pg_temp.pp_order_refusal('a finally confirmed operation refuses another confirmation','confirm',jsonb_build_object('expected_tenant',t,
-  'request_id',gen_random_uuid(),'id',o->'id','operation_id',op_id,'date','2027-03-04','minutes','1'),'55000');
+  'request_id',gen_random_uuid(),'id',o->'id','operation_id',op_id,'date','2026-02-28','minutes','1'),'55000');
  PERFORM pg_temp.pp_order_refusal('reversal requires a reason','reverse_confirmation',jsonb_build_object('expected_tenant',t,
-  'request_id',gen_random_uuid(),'id',o->'id','confirmation_id',conf_id,'date','2027-03-04','reason',' '),'22023');
+  'request_id',gen_random_uuid(),'id',o->'id','confirmation_id',conf_id,'date','2026-02-28','reason',' '),'22023');
  o:=public.production_order('reverse_confirmation',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id',
-  'confirmation_id',conf_id,'date','2027-03-04','reason','Mauvais temps saisi'));
+  'confirmation_id',conf_id,'date','2026-02-28','reason','Mauvais temps saisi'));
  IF (o->>'activity_value')::numeric<>0 OR (o->'operations'->0->>'final')::boolean THEN RAISE EXCEPTION 'Reversal incomplete: %',o; END IF;
  o:=public.production_order('confirm',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','operation_id',op_id,
-  'date','2027-03-04','yield_quantity','6','minutes','15','final',true));
+  'date','2026-02-28','yield_quantity','6','minutes','15','final',true));
  IF (o->>'activity_value')::numeric<>1500 THEN RAISE EXCEPTION 'Wrong activity: %',o; END IF;
  RAISE NOTICE 'PASS confirmation 15 min at 6000/h = 1500, reversed then confirmed again';
 
  -- Entrée du produit fini.
  PERFORM pg_temp.pp_order_refusal('receipt beyond the ordered quantity is refused without tolerance','receive',jsonb_build_object('expected_tenant',t,
-  'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-05','quantity','7'),'22023');
- o:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-05','quantity','6'));
+  'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-01','quantity','7'),'22023');
+ o:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-01','quantity','6'));
  IF (o->>'received_value')::numeric<>2100 OR (o->>'received_quantity')::numeric<>6 THEN RAISE EXCEPTION 'Wrong receipt: %',o; END IF;
  RAISE NOTICE 'PASS 6 products received at the planned 350';
  PERFORM pg_temp.pp_order_refusal('a moved order cannot be cancelled','cancel',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
@@ -139,9 +139,9 @@ BEGIN
  -- Fin technique et clôture : coût réel 500 − 100 + 1 500 = 1 900 ; écart −200 sur un stock entier → coût moyen 316,6667.
  o:=public.production_order('complete',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','row_version',(o->>'row_version')::integer));
  PERFORM pg_temp.pp_order_refusal('a completed order refuses receipts','receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'id',o->'id','date','2027-03-05','quantity','1'),'55000');
+  'id',o->'id','date','2026-03-01','quantity','1'),'55000');
  o:=public.production_order('close',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id',
-  'row_version',(o->>'row_version')::integer,'date','2027-03-31'));
+  'row_version',(o->>'row_version')::integer,'date','2026-03-31'));
  IF o->>'status'<>'closed' OR (o->>'actual_cost')::numeric<>1900 OR (o->>'variance')::numeric<>-200 OR (o->>'variance_to_stock')::numeric<>-200 THEN
   RAISE EXCEPTION 'Wrong close: %',o; END IF;
  EXECUTE 'RESET ROLE';
@@ -159,45 +159,45 @@ BEGIN
  IF (o2->'components'->0->>'backflush')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'Item policy ignored: %',o2; END IF;
  o2:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','row_version',1));
  o2:=public.production_order('confirm',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
-  'operation_id',o2->'operations'->0->'id','date','2027-03-06','yield_quantity','3','minutes','5'));
+  'operation_id',o2->'operations'->0->'id','date','2026-03-06','yield_quantity','3','minutes','5'));
  IF (o2->'components'->0->>'issued_quantity')::numeric<>7 THEN RAISE EXCEPTION 'Backflush missing: %',o2; END IF;
  o2:=public.production_order('reverse_confirmation',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
-  'confirmation_id',o2->'confirmations'->0->'id','date','2027-03-06','reason','Erreur de saisie'));
+  'confirmation_id',o2->'confirmations'->0->'id','date','2026-03-06','reason','Erreur de saisie'));
  IF (o2->'components'->0->>'returned_quantity')::numeric<>7 THEN RAISE EXCEPTION 'Backflush not returned: %',o2; END IF;
  RAISE NOTICE 'PASS backflush issues 7 at confirmation and returns them when the confirmation is reversed';
 
  -- V382 : en-cours au 04/03 = sorties 500 − retours 100 + activité 1 500, aucune entrée encore ; au 05/03 l'entrée
  -- de 2 100 dépasse ce qui a été consommé, au 31/03 l'ordre est clôturé : aucun en-cours.
- replay:=public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2027-03-04'));
+ replay:=public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2026-02-28'));
  IF (replay->>'total')::numeric<>1900 OR jsonb_array_length(replay->'rows')<>1 OR (replay->>'posted')::boolean THEN
   RAISE EXCEPTION 'Wrong WIP preview: %',replay; END IF;
- IF (public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2027-03-05'))->>'total')::numeric<>0
- OR (public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2027-03-31'))->>'total')::numeric<>0 THEN
+ IF (public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2026-03-01'))->>'total')::numeric<>0
+ OR (public.production_order('wip_preview',jsonb_build_object('expected_tenant',t,'date','2026-03-31'))->>'total')::numeric<>0 THEN
   RAISE EXCEPTION 'WIP must be zero once received or closed'; END IF;
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reader)::text,true);
  PERFORM pg_temp.pp_order_refusal('reader cannot post WIP','wip_post',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'date','2027-03-04'),'42501');
+  'date','2026-02-28'),'42501');
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  key:=gen_random_uuid();
- o2:=public.production_order('wip_post',jsonb_build_object('expected_tenant',t,'request_id',key,'date','2027-03-04'));
+ o2:=public.production_order('wip_post',jsonb_build_object('expected_tenant',t,'request_id',key,'date','2026-02-28'));
  IF (o2->>'total')::numeric<>1900 OR o2->>'entry_id' IS NULL THEN RAISE EXCEPTION 'Wrong WIP post: %',o2; END IF;
- IF public.production_order('wip_post',jsonb_build_object('expected_tenant',t,'request_id',key,'date','2027-03-04'))<>o2 THEN
+ IF public.production_order('wip_post',jsonb_build_object('expected_tenant',t,'request_id',key,'date','2026-02-28'))<>o2 THEN
   RAISE EXCEPTION 'WIP post is not idempotent'; END IF;
  PERFORM pg_temp.pp_order_refusal('WIP is posted once per date','wip_post',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),
-  'date','2027-03-04'),'23505');
+  'date','2026-02-28'),'23505');
  IF jsonb_array_length(public.production_order('wip_runs',jsonb_build_object('expected_tenant',t))->'rows')<>1 THEN
   RAISE EXCEPTION 'WIP run not listed'; END IF;
  EXECUTE 'RESET ROLE';
  SELECT sum(l.debit) INTO debit FROM public.journal_lines l JOIN public.journal_entries e ON e.id=l.entry_id
   JOIN public.gl_accounts g ON g.id=l.account_id
- WHERE e.id=(o2->>'entry_id')::uuid AND e.status='posted' AND e.entry_date='2027-03-04' AND g.code='341';
+ WHERE e.id=(o2->>'entry_id')::uuid AND e.status='posted' AND e.entry_date='2026-02-28' AND g.code='341';
  IF debit IS DISTINCT FROM 1900 THEN RAISE EXCEPTION 'Wrong WIP entry: %',debit; END IF;
  SELECT sum(l.debit) INTO debit FROM public.journal_lines l JOIN public.journal_entries e ON e.id=l.entry_id
   JOIN public.gl_accounts g ON g.id=l.account_id
- WHERE e.id=(o2->>'reversal_entry_id')::uuid AND e.status='posted' AND e.entry_date='2027-03-05' AND g.code='734';
+ WHERE e.id=(o2->>'reversal_entry_id')::uuid AND e.status='posted' AND e.entry_date='2026-03-01' AND g.code='734';
  IF debit IS DISTINCT FROM 1900 THEN RAISE EXCEPTION 'Wrong WIP reversal: %',debit; END IF;
  EXECUTE 'SET LOCAL ROLE authenticated';
- RAISE NOTICE 'PASS WIP at 4 March: 1900 posted DR 341 / CR 734, reversed on 5 March, once per date, idempotent';
+ RAISE NOTICE 'PASS WIP at 28 February: 1900 posted DR 341 / CR 734, reversed on 1 March, once per date, idempotent';
 
  PERFORM pg_temp.pp_order_refusal('order read refuses another company','read',jsonb_build_object('expected_tenant',gen_random_uuid(),'id',o->'id'),'42501');
  EXECUTE 'RESET ROLE';

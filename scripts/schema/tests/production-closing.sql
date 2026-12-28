@@ -27,7 +27,7 @@ BEGIN IF _got IS DISTINCT FROM _want THEN RAISE EXCEPTION '% : attendu %, obtenu
 
 DO $test$
 DECLARE method text; t uuid; admin uuid; reviewer uuid; review_role uuid; site uuid; wc uuid; wh uuid; wh2 uuid; unit uuid; soap uuid; oil uuid; bom uuid;
- binding jsonb; routing jsonb; version jsonb; o jsonb; o2 jsonb; n numeric; ref uuid;
+ binding jsonb; routing jsonb; version jsonb; o jsonb; o2 jsonb; m text;
 BEGIN
 FOREACH method IN ARRAY ARRAY['CMP','FIFO'] LOOP
  t:=gen_random_uuid(); admin:=gen_random_uuid(); reviewer:=gen_random_uuid(); review_role:=gen_random_uuid(); site:=gen_random_uuid(); wc:=gen_random_uuid();
@@ -41,7 +41,7 @@ FOREACH method IN ARRAY ARRAY['CMP','FIFO'] LOOP
  INSERT INTO public.erp_roles(id,tenant_id,name) VALUES(review_role,t,'Approbateur Production');
  INSERT INTO public.erp_role_permissions(role_id,permission_code) VALUES(review_role,'production.read'),(review_role,'production.approve');
  INSERT INTO public.user_role_assignments(user_id,role_id,tenant_id) VALUES(reviewer,review_role,t);
- INSERT INTO public.tenant_modules(tenant_id,module_name,status) VALUES(t,'Production','active'),(t,'Inventory','active'),(t,'Maintenance','active'),(t,'GL','active')
+ INSERT INTO public.tenant_modules(tenant_id,module_name,status) VALUES(t,'Production','active'),(t,'Inventory','active'),(t,'Maintenance','active'),(t,'GL','active'),(t,'Treasury','active')
  ON CONFLICT(tenant_id,module_name) DO UPDATE SET status='active';
  UPDATE public.inventory_settings SET valuation_method=method,auto_je_on_movement=true WHERE tenant_id=t;
  INSERT INTO public.core_sites(id,tenant_id,code,name,timezone,created_by) VALUES(site,t,'OUA','Usine de Ouagadougou','UTC',admin);
@@ -108,6 +108,12 @@ FOREACH method IN ARRAY ARRAY['CMP','FIFO'] LOOP
  o:=pg_temp.act(t,'close',jsonb_build_object('id',o->'id','row_version',o->'row_version','date','2026-10-01'));
  PERFORM public.inventory_month_end_snapshot(t,'2026-10-31');
  RAISE NOTICE 'PASS % : quatre ordres clôturés, toutes les clôtures de stock passent',method;
+
+ -- 5. Vraies clôtures de juin : Stocks, puis grand livre.
+ FOREACH m IN ARRAY ARRAY['SALES','PURCHASING','AR','AP','TREASURY','ASSETS','PAYROLL','INVENTORY','GL'] LOOP
+  PERFORM public.set_period_status('2026-06',m,'closed','Fin de mois');
+  PERFORM pg_temp.expect(method||' : juin clôturé, '||m,(SELECT count(*) FROM public.period_locks l WHERE l.tenant_id=t AND l.period='2026-06' AND l.module=m AND l.status='closed'),1);
+ END LOOP;
 END LOOP;
  -- Un membre ne peut ni écrire le journal, ni appeler la fonction interne.
  IF has_table_privilege('authenticated','public.stock_revaluations','INSERT') OR has_table_privilege('authenticated','public.stock_revaluations','UPDATE')

@@ -9,12 +9,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { productionKeys, productionSettingsRequest as rpc } from "@/api/production";
 import { useInventoryItemCatalog } from "@/hooks/use-inventory-data";
 
-type Flag = "approval_second_person" | "backflush_default" | "require_activity_rate" | "release_requires_availability";
-type Values = Record<Flag, boolean> & { over_receipt_pct: number | string };
+type Flag = "approval_second_person" | "backflush_default" | "require_activity_rate" | "release_requires_availability"
+  | "check_confirmed_quantity" | "allow_future_dates";
+const CLOSE_CONTROLS = ["off", "info", "warning", "block"] as const;
+type Values = Record<Flag, boolean> & { over_receipt_pct: number | string; close_control: typeof CLOSE_CONTROLS[number] };
 // release_requires_availability was removed by V384: the release follows the Stock availability check. Its label stays for past events.
-const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate"];
+const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate", "check_confirmed_quantity", "allow_future_dates"];
 const SWITCH_ID: Record<Flag, string> = { approval_second_person: "production-second-person", backflush_default: "production-backflush-default",
-  require_activity_rate: "production-require-rate", release_requires_availability: "production-release-availability" };
+  require_activity_rate: "production-require-rate", release_requires_availability: "production-release-availability",
+  check_confirmed_quantity: "production-check-quantity", allow_future_dates: "production-future-dates" };
 
 export interface ProductionSettings extends Values {
   tenant_id: string;
@@ -58,6 +61,7 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
   const describe = (e: ProductionSettings["events"][number]) => Object.keys(e.after).filter(k => k !== "backflush" || !("item_id" in e.after)).map(k =>
     k === "approval_second_person" ? t(e.after[k] ? "settingsCard.turnedOn" : "settingsCard.turnedOff")
     : k === "item_id" ? t("settingsCard.itemPolicyChanged")
+    : k === "close_control" ? `${t("settingsCard.field.close_control")} : ${t(`settingsCard.closeControl.${String(e.after[k])}`)}`
     : `${t(`settingsCard.field.${k}`)} : ${String(e.before[k] ?? "—")} → ${String(e.after[k] ?? "—")}`).join(" · ");
   return <Card><CardHeader><CardTitle>{t("settingsCard.title")}</CardTitle></CardHeader>
     <CardContent className="min-w-0 space-y-4 text-sm">
@@ -76,6 +80,14 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
         <Input id="production-over-receipt" className="max-w-32" inputMode="decimal" disabled={!s.can_edit || pending} value={pct}
           onChange={event => { setDraft(d => ({ ...d, over_receipt_pct: event.target.value.replace(",", ".") })); setSuccess(""); }} />
         <span className="text-muted-foreground">{t("settingsCard.help.over_receipt_pct")}</span>
+      </div>
+      <div className="grid max-w-md gap-1">
+        <label className="font-medium" htmlFor="production-close-control">{t("settingsCard.field.close_control")}</label>
+        <select id="production-close-control" className={selectClass} disabled={!s.can_edit || pending} value={draft.close_control ?? s.close_control}
+          onChange={event => { setDraft(d => ({ ...d, close_control: event.target.value as Values["close_control"] })); setSuccess(""); }}>
+          {CLOSE_CONTROLS.map(k => <option key={k} value={k}>{t(`settingsCard.closeControl.${k}`)}</option>)}
+        </select>
+        <span className="text-muted-foreground">{t("settingsCard.help.close_control")}</span>
       </div>
       {!s.can_edit && <p className="text-muted-foreground">{t("settingsCard.readOnly")}</p>}
       {s.can_edit && changed && <form className="space-y-2" onSubmit={event => { event.preventDefault(); void save(); }}>

@@ -14,7 +14,7 @@ function show() {
 }
 beforeEach(() => {
   settings = { tenant_id: "tenant", approval_second_person: true, backflush_default: false, require_activity_rate: true,
-    release_requires_availability: false, over_receipt_pct: 0, updated_at: null, can_edit: true, events: [] };
+    release_requires_availability: false, over_receipt_pct: 0, check_confirmed_quantity: true, allow_future_dates: false, close_control: "warning", updated_at: null, can_edit: true, events: [] };
   backend.request.mockReset();
   backend.request.mockImplementation(async (_tenant, action, data) => {
     if (action === "item_policy") settings = { ...settings, item_policies: [{ item_id: data.item_id, item_code: "C-1", item_name: "Flour", backflush: data.backflush }] };
@@ -35,6 +35,13 @@ it("turns segregation off only with a reason and shows the change history", asyn
   await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "save", { approval_second_person: false, reason: "Petite équipe" }));
   expect(await screen.findByText(/séparation désactivée · Petite équipe/)).toBeInTheDocument();
   expect(screen.getByRole("switch", { name: /Approbation par une autre personne/ })).not.toBeChecked();
+});
+it("saves the level of the production step in the ledger close", async () => {
+  show();
+  fireEvent.change(await screen.findByLabelText("Production dans la clôture du grand livre"), { target: { value: "block" } });
+  fireEvent.change(screen.getByLabelText("Motif du changement"), { target: { value: "Clôture stricte" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "save", { close_control: "block", reason: "Clôture stricte" }));
 });
 it("is read-only without the production.settings right", async () => {
   settings = { ...settings, can_edit: false };

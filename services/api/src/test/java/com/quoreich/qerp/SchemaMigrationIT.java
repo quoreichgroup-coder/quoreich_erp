@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "551";
+  private static final String DERNIERE_MIGRATION = "552";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -478,6 +478,7 @@ class SchemaMigrationIT {
           "production_order", // V381
           "check_availability_on_production_order", // V384
           "revalue_receipt_layers", // V551
+          "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
           "pp_copy_child_link", "pp_preserve_links", "pp_validate_children",
