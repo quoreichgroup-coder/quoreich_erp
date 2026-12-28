@@ -210,9 +210,10 @@ $n$      FROM public.treasury_close_issues(_period) x;
   END IF;
 
   -- 14. Production (V552) : ordres terminés clôturés et en-cours du mois à jour ; étape absente si « off » ou module inactif.
+  -- « Informer » rend « pass » avec le nombre et le détail : rien à justifier, et l'écran de clôture n'a pas d'état « info ».
   IF public.production_close_mode() <> 'off' THEN
     RETURN QUERY SELECT 14, 'PRODUCTION'::text, 'Ordres de fabrication et en-cours à jour'::text,
-        CASE WHEN count(*) = 0 THEN 'pass' WHEN min(x.control) = 'block' THEN 'fail' WHEN min(x.control) = 'info' THEN 'info' ELSE 'warning' END,
+        CASE WHEN count(*) = 0 OR min(x.control) = 'info' THEN 'pass' WHEN min(x.control) = 'block' THEN 'fail' ELSE 'warning' END,
         count(*) > 0 AND COALESCE(min(x.control), '') = 'block', COALESCE(sum(x.issues), 0)::bigint,
         CASE WHEN count(*) = 0 THEN 'Ordres terminés clôturés et en-cours comptabilisé à la fin de la période.'
              ELSE left(string_agg(x.label, ' ; ' ORDER BY x.kind), 400) || '. Production → Ordres.' END

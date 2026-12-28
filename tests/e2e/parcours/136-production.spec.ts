@@ -267,7 +267,15 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await page.locator("#production-wip-month").fill(new Date().toISOString().slice(0, 7));
   const enCours = page.getByRole("table", { name: "En-cours de fabrication en fin de période" }).getByRole("row").filter({ hasText: produit });
   await expect(enCours.getByRole("cell").last()).toHaveText(/^1\s900$/);
-  await page.getByRole("button", { name: "Comptabiliser l'en-cours" }).click();
+  // Un essai précédent interrompu a pu laisser le calcul du mois actif : il est annulé d'abord.
+  const comptabiliser = page.getByRole("button", { name: "Comptabiliser l'en-cours" });
+  const annulerCalcul = async (motif: string) => {
+    await page.getByRole("button", { name: /^Annuler l'en-cours du/ }).first().click();
+    await page.getByLabel("Motif de l'annulation").fill(motif);
+    await page.getByRole("button", { name: "Annuler l'en-cours", exact: true }).click();
+  };
+  if (await comptabiliser.isDisabled()) await annulerCalcul("Essai précédent interrompu");
+  await comptabiliser.click();
   await expect(page.getByText(/déjà comptabilisé pour ce mois/)).toBeVisible();
   const calcul = page.getByRole("listitem").filter({ hasText: /pièce OD-.*contre-passation OD-/ }).first();
   await expect(calcul).toBeVisible();
@@ -279,9 +287,7 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
 
   obs.etape("en-cours à refaire après cette entrée, annulé avec motif");
   await expect(calcul).toContainText("À refaire");
-  await calcul.getByRole("button", { name: /^Annuler l'en-cours du/ }).click();
-  await page.getByLabel("Motif de l'annulation").fill("Produit entré après le calcul");
-  await page.getByRole("button", { name: "Annuler l'en-cours", exact: true }).click();
+  await annulerCalcul("Produit entré après le calcul");
   await expect(calcul).toContainText(/Annulé par .* · Produit entré après le calcul/);
   await expect(page.getByRole("region", { name: "Mouvements de stock" }).getByRole("row")).toHaveCount(4);
 

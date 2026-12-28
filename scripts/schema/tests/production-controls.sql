@@ -13,6 +13,12 @@ BEGIN
 END $fn$;
 CREATE FUNCTION pg_temp.expect(_label text,_got text,_want text) RETURNS void LANGUAGE plpgsql AS $fn$
 BEGIN IF _got IS DISTINCT FROM _want THEN RAISE EXCEPTION '% : attendu %, obtenu %',_label,_want,_got; END IF; RAISE NOTICE 'PASS %',_label; END $fn$;
+CREATE FUNCTION pg_temp.protected(_label text,_entry uuid) RETURNS void LANGUAGE plpgsql AS $fn$
+DECLARE s text;
+BEGIN
+ BEGIN PERFORM public.reverse_journal_entry(_entry,CURRENT_DATE,'Essai'); EXCEPTION WHEN OTHERS THEN GET STACKED DIAGNOSTICS s=RETURNED_SQLSTATE; END;
+ IF s IS DISTINCT FROM 'QG040' THEN RAISE EXCEPTION '% : attendu QG040, obtenu %',_label,s; END IF; RAISE NOTICE 'PASS %',_label;
+END $fn$;
 CREATE FUNCTION pg_temp.setting(_t uuid,_data jsonb) RETURNS void LANGUAGE sql AS $fn$
  SELECT public.production_settings('save',jsonb_build_object('expected_tenant',_t,'reason','Essai')||_data) $fn$;
 
@@ -106,6 +112,9 @@ BEGIN
   WHERE e.tenant_id=t AND a.code LIKE '341%' AND e.status IN ('posted','reversed') GROUP BY 1) q),'2026-05=0.00,2026-06=0.00');
  r:=pg_temp.act(t,'wip_post','{"date":"2026-05-31"}');
  PERFORM pg_temp.expect('en-cours refait avec les composants',r->>'total','2500.00');
+ -- V551 : ces écritures se défont dans la Production, jamais seules depuis le grand livre.
+ PERFORM pg_temp.protected('écriture d''en-cours protégée',(r->>'entry_id')::uuid);
+ PERFORM pg_temp.protected('contre-passation d''en-cours protégée',(r->>'reversal_entry_id')::uuid);
  PERFORM pg_temp.expect('annulé et refait listés',jsonb_array_length(pg_temp.act(t,'wip_runs','{}')->'rows')::text,'2');
 
  -- D4 : période de stock clôturée.
@@ -117,6 +126,8 @@ BEGIN
  -- D10 et D15 : ordre terminé non clôturé, niveau bloquant, date de clôture.
  o:=pg_temp.act(t,'receive',id||'{"date":"2026-06-03","quantity":"9"}');
  o:=pg_temp.act(t,'complete',id||jsonb_build_object('row_version',o->'row_version'));
+ PERFORM pg_temp.setting(t,'{"close_control":"info"}');
+ PERFORM pg_temp.expect('niveau informer : signalé sans justification',(SELECT status||':'||issues FROM public.gl_close_checklist('2026-06') WHERE code='PRODUCTION'),'pass:2');
  PERFORM pg_temp.setting(t,'{"close_control":"block"}');
  PERFORM pg_temp.expect('clôture GL bloquée par l''ordre à clôturer',(SELECT status||':'||blocking FROM public.gl_close_checklist('2026-06') WHERE code='PRODUCTION'),'fail:true');
  PERFORM pg_temp.refused('clôture avant le dernier fait refusée',t,'close',id||jsonb_build_object('row_version',o->'row_version','date','2026-06-02'),'22023','%antérieure au dernier mouvement%');
@@ -125,6 +136,7 @@ BEGIN
  PERFORM pg_temp.expect('sans droit : le nombre, pas les numéros',(SELECT label FROM public.production_close_issues('2026-06') WHERE kind='ORDER_TO_CLOSE'),'ordres terminés à clôturer : 1');
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  o:=pg_temp.act(t,'close',id||jsonb_build_object('row_version',o->'row_version','date','2026-06-30'));
+ PERFORM pg_temp.protected('écriture d''écart protégée',(o->>'close_entry_id')::uuid);
  PERFORM pg_temp.expect('clôture GL libérée',(SELECT status||':'||blocking FROM public.gl_close_checklist('2026-06') WHERE code='PRODUCTION'),'pass:false');
  PERFORM pg_temp.setting(t,'{"close_control":"off"}');
  PERFORM pg_temp.expect('étape absente si désactivée',(SELECT count(*)::text FROM public.gl_close_checklist('2026-06') WHERE code='PRODUCTION'),'0');
