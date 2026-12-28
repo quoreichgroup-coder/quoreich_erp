@@ -1,37 +1,26 @@
-import type { DowntimeEvent } from "@/api/downtime";
+import type { DowntimeMaster, DowntimeShift } from "@/lib/downtime-master";
+import { siteNow } from "@/lib/downtime-stops";
 
-export type ShiftCode = "Q1" | "Q2";
-export type ShiftWindow = { code: ShiftCode; startsAt: Date; endsAt: Date };
-export type ShiftEventPortion = { event: DowntimeEvent; startsAt: Date; endsAt: Date; seconds: number; continuesFromPrevious: boolean; continuesToNext: boolean };
+const previousDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86400000).toISOString().slice(0, 10);
+/** Une fin égale ou antérieure au début tombe le lendemain. */
+const overnight = (shift: DowntimeShift) => shift.end_time <= shift.start_time;
 
-/** Quart en cours. Avant 6 h, c'est celui de nuit commencé la veille. */
-export function currentShift(now = new Date()): { day: string; code: ShiftCode } {
-  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getHours() < 6 ? 1 : 0));
-  return { day: localDayValue(start), code: now.getHours() >= 6 && now.getHours() < 18 ? "Q1" : "Q2" };
+/** Quart en cours sur l'un des sites, à l'heure du site ; à défaut le premier quart actif, aujourd'hui. */
+export function currentShift(master: Pick<DowntimeMaster, "shifts" | "sites">, now = new Date()): { day: string; shift_id: string } {
+  const active = master.shifts.filter((shift) => shift.active);
+  const local = (shift: DowntimeShift) => siteNow(master.sites.find((site) => site.id === shift.site_id)?.timezone ?? "UTC", now);
+  for (const shift of active) {
+    const [day, time] = local(shift).split("T");
+    const start = shift.start_time.slice(0, 5), end = shift.end_time.slice(0, 5);
+    // Avant l'heure de fin d'un quart de nuit, on est encore dans celui commencé la veille.
+    const shiftDay = overnight(shift) ? (time >= start ? day : time < end ? previousDay(day) : "") : time >= start && time < end ? day : "";
+    if (shiftDay && shiftDay >= shift.valid_from && shiftDay <= (shift.valid_to ?? "9999-12-31")) return { day: shiftDay, shift_id: shift.id };
+  }
+  return { day: (active[0] ? local(active[0]) : now.toISOString()).slice(0, 10), shift_id: active[0]?.id ?? "" };
 }
 
-export function shiftWindow(day: string, code: ShiftCode): ShiftWindow | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const [year, month, date] = day.split("-").map(Number);
-  const startsAt = new Date(year, month - 1, date, code === "Q1" ? 6 : 18, 0, 0, 0);
-  if (Number.isNaN(startsAt.getTime()) || startsAt.getFullYear() !== year || startsAt.getMonth() !== month - 1 || startsAt.getDate() !== date) return null;
-  return { code, startsAt, endsAt: new Date(startsAt.getTime() + 12 * 60 * 60 * 1000) };
-}
-
-/** Intersects unique source events with a shift; a carried event is shown once as a portion. */
-export function portionsForShift(events: DowntimeEvent[], window: ShiftWindow): ShiftEventPortion[] {
-  return events.flatMap(event => {
-    const sourceStart = new Date(event.started_at).getTime();
-    const sourceEnd = event.ended_at ? new Date(event.ended_at).getTime() : Date.now();
-    if (!Number.isFinite(sourceStart) || !Number.isFinite(sourceEnd) || sourceEnd <= sourceStart) return [];
-    const startsAt = new Date(Math.max(sourceStart, window.startsAt.getTime()));
-    const endsAt = new Date(Math.min(sourceEnd, window.endsAt.getTime()));
-    if (endsAt <= startsAt) return [];
-    return [{ event, startsAt, endsAt, seconds: Math.floor((endsAt.getTime() - startsAt.getTime()) / 1000),
-      continuesFromPrevious: sourceStart < window.startsAt.getTime(), continuesToNext: sourceEnd > window.endsAt.getTime() }];
-  }).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
-}
-
-function localDayValue(date = new Date()): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+/** Bornes du quart à l'heure du site, comparables aux heures d'un arrêt (« 2026-03-02T18:00 »). */
+export function shiftBounds(day: string, shift: DowntimeShift): { from: string; until: string } {
+  const next = new Date(Date.parse(`${day}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+  return { from: `${day}T${shift.start_time.slice(0, 5)}`, until: `${overnight(shift) ? next : day}T${shift.end_time.slice(0, 5)}` };
 }

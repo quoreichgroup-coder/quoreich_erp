@@ -148,6 +148,8 @@ class DowntimeIndicateursIT {
   @Test void aFullYearStaysFast() {
     scenario(quart("J", "06:00", "18:00", "[{\"start\":\"12:00\",\"end\":\"13:00\"}]") + quart("N", "18:00", "06:00", "[]") + "RESET ROLE;"
         + "INSERT INTO downtime_points(tenant_id,code,name,line_id,work_center_id,valid_from,active,updated_by) SELECT tenant_id,'AN'||n,'Point '||n,line_id,work_center_id,'2026-01-01',false,updated_by FROM downtime_points, generate_series(1,12) n WHERE id=p;"
+        // Points posés sans la fonction : la reprise de V560 leur donne leur ligne.
+        + "PERFORM qerp_module_internal.dt_rebuild_point_periods();"
         + "INSERT INTO downtime_stops(tenant_id,number,point_id,line_id,work_center_id,started_at,ended_at,status,request_key,created_by,updated_by)"
         + " SELECT '" + A + "','AN-'||x.code||'-'||d,x.id,x.line_id,x.work_center_id,h,h+interval '40 minutes','CLOSED',gen_random_uuid(),x.updated_by,x.updated_by"
         + " FROM downtime_points x, generate_series(0,364) d, LATERAL (SELECT date_trunc('day',now())-make_interval(days=>d)+interval '7 hours' AS h) y WHERE x.code LIKE 'AN%' AND h+interval '40 minutes'<now();"
