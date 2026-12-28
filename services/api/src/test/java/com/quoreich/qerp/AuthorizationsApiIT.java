@@ -92,10 +92,10 @@ class AuthorizationsApiIT {
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.canManage").value(true))
-        .andExpect(jsonPath("$.catalog.length()").value(212)); // V523 maintenance.permit_issue ; V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 accounting.reverse_entry, treasury.reverse_txn ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.catalog.length()").value(213)); // V561 downtime.correct ; V523 maintenance.permit_issue ; V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 accounting.reverse_entry, treasury.reverse_txn ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
     long systeme = 0;
     for (JsonNode r : view().get("roles")) if (r.get("system").asBoolean()) systeme++;
-    assertThat(systeme).isEqualTo(53); // V402 : maintenance_technician, maintenance_planner, maintenance_manager
+    assertThat(systeme).isEqualTo(56); // V561 : downtime_operator, downtime_shift_lead, downtime_manager ; V402 : maintenance_technician, maintenance_planner, maintenance_manager
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(COMPTABLE))))
         .andExpect(jsonPath("$.canManage").value(false));
     send(post("/api/v1/authorizations/roles"), COMPTABLE, "{\"name\":\"Pirate\"}").andExpect(status().isForbidden());
