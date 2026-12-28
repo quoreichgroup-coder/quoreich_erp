@@ -137,7 +137,7 @@ test("production : des articles à la version productive approuvée par un tiers
   await page.goto("/maintenance/master-data?tab=work-centers");
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   d = page.getByRole("dialog");
-  await d.getByLabel("Code *").fill(poste);
+  await d.getByLabel("Code (automatique si vide)").fill(poste);
   await d.getByLabel("Nom *").fill(`Ligne ${RUN}`);
   await d.getByLabel("Taux horaire (XOF)").fill("6000");
   await d.getByRole("button", { name: "Enregistrer" }).click();
