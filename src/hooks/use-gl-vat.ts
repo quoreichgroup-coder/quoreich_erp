@@ -73,7 +73,9 @@ export function useVatDeferredItems() {
     queryKey: ["gl-vat-deferred", tenantId],
     enabled: Boolean(tenantId),
     retry: false,
-    queryFn: () => isApiEnabled() ? apiGet<VatDeferredItem[]>("/api/v1/gl/vat-deferred") : rpc<VatDeferredItem[]>("vat_deferred_items", {}),
+    queryFn: async () => (isApiEnabled()
+      ? await apiGet<VatDeferredItem[] | null>("/api/v1/gl/vat-deferred")
+      : await rpc<VatDeferredItem[] | null>("vat_deferred_items", {})) ?? [],
   });
 }
 

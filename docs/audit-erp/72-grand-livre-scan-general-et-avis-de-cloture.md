@@ -6,7 +6,13 @@ Demande : scan général (logique métier, technique, fonctionnel), optimisation
 
 ## 1. Avis
 
-**Pas encore. Le socle est solide, mais quatre manques fonctionnels et la validation comptable restent ouverts (§5).** Le scan a trouvé des défauts réels, dont trois touchaient l'exactitude des livres. Ils sont corrigés et testés (§2).
+**Le développement du module peut être bouclé. L'ouverture à une société réelle, pas encore.** Les quatre manques fonctionnels sont construits et testés (§5). Il reste deux accords et une décision, qui n'appartiennent pas au code :
+
+1. **Expert-comptable** : signer le dossier 73. Le référentiel reste « non validé » d'ici là.
+2. **TVA des acomptes reçus** : attendre sa réponse (point 4) avant de servir une société de services ou de travaux.
+3. **Propriétaire** : accorder la mise en production, après les comptages de contrôle.
+
+Le scan avait trouvé des défauts réels, dont trois touchaient l'exactitude des livres. Ils sont corrigés et testés (§2).
 
 ## 2. Défauts trouvés et corrigés
 
@@ -71,7 +77,16 @@ Rejouer : `node scripts/volume/montee-en-charge.mjs --api http://localhost:8198 
 
 ## 4. Tests
 
-@@TESTS@@
+| Suite | Résultat le 28/12/2026 |
+|---|---|
+| Tests d'écran (Vitest) | 2 078 verts, puis 582 rejoués après les dernières corrections |
+| Intégration (base réelle), classes liées au grand livre | 203 tests verts, 44 classes, dont les migrations de V1 à V544 |
+| Parcours complets, API Java et base réelle | 70 tests verts (hors connexions), 1 sauté faute de données de décembre. Quatre échecs au premier passage, tous dus à des données laissées par un essai antérieur (réglage Maintenance resté « bloquer », année tirée au hasard) ; verts après remise en état. |
+| Nouveau parcours 145 | 5 étapes : reprise des créances, import, TVA à l'encaissement, clôture et réouverture |
+| Écrans simulés du grand livre, clients, trésorerie | 223 tests, tous verts après corrections : 213 au premier passage, 9 échecs dus au défaut de la carte TVA (§5), 1 à un test qui comptait trop tôt |
+| Montée de version | copie V533 des parcours portée à V544 en 1,5 s |
+
+Non fait ici : la suite Java entière et les 937 écrans simulés, trop longs sur ce poste. La CI les rejoue. Les parcours d'éditions PDF (108 à 110) demandent le service PDF, injoignable hors conteneur : non rejoués.
 
 **Restauration (T25).** La sauvegarde V501 de la démonstration a été rechargée dans une base jetable en 24 s, puis portée à V540 en 19 s : 26 écritures, 64 lignes, 24 341 600 au débit et au crédit, sept contrôles d'intégrité sur sept bons.
 
@@ -99,6 +114,7 @@ Demande du propriétaire (28/12/2026) : traiter les cinq manques en même temps.
 | Défaut | Correction |
 |---|---|
 | La carte de concordance affichait sa clé technique (`opening_concordance.concordante`) dans Clients et Fournisseurs quand le grand livre n'avait pas été ouvert avant. Même risque pour les codes TVA et les grilles de Trésorerie. | Chaque composant charge ses libellés ; le test `libelles-charges.test.ts` remonte les imports et refuse toute récidive. |
+| La carte « TVA en attente » (V544) faisait tomber toute la page des rapports si la base répondait vide (`null`). Trouvé par les écrans simulés. | Réponse vide lue comme une liste vide ; test `use-gl-vat-deferred`. |
 | Le parcours 91 tirait une année au hasard : une cession ne s'annulait plus après certains passages. | Période toujours croissante. |
 
 ### Décision rappelée
