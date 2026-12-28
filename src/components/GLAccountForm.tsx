@@ -13,6 +13,8 @@ import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useCodePattern } from "@/hooks/use-chart-frameworks";
+import { useCodeSettings } from "@/hooks/use-account-codes";
+import { FREE_CODES, completeCode, isCodeAncestor } from "@/lib/account-code";
 import { ACCOUNT_TYPES, POSTING_MODES, ANALYTIC_POLICIES, defaultNormalBalance, validateCustomAttributes, type AttributeDefinition } from "@/lib/gl-account";
 import { apiGet, apiPut, isApiEnabled } from "@/api/client";
 
@@ -62,21 +64,27 @@ function AccountHistory({ accountId }: { accountId: string }) {
   );
 }
 
-export function GLAccountFormDialog({ open, onClose, account, accounts, mode, onCreate, onUpdate }: {
-  open: boolean; onClose: () => void; account: any | null; accounts: any[]; mode: "create" | "edit"; onCreate: any; onUpdate: any;
+export function GLAccountFormDialog({ open, onClose, account, accounts, mode, subAccountOf, onCreate, onUpdate }: {
+  open: boolean; onClose: () => void; account: any | null; accounts: any[]; /** Création d'un sous-compte : parent et prochain numéro libre. */ subAccountOf?: { parent: any; code: string } | null; mode: "create" | "edit"; onCreate: any; onUpdate: any;
 }) {
   const { data: taxCodes = [] } = useTaxCodes();
   const { data: defs = [] } = useAttributeDefinitions();
   const codePattern = useCodePattern();
+  const { data: codes = FREE_CODES } = useCodeSettings();
   const active = defs.filter((d) => d.is_active);
   const [f, setF] = useState<any>(() => account ? { ...account, custom_attributes: account.custom_attributes ?? {} } : {
     code: "", name: "", account_type: "asset", parent_id: null, is_active: true, is_header: false, normal_balance: "debit",
     posting_mode: "manual", reconcilable: false, analytic_policy: null, default_tax_code_id: null, currency_mode: "local", custom_attributes: {},
+    // Le sous-compte reprend le traitement de son parent ; tout reste modifiable.
+    ...(subAccountOf && { code: subAccountOf.code, parent_id: subAccountOf.parent.id, account_type: subAccountOf.parent.account_type, normal_balance: subAccountOf.parent.normal_balance,
+      posting_mode: subAccountOf.parent.posting_mode ?? "manual", reconcilable: !!subAccountOf.parent.reconcilable, analytic_policy: subAccountOf.parent.analytic_policy ?? null, default_tax_code_id: subAccountOf.parent.default_tax_code_id ?? null }),
   });
   const set = (k: string, v: unknown) => setF((p: any) => ({ ...p, [k]: v }));
   const used = mode === "edit" && (Number(account?.debit_total ?? 0) > 0 || Number(account?.credit_total ?? 0) > 0);
   const attrError = validateCustomAttributes(active, f.custom_attributes ?? {}, f.is_header);
-  const error = !f.code?.trim() || !f.name?.trim() ? tr("gl:account_form.code_et_intitule_requis") : codePattern && !codePattern.test(f.code.trim()) ? tr("gl:account_form.code_format_du_referentiel_non_respecte_regle") : attrError;
+  const stored = mode === "create" ? completeCode(f.code ?? "", codes, !!f.is_header) : f.code;
+  const tooLong = mode === "create" && !f.is_header && codes.code_length != null && stored.length > codes.code_length;
+  const error = !f.code?.trim() || !f.name?.trim() ? tr("gl:account_form.code_et_intitule_requis") : tooLong ? tr("gl:numbering.too_long", { n: codes.code_length }) : mode === "create" && codePattern && !codePattern.test(stored) ? tr("gl:account_form.code_format_du_referentiel_non_respecte_regle") : attrError;
 
   const save = () => {
     if (error) return;
@@ -85,7 +93,7 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
       posting_mode: f.posting_mode, reconcilable: !!f.reconcilable, analytic_policy: f.analytic_policy || null,
       default_tax_code_id: f.default_tax_code_id || null, currency_mode: f.currency_mode, custom_attributes: f.custom_attributes ?? {},
     };
-    if (mode === "create") onCreate.mutate({ code: f.code.trim(), ...row }, { onSuccess: onClose });
+    if (mode === "create") onCreate.mutate({ code: stored, ...row }, { onSuccess: onClose });
     else onUpdate.mutate({ id: account.id, ...row, is_active: f.is_active, ...(used ? {} : { account_type: f.account_type }) }, { onSuccess: onClose });
   };
 
@@ -93,12 +101,13 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <SidePanelContent size="form">
         <DialogHeader>
-          <DialogTitle className="text-sm">{mode === "create" ? tr("gl:account_form.nouveau_compte") : tr("gl:account_form.compte_code", { code: account?.code })}</DialogTitle>
+          <DialogTitle className="text-sm">{subAccountOf ? tr("gl:numbering.sub_account_of", { code: subAccountOf.parent.code, name: subAccountOf.parent.name }) : mode === "create" ? tr("gl:account_form.nouveau_compte") : tr("gl:account_form.compte_code", { code: account?.code })}</DialogTitle>
           <DialogDescription className="text-xs">{used ? tr("gl:account_form.compte_mouvemente_son_code_et_son_type") : tr("gl:account_form.tous_les_attributs_sont_parametrables")}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-code">{tr("gl:account_form.code")}</Label>
-            <Input id="acc-code" className="h-8 text-xs font-mono" value={f.code} disabled={mode === "edit"} onChange={(e) => set("code", e.target.value)} placeholder={tr("gl:account_form.ex_5211")} /></div>
+            <Input id="acc-code" className="h-8 text-xs font-mono" value={f.code} disabled={mode === "edit"} onChange={(e) => set("code", e.target.value)} placeholder={tr("gl:account_form.ex_5211")} aria-describedby={stored !== f.code ? "acc-code-stored" : undefined} />
+            {stored !== f.code && !tooLong && <p id="acc-code-stored" className="text-xs text-muted-foreground" data-testid="stored-code">{tr("gl:numbering.stored")} <span className="font-mono font-medium text-foreground">{stored}</span></p>}</div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-name">{tr("gl:account_form.intitule")}</Label>
             <Input id="acc-name" className="h-8 text-xs" value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-type">{tr("gl:account_form.type")}</Label>
@@ -113,7 +122,7 @@ export function GLAccountFormDialog({ open, onClose, account, accounts, mode, on
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-parent">{tr("gl:account_form.compte_parent")}</Label>
             <select id="acc-parent" className={sel} value={f.parent_id || ""} onChange={(e) => set("parent_id", e.target.value || null)}>
               <option value="">{tr("gl:account_form.premier_niveau")}</option>
-              {accounts.filter((a) => a.id !== account?.id && f.code?.startsWith(a.code) && a.code.length < f.code.length)
+              {accounts.filter((a) => a.id !== account?.id && (a.id === f.parent_id || isCodeAncestor(a.code, stored)))
                 .map((a) => <option key={a.id} value={a.id}>{a.code} {tr("gl:account_form.texte")} {a.name}</option>)}
             </select></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="acc-posting">{tr("gl:account_form.mode_d_imputation")}</Label>

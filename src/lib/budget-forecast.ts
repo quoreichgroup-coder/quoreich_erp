@@ -11,7 +11,7 @@ import { lazyValue } from "@/i18n/lazy-value";
 
 export type BudgetNature = "expense" | "revenue";
 export type BudgetRowLike = {
-  line_id: string; account_code: string; account_name?: string; period: string;
+  line_id: string; account_code: string; account_name?: string; /** Numéros des comptes parents, le compte compris (V530). */ account_ancestors?: string[] | null; period: string;
   analytic_value_id: string | null; analytic_code?: string | null; analytic_name?: string | null;
   nature?: BudgetNature;
   planned: number; precommitted: number; committed: number; actual: number; available: number;
@@ -72,8 +72,10 @@ const periodCovers = (outer: string, inner: string) => outer === inner || (outer
 /** La section de M englobe strictement celle de L : budget général face à une section, ou section mère face à sa fille. */
 const sectionBroader = (m: BudgetRowLike, l: BudgetRowLike, parents?: SectionParents) => l.analytic_value_id != null
   && (m.analytic_value_id == null || (m.analytic_value_id !== l.analytic_value_id && isSectionAncestor(parents, m.analytic_value_id, l.analytic_value_id)));
+/** Compte parent ou égal : la base donne les parents (V530, numéros de même longueur) ; à défaut, le début du numéro. */
+const accountCovers = (m: BudgetRowLike, l: BudgetRowLike) => l.account_ancestors ? l.account_code === m.account_code || l.account_ancestors.includes(m.account_code) : l.account_code.startsWith(m.account_code);
 const strictlyBroader = (m: BudgetRowLike, l: BudgetRowLike, parents?: SectionParents) =>
-  m.account_code.length < l.account_code.length || sectionBroader(m, l, parents) || (m.period.length === 4 && l.period.length > 4);
+  m.account_code !== l.account_code || sectionBroader(m, l, parents) || (m.period.length === 4 && l.period.length > 4);
 
 /**
  * M couvre L : compte parent (ou égal), même section, section mère ou budget général, même période ou année
@@ -81,7 +83,7 @@ const strictlyBroader = (m: BudgetRowLike, l: BudgetRowLike, parents?: SectionPa
  * sont tenues pour indépendantes.
  */
 export function covers(m: BudgetRowLike, l: BudgetRowLike, parents?: SectionParents): boolean {
-  if (m.line_id === l.line_id || !l.account_code.startsWith(m.account_code)) return false;
+  if (m.line_id === l.line_id || !accountCovers(m, l)) return false;
   if (m.analytic_value_id != null && m.analytic_value_id !== l.analytic_value_id
     && !(l.analytic_value_id != null && isSectionAncestor(parents, m.analytic_value_id, l.analytic_value_id))) return false;
   return periodCovers(m.period, l.period) && strictlyBroader(m, l, parents);

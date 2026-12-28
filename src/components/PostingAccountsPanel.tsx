@@ -5,6 +5,9 @@ import { tr } from "@/i18n";
 import { AlertTriangle, CheckCircle2, Loader2, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
+import { CodeLengthSelect } from "@/components/AccountNumbering";
+import { useCodeSettings, useSaveCodeSettings } from "@/hooks/use-account-codes";
+import { DEFAULT_CODE_LENGTH } from "@/lib/account-code";
 import {
   useAccountingFrameworks,
   useAccountingSetup,
@@ -32,6 +35,15 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
   const assign = useAssignPostingAccount();
   const clear = useClearPostingAccount();
   const [framework, setFramework] = useState("SYSCOHADA_REVISE");
+  const codes = useCodeSettings();
+  const saveCodes = useSaveCodeSettings();
+  // Plan vide et rien de choisi : 8 caractères proposés (N1). Sinon, le réglage de la société.
+  const [length, setLength] = useState<number | null | undefined>(undefined);
+  const chosen = codes.data?.code_length ?? null;
+  const codeLength = length !== undefined ? length : chosen ?? ((accounts.data ?? []).length === 0 ? DEFAULT_CODE_LENGTH : null);
+  // La longueur s'enregistre avant la création des comptes ; un refus arrête l'opération.
+  const applyFramework = () => codeLength === chosen ? apply.mutate(framework)
+    : saveCodes.mutate({ code_length: codeLength, allow_letters: codes.data?.allow_letters ?? false }, { onSuccess: () => apply.mutate(framework) });
 
   if (setup.isLoading) {
     return (
@@ -108,7 +120,9 @@ export function PostingAccountsPanel({ modules }: { modules?: string[] }) {
                   <option key={f.code} value={f.code}>{f.name}</option>
                 ))}
               </select>
-              <Button size="sm" className="text-xs" disabled={apply.isPending} onClick={() => apply.mutate(framework)} data-testid="btn-apply-framework">
+              <label className="text-xs text-muted-foreground" htmlFor="framework-code-length">{tr("gl:numbering.length")}</label>
+              <CodeLengthSelect id="framework-code-length" value={codeLength} onChange={setLength} />
+              <Button size="sm" className="text-xs" disabled={apply.isPending || saveCodes.isPending || accounts.isPending || codes.isPending} onClick={applyFramework} data-testid="btn-apply-framework">
                 {apply.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin" />} {tr("gl:posting_panel.apply")}
               </Button>
             </div>

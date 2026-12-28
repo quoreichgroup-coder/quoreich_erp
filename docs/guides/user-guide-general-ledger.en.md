@@ -84,6 +84,10 @@ Follow this order.
    The accountant joins the company with an invitation code (*Settings → Roles and permissions → Invitations*).
 1. **Framework and chart of accounts** — *Charts and frameworks → Frameworks*.
    - The starting chart is applied in *Settings → Posting*, box "Référentiel comptable" (not translated yet): choose revised SYSCOHADA, then apply. Only admin can do it. It never replaces an account already set.
+   - *Number length* (same screen, 3 to 13 characters or free; 8 proposed to a new company): type `2442`, QERP saves `24420000`.
+   - Chart already in use: "Complete the numbers of an existing chart" simulates and lists the issues, then a second person applies it. No entry is created.
+   - *Master data*, account panel: "Create sub-account" proposes the next free number (`24420001`).
+   - An analytic rule targets the start of a number: write `605`, not `60500000`.
    - Your own chart is imported in the *Import* tab: Excel or CSV, columns recognised automatically. A second person validates.
    - *Master data* flags accounts outside the chart, misclassified or duplicated.
 2. **Fiscal calendar** — *Settings → Fiscal calendar*.

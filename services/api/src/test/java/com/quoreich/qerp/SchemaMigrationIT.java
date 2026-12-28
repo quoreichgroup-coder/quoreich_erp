@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "523";
+  private static final String DERNIERE_MIGRATION = "533";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -169,6 +169,9 @@ class SchemaMigrationIT {
       "ap_invoice_batches/ap_invoice_batches_created_by_fkey",
       // V515 — rapprochements ; V519 — arrêtés de caisse.
       "bank_matches/bank_matches_created_by_fkey", "cash_counts/cash_counts_created_by_fkey", "cash_counts/cash_counts_cancelled_by_fkey",
+      // V531/V532 — longueur des numéros de compte et compléments.
+      "gl_account_code_settings/gl_account_code_settings_updated_by_fkey", "gl_code_completions/gl_code_completions_simulated_by_fkey",
+      "gl_code_completions/gl_code_completions_applied_by_fkey",
       // V495 — auteur du lot de saisie d'écritures.
       "gl_entry_batches/gl_entry_batches_created_by_fkey",
           // V210-V220: payroll MVP objects reviewed against the additive migrations.
@@ -433,6 +436,8 @@ class SchemaMigrationIT {
           "ap_invoice_batches",
           // V515 — rapprochements groupés ; V518 — lignes d'un mouvement ; V519 — arrêtés de caisse.
           "bank_matches", "bank_transaction_lines", "cash_counts",
+          // V531, V532 — numérotation des comptes généraux.
+          "gl_account_code_settings", "gl_code_completions",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
@@ -1021,7 +1026,11 @@ class SchemaMigrationIT {
           // V514 à V519 — trésorerie : contreparties, réouverture, rapprochement, clôture, devises, lignes multiples, caisse.
           "treasury_refused_counterparts", "reopen_bank_reconciliation", "guard_treasury_setting_accounts", "match_bank_lines", "unmatch_bank_line",
           "auto_reconcile_account", "auto_match_new_movement", "suggest_bank_match_groups", "treasury_close_issues", "treasury_book_value_at",
-          "treasury_fx_positions", "revalue_treasury_accounts", "record_treasury_entry", "post_statement_line_entry", "record_cash_count", "cancel_cash_count");
+          "treasury_fx_positions", "revalue_treasury_accounts", "record_treasury_entry", "post_statement_line_entry", "record_cash_count", "cancel_cash_count",
+          // V530 à V533 — numérotation des comptes généraux.
+          "gl_account_prefix", "gl_account_groups", "gl_account_scope", "gl_account_ancestor_codes", "complete_gl_account_code", "resolve_gl_account",
+          "gl_account_code_pattern", "gl_account_code_completes", "set_gl_account_code_settings", "simulate_gl_code_completion",
+          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1405,7 +1414,9 @@ class SchemaMigrationIT {
           // V513 — lots de saisie des factures fournisseurs.
           "ap_invoice_batches/Lecture société",
           // V515, V518, V519 — trésorerie.
-          "bank_matches/Lecture société", "bank_transaction_lines/Lecture société", "cash_counts/Lecture société");
+          "bank_matches/Lecture société", "bank_transaction_lines/Lecture société", "cash_counts/Lecture société",
+          // V531, V532 — numérotation des comptes généraux.
+          "gl_account_code_settings/Lecture société", "gl_code_completions/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
