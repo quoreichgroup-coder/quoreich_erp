@@ -112,6 +112,74 @@ for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
   });
 }
 
+test("panneau : déplacer, redimensionner, réduire, agrandir, raccourci, thème sombre", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await backend(page);
+  await page.goto("/journal");
+  await expect(page.getByRole("button", { name: "Mes notes" })).toBeVisible();
+  await page.keyboard.press("Alt+n");
+  const panel = page.getByTestId("smart-notes-panel");
+  await panel.getByRole("button", { name: "Nouvelle" }).click();
+  await panel.getByLabel("Votre note").fill("en cours");
+  const place = async () => (await panel.boundingBox())!;
+
+  const start = await place();
+  await page.mouse.move(start.x + 100, start.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(start.x - 300, start.y + 20, { steps: 5 });
+  await page.mouse.up();
+  const moved = await place();
+  expect(Math.round(moved.x)).toBe(Math.round(start.x - 400));
+  const corner = (await panel.getByRole("button", { name: /^Redimensionner/ }).boundingBox())!;
+  await page.mouse.move(corner.x + 8, corner.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(corner.x - 92, corner.y - 192, { steps: 5 });
+  await page.mouse.up();
+  const resized = await place();
+  expect([Math.round(resized.width - moved.width), Math.round(resized.height - moved.height)]).toEqual([100, -200]);
+  await panel.getByRole("button", { name: /^Déplacer/ }).press("ArrowRight");
+  expect(Math.round((await place()).x - resized.x)).toBe(24);
+  await page.screenshot({ path: info.outputPath("flottant.png") });
+
+  await panel.getByRole("button", { name: "Réduire" }).click();
+  expect((await place()).height).toBeLessThan(70);
+  await page.screenshot({ path: info.outputPath("reduit.png") });
+  await panel.getByRole("button", { name: "Déplier" }).click();
+  await expect(panel.getByLabel("Votre note")).toHaveValue("en cours");
+  await panel.getByRole("button", { name: "Agrandir" }).click();
+  expect((await place()).width).toBeGreaterThan(1300);
+  await page.screenshot({ path: info.outputPath("agrandi.png") });
+  await panel.getByRole("button", { name: "Taille normale" }).click();
+
+  // Écran rétréci : le panneau reste entier à l'écran, puis passe en plein écran au format téléphone.
+  await page.setViewportSize({ width: 700, height: 500 });
+  const small = await place();
+  expect(small.x >= 0 && small.y >= 0 && small.x + small.width <= 700 && small.y + small.height <= 500).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await place()).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+  await panel.getByRole("button", { name: "Réduire" }).click();
+  await page.screenshot({ path: info.outputPath("telephone-reduit.png") });
+  expect(await noOverflow(page)).toBe(true);
+  await panel.getByRole("button", { name: "Déplier" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  await panel.getByRole("button", { name: "Options du panneau" }).click();
+  await page.screenshot({ path: info.outputPath("options.png") });
+  await page.getByRole("menuitemradio", { name: "Alt + J" }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(page.locator("#smart-notes-launcher")).toHaveAttribute("aria-keyshortcuts", "Alt+J");
+  await expect(panel.getByRole("button", { name: "Options du panneau" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await page.keyboard.press("Alt+n");
+  await expect(panel).toBeHidden();
+  await page.keyboard.press("Alt+j");
+  await expect(panel).toBeVisible();
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }).includes("en cours"))).toBe(false);
+  await page.evaluate(() => document.documentElement.classList.add("dark"));
+  await page.screenshot({ path: info.outputPath("sombre.png") });
+});
+
 test("notes : absentes d'un module où elles sont éteintes", async ({ page }) => {
   await backend(page);
   let reads = 0;

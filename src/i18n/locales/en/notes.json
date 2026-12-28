@@ -137,5 +137,17 @@
       "ambiguous_percent": "Percentage of what? For example, write 200 + 200 × 10%.",
       "next_day_required": "The end is before the start: tick “next day” if midnight has passed."
     }
+  },
+  "panel": {
+    "move": "Move the panel (mouse or arrow keys)",
+    "resize": "Resize the panel (mouse or arrow keys)",
+    "reduce": "Minimise",
+    "restore": "Restore",
+    "expand": "Enlarge",
+    "shrink": "Normal size",
+    "options": "Panel options",
+    "shortcut": "Keyboard shortcut",
+    "shortcut_off": "None",
+    "reset": "Move back to the right"
   }
 }

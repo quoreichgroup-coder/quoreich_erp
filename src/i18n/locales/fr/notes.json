@@ -137,5 +137,17 @@
       "ambiguous_percent": "Pourcentage de quoi ? Écrivez par exemple 200 + 200 × 10 %.",
       "next_day_required": "La fin est avant le début : cochez « lendemain » si minuit est passé."
     }
+  },
+  "panel": {
+    "move": "Déplacer le panneau (souris ou flèches)",
+    "resize": "Redimensionner le panneau (souris ou flèches)",
+    "reduce": "Réduire",
+    "restore": "Déplier",
+    "expand": "Agrandir",
+    "shrink": "Taille normale",
+    "options": "Options du panneau",
+    "shortcut": "Raccourci clavier",
+    "shortcut_off": "Aucun",
+    "reset": "Remettre à droite"
   }
 }

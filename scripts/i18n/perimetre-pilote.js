@@ -219,5 +219,6 @@ export const FICHIERS_PILOTES = [
   "src/components/notes/SmartNotesPanel.tsx",
   "src/hooks/use-capabilities.ts",
   "src/hooks/use-note-editor.ts",
+  "src/hooks/use-panel-frame.ts",
   "src/hooks/use-smart-notes.ts",
 ];

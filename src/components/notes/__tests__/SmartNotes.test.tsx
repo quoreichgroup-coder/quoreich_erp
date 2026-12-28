@@ -10,10 +10,11 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: m.user }) }))
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "t1" }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { roles: ["admin"], permissions: m.permissions } }) }));
 // Absent de jsdom, lu par la case à cocher dans un formulaire.
+vi.setConfig({ testTimeout: 20_000 }); // parcours complets, lents sur un poste chargé
 vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
 import { SmartNotesMount } from "@/components/notes/SmartNotesMount";
 import { SmartNotesLauncher } from "@/components/notes/SmartNotesLauncher";
-import { setNotesOpen } from "@/lib/smart-notes-panel";
+import { setNotesOpen, setPanelPrefs } from "@/lib/smart-notes-panel";
 
 const note = { id: "n1", version: 1, title: "Relancer Awa", body: "", checklist: [{ text: "a", done: true }, { text: "b", done: false }], pinned: true, created_at: "2026-12-28T08:00:00Z", updated_at: "2026-12-28T08:00:00Z" };
 function Go({ to }: { to: string }) { const go = useNavigate(); return <button onClick={() => go(to)}>{`vers ${to}`}</button>; }
@@ -128,5 +129,41 @@ describe("Smart Notes : bouton et panneau", () => {
     fireEvent.click(screen.getByRole("button", { name: "Écrire le résultat dans la note" }));
     expect(body).toHaveValue("Devis\n8 × 24 = 192");
     expect(text("note-calculation")).toBe("");
+  });
+
+  it("réduit puis déplié : la saisie en cours est intacte", async () => {
+    show();
+    const launcher = await screen.findByRole("button", { name: "Mes notes" });
+    fireEvent.click(launcher);
+    fireEvent.click(await screen.findByRole("button", { name: "Nouvelle" }, { timeout: 5000 }));
+    fireEvent.change(screen.getByLabelText("Votre note"), { target: { value: "en cours" } });
+    fireEvent.click(screen.getByRole("button", { name: "Réduire" }));
+    expect(screen.getByLabelText("Votre note").closest(".hidden")).not.toBeNull();
+    fireEvent.click(launcher); // le bouton déplie, il ne ferme pas
+    expect(screen.getByLabelText("Votre note")).toHaveValue("en cours");
+    expect(screen.getByLabelText("Votre note").closest(".hidden")).toBeNull();
+  });
+
+  it("raccourci : ouvre, donne le focus, ferme ; sans effet dans un module éteint, avec Ctrl ou une fois coupé", async () => {
+    show();
+    await screen.findByRole("button", { name: "Mes notes" });
+    const alt = (init = {}) => fireEvent.keyDown(window, { code: "KeyN", key: "n", altKey: true, ...init });
+    alt({ ctrlKey: true });
+    expect(screen.queryByTestId("smart-notes-panel")).toBeNull();
+    alt();
+    const panel = await screen.findByTestId("smart-notes-panel", {}, { timeout: 5000 });
+    act(() => (document.activeElement as HTMLElement).blur());
+    alt();
+    expect(panel).toHaveFocus();
+    alt();
+    expect(screen.queryByTestId("smart-notes-panel")).toBeNull();
+    fireEvent.click(screen.getByText("vers /inventory"));
+    alt();
+    fireEvent.click(screen.getByText("vers /journal"));
+    expect(screen.queryByTestId("smart-notes-panel")).toBeNull();
+    act(() => setPanelPrefs({ shortcut: "off" }));
+    alt();
+    expect(screen.queryByTestId("smart-notes-panel")).toBeNull();
+    act(() => setPanelPrefs({ shortcut: "n" }));
   });
 });

@@ -1,22 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { ListChecks, Pin, Plus, Search, X } from "lucide-react";
+import { GripVertical, ListChecks, Maximize2, Minimize2, Minus, MoveDiagonal2, PanelBottomOpen, Pin, Plus, Search, Settings2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Calculator } from "@/components/notes/Calculator";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { LAUNCHER_ID } from "@/components/notes/SmartNotesLauncher";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocaleFormat } from "@/hooks/use-locale-format";
+import { usePanelFrame } from "@/hooks/use-panel-frame";
 import { useSmartNotes } from "@/hooks/use-smart-notes";
 import { errorText } from "@/i18n/errors";
 import { headline, isRefused, LIST_MAX, PAGE, type SmartNote } from "@/lib/smart-notes";
-import { setNotesOpen } from "@/lib/smart-notes-panel";
+import { cn } from "@/lib/utils";
+import { PANEL_ID, setNotesCompact, setNotesOpen, setPanelPrefs, shortcutLabel, SHORTCUTS, usePanelState, type Shortcut } from "@/lib/smart-notes-panel";
 
 const TAB = "mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden";
 
-/** Panneau non modal : la page reste utilisable à côté. Plein écran au téléphone. */
+const ICON = "size-11 shrink-0 sm:size-8";
+
+/**
+ * Panneau non modal : la page reste utilisable à côté. Plein écran au téléphone ; ailleurs il se déplace, se redimensionne et
+ * s'agrandit. Réduit, il garde son contenu monté : ni la saisie ni la sauvegarde en cours ne sont perdues.
+ */
 export default function SmartNotesPanel({ module, userId }: { module: string; userId: string }) {
   const { t } = useTranslation("notes");
   const qc = useQueryClient();
@@ -25,6 +35,10 @@ export default function SmartNotesPanel({ module, userId }: { module: string; us
   const [editing, setEditing] = useState<{ key: number; note: SmartNote | null } | null>(null);
   const edit = (note: SmartNote | null) => setEditing((e) => ({ key: (e?.key ?? 0) + 1, note }));
   const [tab, setTab] = useState("notes");
+  const { compact, shortcut, frame: moved } = usePanelState();
+  const [expanded, setExpanded] = useState(false);
+  const { floating, frame, move, resize } = usePanelFrame(panel);
+  const free = floating && !expanded;
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["smart-notes"] }); };
 
   useEffect(() => { panel.current?.focus(); }, []);
@@ -34,20 +48,42 @@ export default function SmartNotesPanel({ module, userId }: { module: string; us
   };
 
   return (
-    <aside ref={panel} tabIndex={-1} aria-label={t("title")} data-testid="smart-notes-panel"
+    <aside ref={panel} id={PANEL_ID} tabIndex={-1} aria-label={t("title")} data-testid="smart-notes-panel"
       onKeyDown={(event) => { if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close(); } }}
-      className="fixed inset-0 z-40 flex flex-col bg-card text-card-foreground shadow-lg outline-none sm:inset-auto sm:bottom-4 sm:right-4 sm:top-[4.5rem] sm:w-96 sm:rounded-lg sm:border sm:border-border">
-      <header className="flex items-center justify-between gap-2 border-b border-border py-1.5 pl-4 pr-1.5">
-        <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{t("title")}</h2>
-          <p className="text-xs text-muted-foreground">{t("private")}</p>
+      style={free && frame ? { left: frame.x, top: frame.y, width: frame.w, height: compact ? undefined : frame.h } : undefined}
+      className={cn("fixed z-40 flex flex-col bg-card text-card-foreground shadow-lg outline-none sm:rounded-lg sm:border sm:border-border",
+        compact ? "inset-x-0 bottom-0 border-t border-border sm:inset-x-auto sm:bottom-auto" : "inset-0 sm:inset-auto",
+        expanded && !compact ? "sm:inset-x-4 sm:bottom-4 sm:top-[4.5rem]" : !(free && frame) && "sm:right-4 sm:top-[4.5rem] sm:w-96",
+        !compact && !expanded && !(free && frame) && "sm:bottom-4")}>
+      <header {...(free ? move : {})} className={cn("flex items-center gap-1 py-1.5 pl-4 pr-1.5", !compact && "border-b border-border", free && "cursor-move touch-none select-none sm:pl-1.5")}>
+        {free && <Button type="button" data-handle="" variant="ghost" size="icon" className={cn(ICON, "cursor-move")} aria-label={t("panel.move")} title={t("panel.move")}>
+          <GripVertical className="size-4" aria-hidden="true" /></Button>}
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-sm font-semibold">{t("title")}</h2>
+          <p className="truncate text-xs text-muted-foreground">{t("private")}</p>
         </div>
-        <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" aria-label={t("close")} onClick={close}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={cn(ICON, "hidden sm:inline-flex")} aria-label={t("panel.options")} title={t("panel.options")}>
+            <Settings2 className="size-4" aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>{t("panel.shortcut")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup value={shortcut} onValueChange={(value) => setPanelPrefs({ shortcut: value as Shortcut })}>
+              {SHORTCUTS.map((s) => <DropdownMenuRadioItem key={s} value={s}>{shortcutLabel(s) || t("panel.shortcut_off")}</DropdownMenuRadioItem>)}
+            </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem disabled={!moved} onSelect={() => setPanelPrefs({ frame: null })}>{t("panel.reset")}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <Button type="button" variant="ghost" size="icon" className={ICON} aria-expanded={!compact} aria-label={t(compact ? "panel.restore" : "panel.reduce")} title={t(compact ? "panel.restore" : "panel.reduce")}
+          onClick={() => setNotesCompact(!compact)}>{compact ? <PanelBottomOpen className="size-4" aria-hidden="true" /> : <Minus className="size-4" aria-hidden="true" />}</Button>
+        {floating && !compact && <Button type="button" variant="ghost" size="icon" className={ICON} aria-label={t(expanded ? "panel.shrink" : "panel.expand")} title={t(expanded ? "panel.shrink" : "panel.expand")}
+          onClick={() => setExpanded(!expanded)}>{expanded ? <Minimize2 className="size-4" aria-hidden="true" /> : <Maximize2 className="size-4" aria-hidden="true" />}</Button>}
+        <Button type="button" variant="ghost" size="icon" className={ICON} aria-label={t("close")} title={t("close")} onClick={close}>
           <X className="size-4" aria-hidden="true" />
         </Button>
       </header>
       {/* Les deux onglets restent montés : passer de l'un à l'autre ne perd ni la note ni le calcul en cours. */}
-      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+      <Tabs value={tab} onValueChange={setTab} className={cn("min-h-0 flex-1 flex-col", compact ? "hidden" : "flex")}>
         <TabsList className="mx-3 mt-2 shrink-0"><TabsTrigger value="notes">{t("tab_notes")}</TabsTrigger><TabsTrigger value="calculator">{t("tab_calculator")}</TabsTrigger></TabsList>
         <TabsContent value="notes" forceMount className={TAB}>
           {editing
@@ -56,6 +92,9 @@ export default function SmartNotesPanel({ module, userId }: { module: string; us
         </TabsContent>
         <TabsContent value="calculator" forceMount className={TAB}><Calculator module={module} userId={userId} active={tab === "calculator"} /></TabsContent>
       </Tabs>
+      {free && !compact && <button type="button" data-handle="" {...resize} aria-label={t("panel.resize")} title={t("panel.resize")}
+        className="absolute bottom-0 left-0 flex size-6 cursor-nesw-resize touch-none items-end justify-start rounded-bl-lg rounded-tr-md bg-card p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <MoveDiagonal2 className="size-3.5 -scale-x-100" aria-hidden="true" /></button>}
     </aside>
   );
 }
