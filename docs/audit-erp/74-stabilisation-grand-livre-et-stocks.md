@@ -1,6 +1,6 @@
 # 74. Stabilisation du couple Stocks et Grand livre
 
-Audit du 28/12/2026, second passage après l'audit 57. État : **audit et proposition, aucun code**.
+Audit du 28/12/2026, second passage après l'audit 57. État : S1 à S9 **acceptées par le propriétaire le 28/12/2026**.
 Base lue : `main` à `e6ed98f8` (V561). La PR #167 (V551 à V554, Production et mouvements antidatés) n'est pas fusionnée ;
 ce qu'elle apporte est signalé.
 
