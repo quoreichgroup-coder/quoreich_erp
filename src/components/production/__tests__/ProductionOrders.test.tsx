@@ -124,3 +124,16 @@ it("keeps a quantity typed while the previous action is still refreshing", async
   await waitFor(() => expect(screen.getByRole("button", { name: "Sortir" })).toBeEnabled());
   expect(screen.getByLabelText("Quantité à mouvementer pour C-1")).toHaveValue("10");
 });
+it("names the components without average cost before the release, and those issued at zero", async () => {
+  order.missing_costs = [{ item_code: "C-1", item_name: "Flour", kind: "planned" }];
+  const first = show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  expect(await screen.findByText(/Coût moyen absent : C-1 · Flour/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Lancer" })).toBeEnabled();
+  first.unmount();
+  order = { ...order, status: "released", missing_costs: [{ item_code: "C-1", item_name: "Flour", kind: "issued" }] };
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "OF-2027-0001" }));
+  expect(await screen.findByText(/Sorti à un coût de 0 : C-1 · Flour/)).toBeInTheDocument();
+  expect(screen.queryByText(/Coût moyen absent/)).not.toBeInTheDocument();
+});
