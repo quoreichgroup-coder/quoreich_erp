@@ -18,7 +18,7 @@ Only the administrator has these permissions by default. For other users, create
 1. **Create.** Use **Production → Transactions → Production orders → New order**, or the **Master schedule conversion** tab to convert one or more requirements.
 2. **Release.** Hourly rates and the planned cost are frozen. Components not yet issued are reserved for the order.
 3. **Issue** the components. Enter the quantity on each line.
-4. **Confirm** the minutes, yield and scrap of each operation.
+4. **Confirm** the minutes, yield and scrap of each operation. With automatic consumption, the last operation issues the components of both yield and scrap. Example: 90 good and 10 scrapped issue the components of 100 pieces.
 5. **Receive into stock** the finished product, in one or more receipts, at the planned unit cost.
 6. **Technically complete**, then **Close**. The variance between the actual cost and the received value goes to stock for this order's parts still on hand, in every warehouse. The rest stays in expenses.
 

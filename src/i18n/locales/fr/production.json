@@ -528,7 +528,7 @@
       "missing_cost_control": "Composant sans coût moyen au lancement"
     },
     "help": {
-      "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Désactivé : chaque sortie est saisie.",
+      "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Activé : les composants des pièces bonnes et du rebut sortent à la dernière opération. Désactivé : chaque sortie est saisie.",
       "require_activity_rate": "Activé : un poste sans taux horaire bloque le lancement, le coût n'est jamais calculé à zéro par défaut.",
       "release_requires_availability": "Désactivé : le lancement signale les manques sans bloquer.",
       "over_receipt_pct": "0 : on n'entre jamais plus que la quantité de l'ordre.",

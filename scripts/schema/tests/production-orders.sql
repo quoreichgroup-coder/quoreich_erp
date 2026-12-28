@@ -152,19 +152,19 @@ BEGIN
  IF debit IS DISTINCT FROM 200 THEN RAISE EXCEPTION 'Wrong variance entry: %',debit; END IF;
  RAISE NOTICE 'PASS close: actual 1900, variance -200 moved to stock, average cost 316.6667, one balanced entry';
 
- -- Consommation automatique : activée pour le composant, elle sort 14 / 6 × 3 = 7 à la confirmation de 3 produits.
+ -- Consommation automatique : activée pour le composant, elle sort 14 / 6 × 3 = 7 pour 2 bonnes pièces et 1 au rebut (D14).
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM public.production_settings('item_policy',jsonb_build_object('expected_tenant',t,'item_id',component,'backflush',true,'reason','Vrac'));
  o2:=public.production_order('create',payload||jsonb_build_object('request_id',gen_random_uuid()));
  IF (o2->'components'->0->>'backflush')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'Item policy ignored: %',o2; END IF;
  o2:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','row_version',1));
  o2:=public.production_order('confirm',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
-  'operation_id',o2->'operations'->0->'id','date','2026-03-06','yield_quantity','3','minutes','5'));
+  'operation_id',o2->'operations'->0->'id','date','2026-03-06','yield_quantity','2','scrap_quantity','1','minutes','5'));
  IF (o2->'components'->0->>'issued_quantity')::numeric<>7 THEN RAISE EXCEPTION 'Backflush missing: %',o2; END IF;
  o2:=public.production_order('reverse_confirmation',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
   'confirmation_id',o2->'confirmations'->0->'id','date','2026-03-06','reason','Erreur de saisie'));
  IF (o2->'components'->0->>'returned_quantity')::numeric<>7 THEN RAISE EXCEPTION 'Backflush not returned: %',o2; END IF;
- RAISE NOTICE 'PASS backflush issues 7 at confirmation and returns them when the confirmation is reversed';
+ RAISE NOTICE 'PASS backflush issues 7 for yield 2 and scrap 1, and returns them when the confirmation is reversed';
 
  -- V382 : en-cours au 04/03 = sorties 500 − retours 100 + activité 1 500, aucune entrée encore ; au 05/03 l'entrée
  -- de 2 100 dépasse ce qui a été consommé, au 31/03 l'ordre est clôturé : aucun en-cours.

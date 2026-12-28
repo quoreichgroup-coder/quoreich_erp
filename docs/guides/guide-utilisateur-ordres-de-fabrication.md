@@ -18,7 +18,7 @@ Seul l'administrateur reçoit ces droits d'office. Pour les autres, créez un r�
 1. **Créer.** **Production → Transactions → Ordres de fabrication → Nouvel ordre**, ou l'onglet **Programme directeur à convertir** pour convertir un ou plusieurs besoins.
 2. **Lancer.** Les taux horaires et le coût prévu sont figés. Les composants non sortis sont réservés pour l'ordre.
 3. **Sortir** les composants. Saisissez la quantité de chaque ligne.
-4. **Confirmer** les minutes, la quantité bonne et le rebut de chaque opération.
+4. **Confirmer** les minutes, la quantité bonne et le rebut de chaque opération. Avec la consommation automatique, la dernière opération sort les composants des pièces bonnes et du rebut. Exemple : 90 bonnes et 10 au rebut sortent les composants de 100 pièces.
 5. **Entrer en stock** le produit fini, en une ou plusieurs fois, au coût prévu unitaire.
 6. **Fin technique**, puis **Clôturer**. L'écart entre le coût réel et la valeur entrée va au stock pour les pièces de cet ordre encore présentes, dans tous les dépôts. Le reste demeure en charges.
 

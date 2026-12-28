@@ -528,7 +528,7 @@
       "missing_cost_control": "Component without average cost at release"
     },
     "help": {
-      "backflush_default": "Default for new orders; an item may have its own setting. Off: every issue is entered.",
+      "backflush_default": "Default for new orders; an item may have its own setting. On: components of both yield and scrap are issued at the last operation. Off: every issue is entered.",
       "require_activity_rate": "On: a work centre without an hourly rate blocks the release; cost is never assumed to be zero.",
       "release_requires_availability": "Off: the release reports shortages without blocking.",
       "over_receipt_pct": "0: never receive more than the order quantity.",
