@@ -2,15 +2,19 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ListChecks, Pin, Plus, Search, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Calculator } from "@/components/notes/Calculator";
 import { NoteEditor } from "@/components/notes/NoteEditor";
 import { LAUNCHER_ID } from "@/components/notes/SmartNotesLauncher";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLocaleFormat } from "@/hooks/use-locale-format";
 import { useSmartNotes } from "@/hooks/use-smart-notes";
 import { errorText } from "@/i18n/errors";
 import { headline, isRefused, LIST_MAX, PAGE, type SmartNote } from "@/lib/smart-notes";
 import { setNotesOpen } from "@/lib/smart-notes-panel";
+
+const TAB = "mt-0 flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden";
 
 /** Panneau non modal : la page reste utilisable à côté. Plein écran au téléphone. */
 export default function SmartNotesPanel({ module, userId }: { module: string; userId: string }) {
@@ -20,6 +24,7 @@ export default function SmartNotesPanel({ module, userId }: { module: string; us
   // `key` : chaque ouverture monte un éditeur neuf ; la première sauvegarde d'une note neuve ne le remonte pas.
   const [editing, setEditing] = useState<{ key: number; note: SmartNote | null } | null>(null);
   const edit = (note: SmartNote | null) => setEditing((e) => ({ key: (e?.key ?? 0) + 1, note }));
+  const [tab, setTab] = useState("notes");
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["smart-notes"] }); };
 
   useEffect(() => { panel.current?.focus(); }, []);
@@ -41,9 +46,16 @@ export default function SmartNotesPanel({ module, userId }: { module: string; us
           <X className="size-4" aria-hidden="true" />
         </Button>
       </header>
-      {editing
-        ? <NoteEditor key={editing.key} note={editing.note} module={module} userId={userId} onSaved={refresh} onBack={() => setEditing(null)} />
-        : <NoteList module={module} onOpen={edit} />}
+      {/* Les deux onglets restent montés : passer de l'un à l'autre ne perd ni la note ni le calcul en cours. */}
+      <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col">
+        <TabsList className="mx-3 mt-2 shrink-0"><TabsTrigger value="notes">{t("tab_notes")}</TabsTrigger><TabsTrigger value="calculator">{t("tab_calculator")}</TabsTrigger></TabsList>
+        <TabsContent value="notes" forceMount className={TAB}>
+          {editing
+            ? <NoteEditor key={editing.key} note={editing.note} module={module} userId={userId} onSaved={refresh} onBack={() => setEditing(null)} />
+            : <NoteList module={module} onOpen={edit} />}
+        </TabsContent>
+        <TabsContent value="calculator" forceMount className={TAB}><Calculator module={module} userId={userId} active={tab === "calculator"} /></TabsContent>
+      </Tabs>
     </aside>
   );
 }

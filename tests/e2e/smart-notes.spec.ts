@@ -20,6 +20,12 @@ async function backend(page: Page) {
     Object.assign(note, draft, { id: note.id, version: note.version + 1 });
     return r.fulfill({ json: note });
   });
+  const calculations: Record<string, unknown>[] = [];
+  await page.route(/rpc\/smart_calculations_list/, (r) => r.fulfill({ json: calculations }));
+  await page.route(/rpc\/smart_calculation_add/, (r) => {
+    calculations.unshift({ id: `c${calculations.length}`, created_at: at, ...r.request().postDataJSON()._entry });
+    return r.fulfill({ json: "c" });
+  });
   await page.route(/rpc\/capability_overview/, (r) => r.fulfill({ json: {
     can: { request: true, decide: true, configure: true, audit: true },
     states: ["GL", "Inventory", "Maintenance", "Procurement"].map((module, i) => ({ capability: "smart_notes", label: "Smart Notes", module, module_active: i !== 2, enabled: i === 0, version: i === 0 ? 1 : 0, changed_at: null })),
@@ -63,6 +69,46 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1440, 900]]
     await expect(launcher).toBeFocused();
     await expect.poll(() => notes.at(-1)!.title).toBe("Note rapide");
     expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }).includes("Note rapide"))).toBe(false);
+  });
+}
+
+for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
+  test(`calculatrice : clavier, modes et historique à ${width} px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    await backend(page);
+    await page.goto("/journal");
+    await page.getByRole("button", { name: "Mes notes" }).click();
+    const panel = page.getByTestId("smart-notes-panel");
+    await panel.getByRole("tab", { name: "Calculatrice" }).click();
+    for (const key of ["1", "2", "×", "1", "4", "5", "0", "0"]) await panel.getByRole("button", { name: key, exact: true }).click();
+    await panel.getByRole("button", { name: "Calculer", exact: true }).click();
+    const result = panel.getByTestId("calculator-result");
+    await expect(result).toContainText(/= 174\s000/);
+    await expect(panel.getByRole("button", { name: /^Reprendre/ })).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("standard.png") });
+
+    await panel.getByRole("button", { name: "Commercial" }).click();
+    await panel.getByLabel("Quantité").fill("12");
+    await panel.getByLabel("Prix unitaire").fill("14 500");
+    await panel.getByLabel("Taux de taxe (%)").fill("18");
+    await page.keyboard.press("Enter");
+    await expect(result).toContainText(/205\s320/);
+    await page.screenshot({ path: info.outputPath("commercial.png") });
+
+    await panel.getByRole("button", { name: "Conversion" }).click();
+    await panel.getByLabel("Vers").click();
+    await page.getByRole("option", { name: "t", exact: true }).click();
+    await expect(panel.getByLabel("Vers")).toBeFocused(); // la liste refermée rend le focus
+    await panel.getByLabel("Valeur").fill("2500");
+    await panel.getByLabel("Valeur").press("Enter");
+    await expect(result).toContainText("= 2,5 t");
+    await page.screenshot({ path: info.outputPath("conversion.png") });
+    expect(await noOverflow(page)).toBe(true);
+    const box = (await panel.boundingBox())!;
+    for (const control of await panel.locator("button:visible, input:visible").all()) {
+      const b = await control.boundingBox();
+      if (b) expect(b.x >= box.x - 1 && b.x + b.width <= box.x + box.width + 1).toBe(true);
+    }
   });
 }
 

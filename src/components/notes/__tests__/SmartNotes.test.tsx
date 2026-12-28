@@ -9,7 +9,9 @@ vi.mock("@/api/client", () => ({ isApiEnabled: () => false }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: m.user }) }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "t1" }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { roles: ["admin"], permissions: m.permissions } }) }));
-import { SmartNotesHost } from "@/components/notes/SmartNotesHost";
+// Absent de jsdom, lu par la case à cocher dans un formulaire.
+vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+import { SmartNotesMount } from "@/components/notes/SmartNotesMount";
 import { SmartNotesLauncher } from "@/components/notes/SmartNotesLauncher";
 import { setNotesOpen } from "@/lib/smart-notes-panel";
 
@@ -17,7 +19,7 @@ const note = { id: "n1", version: 1, title: "Relancer Awa", body: "", checklist:
 function Go({ to }: { to: string }) { const go = useNavigate(); return <button onClick={() => go(to)}>{`vers ${to}`}</button>; }
 const show = (url = "/journal") => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={[url]}><SmartNotesLauncher /><Go to="/inventory" /><Go to="/journal" /><SmartNotesHost /></MemoryRouter>
+    <MemoryRouter initialEntries={[url]}><SmartNotesLauncher /><Go to="/inventory" /><Go to="/journal" /><SmartNotesMount /></MemoryRouter>
   </QueryClientProvider>);
 const called = (fn: string) => m.rpc.mock.calls.filter(([name]) => name === fn);
 
@@ -25,7 +27,7 @@ describe("Smart Notes : bouton et panneau", () => {
   beforeEach(() => {
     act(() => setNotesOpen(false));
     m.permissions = ["notes.use"]; m.user = { id: "u1" }; m.rpc.mockReset();
-    m.rpc.mockImplementation(async (fn: string) => ({ error: null, data: fn === "my_capabilities" ? [{ capability: "smart_notes", module: "GL" }] : { total: 1, rows: [note] } }));
+    m.rpc.mockImplementation(async (fn: string) => ({ error: null, data: fn === "smart_calculations_list" ? [{ id: "c1", mode: "standard", expression: "12*14500", result: "174000", rounded: false, unit: null, created_at: "2026-12-28T08:00:00Z" }] : fn === "my_capabilities" ? [{ capability: "smart_notes", module: "GL" }] : { total: 1, rows: [note] } }));
   });
 
   it("sans le droit : aucun bouton et aucun appel", () => {
@@ -65,5 +67,66 @@ describe("Smart Notes : bouton et panneau", () => {
     fireEvent.click(screen.getByText("vers /journal"));
     await waitFor(() => expect(screen.queryByText("Relancer Awa")).toBeNull());
     view.unmount();
+  });
+
+  /** Les espaces insécables des nombres deviennent des espaces simples. */
+  const text = (id: string) => screen.getByTestId(id).textContent!.replace(/\s/g, " ");
+  const openCalculator = async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mes notes" }));
+    const tab = await screen.findByRole("tab", { name: "Calculatrice" }, { timeout: 5000 });
+    expect(called("smart_calculations_list")).toHaveLength(0);
+    fireEvent.mouseDown(tab, { button: 0 });
+    await screen.findByRole("button", { name: /^Reprendre/ });
+  };
+  const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  const compute = () => fireEvent.click(screen.getByRole("button", { name: "Calculer" }));
+
+  it("calcule, garde la forme normalisée, et efface le résultat à la moindre modification", async () => {
+    await openCalculator();
+    type("Calcul", "0,1 + 0,2");
+    compute();
+    expect(text("calculator-result")).toContain("= 0,3");
+    await waitFor(() => expect(called("smart_calculation_add")[0]?.[1]).toEqual({ _module: "GL", _entry: { mode: "standard", expression: "0.1+0.2", result: "0.3", rounded: false, unit: null } }));
+    type("Calcul", "0,1 + 0,25");
+    expect(text("calculator-result")).toBe("");
+    type("Calcul", "1 / 0");
+    compute();
+    expect(text("calculator-result")).toBe("Division par zéro impossible.");
+    expect(called("smart_calculation_add")).toHaveLength(1);
+  });
+
+  it("reprend un calcul de l'historique, et les modes guidés n'inventent aucun taux", async () => {
+    await openCalculator();
+    fireEvent.click(screen.getByRole("button", { name: /^Reprendre/ }));
+    compute();
+    expect(text("calculator-result")).toContain("= 174 000");
+    fireEvent.click(screen.getByRole("button", { name: "Commercial" }));
+    expect(screen.getByLabelText("Taux de taxe (%)")).toHaveValue("");
+    type("Quantité", "12"); type("Prix unitaire", "14 500"); type("Taux de taxe (%)", "18");
+    compute();
+    expect(text("calculator-result")).toMatch(/Hors taxe174 000Taxe31 320TTC205 320/);
+    fireEvent.click(screen.getByRole("button", { name: "Temps" }));
+    type("Début", "22:00"); type("Fin", "06:00");
+    compute();
+    expect(text("calculator-result")).toContain("cochez « lendemain »");
+    fireEvent.click(screen.getByLabelText("La fin est le lendemain"));
+    compute();
+    expect(text("calculator-result")).toContain("8 h 0 min");
+  });
+
+  it("calcule dans une note sur demande, sans écrire tant qu'on ne l'accepte pas", async () => {
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mes notes" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Nouvelle" }, { timeout: 5000 }));
+    const body = screen.getByLabelText<HTMLTextAreaElement>("Votre note");
+    fireEvent.change(body, { target: { value: "Devis\n8 × 24" } });
+    body.setSelectionRange(8, 8);
+    fireEvent.click(screen.getByRole("button", { name: "Calculer la ligne" }));
+    expect(text("note-calculation")).toContain("8 × 24 = 192");
+    expect(body).toHaveValue("Devis\n8 × 24");
+    fireEvent.click(screen.getByRole("button", { name: "Écrire le résultat dans la note" }));
+    expect(body).toHaveValue("Devis\n8 × 24 = 192");
+    expect(text("note-calculation")).toBe("");
   });
 });

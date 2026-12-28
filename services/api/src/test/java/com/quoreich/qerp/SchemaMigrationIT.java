@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "562";
+  private static final String DERNIERE_MIGRATION = "563";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -446,6 +446,8 @@ class SchemaMigrationIT {
           // V562 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
           "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
           "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",
+          // V563 — historique personnel de la calculatrice.
+          "smart_calculations_list", "smart_calculation_add", "smart_calculations_clear",
           // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
           "requisition_sourced_amount",
           // V347 — inventaire par emplacement.

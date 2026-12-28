@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Notes personnelles (Smart Notes, V562). La base ne sert que les notes de l'appelant, dans sa société, et seulement si
+ * Notes et historique de calculs personnels (Smart Notes, V562 et V563). La base ne sert que les notes de l'appelant, dans sa société, et seulement si
  * la fonctionnalité est en service pour le module d'où il l'ouvre ({@code module}). Aucun contenu n'est journalisé.
  */
 @RestController
@@ -63,6 +64,31 @@ public class SmartNotesController {
   @Operation(operationId = "deleteSmartNote", summary = "Supprimer une note (409 si modifiée ailleurs)")
   public JsonNode delete(@PathVariable UUID id, @RequestParam String module, @RequestParam int expectedVersion) {
     return sql.call("smart_note_delete", args("_module", module, "_note_id", id, "_expected_version", expectedVersion));
+  }
+
+  @GetMapping("/calculations")
+  @Operation(operationId = "listSmartCalculations", summary = "Mes 100 derniers calculs")
+  public JsonNode calculations(@RequestParam String module) {
+    return sql.call("smart_calculations_list", args("_module", module));
+  }
+
+  @PostMapping("/calculations")
+  @Operation(operationId = "addSmartCalculation", summary = "Garder un calcul (mode, expression, result, rounded, unit)")
+  public JsonNode addCalculation(@RequestParam String module, @RequestBody Map<String, Object> entry) {
+    storable(entry);
+    return sql.call("smart_calculation_add", args("_module", module, "_entry", entry));
+  }
+
+  @DeleteMapping("/calculations")
+  @Operation(operationId = "clearSmartCalculations", summary = "Effacer tout mon historique de calculs")
+  public JsonNode clearCalculations(@RequestParam String module) {
+    return sql.call("smart_calculations_clear", args("_module", module));
+  }
+
+  @DeleteMapping("/calculations/{id}")
+  @Operation(operationId = "deleteSmartCalculation", summary = "Effacer un calcul de mon historique")
+  public JsonNode deleteCalculation(@PathVariable UUID id, @RequestParam String module) {
+    return sql.call("smart_calculations_clear", args("_module", module, "_calculation_id", id));
   }
 
   private JsonNode save(String module, Map<String, Object> note) {

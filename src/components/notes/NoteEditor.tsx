@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, Pin, PinOff, Plus, Redo2, Trash2, Undo2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, Calculator, Copy, Pin, PinOff, Plus, Redo2, Trash2, Undo2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useNoteEditor } from "@/hooks/use-note-editor";
 import { errorText } from "@/i18n/errors";
 import { appConfirm } from "@/lib/app-dialogs";
+import { CalcError, evaluate, expressionAt, formatExpression, formatResult, normalizeExpression, type CalcErrorCode, type CalcValue } from "@/lib/calculator";
 import { BODY_MAX, CHECKLIST_MAX, ITEM_MAX, isBlank, moveItem, noteText, TITLE_MAX, type SmartNote } from "@/lib/smart-notes";
 
 export function NoteEditor({ note, module, userId, onSaved, onBack }: {
@@ -22,6 +23,22 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
   const list = useRef<HTMLUListElement>(null);
   const focusItem = useRef<number | null>(null);
   const bodyId = useId();
+  const body = useRef<HTMLTextAreaElement>(null);
+  // Le calcul ne vaut que pour le texte exact où il a été fait : la moindre modification l'efface.
+  const [calc, setCalc] = useState<{ body: string; start: number; end: number; expression: string; result?: CalcValue; error?: CalcErrorCode } | null>(null);
+  const shown = calc?.body === draft.body ? calc : null;
+  const calculate = () => {
+    const target = expressionAt(draft.body, body.current?.selectionStart ?? 0, body.current?.selectionEnd ?? 0);
+    const base = { body: draft.body, start: target.start, end: target.end };
+    try {
+      const expression = normalizeExpression(target.source);
+      setCalc({ ...base, expression, result: evaluate(expression) });
+    } catch (error) {
+      setCalc({ ...base, expression: "", error: error instanceof CalcError ? error.code : "invalid" });
+    }
+  };
+  const equality = (c: { expression: string; result?: CalcValue }) =>
+    c.result ? `${formatExpression(c.expression)} ${formatResult(c.result)}` : "";
 
   useEffect(() => { title.current?.focus(); }, []);
   useEffect(() => {
@@ -85,8 +102,19 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
       <Input ref={title} value={draft.title} maxLength={TITLE_MAX} autoComplete="off" aria-label={t("note_title")} placeholder={t("note_title")}
         className="shrink-0 font-medium" onChange={(event) => change({ title: event.target.value }, true)} />
       <label htmlFor={bodyId} className="sr-only">{t("note_body")}</label>
-      <Textarea id={bodyId} value={draft.body} maxLength={BODY_MAX} placeholder={t("note_body")} className="min-h-40 flex-1 resize-none"
+      <Textarea ref={body} id={bodyId} value={draft.body} maxLength={BODY_MAX} placeholder={t("note_body")} className="min-h-40 flex-1 resize-none"
         onChange={(event) => change({ body: event.target.value }, true)} />
+      <div className="shrink-0 space-y-2">
+        <Button type="button" variant="outline" size="sm" disabled={!draft.body.trim()} onClick={calculate}>
+          <Calculator className="mr-1 size-4" aria-hidden="true" />{t("calc.in_note")}</Button>
+        <div role="status" data-testid="note-calculation">{shown?.error
+          ? <p className="text-sm text-destructive">{t(`calc.error.${shown.error}`)} {t("calc.in_note_hint")}</p>
+          : shown && <div className="space-y-2 rounded-md bg-muted p-2 text-sm">
+            <p className="break-words font-medium tabular-nums">{equality(shown)}</p>
+            <p className="text-xs text-muted-foreground">{shown.result?.rounded ? `${t("calc.rounded")} ` : ""}{t("calc.indicative")}</p>
+            <Button type="button" size="sm" onClick={() => change({ body: draft.body.slice(0, shown.start) + equality(shown) + draft.body.slice(shown.end) })}>{t("calc.insert")}</Button>
+          </div>}</div>
+      </div>
       <section aria-label={t("checklist")} className="shrink-0">
         <ul ref={list} className="space-y-1">
           {items.map((item, index) => <li key={index} className="flex items-center gap-1">

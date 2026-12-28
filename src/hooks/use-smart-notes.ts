@@ -1,10 +1,11 @@
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
 import { tr } from "@/i18n";
+import type { CalcMode, CalcValue } from "@/lib/calculator";
 import { notesModule, type Capability, type NoteDraft, type SmartNote, type SmartNotePage } from "@/lib/smart-notes";
 
 async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
@@ -61,4 +62,44 @@ export async function deleteNote(module: string, ownerId: string, server: { id: 
   await sameSession(ownerId);
   if (isApiEnabled()) await apiDelete(`${at(`/${server.id}`, module)}&expectedVersion=${server.version}`);
   else await rpc("smart_note_delete", { _module: module, _note_id: server.id, _expected_version: server.version });
+}
+
+export interface CalculationEntry extends CalcValue { mode: CalcMode; expression: string; unit: string | null }
+export interface SmartCalculation { id: string; mode: CalcMode; expression: string; result: string; rounded: boolean; unit: string | null; created_at: string }
+
+/** Historique personnel des calculs (V563), lu seulement quand l'onglet est ouvert. */
+export function useSmartCalculations(module: string, enabled: boolean) {
+  const { user } = useAuth();
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["smart-calculations", user?.id, tenantId, module],
+    enabled: Boolean(enabled && user?.id && tenantId),
+    retry: false,
+    gcTime: 0,
+    queryFn: () => (isApiEnabled() ? apiGet<SmartCalculation[]>(at("/calculations", module)) : rpc<SmartCalculation[]>("smart_calculations_list", { _module: module })),
+  });
+}
+
+export function useCalculationHistory(module: string, ownerId: string) {
+  const qc = useQueryClient();
+  const onSettled = () => { void qc.invalidateQueries({ queryKey: ["smart-calculations"] }); };
+  const add = useMutation({
+    gcTime: 0,
+    mutationFn: async ({ value, ...rest }: CalculationEntry) => {
+      await sameSession(ownerId);
+      const entry = { ...rest, result: value };
+      return isApiEnabled() ? apiPost<string>(at("/calculations", module), entry) : rpc<string>("smart_calculation_add", { _module: module, _entry: entry });
+    },
+    onSettled,
+  });
+  /** Un calcul, ou tout l'historique sans identifiant. */
+  const clear = useMutation({
+    mutationFn: async (id?: string) => {
+      await sameSession(ownerId);
+      if (isApiEnabled()) await apiDelete(at(`/calculations${id ? `/${id}` : ""}`, module));
+      else await rpc("smart_calculations_clear", { _module: module, _calculation_id: id ?? null });
+    },
+    onSettled,
+  });
+  return { add, clear };
 }

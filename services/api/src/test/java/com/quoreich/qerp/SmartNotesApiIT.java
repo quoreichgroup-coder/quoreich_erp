@@ -57,7 +57,7 @@ class SmartNotesApiIT {
       base("INSERT INTO profiles(id, tenant_id, full_name) VALUES ('" + u + "', '" + A + "', 'Membre') ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id");
     }
     PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A, SECOND, "admin", A, LECTEUR, "viewer", A, ADMIN_B, "admin", B);
-    base("DELETE FROM qerp_notes.notes; DELETE FROM qerp_capabilities.activations; DELETE FROM qerp_capabilities.requests");
+    base("DELETE FROM qerp_notes.notes; DELETE FROM qerp_notes.calculations; DELETE FROM qerp_capabilities.activations; DELETE FROM qerp_capabilities.requests");
     TenantContextHolder.clear();
   }
 
@@ -173,6 +173,42 @@ class SmartNotesApiIT {
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM qerp_capabilities.events e WHERE e::text ILIKE '%confidentiel%'")).isZero();
     appeler(delete(chemin).param("module", "GL").param("expectedVersion", "2"), ADMIN, 200);
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM qerp_notes.notes")).isZero();
+  }
+
+  @Test
+  @DisplayName("calculs : historique de l'auteur seul, contenu borné, 100 au plus, effaçable un par un ou en entier")
+  void historiqueDesCalculs() throws Exception {
+    String calculs = NOTES + "/calculations?module=GL";
+    String valide = "{\"mode\":\"standard\",\"expression\":\"12*14500\",\"result\":\"174000\"}";
+    poster(calculs, ADMIN, valide, 403); // éteint
+    allumer("GL");
+    String id = poster(calculs, ADMIN, valide, 200).asString();
+    poster(calculs, ADMIN, "{\"mode\":\"time\",\"expression\":\"6+24-22\",\"result\":\"8\",\"unit\":\"h\",\"rounded\":false}", 200);
+    JsonNode lignes = appeler(get(calculs), ADMIN, 200);
+    assertThat(lignes.get(0).get("unit").asString()).isEqualTo("h");
+    assertThat(lignes.get(1).get("result").asString()).isEqualTo("174000");
+    assertThat(lignes.get(0).has("owner_id")).isFalse();
+
+    for (String refuse : new String[] {"{}", valide.replace("12*14500", "alert(1)"), valide.replace("174000", "1e9"), valide.replace("standard", "autre"),
+        valide.replace("}", ",\"owner_id\":\"" + SECOND + "\"}"), valide.replace("}", ",\"unit\":\"<b>\"}")}) {
+      assertThat(poster(calculs, ADMIN, refuse, 422).toString()).contains("Calcul invalide").doesNotContain("alert");
+    }
+
+    assertThat(appeler(get(calculs), SECOND, 200).size()).isZero();
+    appeler(delete(NOTES + "/calculations/" + id).param("module", "GL"), SECOND, 200);
+    appeler(delete(calculs), SECOND, 200);
+    appeler(get(calculs), LECTEUR, 403);
+    appeler(get(calculs), ADMIN_B, 403);
+    assertThat(appeler(get(calculs), ADMIN, 200).size()).isEqualTo(2);
+
+    appeler(delete(NOTES + "/calculations/" + id).param("module", "GL"), ADMIN, 200);
+    assertThat(appeler(get(calculs), ADMIN, 200).size()).isEqualTo(1);
+    base("INSERT INTO qerp_notes.calculations(tenant_id, owner_id, mode, expression, result, created_at) SELECT '" + A + "', '" + ADMIN
+        + "', 'standard', '1+1', '2', now() - interval '1 day' FROM generate_series(1, 100)");
+    poster(calculs, ADMIN, valide, 200);
+    assertThat(appeler(get(calculs), ADMIN, 200).size()).isEqualTo(100);
+    appeler(delete(calculs), ADMIN, 200);
+    assertThat(appeler(get(calculs), ADMIN, 200).size()).isZero();
   }
 
   @Test
