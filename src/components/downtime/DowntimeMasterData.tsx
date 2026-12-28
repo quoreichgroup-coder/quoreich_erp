@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatDate, localIsoDate } from "@/lib/locale-format";
 import { exportTable } from "@/lib/table-export";
 import { formatBreaks, parseBreaks, reasonTree, shiftMinutes } from "@/lib/downtime-master";
 
@@ -22,9 +23,9 @@ const FIELD = "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
 type Draft = { id?: string; version?: number; active: boolean; bottleneck: boolean; point_ids: string[]; text: Record<string, string> };
 type Row = { id: string; active: boolean; cells: ReactNode[]; values: string[]; draft: Draft };
 
-const today = () => new Date().toLocaleDateString("sv-SE");
+const today = () => localIsoDate();
 export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canManage: boolean }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
   const master = useDowntimeMaster(tenant);
   const [params, setParams] = useSearchParams();
@@ -43,7 +44,7 @@ export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canM
     <Button variant="outline" onClick={() => void master.refetch()}>{t("retry")}</Button></div>;
 
   const code = (rows: { id: string; code: string }[], id: string | null) => rows.find((row) => row.id === id)?.code ?? "";
-  const day = (value: string | null) => value ? new Date(`${value}T00:00:00`).toLocaleDateString(i18n.language) : "";
+  const day = (value: string | null) => value ? formatDate(value) : "";
   const validity = (row: { valid_from: string; valid_to: string | null }) => `${day(row.valid_from)} → ${day(row.valid_to) || t("master.noEnd")}`;
   const status = (active: boolean) => t(active ? "master.active" : "master.inactive");
   const base = (row: { id: string; version: number; active: boolean }, text: Record<string, string | null>, extra: Partial<Draft> = {}): Draft => ({
@@ -57,7 +58,7 @@ export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canM
       base(line, { code: line.code, name: line.name, site_id: line.site_id }))) },
     points: { columns: ["code", "name", "line", "workCenter", "equipment", "bottleneck", "validity", "status"], rows: data.points.map((point) => row(point,
       [point.code, point.name, code(data.lines, point.line_id), code(data.work_centers, point.work_center_id), point.equipment_code ?? "", t(point.bottleneck ? "master.yes" : "master.no"), validity(point)],
-      base(point, { code: point.code, name: point.name, line_id: point.line_id, work_center_id: point.work_center_id, equipment_code: point.equipment_code, valid_from: point.valid_from, valid_to: point.valid_to },
+      base(point, { code: point.code, name: point.name, line_id: point.line_id, work_center_id: point.work_center_id, equipment_code: point.equipment_code, valid_from: point.valid_from, valid_to: point.valid_to, line_from: today() },
         { bottleneck: point.bottleneck }))) },
     reasons: { columns: ["code", "name", "level", "timeElement", "limitedTo", "status"], rows: reasonTree(data.reasons).map((reason) => row(reason,
       [reason.code, reason.name, t(`master.levels.${reason.level}`), reason.time_element ? t(`master.elements.${reason.time_element}`) : "",
@@ -114,6 +115,11 @@ export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canM
     items.filter((item) => item.active || item.id === current).map((item) => ({ value: item.id, label: `${item.code} · ${item.name}` }));
   const parent = data.reasons.find((reason) => reason.id === text.parent_id);
   const edited = data.reasons.find((reason) => reason.id === draft?.id);
+  const savedPoint = tab === "points" ? data.points.find((point) => point.id === draft?.id) : undefined;
+  const savedFrom = savedPoint?.valid_from ?? data.shifts.find((shift) => shift.id === draft?.id)?.valid_from;
+  // Les quarts déjà passés n'ont aucun constat : ils compteront comme du temps sans preuve.
+  const backdated = Boolean(text.valid_from) && text.valid_from < today() && text.valid_from !== savedFrom;
+  const pastWarning = backdated && <p role="note" className="text-sm sm:col-span-2">{t("master.pastWarning", { day: day(text.valid_from) })}</p>;
   const lineSite = data.lines.find((line) => line.id === text.line_id)?.site_id;
 
   const form: Record<Tab, () => ReactNode> = {
@@ -123,7 +129,10 @@ export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canM
       {select("work_center_id", options(data.work_centers.filter((center) => center.site_id === lineSite), text.work_center_id))}
       {input("equipment_code", { list: "dt-m-equipment", maxLength: 80 })}
       <datalist id="dt-m-equipment">{equipment.data?.equipment.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</datalist>
-      {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}{check("bottleneck")}
+      {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}{pastWarning}
+      {savedPoint?.active && draft?.active && text.line_id && text.line_id !== savedPoint.line_id && <>{input("line_from", { type: "date", required: true })}
+        <p className="text-xs text-muted-foreground sm:col-span-2">{t("master.lineFromHelp")}</p></>}
+      {check("bottleneck")}
     </>,
     reasons: () => <>
       {edited?.level === 1 ? null : select("parent_id", options(reasonTree(data.reasons).filter((reason) => edited ? reason.level === edited.level - 1 : reason.level < 3), text.parent_id),
@@ -142,8 +151,8 @@ export function DowntimeMasterData({ tenant, canManage }: { tenant: string; canM
       {select("line_id", options(data.lines.filter((line) => line.site_id === text.site_id), text.line_id), t("master.everyLine"))}
       {input("start_time", { type: "time", required: true })}{input("end_time", { type: "time", required: true })}
       {select("calendar_id", options(data.calendars, text.calendar_id), t("master.everyDay"))}
-      {input("breaks", { placeholder: "12:00-12:30, 15:00-15:10" })}
-      {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}
+      {input("breaks", { placeholder: t("master.breaksExample") })}
+      {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}{pastWarning}
       <p className="text-xs text-muted-foreground sm:col-span-2">{t("master.shiftHelp", { zone: data.sites.find((site) => site.id === text.site_id)?.timezone ?? "—" })}</p>
     </>,
   };

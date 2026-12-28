@@ -18,22 +18,23 @@ vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data
 } }) }));
 
 const measures = (over: Partial<DowntimeMeasures> = {}): DowntimeMeasures => ({
-  opening: 720, scheduled: 120, flow: 0, minor: 10, unscheduled: 45, unknown: 0, required: 600, retained: 45, coverage: 100, availability: 92.5, status: "ok", ...over });
+  opening: 720, scheduled: 120, flow: 0, minor: 10, unscheduled: 45, unknown: 0, required: 600, retained: 45, coverage: 100, availability: 92.5, availability_low: 92.5, availability_high: 92.5, status: "ok", ...over });
+const partial = { unknown: 20, coverage: 96.66, availability: null, availability_low: 89.17, availability_high: 92.5, status: "unknown" } as const;
 const cause = (over: Partial<DowntimeCause> = {}): DowntimeCause => ({
   reason_id: "m1", code: "M1", name: "Panne", category: "Mécanique", time_element: "unscheduled", minutes: 45, minor_minutes: 0, stops: 2, ...over });
 let summary: DowntimeReportData;
 const sent = (action: string) => request.mock.calls.filter(([, name]) => name === action).map(([, , data]) => data as Record<string, unknown>);
 const show = (view: "overview" | "reporting" = "reporting") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-  <DowntimeReport tenant="t-1" view={view} canDeclare /></MemoryRouter></QueryClientProvider>);
+  <DowntimeReport tenant="t-1" view={view} rights={{ observe: true, declare: true, correct: true, notify: true }} /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
   summary = {
     tenant_id: "t-1", from: "2026-03-02", to: "2026-03-08", as_of: "2026-03-08T10:00:00Z", provisional: true,
     rules: { minor_stop_minutes: 10, include_minor_stops: false, check_grace_minutes: 15, exclude_scheduled: true },
-    totals: measures({ unknown: 20, coverage: 96.66, availability: null, status: "unknown" }),
+    totals: measures(partial),
     points: [{ ...measures(), id: "p1", code: "P1", name: "Concasseur", line_code: "L1", site_code: "S1", stops: 2 },
-      { ...measures({ unknown: 20, coverage: 96.66, availability: null, status: "unknown" }), id: "p2", code: "P2", name: "Broyeur", line_code: "L1", site_code: "S1", stops: 0 }],
-    days: [{ ...measures(), day: "2026-03-02" }, { ...measures({ availability: null, status: "unknown" }), day: "2026-03-03" }],
+      { ...measures(partial), id: "p2", code: "P2", name: "Broyeur", line_code: "L1", site_code: "S1", stops: 0 }],
+    days: [{ ...measures(), day: "2026-03-02" }, { ...measures({ unknown: 600, availability: null, availability_low: null, availability_high: null, status: "unknown" }), day: "2026-03-03" }],
     pareto: [cause({ minutes: 75, minor_minutes: 10 }), cause({ reason_id: null, code: null, name: null, category: null, minutes: 25, stops: 1 })],
     counts: { started: 2, active: 3, ended: 2, open: 1, to_qualify: 1, mean_minutes: null },
   };
@@ -45,16 +46,18 @@ beforeEach(() => {
 });
 
 describe("Indicateurs provisoires", () => {
-  it("n'affiche jamais de pourcentage sans preuve complète, et le dit provisoire", async () => {
+  it("donne une fourchette quand la preuve est partielle, rien quand elle manque, et le dit provisoire", async () => {
     show();
     const card = within(await screen.findByTestId("dt-kpi-availability"));
-    expect(card.getByText("Non calculable")).toBeInTheDocument();
+    expect(card.getByText("entre 89,17 % et 92,5 %")).toBeInTheDocument();
     expect(card.getByText(/96,66 % du temps requis/)).toBeInTheDocument();
     expect(screen.getByText("Provisoire, non officiel")).toBeInTheDocument();
     expect(within(screen.getByTestId("dt-kpi-mean")).getByText("Non calculable")).toBeInTheDocument();
     const rows = within(screen.getByRole("table", { name: "Disponibilité par point" })).getAllByRole("row");
     expect(rows[1]).toHaveTextContent("92,5 %");
-    expect(rows[2]).toHaveTextContent("Non calculable");
+    expect(rows[2]).toHaveTextContent("entre 89,17 % et 92,5 %");
+    const days = within(screen.getByRole("table", { name: "Disponibilité par jour", hidden: true })).getAllByRole("row", { hidden: true });
+    expect(days[2]).toHaveTextContent("Non calculable");
     expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/downtime/transactions?point=p1");
   });
 
@@ -85,7 +88,7 @@ describe("Indicateurs provisoires", () => {
     expect(title).toContain("Provisoire, non officiel");
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ from: "2026-03-02", availability: 92.5 });
-    expect(rows[2]).toMatchObject({ point: "Total", availability: "Non calculable", figure: expect.stringContaining("96,66 %") });
+    expect(rows[2]).toMatchObject({ point: "Total", availability: "Non calculable", availabilityLow: 89.17, availabilityHigh: 92.5, figure: expect.stringContaining("96,66 %") });
     fireEvent.click(screen.getByTestId("dt-export-causes-pdf"));
     expect(exported.mock.calls[1][1].map((row: { reason: string; cumulative: number }) => [row.reason, row.cumulative])).toEqual([["M1 · Panne", 75], ["À qualifier", 100]]);
   });

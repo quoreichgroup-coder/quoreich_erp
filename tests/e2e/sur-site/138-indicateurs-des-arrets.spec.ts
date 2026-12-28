@@ -96,9 +96,9 @@ test("indicateurs : disponibilité prouvée, causes, exports et règles", async 
     expect((await fichier).suggestedFilename()).toBe(nom);
   }
 
-  obs.etape("un jour sans preuve bloque le total de la période");
+  obs.etape("un jour sans preuve : la période devient une fourchette");
   await page.getByLabel("Du", { exact: true }).fill(jour(2));
-  await expect(carte(page, "availability")).toContainText("Non calculable");
+  await expect(carte(page, "availability")).toContainText("entre 46,25 % et 96,25 %");
   await expect(carte(page, "availability")).toContainText("50 % du temps requis");
 
   obs.etape("la règle de la société change le calcul, puis revient");

@@ -81,13 +81,6 @@ export default defineConfig({
       testDir: "tests/e2e/demonstration",
       use: { ...devices["Desktop Chrome"] },
     }] : []),
-    // Pilote Downtime : comptes et société neufs à chaque exécution, donc activation explicite.
-    // E2E_DOWNTIME=1 npx playwright test -c playwright.sur-site.config.ts --project downtime-pilote
-    ...(process.env.E2E_DOWNTIME === "1" ? [{
-      name: "downtime-pilote",
-      testDir: "tests/e2e/downtime",
-      use: { ...devices["Desktop Chrome"] },
-    }] : []),
     {
       name: "sur-site",
       testIgnore: /0[01]-(connexion|approbateur)\.spec\.ts/,
