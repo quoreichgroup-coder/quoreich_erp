@@ -1,5 +1,6 @@
 import { test, expect as attendre, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { champ, ligne } from "../parcours/champs";
+import { activerModule, creerSociete, inscrire as ouvrirSession, num, toast } from "./societe";
 
 // Poste de travail chargé (plusieurs piles Docker) : 15 s par vérification au lieu des 5 s par défaut.
 const expect = attendre.configure({ timeout: 15_000 });
@@ -35,46 +36,7 @@ const COMPTA = `tuto-compta-${RUN}@quoreich-tutoriel.invalid`;
 test.describe.configure({ mode: "serial" });
 test.setTimeout(20 * 60_000);
 
-const toast = (page: Page, texte: string | RegExp) => page.locator("[data-sonner-toast]").filter({ hasText: texte }).first();
-
-/** Toute réponse ≥ 500 et toute erreur de page sont des incidents ; sur site, toute requête vers Supabase aussi. */
-function surveiller(page: Page, incidents: string[]) {
-  if (!NUAGE) page.on("request", (r) => { if (/supabase\.co\//.test(r.url())) incidents.push(`nuage : ${r.url()}`); });
-  page.on("response", (r) => { if (r.status() >= 500) incidents.push(`${r.status()} ${r.request().method()} ${r.url()}`); });
-  page.on("pageerror", (e) => incidents.push(`page : ${e.message}`));
-}
-
-async function inscrire(browser: Browser, baseURL: string, email: string, nom: string, incidents: string[]) {
-  const ctx = await browser.newContext({ baseURL, locale: "fr-FR", timezoneId: "Africa/Ouagadougou" });
-  const page = await ctx.newPage();
-  surveiller(page, incidents);
-  await page.goto("/login");
-  if (!NUAGE) {
-    await page.getByRole("button", { name: "Créer un compte" }).click();
-    await page.getByLabel(/Nom complet/).fill(nom);
-  }
-  await page.getByPlaceholder("vous@entreprise.com").fill(email);
-  await page.getByLabel("Mot de passe", { exact: true }).fill(MOT_DE_PASSE);
-  await page.locator("button[type=submit]").click();
-  // Sur site, l'inscription ouvre la session : le compte entre directement dans l'application (anomalie A2 corrigée).
-  // Dans le nuage, le compte préparé (confirmé, sans société) se connecte.
-  await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 60_000 });
-  await expect(page.getByText("Chargement…")).toHaveCount(0, { timeout: 60_000 });
-  return { ctx, page };
-}
-
-async function activerModule(page: Page, libelle: string) {
-  await page.goto("/admin/modules");
-  const activer = page.getByRole("button", { name: `Activer ${libelle}`, exact: true });
-  const desactiver = page.getByRole("button", { name: `Désactiver ${libelle}`, exact: true });
-  await expect(activer.or(desactiver)).toBeEnabled();
-  if (await desactiver.isVisible()) return;
-  await activer.click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: "Confirmer l’activation" }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(desactiver).toBeVisible();
-}
+const inscrire = (browser: Browser, baseURL: string, email: string, nom: string, journal: string[]) => ouvrirSession(browser, baseURL, { email, nom, motDePasse: MOT_DE_PASSE, nuage: NUAGE }, journal);
 
 let admin: { ctx: BrowserContext; page: Page };
 let compta: { ctx: BrowserContext; page: Page };
@@ -89,25 +51,7 @@ test("1. l'administrateur crée la société et active le grand livre", async ({
   admin = await inscrire(browser, info.project.use.baseURL!, ADMIN, "Awa Administratrice", incidents);
   const p = admin.page;
   await expect(p).toHaveURL(/\/onboarding/);
-  await p.getByRole("button", { name: "Créer une entreprise", exact: true }).click();
-  await p.getByLabel("Nom de l’entreprise *").fill(SOCIETE);
-  await p.getByRole("checkbox", { name: /Je confirme être administrateur/ }).check();
-  await p.getByRole("button", { name: "Créer et continuer" }).click();
-  await expect(p.getByText("Étape 2 sur 4")).toBeVisible({ timeout: 60_000 });
-  await p.getByLabel("Raison sociale *").fill(`${SOCIETE} SARL`);
-  await p.getByLabel("Adresse *").fill("Avenue Kwame Nkrumah, Ouagadougou");
-  await p.getByRole("button", { name: "Enregistrer et continuer" }).click();
-  await expect(p.getByText("Étape 3 sur 4")).toBeVisible();
-  // Préférences : XOF proposé ; langue, formats et fuseau choisis par l'administrateur.
-  await p.getByRole("combobox", { name: "Langue par défaut *" }).click();
-  await p.getByRole("option", { name: /^Français/ }).first().click();
-  await p.getByRole("combobox", { name: "Formats régionaux *" }).click();
-  await p.getByRole("option").first().click();
-  await p.getByRole("combobox", { name: "Fuseau horaire *" }).fill("Africa/Ouagadougou");
-  await p.getByRole("button", { name: "Enregistrer et continuer" }).click();
-  await expect(p.getByText("Étape 4 sur 4")).toBeVisible();
-  await p.getByRole("button", { name: "Terminer la configuration" }).click();
-  await p.waitForURL((u) => !u.pathname.startsWith("/onboarding"), { timeout: 60_000 });
+  await creerSociete(p, SOCIETE);
   for (const m of ["Grand livre", "Comptes clients", "Comptes fournisseurs", "Trésorerie", "Gestion des stocks", "Centre de rapports"]) await activerModule(p, m);
   await info.attach("étape 1 — modules", { body: await p.screenshot({ fullPage: true }), contentType: "image/png" });
   expect(incidents).toEqual([]);
@@ -142,6 +86,8 @@ test("3. plan SYSCOHADA et exercice 2025 ouvert", async () => {
   const choix = p.locator("#framework-select");
   await expect(choix).toBeVisible();
   await choix.selectOption(await choix.locator("option", { hasText: /SYSCOHADA/ }).first().getAttribute("value") ?? "");
+  // Plan vide : 8 caractères proposés ; 411 devient 41100000 dans toute la société, même tapé court (V531).
+  await expect(p.locator("#framework-code-length")).toHaveValue("8");
   await p.getByTestId("btn-apply-framework").click();
   await expect(toast(p, /appliqu/i)).toBeVisible();
 
@@ -233,7 +179,7 @@ async function saisirEcriture(page: Page, date: string, libelle: string, lignes:
   }
   for (const [i, l] of lignes.entries()) {
     await table.getByRole("combobox", { name: "Compte de la ligne" }).nth(i).click();
-    await page.getByRole("option", { name: new RegExp(`^${l.compte} `) }).click();
+    await page.getByRole("option", { name: new RegExp(`^${num(l.compte)} `) }).click();
     await table.getByRole("textbox", { name: "Libellé de la ligne" }).nth(i).fill(libelle);
     if (l.debit) await table.getByRole("spinbutton", { name: "Débit" }).nth(i).fill(String(l.debit));
     if (l.credit) await table.getByRole("spinbutton", { name: "Crédit" }).nth(i).fill(String(l.credit));
@@ -398,7 +344,7 @@ test("7. lettrage du 401 : dette reprise soldée par le règlement", async () =>
   const c = compta.page;
   await c.goto("/journal/transactions?tab=lettering");
   const compte = c.locator("#lettering-account");
-  await compte.selectOption(await compte.locator("option", { hasText: /^401 / }).getAttribute("value") ?? "");
+  await compte.selectOption(await compte.locator("option", { hasText: /^40100000 / }).getAttribute("value") ?? "");
   // Proposition automatique : crédit repris 1 500 000 et débit du règlement 1 500 000.
   await expect(c.getByTestId("lettering-proposals")).toContainText("1 500 000");
   await c.getByTestId("lettering-accept-all").click();
@@ -607,7 +553,7 @@ test("11. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
   await expect(suivant.locator("[data-testid^=fiscal-opening-print-]").first()).toBeVisible();
   // Résultats attendus au 01/01/2026 : 521 = 5 200 000 + 1 180 000 − 472 000 − 5 000 ; clients et fournisseurs réglés ; résultat 2025 en 131.
   const solde = (code: string) => {
-    const l = anouveaux.find((r) => r.account_code === code);
+    const l = anouveaux.find((r) => r.account_code === num(code));
     return l ? Number(l.debit) - Number(l.credit) : 0;
   };
   expect(solde("521")).toBe(5_903_000);
@@ -628,7 +574,7 @@ test("11. clôture de l'exercice 2025, exercice 2026 et état des à-nouveaux", 
 
 /** Montant affiché d'une rubrique d'état (3e colonne), repérée par son code exact. */
 async function rubrique(p: Page, code: string): Promise<string> {
-  const ligneEtat = p.getByTestId("statement-line").filter({ has: p.locator("td:first-child", { hasText: new RegExp(`^${code}$`) }) });
+  const ligneEtat = p.getByTestId("statement-line").filter({ has: p.getByRole("button", { name: code, exact: true }) });
   await expect(ligneEtat).toHaveCount(1);
   return (await ligneEtat.locator("td").nth(2).innerText()).replace(/\s/g, " ");
 }
@@ -743,7 +689,7 @@ test("14. approbation des écritures manuelles : soumises par le comptable, déc
     for (const libelle of ["Approbation retrait", "Approbation versement"]) {
       await expect(p.getByTestId("gl-entry-row").filter({ hasText: libelle })).toContainText("Comptabilisée");
     }
-    await expect(p.getByTestId("gl-entry-row").filter({ hasText: "Approbation à rejeter" })).toContainText("Brouillon");
+    await expect(p.getByTestId("gl-entry-row").filter({ hasText: "Approbation à rejeter" })).toContainText("Rejetée");
     await c.goto("/journal/transactions?tab=approval");
     await c.getByLabel("État").selectOption("rejected");
     await expect(file(c)).toContainText("Justificatif manquant");

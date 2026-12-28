@@ -42,7 +42,9 @@ public class ChartController {
       "validate_chart_mapping", "archive_chart_mapping", "compare_chart_mapping", "mapped_trial_balance", "import_chart_mapping_lines",
       "simulate_chart_migration", "apply_chart_migration", "cancel_chart_migration",
       "chart_of_accounts_issues", "replace_gl_account", "reclassify_gl_account_balance", "create_syscohada_headings", "link_gl_account_parents",
-      "apply_accounting_framework");
+      "apply_accounting_framework",
+      "set_gl_account_code_settings", "simulate_gl_code_completion", "apply_gl_code_completion", "cancel_gl_code_completion",
+      "next_gl_sub_account_code", "gl_account_references");
   static final Set<String> IMPORT_SETTINGS = Set.of("require_second_person", "allow_label_updates", "mapping_second_person", "migration_second_person", "remap_posting_roles", "updated_at");
   static final Set<String> SET = Set.of("kind", "code", "name", "is_active");
   private static final Map<String, String> MEMBERS = Map.of("customer", "customers", "supplier", "suppliers", "item", "items");
@@ -165,6 +167,20 @@ public class ChartController {
   @Operation(operationId = "listChartMigrations", summary = "Migrations du plan opérationnel (30 dernières)")
   public JsonNode migrations() {
     return sql.list("SELECT * FROM public.chart_migrations ORDER BY simulated_at DESC LIMIT 30");
+  }
+
+  // ─── Numérotation des comptes (V531, V532) ───
+
+  @GetMapping("/code-settings")
+  @Operation(operationId = "getGlAccountCodeSettings", summary = "Longueur des numéros de compte (vide = libre) et lettres permises")
+  public JsonNode codeSettings() {
+    return sql.one("SELECT code_length, allow_letters FROM public.gl_account_code_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
+  }
+
+  @GetMapping("/code-completions")
+  @Operation(operationId = "listGlCodeCompletions", summary = "Compléments de numéros simulés ou appliqués (30 derniers)")
+  public JsonNode codeCompletions() {
+    return sql.list("SELECT * FROM public.gl_code_completions ORDER BY simulated_at DESC LIMIT 30");
   }
 
   // ─── Jeux de comptes (V105) ───

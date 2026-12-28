@@ -7,13 +7,24 @@ const mocks = vi.hoisted(() => ({
   apply: vi.fn(),
   assign: vi.fn(),
   clear: vi.fn(),
+  codes: { code_length: null as number | null, allow_letters: false },
+  saveCodes: vi.fn(),
+  accounts: null as unknown[] | null,
+}));
+
+vi.mock("@/hooks/use-account-codes", () => ({
+  useCodeSettings: () => ({ data: mocks.codes, isPending: false }),
+  useSaveCodeSettings: () => ({ mutate: mocks.saveCodes, isPending: false }),
+  useCodeCompletions: () => ({ data: [] }),
+  useCompletionAction: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@/hooks/use-accounting-setup", () => ({
   useAccountingSetup: () => mocks.setup,
   useAccountingFrameworks: () => ({ data: [{ code: "SYSCOHADA_REVISE", name: "SYSCOHADA révisé", scope: "OHADA", version: "2017", validated: false }] }),
   useGlAccountOptions: () => ({
-    data: [
+    isPending: false,
+    data: mocks.accounts ?? [
       { id: "acc-411", code: "411", name: "Clients", accountType: "asset", active: true },
       { id: "acc-706", code: "706", name: "Services vendus", accountType: "revenue", active: true },
       { id: "acc-701", code: "701", name: "Ventes de marchandises", accountType: "revenue", active: false },
@@ -38,6 +49,8 @@ beforeEach(() => {
   mocks.apply.mockReset();
   mocks.assign.mockReset();
   mocks.clear.mockReset();
+  mocks.saveCodes.mockReset();
+  mocks.accounts = null;
 });
 afterEach(cleanup);
 
@@ -51,6 +64,18 @@ describe("PostingAccountsPanel", () => {
 
     expect(screen.getByTestId("posting-accounts-missing")).toHaveTextContent("2 rôle(s) à paramétrer : Compte clients, Banque");
     fireEvent.click(screen.getByTestId("btn-apply-framework"));
+    expect(mocks.apply).toHaveBeenCalledWith("SYSCOHADA_REVISE");
+  });
+
+  it("plan vide : 8 caractères proposés et enregistrés avant la création des comptes ; un refus arrête tout (N1)", () => {
+    mocks.accounts = [];
+    mocks.setup = loaded({ canEdit: true, complete: false, roles: [role("BANK", "TRE", "Banque")] });
+    render(<PostingAccountsPanel />);
+    expect(screen.getByLabelText("Longueur des numéros")).toHaveValue("8");
+    fireEvent.click(screen.getByTestId("btn-apply-framework"));
+    expect(mocks.saveCodes).toHaveBeenCalledWith({ code_length: 8, allow_letters: false }, expect.anything());
+    expect(mocks.apply).not.toHaveBeenCalled();
+    mocks.saveCodes.mock.calls[0][1].onSuccess();
     expect(mocks.apply).toHaveBeenCalledWith("SYSCOHADA_REVISE");
   });
 

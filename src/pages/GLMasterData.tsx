@@ -27,6 +27,9 @@ import { cn } from "@/lib/utils";
 import { ChartOfAccountsAudit } from "@/components/ChartOfAccountsAudit";
 import { GLAccountFormDialog, AttributeDefinitionsDialog } from "@/components/GLAccountForm";
 import { Link } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
+import { toast } from "sonner";
+import { codeRpc, useAccountReferences } from "@/hooks/use-account-codes";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { ExportButtons } from "@/components/ExportButtons";
 import { chartExportRows, CHART_EXPORT_COLUMNS } from "@/lib/chart-import";
@@ -81,7 +84,15 @@ export default function GLMasterData() {
   const createAccount = useCreateGLAccount();
   const updateAccount = useUpdateGLAccount();
   const { data: access } = useMyAccess();
+  const canEditChart = (access?.permissions ?? []).includes("accounting.chart");
   const canExport = (access?.permissions ?? []).includes("accounting.export");
+  const { data: references } = useAccountReferences();
+  const [subAccount, setSubAccount] = useState<{ parent: AccountWithBalance; code: string } | null>(null);
+  const nextCode = useMutation({
+    mutationFn: (parent: AccountWithBalance) => codeRpc<string>("next_gl_sub_account_code", { _parent: parent.id }),
+    onSuccess: (code, parent) => { setSelectedAccount(null); setSubAccount({ parent, code }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
 
   const [search, setSearch] = useState("");
   const [branch, setBranch] = useState<AccountWithBalance | null>(null);
@@ -200,6 +211,7 @@ export default function GLMasterData() {
               { key: "code", label: tr("gl:master_data.code"), kind: "primary", cellClassName: "font-mono font-medium md:whitespace-nowrap", text: (a) => a.code,
                 cell: (a) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); setSelectedAccount(a); }}>{a.code}</Button> },
               text("name", tr("gl:master_data.nom"), (a) => a.name, { wide: true }),
+              { key: "reference", label: tr("gl:numbering.reference"), text: (a) => references?.get(a.id)?.reference_code, cell: (a) => { const r = references?.get(a.id); return r?.reference_code ? <span title={r.reference_name ?? undefined} className="font-mono">{r.reference_code}</span> : "—"; } },
               text("type", tr("gl:master_data.type"), (a) => accountTypeLabel(a.account_type), { filter: "values" }),
               { key: "status", label: tr("gl:master_data.statut"), filter: "values", text: (a) => a.is_active ? tr("gl:master_data.active") : tr("gl:master_data.inactive"),
                 cell: (a) => <StatusBadge status={a.is_active ? "Active" : "Inactive"} label={a.is_active ? tr("gl:master_data.active") : tr("gl:master_data.inactive")} /> },
@@ -223,6 +235,9 @@ export default function GLMasterData() {
               {([[tr("gl:master_data.type"), accountTypeLabel(selectedAccount.account_type)], [tr("gl:master_data.statut"), selectedAccount.is_active ? tr("gl:master_data.actif") : tr("gl:master_data.inactif")],
                 [tr("gl:master_data.total_debit"), fmt(selectedAccount.debit_total)], [tr("gl:master_data.total_credit"), fmt(selectedAccount.credit_total)]] as const).map(([k, v]) => (
                 <div key={k}><dt className="text-xs text-muted-foreground">{k}</dt><dd className="text-sm font-medium tabular-nums">{v}</dd></div>))}
+              {references?.get(selectedAccount.id) && <div className="col-span-2"><dt className="text-xs text-muted-foreground">{tr("gl:numbering.reference_long")}</dt>
+                <dd className="text-sm" data-testid="account-reference">{[references.get(selectedAccount.id)!.reference_code, references.get(selectedAccount.id)!.reference_name].filter(Boolean).join(" ") || "—"}
+                  <span className="text-xs text-muted-foreground"> ({tr("gl:numbering.root", { root: references.get(selectedAccount.id)!.root })})</span></dd></div>}
               <div className="col-span-2 border-t border-border pt-3"><dt className="text-xs text-muted-foreground">{tr("gl:master_data.solde_net")}</dt>
                 <dd className={cn("text-lg font-bold tabular-nums", selectedAccount.balance >= 0 ? "text-success" : "text-destructive")}>{fmt(selectedAccount.balance)} {currency}</dd></div>
             </dl>
@@ -235,6 +250,7 @@ export default function GLMasterData() {
               </div>
             )}
             <DialogFooter>
+              {selectedAccount.is_active && canEditChart && <Button variant="outline" disabled={nextCode.isPending} onClick={() => nextCode.mutate(selectedAccount)}>{tr("gl:numbering.create_sub_account")}</Button>}
               {selectedAccount.is_active && <Button variant="outline" className="text-destructive" onClick={() => { setDeactivateAccount(selectedAccount); setSelectedAccount(null); }}>{tr("gl:master_data.desactiver")}</Button>}
               <Button className="gap-1.5" onClick={() => { setEditAccount(selectedAccount); setSelectedAccount(null); }}><Pencil className="w-3.5 h-3.5" /> {tr("gl:master_data.modifier")}</Button>
             </DialogFooter>
@@ -246,6 +262,10 @@ export default function GLMasterData() {
       {showCreateDialog && (
         <GLAccountFormDialog open={showCreateDialog} onClose={() => setShowCreateDialog(false)}
           account={null} accounts={flatAccounts} mode="create" onCreate={createAccount} onUpdate={updateAccount} />
+      )}
+      {subAccount && (
+        <GLAccountFormDialog open onClose={() => setSubAccount(null)} account={null} subAccountOf={subAccount}
+          accounts={flatAccounts} mode="create" onCreate={createAccount} onUpdate={updateAccount} />
       )}
       {editAccount && (
         <GLAccountFormDialog open={!!editAccount} onClose={() => setEditAccount(null)}

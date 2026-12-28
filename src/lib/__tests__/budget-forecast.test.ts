@@ -126,3 +126,13 @@ describe("budget-forecast", () => {
       .toEqual([{ key: "60|", account: "60", section: "", a: 100, b: 120, diff: 20, pct: 20 }, { key: "62|", account: "62", section: "", a: 0, b: 5, diff: 5, pct: null }]);
   });
 });
+
+describe("comptes de même longueur (V530)", () => {
+  const line = (line_id: string, account_code: string, planned: number, account_ancestors: string[]) =>
+    ({ line_id, account_code, account_ancestors, period: "2041", analytic_value_id: null, planned, precommitted: 0, committed: 0, actual: 0, available: planned, nature: "expense" }) as never;
+
+  it("un sous-compte à 8 chiffres ne s'ajoute pas à son parent, un voisin s'ajoute", () => {
+    const rows = [line("a", "60510000", 100, ["605", "60510000"]), line("b", "60510001", 40, ["605", "60510000", "60510001"]), line("c", "60520000", 7, ["605", "60520000"])];
+    expect(totals(rows).planned).toBe(107);
+  });
+});

@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import { apiDelete, apiGet, apiPut, isApiEnabled } from "@/api/client";
+import { useCodeSettings } from "@/hooks/use-account-codes";
+import { FREE_CODES, widenPattern } from "@/lib/account-code";
 
 /*
  * Référentiels comptables versionnés et règles de qualité (V64, lot PC-3). Les référentiels, versions
@@ -89,12 +91,13 @@ export function effectiveRule(rule: QualityRule, override: TenantRule | undefine
 export function useCodePattern(): RegExp | null {
   const { data: chart } = useOperationalChart();
   const { data } = useQualityRules(effectiveFramework(chart));
+  const { data: codes } = useCodeSettings();
   const rule = data?.rules.find((r) => r.rule_code === "CODE_FORMAT");
   if (!rule) return null;
   const eff = effectiveRule(rule, data?.overrides.find((o) => o.rule_code === "CODE_FORMAT"));
   const pattern = typeof rule.params?.pattern === "string" ? rule.params.pattern : null;
   if (!eff.enabled || eff.severity !== "error" || !pattern) return null;
-  try { return new RegExp(pattern); } catch { return null; }
+  try { return new RegExp(widenPattern(pattern, codes ?? FREE_CODES)); } catch { return null; }
 }
 
 export function useSetQualityRule() {

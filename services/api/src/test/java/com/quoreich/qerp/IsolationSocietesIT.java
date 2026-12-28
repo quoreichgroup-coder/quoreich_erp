@@ -106,6 +106,7 @@ class IsolationSocietesIT {
       "get_consolidated_cfo_kpis", "get_consolidated_cfo_trends", // intersection avec get_accessible_tenants
       "inventory_campaign_catalog", "inventory_campaign_numbering", "inventory_campaign_policy", "inventory_campaign_preview",
       "inventory_campaign_timeline", "inventory_cycle_analysis", "inventory_cycle_policy", "inventory_cycle_prepare", // société déduite côté serveur
+      "gl_account_scope", "gl_account_ancestor_codes", "gl_account_code_pattern", "gl_account_code_completes", // V530/V531 : vides hors de la société de l'appelant
       "document_item_page", "dispose_asset_from_ar_line", "record_asset_movement", "set_asset_location"); // V180/V209/V224/V226 : société de l'appelant, la société affichée n'est qu'une assertion (refus si différente)
 
   @Test

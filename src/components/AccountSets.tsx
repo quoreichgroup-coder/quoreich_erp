@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { StatusBadge } from "@/components/StatusBadge";
+import { AccountNumbering } from "@/components/AccountNumbering";
 import { PostingAccountsPanel } from "@/components/PostingAccountsPanel";
 import { useAccountingSetup, useGlAccountOptions } from "@/hooks/use-accounting-setup";
 import {
@@ -180,6 +181,7 @@ export function ModulePostingSettings({ modules, kinds = [], extra, lock = false
   return (
     <div className="min-w-0 w-full max-w-5xl space-y-4" data-testid="module-posting-settings">
       <PostingAccountsPanel modules={modules} />
+      {lock && <AccountNumbering />}
       {extra}
       {kinds.map((k) => <AccountSetsPanel key={k} kind={k} />)}
       {lock && <PostingLockSetting />}
