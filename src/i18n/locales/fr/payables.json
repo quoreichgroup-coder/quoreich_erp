@@ -642,7 +642,7 @@
     "file_label": "Fichier des dettes fournisseurs",
     "right_required": "Droit requis : Reprendre les dettes fournisseurs",
     "choose_file": "Choisir le fichier",
-    "summary": "{{count}} facture(s), {{suppliers}} fournisseur(s), {{total}}",
+    "summary": "{{count}} facture(s), {{parties}} fournisseur(s), {{total}}",
     "missing_columns": "Colonnes non reconnues : {{columns}}. Reprenez les en-têtes du modèle.",
     "run": "Reprendre les factures",
     "fix_lines": "Fichier refusé, rien n'a été repris. Corrigez ces lignes :",
@@ -664,7 +664,6 @@
     "cancel_batch": "Annuler le lot {{number}}",
     "batch_title": "Lot {{number}}",
     "cancelled_on": "Lot annulé le {{date}} : {{reason}}",
-    "supplier": "Fournisseur",
     "invoice": "Facture",
     "date": "Date",
     "due_date": "Échéance",
@@ -673,7 +672,11 @@
     "invoices_of": "Factures du lot {{number}}",
     "no_invoice": "Aucune facture.",
     "line": "Ligne",
-    "anomaly": "Anomalie"
+    "anomaly": "Anomalie",
+    "party": "Fournisseur",
+    "sheet": "Dettes fournisseurs",
+    "actions": "Actions",
+    "total": "Total"
   },
   "returns": {
     "invoice_none": "Aucune — avoir à recevoir plus tard",

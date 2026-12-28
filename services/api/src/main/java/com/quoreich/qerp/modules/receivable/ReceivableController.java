@@ -41,7 +41,7 @@ public class ReceivableController {
   static final Set<String> NOTIFICATION = Set.of("trigger_condition", "channel", "recipients", "is_active");
   static final Set<String> GENERAL = Set.of("default_payment_term_code", "default_currency", "default_credit_limit", "auto_numbering",
       "late_payment_interest_pct", "grace_period_days", "auto_lettering", "close_control", "updated_at", "print_invoice_terms",
-      "print_credit_note_terms", "risk_watch_days", "risk_medium_days", "risk_high_days");
+      "print_credit_note_terms", "risk_watch_days", "risk_medium_days", "risk_high_days", "opening_date_from_gl");
   static final Set<String> TEMPLATE = Set.of("module", "name", "data_source", "columns", "filters", "group_by", "status", "permission");
   private static final Map<String, String> SETTING_TABLES = Map.of("payment-terms", "ar_payment_terms", "dunning-rules", "ar_dunning_rules",
       "notification-rules", "ar_notification_rules");
@@ -140,6 +140,36 @@ public class ReceivableController {
     Map<String, Object> b = new LinkedHashMap<>(body);
     b.put("updated_at", java.time.OffsetDateTime.now().toString());
     return sql.upsert("ar_general_settings", b, GENERAL, List.of("tenant_id"));
+  }
+
+  // ─── V543 : reprise des factures clients ouvertes ───
+
+  @GetMapping("/api/v1/ar/opening-batches")
+  @Operation(operationId = "listArOpeningBatches", summary = "Lots de reprise des créances clients (V543)")
+  public JsonNode openingBatches() {
+    return sql.list("SELECT b.*, (SELECT coalesce(sum(i.total - i.amount_paid), 0) FROM public.ar_invoices i WHERE i.opening_batch_id = b.id)"
+        + " AS outstanding FROM public.ar_opening_batches b ORDER BY b.created_at DESC");
+  }
+
+  @GetMapping("/api/v1/ar/opening-batches/{id}/invoices")
+  @Operation(operationId = "listArOpeningBatchInvoices", summary = "Factures clients reprises d'un lot, avec leur reste dû")
+  public JsonNode openingBatchInvoices(@PathVariable UUID id) {
+    return sql.list("SELECT i.id, i.invoice_number, i.invoice_date, i.due_date, i.total, i.amount_paid, i.status, i.opening_original_total,"
+        + " c.name AS customer_name FROM public.ar_invoices i JOIN public.customers c ON c.id = i.customer_id"
+        + " WHERE i.opening_batch_id = ? ORDER BY c.name, i.due_date, i.invoice_number", id);
+  }
+
+  @PostMapping("/api/v1/ar/opening-batches")
+  @Operation(operationId = "importArOpeningBalances",
+      summary = "Reprendre les factures clients non encaissées : tout ou rien, sans écriture, rejouable (droit ar.opening_import)")
+  public JsonNode importOpeningBalances(@RequestBody Map<String, Object> b) {
+    return sql.call("import_ar_opening_balances", Sql.args("_cutoff", b.get("cutoff_date"), "_file_name", b.get("file_name"), "_rows", b.get("rows")));
+  }
+
+  @PostMapping("/api/v1/ar/opening-batches/{id}/cancellation")
+  @Operation(operationId = "cancelArOpeningBatch", summary = "Annuler un lot de reprise dont aucune facture n'est encaissée (motif obligatoire)")
+  public JsonNode cancelOpeningBatch(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("cancel_ar_opening_batch", Sql.args("_batch_id", id, "_reason", b.get("reason")));
   }
 
   @GetMapping("/api/v1/period-locks")

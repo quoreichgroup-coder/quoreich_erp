@@ -53,7 +53,7 @@ export function useGlOpeningRows(importId: string | null) {
 }
 
 function refresh(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["gl-opening-imports", "gl-opening-rows", "gl-opening-ap-concordance", "journal-entries", "gl-trial-balance", "account-balances"]) {
+  for (const k of ["gl-opening-imports", "gl-opening-rows", "gl-opening-ap-concordance", "gl-opening-ar-concordance", "journal-entries", "gl-trial-balance", "account-balances"]) {
     qc.invalidateQueries({ queryKey: [k] });
   }
 }
@@ -90,10 +90,14 @@ export function useDecideGlOpening() {
     },
     onSuccess: (d: any, v) => {
       refresh(qc);
-      // V369 : en mode avertissement, la validation passe mais signale l'écart avec les dettes fournisseurs reprises.
-      const c = d?.ap_concordance as ApConcordance | undefined;
-      if (v.action === "validate" && c && !c.concordant) {
-        toast.warning(`Soldes d'ouverture comptabilisés, mais le 401 repris ne concorde pas avec les dettes fournisseurs reprises (écart ${formatNumber(Number(c.gap) || 0)})`);
+      // V369 / V543 : en mode avertissement, la validation passe mais signale l'écart avec les factures reprises.
+      const gaps = v.action !== "validate" ? [] : ([["ap_concordance", "le 401 repris ne concorde pas avec les dettes fournisseurs reprises"],
+        ["ar_concordance", "le 411 repris ne concorde pas avec les créances clients reprises"]] as const).flatMap(([key, text]) => {
+        const c = d?.[key] as ApConcordance | undefined;
+        return c && !c.concordant ? [`${text} (écart ${formatNumber(Number(c.gap) || 0)})`] : [];
+      });
+      if (gaps.length) {
+        toast.warning(`Soldes d'ouverture comptabilisés, mais ${gaps.join(" et ")}`);
         return;
       }
       toast.success(v.action === "validate" ? "Soldes d'ouverture comptabilisés" : "Reprise annulée");
@@ -102,26 +106,26 @@ export function useDecideGlOpening() {
   });
 }
 
-/* V369 — concordance du 401 repris au grand livre avec les factures fournisseurs reprises (coordination C-1). */
+/* V369 / V543 — concordance du 401 et du 411 repris au grand livre avec les factures reprises (coordination C-1). */
 export type ApConcordanceMode = "off" | "warn" | "block";
 export interface ApConcordance {
-  balance_date: string; mode: ApConcordanceMode; tolerance: number; gl_total: number; ap_total: number; gap: number; concordant: boolean;
-  accounts: { account_id: string | null; code: string; name: string; gl: number; ap: number; invoices: number; gap: number }[];
+  balance_date: string; mode: ApConcordanceMode; tolerance: number; gl_total: number; gap: number; concordant: boolean;
+  accounts: { account_id: string | null; code: string; name: string; gl: number; ap?: number; ar?: number; invoices: number; gap: number }[];
   other_dates: { batch_number: string; cutoff_date: string; total: number }[];
 }
 
-export function useGlOpeningApConcordance(balanceDate: string | null, importId: string | null) {
+export function useGlOpeningConcordance(kind: "ap" | "ar", balanceDate: string | null, importId: string | null) {
   const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["gl-opening-ap-concordance", tenantId, balanceDate, importId],
+    queryKey: [`gl-opening-${kind}-concordance`, tenantId, balanceDate, importId],
     enabled: Boolean(tenantId && balanceDate),
     retry: false,
     queryFn: async (): Promise<ApConcordance> => {
       if (isApiEnabled()) {
         const q = importId ? `&importId=${importId}` : "";
-        return apiGet<ApConcordance>(`/api/v1/gl/opening-ap-concordance?date=${balanceDate}${q}`);
+        return apiGet<ApConcordance>(`/api/v1/gl/opening-${kind}-concordance?date=${balanceDate}${q}`);
       }
-      const { data, error } = await db.rpc("gl_opening_ap_concordance", { _balance_date: balanceDate, _import_id: importId });
+      const { data, error } = await db.rpc(`gl_opening_${kind}_concordance`, { _balance_date: balanceDate, _import_id: importId });
       if (error) throw error;
       return data as ApConcordance;
     },
@@ -134,21 +138,23 @@ export function useGlOpeningSettings() {
   const query = useQuery({
     queryKey: ["gl-opening-settings", tenantId],
     enabled: Boolean(tenantId),
-    queryFn: async (): Promise<{ ap_concordance: ApConcordanceMode }> => {
+    queryFn: async (): Promise<{ ap_concordance: ApConcordanceMode; ar_concordance: ApConcordanceMode }> => {
       const rows = isApiEnabled()
-        ? await apiGet<{ ap_concordance: ApConcordanceMode }[]>("/api/v1/gl/opening-settings")
-        : await db.from("gl_opening_settings").select("ap_concordance").then(({ data, error }: any) => { if (error) throw error; return data ?? []; });
-      return { ap_concordance: rows[0]?.ap_concordance ?? "warn" };
+        ? await apiGet<{ ap_concordance: ApConcordanceMode; ar_concordance?: ApConcordanceMode }[]>("/api/v1/gl/opening-settings")
+        : await db.from("gl_opening_settings").select("ap_concordance, ar_concordance").then(({ data, error }: any) => { if (error) throw error; return data ?? []; });
+      return { ap_concordance: rows[0]?.ap_concordance ?? "warn", ar_concordance: rows[0]?.ar_concordance ?? "warn" };
     },
   });
   const save = useMutation({
-    mutationFn: async (mode: ApConcordanceMode) => {
-      if (isApiEnabled()) return apiPut("/api/v1/gl/opening-settings", { ap_concordance: mode });
-      const { data, error } = await db.rpc("set_gl_opening_settings", { _ap_concordance: mode });
+    mutationFn: async ({ kind, mode }: { kind: "ap" | "ar"; mode: ApConcordanceMode }) => {
+      if (isApiEnabled()) return apiPut("/api/v1/gl/opening-settings", { [`${kind}_concordance`]: mode });
+      const { data, error } = kind === "ar"
+        ? await db.rpc("set_gl_opening_ar_concordance", { _ar_concordance: mode })
+        : await db.rpc("set_gl_opening_settings", { _ap_concordance: mode });
       if (error) throw error;
       return data;
     },
-    onSuccess: () => { for (const k of ["gl-opening-settings", "gl-opening-ap-concordance"]) qc.invalidateQueries({ queryKey: [k] }); },
+    onSuccess: () => { for (const k of ["gl-opening-settings", "gl-opening-ap-concordance", "gl-opening-ar-concordance"]) qc.invalidateQueries({ queryKey: [k] }); },
     onError: (e: any) => toast.error(e.message),
   });
   return { query, save };

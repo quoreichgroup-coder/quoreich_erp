@@ -290,6 +290,12 @@ public class LedgerController {
     return sql.call("cancel_vat_return", args("_id", id, "_reason", body.get("reason")));
   }
 
+  @GetMapping("/vat-deferred")
+  @Operation(operationId = "listVatDeferredItems", summary = "TVA à l'encaissement en attente : part exigible et part restante par facture (V544)")
+  public JsonNode vatDeferred() {
+    return sql.list("SELECT * FROM public.vat_deferred_items() ORDER BY side, invoice_date, invoice_number");
+  }
+
   @GetMapping("/vat-settings")
   @Operation(operationId = "getGlVatSettings", summary = "Paramètre TVA de la société (liquidation passée au gel)")
   public JsonNode vatSettings() {
@@ -410,6 +416,12 @@ public class LedgerController {
     return sql.call("gl_opening_ap_concordance", args("_balance_date", date, "_import_id", importId));
   }
 
+  @GetMapping("/opening-ar-concordance")
+  @Operation(operationId = "getGlOpeningArConcordance", summary = "Concordance du 411 repris au grand livre avec les factures clients reprises à la même date (V543)")
+  public JsonNode openingArConcordance(@RequestParam("date") String date, @RequestParam(value = "importId", required = false) UUID importId) {
+    return sql.call("gl_opening_ar_concordance", args("_balance_date", date, "_import_id", importId));
+  }
+
   @GetMapping("/opening-reference")
   @Operation(operationId = "getGlOpeningReference", summary = "Date des soldes de la dernière reprise validée, sinon préparée (lisible avec ap.opening_import)")
   public JsonNode openingReference() {
@@ -419,12 +431,13 @@ public class LedgerController {
   @GetMapping("/opening-settings")
   @Operation(operationId = "getGlOpeningSettings", summary = "Paramètre du contrôle de concordance des reprises (off, warn, block)")
   public JsonNode openingSettings() {
-    return sql.list("SELECT ap_concordance, updated_at FROM public.gl_opening_settings");
+    return sql.list("SELECT ap_concordance, ar_concordance, updated_at FROM public.gl_opening_settings");
   }
 
   @PutMapping("/opening-settings")
   @Operation(operationId = "setGlOpeningSettings", summary = "Régler le contrôle de concordance des reprises : off, warn (défaut) ou block")
   public JsonNode setOpeningSettings(@RequestBody Map<String, Object> body) {
+    if (body.get("ar_concordance") != null) return sql.call("set_gl_opening_ar_concordance", args("_ar_concordance", body.get("ar_concordance")));
     return sql.call("set_gl_opening_settings", args("_ap_concordance", body.get("ap_concordance")));
   }
 

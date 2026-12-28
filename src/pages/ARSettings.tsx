@@ -141,6 +141,12 @@ function GeneralTab() {
           </select>
           <p className="text-[11px] text-muted-foreground">{tr("receivables:settings.close_control_hint")}</p>
         </div>
+        <div className="space-y-1.5">
+          <Label className="text-xs" htmlFor="ar-opening-date-from-gl">{tr("receivables:settings.opening_from_gl")}</Label>
+          <select id="ar-opening-date-from-gl" className="w-full h-9 rounded-md border border-input bg-background px-3 text-xs" value={form.opening_date_from_gl === false ? "0" : "1"} onChange={e => setForm((f: any) => ({ ...f, opening_date_from_gl: e.target.value === "1" }))}>
+            <option value="1">{tr("receivables:settings.opening_imposed")}</option><option value="0">{tr("receivables:settings.opening_free")}</option>
+          </select>
+        </div>
         <label className="block space-y-1.5">
           <span className="text-xs">{tr("receivables:settings.late_interest")}</span>
           <Input type="number" step="0.1" className="h-9 text-xs" value={form.late_payment_interest_pct ?? ""} onChange={e => setForm((f: any) => ({ ...f, late_payment_interest_pct: parseFloat(e.target.value) || 0 }))} />

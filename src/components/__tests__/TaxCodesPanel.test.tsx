@@ -8,6 +8,9 @@ vi.mock("@/hooks/use-tax-codes", () => ({
   useUpdateTaxCode: () => ({ mutate: mocks.update, isPending: false }),
 }));
 vi.mock("@/hooks/use-accounting-setup", () => ({ useAccountingSetup: () => ({ data: { canEdit: mocks.canEdit } }) }));
+vi.mock("@/hooks/use-journal-data", () => ({ useGLAccounts: () => ({ data: [
+  { id: "a4449", code: "4449", name: "TVA en attente", account_type: "liability" }, { id: "a701", code: "701", name: "Ventes", account_type: "revenue" },
+] }) }));
 
 import { TaxCodesPanel } from "../TaxCodesPanel";
 
@@ -46,5 +49,20 @@ describe("TaxCodesPanel", () => {
     expect(screen.getByTestId("tax-codes-empty")).toBeInTheDocument();
     expect(screen.getByTestId("tax-codes-readonly")).toBeInTheDocument();
     expect(screen.queryByTestId("new-tax-code-form")).toBeNull();
+  });
+
+  it("TVA à l'encaissement (V544) : demande un compte d'attente de bilan", () => {
+    mocks.codes = loaded([{ id: "e", code: "TVAENC", name: "Encaissement", rate: 18, active: true, exigibility: "receipt", deferredAccountCode: "4449" }]);
+    render(<TaxCodesPanel />);
+    expect(screen.getByTestId("tax-code-TVAENC")).toHaveTextContent("À l'encaissement (4449)");
+    fireEvent.change(screen.getByPlaceholderText("TVA18"), { target: { value: "tvasrv" } });
+    fireEvent.change(screen.getByPlaceholderText("TVA 18 %"), { target: { value: "TVA services" } });
+    fireEvent.change(screen.getByPlaceholderText("18"), { target: { value: "18" } });
+    fireEvent.change(screen.getByLabelText("TVA exigible"), { target: { value: "receipt" } });
+    expect(screen.getByTestId("btn-create-tax-code")).toBeDisabled();
+    expect(screen.queryByRole("option", { name: /701/ })).toBeNull();
+    fireEvent.change(screen.getByLabelText("Compte d'attente"), { target: { value: "a4449" } });
+    fireEvent.click(screen.getByTestId("btn-create-tax-code"));
+    expect(mocks.create).toHaveBeenCalledWith({ code: "TVASRV", name: "TVA services", rate: 18, exigibility: "receipt", deferredAccountId: "a4449" }, expect.anything());
   });
 });

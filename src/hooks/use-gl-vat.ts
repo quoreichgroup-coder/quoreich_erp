@@ -62,6 +62,21 @@ export function useVatReturns() {
   });
 }
 
+/** TVA à l'encaissement en attente (V544), facture par facture. */
+export interface VatDeferredItem {
+  side: "output" | "input"; invoice_id: string; invoice_number: string; party: string; invoice_date: string;
+  tax_code: string; account_code: string; vat_total: number; vat_due: number; vat_pending: number;
+}
+export function useVatDeferredItems() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["gl-vat-deferred", tenantId],
+    enabled: Boolean(tenantId),
+    retry: false,
+    queryFn: () => isApiEnabled() ? apiGet<VatDeferredItem[]>("/api/v1/gl/vat-deferred") : rpc<VatDeferredItem[]>("vat_deferred_items", {}),
+  });
+}
+
 export function useVatSettings() {
   const { data: tenantId } = useTenantId();
   const qc = useQueryClient();

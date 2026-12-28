@@ -1,15 +1,28 @@
 /*
- * Reprise des dettes fournisseurs (V330, BL-PRC-11) : lots, factures reprises, reprise d'un fichier, annulation.
- * Nuage = fonctions Supabase ; sur site = routes /api/v1/ap/opening-batches de l'API Java (même résultat).
+ * Reprise des dettes fournisseurs (V330, BL-PRC-11) et des créances clients (V543) : lots, factures reprises, reprise d'un fichier, annulation.
+ * Nuage = fonctions Supabase ; sur site = routes /api/v1/{ap,ar}/opening-batches de l'API Java (même résultat).
  */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
-import type { APOpeningRow } from "@/lib/ap-opening";
+import { arOpeningPayload, type APOpeningRow, type OpeningKind } from "@/lib/ap-opening";
 
 const sb = supabase as any;
-const AP = "/api/v1/ap";
+
+/** Ce qui distingue les deux livres : route, tables, fonctions et lectures à rafraîchir. */
+const LEDGERS = {
+  ap: {
+    route: "/api/v1/ap/opening-batches", batches: "ap_opening_batches", invoices: "ap_invoices", party: "suppliers",
+    importFn: "import_ap_opening_balances", cancelFn: "cancel_ap_opening_batch", payload: (rows: APOpeningRow[]): unknown[] => rows,
+    refresh: ["ap-invoices", "ap-aging", "ap-payable-ledger"],
+  },
+  ar: {
+    route: "/api/v1/ar/opening-batches", batches: "ar_opening_batches", invoices: "ar_invoices", party: "customers",
+    importFn: "import_ar_opening_balances", cancelFn: "cancel_ar_opening_batch", payload: arOpeningPayload,
+    refresh: ["ar-invoices", "ar-aging", "ar-credit-exposure"],
+  },
+} as const;
 
 export interface APOpeningBatch {
   id: string;
@@ -34,7 +47,8 @@ export interface APOpeningInvoice {
   amount_paid: number;
   status: string;
   opening_original_total: number | null;
-  supplier_name: string;
+  /** Fournisseur ou client, selon le livre. */
+  party_name: string;
 }
 
 export interface APOpeningResult {
@@ -58,19 +72,20 @@ async function allPages<T>(build: (from: number, to: number) => PromiseLike<{ da
   }
 }
 
-export function useAPOpeningBatches() {
+function useOpeningBatches(kind: OpeningKind) {
+  const l = LEDGERS[kind];
   const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["ap-opening-batches", tenantId],
+    queryKey: [`${kind}-opening-batches`, tenantId],
     enabled: Boolean(tenantId),
     retry: false,
     queryFn: async (): Promise<APOpeningBatch[]> => {
-      if (isApiEnabled()) return apiGet<APOpeningBatch[]>(`${AP}/opening-batches`);
-      const { data, error } = await sb.from("ap_opening_batches").select("*").order("created_at", { ascending: false });
+      if (isApiEnabled()) return apiGet<APOpeningBatch[]>(l.route);
+      const { data, error } = await sb.from(l.batches).select("*").order("created_at", { ascending: false });
       if (error) throw error;
       const batches = (data || []) as Omit<APOpeningBatch, "outstanding">[];
       if (!batches.length) return [];
-      const inv = await allPages<any>((from, to) => sb.from("ap_invoices").select("id, opening_batch_id, total, amount_paid")
+      const inv = await allPages<any>((from, to) => sb.from(l.invoices).select("id, opening_batch_id, total, amount_paid")
         .in("opening_batch_id", batches.map((b) => b.id)).order("id").range(from, to));
       const open = new Map<string, number>();
       for (const i of inv) open.set(i.opening_batch_id, (open.get(i.opening_batch_id) ?? 0) + Number(i.total) - Number(i.amount_paid));
@@ -79,56 +94,71 @@ export function useAPOpeningBatches() {
   });
 }
 
-export function useAPOpeningBatchInvoices(batchId: string | null) {
+function useOpeningBatchInvoices(kind: OpeningKind, batchId: string | null) {
+  const l = LEDGERS[kind];
   return useQuery({
-    queryKey: ["ap-opening-batch-invoices", batchId],
+    queryKey: [`${kind}-opening-batch-invoices`, batchId],
     enabled: Boolean(batchId),
     retry: false,
     queryFn: async (): Promise<APOpeningInvoice[]> => {
-      if (isApiEnabled()) return apiGet<APOpeningInvoice[]>(`${AP}/opening-batches/${batchId}/invoices`);
-      const data = await allPages<any>((from, to) => sb.from("ap_invoices")
-        .select("id, invoice_number, invoice_date, due_date, total, amount_paid, status, opening_original_total, suppliers(name)")
+      if (isApiEnabled()) {
+        const rows = await apiGet<(APOpeningInvoice & { supplier_name?: string; customer_name?: string })[]>(`${l.route}/${batchId}/invoices`);
+        return rows.map((r) => ({ ...r, party_name: r.supplier_name ?? r.customer_name ?? "" }));
+      }
+      const data = await allPages<any>((from, to) => sb.from(l.invoices)
+        .select(`id, invoice_number, invoice_date, due_date, total, amount_paid, status, opening_original_total, party:${l.party}(name)`)
         .eq("opening_batch_id", batchId).order("due_date").order("id").range(from, to));
-      return data.map((r: any) => ({ ...r, supplier_name: r.suppliers?.name ?? "" }))
-        .sort((a: APOpeningInvoice, b: APOpeningInvoice) => a.supplier_name.localeCompare(b.supplier_name, "fr"));
+      return data.map((r: any) => ({ ...r, party_name: r.party?.name ?? "" }))
+        .sort((a: APOpeningInvoice, b: APOpeningInvoice) => a.party_name.localeCompare(b.party_name, "fr"));
     },
   });
 }
 
-function invalidate(qc: ReturnType<typeof useQueryClient>) {
-  for (const key of ["ap-opening-batches", "ap-opening-batch-invoices", "ap-invoices", "ap-aging", "ap-payable-ledger", "gl-opening-ap-concordance", "gl-opening-reference"]) {
+function invalidate(qc: ReturnType<typeof useQueryClient>, kind: OpeningKind) {
+  for (const key of [`${kind}-opening-batches`, `${kind}-opening-batch-invoices`, ...LEDGERS[kind].refresh, `gl-opening-${kind}-concordance`, "gl-opening-reference"]) {
     qc.invalidateQueries({ queryKey: [key] });
   }
 }
 
-export function useImportAPOpening() {
+function useImportOpening(kind: OpeningKind) {
+  const l = LEDGERS[kind];
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: { cutoffDate: string; fileName: string; rows: APOpeningRow[] }): Promise<APOpeningResult> => {
-      if (isApiEnabled()) return apiPost<APOpeningResult>(`${AP}/opening-batches`, { cutoff_date: v.cutoffDate, file_name: v.fileName, rows: v.rows });
-      const { data, error } = await sb.rpc("import_ap_opening_balances", { _cutoff: v.cutoffDate, _file_name: v.fileName, _rows: v.rows });
+      if (isApiEnabled()) return apiPost<APOpeningResult>(l.route, { cutoff_date: v.cutoffDate, file_name: v.fileName, rows: l.payload(v.rows) });
+      const { data, error } = await sb.rpc(l.importFn, { _cutoff: v.cutoffDate, _file_name: v.fileName, _rows: l.payload(v.rows) });
       if (error) throw error;
       return data as APOpeningResult;
     },
-    onSuccess: (r) => { if (r.ok && r.created > 0) invalidate(qc); },
+    onSuccess: (r) => { if (r.ok && r.created > 0) invalidate(qc, kind); },
   });
 }
 
-export function useCancelAPOpeningBatch() {
+function useCancelOpeningBatch(kind: OpeningKind) {
+  const l = LEDGERS[kind];
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: { batchId: string; reason: string }) => {
-      if (isApiEnabled()) return apiPost(`${AP}/opening-batches/${v.batchId}/cancellation`, { reason: v.reason });
-      const { data, error } = await sb.rpc("cancel_ap_opening_batch", { _batch_id: v.batchId, _reason: v.reason });
+      if (isApiEnabled()) return apiPost(`${l.route}/${v.batchId}/cancellation`, { reason: v.reason });
+      const { data, error } = await sb.rpc(l.cancelFn, { _batch_id: v.batchId, _reason: v.reason });
       if (error) throw error;
       return data;
     },
-    onSuccess: () => invalidate(qc),
+    onSuccess: () => invalidate(qc, kind),
   });
 }
 
+export const useAPOpeningBatches = () => useOpeningBatches("ap");
+export const useAROpeningBatches = () => useOpeningBatches("ar");
+export const useAPOpeningBatchInvoices = (batchId: string | null) => useOpeningBatchInvoices("ap", batchId);
+export const useAROpeningBatchInvoices = (batchId: string | null) => useOpeningBatchInvoices("ar", batchId);
+export const useImportAPOpening = () => useImportOpening("ap");
+export const useImportAROpening = () => useImportOpening("ar");
+export const useCancelAPOpeningBatch = () => useCancelOpeningBatch("ap");
+export const useCancelAROpeningBatch = () => useCancelOpeningBatch("ar");
+
 /**
- * Date des soldes repris au grand livre (gl_opening_reference, V369 / C-1) : lisible avec ap.opening_import, sans la
+ * Date des soldes repris au grand livre (gl_opening_reference, V369 / C-1) : lisible avec ap.opening_import ou ar.opening_import, sans la
  * liste des reprises GL. NULL quand aucune reprise n'existe ou que le module GL est inactif ; une autre erreur est remontée.
  */
 export function useGlOpeningReference() {

@@ -29,26 +29,26 @@ BEGIN
     IF EXISTS (SELECT 1 FROM public.ar_invoice_lines l JOIN public.ar_invoices i ON i.id = l.invoice_id WHERE l.tax_code_id = NEW.id AND i.journal_entry_id IS NOT NULL)
        OR EXISTS (SELECT 1 FROM public.ap_invoice_lines l JOIN public.ap_invoices i ON i.id = l.invoice_id WHERE l.tax_code_id = NEW.id AND i.journal_entry_id IS NOT NULL) THEN
       RAISE EXCEPTION 'Le code TVA % a déjà servi : son exigibilité et son compte d''attente sont figés, créez un nouveau code', OLD.code
-        USING ERRCODE = '23514';
+        USING ERRCODE = 'QG026';
     END IF;
   END IF;
   IF NEW.exigibility = 'receipt' THEN
     IF NEW.deferred_account_id IS NULL THEN
-      RAISE EXCEPTION 'Un code TVA exigible à l''encaissement demande un compte d''attente' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Un code TVA exigible à l''encaissement demande un compte d''attente' USING ERRCODE = 'QG026';
     END IF;
     IF NEW.rate <= 0 THEN
-      RAISE EXCEPTION 'Un code TVA à taux nul n''a pas de TVA à différer' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Un code TVA à taux nul n''a pas de TVA à différer' USING ERRCODE = 'QG026';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.gl_accounts a WHERE a.id = NEW.deferred_account_id AND a.tenant_id = NEW.tenant_id
                       AND a.is_active AND NOT a.is_header AND a.account_type IN ('asset', 'liability')) THEN
-      RAISE EXCEPTION 'Le compte d''attente de la TVA doit être un compte de bilan de la société, actif et ouvert aux écritures' USING ERRCODE = '23514';
+      RAISE EXCEPTION 'Le compte d''attente de la TVA doit être un compte de bilan de la société, actif et ouvert aux écritures' USING ERRCODE = 'QG026';
     END IF;
     IF NEW.deferred_account_id IS NOT DISTINCT FROM NEW.gl_account_id
        OR EXISTS (SELECT 1 FROM public.tenant_posting_accounts p WHERE p.tenant_id = NEW.tenant_id AND p.gl_account_id = NEW.deferred_account_id)
        OR EXISTS (SELECT 1 FROM public.posting_account_set_lines p WHERE p.tenant_id = NEW.tenant_id AND p.gl_account_id = NEW.deferred_account_id)
        OR EXISTS (SELECT 1 FROM public.tax_codes t WHERE t.tenant_id = NEW.tenant_id AND t.gl_account_id = NEW.deferred_account_id) THEN
       RAISE EXCEPTION 'Le compte d''attente de la TVA doit être réservé à cet usage : il sert déjà de compte de TVA ou de compte de comptabilisation'
-        USING ERRCODE = '23514';
+        USING ERRCODE = 'QG026';
     END IF;
   END IF;
   RETURN NEW;

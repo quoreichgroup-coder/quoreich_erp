@@ -20,6 +20,8 @@ export interface GlEntryImport {
 export interface GlEntryImportRow {
   id: string; row_no: number; piece: string | null; entry_date: string | null; label: string | null; account_code: string | null;
   debit: number; credit: number; status: "ok" | "error" | "ignored"; message: string | null; entry_id: string | null;
+  /** V542 : journal choisi et sections analytiques du fichier, facultatifs. */
+  journal_code?: string | null; sections?: string | null;
 }
 
 export function useGlEntryImports() {

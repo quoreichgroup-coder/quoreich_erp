@@ -738,6 +738,8 @@
       "ar_receipt": "Encaissement client",
       "ar_advance": "Acompte client",
       "ar_advance_application": "Imputation d'acompte client",
+      "ar_vat_exigibility": "TVA exigible à l'encaissement (ventes)",
+      "ap_vat_exigibility": "TVA exigible au règlement (achats)",
       "ar_refund": "Remboursement client",
       "ap_invoice": "Facture fournisseur",
       "ap_credit_note": "Avoir fournisseur",

@@ -9,7 +9,7 @@ import { amount, day, LedgerList, text } from "@/components/ledger-grid";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-journal-data";
-import { useDecideGlOpening, useReverseGlOpening, useGlOpeningApConcordance, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
+import { useDecideGlOpening, useReverseGlOpening, useGlOpeningConcordance, useGlOpeningImports, useGlOpeningRows, usePrepareGlOpening, type GlOpeningImport } from "@/hooks/use-gl-opening";
 import { detectOpeningColumns, missingOpeningColumns, openingRowsFromFile, openingTemplateRows, type OpeningRow } from "@/lib/gl-opening";
 import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
@@ -46,7 +46,9 @@ export function GlOpeningImport() {
   // V369 : la concordance suit la reprise affichée, sinon la dernière validée (une reprise des dettes faite après reste signalée).
   const concordRun = current ?? runs.find((r) => r.status === "validated") ?? null;
   const concordImport = concordRun?.status === "prepared" ? concordRun.id : null;
-  const { data: concordance } = useGlOpeningApConcordance(concordRun?.balance_date ?? null, concordImport);
+  const { data: apConcordance } = useGlOpeningConcordance("ap", concordRun?.balance_date ?? null, concordImport);
+  const { data: arConcordance } = useGlOpeningConcordance("ar", concordRun?.balance_date ?? null, concordImport);
+  const blockedBy = [apConcordance, arConcordance].findIndex((c) => c?.mode === "block" && !c.concordant);
 
   async function read(file: File) {
     setFileError(null); setRows([]); setFileName(file.name);
@@ -119,10 +121,10 @@ export function GlOpeningImport() {
                   text("control", tr("gl:opening_import.controle"), (r) => (r.status === "prepared" ? r.blocking ?? tr("gl:opening_import.prete_a_valider") : ""), { wide: true }),
                   { key: "actions", label: "", kind: "actions", pin: "end", cell: (r) => {
                     const own = r.created_by === user?.id;
-                    const blocked = r.id === concordImport && concordance?.mode === "block" && !concordance.concordant;
+                    const blocked = r.id === concordImport && blockedBy >= 0;
                     return <div className="flex flex-wrap gap-1 md:justify-end">{r.status === "prepared" && canValidate && !r.blocking && (
                             <Button size="sm" data-testid="opening-validate" disabled={own || blocked || decide.isPending}
-                              title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : blocked ? tr("gl:opening_concordance.validation_bloquee") : undefined}
+                              title={own ? tr("gl:opening_import.une_autre_personne_valide_la_reprise") : blocked ? tr(blockedBy === 1 ? "gl:opening_concordance.clients.validation_bloquee" : "gl:opening_concordance.validation_bloquee") : undefined}
                               onClick={(e) => { e.stopPropagation(); decide.mutate({ id: r.id, action: "validate" }); }}>
                               <Check className="mr-1 h-4 w-4" />{tr("gl:opening_import.valider")}
                             </Button>
@@ -166,6 +168,7 @@ export function GlOpeningImport() {
         </CardContent>
       </Card>
       <GlOpeningConcordance balanceDate={concordRun?.balance_date ?? null} importId={concordImport} />
+      <GlOpeningConcordance kind="ar" balanceDate={concordRun?.balance_date ?? null} importId={concordImport} />
     </div>
   );
 }
