@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { Loader2, Plus, Receipt, ShieldAlert } from "lucide-react";
@@ -16,6 +17,7 @@ const CODE = /^[A-Z][A-Z0-9_]*$/;
  * valide localement. Le taux est figé après création ; un nouveau taux = un nouveau code.
  */
 export function TaxCodesPanel() {
+  useTranslation("gl");
   const codes = useTaxCodes();
   const setup = useAccountingSetup();
   const update = useUpdateTaxCode();

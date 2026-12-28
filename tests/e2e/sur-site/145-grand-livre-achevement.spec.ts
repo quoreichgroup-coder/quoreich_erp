@@ -95,7 +95,7 @@ test("reprise des créances : fichier refusé en entier, corrigé, repris, conco
 });
 
 test("import d'écritures : journal et section du fichier retrouvés sur l'écriture", async ({ page }) => {
-  await api(page, "put", "/api/v1/gl/charts/import-settings", { require_second_person: false });
+  await api(page, "put", "/api/v1/gl/charts/import/settings", { require_second_person: false });
   const obs = surveiller(page);
   await connecter(page);
   await page.goto("/journal/transactions?tab=import");

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
@@ -16,6 +17,8 @@ const MODES: ApConcordanceMode[] = ["warn", "block", "off"];
  * fournisseurs (ou clients) reprises à la même date. Avertissement par défaut ; « bloquer » refuse la validation de la reprise des soldes ; « désactivé ».
  */
 export function GlOpeningConcordance({ kind = "ap", balanceDate, importId }: { kind?: "ap" | "ar"; balanceDate: string | null; importId: string | null }) {
+  // Montré aussi dans Fournisseurs et Clients, qui ne chargent pas les libellés du grand livre.
+  useTranslation("gl");
   // Seuls quatre libellés nomment le tiers ; les autres sont communs.
   const label = (key: string, options?: Record<string, unknown>) => tr(`gl:opening_concordance.${kind === "ar" ? "clients." : ""}${key}`, options);
   const { data: access } = useMyAccess();
