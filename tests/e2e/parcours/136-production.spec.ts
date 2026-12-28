@@ -1,0 +1,500 @@
+import { test, expect, type Locator, type Page } from "@playwright/test";
+import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { assurerRoleApprobateur, pageApprobateur } from "./actions";
+
+/*
+ * Production (V271–V389, audit 49) : données de base jusqu'à la version productive approuvée par un tiers, puis ordre
+ * de fabrication du lancement à la clôture, en-cours compris. Les chiffres sont ceux du scénario SQL
+ * scripts/schema/tests/production-orders.sql : base 3, 7 composants à 50, 10 min + 2 min par base, poste à 6 000 de
+ * l'heure, ordre de 6. Coût prévu 14 × 50 + 14 / 60 × 6 000 = 2 100 ; coût réel 500 − 100 + 1 500 = 1 900.
+ * Puis VS-06 (V383) : une prévision publiée au programme directeur devient deux ordres (un à un, puis en groupe).
+ */
+test.skip(!identifiants() || !identifiants("approbateur"), "identifiants des comptes de test absents");
+test.describe.configure({ mode: "serial" });
+
+const ROLE = "Approbateur Production";
+const produit = `Produit fini ${RUN}`, composant = `Composant ${RUN}`, site = `Usine ${RUN}`, depot = `PP-${RUN}`;
+const poste = `LG${RUN}`.slice(0, 20);
+const LARGEUR = 390;
+
+async function choisir(select: Locator, texte: string) {
+  const option = select.locator("option", { hasText: texte });
+  await expect(option).toHaveCount(1);
+  await select.selectOption((await option.getAttribute("value"))!);
+}
+
+/** Valeur d'une ligne du résumé de l'ordre (les espaces des montants français sont insécables). */
+const resume = (page: Page, libelle: string) =>
+  page.locator("dl > div").filter({ has: page.getByText(libelle, { exact: true }) }).locator("dd");
+
+async function activerModules(page: Page) {
+  for (const module of ["Gestion des stocks", "Maintenance", "Production"]) {
+    await page.goto("/admin/modules");
+    const activer = page.getByRole("button", { name: new RegExp(`^Activer ${module}`) });
+    const desactiver = page.getByRole("button", { name: new RegExp(`^Désactiver ${module}`) });
+    await expect(activer.or(desactiver)).toBeEnabled();
+    if (await desactiver.isVisible()) continue;
+    await activer.click();
+    const dialogue = page.getByRole("dialog");
+    await dialogue.getByRole("button", { name: /Confirmer/ }).click();
+    await expect(dialogue).toHaveCount(0);
+  }
+}
+
+/** Aucun rôle standard n'approuve en Production : la société crée le sien, avec la lecture et l'approbation. */
+async function assurerRole(page: Page) {
+  await page.goto("/settings?tab=roles");
+  await expect(page.getByTestId("new-role-form")).toBeVisible();
+  if (await page.getByRole("button", { name: new RegExp(`^${ROLE}`) }).count()) return;
+  await page.getByTestId("new-role-form").getByLabel("Nouveau rôle").fill(ROLE);
+  await page.getByTestId("btn-create-role").click();
+  const detail = page.getByTestId("role-detail");
+  await expect(detail.getByRole("heading", { name: ROLE })).toBeVisible();
+  for (const droit of ["production.read", "production.approve"]) await detail.getByTestId(`perm-${droit}`).check();
+  await detail.getByTestId("btn-save-permissions").click();
+  await expect(detail.getByText("Droits (2)")).toBeVisible();
+  await expect(detail.getByTestId("btn-save-permissions")).toHaveCount(0);
+}
+
+async function creerArticle(page: Page, nom: string, mode: "purchased" | "manufactured") {
+  await page.goto("/inventory/master-data");
+  await page.getByRole("button", { name: "Nouvel article" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Libellé").fill(nom);
+  const unite = d.getByLabel("Unité", { exact: true });
+  await expect(unite.locator("option")).not.toHaveCount(1);
+  await unite.selectOption({ index: 1 });
+  await d.getByLabel("Mode d’approvisionnement").selectOption(mode);
+  // Suivi par lot (VS-09) : il ne se change qu'avec un stock nul, donc dès la création.
+  await d.locator("#catalogue-item-tracking_mode").selectOption("batch");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+}
+
+/** Soumission par le préparateur, qui ne peut pas approuver, puis approbation par le second membre. */
+async function soumettreEtApprouver(page: Page, tiers: Page, preparation: string, validation: string) {
+  await page.goto(`/production/master-data?tab=${preparation}`);
+  const ligne = page.getByRole("listitem").filter({ hasText: produit });
+  await ligne.getByRole("button", { name: "Validation", exact: true }).click();
+  let d = page.getByRole("dialog");
+  await d.getByRole("button", { name: "Soumettre", exact: true }).click();
+  await expect(d).toBeHidden();
+  await expect(ligne).toContainText("Soumise");
+  await ligne.getByRole("button", { name: "Validation", exact: true }).click();
+  await expect(d).toContainText("Soumise");
+  await expect(d.locator("button:enabled", { hasText: "Approuver" }), "le préparateur n'approuve pas").toHaveCount(0);
+  await d.getByRole("button", { name: "Fermer", exact: true }).first().click();
+
+  await tiers.goto(`/production/transactions?tab=${validation}`);
+  await tiers.getByRole("listitem").filter({ hasText: produit }).getByRole("button", { name: "Validation", exact: true }).click();
+  d = tiers.getByRole("dialog");
+  await d.getByRole("button", { name: "Approuver", exact: true }).click();
+  await expect(d).toBeHidden();
+  await page.goto(`/production/master-data?tab=${preparation}`);
+  await expect(ligne).toContainText("Approuvée");
+}
+
+test("production : des articles à la version productive approuvée par un tiers", async ({ page, browser, baseURL }, testInfo) => {
+  test.setTimeout(420_000);
+  const obs = surveiller(page);
+
+  obs.etape("modules et rôle d'approbateur");
+  await page.goto("/");
+  await verifierSocieteE2E(page);
+  await activerModules(page);
+  await assurerRole(page);
+  await assurerRoleApprobateur(browser, baseURL, page, ROLE);
+
+  obs.etape("dépôt, produit fabriqué, composant acheté et son stock");
+  await page.goto("/inventory/master-data?tab=warehouses");
+  await page.getByRole("button", { name: "Nouveau dépôt" }).click();
+  let d = page.getByRole("dialog");
+  await d.getByLabel("Code").fill(depot);
+  await d.getByLabel("Libellé").fill(`Dépôt ${depot}`);
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await creerArticle(page, produit, "manufactured");
+  await creerArticle(page, composant, "purchased");
+  // Deux entrées : deux lots automatiques (60 + 40), pour choisir un lot autre que le FEFO.
+  for (const quantite of ["60", "40"]) {
+    await page.goto("/inventory/transactions");
+    await page.getByRole("button", { name: "Ajustement de stock" }).click();
+    d = page.getByRole("dialog");
+    await choisir(d.getByLabel("Article"), composant);
+    await choisir(d.getByLabel("Dépôt"), depot);
+    await d.getByLabel("Quantité (±)").fill(quantite);
+    await d.getByLabel("Coût unitaire (excédent)").fill("50");
+    await d.getByLabel("Motif (obligatoire)").fill(`Stock initial ${RUN}`);
+    await d.getByRole("button", { name: "Enregistrer l'ajustement" }).click();
+    await expect(d).toBeHidden();
+  }
+
+  obs.etape("site, poste valorisé et rattachement");
+  await page.goto("/production/master-data?tab=sites");
+  await page.getByLabel("Nom du site").fill(site);
+  await page.getByRole("button", { name: "Créer le site" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: site })).toBeVisible();
+  await page.goto("/maintenance/master-data?tab=work-centers");
+  await page.getByRole("button", { name: "Nouveau poste" }).click();
+  d = page.getByRole("dialog");
+  await d.getByLabel("Code (automatique si vide)").fill(poste);
+  await d.getByLabel("Nom *").fill(`Ligne ${RUN}`);
+  await d.getByLabel("Taux horaire (XOF)").fill("6000");
+  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(d).toBeHidden();
+  await page.goto("/production/master-data?tab=resources");
+  await choisir(page.getByRole("combobox", { name: "Poste Maintenance", exact: true }), poste);
+  await choisir(page.getByRole("combobox", { name: "Site", exact: true }), site);
+  await page.getByRole("button", { name: "Rattacher le poste" }).click();
+  await expect(page.getByRole("listitem").filter({ hasText: poste })).toContainText("Source validée pour la préparation des gammes");
+
+  const { ctx, page: tiers } = await pageApprobateur(browser, baseURL);
+  const obsTiers = surveiller(tiers);
+  try {
+    obs.etape("nomenclature : base 3, 7 composants");
+    await page.goto("/production/master-data?tab=boms");
+    await page.getByRole("button", { name: "Nouvelle nomenclature" }).click();
+    const nomenclature = page.locator("form").filter({ has: page.getByRole("heading", { name: "Nouvelle nomenclature" }) });
+    await choisir(nomenclature.getByRole("combobox", { name: "Site", exact: true }), site);
+    await choisir(nomenclature.getByRole("combobox", { name: "Produit", exact: true }), produit);
+    await nomenclature.getByLabel(/^Quantité de base/).fill("3");
+    await choisir(nomenclature.getByRole("combobox", { name: "Composant 1", exact: true }), composant);
+    await nomenclature.getByLabel(/^Quantité ·/).fill("7");
+    await nomenclature.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+    await expect(page.getByText(/^Nomenclature .+ créée\.$/)).toBeVisible();
+    await soumettreEtApprouver(page, tiers, "boms", "reviews");
+
+    obs.etape("gamme : 10 min de préparation et 2 min par base");
+    await page.goto("/production/master-data?tab=routings");
+    await page.getByRole("button", { name: "Nouvelle gamme" }).click();
+    await choisir(page.getByRole("combobox", { name: "Nomenclature source approuvée", exact: true }), produit);
+    await expect(page.getByLabel("Nom de la gamme")).toHaveValue(`Fabrication de ${produit}`);
+    await page.getByLabel("Description de l’opération").fill("Assemblage");
+    await choisir(page.getByRole("combobox", { name: "Poste de production validé", exact: true }), poste);
+    await page.getByLabel("Préparation fixe (minutes)").fill("10");
+    await page.getByLabel("Exécution pour la quantité de base (minutes)").fill("2");
+    await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+    await expect(page.getByText(/^Gamme .+ créée en brouillon\.$/)).toBeVisible();
+    await soumettreEtApprouver(page, tiers, "routings", "routing-reviews");
+
+    obs.etape("version productive");
+    await page.goto("/production/master-data?tab=versions");
+    await page.getByRole("button", { name: "Nouvelle version productive" }).click();
+    await choisir(page.getByRole("combobox", { name: "Nomenclature approuvée", exact: true }), produit);
+    await expect(page.getByLabel("Gamme approuvée"), "seule gamme compatible proposée").not.toHaveValue("");
+    await page.getByRole("button", { name: "Enregistrer le brouillon" }).click();
+    await expect(page.getByText(/enregistrée · Brouillon$/)).toBeVisible();
+    await soumettreEtApprouver(page, tiers, "versions", "version-reviews");
+    expect(obsTiers.inattendus(), JSON.stringify(obsTiers.inattendus(), null, 2)).toEqual([]);
+  } finally {
+    await ctx.close();
+  }
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock et clôturé au coût réel", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+
+  obs.etape("ordre de 6 créé puis lancé au coût prévu");
+  await page.goto("/production/transactions?tab=orders");
+  await verifierSocieteE2E(page);
+  await page.getByRole("button", { name: "Nouvel ordre" }).click();
+  await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
+  await page.locator("#production-order-quantity").fill("6");
+  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+  await page.getByRole("button", { name: "Créer l'ordre" }).click();
+  const ligne = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit });
+  await expect(ligne).toContainText("Créé");
+  await expect(ligne).toContainText(/OF-/);
+  await page.getByRole("button", { name: "Lancer", exact: true }).click();
+  await expect(ligne).toContainText("Lancé");
+  await expect(resume(page, "Coût prévu")).toHaveText(/^2\s100$/);
+  await expect(resume(page, "Coût prévu unitaire")).toHaveText("350");
+
+  obs.etape("sortie au-delà du stock refusée");
+  obs.refusAttendu(/QG015/);
+  const composants = page.getByRole("region", { name: "Composants" }).getByRole("row").filter({ hasText: composant });
+  await expect(composants.getByRole("cell").nth(1), "14 composants prévus").toHaveText(/^14\s/);
+  const quantite = page.getByLabel(/^Quantité à mouvementer/);
+  await quantite.fill("1000");
+  await page.getByRole("button", { name: "Sortir", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /stock/i })).toBeVisible();
+
+  obs.etape("10 sortis, 2 retournés");
+  await quantite.fill("10");
+  await page.getByRole("button", { name: "Sortir", exact: true }).click();
+  await expect(resume(page, "Composants sortis")).toHaveText("500");
+  await expect(quantite).toHaveValue("");
+  await quantite.fill("2");
+  await page.getByRole("button", { name: "Retourner", exact: true }).click();
+  await expect(resume(page, "Composants retournés")).toHaveText("100");
+  await expect(composants.getByRole("cell").nth(4), "disponible au dépôt").toHaveText("92");
+
+  obs.etape("confirmation de 15 minutes, contre-passée puis ressaisie");
+  const confirmer = async () => {
+    await choisir(page.locator("#production-confirm-operation"), "Assemblage");
+    await page.getByLabel("Quantité bonne", { exact: true }).fill("6");
+    await page.getByLabel("Minutes", { exact: true }).fill("15");
+    await page.getByLabel("Confirmation finale").check();
+    await page.getByRole("button", { name: "Confirmer", exact: true }).click();
+    await expect(resume(page, "Activité")).toHaveText(/^1\s500$/);
+  };
+  await confirmer();
+  await page.getByLabel("Motif (annulation, contre-passation)").fill("Mauvais temps saisi");
+  await page.getByRole("button", { name: "Contre-passer", exact: true }).click();
+  await expect(resume(page, "Activité")).toHaveText("0");
+  await confirmer();
+
+  obs.etape("en-cours du jour : 500 − 100 + 1 500 = 1 900");
+  await page.getByLabel("Date de fin de période").fill(new Date().toISOString().slice(0, 10));
+  const enCours = page.getByRole("table", { name: "En-cours de fabrication en fin de période" }).getByRole("row").filter({ hasText: produit });
+  await expect(enCours.getByRole("cell").last()).toHaveText(/^1\s900$/);
+  // Une seule comptabilisation par date pour toute la société : une exécution précédente du jour a pu la faire.
+  const comptabiliser = page.getByRole("button", { name: "Comptabiliser l'en-cours" });
+  if (await comptabiliser.isEnabled()) await comptabiliser.click();
+  await expect(page.getByText(/déjà comptabilisé à cette date/)).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: /pièce OD-.*contre-passation OD-/ }).first()).toBeVisible();
+
+  obs.etape("entrée de 6 produits au coût prévu");
+  await page.locator("#production-receive-quantity").fill("6");
+  await page.getByRole("button", { name: "Entrer en stock" }).click();
+  await expect(resume(page, "Entré")).toHaveText(/^2\s100$/);
+  await expect(page.getByRole("region", { name: "Mouvements de stock" }).getByRole("row")).toHaveCount(4);
+
+  obs.etape("fin technique puis clôture : coût réel 1 900, écart −200");
+  await page.getByRole("button", { name: "Fin technique" }).click();
+  await expect(ligne).toContainText("Terminé");
+  await page.getByRole("button", { name: "Clôturer", exact: true }).click();
+  await expect(ligne).toContainText("Clôturé");
+  await expect(resume(page, "Coût réel")).toHaveText(/^1\s900$/);
+  await expect(resume(page, "Écart")).toHaveText(/^[-−]200$/);
+
+  obs.etape("mouvements comptabilisés dans les stocks");
+  await page.goto("/inventory/transactions");
+  const mouvements = page.getByTestId("stock-movement-row").filter({ hasText: produit });
+  await expect(mouvements.first()).toContainText(/OD-\d{4}-\d{6}/);
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+test("production : besoin du programme directeur converti en ordres, un à un puis en groupe (VS-06)", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+
+  obs.etape("codes du site et du produit");
+  await page.goto("/production/master-data?tab=sites");
+  await verifierSocieteE2E(page);
+  const codeSite = ((await page.getByRole("listitem").filter({ hasText: site }).textContent()) ?? "").split(" · ")[0].trim();
+  await page.goto("/production/transactions?tab=orders");
+  await page.getByRole("button", { name: "Nouvel ordre" }).click();
+  const option = page.getByRole("combobox", { name: "Version de fabrication", exact: true }).locator("option", { hasText: produit });
+  // Libellé de l'option : « version · code produit libellé · site ».
+  const codeProduit = ((await option.textContent()) ?? "").split(" · ")[1].replace(produit, "").trim();
+  expect(codeSite, "code du site").not.toBe("");
+  expect(codeProduit, "code du produit").not.toBe("");
+
+  obs.etape("prévision de 10 enregistrée et publiée au programme directeur");
+  const besoin = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  await page.goto("/production/reporting?tab=forecast-preview");
+  await page.getByLabel("Fichier de prévisions").setInputFiles({ name: `pdp-${RUN}.csv`, mimeType: "text/csv",
+    buffer: Buffer.from(`source_ref;site_code;item_code;need_date;quantity\r\nPDP-${RUN};${codeSite};${codeProduit};${besoin};10\r\n`) });
+  await page.getByRole("button", { name: "Enregistrer une version" }).click();
+  await page.getByRole("table", { name: "Prévisions par date, site et produit" }).getByRole("row").filter({ hasText: codeProduit })
+    .getByRole("button", { name: "Rapprocher les commandes" }).click();
+  await page.getByRole("button", { name: "Simuler le besoin" }).click();
+  await page.getByRole("button", { name: "Enregistrer dans le programme directeur" }).click();
+  await expect(page.getByText(/^Besoin enregistré · version \d+$/)).toBeVisible();
+
+  obs.etape("conversion d'un besoin (CO40) : 4 sur 10, puis refus au-delà du reste");
+  await page.goto("/production/transactions?tab=conversion");
+  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+  const table = page.getByRole("table", { name: "Besoins du programme directeur" });
+  const ligne = table.getByRole("row").filter({ hasText: produit }).filter({ hasText: besoin });
+  const quantite = ligne.getByLabel(`Quantité à convertir pour ${codeProduit}`);
+  await expect(quantite, "quantité brute proposée").toHaveValue("10");
+  await expect(ligne.getByLabel(`Version pour ${codeProduit}`), "seule version valide choisie").not.toHaveValue("");
+  await quantite.fill("4");
+  await ligne.getByRole("button", { name: "Convertir", exact: true }).click();
+  await expect(ligne).toContainText(/OF-\d{4}-\d+/);
+  await expect(quantite).toHaveValue("6");
+  obs.refusAttendu(/reste à convertir/);
+  await quantite.fill("7");
+  await ligne.getByRole("button", { name: "Convertir", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "reste à convertir" })).toBeVisible();
+
+  obs.etape("conversion groupée (CO41) du reste : le besoin quitte la liste à convertir");
+  await quantite.fill("6");
+  await ligne.getByLabel(`Sélectionner ${codeProduit}`).check();
+  await page.getByRole("button", { name: /Convertir la sélection/ }).click();
+  await expect(page.locator("[data-sonner-toast]").filter({ hasText: "converti" })).toBeVisible();
+  await expect(ligne).toHaveCount(0);
+  await page.getByLabel("Reste à convertir seulement").uncheck();
+  await expect(ligne).toContainText(/OF-\d{4}-\d+, OF-\d{4}-\d+/);
+
+  obs.etape("les deux ordres créés, au statut Créé");
+  await page.goto("/production/transactions?tab=orders");
+  const ordres = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit }).filter({ hasText: "Créé" });
+  await expect(ordres, "un ordre de 4 et un de 6, rattachés au besoin").toHaveCount(2);
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+async function controleDisponibilite(page: Page, valeur: "Arrêté" | "Avertir" | "Bloquer") {
+  await page.goto("/inventory/settings?tab=traitement");
+  const champ = page.locator("#inventory-availability-check");
+  await expect(champ).toBeEnabled();
+  await champ.selectOption({ label: valeur });
+  const enregistrer = page.getByRole("button", { name: "Enregistrer le traitement" });
+  if (await enregistrer.isEnabled()) { await enregistrer.click(); await expect(enregistrer).toBeDisabled(); }
+  await expect(champ).toHaveValue({ Arrêté: "off", Avertir: "warn", Bloquer: "block" }[valeur]);
+}
+
+test("production : lancement contrôlé par la disponibilité des Stocks et composants réservés (VS-07)", async ({ page }) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+  // Le réglage est partagé par la société de test : on le remet toujours à « Arrêté ».
+  const reglages = await page.context().newPage();
+  try {
+    obs.etape("ordre trop grand pour le stock libre");
+    await page.goto("/production/transactions?tab=orders");
+    await verifierSocieteE2E(page);
+    await page.getByRole("button", { name: "Nouvel ordre" }).click();
+    await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
+    await page.locator("#production-order-quantity").fill("100000");
+    await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+    await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+    await page.getByRole("button", { name: "Créer l'ordre" }).click();
+    const lignes = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit });
+    await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
+
+    obs.etape("Stocks en « bloquer » : lancement refusé, l'ordre reste créé");
+    await controleDisponibilite(reglages, "Bloquer");
+    obs.refusAttendu(/QG057|Stock disponible insuffisant/);
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Stock disponible insuffisant" })).toBeVisible();
+    await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(0);
+
+    obs.etape("Stocks en « avertir » : lancement accepté, alerte rattachée à l'ordre");
+    await controleDisponibilite(reglages, "Avertir");
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(1);
+    await reglages.goto("/inventory/transactions?tab=reservations");
+    await expect(reglages.getByRole("table", { name: "Alertes de disponibilité" }).getByRole("row")
+      .filter({ hasText: "Ordre de fabrication" }).filter({ hasText: /OF-/ }).first()).toBeVisible();
+
+    obs.etape("ordre annulé : la réservation tombe");
+    await page.getByLabel("Motif (annulation, contre-passation)").fill("Essai de disponibilité");
+    await page.getByRole("button", { name: "Annuler l'ordre" }).click();
+    await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(0);
+  } finally {
+    await controleDisponibilite(reglages, "Arrêté");
+    await reglages.close();
+  }
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+test("production : lot choisi à la sortie, lot saisi à l'entrée, généalogie du lot (VS-09)", async ({ page }) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+  const lotProduit = `PF-${RUN}`.slice(0, 40);
+
+  obs.etape("ordre de 1 lancé");
+  await page.goto("/production/transactions?tab=orders");
+  await verifierSocieteE2E(page);
+  await page.getByRole("button", { name: "Nouvel ordre" }).click();
+  await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
+  await page.locator("#production-order-quantity").fill("1");
+  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+  await page.getByRole("button", { name: "Créer l'ordre" }).click();
+  await page.getByRole("button", { name: "Lancer", exact: true }).click();
+  const lance = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit }).filter({ hasText: "Lancé" });
+  await expect(lance).toHaveCount(1);
+  const numero = (await lance.textContent())?.match(/OF-\d{4}-\d+/)?.[0] ?? "";
+  expect(numero).toMatch(/^OF-/);
+
+  obs.etape("sortie de 3 dans le second lot en stock (le FEFO aurait pris le premier)");
+  const lot = page.getByLabel(/^Lot pour /);
+  await expect(lot.locator("option")).toHaveCount(3);
+  const second = (await lot.locator("option").nth(2).textContent())?.split(" · ")[0] ?? "";
+  await lot.selectOption({ index: 2 });
+  await page.getByLabel(/^Quantité à mouvementer/).fill("3");
+  await page.getByRole("button", { name: "Sortir", exact: true }).click();
+  await expect(page.getByLabel(/^Quantité à mouvementer/)).toHaveValue("");
+
+  obs.etape("entrée de 1 dans le lot saisi");
+  await page.locator("#production-receive-quantity").fill("1");
+  await page.locator("#production-receive-batch").fill(lotProduit);
+  await page.getByRole("button", { name: "Entrer en stock", exact: true }).click();
+  await expect(page.locator("#production-receive-quantity")).toHaveValue("");
+  await page.getByRole("button", { name: "Fin technique", exact: true }).click();
+  await expect(lance).toHaveCount(0);
+
+  obs.etape("généalogie : le lot produit vient du second lot, et inversement");
+  await page.goto("/production/reporting?tab=genealogy");
+  await page.getByLabel("Lot ou article").fill(lotProduit);
+  await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${lotProduit} · `) }).click();
+  const arbre = page.getByRole("table", { name: "Généalogie du lot" });
+  await expect(arbre.getByRole("row").filter({ hasText: second })).toContainText(numero);
+  await expect(arbre.getByRole("row").filter({ hasText: second })).toContainText("3");
+  await page.getByLabel("Lot ou article").fill(second);
+  await page.getByRole("button", { name: "Rechercher", exact: true }).click();
+  await page.getByRole("button", { name: new RegExp(`^${second} · `) }).click();
+  await page.getByRole("button", { name: "Utilisations du lot" }).click();
+  await expect(page.getByRole("table", { name: "Généalogie du lot" }).getByRole("row").filter({ hasText: lotProduit })).toContainText(numero);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+const PAGES = [
+  "/production",
+  ...["orders", "conversion", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
+  ...["boms", "sites", "resources", "routings", "versions"].map((t) => `/production/master-data?tab=${t}`),
+  ...["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"].map((t) => `/production/reporting?tab=${t}`),
+  ...["history", "routing-history", "resource-history", "version-history"].map((t) => `/production/control?tab=${t}`),
+  ...["rules", "access"].map((t) => `/production/settings?tab=${t}`),
+];
+
+test("production : toutes les pages et le détail d'un ordre à la largeur d'un téléphone", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+  await page.goto("/");
+  await verifierSocieteE2E(page);
+  await page.setViewportSize({ width: LARGEUR, height: 844 });
+  const debordements: string[] = [];
+  const mesurer = async (nom: string) => {
+    // La page défile dans un cadre intérieur : on mesure ce cadre et ses parents, pas seulement le document.
+    // Les tableaux larges défilent dans leur propre cadre, qui n'est pas un parent du titre.
+    const cadres = await page.getByRole("heading", { level: 1 }).evaluate((titre) => {
+      const trop: string[] = [];
+      for (let e = titre.parentElement; e; e = e.parentElement)
+        if (e.scrollWidth > e.clientWidth + 1) trop.push(`${e.tagName.toLowerCase()} ${e.scrollWidth}/${e.clientWidth} px`);
+      return trop;
+    });
+    if (cadres.length) debordements.push(`${nom} : ${cadres.join(", ")}`);
+  };
+  for (const chemin of PAGES) {
+    obs.etape(chemin);
+    await page.goto(chemin);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    await expect(page.getByText(/^Chargement/)).toHaveCount(0);
+    await mesurer(chemin);
+  }
+  obs.etape("détail d'un ordre");
+  await page.goto("/production/transactions?tab=orders");
+  // N'importe quel ordre clôturé convient : ce test se rejoue seul, sur les données d'une exécution précédente.
+  await page.getByRole("row").filter({ hasText: "Clôturé" }).first().getByRole("button", { name: /^OF-/ }).click();
+  await expect(resume(page, "Coût réel")).toBeVisible();
+  await mesurer("détail d'un ordre");
+  await resume(page, "Coût réel").scrollIntoViewIfNeeded();
+  await testInfo.attach("ordre-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
+  expect(debordements, debordements.join("\n")).toEqual([]);
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});

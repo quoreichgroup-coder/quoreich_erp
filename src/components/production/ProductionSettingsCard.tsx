@@ -11,7 +11,8 @@ import { useInventoryItemCatalog } from "@/hooks/use-inventory-data";
 
 type Flag = "approval_second_person" | "backflush_default" | "require_activity_rate" | "release_requires_availability";
 type Values = Record<Flag, boolean> & { over_receipt_pct: number | string };
-const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate", "release_requires_availability"];
+// release_requires_availability was removed by V384: the release follows the Stock availability check. Its label stays for past events.
+const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate"];
 const SWITCH_ID: Record<Flag, string> = { approval_second_person: "production-second-person", backflush_default: "production-backflush-default",
   require_activity_rate: "production-require-rate", release_requires_availability: "production-release-availability" };
 
@@ -69,6 +70,7 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
             ? t(flag(k) ? "settingsCard.secondPersonOn" : "settingsCard.secondPersonOff") : t(`settingsCard.help.${k}`)}</span>
         </label>
       </div>)}
+      <p className="text-muted-foreground">{t("settingsCard.availabilityInStock")}</p>
       <div className="grid max-w-md gap-1">
         <label className="font-medium" htmlFor="production-over-receipt">{t("settingsCard.field.over_receipt_pct")}</label>
         <Input id="production-over-receipt" className="max-w-32" inputMode="decimal" disabled={!s.can_edit || pending} value={pct}

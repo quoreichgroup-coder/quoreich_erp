@@ -681,6 +681,7 @@
     "sourceValue": {
       "sales_order": "Commande client",
       "work_order": "Ordre de maintenance",
+      "production_order": "Ordre de fabrication",
       "reservation": "Réservation"
     },
     "choose": "Choisir…",

@@ -92,7 +92,116 @@ parcours navigateur.
   terminés ou clôturés après la date), passe une OD et sa contre-passation au lendemain, une fois par date
   (`production_wip_runs`, droit `production.close`). Écran : carte « En-cours de fabrication en fin de période » sous la
   liste des ordres. Scénario : en-cours 1 900 au 04/03, nul au 05/03 et au 31/03, refus lecteur, refus du doublon.
-- **Reste** : saisie de la consommation automatique par article à
-  l'écran (la base l'accepte, l'écran ne l'affiche qu'en lecture) ; parcours navigateur (PP-4).
+- **Consommation automatique par article** : saisie dans la carte des paramètres (19/12/2026).
+- **Parcours navigateur (PP-4), sur site, le 21/12/2026** : `tests/e2e/parcours/136-production.spec.ts`, vert deux fois de
+  suite sur les mêmes données (API et écrans de `main` 6b99684, base neuve). Articles, site, poste, nomenclature, gamme et
+  version approuvées par le second membre ; ordre lancé, sorti, retourné, confirmé, contre-passé, en-cours comptabilisé,
+  entré en stock et clôturé avec les chiffres du scénario SQL ; les 21 pages et onglets et le détail d'un ordre à 390 px.
+  Aucun rôle standard ne porte `production.approve` : la société crée un rôle sur mesure.
+- **Même parcours dans le nuage, le 21/12/2026** (accord du propriétaire, société de test) : 5 sur 5, puis rejoué sur site,
+  5 sur 5. Il a révélé un défaut d'écran corrigé : après une action, l'ordre vidait tous les champs saisis une fois sa
+  relecture finie ; dans le nuage, plus lent, une quantité tapée entre-temps (sortie après lancement) était effacée.
+  Chaque action ne vide plus que ses propres champs (test Vitest dédié). Préalables remis en état, avec accord : langue
+  du compte administrateur de test revenue au français ; période Stocks de décembre 2026 rouverte, avec motif, dans la
+  société de test (l'exercice 2026 y était presque entièrement clôturé).
+- **VS-06 livré le 21/12/2026** (§7, V383, onglet « Programme directeur à convertir ») : scénario SQL 10 contrôles ;
+  parcours 136 sur site 6 sur 6 (4 puis 6 convertis, refus au-delà du reste). V383 appliquée seule au nuage le
+  22/12/2026 (accord du propriétaire) ; parcours 136 dans le nuage 6 sur 6.
+- **VS-07 livré le 22/12/2026** (§8, V384) : scénario SQL 7 contrôles ; IT Java vertes ; parcours 136 sur site 7 sur 7
+  (Stocks en « bloquer » : lancement refusé ; « avertir » : lancement accepté et alerte « Ordre de fabrication » ;
+  annulation ; réglage remis à « arrêté »). **Non déployé dans le nuage.** L'écran « Material cockpit » du backlog
+  (disponibilité datée par opération) reste à faire : le détail de l'ordre et l'onglet Réservations de Stocks en tiennent lieu.
+- **VS-09 livré le 22/12/2026** (§9, V385) : scénario SQL 8 contrôles ; IT Java vertes (50) ; parcours 136 sur site
+  8 sur 8 (sortie dans le second lot choisi, entrée dans un lot saisi, généalogie dans les deux sens). **Non déployé dans le nuage.**
+- **Reste** : recette métier du propriétaire.
 - Pour un produit fini, un **jeu de comptes d'article** « Produits finis » (36 / 736) donne la comptabilisation
   SYSCOHADA attendue ; sans jeu, les rôles par défaut de la société s'appliquent (311 / 6031).
+
+## 7. VS-06 : conversion du programme directeur en ordres (conception du 21/12/2026, V383)
+
+Décisions du propriétaire du 21/12/2026 (le MRP, VS-04, reste hors MVP : le besoin publié est la seule source) :
+
+| # | Décision |
+|---|---|
+| D-CV-1 | Conversion **un par un** (SAP CO40) **et groupée** (CO41) ; chaque ordre garde son besoin source. |
+| D-CV-2 | Quantité **brute** proposée (ni stock ni ordres ouverts déduits) ; le planificateur peut la baisser. |
+| D-CV-3 | Plusieurs ordres peuvent couvrir un besoin, **jamais plus que sa quantité** ; le besoin montre le reste. Remplace la « conversion autorisée unique » du backlog. |
+| D-CV-4 | Seul le **dernier besoin publié** pour article × site × date est convertible (version active SAP) ; les ordres issus d'une version antérieure de cette clé comptent sur sa quantité. |
+
+| SAP | Effet | QERP |
+|---|---|---|
+| MD04 / liste des ordres planifiés | Besoins et ordres déjà créés | `production_order('demands')` : dernier besoin par clé, quantité, converti, reste, versions possibles |
+| CO40 | Un ordre planifié devient un OF | `production_order('convert')` : besoin, version, quantité ≤ reste, dates, dépôts ; crée l'ordre par `create` et le rattache (`production_orders.demand_plan_id`) |
+| CO41 | Conversion groupée | l'écran appelle `convert` besoin par besoin (`useBulkRun` : refus regroupés) |
+
+Règles : droit `production.order` ; besoin de la société, dernier de sa clé, verrouillé pendant le calcul ; converti = somme
+des quantités des ordres **non annulés** rattachés à un besoin de la même clé (un ordre annulé rend sa quantité) ; version
+approuvée active de l'article et du site du besoin, à l'unité de la prévision ; tailles de lot et validité contrôlées par
+`create` ; aucun découpage automatique ; rejouer la même clé de requête rend le même ordre.
+
+Limites connues : la liste propose les versions valides à la **date du besoin**, alors que `create` contrôle la validité à
+la **date de début** choisie ; une version qui ne commence qu'entre les deux est refusée avec son motif. La liste
+`demands` n'est pas paginée et relit les lignes de prévision par besoin (index absent sur la clé site × article × date) :
+à revoir si une société publie des milliers de besoins.
+
+## 8. VS-07 : lancement et réservation des composants (décision du 21/12/2026, V384)
+
+Décision du propriétaire : l'ordre lancé **rejoint la disponibilité de Stocks** (V349, modèle ATP de SAP, CO02 + RESB),
+avec **un seul contrôle**.
+
+| SAP | Effet | QERP |
+|---|---|---|
+| RESB (réservation) | Les composants d'un ordre libéré sont réservés | `availability_shortfalls` compte, pour chaque ordre `released`, prévu − sorti + retourné par composant dans le dépôt de sortie |
+| CO02 / contrôle de disponibilité | Vérifié à la libération | `trg_pp_order_availability_check` appelle `check_availability` : réglage Stocks `availability_check` arrêté / avertir (alerte `production_order`) / bloquer (QG057, lancement annulé) |
+| TECO | La réservation tombe | terminé, clôturé ou annulé : l'ordre ne compte plus |
+
+L'option Production `release_requires_availability` est retirée (contrainte `production_settings_availability_in_stock`) ;
+le libellé reste pour l'historique des réglages. Les ventes, la maintenance et les réservations manuelles voient
+désormais les ordres lancés, et inversement.
+
+À signaler au propriétaire, non corrigé : la liste des manques affichée au lancement (`pp_available`) et le
+`reserved_by_others` de la Maintenance (V402) ne relisent pas la disponibilité de Stocks ; ils peuvent différer du
+contrôle unique. Le contrôle de Stocks juge aussi les manques de l'article dans tous les dépôts, pas seulement
+le dépôt de sortie de l'ordre.
+
+## 9. VS-09 : lots et généalogie (décisions du 22/12/2026, V385)
+
+| Besoin | SAP | QERP |
+|---|---|---|
+| Lot du composant sorti | Détermination de lot (FEFO), saisie possible au retrait (MIGO 261) | FEFO de Stocks (V343) si aucun lot n'est choisi ; l'opérateur peut nommer un lot sur la ligne de sortie |
+| Retour | Retour du lot sorti (262) | Lot nommé (≤ net sorti de ce lot pour l'ordre), sinon réparti sur les lots sortis pour l'ordre (ordre de répartition : voir constats) ; jamais un lot nouveau (QG053) |
+| Lot du produit | Lot créé à l'entrée (101), numéro saisi ou automatique | Numéro saisi (format des lots Stocks) ou `LOT-` automatique ; un numéro saisi ne sert qu'aux entrées du même ordre ; péremption = date + durée de vie de l'article |
+| Généalogie | Batch where-used (MB56), descendante et ascendante | Rapports → « Traçabilité des lots » : composants à tous les niveaux ou utilisations du lot (cycle et profondeur 20 bornés) |
+| Numéros de série | Profil de série | Hors MVP : création et conversion d'un ordre refusées pour un produit suivi par série |
+
+Fonctions : `pp_batch_links`, `pp_batch_genealogy` (internes) ; actions `batches`, `genealogy`, `batch_options` de
+`production_order` (lecture), champs `batch_id` (sortie / retour) et `batch_number` (entrée). Le choix de lot passe par
+le réglage de session `qerp.pp_batches`, lu par `pp_order_stock` ; le retour sans lot nommé passe par une branche ajoutée
+à `apply_stock_movement_batches` (patch contrôlé de la définition V343).
+
+**Constats pour le propriétaire (non tranchés)** :
+- un lot périmé **nommé** sortait même si Stocks était en « tout bloquer » : refusé depuis V550 (§10) ;
+- chaque entrée partielle sans numéro crée un nouveau lot `LOT-` ;
+- les quantités de la généalogie sont par ordre, sans prorata entre plusieurs lots produits par le même ordre ;
+- l'ordre de répartition d'un retour sans lot (péremption la plus lointaine d'abord, inverse du FEFO) est un choix technique, pas
+  une décision du propriétaire ; « dernier lot sorti d'abord » est l'autre option ;
+- la contre-passation d'une consommation automatique suit la même branche de retour (scénario SQL : 7 rentrés dans les lots sortis, aucun lot nouveau).
+
+## 10. Réconciliation avec main (lot 1 du 28/12/2026, V550)
+
+Audit complet : `QERP-audits/PRODUCTION-APRES-MVP/AUDIT_PRODUCTION_2026-12-28.md` (hors dépôt).
+
+- V383 est appliquée au nuage depuis le 22/12/2026 : elle ne se réécrit pas et ne se renumérote pas. V384, V385 et V550 n'y sont pas.
+- V383, V384, V385 puis V550 se rejouent sans erreur sur une base déjà à V533.
+- **D3** : `src/api/production-order-write.ts` garde le même `request_id` pour une même saisie jusqu'à sa réussite.
+- **D18** : `pp_order_stock` refuse (QG053) un lot nommé périmé quand les Stocks sont en `block_all`.
+- **D17** : `pp_batch_links` n'a plus de clause `SET`. PostgreSQL l'intègre à la requête et ne lit que l'ordre ou le lot demandé.
+  Index partiel `stock_movements_production_order`.
+
+Mesure sur 10 000 ordres et 40 000 mouvements, résultats identiques (PostgreSQL 18.3 local, une exécution) :
+
+| Lecture | V385 | V550 |
+|---|---|---|
+| Recherche de 50 lots | 86 ms | 5 ms |
+| Lots d'un ordre | 42 ms | moins de 1 ms |
+| Arbre d'un lot (code inchangé) | 119 ms | 76 ms |
