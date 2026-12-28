@@ -12,7 +12,7 @@ import {
   type CycleUnit, type MaintenanceEngineering, type MaintenancePlan, type MaintenancePoint, type MaintenanceSetup, type MaintenanceStrategy, type MaintenanceTaskList, type NonWorkingDay,
   type PlanCycleDraft,
 } from "@/lib/maintenance";
-import { cyclesReady, leadExceedsCycle } from "@/lib/maintenance-plan-forecast";
+import { cyclesReady, groupLimit, leadExceedsCycle } from "@/lib/maintenance-plan-forecast";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
@@ -55,6 +55,7 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const [wait, setWait] = useState(plan?.wait_previous === true);
 
   const [nonWorking, setNonWorking] = useState<NonWorkingDay>(plan?.non_working_day ?? "keep");
+  const [group, setGroup] = useState(String(plan?.group_days ?? 0));
 
   const called = Boolean(plan && plan.calls.length > 0);
   const locked = calledCycles(plan);
@@ -68,7 +69,12 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
   const percentReady = elapsed !== null && Number.isInteger(elapsed) && elapsed >= 0 && elapsed <= 100;
   const companyDays = setup.settings.default_call_horizon_days ?? 14;
   const leadDays = lead === "own" ? parseAmount(horizon) : companyDays;
-  const ready = cyclesReady(cycles, kind) && (lead !== "percent" || percentReady) && (lead !== "own" || byCounter || leadDays !== null);
+  // Regrouper n'a de sens qu'entre plusieurs cycles calendaires à rythme fixe, sans attendre l'ordre précédent.
+  const canGroup = !byCounter && scheduling === "fixed" && cycles.length > 1;
+  const groupMax = groupLimit(cycles);
+  const groupDays = canGroup && !wait ? parseAmount(group) : 0;
+  const groupReady = groupDays !== null && Number.isInteger(groupDays) && groupDays >= 0 && groupDays <= groupMax;
+  const ready = groupReady && cyclesReady(cycles, kind) && (lead !== "percent" || percentReady) && (lead !== "own" || byCounter || leadDays !== null);
 
   const update = (i: number, part: Partial<PlanCycleDraft>) => setCycles((all) => all.map((c, n) => (n === i ? { ...c, ...part } : c)));
   /** Un seul cycle garde le libellé simple ; les suivants portent leur numéro. */
@@ -86,7 +92,7 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
     call_horizon_pct: lead === "percent" ? elapsed : null,
     ...(byCounter ? { counter_call_offset: parseAmount(offset) ?? 0 } : { call_horizon_days: lead === "own" ? parseAmount(horizon) : null }),
     wait_previous: scheduling === "fixed" && wait,
-    ...(byCounter ? {} : { non_working_day: nonWorking }),
+    ...(byCounter ? {} : { non_working_day: nonWorking, group_days: groupDays }),
     // Une fois le plan appelé, départ et mode de calcul ne changent plus : ils ne sont même pas envoyés.
     ...(called ? {} : { scheduling, ...(byCounter ? { start_counter: parseAmount(startCounter) ?? 0 } : { start_date: start }) }),
   };
@@ -200,6 +206,10 @@ export function PlanDialog({ tenantId, setup, plan, points, strategies, busy, on
       <FieldSelect id="eam-plan-non-working" label={tr("maintenance:plan.non_working")} value={nonWorking} onChange={(v) => setNonWorking(v as NonWorkingDay)}
         options={(["keep", "before", "after"] as const).map((v) => ({ value: v, label: tr(`maintenance:plan.nwd_${v}`) }))} />
       {nonWorking !== "keep" && <p className="text-xs text-muted-foreground">{tr("maintenance:plan.nwd_help")}</p>}</div>}
+    {canGroup && <div className="space-y-1">
+      <TextField id="eam-plan-group" type="number" min="0" label={tr("maintenance:plan.group_field")} value={wait ? "0" : group} onChange={setGroup} disabled={wait} />
+      <p className={`text-xs ${groupReady || !cyclesReady(cycles, kind) ? "text-muted-foreground" : "text-destructive"}`} data-testid="eam-plan-group-help">{wait ? tr("maintenance:plan.group_wait")
+        : groupReady || !cyclesReady(cycles, kind) ? tr("maintenance:plan.group_help") : tr("maintenance:plan.group_limit", { n: groupMax })}</p></div>}
     <FieldSelect id="eam-plan-priority" label={tr("maintenance:preventive.priorite_des_ordres")} value={priority} onChange={setPriority}
       options={Object.entries(PRIORITY_LABEL).map(([v, l]) => ({ value: v, label: l }))} />
   </FormDialog>

@@ -108,6 +108,7 @@
       "batch": "Lot",
       "serial": "Numéro de série",
       "stock_type_change": "Changement de type de stock",
+      "eam_permit": "Permis de travail",
       "eam_warranty_claim": "Réclamation de garantie",
       "eam_plan": "Plan de maintenance",
       "eam_task_list": "Gamme de maintenance",

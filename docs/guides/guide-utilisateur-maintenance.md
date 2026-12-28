@@ -29,6 +29,8 @@ Le module doit être actif pour la société (**Administration → Modules**). S
 
 **Disposition.** Sur les listes principales, le bouton « Disposition » garde sous un nom les colonnes, leur ordre, leur largeur, le tri et les filtres. Une disposition est personnelle, ou visible par toute la société si vous en avez le droit.
 
+**À jour sans recharger.** Quand un collègue modifie un ordre, une notification ou une alerte, votre liste se met à jour en quelques secondes. Les indicateurs et les rapports suivent au plus tard une minute après. Vos propres actions s'affichent aussitôt.
+
 **Codes.** Les numéros et les codes sont attribués à l'enregistrement, selon **Paramètres → Numérotation des pièces**. Un code saisi à la main reste accepté.
 
 ---
@@ -52,18 +54,20 @@ Les droits se donnent dans **Paramètres → Rôles et autorisations**. Par déf
 | `maintenance.approve_baseline` | Approuver un planning figé | Approuver ou refuser une référence de planning. |
 | `maintenance.reports` | Consulter coûts et indicateurs | Écran Rapports (coûts, fiabilité, indicateurs). |
 | `maintenance.export` | Exporter | Exports Excel, CSV et PDF. |
+| `maintenance.permit_issue` | Autoriser les permis de travail | Autoriser, prolonger et clore un permis ; retirer le cadenas d'un absent. |
 | `maintenance.settings` | Paramétrer la maintenance | Écran Paramètres. |
 
 Séparation des tâches appliquée par la base de données :
 - l'auteur d'un ordre ne peut pas le libérer (paramètre activé par défaut) ;
 - l'auteur d'un planning figé ne peut pas l'approuver (si le paramètre l'exige) ;
+- la personne qui prépare un permis de travail ne peut pas l'autoriser (paramètre activé par défaut) ;
 - toute opération vérifie le droit, même appelée sans passer par l'écran.
 
 ---
 
 ## 3. Paramétrer le module (Paramètres)
 
-Droit `maintenance.settings`. L'écran a sept onglets. Chaque bloc s'enregistre séparément, et changer d'onglet garde la saisie commencée.
+Droit `maintenance.settings`. L'écran a huit onglets. Chaque bloc s'enregistre séparément, et changer d'onglet garde la saisie commencée.
 
 1. **Données de base** : symptômes, causes, dommages, parties d'objet, motifs de refus, de report et d'attente ; types d'avis avec le type d'ordre proposé ; délais par priorité. Un référentiel se désactive, il ne se supprime pas.
 2. **Ordres de travail** :
@@ -73,8 +77,9 @@ Droit `maintenance.settings`. L'écran a sept onglets. Chaque bloc s'enregistre 
 3. **Exécution et préventif** : contrôles de fin d'intervention obligatoires, horizon d'appel et tolérance du préventif, calcul préventif automatique, tolérance de sortie des pièces, saisie du temps réservée à la personne affectée, comptabilisation du coût de main-d'œuvre et son moment.
 4. **Comptabilisation** : compte de charge et compte de contrepartie de la main-d'œuvre, compte des pièces consommées (vide = variation de stock), et passage des écritures au grand livre. Changer un compte exige aussi le droit `accounting.chart`. Un compte inactif ou de regroupement est refusé.
 5. **Planification et équipes** : heures d'ouverture par jour ouvré, calendrier d'ouverture, approbation d'un planning figé par une autre personne, prise en compte des jours fériés et des absences.
-6. **Fiabilité et objectifs** : conséquences qui donnent la criticité d'un équipement, et objectifs affichés sur les graphes. Sans objectif saisi, aucun jugement n'est affiché.
-7. **Garanties** : alerte avant la fin d'une garantie et délai de réclamation.
+6. **Permis de travail** : éteint par défaut. L'interrupteur l'allume pour la société et propose cinq types modifiables : consignation, travail électrique, à chaud, en hauteur, espace confiné. Chaque type dit s'il exige un cadenas, sa durée maximale et ses précautions.
+7. **Fiabilité et objectifs** : conséquences qui donnent la criticité d'un équipement, et objectifs affichés sur les graphes. Sans objectif saisi, aucun jugement n'est affiché.
+8. **Garanties** : alerte avant la fin d'une garantie et délai de réclamation.
 
 Si le plan comptable remplace un compte choisi ici (remplacement de compte ou migration du plan), le paramétrage suit automatiquement le nouveau compte. L'opération est tracée dans l'historique.
 
@@ -91,6 +96,7 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
    - **Fiche** : mise en service, installation sur un emplacement, démontage, déclassement. Une installation ne peut pas chevaucher une autre ;
    - **Évaluer la criticité** : une réponse par conséquence (sécurité, environnement, production, coût). Le niveau le plus haut l'emporte. Tant qu'il n'y a pas d'évaluation, la criticité choisie à la main reste valable ;
    - **Valeur de remplacement** : elle sert à comparer le coût d'entretien au prix d'un équipement neuf ;
+   - **Permis exigé pour tout travail** (si la société utilise les permis) : aucun ordre sur cet équipement ne démarre sans ce permis ;
    - **Historique** : notifications, ordres et mouvements de garde ;
    - **Étiquettes QR** (sélection multiple) et **Identifier** : scanner ou saisir le code pour ouvrir l'équipement ;
    - **Importer** : modèle Excel des emplacements ou des équipements. Les en-têtes du modèle restent en français dans les deux langues.
@@ -192,6 +198,19 @@ Pour corriger une sortie, ouvrir **Prélèvement**, onglet **Sorties récentes**
 - **Durée réelle** : choisir le début et la fin des travaux, la durée et la date se remplissent. Corriger la durée s'il y a eu une pause. Sans début ni fin, la durée se saisit ;
 - **Par poste ou par technicien** : **Paramètres → Contrôles avant libération**. « Poste de travail sur chaque opération » suffit pour une gestion par poste. Ajouter « Personne affectée à chaque opération », en avertissement ou en blocage, pour une gestion par technicien.
 
+### 5.3 ter Permis de travail et consignation
+
+Consigner, c'est couper l'énergie, poser un cadenas pour que personne ne la remette, puis vérifier qu'il n'y en a plus. Le permis est l'autorisation écrite de commencer. L'onglet **Permis** de l'ordre paraît quand la société a allumé la fonction.
+
+1. **Préparer un permis** (`maintenance.plan` ou `maintenance.execute`) : type, dangers, précautions, points à couper (disjoncteur, vanne…).
+2. **Poser le cadenas** sur chaque point, avec son numéro, puis **Confirmer l'absence d'énergie** (`maintenance.execute`).
+3. **Autoriser** jusqu'à une heure donnée (`maintenance.permit_issue`), par une autre personne que celle qui l'a préparé. L'écran dit ce qui manque encore. **Prolonger** repousse la fin, par exemple à la relève.
+4. Faire le travail. Sans permis valable, démarrer une opération ou saisir du temps est refusé. Les sorties de pièces restent possibles pour préparer.
+5. **Retirer le cadenas** : chacun retire le sien. Un responsable peut retirer celui d'un absent, avec un motif.
+6. **Clore le permis**. L'ordre ne se clôture et ne s'annule pas tant qu'un permis est ouvert ou qu'un cadenas reste posé.
+
+Un ordre sans permis, sur un équipement qui n'en exige pas, ne change pas. Le permis s'imprime pour l'affichage sur place, et la fiche de travail le rappelle. QERP enregistre les étapes : il ne remplace pas la vérification sur le terrain.
+
 ### 5.4 Mes travaux
 
 Le technicien (`maintenance.execute`) y voit les opérations qui lui sont affectées, en **cartes** ou en **lignes**. Il démarre, sort les pièces, saisit les contrôles et termine l'opération. Un filtre sépare les travaux à démarrer et démarrés. Un même travail se fait sur téléphone.
@@ -205,6 +224,7 @@ Onglet **Préventif**, droit `maintenance.preventive` :
 - **Appel en avance** : quand l'ordre est créé. Trois choix : le réglage de la société, un nombre de jours avant l'échéance, ou une **part du cycle écoulée** (80 % d'un cycle de 30 jours : jour 24, soit 6 jours pour préparer). L'ordre n'est jamais créé avant l'échéance précédente du même cycle. La prévision affiche les jours restants pour préparer ;
 - **Attendre que l'ordre précédent soit fait** (rythme fixe) : un seul ordre ouvert à la fois pour chaque cycle, sans changer les dates du plan ;
 - **Échéance un jour non travaillé** (plans calendaires) : garder la date, avancer au jour travaillé précédent ou reculer au suivant. Seul le jour des travaux bouge : l'échéance et le rythme restent les mêmes. Les jours travaillés sont ceux du **poste de travail** de la gamme : équipes et leur cycle, sinon calendrier du poste, avec ses jours exceptionnels et les jours fériés RH si la société les retient. Un arrêt planifié n'est pas un repos. La date reste si la gamme n'a pas de poste, si le cycle est quotidien, ou si aucun jour n'est travaillé avant l'échéance voisine. Un ordre reculé et fait ce jour-là compte à l'heure ;
+- **Regrouper les échéances proches** (plans calendaires à rythme fixe, au moins deux cycles) : nombre de jours, 0 au départ. Quand un cycle tombe le 10 et un autre le 12, une tolérance de 2 jours ou plus fait **un seul ordre le 10**. Un travail est avancé, jamais retardé. Une échéance déjà dépassée emmène celles des prochains jours. Chaque cycle garde ses propres dates : l'échéance suivante ne bouge pas. La tolérance reste plus courte que le cycle le plus court (30 jours au plus) et ne se combine pas avec l'attente de l'ordre précédent. La prévision et l'historique du plan montrent l'échéance propre de chaque cycle avancé.
 - **Cycles qui tombent le même jour** : un seul ordre, avec les gammes de chaque cycle ;
 - **Détail d'un plan** : cliquer sur son code. On y voit la prochaine échéance, la dernière réalisation, l'erreur éventuelle avec « Relancer ce plan », et **tout l'historique des appels** ;
 - **Modifier** : nom, gamme, dépôt, priorité, nouveaux cycles. Une fois le plan appelé, le départ, le mode de calcul et l'intervalle des cycles appelés ne changent plus, et un cycle appelé ne se retire plus ;
@@ -253,7 +273,7 @@ Sur un équipement sous garantie, créer la réclamation depuis l'ordre. Les lig
 
 Le respect du préventif compte à part les appels sautés. Un indicateur sans données affiche « non disponible », jamais zéro. Un objectif saisi dans les paramètres s'affiche sur le graphe.
 
-**Contrôle** : ordres en retard, notifications non traitées, écarts entre heures prévues et réelles des ordres clôturés, état de la séparation des tâches.
+**Contrôle** : ordres en retard, notifications non traitées, écarts entre heures prévues et réelles des ordres clôturés, permis ouverts avec leurs cadenas (si la société les utilise), état de la séparation des tâches.
 
 ### 6.1 Échanges avec les autres modules
 
@@ -282,6 +302,8 @@ Le respect du préventif compte à part les appels sautés. Un indicateur sans d
 | Libération refusée | Vous êtes l'auteur de l'ordre. | Faire libérer par une autre personne. |
 | Clôture technique refusée : ordre en attente | L'attente n'est pas terminée. | Cliquer sur « Reprendre les travaux », puis clôturer. |
 | Réouverture refusée | La clôture financière est faite, ou l'ordre supérieur est clôturé. | Créer un nouvel ordre, ou rouvrir d'abord l'ordre supérieur. |
+| « Travail interdit : … » | Le permis manque, n'est pas autorisé, est expiré, ou un cadenas est déjà retiré. | Ouvrir l'onglet Permis de l'ordre et faire l'étape manquante. |
+| Clôture ou annulation refusée : permis | Un permis est ouvert ou un cadenas reste posé. | Retirer les cadenas, clore le permis, puis recommencer. |
 | Clôture technique refusée | Au moins une opération sans confirmation finale, ou des contrôles manquants. Le message nomme les opérations restantes. | Terminer chaque opération et saisir les contrôles. |
 
 ## 8. Parcours d'essai de 15 minutes

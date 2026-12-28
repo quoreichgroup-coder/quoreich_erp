@@ -1,4 +1,5 @@
 import { OrderDepthSettingsCard } from "@/components/maintenance/orders/OrderTree";
+import { PermitSettings } from "@/components/maintenance/PermitSettings";
 import { ReliabilitySettingsCards } from "@/components/maintenance/reliability/ReliabilitySettings";
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -106,7 +107,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
   ], setup.references);
   const pagedSetupReferences = usePaged(gridReferences.rows);
   const [params, setParams] = useSearchParams();
-  // Sept onglets, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
+  // Huit onglets, dans l'ordre où une société règle la maintenance : d'abord ses données de base, puis le cycle de l'ordre.
   const sections: { id: string; title: string; help: string; cards: ReactNode }[] = [
     { id: "base", title: tr("maintenance:settings_nav.base"), help: tr("maintenance:settings_nav.base_help"), cards: <>
     <Card>
@@ -146,6 +147,7 @@ function Settings({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <UnsavedZone version={version}><MaintenanceTimeSettings tenantId={tenantId} setup={setup} /></UnsavedZone>
     <UnsavedZone version={version}><CrewAvailabilityRules tenantId={tenantId} setup={setup} /></UnsavedZone>
     </> },
+    { id: "permits", title: tr("maintenance:permits.title"), help: tr("maintenance:permits.nav_help"), cards: <PermitSettings tenantId={tenantId} setup={setup} /> },
     { id: "reliability", title: tr("maintenance:settings_nav.reliability"), help: tr("maintenance:settings_nav.reliability_help"),
       cards: <ReliabilitySettingsCards tenantId={tenantId} canEdit={canEdit} /> },
     { id: "warranties", title: tr("maintenance:settings_nav.warranties"), help: tr("maintenance:settings_nav.warranties_help"), cards: <>

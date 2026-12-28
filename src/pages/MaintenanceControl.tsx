@@ -5,12 +5,13 @@ import { ControlTable, LateOrders, controlLink as link, daysSince, equipmentColu
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ListTruncated, MaintenancePage, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
+import { OpenPermits, useOpenPermits } from "@/components/maintenance/PermitSettings";
 import { useMaintenanceNotifications, useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { PRIORITY_LABEL, hourVariances, overdueOrders, personName, type MaintenanceNotification, type MaintenanceSetup } from "@/lib/maintenance";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
 
-const TABS = ["late", "notices", "variances", "rules"] as const;
+const TABS = ["late", "notices", "variances", "permits", "rules"] as const;
 type Tab = (typeof TABS)[number];
 const t = (key: string, values?: Record<string, unknown>) => tr(`maintenance:control.${key}`, values);
 
@@ -26,13 +27,16 @@ export default function MaintenanceControl() {
 function Controls({ tenantId, setup }: { tenantId: string; setup: MaintenanceSetup }) {
   const orders = useMaintenanceOrders(tenantId);
   const notifications = useMaintenanceNotifications(tenantId);
+  const permits = useOpenPermits(tenantId);
+  // Sans permis de travail dans la société, l'onglet n'apparaît pas.
+  const tabs = TABS.filter((x) => x !== "permits" || permits.data?.enabled);
   const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.find((x) => x === params.get("tab")) ?? "late";
+  const tab: Tab = tabs.find((x) => x === params.get("tab")) ?? "late";
   const change = (value: string) => setParams((prev) => { const next = new URLSearchParams(prev); next.set("tab", value); return next; }, { replace: true });
   const late = overdueOrders(orders.data?.rows ?? [], setup.today).sort((a, b) => a.planned_start!.localeCompare(b.planned_start!));
   const waiting = (notifications.data?.rows ?? []).filter((n) => n.status === "new").sort((a, b) => a.reported_at.localeCompare(b.reported_at));
   const variances = hourVariances(orders.data?.rows ?? []).filter((o) => o.variance !== 0);
-  const count: Partial<Record<Tab, number>> = { late: orders.data && late.length, notices: notifications.data && waiting.length, variances: orders.data && variances.length };
+  const count: Partial<Record<Tab, number>> = { late: orders.data && late.length, notices: notifications.data && waiting.length, variances: orders.data && variances.length, permits: permits.data?.permits.length };
   const canExport = setup.permissions["maintenance.export"] === true;
   const error = orders.error ?? notifications.error;
   return <div className="space-y-4">
@@ -40,12 +44,13 @@ function Controls({ tenantId, setup }: { tenantId: string; setup: MaintenanceSet
     <ListTruncated lists={[orders.data, notifications.data]} />
     <Tabs value={tab} onValueChange={change}>
       <TabsList aria-label={t("tabs")}>
-        {TABS.map((x) => <TabsTrigger key={x} value={x} className="gap-2">{t(`tab_${x}`)}
+        {tabs.map((x) => <TabsTrigger key={x} value={x} className="gap-2">{t(`tab_${x}`)}
           {count[x] !== undefined && <Badge variant={count[x] ? "secondary" : "outline"} data-testid={`eam-control-count-${x}`}>{count[x]}</Badge>}</TabsTrigger>)}
       </TabsList>
       <TabsContent value="late"><LateOrders rows={late} pending={orders.isPending} today={setup.today} canExport={canExport} /></TabsContent>
       <TabsContent value="notices"><WaitingNotices rows={waiting} pending={notifications.isPending} today={setup.today} canExport={canExport} /></TabsContent>
       <TabsContent value="variances"><Variances rows={variances} pending={orders.isPending} canExport={canExport} /></TabsContent>
+      {permits.data?.enabled && <TabsContent value="permits"><OpenPermits rows={permits.data.permits} pending={permits.isPending} canExport={canExport} /></TabsContent>}
       <TabsContent value="rules"><Rules setup={setup} /></TabsContent>
     </Tabs>
   </div>;

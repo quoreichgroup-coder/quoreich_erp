@@ -128,3 +128,32 @@ for (const width of [390, 1440]) test(`V520 à ${width}px : échéance un jour n
   await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
   expect(await envoi).toMatchObject({ non_working_day: "after" });
 });
+
+for (const width of [390, 1440]) test(`V521 à ${width}px : regrouper les échéances proches`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await seedMaintenance(page);
+  await page.goto(PLANS);
+  await page.getByRole("button", { name: "Nouveau plan" }).click();
+  const d = page.getByRole("dialog");
+  await d.getByLabel("Nom *").fill("Graissage");
+  await d.getByLabel("Intervalle *").fill("1");
+  const champ = d.getByLabel("Regrouper les échéances proches (jours)");
+  await expect(champ).toHaveCount(0);
+  await d.getByRole("button", { name: "Ajouter un cycle" }).click();
+  await d.locator("#eam-plan-interval-1").fill("3");
+  await expect(champ).toHaveValue("0");
+  await champ.fill("28");
+  await expect(d.getByTestId("eam-plan-group-help")).toContainText("Entre 0 et 27 jour(s)");
+  await expect(d.getByRole("button", { name: "Enregistrer sans programmer" })).toBeDisabled();
+  await champ.fill("3");
+  await expect(d.getByTestId("eam-plan-forecast")).toContainText("Trimestriel : échéance du");
+  await tenue(page, "formulaire");
+  const attente = d.locator("#eam-plan-wait");
+  await attente.click();
+  await expect(champ).toBeDisabled();
+  await expect(d.getByTestId("eam-plan-group-help")).toContainText("attend l'ordre précédent");
+  await attente.click();
+  const envoi = ecriture(page, "save_plan");
+  await d.getByRole("button", { name: "Enregistrer sans programmer" }).click();
+  expect(await envoi).toMatchObject({ group_days: 3, wait_previous: false });
+});

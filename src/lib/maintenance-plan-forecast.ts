@@ -5,6 +5,7 @@ export interface PlanForecastCall {
   due_date: string | null; due_counter: number | null; call_date: string | null; estimated: boolean; waiting_completion: boolean; cycles: string[];
   /** V509 : le plan attend que l'ordre précédent soit fait. */ held?: boolean;
   /** V520 : jour prévu des travaux (jour travaillé voisin de l'échéance, selon le réglage du plan). */ planned_on?: string | null;
+  /** V521 : cycles avancés dans cet ordre, avec leur propre échéance. */ advanced?: { cycle: string; due_date: string }[];
 }
 export interface PlanForecast { calls: PlanForecastCall[]; more: boolean; months: number; today: string; /** V520 : une gamme sans poste de travail. */ no_center?: boolean }
 
@@ -26,6 +27,12 @@ export function preparationDays(call: PlanForecastCall, today: string): number |
   if (!call.due_date || !call.call_date) return null;
   const from = call.call_date > today ? call.call_date : today;
   return Math.max(0, Math.round((Date.parse(call.planned_on ?? call.due_date) - Date.parse(from)) / DAY));
+}
+
+/** Regroupement permis, en jours : moins que le cycle le plus court, 30 au plus (même règle que la base, V521). */
+export function groupLimit(cycles: PlanCycleDraft[]): number {
+  const length = { day: 1, week: 7, month: 28, counter: 1 };
+  return Math.max(0, Math.min(30, ...cycles.map((c) => (parseAmount(c.interval) ?? 0) * length[c.unit] - 1)));
 }
 
 /** Avance plus longue que le cycle le plus court : l'ordre attend alors l'échéance précédente (même règle que la base, V509). */

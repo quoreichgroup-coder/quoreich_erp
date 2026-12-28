@@ -11,8 +11,8 @@ const valeurs = (langue: string) => {
   for (const ns of ["maintenance", "common", "modules", "nav", "documents"]) lire(JSON.parse(readFileSync(`src/i18n/locales/${langue}/${ns}.json`, "utf8")) as Arbre);
   return lus;
 };
-// Saisis par la société (types d'avis, motifs) : ils restent dans sa langue. Un graphe coupe « Équipement indisponible » en deux lignes.
-const DONNEES = new Set(["Panne", "Demande de travaux", "Pièces", "Arrêt de l'équipement", "Équipement"]);
+// Saisis par la société (types d'avis, motifs, noms d'atelier et d'emplacement) : ils restent dans sa langue. Un graphe coupe « Équipement indisponible » en deux lignes.
+const DONNEES = new Set(["Panne", "Demande de travaux", "Pièces", "Arrêt de l'équipement", "Équipement", "Mécanique", "Énergie"]);
 const anglais = valeurs("en"), francaisSeul = new Set([...valeurs("fr")].filter((v) => !anglais.has(v) && /\p{L}{3}/u.test(v)));
 
 async function enAnglais(page: Page) {
@@ -103,4 +103,30 @@ for (const largeur of [390, 820, 1440]) test(`saisie du temps en anglais à ${la
   await expect(page.locator("#eam-confirm-worker optgroup").first()).toHaveAttribute("label", "Technicians of work center ELE");
   await controler(page, "saisie du temps", largeur);
   await page.screenshot({ path: `test-results/temps-anglais-${largeur}.png` });
+});
+
+for (const largeur of [390, 820, 1440]) test(`permis de travail en anglais à ${largeur}px`, async ({ page }) => {
+  await page.setViewportSize({ width: largeur, height: 900 });
+  await enAnglais(page);
+  await seedMaintenance(page);
+  const type = { id: "pt1", code: "LOTO", name: "Lockout", requires_isolation: true, max_hours: 12, precautions: ["Area marked off"], active: true, version: 1 };
+  const cadenas = { id: "l0", seq: 1, energy: "electrical", point: "Breaker Q12", lock_number: "L-01", applied_by: "x", applied_by_name: "Issa Ouédraogo", applied_at: "2026-12-27T08:00:00Z",
+    verified_by_name: "Awa Traoré", verified_at: "2026-12-27T08:05:00Z", removed_by_name: null, removed_at: null, remove_reason: null };
+  const permis = { id: "p1", number: "PT-2026-0001", version: 2, status: "issued", expired: false, work_order_id: "o2", order_number: "OT-2026-0003", order_title: "Alignment", equipment_code: "EQ-0003", equipment_name: "Mill 2",
+    type_id: "pt1", type_name: "Lockout", max_hours: 12, requires_isolation: true, hazards: "400 V", precautions: [{ label: "Area marked off", done: true }], prepared_by: "x", prepared_by_name: "Issa Ouédraogo",
+    issued_by_name: "Awa Traoré", issued_at: "2026-12-27T08:10:00Z", valid_to: "2026-12-27T18:00:00Z", closed_by_name: null, closed_at: null, close_note: null, locks: [cadenas] };
+  await page.route(/\/rest\/v1\/rpc\/maintenance(\?|$)/, (r) => (r.request().postDataJSON() as { _action: string })._action === "read_permits"
+    ? r.fulfill({ json: { enabled: true, second_person: true, version: 1, types: [type], required_type_id: "pt1", blocker: null, permits: [permis] } }) : r.fallback());
+  await page.goto("/maintenance/transactions?tab=orders&order=o2");
+  await page.getByTestId("eam-order-sections").getByRole("tab", { name: /^Permits/ }).click({ timeout: 30_000 });
+  await expect(page.getByTestId("eam-permit")).toContainText("PT-2026-0001");
+  await controler(page, "permis de l'ordre", largeur);
+  await page.screenshot({ path: `test-results/anglais-permis-${largeur}.png`, fullPage: true });
+  await page.getByRole("button", { name: "Prepare a permit" }).click();
+  await controler(page, "préparation", largeur);
+  for (const chemin of ["/maintenance/settings?tab=permits", "/maintenance/control?tab=permits"]) {
+    await page.goto(chemin);
+    await expect(page.locator("main table:visible").first()).toBeVisible({ timeout: 30_000 });
+    await controler(page, chemin, largeur);
+  }
 });

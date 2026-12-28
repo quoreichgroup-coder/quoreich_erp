@@ -29,6 +29,8 @@ The module must be active for the company (**Administration → Modules**). Othe
 
 **Layout.** On the main lists, the "Layout" button keeps the columns, their order, width, sorting and filters under a name. A layout is personal, or visible to the whole company if you have the right.
 
+**Up to date without reloading.** When a colleague changes an order, a notification or an alert, your list updates within a few seconds. Indicators and reports follow within a minute. Your own actions show at once.
+
 **Codes.** Numbers and codes are assigned when you save, from **Settings → Document numbering**. A code typed by hand is still accepted.
 
 ---
@@ -52,18 +54,20 @@ Rights are granted in **Settings → Roles and authorizations**. By default only
 | `maintenance.approve_baseline` | Approve a frozen schedule | Approve or reject a schedule baseline. |
 | `maintenance.reports` | View costs and indicators | Reports screen (costs, reliability, indicators). |
 | `maintenance.export` | Export | Excel, CSV and PDF exports. |
+| `maintenance.permit_issue` | Authorize work permits | Authorize, extend and close a permit; remove an absent person's lock. |
 | `maintenance.settings` | Configure maintenance | Settings screen. |
 
 Segregation of duties enforced by the database:
 - an order's author cannot release it (setting on by default);
 - a frozen schedule's author cannot approve it (when the setting requires it);
+- the person who prepares a work permit cannot authorize it (setting on by default);
 - every operation checks the right, even when called outside the screen.
 
 ---
 
 ## 3. Configure the module (Settings)
 
-Right `maintenance.settings`. The screen has seven tabs. Each block is saved separately, and changing tabs keeps what you have started to type.
+Right `maintenance.settings`. The screen has eight tabs. Each block is saved separately, and changing tabs keeps what you have started to type.
 
 1. **Base data**: symptoms, causes, damages, object parts, rejection, postponement and waiting reasons; notification types with the order type they suggest; times per priority. A reference is deactivated, never deleted.
 2. **Work orders**:
@@ -73,8 +77,9 @@ Right `maintenance.settings`. The screen has seven tabs. Each block is saved sep
 3. **Execution and preventive**: required completion checks, call horizon and preventive tolerance, automatic preventive run, parts issue tolerance, time entry reserved for the assigned person, labour cost posting and its timing.
 4. **Posting**: labour expense account and offsetting account, account for consumed parts (empty = stock variation), and transfer of entries to the general ledger. Changing an account also requires the `accounting.chart` right. An inactive or header account is refused.
 5. **Planning and crews**: operating hours per working day, operating calendar, approval of a frozen schedule by someone else, public holidays and absences.
-6. **Reliability and targets**: the consequences that give an asset's criticality, and the targets shown on the charts. Without a target, no judgement is shown.
-7. **Warranties**: alert before a warranty ends, and time allowed for a claim.
+6. **Work permits**: off by default. The switch turns them on for the company and proposes five types you can change: lockout, electrical work, hot work, work at height, confined space. Each type says whether a lock is required, its maximum duration and its precautions.
+7. **Reliability and targets**: the consequences that give an asset's criticality, and the targets shown on the charts. Without a target, no judgement is shown.
+8. **Warranties**: alert before a warranty ends, and time allowed for a claim.
 
 When the chart of accounts replaces an account chosen here (account replacement or chart migration), the settings follow the new account automatically. The change is recorded in the history.
 
@@ -91,6 +96,7 @@ When the chart of accounts replaces an account chosen here (account replacement 
    - **Sheet**: commission, install on a location, dismantle, decommission. Installations cannot overlap;
    - **Assess criticality**: one answer per consequence (safety, environment, production, cost). The highest level wins. Until it is assessed, the criticality chosen by hand still applies;
    - **Replacement value**: used to compare maintenance cost with the price of new equipment;
+   - **Permit required for any work** (when the company uses permits): no order on this equipment starts without this permit;
    - **History**: notifications, orders and custody movements;
    - **QR labels** (multiple selection) and **Identify**: scan or type the code to open the equipment;
    - **Import**: Excel template for locations or equipment. The template headers stay in French in both languages.
@@ -192,6 +198,19 @@ To correct an issue, open **Picking**, tab **Recent issues**: the whole issue is
 - **Actual duration**: choose the start and end of the work, the duration and the date are filled in. Correct the duration if there was a break. Without start and end, type the duration;
 - **By work center or by technician**: **Settings → Checks before release**. A work center on every operation is enough to manage by work center. Add the assigned person check, as a warning or a block, to manage by technician.
 
+### 5.3 ter Work permits and lockout
+
+Lockout means isolating the energy, applying a lock so that nobody can restore it, then checking that none is left. The permit is the written authorization to start. The order's **Permits** tab appears once the company has turned the feature on.
+
+1. **Prepare a permit** (`maintenance.plan` or `maintenance.execute`): type, hazards, precautions, isolation points (breaker, valve…).
+2. **Apply the lock** on each point, with its number, then **Confirm zero energy** (`maintenance.execute`).
+3. **Authorize** until a given time (`maintenance.permit_issue`), by someone other than the preparer. The screen says what is still missing. **Extend** moves the end time, for example at shift handover.
+4. Do the work. Without a valid permit, starting an operation or entering time is refused. Parts can still be issued to get ready.
+5. **Remove the lock**: each person removes their own. A person in charge can remove an absent person's lock, with a reason.
+6. **Close the permit**. The order cannot be completed or cancelled while a permit is open or a lock is still applied.
+
+An order without a permit, on equipment that requires none, does not change. The permit can be printed for display on site, and the job card mentions it. QERP records the steps: it does not replace the check on site.
+
 ### 5.4 My work
 
 The technician (`maintenance.execute`) sees the operations assigned to them, as **cards** or as **rows**. They start, issue parts, enter the checks and finish the operation. A filter separates work to start from work in progress. The same work can be done on a phone.
@@ -205,6 +224,7 @@ Tab **Preventive**, right `maintenance.preventive`:
 - **Call in advance**: when the order is created. Three choices: the company setting, a number of days before the due date, or an **elapsed share of the cycle** (80% of a 30-day cycle: day 24, leaving 6 days to prepare). The order is never created before the previous due date of the same cycle. The forecast shows the days left to prepare;
 - **Wait until the previous order is done** (fixed schedule): only one open order at a time for each cycle, without changing the plan's dates;
 - **Due date on a non-working day** (calendar plans): keep the date, move to the previous working day or move to the next one. Only the day of the work moves: the due date and the rhythm stay the same. Working days are those of the task list's **work center**: crews and their cycle, otherwise the center's calendar, with its special days and HR public holidays if the company uses them. A planned shutdown is not a rest day. The date stays if the task list has no work center, if the cycle is daily, or if no day is worked before the neighbouring due date. An order moved forward and done on that day counts as on time;
+- **Group nearby due dates** (calendar plans with a fixed rhythm, at least two cycles): a number of days, 0 by default. When one cycle is due on the 10th and another on the 12th, a tolerance of 2 days or more creates **a single order on the 10th**. Work is brought forward, never delayed. An overdue date takes along those of the next few days. Each cycle keeps its own dates: the next due date does not move. The tolerance stays shorter than the shortest cycle (30 days at most) and cannot be combined with waiting for the previous order. The forecast and the plan history show each advanced cycle's own due date.
 - **Cycles due on the same day**: a single order, with the task lists of each cycle;
 - **Plan details**: click its code. It shows the next due date, the last completion, any error with "Run this plan again", and the **full call history**;
 - **Edit**: name, task list, warehouse, priority, new cycles. Once the plan has been called, its start, its calculation mode and the interval of called cycles no longer change, and a called cycle can no longer be removed;
@@ -253,7 +273,7 @@ On equipment under warranty, create the claim from the order. The lines come fro
 
 Preventive compliance counts skipped calls separately. An indicator without data shows "not available", never zero. A target entered in the settings appears on the chart.
 
-**Control**: late orders, untreated notifications, planned versus actual hours of closed orders, segregation-of-duties state.
+**Control**: late orders, untreated notifications, planned versus actual hours of closed orders, open permits with their locks (when the company uses them), segregation-of-duties state.
 
 ### 6.1 Exchanges with other modules
 
@@ -282,6 +302,8 @@ Preventive compliance counts skipped calls separately. An indicator without data
 | Release refused | You are the order's author. | Have someone else release it. |
 | Technical completion refused: order on hold | The wait is not ended. | Click "Resume work", then close. |
 | Reopening refused | Financial closing is done, or the superior order is closed. | Create a new order, or reopen the superior order first. |
+| « Travail interdit : … » (work not allowed) | The permit is missing, not authorized or expired, or a lock is already removed. | Open the order's Permits tab and complete the missing step. |
+| Completion or cancellation refused: permit | A permit is open or a lock is still applied. | Remove the locks, close the permit, then try again. |
 | Technical completion refused | At least one operation without a final confirmation, or checks missing. The message names the remaining operations. | Finish every operation and enter the checks. |
 
 Refusals from the database are not translated yet: they appear in French in both languages.

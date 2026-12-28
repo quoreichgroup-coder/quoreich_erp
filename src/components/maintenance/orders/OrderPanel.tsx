@@ -43,6 +43,7 @@ import { PartsSupply, PartStatusBadge } from "@/components/maintenance/orders/Pa
 import { ScheduleDialog } from "@/components/maintenance/planning/ScheduleDialog";
 import { ReopenPanel, WaitBanner, WaitPanel } from "@/components/maintenance/orders/OrderWaits";
 import { OrderLinks, WaitingNotice, useOrderLinks } from "@/components/maintenance/orders/OrderLinks";
+import { OrderPermits, PermitBanner, useOrderPermits } from "@/components/maintenance/orders/WorkPermits";
 import { OrderTree } from "@/components/maintenance/orders/OrderTree";
 import {
   OrderHeaderDialog, PrepareDialog, PartsDialog, ConfirmDialog, ReverseDialog, CloseDialog, ReasonDialog, AddLinesDialog,
@@ -102,6 +103,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   // Même lecture que le bloc des pièces jointes (même clé de cache) : elle donne le compte de l'onglet.
   const attachments = useAttachments("eam_work_order", id);
   const links = useOrderLinks(tenantId, id);
+  const permits = useOrderPermits(tenantId, id);
   if (order.isPending) return <Card><CardContent className="pt-6 text-sm text-muted-foreground">{tr("maintenance:transactions.chargement")}</CardContent></Card>;
   if (!order.data) return <Card><CardContent role="alert" className="pt-6 text-sm text-destructive">{order.error?.message}</CardContent></Card>;
   const o = order.data;
@@ -213,12 +215,16 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
       {o.warranty_reason && <p className="text-sm" data-testid="eam-warranty-reason">{tr("maintenance:warranties.release_reason_shown")} {o.warranty_reason}</p>}
       {o.extra?.waiting && <WaitBanner wait={o.extra.waiting} today={setup.today} />}
       <WaitingNotice tenantId={tenantId} order={o} />
+      {["released", "in_progress"].includes(o.status) && <PermitBanner data={permits.data} onOpen={() => setTab("permits")} />}
       <PartTabs label={tr("maintenance:order_sections.label")} testId="eam-order-sections" value={tab} onValueChange={setTab} tabs={[
         { key: "operations", label: tr("maintenance:transactions.operations"), count: o.operations.length, content: <>
           <OrderOperationLines o={o} people={people.data?.technicians}
             onAssign={perms["maintenance.plan"] === true && ["draft", "released", "in_progress"].includes(o.status)
               ? (op) => setAssigning({ id: op.id, seq: op.seq, current: op.assigned_to ?? null, center: op.work_center_id ?? null,
                 day: op.scheduled_on ?? o.planned_start?.slice(0, 10) ?? null }) : undefined} /></> },
+        // Société qui n'utilise pas les permis : l'onglet n'existe pas, sauf si l'ordre en porte déjà.
+        ...(permits.data && (permits.data.enabled || permits.data.permits.length > 0) ? [{ key: "permits", label: tr("maintenance:permits.tab"), count: permits.data.permits.length,
+          content: <OrderPermits tenantId={tenantId} setup={setup} order={o} data={permits.data} query={permits} /> }] : []),
         { key: "parts", label: tr("maintenance:order_sections.components"), count: o.materials.length, content: <>
           <OrderPartLines o={o} today={setup.today}
             onWait={bar.more.includes("wait") || bar.secondary.includes("wait") ? (expected) => { setWaitParts({ expected }); setDialog("wait"); } : undefined}

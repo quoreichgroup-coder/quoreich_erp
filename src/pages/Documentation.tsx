@@ -806,6 +806,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Exécution : sortie et retour de pièces (mouvement de stock et écriture avec la section analytique de l'ordre), temps réels et contre-passation, contrôles, pièces jointes, confirmation finale.</li>
             <li><strong className="text-foreground">Mettre en attente</strong> : dire pourquoi un ordre n'avance pas (pièces, arrêt, prestataire…). Son statut ne change pas ; la clôture technique attend « Reprendre les travaux ». Les jours d'attente par motif sont dans « Rapports », onglet « Conduite du travail ».</li>
             <li><strong className="text-foreground">Rouvrir l'ordre</strong> : avec un motif, tant que la clôture financière n'est pas faite. Le compte rendu est gardé et se complète à la prochaine clôture.</li>
+            <li><strong className="text-foreground">Permis de travail</strong> (option de la société) : préparer, poser les cadenas, vérifier l'absence d'énergie, faire autoriser par une autre personne. Sans permis valable, le travail ne démarre pas ; l'ordre se clôture une fois les cadenas retirés et le permis clos.</li>
             <li>Clôture technique (compte rendu, cause, état de l'équipement), puis clôture financière : coûts figés et, si paramétré, main-d'œuvre comptabilisée.</li>
           </ul>
         </DocSub>
@@ -814,6 +815,8 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li>Stratégies et plans calendaires ou au compteur ; les prochains appels s'affichent avant l'enregistrement du plan ; un relevé de compteur crée l'ordre dû une seule fois ; alertes de seuil.</li>
             <li>Ordre créé à l'avance selon la société, en jours ou en part du cycle écoulée ; jamais avant l'échéance précédente ; le plan peut attendre que l'ordre précédent soit fait.</li>
             <li>Échéance un jour non travaillé : date gardée, avancée ou reculée au jour travaillé voisin, selon le poste de travail de la gamme ; le rythme du plan ne change pas.</li>
+            <li>Listes à jour sans recharger : le travail d'un collègue apparaît en quelques secondes, les indicateurs en une minute au plus.</li>
+            <li>Échéances proches : une tolérance en jours réunit les cycles voisins dans un seul ordre, à la première date ; chaque cycle garde son rythme.</li>
             <li>La gamme (task list) d'un cycle se choisit ou se crée depuis le plan.</li>
             <li>« Semaine » : heures disponibles, prévues et réalisées par jour, qui travaille quand, travail prévu non terminé et motifs de report.</li>
             <li>Gantt par semaine, mois, trimestre ou semestre (souris ou clavier), charge des postes jusqu'aux techniciens (heures restantes, réparties selon la rotation de chaque équipe : 7/7, 14/14 ou la vôtre, jour de montée et de descente au choix ; périodes de travail et de repos visibles par équipe ; bleu sous-chargé, vert normal, rouge surcharge), technicien choisi par matricule et poste à l'affectation comme à la confirmation, avec ou sans compte, conflits de capacité et de calendrier, report motivé, arrêts planifiés, planning figé comparé au réalisé.</li>
