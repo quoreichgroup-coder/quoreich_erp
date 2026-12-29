@@ -1,4 +1,5 @@
 import type { DowntimeReason } from "@/lib/downtime-master";
+import { getFormatLocale } from "@/lib/locale-format";
 
 /** Arrêts réels (V433). Les heures sont celles du site, à la minute (« 2026-03-02T08:00 »). */
 export type DowntimePart = {
@@ -37,8 +38,8 @@ export function siteNow(timezone: string, at = new Date()): string {
   return at.toLocaleString("sv-SE", { timeZone: timezone, hour12: false }).slice(0, 16).replace(" ", "T");
 }
 /** Affichage d'une heure de site, sans la convertir dans le fuseau du navigateur. */
-export function showSiteTime(value: string | null, language: string): string {
-  return value ? new Date(`${value.slice(0, 16)}:00Z`).toLocaleString(language, { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
+export function showSiteTime(value: string | null): string {
+  return value ? new Date(`${value.slice(0, 16)}:00Z`).toLocaleString(getFormatLocale(), { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
 }
 export function duration(minutes: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;

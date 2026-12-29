@@ -8,6 +8,7 @@ import { DowntimeReport } from "@/components/downtime/DowntimeReport";
 import { DowntimeRulesCard } from "@/components/downtime/DowntimeRulesCard";
 import { DowntimeShifts } from "@/components/downtime/DowntimeShifts";
 import { DowntimeStops } from "@/components/downtime/DowntimeStops";
+import { TransactionTabsBar } from "@/components/TransactionTabsBar";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 
@@ -19,7 +20,8 @@ export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
   const tenant = useTenantId();
   const access = useMyAccess();
   const can = (permission: string) => access.data?.permissions.includes(permission) ?? false;
-  const rights = { observe: can("downtime.observe"), declare: can("downtime.declare"), correct: can("downtime.correct"), notify: can("maintenance.notify") };
+  const rights = { observe: can("downtime.observe"), declare: can("downtime.declare"), correct: can("downtime.correct"), notify: can("maintenance.notify"),
+    approve: can("downtime.approve"), reopen: can("downtime.reopen") };
   const title = t(`views.${view}.title`);
   const module = t("module");
   const id = tenant.data;
@@ -31,6 +33,7 @@ export default function DowntimeWorkspace({ view }: { view: DowntimeView }) {
     {access.isError && <p role="alert">{access.error?.message}</p>}
     {access.data && !can("downtime.read") && <p role="alert">{t("noAccess")}</p>}
     {id && can("downtime.read") && <>
+      {(view === "transactions" || view === "shifts") && <TransactionTabsBar module="/downtime" labels={{ nav: t("tabs.nav"), tabs: [t("tabs.stops"), t("tabs.shifts")] }} />}
       {view === "master-data" && <DowntimeMasterData tenant={id} canManage={can("downtime.master")} />}
       {view === "settings" && <DowntimeRulesCard tenant={id} canEdit={can("downtime.settings")} />}
       {(view === "control" || view === "transactions") && <DowntimeStops key={view} tenant={id} view={view} rights={rights} pointId={params.get("point") ?? ""} />}

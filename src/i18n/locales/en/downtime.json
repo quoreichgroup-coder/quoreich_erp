@@ -27,7 +27,7 @@
     },
     "shifts": {
       "title": "Downtime — Shifts",
-      "description": "Handover: the stops and availability of one shift."
+      "description": "Submit a shift, acknowledge it, approve it."
     }
   },
   "importCsv": "CSV import",
@@ -189,10 +189,15 @@
     "exclude_scheduled": "Remove scheduled stops and flow from the required time",
     "tabs": {
       "calculation": "Calculation",
-      "entry": "Data entry"
+      "entry": "Data entry",
+      "approval": "Approval"
     },
     "calculationHelp": "Changing a rule also recalculates past periods.",
-    "entryHelp": "These rules apply to new entries and corrections."
+    "entryHelp": "These rules apply to new entries and corrections.",
+    "approvalHelp": "An approved shift keeps its figures and stops: it must be reopened before they can change.",
+    "approval_second_person": "Someone other than the submitter approves the shift",
+    "approval_requires_proof": "Refuse approval while some time has no proof",
+    "approval_requires_ack": "Refuse approval until the next team acknowledges"
   },
   "stops": {
     "title": "Stop register",
@@ -359,9 +364,11 @@
   },
   "noAccess": "You need the right to view downtime.",
   "shifts": {
-    "title": "Shift handover",
-    "day": "Production day",
+    "title": "Shifts",
+    "document": "Shift record",
     "noShift": "No active shift: create one in Master data.",
+    "none": "No shift in this period.",
+    "allLines": "All",
     "journal": "Stops of the shift",
     "empty": "No stop during this shift.",
     "portion": "Time in the shift",
@@ -372,7 +379,82 @@
       "required": "Required time",
       "stopped": "Stopped time",
       "unknown": "Time without proof"
-    }
+    },
+    "columns": {
+      "day": "Day",
+      "shift": "Shift",
+      "line": "Line",
+      "status": "Status",
+      "acknowledged": "Acknowledgement",
+      "stops": "Stops",
+      "todo": "To do"
+    },
+    "statuses": {
+      "OPEN": "In progress",
+      "SUBMITTED": "Submitted",
+      "APPROVED": "Approved",
+      "RETURNED": "Returned"
+    },
+    "toSubmit": "To submit",
+    "notSubmitted": "Not submitted",
+    "openOf": "Open shift {{shift}} of {{day}}, line {{line}}",
+    "ackDone": "Received",
+    "ackMissing": "Awaited",
+    "todo": {
+      "open": "Open stops: {{n}}",
+      "qualify": "To qualify: {{n}}",
+      "unknown": "Without proof: {{time}}"
+    },
+    "provisional": "Provisional figures, recalculated at each change until approval.",
+    "frozen": "Revision {{n}}, approved by {{name}} on {{at}}. These figures no longer change. The general report is still recalculated.",
+    "returnedFor": "To rework: {{reason}}",
+    "notes": "Notes for the next team",
+    "notesHint": "What the next team needs to know",
+    "noNotes": "No notes.",
+    "ackNote": "Remark from the next team: {{note}}",
+    "saveNotes": "Save the notes",
+    "submit": "Submit the shift",
+    "submitAfter": "The shift can be submitted after {{at}}.",
+    "acknowledge": "Acknowledge",
+    "approve": "Approve",
+    "return": "Return",
+    "reopen": "Reopen",
+    "remark": "Remark (optional)",
+    "help": {
+      "acknowledge": "You confirm that you have read the notes and the state of the machines.",
+      "return": "The shift goes back to the team with this reason.",
+      "reopen": "The shift can be changed again. The approved revision is kept."
+    },
+    "beforeApproval": "Before approval",
+    "blockers": {
+      "no_shift": "This shift no longer exists on that day in the master data.",
+      "no_proof": "Some time has no proof of running or stopping: complete the confirmations.",
+      "no_reason": "Some stops have no reason.",
+      "no_ack": "The next team has not acknowledged the shift.",
+      "same_person": "You submitted this shift: someone else must approve it."
+    },
+    "hours": "Hours",
+    "breaks": "Breaks",
+    "submittedBy": "Submitted by",
+    "acknowledgedBy": "Received by",
+    "approvedBy": "Approved by",
+    "revision": "Revision {{n}}",
+    "shown": "Version shown",
+    "current": "Current version",
+    "actions": {
+      "save_notes": "Notes saved",
+      "submit": "Submitted",
+      "acknowledge": "Acknowledged",
+      "approve": "Approved",
+      "return": "Returned",
+      "reopen": "Reopened"
+    },
+    "maintenance": "Maintenance right now",
+    "permits": {
+      "draft": "Permit to issue",
+      "issued": "Permit issued"
+    },
+    "validTo": "valid until {{at}}"
   },
   "checks": {
     "title": "Running checks of {{code}}",
@@ -391,5 +473,10 @@
     "withdrawReason": "Withdrawal reason",
     "confirmWithdraw": "Confirm the withdrawal",
     "withdrawn": "Withdrawn on {{at}}: {{reason}}"
+  },
+  "tabs": {
+    "nav": "Documents on the Transactions page",
+    "stops": "Stops",
+    "shifts": "Shifts"
   }
 }

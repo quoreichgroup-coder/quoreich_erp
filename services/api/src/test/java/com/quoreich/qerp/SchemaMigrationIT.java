@@ -207,6 +207,8 @@ class SchemaMigrationIT {
           "downtime_master_history", "downtime_point_periods",
           // V433 — Downtime : arrêts réels.
           "downtime_stops", "downtime_stop_segments", "downtime_stop_history", "downtime_point_checks",
+          // V562 — Downtime : relevés de quart.
+          "downtime_shift_records", "downtime_shift_revisions", "downtime_shift_frozen", "downtime_shift_history",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -1009,7 +1011,7 @@ class SchemaMigrationIT {
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           // V430–V434 — Downtime.
-          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report",
+          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report", "downtime_shift",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date",

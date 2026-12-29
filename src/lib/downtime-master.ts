@@ -16,7 +16,8 @@ export type DowntimeShift = {
 };
 export type DowntimeRules = {
   minor_stop_minutes: number; include_minor_stops: boolean; line_rule: "any_bottleneck" | "all_bottlenecks";
-  late_entry_hours: number | null; reason_required: boolean; check_grace_minutes: number; exclude_scheduled: boolean; version: number;
+  late_entry_hours: number | null; reason_required: boolean; check_grace_minutes: number; exclude_scheduled: boolean;
+  approval_second_person: boolean; approval_requires_proof: boolean; approval_requires_ack: boolean; version: number;
 };
 export type DowntimeMaster = {
   tenant_id: string; settings: DowntimeRules; sites: DowntimeSite[];

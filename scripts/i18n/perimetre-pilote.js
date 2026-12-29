@@ -219,6 +219,7 @@ export const FICHIERS_PILOTES = [
   "src/components/downtime/DowntimeMasterData.tsx",
   "src/components/downtime/DowntimeReport.tsx",
   "src/components/downtime/DowntimeRulesCard.tsx",
+  "src/components/downtime/DowntimeShiftPanel.tsx",
   "src/components/downtime/DowntimeShifts.tsx",
   "src/components/downtime/DowntimeStopPanel.tsx",
   "src/components/downtime/DowntimeStops.tsx",
