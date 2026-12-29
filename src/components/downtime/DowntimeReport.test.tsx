@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { lastSevenDays, paretoRows, type DowntimeCause, type DowntimeMeasures, type DowntimeReportData } from "@/lib/downtime-report";
+import { lastSevenDays, paretoRows, type DowntimeCause, type DowntimeMeasures, type DowntimeOee, type DowntimeReportData } from "@/lib/downtime-report";
 import { DowntimeReport } from "./DowntimeReport";
 
 const request = vi.hoisted(() => vi.fn());
@@ -23,6 +23,8 @@ const measures = (over: Partial<DowntimeMeasures> = {}): DowntimeMeasures => ({
 const partial = { unknown: 20, coverage: 96.66, availability: null, availability_low: 89.17, availability_high: 92.5, status: "unknown" } as const;
 const cause = (over: Partial<DowntimeCause> = {}): DowntimeCause => ({
   reason_id: "m1", code: "M1", name: "Panne", category: "Mécanique", time_element: "unscheduled", minutes: 45, minor_minutes: 0, stops: 2, ...over });
+const rates = (over: Partial<DowntimeOee> = {}): DowntimeOee => ({ status: "ok", required: 480, net: 420, planned: 350, good: 332.5, without_times: 0, no_rate: 0,
+  ...(over.status && over.status !== "ok" ? { performance: null, quality: null, oee: null } : { performance: 83.33, quality: 95, oee: 69.27 }), ...over });
 let summary: DowntimeReportData;
 const sent = (action: string) => request.mock.calls.filter(([, name]) => name === action).map(([, , data]) => data as Record<string, unknown>);
 const show = (view: "overview" | "reporting" = "reporting", tab = "availability") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/downtime/reporting?tab=${tab}`]}>
@@ -36,8 +38,8 @@ beforeEach(() => {
     lines: [{ ...measures({ retained: 90, availability: 85, availability_low: 85, availability_high: 85 }), id: "l1", code: "L1", name: "Ligne", site_code: "S1", undesignated: 0, bottlenecks: ["P1", "P2"] },
       { ...measures({ unknown: 600, availability: null, availability_low: null, availability_high: null, status: "unknown" }), id: "l3", code: "L3", name: "Emballage", site_code: "S1", undesignated: 600, bottlenecks: [] }],
     totals: measures(partial),
-    points: [{ ...measures(), id: "p1", code: "P1", name: "Concasseur", line_code: "L1", site_code: "S1", stops: 2 },
-      { ...measures(partial), id: "p2", code: "P2", name: "Broyeur", line_code: "L1", site_code: "S1", stops: 0 }],
+    points: [{ ...measures(), id: "p1", line_id: "l1", code: "P1", name: "Concasseur", line_code: "L1", site_code: "S1", stops: 2 },
+      { ...measures(partial), id: "p2", line_id: "l1", code: "P2", name: "Broyeur", line_code: "L1", site_code: "S1", stops: 0 }],
     days: [{ ...measures(), day: "2026-03-02" }, { ...measures({ unknown: 600, availability: null, availability_low: null, availability_high: null, status: "unknown" }), day: "2026-03-03" }],
     pareto: [cause({ minutes: 75, minor_minutes: 10 }), cause({ reason_id: null, code: null, name: null, category: null, minutes: 25, stops: 1 })],
     counts: { started: 2, active: 3, ended: 2, open: 1, to_qualify: 1, mean_minutes: null },
@@ -65,6 +67,44 @@ describe("Indicateurs provisoires", () => {
     expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/downtime/transactions?point=p1&from=2026-03-02&to=2026-03-08");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Disponibilité par jour" }), { button: 0 });
     expect(within(await screen.findByRole("table", { name: "Disponibilité par jour" })).getAllByRole("row")[2]).toHaveTextContent("Non calculable");
+  });
+
+  it("ne montre aucun TRS tant que la société ne l'a pas activé", async () => {
+    show();
+    await screen.findByTestId("dt-kpi-availability");
+    expect(screen.queryByTestId("dt-kpi-oee")).toBeNull();
+    expect(screen.queryByRole("columnheader", { name: /TRS/ })).toBeNull();
+    fireEvent.click(screen.getByTestId("dt-export-points-xlsx"));
+    expect(exported.mock.calls[0][2].map((column: { key: string }) => column.key)).not.toContain("oee");
+  });
+
+  it("montre les trois taux, la raison d'un taux absent, et les exporte", async () => {
+    summary.oee = { basis: "lines", totals: { ...rates({ status: "without_times", without_times: 2 }), computable: 1, parts: 2 }, issues_total: 3, issues: [],
+      points: [{ ...rates(), id: "p1", line_id: "l1" }, { ...rates({ status: "without_times", without_times: 2 }), id: "p2", line_id: "l1" }],
+      lines: [{ ...rates({ performance: 125 }), id: "l1" }, { ...rates({ status: "no_bottleneck" }), id: "l3" }], days: [] };
+    show();
+    const card = await screen.findByTestId("dt-kpi-oee");
+    expect(card).toHaveTextContent("Non calculable");
+    expect(card).toHaveTextContent("Incomplet : 2 confirmations sans heures. Lignes calculables : 1 sur 2.");
+    expect(within(card).getByRole("link")).toHaveAttribute("href", "/downtime/control?tab=oee");
+    expect(screen.getByTestId("dt-kpi-performance")).toHaveTextContent("Non calculable");
+    const rows = within(screen.getByRole("table", { name: "Disponibilité par point" })).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("Performance83,33 %Qualité95 %TRS69,27 %");
+    expect(rows[2]).toHaveTextContent("Incomplet : 2 confirmations sans heures.");
+    fireEvent.click(screen.getByTestId("dt-export-points-xlsx"));
+    expect(exported.mock.calls[0][1].map((row: Record<string, unknown>) => [row.performance, row.quality, row.oee, row.oeeFigure])).toEqual([
+      [83.33, 95, 69.27, "Temps prévu des bonnes pièces, sur le temps requis."], ["", "", "Non calculable", "Incomplet : 2 confirmations sans heures."], ["", "", "Non calculable", ""]]);
+    expect(sent("summary")[0]).toMatchObject({ with_oee: true });
+  });
+
+  it("garde une Performance au-delà de 100 % et demande de vérifier la cadence", async () => {
+    summary.oee = { basis: "lines", totals: { ...rates({ performance: 125, oee: 118 }), computable: 1, parts: 1 }, issues_total: 1, issues: [], points: [], lines: [{ ...rates({ performance: 125, oee: 118 }), id: "l1" }], days: [{ ...rates(), day: "2026-03-02" }] };
+    show("overview");
+    const card = await screen.findByTestId("dt-kpi-oee");
+    expect(card).toHaveTextContent("118 %");
+    expect(card).toHaveTextContent("cadence prévue à vérifier");
+    expect(screen.queryByTestId("dt-kpi-performance")).toBeNull();
+    expect(await screen.findByRole("link", { name: /Points à corriger pour le TRS/ })).toHaveAttribute("href", "/downtime/control?tab=oee");
   });
 
   it("mesure la ligne par ses goulots, nomme celle qui n'en a pas et l'exporte", async () => {
@@ -103,7 +143,7 @@ describe("Indicateurs provisoires", () => {
     const dialog = within(screen.getByRole("dialog"));
     expect(await dialog.findByRole("button", { name: "ARR-2026-00001" })).toBeInTheDocument();
     expect(dialog.getByText("Arrêts : 1 · Durée : 25 min")).toBeInTheDocument();
-    expect(sent("contributions")[0]).toMatchObject({ ...sent("summary").at(-1), reason: "none", time_element: "unscheduled" });
+    expect(sent("contributions")[0]).toMatchObject({ from: sent("summary").at(-1)?.from, to: sent("summary").at(-1)?.to, site_id: "", line_id: "", point_id: "", shift_id: "", reason: "none", time_element: "unscheduled" });
   });
 
   it("exporte la période, le caractère provisoire et le total, sans inventer de disponibilité", async () => {

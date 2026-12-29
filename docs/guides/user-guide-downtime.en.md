@@ -87,6 +87,40 @@ Example: a 600 min shift. The screen stops from 14:00 to 15:00, the crusher from
 
 The approved shift and the official report keep the line figure of their day.
 
+## OEE (machine effectiveness)
+
+OEE combines three rates. They come from stops and from Production confirmations.
+
+| Rate | Calculation | Example |
+|---|---|---|
+| Availability | run time / required time | 420 / 480 min = 87.5% |
+| Performance | planned time of all parts / run time | 350 / 420 min = 83.33% |
+| Quality | planned time of good parts / planned time of all parts | 332.5 / 350 min = 95% |
+| **OEE** | planned time of good parts / required time | 332.5 / 480 min = **69.27%** |
+
+**Turn on**: Settings → Calculation → "Calculate OEE" (off at first). In Production → Settings, also make confirmation times mandatory.
+
+**Enter**: in the production order, confirm good parts and scrap, with the start and end of the work.
+
+**Read**: Reports, by point, by line and by day. The dashboard shows the OEE of the lines.
+
+When there is no rate, the screen says why. **Control → OEE** lists what to correct:
+
+| Message | What to do |
+|---|---|
+| Unproven time | Record that the machine runs at the start of the shift |
+| N confirmations without times | Reverse the confirmation in its order, then enter it again with its times |
+| No planned rate | Enter a run time in the routing |
+| No parts confirmed | Confirm the order |
+| Work outside shifts | Check the times, or the shift. These parts are counted in no shift |
+| Work centre shared by several points | Give each machine its own work centre |
+| Several bottlenecks | Read OEE by point |
+| Performance above 100% | Check the planned rate. The rate stays on screen |
+
+A confirmation that spans two shifts is shared by duration. Setup declared as a stop lowers Availability; not declared, it lowers Performance.
+
+**OEE stays provisional.** It is in neither the approved shift nor the official report, because a confirmation can change after approval. During a shift, it looks low until parts are confirmed.
+
 ## Stops planned by Maintenance
 
 Maintenance plans a shutdown and groups orders in it. If an order is on the equipment of a point, the shutdown appears in **Transactions → Planned stops**.
