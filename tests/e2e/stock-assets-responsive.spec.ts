@@ -75,7 +75,8 @@ test("le stock conserve tri, pagination, sélection et portée de ses CSV", asyn
   await expect(table(page).locator("tbody tr")).toHaveCount(5);
   await page.getByRole("button", { name: "Page précédente", exact: true }).click();
   await table(page).getByRole("button", { name: "Quantité", exact: true }).click();
-  await table(page).getByRole("button", { name: "Quantité", exact: true }).click();
+  await page.getByTestId("grid-menu-stock-movements-quantity").getByRole("button", { name: "Décroissant", exact: true }).click();
+  await page.keyboard.press("Escape");
   const row = table(page).locator("tbody tr").first();
   await expect(row).toContainText("ART-017");
   await row.getByRole("checkbox").check();

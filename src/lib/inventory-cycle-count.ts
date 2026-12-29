@@ -1,12 +1,14 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import type { InventoryCampaignItem } from "@/lib/inventory-campaign";
 import { invAudit, invRpc } from "@/lib/inventory-api";
 
 export type CycleBasis = "stock_value" | "outflow_value";
-export const CYCLE_BASIS_LABEL: Record<CycleBasis, string> = {
-  stock_value: "Valeur en stock au dépôt",
-  outflow_value: "Sorties valorisées du dépôt",
-};
+export const CYCLE_BASIS_LABEL: Record<CycleBasis, string> = lazyValue(() => ({
+  stock_value: tr("inventory:abc.basis_stock_value", { defaultValue: "Valeur en stock au dépôt" }),
+  outflow_value: tr("inventory:abc.basis_outflow_value", { defaultValue: "Sorties valorisées du dépôt" }),
+}));
 export type CycleClass = "A" | "B" | "C" | "N";
 export const CYCLE_CLASS_LABEL: Record<CycleClass, string> = { A: "Classe A", B: "Classe B", C: "Classe C", N: "Sans valeur" };
 export type CyclePolicy = {

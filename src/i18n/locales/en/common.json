@@ -29,6 +29,11 @@
     "average": "Average cost",
     "value": "Value",
     "valuationMethod": "Valuation method",
+    "valuationValue": {
+      "CMP": "Weighted average cost",
+      "FIFO": "First in, first out (FIFO)"
+    },
+    "valuationCompany": "Company method",
     "abc": "ABC class",
     "reorder_level": "Reorder point",
     "safety_stock": "Safety stock",
@@ -554,6 +559,7 @@
     "noStructure": "No structure"
   },
   "inventoryBatches": {
+    "actions": "Actions",
     "title": "Batches",
     "intro": "Batches of batch-managed items. A receipt without a batch creates one automatically (LOT-…), with an expiry date computed from the item's shelf life; an issue takes the batch with the nearest expiry date first (FEFO).",
     "item": "Item",
@@ -589,6 +595,7 @@
     }
   },
   "inventoryStockTypes": {
+    "actions": "Actions",
     "title": "Stock types",
     "intro": "Only unrestricted stock can be issued (delivery, transfer, adjustment). Receipts of items flagged « receipt into quality inspection » enter quality inspection; a supplier return takes blocked stock first, then quality inspection.",
     "loading": "Loading stock types…",
@@ -649,6 +656,7 @@
     "saved": "Alternative units saved"
   },
   "inventoryReservations": {
+    "actions": "Actions",
     "title": "Reservations",
     "intro": "Stock set aside for a need (site, job, customer). Confirmed sales orders and released maintenance orders already reserve their items; the availability check is set in Inventory → Settings.",
     "new": "New reservation",
@@ -752,6 +760,9 @@
       "grni_return": "Supplier return (GRNI)",
       "stock_movement": "Stock movement",
       "inventory_campaign": "Physical inventory",
+      "stock_opening": "Stock take-over",
+      "stock_regularisation": "Inventory adjustment",
+      "stock_writedown": "Inventory write-down",
       "landed_cost": "Landed costs",
       "treasury": "Treasury",
       "statement": "Bank statement",
@@ -773,7 +784,8 @@
       "asset_acquisition": "Asset acquisition",
       "maintenance_labour": "Maintenance labour",
       "production_wip": "Work in progress",
-      "production_variance": "Production variance"
+      "production_variance": "Production variance",
+      "stock_price_variance": "Price variance to stock"
     },
     "other_source": "Other source ({{code}})",
     "statuses": {
@@ -867,5 +879,10 @@
     "by_account": "Total by account",
     "lines": "Lines"
   },
-  "toggle_menu": "Show or hide the menu"
+  "toggle_menu": "Show or hide the menu",
+  "analytic": {
+    "required": "required",
+    "none": "— None —",
+    "unusable": "unusable"
+  }
 }

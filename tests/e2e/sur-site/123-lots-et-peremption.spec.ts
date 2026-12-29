@@ -46,7 +46,7 @@ test("lots : article suivi par lot, lot créé à l'entrée avec sa péremption,
     .locator("option", { hasText: article }).first().innerText() });
   const lot = page.getByTestId("batch-row").first();
   await expect(lot).toContainText(/LOT-\d{4}-\d{5}/);
-  const attendue = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+  const attendue = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10).split("-").reverse().join("/");
   await expect(lot).toContainText(attendue);
   await expect(lot).toContainText("5");
 

@@ -57,7 +57,7 @@ test("réservations : réserver, sortir sur réservation, annuler le reste", asy
   await s.getByLabel(/Quantité à sortir/).fill("3");
   await s.getByRole("button", { name: "Enregistrer la sortie" }).click();
   await expect(s).toBeHidden();
-  await expect(ligne.locator("td").nth(4)).toHaveText("3");
+  await expect(ligne.locator("td").nth(4)).toHaveText(/^\D*3$/);
 
   obs.etape("annulation motivée du reste");
   await ligne.getByRole("button", { name: "Annuler" }).click();

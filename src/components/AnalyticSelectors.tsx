@@ -1,4 +1,5 @@
 import { useAnalyticsSetup, useCustomerAnalyticDefaults, useSetCustomerAnalyticDefault } from "@/hooks/use-analytics-setup";
+import { tr } from "@/i18n";
 import { usableValues } from "@/lib/analytics-setup";
 
 /**
@@ -31,7 +32,7 @@ export function AnalyticSelectors({
         return (
           <label key={axis.id} className="space-y-1.5 text-xs block">
             <span className="text-foreground font-medium">
-              {axis.name}{isRequired && <span className="text-destructive"> * obligatoire</span>}
+              {axis.name}{isRequired && <span className="text-destructive"> * {tr("common:analytic.required")}</span>}
             </span>
             <select
               id={`${idPrefix}-axis-${axis.code}`}
@@ -41,8 +42,8 @@ export function AnalyticSelectors({
               className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs disabled:opacity-70"
               aria-invalid={isRequired && !current ? true : undefined}
             >
-              <option value="">— Aucune —</option>
-              {stale && <option value={stale.id}>{stale.code} {stale.name} (inutilisable)</option>}
+              <option value="">{tr("common:analytic.none")}</option>
+              {stale && <option value={stale.id}>{stale.code} {stale.name} ({tr("common:analytic.unusable")})</option>}
               {options.map((v) => <option key={v.id} value={v.id}>{v.code} {v.name}</option>)}
             </select>
           </label>

@@ -25,6 +25,10 @@ export const amount = <T,>(key: string, label: string, of: (row: T) => number, b
 export const day = <T,>(key: string, label: string, of: (row: T) => string | null): GridColumn<T> =>
   ({ key, label, cellClassName: "tabular-nums md:whitespace-nowrap", text: (row) => dateFr(of(row) ?? ""), sort: (row) => of(row), cell: (row) => (of(row) ? dateFr(of(row)!) : "—") });
 
+/** Quantité : toutes ses décimales, contrairement à un montant. */
+export const quantity = <T,>(key: string, label: string, of: (row: T) => number | string, extra: Partial<GridColumn<T>> = {}): GridColumn<T> =>
+  ({ key, label, ...RIGHT, text: (row) => formatNumber(Number(of(row)), { maximumFractionDigits: 6 }), sort: (row) => Number(of(row)), ...extra });
+
 /** Texte simple ; une valeur absente s'affiche « — ». */
 export const text = <T,>(key: string, label: string, of: (row: T) => string | null | undefined, extra: Partial<GridColumn<T>> = {}): GridColumn<T> =>
   ({ key, label, text: of, cell: (row) => of(row) || "—", ...extra });
@@ -37,11 +41,13 @@ export function ClearGrid<T>({ grid }: { grid: Grid<T> }) {
 
 /** Pied de liste : hors du tableau, car les colonnes se déplacent. */
 export function TotalBar({ testId, label, values, note }: { testId: string; label: string; values: [string, string][]; note?: string }) {
-  return <dl data-testid={testId} className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1 border-t border-border bg-muted/30 px-4 py-3 text-sm">
+  return <div data-testid={testId} className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1 border-t border-border bg-muted/30 px-4 py-3 text-sm">
     <span className="mr-auto font-semibold">{label}</span>
-    {values.map(([k, v]) => <div key={k} className="flex items-baseline gap-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}
+    <dl className="flex flex-wrap items-baseline justify-end gap-x-6 gap-y-1">
+      {values.map(([k, v]) => <div key={k} className="flex items-baseline gap-2"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="font-semibold tabular-nums">{v}</dd></div>)}
+    </dl>
     {note && <span className="text-xs text-muted-foreground">{note}</span>}
-  </dl>;
+  </div>;
 }
 
 /** Page affichée d'une liste ; un tri, un filtre ou une autre recherche (`scope`) ramène à la première page. */

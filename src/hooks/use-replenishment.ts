@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +19,7 @@ const KEYS = ["supplier-items", "replenishment-rules", "replenishment-proposals"
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); };
 /** Une écriture filtrée par la RLS ne renvoie pas d'erreur : la signaler. */
 const touched = (data: unknown[] | null) => {
-  if (!data?.length) throw new Error("Opération refusée : droit « Paramétrer et lancer le réapprovisionnement » requis.");
+  if (!data?.length) throw new Error(tr("inventory:replenishment.operation_refused_the_set_up_and"));
 };
 
 export function useSupplierItems() {
@@ -41,7 +42,7 @@ export function useSaveSupplierItem() {
       if (error) throw error;
       touched(data);
     },
-    onSuccess: () => { void invalidateDocumentPrices(qc); invalidate(qc); toast.success("Catalogue fournisseur enregistré"); },
+    onSuccess: () => { void invalidateDocumentPrices(qc); invalidate(qc); toast.success(tr("inventory:replenishment.supplier_catalogue_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -55,7 +56,7 @@ export function useDeleteSupplierItem() {
       if (error) throw error;
       touched(data);
     },
-    onSuccess: () => { void invalidateDocumentPrices(qc); invalidate(qc); toast.success("Ligne de catalogue supprimée"); },
+    onSuccess: () => { void invalidateDocumentPrices(qc); invalidate(qc); toast.success(tr("inventory:replenishment.catalogue_line_deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -80,7 +81,7 @@ export function useSaveReplenishmentRule() {
       if (error) throw error;
       touched(data);
     },
-    onSuccess: () => { invalidate(qc); toast.success("Règle de réapprovisionnement enregistrée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("inventory:replenishment.replenishment_rule_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -94,7 +95,7 @@ export function useDeleteReplenishmentRule() {
       if (error) throw error;
       touched(data);
     },
-    onSuccess: () => { invalidate(qc); toast.success("Règle supprimée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("inventory:replenishment.rule_deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -132,7 +133,7 @@ export function useResolveReplenishmentPrice() {
       const { error } = await db.rpc("resolve_replenishment_proposal_price", { _id: id, _amount: amount, _currency: currency });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(qc); toast.success("Estimation confirmée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("inventory:replenishment.estimate_confirmed")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -146,7 +147,7 @@ export function useGenerateReplenishment() {
       if (error) throw error;
       return Number(data ?? 0);
     },
-    onSuccess: (n) => { invalidate(qc); toast.success(n === 0 ? "Aucune proposition d’achat à créer" : `${n} proposition(s) de réapprovisionnement`); },
+    onSuccess: (n) => { invalidate(qc); toast.success(n === 0 ? tr("inventory:replenishment.no_purchase_proposal_to_create") : tr("inventory:replenishment.n_proposals", { n })); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -160,7 +161,7 @@ export function useConvertReplenishment() {
       if (error) throw error;
       return Number(data ?? 0);
     },
-    onSuccess: (n) => { invalidate(qc); toast.success(`${n} demande(s) d'achat brouillon créée(s)`); },
+    onSuccess: (n) => { invalidate(qc); toast.success(tr("inventory:replenishment.n_requisitions", { n })); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -173,7 +174,7 @@ export function useDismissReplenishment() {
       const { error } = await db.rpc("dismiss_replenishment_proposal", { _id: id, _reason: reason });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(qc); toast.success("Proposition écartée"); },
+    onSuccess: () => { invalidate(qc); toast.success(tr("inventory:replenishment.proposal_dismissed")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

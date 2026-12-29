@@ -1,10 +1,12 @@
+import { StockClosingEntries } from "@/components/StockClosingEntries";
+import { StockLedgerReconciliation } from "@/components/StockLedgerReconciliation";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, day, LedgerList, quantity, text, TotalBar } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -80,6 +82,9 @@ function InventoryControlContent() {
     status === "invalid" ? <Badge variant="destructive" className="text-[10px]">{tr("inventory:control.invalid")}</Badge> :
                            <Badge variant="outline" className="text-[10px]">{tr("inventory:control.to_close")}</Badge>;
 
+  const severity = (a: { quantity_on_hand: number | string }) => tr(Number(a.quantity_on_hand) <= 0 ? "inventory:control.out" : "inventory:control.low");
+  const countStatus = (v: { status: string }) => (COUNT_STATUSES.includes(v.status) ? tr(`inventory:control.count_${v.status}`) : v.status);
+
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("inventory:control.bc_stocks") }, { label: tr("inventory:control.bc_module"), href: "/inventory" }, { label: tr("inventory:control.bc_control") }]} />
@@ -142,26 +147,23 @@ function InventoryControlContent() {
             ) : closes.length === 0 ? (
               <div className="text-xs text-muted-foreground py-4">{tr("inventory:control.no_close")}</div>
             ) : (
-              <Table mobileColumns={[{ label: tr("inventory:control.h_period") }, { label: tr("inventory:control.h_closed_at") }, { label: tr("inventory:control.h_by") }, { label: tr("inventory:control.h_status") }, { label: tr("inventory:control.h_items") }, { label: tr("inventory:control.h_frozen_value") }]} aria-label={tr("inventory:control.history_table")} className="w-full text-xs">
-                <TableHeader><TableRow className="border-b border-border bg-muted/30">
-                  {[tr("inventory:control.h_period"), tr("inventory:control.h_closed_at"), tr("inventory:control.h_by"), tr("inventory:control.h_status"), tr("inventory:control.h_items"), tr("inventory:control.h_frozen_value")].map((h) =>
-                    <TableHead key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</TableHead>)}
-                </TableRow></TableHeader>
-                <TableBody>{closes.map((c) => (
-                  <TableRow key={c.id} className="border-b border-border hover:bg-muted/20">
-                    <TableCell className="px-3 py-2 font-mono font-medium">{c.period}</TableCell>
-                    <TableCell className="px-3 py-2 text-muted-foreground">{formatDateTime(c.closed_at)}</TableCell>
-                    <TableCell className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{c.closed_by?.slice(0, 8) ?? "—"}</TableCell>
-                    <TableCell className="px-3 py-2"><Badge variant="outline" className="bg-success/15 text-success text-[10px]">{tr("inventory:control.done")}</Badge></TableCell>
-                    <TableCell className="px-3 py-2 text-right font-mono">{c.items_count}</TableCell>
-                    <TableCell className="px-3 py-2 text-right font-mono font-medium">{fmt(c.total_value)} {inventoryClosePrintSnapshot(c.snapshot).currency ?? tr("inventory:control.no_currency")}</TableCell>
-                  </TableRow>
-                ))}</TableBody>
-              </Table>
+              <LedgerList<(typeof closes)[number]> id="stock-closes" rows={closes} rowKey={(c) => c.id} label={tr("inventory:control.history_table")} empty={tr("inventory:control.no_close")} columns={[
+                text("period", tr("inventory:control.h_period"), (c) => c.period, { kind: "primary", cellClassName: "font-mono font-medium" }),
+                { key: "closed_at", label: tr("inventory:control.h_closed_at"), text: (c) => formatDateTime(c.closed_at), sort: (c) => c.closed_at },
+                text("by", tr("inventory:control.h_by"), (c) => c.closed_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                text("status", tr("inventory:control.h_status"), () => tr("inventory:control.done"), {
+                  cell: () => <Badge variant="outline" className="bg-success/15 text-success text-[10px]">{tr("inventory:control.done")}</Badge> }),
+                amount("items", tr("inventory:control.h_items"), (c) => c.items_count),
+                { ...amount("value", tr("inventory:control.h_frozen_value"), (c) => Number(c.total_value)),
+                  cell: (c) => `${fmt(c.total_value)} ${inventoryClosePrintSnapshot(c.snapshot).currency ?? tr("inventory:control.no_currency")}` },
+              ]} />
             )}
           </div>
         </CardContent>
       </Card>
+
+      {currency && <StockClosingEntries currency={currency} />}
+      {currency && <StockLedgerReconciliation currency={currency} />}
 
       {/* Low stock alerts */}
       <Card className="border-border">
@@ -176,33 +178,17 @@ function InventoryControlContent() {
           ) : lowStock.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">{tr("inventory:control.no_low")}</div>
           ) : (
-            <Table mobileColumns={[{ label: tr("inventory:control.l_code") }, { label: tr("inventory:control.l_item") }, { label: tr("inventory:control.l_available") }, { label: tr("inventory:control.l_threshold") }, { label: tr("inventory:control.l_gap") }, { label: tr("inventory:control.l_severity") }, { label: tr("inventory:control.l_action") }]} aria-label={tr("inventory:control.low_stock")} className="w-full text-xs">
-              <TableHeader><TableRow className="border-b border-border bg-muted/30">
-                {[tr("inventory:control.l_code"), tr("inventory:control.l_item"), tr("inventory:control.l_available"), tr("inventory:control.l_threshold"), tr("inventory:control.l_gap"), tr("inventory:control.l_severity"), tr("inventory:control.l_action")].map((h) =>
-                  <TableHead key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</TableHead>)}
-              </TableRow></TableHeader>
-              <TableBody>{lowStock.map((a) => {
-                const isOut = Number(a.quantity_on_hand) <= 0;
-                return (
-                  <TableRow key={a.item_id} className="border-b border-border hover:bg-muted/20">
-                    <TableCell className="px-3 py-2 font-mono text-primary">{a.code}</TableCell>
-                    <TableCell className="px-3 py-2 font-medium">{a.name}</TableCell>
-                    <TableCell className={`px-3 py-2 text-right font-mono ${isOut ? "text-destructive font-medium" : ""}`}>{fmt(a.quantity_on_hand)}</TableCell>
-                    <TableCell className="px-3 py-2 text-right font-mono">{fmt(a.threshold)}</TableCell>
-                    <TableCell className="px-3 py-2 text-right font-mono text-destructive">{fmt(a.gap)}</TableCell>
-                    <TableCell className="px-3 py-2">
-                      <Badge variant={isOut ? "destructive" : "secondary"} className="text-[10px]">
-                        {isOut ? tr("inventory:control.out") : tr("inventory:control.low")}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="px-3 py-2">
-                      {canReplenish ? <Button asChild variant="outline" size="sm"><Link to="/procurement/transactions">{tr("inventory:control.prepare_purchase")}</Link></Button>
-                        : <span className="text-muted-foreground">{tr("inventory:control.to_purchasing")}</span>}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}</TableBody>
-            </Table>
+            <LedgerList<(typeof lowStock)[number]> id="stock-low" rows={lowStock} rowKey={(a) => a.item_id} label={tr("inventory:control.low_stock")} empty={tr("inventory:control.no_low")} columns={[
+              text("code", tr("inventory:control.l_code"), (a) => a.code, { kind: "primary", cellClassName: "font-mono text-primary" }),
+              text("item", tr("inventory:control.l_item"), (a) => a.name, { wide: true, cellClassName: "font-medium" }),
+              quantity("available", tr("inventory:control.l_available"), (a) => a.quantity_on_hand), quantity("threshold", tr("inventory:control.l_threshold"), (a) => a.threshold),
+              quantity("gap", tr("inventory:control.l_gap"), (a) => a.gap, { cellClassName: "text-right tabular-nums text-destructive" }),
+              text("severity", tr("inventory:control.l_severity"), severity, { filter: "values",
+                cell: (a) => <Badge variant={Number(a.quantity_on_hand) <= 0 ? "destructive" : "secondary"} className="text-[10px]">{severity(a)}</Badge> }),
+              { key: "actions", label: tr("inventory:control.l_action"), kind: "actions", pin: "end",
+                cell: () => (canReplenish ? <Button asChild variant="outline" size="sm"><Link to="/procurement/transactions">{tr("inventory:control.prepare_purchase")}</Link></Button>
+                  : <span className="text-muted-foreground">{tr("inventory:control.to_purchasing")}</span>) },
+            ]} />
           )}
         </CardContent>
       </Card>
@@ -220,28 +206,17 @@ function InventoryControlContent() {
           ) : variances.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">{tr("inventory:control.no_count")}</div>
           ) : (
-            <Table mobileColumns={[{ label: tr("inventory:control.v_number") }, { label: tr("inventory:control.v_date") }, { label: tr("inventory:control.v_warehouse") }, { label: tr("inventory:control.v_status") }, { label: tr("inventory:control.v_counted") }, { label: tr("inventory:control.v_matched") }, { label: tr("inventory:control.v_variances") }, { label: tr("inventory:control.v_value_gap") }]} aria-label={tr("inventory:control.variances_table")} className="w-full text-xs">
-              <TableHeader><TableRow className="border-b border-border bg-muted/30">
-                {[tr("inventory:control.v_number"), tr("inventory:control.v_date"), tr("inventory:control.v_warehouse"), tr("inventory:control.v_status"), tr("inventory:control.v_counted"), tr("inventory:control.v_matched"), tr("inventory:control.v_variances"), tr("inventory:control.v_value_gap_cur", { currency })].map((h) =>
-                  <TableHead key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</TableHead>)}
-              </TableRow></TableHeader>
-              <TableBody>{variances.map((v) => (
-                <TableRow key={v.count_id} className="border-b border-border hover:bg-muted/20">
-                  <TableCell className="px-3 py-2 font-mono text-primary">{v.count_number}</TableCell>
-                  <TableCell className="px-3 py-2">{v.count_date}</TableCell>
-                  <TableCell className="px-3 py-2 font-mono text-muted-foreground">{v.warehouse_code ?? "—"}</TableCell>
-                  <TableCell className="px-3 py-2">
-                    <Badge variant="outline" className="text-[10px]">{COUNT_STATUSES.includes(v.status) ? tr(`inventory:control.count_${v.status}`) : v.status}</Badge>
-                  </TableCell>
-                  <TableCell className="px-3 py-2 text-right font-mono">{v.items_checked}</TableCell>
-                  <TableCell className="px-3 py-2 text-right font-mono text-success">{v.items_matched}</TableCell>
-                  <TableCell className="px-3 py-2 text-right font-mono text-destructive font-medium">{v.items_variance}</TableCell>
-                  <TableCell className={`px-3 py-2 text-right font-mono ${Number(v.total_value_diff) < 0 ? "text-destructive" : "text-success"}`}>
-                    {fmt(v.total_value_diff)}
-                  </TableCell>
-                </TableRow>
-              ))}</TableBody>
-            </Table>
+            <LedgerList<(typeof variances)[number]> id="stock-count-variances" rows={variances} rowKey={(v) => v.count_id} label={tr("inventory:control.variances_table")} empty={tr("inventory:control.no_count")} columns={[
+              text("number", tr("inventory:control.v_number"), (v) => v.count_number, { kind: "primary", cellClassName: "font-mono text-primary" }),
+              day("date", tr("inventory:control.v_date"), (v) => v.count_date),
+              text("warehouse", tr("inventory:control.v_warehouse"), (v) => v.warehouse_code, { filter: "values", cellClassName: "font-mono text-muted-foreground" }),
+              text("status", tr("inventory:control.v_status"), countStatus, { filter: "values", cell: (v) => <Badge variant="outline" className="text-[10px]">{countStatus(v)}</Badge> }),
+              amount("counted", tr("inventory:control.v_counted"), (v) => v.items_checked), amount("matched", tr("inventory:control.v_matched"), (v) => v.items_matched),
+              amount("variances", tr("inventory:control.v_variances"), (v) => v.items_variance),
+              { ...amount("gap", tr("inventory:control.v_value_gap_cur", { currency }), (v) => Number(v.total_value_diff)),
+                cell: (v) => <span className={Number(v.total_value_diff) < 0 ? "text-destructive" : "text-success"}>{fmt(v.total_value_diff)}</span> },
+            ]} total={(rows) => <TotalBar testId="stock-variances-total" label={`${tr("inventory:control.variances")} : ${rows.length}`}
+              values={[[tr("inventory:control.v_value_gap_cur", { currency }), fmt(rows.reduce((sum, v) => sum + Number(v.total_value_diff), 0))]]} />} />
           )}
         </CardContent>
       </Card>

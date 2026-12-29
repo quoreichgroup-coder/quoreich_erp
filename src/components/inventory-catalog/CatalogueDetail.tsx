@@ -80,7 +80,7 @@ function ItemFacts({ item, catalogue, warehouses, currency, navigate }: {
     ...(item.item_type === "stock" || !item.item_type ? [
       [t("quantity"), [displayQuantity, item.unit].filter(Boolean).join(" ") || "—"],
       [t("average"), [decimalValue(item, "average_cost"), currency].filter(Boolean).join(" ") || "—"],
-      [t("valuationMethod"), item.valuation_method], [t("abc"), item.abc_class],
+      [t("valuationMethod"), item.valuation_method === "FIFO" || item.valuation_method === "CMP" ? t(`valuationValue.${item.valuation_method}`) : item.valuation_method], [t("abc"), item.abc_class],
       ...(["reorder_level", "safety_stock", "max_stock"] as const).map((key) => [t(key), decimalValue(item, key) || "—"] as [string, string]),
     ] as [string, React.ReactNode][] : []),
   ]} />;
