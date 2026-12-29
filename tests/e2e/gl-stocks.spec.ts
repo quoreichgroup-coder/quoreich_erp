@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Route } from "./fixtures/test";
+import { ALL_PERMISSIONS, test, expect, type Page, type Route } from "./fixtures/test";
 
 // Audit 57 (GL + Stocks), backend simulated.
 // 1. GL Control: the « Stock » row of the reconciliation can be « info » (intermittent inventory, past date). It shows
@@ -112,5 +112,51 @@ for (const width of [1440, 390]) {
     }
     await contained(page);
     await info.attach(`stocks-parametres-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}
+
+// V570 (audit 74, lot A) : concordance par compte et changement de régime, aux trois largeurs et dans les deux langues.
+const comptes = [
+  { account_id: "a1", code: "311000", name: "Marchandises en magasin", stock_value: 12_500_000, ledger: 12_450_000, pending: 0, difference: 50_000, other_entries: 1, other_amount: -50_000 },
+  { account_id: "a2", code: "381000", name: "Marchandises en cours de route", stock_value: 3_200_000, ledger: 3_200_000, pending: 0, difference: 0, other_entries: 0, other_amount: 0 },
+];
+const apercu = { permanent: true, date: "2026-12-29", total: 12_500_000, variation_account: "603100 Variations des stocks de marchandises", entry_id: null,
+  lines: [{ account_id: "a1", code: "311000", name: "Marchandises en magasin", stock_value: 12_500_000, ledger: 0, amount: 12_500_000 }] };
+
+for (const [width, anglais] of [[1440, false], [768, true], [390, false]] as const) {
+  test(`stock et grand livre par compte, changement de régime à ${width}px (${anglais ? "en" : "fr"})`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    if (anglais) await enAnglais(page);
+    await page.route("**/rest/v1/tenants?*", (r) => r.fulfill({ json: { id: "t-1", name: "Demo company", currency: "XOF" } }));
+    await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "inventory.settings"] } }));
+    const dates: string[] = [];
+    await page.route("**/rest/v1/rpc/stock_account_reconciliation", (r) => { dates.push(r.request().postDataJSON()._as_of); return r.fulfill({ json: comptes }); });
+    await page.goto("/inventory/control", { waitUntil: "networkidle" });
+    const carte = page.getByTestId("stock-ledger-reconciliation");
+    await expect(carte).toContainText(anglais ? "Difference to explain" : "Écart à expliquer");
+    await expect(carte).toContainText(anglais ? "Reconciled" : "Concordant");
+    await carte.getByLabel(anglais ? "Comparison date" : "Date de comparaison").fill("2026-11-30");
+    await expect.poll(() => dates.at(-1)).toBe("2026-11-30");
+    await expect(carte).not.toContainText(/\binventory[.:][a-z_.]+\b/);
+    await contained(page);
+    await info.attach(`concordance-${width}`, { body: await carte.screenshot(), contentType: "image/png" });
+
+    await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { auto_je_on_movement: false } }));
+    await page.route("**/rest/v1/rpc/preview_stock_accounting_mode", (r) => r.fulfill({ json: apercu }));
+    let envoi: Record<string, unknown> | null = null;
+    await page.route("**/rest/v1/rpc/set_stock_accounting_mode", (r) => { envoi = r.request().postDataJSON(); return r.fulfill({ status: 400, json: { code: "QG003", message: "Période fermée pour les stocks" } }); });
+    await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: anglais ? "Switch to perpetual inventory" : "Passer en inventaire permanent" }).click();
+    const fenetre = page.getByRole("dialog");
+    await expect(fenetre).toContainText("603100");
+    await expect(fenetre.getByRole("button", { name: anglais ? "Change method" : "Changer de régime" })).toBeDisabled();
+    await fenetre.getByLabel(anglais ? "Reason" : "Motif").fill("Suivi permanent décidé");
+    await fenetre.getByRole("button", { name: anglais ? "Change method" : "Changer de régime" }).click();
+    // Un refus de la base reste lisible dans la fenêtre, avec la saisie.
+    await expect(fenetre.getByRole("alert")).toContainText("Période fermée pour les stocks");
+    await expect(fenetre.getByLabel(anglais ? "Reason" : "Motif")).toHaveValue("Suivi permanent décidé");
+    expect(envoi).toMatchObject({ _permanent: true, _reason: "Suivi permanent décidé" });
+    expect(await fenetre.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await info.attach(`regime-${width}`, { body: await page.screenshot(), contentType: "image/png" });
   });
 }

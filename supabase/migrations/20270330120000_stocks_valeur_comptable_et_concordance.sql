@@ -148,7 +148,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
   ), sums AS (SELECT p.account_set_id,p.role,sum(p.value) AS value FROM parts p GROUP BY 1,2 HAVING sum(p.value)<>0)
   SELECT public.posting_account_for(_tenant,s.role,s.account_set_id),sum(s.value) FROM sums s GROUP BY 1
 $fn$;
-REVOKE ALL ON FUNCTION qerp_module_internal.stock_values_at(uuid,date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION qerp_module_internal.stock_values_at(uuid,date) FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION public.stock_account_values(_as_of date DEFAULT CURRENT_DATE) RETURNS TABLE(account_id uuid,stock_value numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
@@ -253,7 +253,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
       FROM v FULL JOIN g ON g.account_id=v.account_id) x
    WHERE x.missing OR coalesce(x.sv,0)<>0 OR coalesce(x.gv,0)<>0
 $fn$;
-REVOKE ALL ON FUNCTION qerp_module_internal.stock_regularisation_lines(uuid,date) FROM PUBLIC;
+REVOKE ALL ON FUNCTION qerp_module_internal.stock_regularisation_lines(uuid,date) FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION qerp_module_internal.stock_accounting_mode(_permanent boolean,_date date,_reason text,_apply boolean) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
@@ -309,7 +309,7 @@ BEGIN
   RETURN jsonb_build_object('permanent',_permanent,'date',_day,'lines',_lines,'total',_total,'entry_id',_entry,
     'variation_account',(SELECT g.code||' '||g.name FROM public.gl_accounts g WHERE g.id=public.posting_account(_tenant,'STOCK_VARIATION')));
 END $fn$;
-REVOKE ALL ON FUNCTION qerp_module_internal.stock_accounting_mode(boolean,date,text,boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION qerp_module_internal.stock_accounting_mode(boolean,date,text,boolean) FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION public.preview_stock_accounting_mode(_permanent boolean,_date date DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$

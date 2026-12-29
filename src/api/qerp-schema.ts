@@ -4589,23 +4589,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/downtime/report/{action}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Indicateurs provisoires : temps requis, couverture, disponibilité par point et Pareto */
-        post: operations["downtimeReport"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/downtime/shift/{action}": {
         parameters: {
             query?: never;
@@ -4617,6 +4600,23 @@ export interface paths {
         put?: never;
         /** Relevé d'un quart : consignes, soumission, accusé de réception, approbation et réouverture */
         post: operations["downtimeShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downtime/report/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Indicateurs provisoires : temps requis, couverture, disponibilité par point et Pareto */
+        post: operations["downtimeReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8352,6 +8352,40 @@ export interface paths {
             cookie?: never;
         };
         get: operations["availabilityWarnings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/accounting/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Concordance du stock et du grand livre, compte par compte, à une date */
+        get: operations["getStockAccountReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/accounting/mode-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Écriture de régularisation d'un changement de régime d'inventaire (rien n'est enregistré) */
+        get: operations["previewStockAccountingMode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -29952,7 +29986,7 @@ export interface operations {
             };
         };
     };
-    downtimeReport: {
+    downtimeShift: {
         parameters: {
             query?: never;
             header?: never;
@@ -30000,7 +30034,7 @@ export interface operations {
             };
         };
     };
-    downtimeShift: {
+    downtimeReport: {
         parameters: {
             query?: never;
             header?: never;
@@ -41619,6 +41653,95 @@ export interface operations {
     availabilityWarnings: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    getStockAccountReconciliation: {
+        parameters: {
+            query?: {
+                asOf?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    previewStockAccountingMode: {
+        parameters: {
+            query: {
+                permanent: boolean;
+                date?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

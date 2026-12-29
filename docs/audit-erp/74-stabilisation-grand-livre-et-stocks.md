@@ -122,3 +122,11 @@ Source : standards repris de la Maintenance (`QERP-audits/standards-eam.md`, 28/
 - **Limite constatée dans le code** : le menu « Disposition » lit l'action `maintenance`. Sans le module Maintenance, la base
   refuse à chaque ouverture de liste et aucune disposition nommée ne s'enregistre. Les listes du Grand livre, des Clients et des
   Fournisseurs qui affichent ce menu sont concernées. La correction passe par le socle commun, déjà décidé.
+
+## 10. Contrôles du lot A (29/12/2026)
+
+- V533 → V570 appliquée sur une copie des données de démonstration : 27 migrations, 3 secondes, sans erreur.
+- Parcours sur site `146-stocks-concordance-et-regime` : société neuve, article vidé sans reste, concordance à une date passée,
+  suivi intermittent, retour au permanent au téléphone avec son écriture (65 000 XOF), concordance retrouvée.
+- Écrans simulés à 1440, 768 et 390 px, en français et en anglais, avec un refus de la base gardé dans la fenêtre.
+- **Reste pour le lot F** : le module Stocks n'est pas entièrement traduit, un bandeau le signale en anglais ; tableaux au socle commun.

@@ -21176,11 +21176,11 @@
         }
       }
     },
-    "/api/v1/downtime/report/{action}" : {
+    "/api/v1/downtime/shift/{action}" : {
       "post" : {
         "tags" : [ "downtime-controller" ],
-        "summary" : "Indicateurs provisoires : temps requis, couverture, disponibilité par point et Pareto",
-        "operationId" : "downtimeReport",
+        "summary" : "Relevé d'un quart : consignes, soumission, accusé de réception, approbation et réouverture",
+        "operationId" : "downtimeShift",
         "parameters" : [ {
           "name" : "action",
           "in" : "path",
@@ -21239,11 +21239,11 @@
         }
       }
     },
-    "/api/v1/downtime/shift/{action}" : {
+    "/api/v1/downtime/report/{action}" : {
       "post" : {
         "tags" : [ "downtime-controller" ],
-        "summary" : "Relevé d'un quart : consignes, soumission, accusé de réception, approbation et réouverture",
-        "operationId" : "downtimeShift",
+        "summary" : "Indicateurs provisoires : temps requis, couverture, disponibilité par point et Pareto",
+        "operationId" : "downtimeReport",
         "parameters" : [ {
           "name" : "action",
           "in" : "path",
@@ -35244,6 +35244,119 @@
       "get" : {
         "tags" : [ "stock-types-controller" ],
         "operationId" : "availabilityWarnings",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/accounting/reconciliation" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Concordance du stock et du grand livre, compte par compte, à une date",
+        "operationId" : "getStockAccountReconciliation",
+        "parameters" : [ {
+          "name" : "asOf",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/accounting/mode-preview" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Écriture de régularisation d'un changement de régime d'inventaire (rien n'est enregistré)",
+        "operationId" : "previewStockAccountingMode",
+        "parameters" : [ {
+          "name" : "permanent",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "date",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
