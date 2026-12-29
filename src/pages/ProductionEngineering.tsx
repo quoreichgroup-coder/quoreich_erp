@@ -50,6 +50,7 @@ const MOVED = ["forecast-preview", "demand-plans"];
 
 export default function ProductionEngineering({ view = "master-data" }: { view?: ProductionView }) {
   const { t } = useTranslation("production");
+  useTranslation("maintenance"); // avertissement commun de saisie non enregistrée
   const tenant = useTenantId();
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
