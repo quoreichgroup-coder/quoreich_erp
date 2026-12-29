@@ -1416,7 +1416,10 @@
     "n_libelle_obligatoire": "{{n}} : libellé obligatoire",
     "n_taux_salarie_entre_0_et": "{{n}} : taux salarié entre 0 et 100 %",
     "n_plafond_part_salariale_superieur_a": "{{n}} : plafond part salariale supérieur à 0 ou vide",
-    "n_plafond_part_patronale_superieur_a": "{{n}} : plafond part patronale supérieur à 0 ou vide"
+    "n_plafond_part_patronale_superieur_a": "{{n}} : plafond part patronale supérieur à 0 ou vide",
+    "n_code_required": "{{n}} : code obligatoire (lettres, chiffres, . _ -, sans espace)",
+    "n_employer_rate": "{{n}} : taux employeur entre 0 et 100 %",
+    "n_base_floor": "{{n}} : plancher de base positif ou vide"
   },
   "employees": {
     "creer_un_employe": "Créer un employé",
@@ -1961,7 +1964,9 @@
     "accrual_per_month": " · {{n}} / mois",
     "accrual_from": " · auto depuis {{date}}{{prorata}}",
     "prorata_suffix": " (prorata)",
-    "negative_allowed": " · négatif admis"
+    "negative_allowed": " · négatif admis",
+    "unit_days": "jour(s)",
+    "unit_hours": "heure(s)"
   },
   "hr_transactions": {
     "brouillon": "Brouillon",

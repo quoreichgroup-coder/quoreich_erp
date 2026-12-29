@@ -377,7 +377,10 @@
     "close_window": "Close window",
     "loading_page": "Loading…"
   },
-  "smart_notes": { "failed": "Notes could not be opened. Save your work, then reload the page.", "open": "My notes" },
+  "smart_notes": {
+    "failed": "Notes could not be opened. Save your work, then reload the page.",
+    "open": "My notes"
+  },
   "account": {
     "menu": "User account",
     "appearance": "Appearance",
@@ -954,5 +957,14 @@
     "unavailable": "The archived PDF is unavailable.",
     "integrity_failed": "The archived PDF failed its integrity check.",
     "too_large": "The archived PDF exceeds the 25 MiB limit."
+  },
+  "http_errors": {
+    "unauthorized": "The server did not recognise your session: sign in again",
+    "forbidden": "Access denied: you do not have the required rights in the current company",
+    "not_found": "Item not found, or not visible in the current company",
+    "server": "The server encountered an error: try again, or contact the administrator",
+    "expired": "Session expired, sign in again",
+    "outdated": "Service not found on the server: the API is older than the application, restart it",
+    "other": "Error {{status}}"
   }
 }

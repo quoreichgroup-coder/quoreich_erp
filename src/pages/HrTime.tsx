@@ -33,7 +33,7 @@ const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "des
 const TABS = lazyValue(() => [["requests", tr("hr:hr_time.demandes")], ["balances", tr("hr:hr_time.soldes_de_conges")], ["types", tr("hr:hr_time.types_et_parametrage")],
   ["holidays", tr("hr:hr_time.jours_feries")], ["links", tr("hr:hr_time.comptes_libre_service")]] as const);
 const APPROVAL: Record<string, string> = { get officer() { return tr("hr:hr_time.responsable_des_conges_droit_rh"); }, get manager() { return tr("hr:hr_time.approbateur_du_salarie"); }, get none() { return tr("hr:hr_time.sans_validation"); } };
-const unitLabel = (u: string) => (u === "day" ? "jour(s)" : "heure(s)");
+const unitLabel = (u: string) => tr(u === "day" ? "hr:hr_time.unit_days" : "hr:hr_time.unit_hours");
 
 export default function HrTime() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.

@@ -374,7 +374,7 @@ const JournalEntries = () => {
                       return (
                         <TableCell key={axis.id} className="py-1.5 px-3">
                           <select
-                            aria-label={`${axis.name}, ligne ${line.id}`}
+                            aria-label={tr("gl:journal_entries.axis_line", { axis: axis.name, line: line.id })}
                             data-testid={`je-line-${line.id}-axis-${axis.code}`}
                             value={line.analytics[axis.id] ?? ""}
                             disabled={need === "forbidden"}

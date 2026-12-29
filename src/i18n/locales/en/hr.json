@@ -1416,7 +1416,10 @@
     "n_libelle_obligatoire": "{{n}}: label required",
     "n_taux_salarie_entre_0_et": "{{n}}: employee rate between 0 and 100%",
     "n_plafond_part_salariale_superieur_a": "{{n}}: employee share ceiling greater than 0 or empty",
-    "n_plafond_part_patronale_superieur_a": "{{n}}: employer share ceiling greater than 0 or empty"
+    "n_plafond_part_patronale_superieur_a": "{{n}}: employer share ceiling greater than 0 or empty",
+    "n_code_required": "{{n}}: code required (letters, digits, . _ -, no spaces)",
+    "n_employer_rate": "{{n}}: employer rate between 0 and 100%",
+    "n_base_floor": "{{n}}: base floor positive or empty"
   },
   "employees": {
     "creer_un_employe": "Create an employee",
@@ -1961,7 +1964,9 @@
     "accrual_per_month": " · {{n}} / month",
     "accrual_from": " · automatic from {{date}}{{prorata}}",
     "prorata_suffix": " (pro rata)",
-    "negative_allowed": " · negative allowed"
+    "negative_allowed": " · negative allowed",
+    "unit_days": "day(s)",
+    "unit_hours": "hour(s)"
   },
   "hr_transactions": {
     "brouillon": "Draft",

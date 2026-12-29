@@ -377,7 +377,10 @@
     "close_window": "Fermer la fenêtre",
     "loading_page": "Chargement…"
   },
-  "smart_notes": { "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.", "open": "Mes notes" },
+  "smart_notes": {
+    "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.",
+    "open": "Mes notes"
+  },
   "account": {
     "menu": "Compte utilisateur",
     "appearance": "Apparence",
@@ -954,5 +957,14 @@
     "unavailable": "Le PDF archivé est indisponible.",
     "integrity_failed": "Le contrôle d’intégrité du PDF archivé a échoué.",
     "too_large": "Le PDF archivé dépasse la limite de 25 Mio."
+  },
+  "http_errors": {
+    "unauthorized": "Session non reconnue par le serveur : reconnectez-vous",
+    "forbidden": "Accès refusé : droits insuffisants dans la société courante",
+    "not_found": "Élément introuvable, ou non visible dans la société courante",
+    "server": "Le serveur a rencontré une erreur : réessayez, ou contactez l'administrateur",
+    "expired": "Session expirée, reconnectez-vous",
+    "outdated": "Service introuvable sur le serveur : l'API est plus ancienne que l'application, redémarrez-la",
+    "other": "Erreur {{status}}"
   }
 }

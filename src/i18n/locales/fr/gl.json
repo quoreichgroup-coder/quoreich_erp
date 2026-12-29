@@ -1236,7 +1236,8 @@
     "grand_livre": "Grand livre",
     "exporter": "Exporter",
     "ecritures_page_sur": "{{n}} écriture(s) · page {{page}} sur {{pages}}",
-    "axe_sur_compte": "{{axe}} sur le compte {{compte}}"
+    "axe_sur_compte": "{{axe}} sur le compte {{compte}}",
+    "axis_line": "{{axis}}, ligne {{line}}"
   },
   "vat": {
     "declaration_de_tva": "Déclaration de TVA",
