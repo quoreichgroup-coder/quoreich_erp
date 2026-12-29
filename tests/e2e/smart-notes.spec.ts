@@ -52,6 +52,7 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1440, 900]]
     await panel.getByLabel("Texte de la ligne 2").press("Enter");
     await page.keyboard.type("Classer le relevé");
     await expect(panel.getByTestId("note-save-state")).toHaveText("Enregistré");
+    expect(await panel.getByTestId("note-save-state").evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // lisible en entier
     await page.screenshot({ path: info.outputPath("note.png") });
     expect(notes[0].checklist.map((i) => i.text)).toEqual(["Appeler", "Envoyer le courrier", "Classer le relevé"]);
     const box = await panel.boundingBox();

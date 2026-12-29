@@ -97,7 +97,7 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex flex-wrap items-center border-b border-border px-1.5">
       {tool(t("back"), ArrowLeft, () => void leave(onBack))}
-      <span role="status" data-testid="note-save-state" className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">{state === "idle" ? "" : t(`state.${state}`)}</span>
+      <span role="status" data-testid="note-save-state" className="order-last min-h-5 w-full px-3 pb-1 text-xs text-muted-foreground sm:order-none sm:min-h-0 sm:w-auto sm:min-w-0 sm:flex-1 sm:truncate sm:px-1 sm:pb-0">{state === "idle" ? "" : t(`state.${state}`)}</span>
       {tool(t("undo"), Undo2, editor.undo, !editor.canUndo)}
       {tool(t("redo"), Redo2, editor.redo, !editor.canRedo)}
       {tool(t(draft.pinned ? "unpin" : "pin"), draft.pinned ? PinOff : Pin, () => change({ pinned: !draft.pinned }), false, draft.pinned)}
