@@ -103,7 +103,7 @@ class VitesseGrandLivreIT {
   @Test @DisplayName("V580 : les règlements d'une facture et les lignes d'une pièce se lisent par index")
   void documentLinksAreIndexed() {
     for (String link : new String[] {"payments.ar_invoice_id", "payments.ap_invoice_id", "po_lines.po_id", "gr_lines.gr_id", "so_lines.so_id",
-        "dn_lines.dn_id", "expense_lines.report_id", "ar_invoices.customer_id", "purchase_orders.supplier_id"}) {
+        "dn_lines.dn_id", "quote_lines.quotation_id", "requisition_lines.requisition_id", "inventory_count_lines.count_id", "expense_lines.report_id", "ar_invoices.customer_id", "purchase_orders.supplier_id"}) {
       String[] p = link.split("\\.");
       assertThat(text("SELECT (count(*) > 0)::text FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=i.indkey[0]"
           + " WHERE i.indrelid='public." + p[0] + "'::regclass AND a.attname='" + p[1] + "'")).as(link).isEqualTo("true");

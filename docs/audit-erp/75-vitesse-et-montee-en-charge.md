@@ -11,12 +11,12 @@
 | Règles qui relisent société, droit ou rôle à chaque ligne | plus de 470, sur environ 310 tables, hors grand livre |
 | Liens sans index exploitable | 411 sur 1 174 |
 
-Les 411 liens ne méritent pas tous un index : chaque index ralentit la saisie. V580 en ajoute 21, sur les liens relus à chaque pièce : règlements d'une facture, lignes d'un document, pièces d'un tiers, couches d'un article.
+Les 411 liens ne méritent pas tous un index : chaque index ralentit la saisie. V580 en ajoute 24, sur les liens relus à chaque pièce : règlements d'une facture, lignes d'un document, pièces d'un tiers, couches d'un article.
 
 ## V580
 
 1. Les règles d'accès lisent la société, le droit et le rôle une fois par requête. Méthode de V534, étendue à tous les modules.
-2. 21 index.
+2. 24 index.
 
 Les droits ne changent pas : une fois les `SELECT` retirés, les règles sont identiques avant et après. Trois règles de documents imprimés restent évaluées par ligne, car le droit y dépend de la ligne.
 

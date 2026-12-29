@@ -32,6 +32,9 @@ CREATE INDEX IF NOT EXISTS idx_payments_ap_invoice ON public.payments (ap_invoic
 CREATE INDEX IF NOT EXISTS idx_payments_tenant_date ON public.payments (tenant_id, payment_date);
 CREATE INDEX IF NOT EXISTS idx_bank_transactions_payment ON public.bank_transactions (payment_id) WHERE payment_id IS NOT NULL;
 -- Lignes d'un document.
+CREATE INDEX IF NOT EXISTS idx_quote_lines_quotation ON public.quote_lines (quotation_id);
+CREATE INDEX IF NOT EXISTS idx_requisition_lines_requisition ON public.requisition_lines (requisition_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_count_lines_count ON public.inventory_count_lines (count_id);
 CREATE INDEX IF NOT EXISTS idx_po_lines_po ON public.po_lines (po_id);
 CREATE INDEX IF NOT EXISTS idx_gr_lines_gr ON public.gr_lines (gr_id);
 CREATE INDEX IF NOT EXISTS idx_gr_lines_po_line ON public.gr_lines (po_line_id);
