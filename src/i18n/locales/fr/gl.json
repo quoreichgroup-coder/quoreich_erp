@@ -1424,6 +1424,7 @@
     "preview_unavailable": "Aperçu indisponible",
     "open_periods": "{{count}} période(s) de module encore ouverte(s)",
     "draft_entries": "{{count}} écriture(s) en brouillon dans l'exercice",
+    "stock_entry_missing": "Inventaire intermittent : l’écriture de stock de fin d’exercice n’est pas passée (Stocks → Contrôle)",
     "missing_roles": "Compte de résultat manquant : {{roles}} (Paramètres → Comptabilisation)",
     "revenue": "Produits",
     "expense": "Charges",
@@ -1610,6 +1611,18 @@
       "STOCK_VARIATION": {
         "label": "Variation des stocks",
         "description": "Contrepartie des mouvements de stock en inventaire permanent ; avec les achats, donne le coût des marchandises vendues"
+      },
+      "STOCK_WRITEDOWN": {
+        "label": "Dépréciation des stocks",
+        "description": "Crédité quand la valeur de réalisation passe sous la valeur comptable"
+      },
+      "STOCK_WRITEDOWN_EXPENSE": {
+        "label": "Dotation pour dépréciation des stocks",
+        "description": "Débité de la hausse de la dépréciation à la clôture ; compte à choisir avec le comptable"
+      },
+      "STOCK_WRITEDOWN_INCOME": {
+        "label": "Reprise sur dépréciation des stocks",
+        "description": "Crédité de la baisse de la dépréciation à la clôture ; compte à choisir avec le comptable"
       },
       "PAYROLL_SALARIES": {
         "label": "Rémunérations du personnel",

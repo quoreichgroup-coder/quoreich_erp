@@ -403,6 +403,7 @@ function ClosePreview({ fy }: { fy: FiscalYear }) {
     d.open_periods > 0 && t("fiscal_calendar.open_periods", { count: d.open_periods }),
     d.draft_entries > 0 && t("fiscal_calendar.draft_entries", { count: d.draft_entries }),
     d.post_result_entry && d.missing_roles.length > 0 && t("fiscal_calendar.missing_roles", { roles: d.missing_roles.join(", ") }),
+    d.stock_entry_missing === "block" && t("fiscal_calendar.stock_entry_missing"),
   ].filter(Boolean) as string[];
   return (
     <div className="mx-4 mb-3 bg-muted/30 border border-border rounded-lg p-3 text-xs space-y-2" data-testid={`fiscal-close-preview-${fy.code}`}>
@@ -415,6 +416,7 @@ function ClosePreview({ fy }: { fy: FiscalYear }) {
       <p className="text-muted-foreground">{d.post_result_entry
         ? t("fiscal_calendar.will_post")
         : t("fiscal_calendar.no_post")}</p>
+      {d.stock_entry_missing === "warn" && <p className="text-foreground">{t("fiscal_calendar.stock_entry_missing")}</p>}
       {blockers.length > 0
         ? <ul className="text-destructive list-disc pl-4">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>
         : <Button size="sm" className="h-7 text-xs" disabled={closeFy.isPending} data-testid={`fiscal-close-confirm-${fy.code}`}

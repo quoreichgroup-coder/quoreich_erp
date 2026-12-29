@@ -16,8 +16,8 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * V451 — Grand livre + Stocks (audit 57) : la ligne « Stock » de la concordance additionne les comptes de stock et de
- * stock en route, compare au centime, et devient « info » (non comparable) en inventaire intermittent ou à une date
- * passée, au lieu d'un faux écart compté par le cockpit de clôture.
+ * stock en route, compare au centime à toute date (V570), et devient « info » (non comparable) en inventaire intermittent,
+ * au lieu d'un faux écart compté par le cockpit de clôture.
  */
 @SpringBootTest
 class GrandLivreStocksIT {
@@ -35,7 +35,7 @@ class GrandLivreStocksIT {
   }
 
   @Test
-  @DisplayName("stock et stock en route concordent au centime ; intermittent et date passée : non comparable")
+  @DisplayName("stock et stock en route concordent au centime, aussi à une date passée ; intermittent : non comparable")
   void concordanceDuStock() throws Exception {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     owner("INSERT INTO tenants (id, name) VALUES ('" + T + "', 'Société V451') ON CONFLICT DO NOTHING;"
@@ -60,8 +60,8 @@ class GrandLivreStocksIT {
     owner("UPDATE items SET average_cost = average_cost + 0.0001 WHERE id = '" + ART + "'");
     assertThat(stk("CURRENT_DATE")).isEqualTo("15000.00/15000.00 pass");
 
-    // Date passée : la valeur du stock n'est connue qu'au jour, la ligne n'est pas comparable (le cockpit ne la compte pas).
-    assertThat(stk("CURRENT_DATE - 1")).startsWith("15000.00/0.00 info");
+    // V570 : la veille, avant les deux entrées, le stock et le grand livre valaient zéro ; la date passée se compare.
+    assertThat(stk("CURRENT_DATE - 1")).isEqualTo("0.00/0.00 pass");
     assertThat(asUser("SELECT count(*)::text FROM gl_subledger_reconciliation(CURRENT_DATE - 1) WHERE status = 'warning' AND area = 'STK'"))
         .isEqualTo("0");
     // Cockpit de clôture (V364, étape 6) au mois précédent : la ligne Stock n'y figure plus comme écart.

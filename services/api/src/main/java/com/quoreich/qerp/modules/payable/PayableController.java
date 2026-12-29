@@ -195,6 +195,15 @@ public class PayableController {
     return sql.list("SELECT l.invoice_id, l.net_amount, l.expense_account_id FROM public.ap_invoice_lines l ORDER BY l.invoice_id, l.line_no");
   }
 
+  @GetMapping("/invoices/{id}/price-variances")
+  @Operation(operationId = "listApInvoicePriceVariances", summary = "Écart de prix d'une facture : part passée au stock, part restée en charge (V574)")
+  public JsonNode invoicePriceVariances(@PathVariable UUID id) {
+    return sql.list("SELECT v.*, (SELECT jsonb_build_object('gr_number', g.gr_number) FROM public.goods_receipts g WHERE g.id = v.gr_id) AS receipt,"
+        + " (SELECT jsonb_build_object('code', i.code, 'name', i.name) FROM public.items i WHERE i.id = v.item_id) AS item,"
+        + " (SELECT jsonb_build_object('piece_number', e.piece_number) FROM public.journal_entries e WHERE e.id = v.journal_entry_id) AS entry"
+        + " FROM public.ap_price_variances v WHERE v.invoice_id = ? ORDER BY v.created_at, v.id", id);
+  }
+
   @GetMapping("/invoices/{id}/lines")
   @Operation(operationId = "listApInvoiceLines", summary = "Lignes d'une facture fournisseur")
   public JsonNode lines(@PathVariable UUID id) {

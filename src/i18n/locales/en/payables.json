@@ -958,5 +958,19 @@
     "export": "Export statement",
     "sheet": "Withholding",
     "no_category": "No category."
+  },
+  "price_variance": {
+    "title": "Price variance",
+    "item": "Item",
+    "receipt": "Receipt",
+    "variance": "Variance",
+    "to_stock": "To stock",
+    "in_expense": "To expense",
+    "entry": "Entry",
+    "credit": "credit note",
+    "note_period": "Inventory month closed: kept in expense",
+    "note_stock": "Stock cost cannot change: kept in expense",
+    "note_gone": "Nothing left in stock",
+    "note_periodic": "Periodic inventory: cost only"
   }
 }
