@@ -17,7 +17,7 @@ const mouvements = Array.from({ length: 30 }, (_, i) => ({ id: `m${i}`, item_id:
   item: articles[i % 24], warehouse: depots[0], reason: "Checked on arrival", entry: { piece_number: `OD-2026-${String(i).padStart(6, "0")}` } }));
 const regles = [{ id: "r1", item_id: "i0", warehouse_id: "w1", item: articles[0], warehouse: depots[0], method: "min_max", reorder_point: 20, safety_stock: 5, max_qty: 50, order_qty: 0, active: true },
   { id: "r2", item_id: "i1", warehouse_id: null, item: articles[1], warehouse: null, method: "reorder_point", reorder_point: 5, safety_stock: 1, max_qty: 0, order_qty: 8, active: false }];
-const portee = [{ rule_id: "r1", item_id: "i0", warehouse_id: "w1", on_hand: 12, available_on_hand: 12, on_order: 4, overdue_on_order: 2, reserved: 1, projected: 15, available_scope: true, scope_conflict: false,
+const portee = [{ rule_id: "r1", item_id: "i0", warehouse_id: "w1", on_hand: 12, available_on_hand: 12, on_order: 4, on_order_production: 3, overdue_on_order: 2, reserved: 1, projected: 15, available_scope: true, scope_conflict: false,
   procurement_mode: "purchased", item_status: "active" }];
 const valorisation = articles.map((a) => ({ item_id: a.id, code: a.code, name: a.name, unit: a.unit, category: a.category, warehouse_id: "w1", warehouse_code: "OUA", warehouse_name: depots[0].name,
   quantity_on_hand: a.quantity_on_hand, average_cost: a.average_cost, stock_value: a.quantity_on_hand * a.average_cost }));

@@ -24,6 +24,7 @@ export function ProcurementControlSettings() {
   const [lead, setLead] = useState("0");
   const [inclReq, setInclReq] = useState(true);
   const [inclRes, setInclRes] = useState(true);
+  const [inclProd, setInclProd] = useState(true);
   const [serviceSecond, setServiceSecond] = useState(false);
 
   // Copie des réglages dans le formulaire une seule fois par ligne : une relecture en arrière-plan
@@ -38,6 +39,7 @@ export function ProcurementControlSettings() {
     setLead(String(s.default_lead_time_days ?? 0));
     setInclReq(s.replenishment_include_requisitions ?? true);
     setInclRes(s.replenishment_include_reservations ?? true);
+    setInclProd(s.replenishment_include_production ?? true);
     setGrni(s.grni_on_receipt ?? false);
     setServiceSecond(s.service_acceptance_second_person ?? false);
   }, [s]);
@@ -84,6 +86,8 @@ export function ProcurementControlSettings() {
           "Une demande non convertie évite de proposer deux fois le même besoin.", inclReq, setInclReq)}
         {row("set-res", "Stock prévisionnel : déduire les commandes clients non livrées",
           "Réserve le stock promis aux clients avant de calculer le besoin.", inclRes, setInclRes)}
+        {row("set-prod", "Stock prévisionnel : compter les ordres de fabrication lancés",
+          "Ajoute les produits attendus et réserve les composants encore à sortir. La réserve suit aussi le réglage précédent.", inclProd, setInclProd)}
         {row("set-grni", "Comptabiliser les réceptions en factures non parvenues (408)",
           "À la réception : achats / 408 au prix de la commande ; la facture solde le 408 et passe l'écart de prix en charge. À valider avec l'expert-comptable.", grni, setGrni)}
         {row("set-service-second", "Service fait attesté par une autre personne",
@@ -92,7 +96,7 @@ export function ProcurementControlSettings() {
         {canEdit && (
           <Button size="sm" disabled={!!error || update.isPending || !s?.id} onClick={() => update.mutate({
             id: s.id, bank_dual_control: dual, bank_control_methods: methods, followup_grace_days: g, default_lead_time_days: l,
-            replenishment_include_requisitions: inclReq, replenishment_include_reservations: inclRes, grni_on_receipt: grni,
+            replenishment_include_requisitions: inclReq, replenishment_include_reservations: inclRes, replenishment_include_production: inclProd, grni_on_receipt: grni,
             service_acceptance_second_person: serviceSecond,
           })}>Enregistrer</Button>
         )}
