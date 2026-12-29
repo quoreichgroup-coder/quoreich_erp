@@ -234,16 +234,16 @@
     "orders": "Production orders",
     "conversion": "Master schedule conversion",
     "genealogy": "Batch traceability",
-    "wip": "Month-end work in progress"
+    "posting": "Posting"
   },
   "view": {
     "dashboard": {
       "title": "Production",
-      "description": "Track preparation and approval of your company’s bills of material."
+      "description": "Orders to process, late orders, missing components, work in progress and pending approvals."
     },
     "transactions": {
       "title": "Production transactions",
-      "description": "Submit, approve or reject bills of material and routings according to your permissions."
+      "description": "Manufacture, plan, approve technical records and post work in progress."
     },
     "master-data": {
       "title": "Production master data",
@@ -272,7 +272,11 @@
     "sites": "Manage sites",
     "resources": "Bind work centers",
     "publish": "Plan and master schedule publication",
-    "settings": "Production configuration"
+    "settings": "Production configuration",
+    "order": "Create and release orders",
+    "execute": "Shop floor execution: issues, times, receipts",
+    "close": "Close orders and month-end work in progress",
+    "export": "Export lists"
   },
   "allowed": "Allowed",
   "notAllowed": "Not allowed",
@@ -280,16 +284,6 @@
   "manageRoles": "Manage roles",
   "manageModules": "Manage activations",
   "replacementPolicy": "Approved revisions retain their structure. Approval of a successor closes its source period with an audit history, subject to parent dependencies.",
-  "dashboard": {
-    "draft": "Drafts",
-    "submitted": "Awaiting review",
-    "approved": "Approved",
-    "rejected": "Rejected"
-  },
-  "dashboardScope": "Counts cover all bills of material and revisions in the current company.",
-  "openMasterData": "Open master data",
-  "openReviews": "Open reviews",
-  "openRequirements": "Calculate component requirements",
   "routingReview": {
     "title": "Review {{code}} · Revision {{revision}} · {{state}}",
     "source": "Source routing: {{code}} · Revision {{revision}}",
@@ -527,7 +521,8 @@
       "allow_future_dates": "Accept future dates on the shop floor",
       "close_control": "Production in the general ledger close",
       "missing_cost_control": "Component without average cost at release",
-      "auto_receipt": "Automatic receipt of the finished product"
+      "auto_receipt": "Automatic receipt of the finished product",
+      "request_retention_days": "Retention of replayable responses (days)"
     },
     "help": {
       "backflush_default": "Default for new orders; an item may have its own setting. On: components of both yield and scrap are issued at the last operation. Off: every issue is entered.",
@@ -538,7 +533,8 @@
       "allow_future_dates": "Off: an issue, a confirmation, a receipt or a close dated tomorrow is refused.",
       "close_control": "Completed orders to close, work in progress of the month to post or to redo.",
       "missing_cost_control": "A component without average cost counts as 0: the product enters stock undervalued.",
-      "auto_receipt": "On: the final confirmation of the last operation proposes to receive the good parts into stock. Off: the receipt is chosen each time."
+      "auto_receipt": "On: the final confirmation of the last operation proposes to receive the good parts into stock. Off: the receipt is chosen each time.",
+      "request_retention_days": "Prevents a double entry after a network failure. From 30 to 3650 days; older responses are deleted."
     },
     "itemPolicyForm": "Set an item",
     "itemPolicyItem": "Stocked item",
@@ -827,5 +823,52 @@
       "up": "Quantity produced"
     },
     "expiry": "Expiry"
+  },
+  "group": {
+    "orders": "Orders",
+    "planning": "Planning",
+    "reviews": "Approvals",
+    "posting": "Posting"
+  },
+  "pilot": {
+    "tile": {
+      "created": "Orders to release",
+      "released": "Orders in progress",
+      "late": "Late orders",
+      "missing": "Missing components",
+      "completed": "Orders to close",
+      "boms": "Bills of material to approve",
+      "routings": "Routings to approve",
+      "versions": "Versions to approve"
+    },
+    "wip": "Work in progress to date",
+    "wipState": {
+      "none": "No work in progress to post at {{date}}.",
+      "to_post": "To post at {{date}}: {{total}}.",
+      "posted": "Posted at {{date}}: {{total}}.",
+      "stale": "Cancel and redo at {{date}}: facts have changed."
+    },
+    "openWip": "Open posting",
+    "lateTitle": "Late orders",
+    "lateHelp": "Created or released, required date passed.",
+    "lateEmpty": "No late order.",
+    "remaining": "Still to make",
+    "delay": "Delay",
+    "delayDays": "Delay (days)",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "export": "Export late orders",
+    "trend": "On-time completion",
+    "trendHelp": "Orders finished per month. The finish date is that of the last confirmation.",
+    "trendEmpty": "No dated order was finished in the last six months.",
+    "trendTable": "Show figures",
+    "month": "Month",
+    "onTime": "On time",
+    "lateDone": "Late",
+    "noDue": "No required date",
+    "undated_one": "{{count}} order finished without a required date: it cannot be measured.",
+    "undated_other": "{{count}} orders finished without a required date: they cannot be measured.",
+    "partial": "* Current month, incomplete.",
+    "postingRight": "Account settings require an accounting right."
   }
 }

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import ProductionEngineering, { type ProductionView } from "../ProductionEngineering";
@@ -54,8 +54,8 @@ it("opens resource history in Control without offering administrative binding ac
 
 function Location() { return <output aria-label="Adresse">{useLocation().search}</output>; }
 
-it("opens the forecast preview from the report tabs and reads the company catalog", async () => {
-  show("reporting", "/production/reporting?tab=forecast-preview");
+it("opens the forecast preview from the planning tabs and reads the company catalog", async () => {
+  show("transactions", "/production/transactions?tab=forecast-preview");
   expect(await screen.findByLabelText("Fichier de prévisions")).toHaveAttribute("type", "file");
   expect(screen.getByRole("tab", { name: "Prévisions de production" })).toHaveAttribute("aria-selected", "true");
   expect(backend.request.mock.calls.map(call => call[1])).toEqual(["context"]);
@@ -69,8 +69,8 @@ it("saves a checked forecast and reopens its exact sources after remounting", as
     if (action === "save") exists = true;
     return doc;
   });
-  const path = "/production/reporting?tab=forecast-preview";
-  const view = show("reporting", path);
+  const path = "/production/transactions?tab=forecast-preview";
+  const view = show("transactions", path);
   const csv = "source_ref;site_code;item_code;need_date;quantity\nSRC-1;SITE;P;2027-03-01;3,25";
   const file = new File([csv], doc.filename, { type: "text/csv" });
   Object.defineProperty(file, "text", { value: async () => csv });
@@ -79,7 +79,7 @@ it("saves a checked forecast and reopens its exact sources after remounting", as
   expect(await screen.findByRole("heading", { name: "Version 1 · march.csv" })).toBeVisible();
   expect(backend.forecasts).toHaveBeenCalledWith("tenant", "save", { filename: doc.filename, request_id: expect.any(String),
     lines: [{ ref: "SRC-1", date: "2027-03-01", quantity: "3.25", site: "SITE", site_id: "site", product: "P", item_id: "product", unit_id: "unit" }] });
-  view.unmount(); show("reporting", path);
+  view.unmount(); show("transactions", path);
   await userEvent.click(await screen.findByRole("button", { name: "Version 1 · march.csv" }));
   expect(await screen.findByRole("heading", { name: "Version 1 · march.csv" })).toBeVisible();
   await userEvent.click(screen.getByText("Références sources (1)"));
@@ -96,7 +96,7 @@ it("simulates only explicitly selected order balances for the open forecast buck
     if (action === "simulate_sales") return { sales: "60", residual: "40", consumed: "60", demand: "100", rows: [row] };
     throw new Error(action);
   });
-  show("reporting", "/production/reporting?tab=forecast-preview");
+  show("transactions", "/production/transactions?tab=forecast-preview");
   await userEvent.click(await screen.findByRole("button", { name: "Version 3 · plan.csv" }));
   await userEvent.click(await screen.findByRole("button", { name: "Rapprocher les commandes" }));
   const box = await screen.findByRole("checkbox", { name: /SO-1/ });
@@ -120,7 +120,7 @@ it("explains an inactive Sales module instead of showing an error (V389)", async
     if (action === "sales_candidates") return { rows: [], sales_module_active: false };
     throw new Error(action);
   });
-  show("reporting", "/production/reporting?tab=forecast-preview");
+  show("transactions", "/production/transactions?tab=forecast-preview");
   await userEvent.click(await screen.findByRole("button", { name: "Version 3 · plan.csv" }));
   await userEvent.click(await screen.findByRole("button", { name: "Rapprocher les commandes" }));
   expect(await screen.findByText(/Le module Ventes n'est pas actif/)).toBeVisible();
@@ -173,4 +173,25 @@ it("loads every ordered server page rather than reporting only the first hundred
   expect(screen.queryByRole("button", { name: /BOM-LAST/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Afficher les nomenclatures suivantes" }));
   expect(screen.getByRole("button", { name: /BOM-LAST/ })).toBeInTheDocument();
+});
+
+it("groups Transactions and keeps every former tab address", async () => {
+  show("transactions", "/production/transactions?tab=reviews&state=submitted");
+  await screen.findByRole("button", { name: /BOM-SUBMITTED/ });
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["Ordres", "Planification", "Approbations", "Comptabilisation",
+    "Validation des nomenclatures", "Validation des gammes", "Validation des versions"]);
+  await userEvent.click(screen.getByRole("tab", { name: "Planification" }));
+  expect(await screen.findByLabelText("Fichier de prévisions")).toBeInTheDocument();
+  expect(screen.getByLabelText("Adresse")).toHaveTextContent("?tab=forecast-preview");
+  expect(screen.getByLabelText("Adresse")).not.toHaveTextContent("state=");
+});
+
+it("sends an old report address of the forecasts to Transactions", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/production/reporting?tab=forecast-preview&retained=x"]}><Routes>
+    <Route path="/production/reporting" element={<ProductionEngineering view="reporting" />} />
+    <Route path="/production/transactions" element={<><ProductionEngineering view="transactions" /><Location /></>} />
+  </Routes></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByLabelText("Fichier de prévisions")).toBeInTheDocument();
+  expect(screen.getByLabelText("Adresse")).toHaveTextContent("retained=x");
 });

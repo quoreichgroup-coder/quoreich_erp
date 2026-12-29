@@ -10,12 +10,32 @@ Version anglaise : [user-guide-production-orders.en.md](user-guide-production-or
 | Créer, modifier, convertir, lancer, annuler | `production.order` |
 | Déclarer la production, sortir, retourner, confirmer, entrer, annuler une entrée | `production.execute` |
 | Fin technique et son annulation, clôture, en-cours | `production.close` |
+| Exporter les listes | `production.export` |
 
-Seul l'administrateur reçoit ces droits d'office. Pour les autres, créez un rôle dans **Paramètres → Rôles et autorisations**.
+Trois rôles standard existent. Attribuez-les dans **Paramètres → Rôles et autorisations**.
+
+| Rôle | Il peut | Il ne peut pas |
+|---|---|---|
+| Opérateur de production | consulter, déclarer la production | créer, clôturer, exporter |
+| Planificateur de production | préparer les fiches, créer et lancer les ordres, publier le plan, exporter | approuver, déclarer, clôturer |
+| Responsable de production | tout le cycle, dont l'approbation et la clôture | changer les paramètres |
+
+Le paramétrage reste à l'administrateur.
+
+## Le tableau de bord
+
+- Chaque chiffre ouvre la liste des mêmes lignes : à lancer, en cours, en retard, composants manquants, à clôturer, fiches à valider.
+- **En-cours de fabrication à ce jour** dit aussi si le dernier mois fini est comptabilisé.
+- **Ordres en retard** donne le retard en jours et ouvre chaque fiche.
+- Le graphe compare les ordres finis à temps et en retard sur six mois. Un ordre sans date de besoin n'y est pas jugé.
+
+## Les onglets des Transactions
+
+**Ordres**, **Planification** (prévisions, programme directeur, conversion), **Approbations** et **Comptabilisation** (en-cours et transfert au grand livre).
 
 ## Terminer un ordre simple en deux gestes
 
-1. Ouvrez l'ordre dans **Production → Transactions → Ordres de fabrication**, puis **Lancer**.
+1. Ouvrez l'ordre dans **Production → Transactions → Ordres**, puis **Lancer**.
 2. **Déclarer la production.** La quantité restante, les minutes prévues, la sortie des composants et l'entrée du produit sont proposées. Corrigez ce qui diffère, puis **Enregistrer la production**.
 
 Tout est enregistré ensemble. Si une partie est refusée, rien n'est enregistré. Le bouton reste bloqué quand un composant manque, et l'écran nomme ce composant.
@@ -32,7 +52,7 @@ Pour une production partielle, réduisez la quantité bonne. Une déclaration te
 
 ## Le cycle complet
 
-1. **Créer.** **Production → Transactions → Ordres de fabrication → Nouvel ordre**, ou l'onglet **Programme directeur à convertir** pour convertir un ou plusieurs besoins.
+1. **Créer.** **Production → Transactions → Ordres → Nouvel ordre**, ou **Planification → Programme directeur à convertir** pour convertir un ou plusieurs besoins.
 2. **Lancer.** Les taux horaires et le coût prévu sont figés. Les composants non sortis sont réservés pour l'ordre.
    Avant le lancement, **Modifier** change la quantité, les dates et les dépôts.
 3. **Tout sortir** prend le reste de chaque composant. **Sortir des composants** permet de corriger les quantités et de choisir un lot.
@@ -70,7 +90,7 @@ Un composant jamais entré en stock avec un prix compte pour 0. L'ordre l'affich
 ## Fin de mois
 
 1. Clôturez les ordres terminés.
-2. Dans l'onglet **En-cours de fin de mois**, choisissez le mois, puis **Comptabiliser l'en-cours**. L'écriture est datée du dernier jour et contre-passée le lendemain.
+2. Dans l'onglet **Comptabilisation**, choisissez le mois, puis **Comptabiliser l'en-cours**. L'écriture est datée du dernier jour et contre-passée le lendemain.
 3. Si « À refaire » s'affiche, des faits du mois ont changé. **Annuler** avec un motif, puis comptabilisez de nouveau.
 4. Clôturez les Stocks, puis le grand livre.
 
