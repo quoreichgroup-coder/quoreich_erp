@@ -7,7 +7,7 @@ import type { ProductionRouting, ProductionRoutingContext } from "@/lib/producti
 
 const backend = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("@/api/production", async original => ({ ...await original<typeof import("@/api/production")>(), productionRoutingRequest: backend.request }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "author" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "author" } }), useOptionalAuth: () => ({ user: { id: "author" } }) }));
 const source = { id: "bom", code: "BOM-000001", revision: 2, row_version: 4, site_id: "site", site_name: "Factory",
   item_id: "item", item_name: "Product", unit_id: "unit", unit_name: "Unit", base_quantity: "3", valid_from: "2027-01-01", valid_until: null };
 const workCenter = { id: "wc", code: "WC-1", name: "Assembly", version: 3, active: true, hours_per_day: "8", headcount: 1,

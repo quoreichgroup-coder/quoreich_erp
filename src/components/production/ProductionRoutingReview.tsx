@@ -2,7 +2,7 @@ import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ProductionReviewPanel } from "./ProductionReviewPanel";
 import { formatDate } from "@/lib/locale-format";
 import { productionSiteToday, type ProductionRouting, type ProductionRoutingContext } from "@/lib/production";
 
@@ -27,10 +27,14 @@ export function ProductionRoutingReview({ routing: r, context, userId, pending, 
   const act = (action: "submit" | "approve" | "reject" | "reopen", data: Record<string, unknown> = {}) => {
     if (!pending) onAction(action, { id: r.id, row_version: r.row_version, ...data });
   };
-  return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
-    <DialogContent returnFocusRef={returnFocusRef} onEscapeKeyDown={e => { if (pending) e.preventDefault(); }} onPointerDownOutside={e => { if (pending) e.preventDefault(); }}>
-      <DialogHeader><DialogTitle>{t("routingReview.title", { code: r.code, revision: r.revision, state: t(`state.${r.state}`) })}</DialogTitle>
-        <DialogDescription>{t("independentReviewHint")}</DialogDescription></DialogHeader>
+  return <ProductionReviewPanel title={t("routingReview.title", { code: r.code, revision: r.revision, state: t(`state.${r.state}`) })} description={t("independentReviewHint")}
+    pending={pending} returnFocusRef={returnFocusRef} onClose={onClose} footer={<><Button variant="outline" disabled={pending} onClick={onClose}>{t("close")}</Button>
+        {r.state === "draft" && context.can_manage && <Button disabled={pending || !from || dateError || overlap || r.is_latest === false || r.operations.some(op => !op.resource_valid)}
+          onClick={() => act("submit", { valid_from: from, valid_until: until || null })}>{t("submit")}</Button>}
+        {r.state === "submitted" && context.can_approve && <>
+          <Button variant="outline" disabled={pending || contributor || !reason.trim()} onClick={() => act("reject", { reason: reason.trim() })}>{t("reject")}</Button>
+          <Button disabled={pending || contributor || r.operations.some(op => !op.resource_valid)} onClick={() => act("approve")}>{t("approve")}</Button></>}
+        {r.state === "rejected" && context.can_manage && <Button disabled={pending || !reason.trim()} onClick={() => act("reopen", { reason: reason.trim() })}>{t("reopen")}</Button>}</>}>
       {error && <div role="alert"><p>{error}</p><Button variant="outline" disabled={pending} onClick={onRefresh}>{t("routings.reload")}</Button></div>}
       <p>{r.item_name} · {r.site_name}</p>
       {r.source && <p>{t("routingReview.source", { code: r.source.code, revision: r.source.revision })}</p>}
@@ -44,14 +48,5 @@ export function ProductionRoutingReview({ routing: r, context, userId, pending, 
       {r.state === "submitted" && contributor && <p role="note">{t("routingReview.contributor")}</p>}
       {r.operations.some(op => !op.resource_valid) && <p role="note">{t("routings.staleResource")}</p>}
       {["submitted", "rejected"].includes(r.state) && <label className="block">{t("reason")}<Input value={reason} maxLength={1000} disabled={pending} onChange={e => setReason(e.target.value)} /></label>}
-      <DialogFooter><Button variant="outline" disabled={pending} onClick={onClose}>{t("close")}</Button>
-        {r.state === "draft" && context.can_manage && <Button disabled={pending || !from || dateError || overlap || r.is_latest === false || r.operations.some(op => !op.resource_valid)}
-          onClick={() => act("submit", { valid_from: from, valid_until: until || null })}>{t("submit")}</Button>}
-        {r.state === "submitted" && context.can_approve && <>
-          <Button variant="outline" disabled={pending || contributor || !reason.trim()} onClick={() => act("reject", { reason: reason.trim() })}>{t("reject")}</Button>
-          <Button disabled={pending || contributor || r.operations.some(op => !op.resource_valid)} onClick={() => act("approve")}>{t("approve")}</Button></>}
-        {r.state === "rejected" && context.can_manage && <Button disabled={pending || !reason.trim()} onClick={() => act("reopen", { reason: reason.trim() })}>{t("reopen")}</Button>}
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>;
+  </ProductionReviewPanel>;
 }

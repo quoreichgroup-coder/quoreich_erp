@@ -32,7 +32,11 @@ export const downtimeReportRequest = <T>(tenant: string, action: string, data: R
 export const downtimeShiftRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
   downtimeRequest<T>("shift", tenant, action, data);
 
-async function downtimeRequest<T>(area: "master" | "stop" | "report" | "shift", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
+/** Rapports officiels (V566). */
+export const downtimeOfficialRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  downtimeRequest<T>("official", tenant, action, data);
+
+async function downtimeRequest<T>(area: "master" | "stop" | "report" | "shift" | "official", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
   const payload = { ...data, expected_tenant: tenant };
   let result: T;
   if (isApiEnabled()) {

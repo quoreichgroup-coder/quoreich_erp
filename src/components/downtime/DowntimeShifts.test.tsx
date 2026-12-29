@@ -9,6 +9,8 @@ vi.setConfig({ testTimeout: 15_000 });
 const request = vi.hoisted(() => vi.fn());
 vi.mock("@/api/downtime", () => ({ downtimeShiftRequest: request, downtimeStopRequest: vi.fn() }));
 vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ isPending: false, isError: false, data: { lines: [{ id: "l1", code: "L1", name: "Ligne" }], reasons: [], shifts: [{ active: true }] } }) }));
+const ask = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/app-dialogs", async (original) => ({ ...(await original<object>()), appConfirm: ask }));
 vi.mock("@/components/DocumentDetail", () => ({ DocumentPrintButtons: () => null }));
 
 const key = { line_id: "l1", day: "2026-03-02", shift_id: "q1" };
@@ -27,10 +29,10 @@ beforeEach(() => {
 });
 const open = async (rights: object = {}) => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, ...rights }} /></MemoryRouter></QueryClientProvider>);
+    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, publish: false, export: true, ...rights }} /></MemoryRouter></QueryClientProvider>);
   const row = await screen.findByRole("row", { name: /À soumettre/ });
   expect(row).toHaveTextContent("À qualifier : 1 · Sans preuve : 1 h 00");
-  fireEvent.click(within(row).getByRole("button"));
+  fireEvent.click(within(row).getByRole("button", { name: /ouvrir le quart/ }));
   await screen.findByTestId("dt-quart-availability");
 };
 const sent = (action: string) => request.mock.calls.find((call) => call[1] === action)?.[2];
@@ -68,4 +70,15 @@ it("dit ce qui empêche l'approbation", async () => {
   expect(await screen.findByText(/une autre personne doit l'approuver/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Approuver" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Accuser réception" })).toBeNull();
+});
+
+it("soumet la sélection avec la version relue, sans toucher aux consignes", async () => {
+  record = { status: "RETURNED", version: 5, notes: "À garder", acknowledged_at: null };
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, publish: false, export: false }} /></MemoryRouter></QueryClientProvider>);
+  fireEvent.click(await screen.findByRole("checkbox", { name: "Sélectionner la page" }));
+  fireEvent.click(screen.getByRole("button", { name: "Soumettre le quart (1)" }));
+  await waitFor(() => expect(sent("submit")).toEqual({ ...key, version: 5 }));
+  expect(ask).toHaveBeenCalledWith("Soumettre 1 quart ?");
+  expect(screen.queryByRole("button", { name: "Excel" })).toBeNull();
 });

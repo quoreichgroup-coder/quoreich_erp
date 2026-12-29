@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/locale-format";
 /** Relevés de quart (V563). Un quart sans relevé est simplement « en cours » : rien n'existe en base avant le premier geste. */
 export const SHIFT_STATUSES = ["OPEN", "SUBMITTED", "RETURNED", "APPROVED"] as const;
 export type ShiftStatus = (typeof SHIFT_STATUSES)[number];
-export type ShiftRights = DowntimeRights & { approve: boolean; reopen: boolean };
+export type ShiftRights = DowntimeRights & { reopen: boolean; publish: boolean };
 export type ShiftKey = { line_id: string; day: string; shift_id: string };
 export type ShiftFilter = { from: string; to: string; line_id: string; status: string };
 export type ShiftRow = ShiftKey & {
@@ -85,3 +85,12 @@ export function shiftDocument(detail: ShiftDetail, sheet: ShiftSheet, t: T): Omi
     notes: [notes ? `${t("shifts.notes")}\n${notes}` : "", sheet.stops_total > sheet.stops.length ? t("report.contributionsLimit", { shown: sheet.stops.length }) : ""].filter(Boolean).join("\n") || null, signatures: [t("shifts.submittedBy"), t("shifts.acknowledgedBy"), t("shifts.approvedBy")],
   };
 }
+
+/** Un quart dans l'adresse de la page. */
+export const shiftAddress = (shift: ShiftKey) => `${shift.day}_${shift.line_id}_${shift.shift_id}`;
+export function shiftFromAddress(value: string | null): ShiftKey | null {
+  const [day, line_id, shift_id] = value?.split("_") ?? [];
+  return shift_id ? { day, line_id, shift_id } : null;
+}
+/** Ce qui attend un geste : terminé et non soumis, soumis, ou renvoyé. */
+export const awaits = (row: Pick<ShiftRow, "status" | "ended">) => row.status === "OPEN" ? row.ended : row.status !== "APPROVED";

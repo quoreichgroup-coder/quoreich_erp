@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { RUN, surveiller } from "../parcours/outils";
-import { choisir, enregistrer as valider, siteEtPoste } from "./arrets-outils";
+import { abandonner, choisir, enregistrer as valider, filtrer, motifs, siteEtPoste } from "./arrets-outils";
 
 /*
  * V432 sur site : ligne, point d'arrêt, motifs, quarts et règles Downtime saisis à l'écran, sur un site et un poste
@@ -14,12 +14,14 @@ test("données de base des arrêts : ligne, point, motifs, quarts et règles", a
   const d = page.getByRole("dialog");
   const enregistrer = () => valider(page);
   const ligneDe = (code: string) => page.getByRole("table").locator("tbody tr").filter({ hasText: code });
+  const cherche = (onglet: string, code = S) => filtrer(page, `downtime-${onglet}`, "code", code);
 
   obs.etape("modules, site et poste chez leurs propriétaires");
   await siteEtPoste(page, S);
 
   obs.etape("ligne et point d'arrêt");
   await page.goto("/downtime/master-data");
+  await cherche("lines");
   await page.getByRole("button", { name: "Ajouter une ligne" }).click();
   await d.getByLabel("Code", { exact: true }).fill(`L${S}`);
   await d.getByLabel("Libellé").fill(`Ligne ${S}`);
@@ -27,6 +29,7 @@ test("données de base des arrêts : ligne, point, motifs, quarts et règles", a
   await enregistrer();
   await expect(ligneDe(`L${S}`)).toContainText("Actif");
   await page.getByRole("tab", { name: "Points d'arrêt" }).click();
+  await cherche("points");
   await page.getByRole("button", { name: "Ajouter un point d'arrêt" }).click();
   await d.getByLabel("Code", { exact: true }).fill(`P${S}`);
   await d.getByLabel("Libellé").fill("Concasseur");
@@ -44,13 +47,10 @@ test("données de base des arrêts : ligne, point, motifs, quarts et règles", a
   await choisir(page, "Poste de production", `W${S}`);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d.getByRole("alert")).toContainText("déjà suivie par un autre point actif");
-  await d.getByRole("button", { name: "Annuler" }).click();
+  await abandonner(page);
 
   obs.etape("motifs");
-  await page.getByRole("tab", { name: "Motifs" }).click();
-  const proposer = page.getByRole("button", { name: "Proposer une liste de départ" });
-  await expect(proposer.or(ligneDe("PANNE-MECA"))).toBeVisible();
-  if (await proposer.isVisible()) await proposer.click();
+  await motifs(page);
   await expect(ligneDe("PANNE-MECA")).toContainText("Arrêt non planifié");
   await page.getByRole("button", { name: "Ajouter un motif" }).click();
   await d.getByLabel("Code", { exact: true }).fill(`M${S}`);
@@ -59,10 +59,20 @@ test("données de base des arrêts : ligne, point, motifs, quarts et règles", a
   await d.getByLabel("Effet sur le temps").selectOption("unscheduled");
   await d.getByLabel(`P${S}`, { exact: true }).check();
   await enregistrer();
+  await cherche("reasons", `M${S}`);
   await expect(ligneDe(`M${S}`)).toContainText(`P${S}`);
+
+  obs.etape("une sélection se désactive puis se réactive");
+  for (const [geste, etat] of [["Désactiver (1)", "Inactif"], ["Réactiver (1)", "Actif"]]) {
+    await page.getByRole("checkbox", { name: `Sélectionner M${S}` }).check();
+    await page.getByRole("button", { name: geste }).click();
+    await page.getByRole("alertdialog").getByRole("button").last().click();
+    await expect(ligneDe(`M${S}`)).toContainText(etat);
+  }
 
   obs.etape("quarts : jour et nuit, puis chevauchement refusé");
   await page.getByRole("tab", { name: "Quarts" }).click();
+  await cherche("shifts");
   const quart = async (code: string, debut: string, fin: string, pauses: string) => {
     await page.getByRole("button", { name: "Ajouter un quart" }).click();
     await d.getByLabel("Code", { exact: true }).fill(code);
@@ -82,7 +92,7 @@ test("données de base des arrêts : ligne, point, motifs, quarts et règles", a
   await quart(`Z${S}`, "05:00", "07:00", "");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d.getByRole("alert")).toContainText("chevauche le quart");
-  await d.getByRole("button", { name: "Annuler" }).click();
+  await abandonner(page);
   const fichier = page.waitForEvent("download");
   await page.getByRole("button", { name: "Excel" }).click();
   expect((await fichier).suggestedFilename()).toMatch(/^downtime-shifts.*\.xlsx$/);

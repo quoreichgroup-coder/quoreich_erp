@@ -13,7 +13,7 @@ class DowntimeArretsReelsIT {
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String B = PostgresFixture.BETA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
-  private static final String VIEWER = "eeeeeeee-0000-0000-0000-000000000433";
+  static final String VIEWER = "eeeeeeee-0000-0000-0000-000000000433";
   private static final String S1 = "aaaa0433-0000-0000-0000-000000000001";
   private static final String W1 = "aaaa0433-0000-0000-0000-000000000011";
   private static final String W2 = "aaaa0433-0000-0000-0000-000000000012";
@@ -210,6 +210,21 @@ class DowntimeArretsReelsIT {
         + "PERFORM set_config('request.jwt.claim.sub','" + VIEWER + "',true);"
         + refused("pg_temp.a('snapshot')", "42501", "lecture Downtime")
         + check("(SELECT count(*) FROM document_attachments WHERE doc_type='downtime_stop')=0", "pièce visible sans droit", "s"));
+  }
+
+  /** V564 : recherche, à traiter, bornes, droit d'export et signal de changement. */
+  @Test void theRegisterIsSearchedBoundedAndSignalled() {
+    scenario("s:=pg_temp.arret(p,'2026-03-02T08:00','2026-03-02T09:00',jsonb_build_object('reason_id',m1,'observation','Courroie usée'));"
+        + "PERFORM pg_temp.arret(q,'2026-03-02T08:00','2026-03-02T09:00');x:=pg_temp.arret(q,pg_temp.il_y_a(30),NULL,jsonb_build_object('reason_id',m1));"
+        + check("pg_temp.a('snapshot','{\"search\":\" COURROIE \"}')->'stops'->0->>'id'=s->>'id' AND pg_temp.a('snapshot','{\"search\":\"dt-e1\"}')->>'total'='1'", "recherche", "s")
+        + check("pg_temp.a('snapshot',jsonb_build_object('search',s->>'number'))->>'total'='1' AND pg_temp.a('snapshot','{\"search\":\"%\"}')->>'total'='0'", "numéro et caractère spécial", "s")
+        // Un arrêt ouvert avec motif et un arrêt clos sans motif restent à traiter ; annulé, plus rien à faire.
+        + check("pg_temp.a('snapshot','{\"todo\":true}')->>'total'='2'", "à traiter", "s")
+        + "PERFORM pg_temp.agir('cancel',x,'{\"reason\":\"Doublon\"}');" + check("pg_temp.a('snapshot','{\"todo\":true}')->>'total'='1'", "annulé", "s")
+        + check("pg_temp.a('snapshot')->>'limit'='500' AND pg_temp.a('snapshot','{\"limit\":9999}')->>'limit'='2000'", "bornes", "s")
+        + "SET CONSTRAINTS ALL IMMEDIATE;" + check("(SELECT count(*) FROM downtime_signals)=1", "signal", "s")
+        + "RESET ROLE;" + check("NOT EXISTS (SELECT 1 FROM erp_role_permissions a WHERE a.permission_code='downtime.read' AND NOT EXISTS (SELECT 1 FROM erp_role_permissions b WHERE b.role_id=a.role_id AND b.permission_code='downtime.export'))", "droit d''export", "s")
+        + check("NOT has_table_privilege('authenticated','downtime_signals','INSERT,UPDATE,DELETE')", "signal en lecture seule", "s"));
   }
 
   /** Site décalé de l'heure universelle : heures saisies, futur, quarts, périodes et historique suivent l'heure du site. */

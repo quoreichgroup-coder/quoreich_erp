@@ -209,6 +209,10 @@ class SchemaMigrationIT {
           "downtime_stops", "downtime_stop_segments", "downtime_stop_history", "downtime_point_checks",
           // V562 — Downtime : relevés de quart.
           "downtime_shift_records", "downtime_shift_revisions", "downtime_shift_frozen", "downtime_shift_history",
+          // V564 — Downtime : signal de changement, une ligne par société.
+          "downtime_signals",
+          // V565 et V566 — Downtime : durées acceptées et rapports officiels.
+          "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -227,6 +231,7 @@ class SchemaMigrationIT {
           "production_item_policies", "production_orders", "production_order_components", "production_order_operations",
           "production_order_confirmations", "production_order_movements", "production_order_events", "production_order_requests",
           "production_wip_runs", // V382
+          "production_signals", // V556
           "stock_revaluations", // V551
           "stock_regularisations", // V570
           "stock_opening_batches", // V571
@@ -1017,7 +1022,7 @@ class SchemaMigrationIT {
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           // V430–V434 — Downtime.
-          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report", "downtime_shift",
+          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report", "downtime_shift", "downtime_official",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date",
@@ -1060,6 +1065,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",
           // V347 — inventaire par emplacement.
@@ -1090,7 +1096,7 @@ class SchemaMigrationIT {
           // V265 (ex-V230) — lecture par la société ; aucune écriture directe.
           "eam_settings/Lecture société", "eam_functional_locations/Lecture société", "eam_technical_objects/Lecture société", "eam_references/Lecture société", "eam_notifications/Lecture société", "eam_work_orders/Lecture société", "eam_work_order_operations/Lecture société", "eam_work_order_materials/Lecture société", "eam_work_order_issues/Lecture société", "eam_confirmations/Lecture société", "eam_events/Lecture société",
           // V266–V269 (ex-V231–V234) — maintenance (lecture société) ; V266 : pièces jointes maintenance réservées au module et au droit.
-          "document_attachments/Pièces jointes maintenance : module et droit", "document_attachments/Pièces jointes des arrêts : module et droit", "eam_alerts/Lecture société", "eam_baseline_items/Lecture société", "eam_baselines/Lecture société", "eam_calendar_days/Lecture société", "eam_calendars/Lecture société", "eam_characteristics/Lecture société", "eam_class_characteristics/Lecture société", "eam_classes/Lecture société", "eam_equipment_bom/Lecture société", "eam_installations/Lecture société", "eam_maintenance_plans/Lecture société", "eam_measurements/Lecture société", "eam_measuring_points/Lecture société", "eam_object_values/Lecture société", "eam_order_requisitions/Lecture société", "eam_order_reschedules/Lecture société", "eam_plan_calls/Lecture société", "eam_plan_cycles/Lecture société", "eam_shutdowns/Lecture société", "eam_strategies/Lecture société", "eam_strategy_packages/Lecture société", "eam_task_list_checks/Lecture société", "eam_task_list_materials/Lecture société", "eam_task_list_operations/Lecture société", "eam_task_lists/Lecture société", "eam_work_centers/Lecture société", "eam_work_order_checks/Lecture société", "eam_work_order_services/Lecture société",
+          "document_attachments/Pièces jointes maintenance : module et droit", "document_attachments/Pièces jointes des ordres de fabrication : module et droit", /* V555 */ "document_attachments/Pièces jointes des arrêts : module et droit", "eam_alerts/Lecture société", "eam_baseline_items/Lecture société", "eam_baselines/Lecture société", "eam_calendar_days/Lecture société", "eam_calendars/Lecture société", "eam_characteristics/Lecture société", "eam_class_characteristics/Lecture société", "eam_classes/Lecture société", "eam_equipment_bom/Lecture société", "eam_installations/Lecture société", "eam_maintenance_plans/Lecture société", "eam_measurements/Lecture société", "eam_measuring_points/Lecture société", "eam_object_values/Lecture société", "eam_order_requisitions/Lecture société", "eam_order_reschedules/Lecture société", "eam_plan_calls/Lecture société", "eam_plan_cycles/Lecture société", "eam_shutdowns/Lecture société", "eam_strategies/Lecture société", "eam_strategy_packages/Lecture société", "eam_task_list_checks/Lecture société", "eam_task_list_materials/Lecture société", "eam_task_list_operations/Lecture société", "eam_task_lists/Lecture société", "eam_work_centers/Lecture société", "eam_work_order_checks/Lecture société", "eam_work_order_services/Lecture société",
           // V443 — Maintenance E6.
           "eam_crews/Lecture société", "eam_crew_members/Lecture société", "eam_rotation_patterns/Lecture société",
           // V460 — Maintenance E3a.
@@ -1101,6 +1107,8 @@ class SchemaMigrationIT {
           "eam_notification_types/Lecture société", "eam_priority_delays/Lecture société",
           // V467 — Maintenance WM-2 : contrôles avant libération.
           "eam_release_checks/Lecture société",
+          // V564 — Downtime : signal de changement.
+          "downtime_signals/Lecture société",
           // V481 — Maintenance lot C : dispositions nommées des listes.
           "eam_list_layouts/Lecture société", "eam_list_layout_choices/Lecture société",
           // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
@@ -1464,6 +1472,10 @@ class SchemaMigrationIT {
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",
           "production_orders/trg_pp_order_availability_check", // V384
+          "document_attachments/trg_pp_attachment_guard", // V555
+          "production_orders/trg_pp_signal", "production_wip_runs/trg_pp_signal", "production_boms/trg_pp_signal", "production_routings/trg_pp_signal", "production_versions/trg_pp_signal", // V556
+          "production_signals/trg_zz_realtime_notify", "production_order_requests/trg_pp_purge_requests", "production_bom_requests/trg_pp_purge_requests",
+          "production_resource_requests/trg_pp_purge_requests", "production_routing_requests/trg_pp_purge_requests", "production_version_requests/trg_pp_purge_requests",
           "purchase_requisitions/trg_a_purchase_requisition_number", "purchase_orders/trg_a_purchase_order_number",
           "goods_receipts/trg_a_goods_receipt_number", "gr_lines/trg_gr_line_bin",
           "warehouses/trg_guard_warehouse_site", "sites/trg_guard_site",
@@ -1738,6 +1750,8 @@ class SchemaMigrationIT {
           // V402 — section de l'ordre sur la demande d'achat ; avis, ordres et alertes en temps réel.
           "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify", "eam_permits/trg_zz_realtime_notify",
           "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify",
+          // V564 — Downtime : signal de changement en temps réel.
+          "downtime_stops/trg_dt_signal", "downtime_point_checks/trg_dt_signal", "downtime_shift_records/trg_dt_signal", "downtime_reports/trg_dt_signal", "downtime_signals/trg_zz_realtime_notify",
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.

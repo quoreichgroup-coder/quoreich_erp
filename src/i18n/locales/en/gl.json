@@ -1566,6 +1566,7 @@
       "EXP": "Expenses",
       "AP": "Payables",
       "TRE": "Treasury",
+      "PRD": "Production",
       "STK": "Inventory",
       "PAY": "Payroll",
       "GL": "General ledger"

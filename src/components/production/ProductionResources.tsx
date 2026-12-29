@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { LedgerList, text } from "@/components/ledger-grid";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { productionKeys, productionResourceRequest as rpc } from "@/api/production";
@@ -49,6 +50,7 @@ export function ProductionResources({ tenant, readOnly = false }: { tenant: stri
   const c = readOnly ? { ...query.data, can_manage: false } : query.data;
   const source = c.work_centers.find(w => w.id === workCenterId);
   const existing = c.bindings.find(b => b.work_center_id === workCenterId);
+  const stateOf = (b: ProductionResourceBinding) => t(!b.active ? "resources.disabled" : b.source_changed ? "resources.changed" : b.usable ? "resources.validated" : "resources.unavailable");
   const refresh = <Button variant="outline" disabled={pending || query.isFetching} onClick={() => void query.refetch()}>{t("refresh")}</Button>;
   return <section className="min-w-0 space-y-4" aria-label={t(readOnly ? "resources.historyTitle" : "resources.title")}>
     <p className="text-sm text-muted-foreground">{t(readOnly ? "resources.historyIntro" : "resources.intro")}</p>
@@ -79,28 +81,26 @@ export function ProductionResources({ tenant, readOnly = false }: { tenant: stri
         <Button disabled={pending || !c.maintenance_active || !source || !siteId || source.calendar_active === false}>{t(existing ? "resources.revalidate" : "resources.bind")}</Button>
       </form>
     </CardContent></Card>}
-    {!c.bindings.length && <p>{t("resources.empty")}</p>}
-    <ul className="space-y-3">{c.bindings.map(binding => <li key={binding.id} className="rounded border p-4 space-y-2">
-      <h3 className="font-semibold">{binding.source_snapshot.code} · {binding.source_snapshot.name}</h3>
-      <p>{binding.site_code} · {binding.site_name}</p>
-      <p>{t("resources.validatedVersion", { version: binding.source_snapshot.version, binding: binding.row_version })}</p>
-      <p>{t(!binding.active ? "resources.disabled" : binding.source_changed ? "resources.changed" : binding.usable ? "resources.validated" : "resources.unavailable")}</p>
-      <p className="text-sm text-muted-foreground">{t("resources.unknownAvailability")}</p>
-      {binding.source_changed && <p>{t("resources.currentVersion", { name: binding.current_source.name, version: binding.current_source.version })}</p>}
-      <div className="flex gap-2 flex-wrap">
-        {c.can_manage && <Button variant="outline" disabled={pending || !c.maintenance_active || !binding.current_source.active} onClick={() => { setWorkCenter(binding.work_center_id); setSite(binding.site_id); }}>{t("resources.select")}</Button>}
-        {c.can_manage && binding.active && <Button variant="outline" disabled={pending} onClick={() => void perform("disable", { id: binding.id, row_version: binding.row_version })}>{t("resources.disable")}</Button>}
-        <Button variant="outline" onClick={() => setHistory(historyId === binding.id ? null : binding.id)}>{t("resources.history")}</Button>
-      </div>
-      {historyId === binding.id && <section aria-label={t("resources.history")}>
-        {history.isPending && <p role="status">{t("resources.loading")}</p>}
-        {history.isError && <div role="alert">{history.error.message}<Button variant="outline" onClick={() => void history.refetch()}>{t("retry")}</Button></div>}
-        <ol className="space-y-2">{history.data?.events.map(event => <li key={event.id}>
-          <p>{t(`resources.event.${event.action}`)} · {event.actor_name ?? t("resources.unknownActor")} · {formatDateTime(event.created_at)}</p>
-          <p>{t("resources.eventVersion", { version: event.after_snapshot.row_version, source: event.after_snapshot.source_snapshot.version })}</p>
-        </li>)}</ol>
-      </section>}
-    </li>)}</ul>
+    <LedgerList<ProductionResourceBinding> id="prod-resources" rows={c.bindings} rowKey={b => b.id} label={t("resources.title")} empty={t("resources.empty")} rowClass={() => "align-top"} columns={[
+      text("code", t("resources.source"), b => `${b.source_snapshot.code} · ${b.source_snapshot.name}`, { kind: "primary" }),
+      text("site", t("site"), b => `${b.site_code} · ${b.site_name}`),
+      { key: "state", label: t("status"), filter: "values", wide: true, text: stateOf, cell: b => <>{stateOf(b)}
+        {b.source_changed && <span className="block">{t("resources.currentVersion", { name: b.current_source.name, version: b.current_source.version })}</span>}</> },
+      text("version", t("list.version"), b => t("resources.validatedVersion", { version: b.source_snapshot.version, binding: b.row_version }), { wide: true }),
+      { key: "actions", label: t("list.actions"), kind: "actions", pin: "end", cell: b => <div className="flex flex-wrap gap-2">
+        {c.can_manage && <Button size="sm" variant="outline" className="max-md:min-h-11" disabled={pending || !c.maintenance_active || !b.current_source.active} onClick={() => { setWorkCenter(b.work_center_id); setSite(b.site_id); }}>{t("resources.select")}</Button>}
+        {c.can_manage && b.active && <Button size="sm" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => void perform("disable", { id: b.id, row_version: b.row_version })}>{t("resources.disable")}</Button>}
+        <Button size="sm" variant="outline" className="max-md:min-h-11" aria-expanded={historyId === b.id} onClick={() => setHistory(historyId === b.id ? null : b.id)}>{t("resources.history")}</Button>
+      </div> },
+    ]} detail={b => historyId === b.id && <section aria-label={t("resources.history")}>
+      {history.isPending && <p role="status">{t("resources.loading")}</p>}
+      {history.isError && <div role="alert">{history.error.message}<Button variant="outline" onClick={() => void history.refetch()}>{t("retry")}</Button></div>}
+      <ol className="space-y-2">{history.data?.events.map(event => <li key={event.id}>
+        <p>{t(`resources.event.${event.action}`)} · {event.actor_name ?? t("resources.unknownActor")} · {formatDateTime(event.created_at)}</p>
+        <p>{t("resources.eventVersion", { version: event.after_snapshot.row_version, source: event.after_snapshot.source_snapshot.version })}</p>
+      </li>)}</ol>
+    </section>} />
+    {c.bindings.length > 0 && <p className="text-sm text-muted-foreground">{t("resources.unknownAvailability")}</p>}
     {canAccessPage("/maintenance/master-data", access.data) && <Button asChild variant="outline"><Link to="/maintenance/master-data?tab=work-centers">{t("resources.openMaintenance")}</Link></Button>}
   </section>;
 }
