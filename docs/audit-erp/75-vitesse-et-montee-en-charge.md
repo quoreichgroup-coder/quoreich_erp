@@ -1,6 +1,6 @@
 # 75. Vitesse de lecture et montée en charge
 
-**État : 29/12/2026. V580 écrite, branche locale `module/arrets-suite-2`, pas poussée, pas en production.** Suite du point 6 de l'audit 72.
+**État : 29/12/2026. V600 écrite, branche locale `module/arrets-suite-2`, pas poussée, pas en production.** Suite du point 6 de l'audit 72.
 
 ## Constats
 
@@ -11,9 +11,9 @@
 | Règles qui relisent société, droit ou rôle à chaque ligne | plus de 470, sur environ 310 tables, hors grand livre |
 | Liens sans index exploitable | 411 sur 1 174 |
 
-Les 411 liens ne méritent pas tous un index : chaque index ralentit la saisie. V580 en ajoute 24, sur les liens relus à chaque pièce : règlements d'une facture, lignes d'un document, pièces d'un tiers, couches d'un article.
+Les 411 liens ne méritent pas tous un index : chaque index ralentit la saisie. V600 en ajoute 24, sur les liens relus à chaque pièce : règlements d'une facture, lignes d'un document, pièces d'un tiers, couches d'un article.
 
-## V580
+## V600
 
 1. Les règles d'accès lisent la société, le droit et le rôle une fois par requête. Méthode de V534, étendue à tous les modules.
 2. 24 index.
@@ -60,7 +60,7 @@ Dans le nuage, une lecture est coupée à 1 000 lignes, sans erreur. Le tableau 
 des règlements additionnaient les pièces dans le navigateur : au-delà de 1 000, leurs totaux auraient été faux. En
 production, la société la plus avancée a 675 règlements au 29/12/2026 : aucun total n'était encore faux.
 
-- `pilotage_totals()` (V580) additionne dans la base, avec les droits de l'appelant : 9 ms pour 10 000 factures.
+- `pilotage_totals()` (V600) additionne dans la base, avec les droits de l'appelant : 9 ms pour 10 000 factures.
   L'API sur site emploie la même fonction.
 - Clients, devis, commandes, livraisons et rapports des ventes sont lus en entier, page par page (`allPages`).
 

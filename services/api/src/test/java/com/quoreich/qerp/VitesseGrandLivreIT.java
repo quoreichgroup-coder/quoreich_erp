@@ -91,7 +91,7 @@ class VitesseGrandLivreIT {
         + " ~ '(get_user_tenant_id|has_permission|is_tenant_admin)\\('")).isEmpty();
   }
 
-  @Test @DisplayName("V580 : dans tous les modules, société, droit et rôle ne sont lus qu'une fois par requête")
+  @Test @DisplayName("V600 : dans tous les modules, société, droit et rôle ne sont lus qu'une fois par requête")
   void everyModulePolicyIsEvaluatedOnce() {
     // Seules exceptions : un droit choisi selon une colonne de la ligne (CASE), donc impossible à lire une seule fois.
     assertThat(text("SELECT coalesce(string_agg(tablename||'/'||policyname, ', ' ORDER BY tablename), '') FROM pg_policies WHERE schemaname='public'"
@@ -100,7 +100,7 @@ class VitesseGrandLivreIT {
         .isEqualTo("document_template_versions/Lecture société, document_templates/Lecture société, issued_documents/Lecture société");
   }
 
-  @Test @DisplayName("V580 : les règlements d'une facture et les lignes d'une pièce se lisent par index")
+  @Test @DisplayName("V600 : les règlements d'une facture et les lignes d'une pièce se lisent par index")
   void documentLinksAreIndexed() {
     for (String link : new String[] {"payments.ar_invoice_id", "payments.ap_invoice_id", "po_lines.po_id", "gr_lines.gr_id", "so_lines.so_id",
         "dn_lines.dn_id", "quote_lines.quotation_id", "requisition_lines.requisition_id", "inventory_count_lines.count_id", "expense_lines.report_id", "ar_invoices.customer_id", "purchase_orders.supplier_id"}) {

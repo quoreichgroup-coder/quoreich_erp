@@ -193,8 +193,13 @@
     "tabs": {
       "calculation": "Calcul",
       "entry": "Saisie",
-      "approval": "Approbation et publication"
+      "approval": "Approbation et publication",
+      "alerts": "Alertes"
     },
+    "alertsHelp": "Les alertes arrivent dans la cloche en haut de l'écran. Elles se ferment seules quand le travail est fait. Un arrêt planifié n'alerte pas.",
+    "alert_open_stop_hours": "Arrêt toujours ouvert après (heures)",
+    "alert_shift_hours": "Relevé de quart non approuvé ou non reçu après (heures)",
+    "noAlert": "Pas d'alerte",
     "calculationHelp": "Changer une règle recalcule aussi les périodes passées.",
     "entryHelp": "Ces règles s'appliquent aux nouvelles saisies et aux corrections.",
     "approvalHelp": "Un quart approuvé garde ses chiffres et ses arrêts : il faut le faire rouvrir pour les changer.",

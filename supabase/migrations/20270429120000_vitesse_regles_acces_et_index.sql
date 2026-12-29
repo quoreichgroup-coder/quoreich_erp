@@ -1,4 +1,4 @@
--- V580 : vitesse de lecture de tous les modules (suite de V534, qui ne couvrait que le grand livre).
+-- V600 : vitesse de lecture de tous les modules (suite de V534, qui ne couvrait que le grand livre).
 -- 1. Règles d'accès évaluées une fois par requête, au lieu d'une fois par ligne. Les appels réécrits ne dépendent d'aucune
 --    colonne : société de l'utilisateur, droit ou rôle écrit en toutes lettres. Les lignes visibles et les droits ne changent pas.
 --    Mesuré sur 100 000 lignes : une page de factures ou de mouvements de stock passe de 0,53 s à 0,03 s.

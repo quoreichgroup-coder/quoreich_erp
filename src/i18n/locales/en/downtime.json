@@ -193,8 +193,13 @@
     "tabs": {
       "calculation": "Calculation",
       "entry": "Data entry",
-      "approval": "Approval and publication"
+      "approval": "Approval and publication",
+      "alerts": "Alerts"
     },
+    "alertsHelp": "Alerts appear in the bell at the top of the screen. They close by themselves when the work is done. A scheduled stop raises no alert.",
+    "alert_open_stop_hours": "Stop still open after (hours)",
+    "alert_shift_hours": "Shift record not approved or not received after (hours)",
+    "noAlert": "No alert",
     "calculationHelp": "Changing a rule also recalculates past periods.",
     "entryHelp": "These rules apply to new entries and corrections.",
     "approvalHelp": "An approved shift keeps its figures and stops: it must be reopened before they can change.",

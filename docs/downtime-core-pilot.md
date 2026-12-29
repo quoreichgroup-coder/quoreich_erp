@@ -196,3 +196,16 @@ Décisions du propriétaire : le TRS seul (D14), provisoire et hors du rapport o
 - **Limite connue** : le poste d'un point n'est pas daté. Changer le poste d'un point change aussi le TRS du passé.
 - **Mesure** : un an, dix lignes, trois quarts, une confirmation par quart : 1,8 s seul, 4,1 s avec trois autres suites en parallèle (base native locale).
 - **Tests** : `DowntimeTrsIT`, `DowntimeOeeControl.test.tsx`, parcours `165-arrets-trs`.
+
+## V601 : alertes et clôture du MVP (29 décembre 2026)
+
+Accord du propriétaire : « Coder la finition ». Ni publié, ni déployé.
+
+- **Calcul** : `qerp_module_internal.dt_alerts(société)` donne les retards du moment. `qerp_jobs.downtime_alert_tick()` ouvre et ferme les alertes de toutes les sociétés où le module est actif. L'API sur site le lance (`DowntimeAlertScheduler`, `qerp.downtime.alerts-enabled`, `qerp.downtime.alerts-delay-ms`) ; pg_cron le lance dans le nuage (`supabase-platform.sql`).
+- **Une alerte par cause** : `erp_alerts.source_key`, unique par société. Fermée par une personne, elle le reste ; fermée par le système, elle revient si la cause revient. Un quart renvoyé puis soumis de nouveau est une cause nouvelle.
+- **Réutilisable** : `link` (page à ouvrir) et `params` (valeurs du texte) servent à tout module. `src/lib/alert-text.ts` compose le texte dans la langue du lecteur.
+- **Réglages** : `alert_open_stop_hours` (8) et `alert_shift_hours` (4). Vide : éteint.
+- **Import d'essai** : `/downtime/import` n'est plus au menu. La page, l'API et les tables du pilote restent.
+- **Tests** : `DowntimeAlertesIT`, `NotificationBell.test.tsx`, `alert-text.test.ts`, parcours `166-arrets-alertes`.
+
+**Reporté après le MVP, avec l'accord du propriétaire** : droits par site, délégation datée, correspondance des causes avec la Maintenance, simulation des réglages. **Plus tard** : import réel, connexion aux machines, saisie hors ligne.

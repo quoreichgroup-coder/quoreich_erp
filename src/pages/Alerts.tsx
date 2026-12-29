@@ -22,6 +22,9 @@ import {
   DEFAULT_PREFS,
   useNotificationPreferences,
 } from "@/hooks/use-notification-preferences";
+import { alertLink, alertText } from "@/lib/alert-text";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { NotificationPreferencesPanel } from "@/components/NotificationPreferencesPanel";
 
 const sevVariant: Record<string, "destructive" | "default" | "secondary" | "outline"> = {
@@ -34,6 +37,7 @@ const sevVariant: Record<string, "destructive" | "default" | "secondary" | "outl
 const PAGE_SIZE = 25;
 
 export default function Alerts() {
+  const { t } = useTranslation();
   useRealtimeAlerts();
   const { data: prefs } = useNotificationPreferences();
 
@@ -135,7 +139,7 @@ export default function Alerts() {
               <SelectItem value="all">Tous les modules</SelectItem>
               {(allowedModules.length > 0 ? allowedModules : [
                 "ar","ap","gl","treasury","procurement","sales","inventory","hr","payroll",
-                "fixed_assets","projects","compliance","risk","crm","budget",
+                "fixed_assets","projects","compliance","risk","crm","budget","Downtime",
               ]).map((m) => (
                 <SelectItem key={m} value={m}>{m}</SelectItem>
               ))}
@@ -253,9 +257,9 @@ export default function Alerts() {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-xs uppercase">{a.module}</TableCell>
-                    <TableCell className="font-medium text-sm">{a.title}</TableCell>
+                    <TableCell className="font-medium text-sm">{alertLink(a) ? <Link className="text-primary hover:underline" to={alertLink(a)!}>{alertText(a, t).title}</Link> : a.title}</TableCell>
                     <TableCell className="text-xs text-muted-foreground max-w-md truncate">
-                      {a.message}
+                      {alertText(a, t).message}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
                       {new Date(a.created_at).toLocaleString(LEGACY_LOCALE)}

@@ -13,7 +13,7 @@ import {
 const ALL_MODULES = [
   "ar", "ap", "gl", "treasury", "procurement", "sales",
   "inventory", "hr", "payroll", "fixed_assets", "projects",
-  "compliance", "risk", "crm", "budget",
+  "compliance", "risk", "crm", "budget", "Downtime",
 ];
 const ALL_SEVERITIES = ["critical", "error", "warning", "info"];
 
