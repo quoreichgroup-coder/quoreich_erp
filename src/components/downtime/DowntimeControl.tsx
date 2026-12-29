@@ -5,6 +5,7 @@ import { downtimeStopRequest } from "@/api/downtime";
 import { NOTE_LINK, PointStatus, Refreshing, ShiftStatusBadge, StopStatus, Truncated, useDowntimeAction } from "@/components/downtime/common";
 import { DowntimeChecks } from "@/components/downtime/DowntimeChecks";
 import { DowntimeDeclaration } from "@/components/downtime/DowntimeDeclaration";
+import { DowntimeOeeControl } from "@/components/downtime/DowntimeOeeControl";
 import { DowntimePlanned } from "@/components/downtime/DowntimePlanned";
 import { LedgerList, text } from "@/components/ledger-grid";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
@@ -85,7 +86,8 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
           text("line", t("shifts.columns.line"), (row) => `${row.line_code} · ${row.line_name}`),
           { key: "status", label: t("shifts.columns.status"), filter: "values", text: (row) => statusText(row, t), cell: (row) => <ShiftStatusBadge row={row} /> },
           text("todo", t("shifts.columns.todo"), (row) => todoText(row, t), { wide: true })]} /></Refreshing>}</> },
-      ...(plans.data?.available ? [{ key: "planned", label: t("planned.title"), count: plans.data.late, content: <DowntimePlanned tenant={tenant} points={points} reasons={master.data?.reasons ?? []} canDeclare={rights.declare} /> }] : [])]} />}
+      ...(plans.data?.available ? [{ key: "planned", label: t("planned.title"), count: plans.data.late, content: <DowntimePlanned tenant={tenant} points={points} reasons={master.data?.reasons ?? []} canDeclare={rights.declare} /> }] : []),
+      ...(master.data?.settings?.oee_enabled ? [{ key: "oee", label: t("oee.title"), content: <DowntimeOeeControl tenant={tenant} /> }] : [])]} />}
     {declared && <DowntimeDeclaration tenant={tenant} points={points} reasons={master.data?.reasons ?? []} pointId={declared} onClose={() => setDeclared(undefined)} />}
     {points.filter((point) => point.id === checked).map((point) => <DowntimeChecks key={point.id} tenant={tenant} point={point} rights={rights} onClose={() => setChecked(undefined)} />)}
   </section>;

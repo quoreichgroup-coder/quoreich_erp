@@ -87,6 +87,40 @@ Exemple : quart de 600 min. Le crible s'arrête de 14:00 à 15:00, le concasseur
 
 Le quart approuvé et le rapport officiel gardent la mesure de ligne de leur jour.
 
+## TRS (rendement de la machine)
+
+Le TRS réunit trois taux. Ils viennent des arrêts et des confirmations de Production.
+
+| Taux | Calcul | Exemple |
+|---|---|---|
+| Disponibilité | temps de marche / temps requis | 420 / 480 min = 87,5 % |
+| Performance | temps prévu de toutes les pièces / temps de marche | 350 / 420 min = 83,33 % |
+| Qualité | temps prévu des bonnes pièces / temps prévu de toutes | 332,5 / 350 min = 95 % |
+| **TRS** | temps prévu des bonnes pièces / temps requis | 332,5 / 480 min = **69,27 %** |
+
+**Activer** : Paramètres → Calcul → « Calculer le TRS » (arrêté au départ). Dans Production → Paramètres, rendez aussi obligatoires les heures des confirmations.
+
+**Saisir** : dans l'ordre de fabrication, confirmez les bonnes pièces et les rebuts, avec le début et la fin du travail.
+
+**Lire** : Rapports, par point, par ligne et par jour. Le tableau de bord montre le TRS des lignes.
+
+Sans taux, l'écran dit pourquoi. **Contrôle → TRS** liste ce qu'il faut corriger :
+
+| Message | Que faire |
+|---|---|
+| Temps sans preuve | Constater la marche en début de quart |
+| N confirmations sans heures | Contre-passer la confirmation dans son ordre, puis la ressaisir avec ses heures |
+| Cadence prévue absente | Mettre un temps d'exécution dans la gamme |
+| Aucune pièce confirmée | Confirmer l'ordre |
+| Travail hors quart | Vérifier les heures, ou le quart. Ces pièces ne sont comptées dans aucun quart |
+| Poste partagé par plusieurs points | Donner un poste à chaque machine |
+| Plusieurs goulots | Lire le TRS par point |
+| Performance au-delà de 100 % | Vérifier la cadence prévue. Le taux reste affiché |
+
+Une confirmation à cheval sur deux quarts est partagée selon sa durée. La préparation déclarée comme arrêt baisse la Disponibilité ; non déclarée, elle baisse la Performance.
+
+**Le TRS reste provisoire.** Il n'entre ni dans le quart approuvé ni dans le rapport officiel, car une confirmation peut changer après l'approbation. Pendant un quart, il paraît bas tant que les pièces ne sont pas confirmées.
+
 ## Arrêts prévus par la Maintenance
 
 La Maintenance planifie un arrêt et y regroupe des ordres. Si un ordre porte sur l'équipement d'un point, l'arrêt apparaît dans **Transactions → Arrêts prévus**.

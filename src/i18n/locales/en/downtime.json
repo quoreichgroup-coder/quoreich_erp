@@ -206,7 +206,12 @@
     "publication_second_person": "Someone other than the shift approver publishes the report",
     "publicationHelp": "A duration to check blocks the official report, never the shift approval.",
     "line_rule": "Stop of a line with several bottlenecks",
-    "lineRuleHelp": "An approved shift and a published report keep the rule of their day."
+    "lineRuleHelp": "An approved shift and a published report keep the rule of their day.",
+    "oee_enabled": "Calculate OEE",
+    "oeeHelp": "Performance, Quality and OEE come from Production confirmations. They stay provisional: neither the approved shift nor the official report contains them.",
+    "oeeTimes": "Production does not require start and end times: a confirmation without times makes OEE incomplete.",
+    "oeeProduction": "The Production module is inactive: OEE cannot be calculated.",
+    "toProduction": "Open Production settings"
   },
   "stops": {
     "title": "Stop register",
@@ -320,7 +325,10 @@
       "open": "Open stops",
       "to_qualify": "Stops to qualify",
       "mean": "Average stop duration",
-      "line": "Availability of lines"
+      "line": "Availability of lines",
+      "performance": "Performance",
+      "quality": "Quality",
+      "oee": "OEE"
     },
     "noRequired": "No required time in this period.",
     "missingProof": "Proof covers {{coverage}} of the required time. Time without proof counts as stopped, then as running.",
@@ -373,7 +381,11 @@
       "share": "Share",
       "cumulative": "Cumulative",
       "availabilityLow": "Lowest availability",
-      "availabilityHigh": "Highest availability"
+      "availabilityHigh": "Highest availability",
+      "performance": "Performance",
+      "quality": "Quality",
+      "oee": "OEE",
+      "oeeFigure": "OEE status"
     },
     "range": "between {{low}} and {{high}}",
     "rangeLabel": "Range",
@@ -580,7 +592,8 @@
     "noShift": "Lines without shifts",
     "revise": "Official reports to revise",
     "noBottleneck": "Lines without a bottleneck",
-    "planned": "Planned stops to confirm"
+    "planned": "Planned stops to confirm",
+    "oee": "Items to correct for OEE"
   },
   "previous": "Previous",
   "next": "Next",
@@ -688,5 +701,42 @@
       "OTHER": "Another stop on these days",
       "DONE": "Confirmed"
     }
+  },
+  "oee": {
+    "title": "OEE",
+    "performanceHelp": "Planned time of the parts made, over run time.",
+    "qualityHelp": "Share of good parts, in planned time.",
+    "computable": "Lines that can be calculated: {{n}} of {{total}}.",
+    "over": "Performance above 100%: check the planned rate.",
+    "status": {
+      "ok": "Planned time of the good parts, over required time.",
+      "no_required": "No required time.",
+      "unproven": "Unproven time.",
+      "without_times_one": "Incomplete: {{count}} confirmation without times.",
+      "without_times_other": "Incomplete: {{count}} confirmations without times.",
+      "no_rate": "No planned rate.",
+      "no_confirmation": "No parts confirmed.",
+      "no_net_time": "Parts confirmed, but no run time.",
+      "shared": "Work centre shared by several points.",
+      "no_bottleneck": "No bottleneck set for the whole period.",
+      "several_bottlenecks": "Several bottlenecks: read OEE by point."
+    },
+    "issues": {
+      "without_times_one": "{{count}} confirmation without times",
+      "without_times_other": "{{count}} confirmations without times",
+      "shared": "Work centre shared by several points",
+      "no_rate": "No planned rate in the routing",
+      "off_shift": "{{time}} of work outside shifts, not counted",
+      "over_100": "Performance above 100%: check the planned rate"
+    },
+    "columns": {
+      "issue": "To correct",
+      "when": "Work",
+      "fix": "Where"
+    },
+    "controlHelp": "What prevents or distorts OEE for the period. Correct a confirmation in its production order.",
+    "noIssue": "Nothing to correct for OEE.",
+    "toOrders": "See the orders",
+    "daysHelp": "Daily OEE is that of the lines, or of the chosen point."
   }
 }
