@@ -1424,6 +1424,7 @@
     "preview_unavailable": "Preview unavailable",
     "open_periods": "{{count}} module period(s) still open",
     "draft_entries": "{{count}} draft entries in the fiscal year",
+    "stock_entry_missing": "Periodic inventory: the year-end stock entry is not posted (Inventory → Control)",
     "missing_roles": "Missing result account: {{roles}} (Settings → Posting)",
     "revenue": "Revenue",
     "expense": "Expenses",
@@ -1609,6 +1610,18 @@
       "STOCK_VARIATION": {
         "label": "Change in inventory",
         "description": "Offsets stock movements under perpetual inventory; together with purchases, gives the cost of goods sold"
+      },
+      "STOCK_WRITEDOWN": {
+        "label": "Inventory write-down",
+        "description": "Credited when the realisable value falls below the book value"
+      },
+      "STOCK_WRITEDOWN_EXPENSE": {
+        "label": "Inventory write-down expense",
+        "description": "Debited with the write-down increase at closing; choose the account with your accountant"
+      },
+      "STOCK_WRITEDOWN_INCOME": {
+        "label": "Reversal of inventory write-down",
+        "description": "Credited with the write-down decrease at closing; choose the account with your accountant"
       },
       "PAYROLL_SALARIES": {
         "label": "Wages and salaries",

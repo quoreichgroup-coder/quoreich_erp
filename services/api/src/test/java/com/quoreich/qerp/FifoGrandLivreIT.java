@@ -169,9 +169,8 @@ class FifoGrandLivreIT {
     assertThat(new BigDecimal(grandLivre("311")).add(new BigDecimal(grandLivre("381")))).isEqualByComparingTo("500.01");
     concordant();
     bouger(cable, transit, "-1", null);
-    // Le total reste exact ; le partage entre 311 et 381 peut garder un centime d'arrondi (audit 74, T19).
-    assertThat(stock(cable)).endsWith(" 100.01");
-    assertThat(new BigDecimal(grandLivre("311")).add(new BigDecimal(grandLivre("381")))).isEqualByComparingTo("100.01");
+    assertThat(grandLivre("311") + " " + grandLivre("381")).as("V573 : chaque compte au centime").isEqualTo("100.01 0.00");
+    concordant();
   }
 
   @Test

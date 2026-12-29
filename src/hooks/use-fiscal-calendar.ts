@@ -117,7 +117,7 @@ export function useSetPeriodStatus() {
 
 export interface FiscalClosePreview {
   fiscal_year: string; status: string; revenue: number; expense: number; result: number; post_result_entry: boolean;
-  open_periods: number; draft_entries: number; missing_roles: string[]; result_entry_id: string | null; result_amount: number | null;
+  open_periods: number; draft_entries: number; missing_roles: string[]; stock_entry_missing?: "warn" | "block" | null; result_entry_id: string | null; result_amount: number | null;
 }
 export interface OpeningBalanceRow { account_code: string | null; account_name: string; account_type: string; debit: number; credit: number }
 

@@ -251,3 +251,64 @@ for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const)
     await expect(page.locator("main")).not.toContainText(/\binventory[.:]valuation/);
   });
 }
+
+// Audit 74, lot D (V573) : écritures de clôture du stock, aux trois largeurs et dans les deux langues.
+const cloture = { period: "2026-11", date: "2026-11-30", opening: 9_800_000, closing: 1_250_000, variation: -8_550_000, frozen: 1_245_000, up_to_date: false, entry_id: null,
+  lines: [{ account_id: "a1", code: "311000", name: "Marchandises en magasin central", opening: 9_800_000, closing: 1_250_000, variation: "603100 Variations des stocks de marchandises" }] };
+const deprecies = [
+  { item_id: "i1", code: "PEINT-20L", name: "Peinture façade blanche, bidon de 20 litres", unit: "BID", quantity: 100, book_value: 500_000, unit_value: 4250, basis: "manual", reason: "Offre écrite du client", previous: 50_000, required: 75_000 },
+  { item_id: "i2", code: "COLLE", name: "Colle carrelage", unit: "SAC", quantity: 10, book_value: 30_000, unit_value: null, basis: null, reason: null, previous: 0, required: 0 },
+];
+const perte = { period: "2026-11", date: "2026-11-30", basis: "manual", required: 75_000, increase: 25_000, decrease: 0, up_to_date: false, unexplained: 12_000, entry_id: null,
+  missing_accounts: ["Dotation pour dépréciation des stocks"], lines: deprecies };
+
+for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const) {
+  test(`écritures de clôture du stock, ${langue}, ${width}px`, async ({ page }, info) => {
+    const en = langue === "en";
+    await page.setViewportSize({ width, height: 900 });
+    if (en) await enAnglais(page);
+    await page.route("**/rest/v1/tenants?*", (r) => r.fulfill({ json: { id: "t-1", name: "Demo company", currency: "XOF" } }));
+    await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "inventory.valuation_close", "inventory.settings"] } }));
+    await page.route("**/rest/v1/inventory_period_closes?*", (r) => list(r, closes));
+    await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { auto_je_on_movement: false, realisable_basis: "selling_price", realisable_selling_cost_pct: 10 } }));
+    await page.route("**/rest/v1/rpc/preview_stock_closing_entry", (r) => r.fulfill({ json: cloture }));
+    await page.route("**/rest/v1/rpc/preview_stock_writedown", (r) => r.fulfill({ json: perte }));
+    const envois: Record<string, unknown>[] = [];
+    await page.route("**/rest/v1/rpc/save_item_realisable_values", (r) => { envois.push(r.request().postDataJSON()); return r.fulfill({ json: 1 }); });
+    await page.route("**/rest/v1/rpc/post_stock_closing_entry", (r) => { envois.push(r.request().postDataJSON()); return r.fulfill({ json: { ...cloture, up_to_date: true } }); });
+    await page.route("**/rest/v1/rpc/post_stock_writedown", (r) => r.fulfill({ status: 400, json: { code: "QG001", message: "Compte manquant : dotation" } }));
+    await page.goto("/inventory/control", { waitUntil: "networkidle" });
+    const carte = page.getByTestId("stock-closing-entries"), pertes = page.getByTestId("stock-writedown");
+    await expect(carte).toContainText("603100");
+    await expect(carte).toContainText(en ? "a movement changed after the stock close" : "un mouvement a changé après la clôture");
+    await expect(pertes).toContainText(en ? "Settings → Posting" : "Paramètres → Comptabilisation");
+    await expect(pertes).toContainText(en ? "does not come from this screen" : "ne vient pas de cet écran");
+    await contained(page);
+    await info.attach(`cloture-stock-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await carte.getByRole("button", { name: en ? "Post the stock entry" : "Passer l’écriture de stock" }).click();
+    await page.getByRole("alertdialog").getByRole("button").last().click();
+    await expect.poll(() => envois.at(-1)).toEqual({ _period: "2026-11" });
+
+    const passer = pertes.getByRole("button", { name: en ? "Post the adjustment" : "Passer l’ajustement" });
+    const colle = pertes.getByLabel(en ? "Realisable value of COLLE" : "Valeur de réalisation de COLLE");
+    await colle.fill("abc");
+    await expect(pertes.getByRole("alert").filter({ hasText: "COLLE" })).toBeVisible();
+    await colle.fill("2 500,5");
+    await expect(passer).toBeDisabled();
+    await pertes.getByLabel(en ? "Reason for the values" : "Justification des valeurs").fill("Tarif du concurrent");
+    await contained(page);
+    await info.attach(`cloture-stock-saisie-${langue}-${width}`, { body: await pertes.screenshot(), contentType: "image/png" });
+    await pertes.getByRole("button", { name: en ? "Save values (1)" : "Enregistrer les valeurs (1)" }).click();
+    await expect.poll(() => envois.at(-1)).toEqual({ _rows: [{ item_id: "i2", unit_value: "2500.5" }], _date: "2026-11-30", _reason: "Tarif du concurrent" });
+    await passer.click();
+    await page.getByRole("alertdialog").getByRole("button").last().click();
+    await expect(pertes.getByText("Compte manquant : dotation", { exact: true })).toBeVisible();
+    await expect(carte).not.toContainText(/\binventory[.:][a-z_.]+\b/);
+
+    await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
+    await expect(page.locator("#stock-selling-cost")).toHaveValue("10");
+    await contained(page);
+    await info.attach(`cloture-stock-reglages-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}

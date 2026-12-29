@@ -684,6 +684,55 @@ export function useSetStockAccountingMode() {
   });
 }
 
+// ─── Écritures de clôture du stock (V573) ───
+
+export type StockClosingPreview = {
+  period: string; date: string; opening: number; closing: number; variation: number; frozen: number; up_to_date: boolean;
+  lines: { account_id: string; code: string; name: string; opening: number; closing: number; variation: string }[];
+};
+export type StockWritedownRow = {
+  item_id: string; code: string; name: string; unit: string | null; quantity: number; book_value: number; unit_value: number | null;
+  basis: "manual" | "selling_price" | null; reason: string | null; previous: number; required: number;
+};
+export type StockWritedownPreview = {
+  period: string; date: string; basis: string; required: number; increase: number; decrease: number; up_to_date: boolean; unexplained: number;
+  missing_accounts: string[]; lines: StockWritedownRow[];
+};
+
+function useClosingPreview<T>(kind: "closing" | "writedown", period: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-closing-entries", tenantId, isApiEnabled() ? "api" : "supabase", kind, period],
+    enabled: Boolean(tenantId && period), retry: false,
+    queryFn: async ({ signal }) => isApiEnabled()
+      ? (await apiGet<{ preview: T }>(`/api/v1/inventory/accounting/${kind}-preview?${new URLSearchParams({ period })}`, { signal })).preview
+      : await invData<T>(kind === "closing" ? "preview_stock_closing_entry" : "preview_stock_writedown", { _period: period }),
+  });
+}
+export const useStockClosingPreview = (period: string) => useClosingPreview<StockClosingPreview>("closing", period);
+export const useStockWritedownPreview = (period: string) => useClosingPreview<StockWritedownPreview>("writedown", period);
+
+/** Passe l'écriture montrée par l'aperçu ; la base recalcule tout. */
+export function usePostStockClosing(action: "post_stock_closing_entry" | "post_stock_writedown") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (period: string) => invData(action, { _period: period }),
+    onSuccess: () => {
+      for (const key of ["stock-closing-entries", "stock-account-reconciliation", "gl-reconciliation", "fiscal-close-preview", "journal-entries"]) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success(tr("inventory:closing.posted"));
+    },
+  });
+}
+
+export function useSaveRealisableValues() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { rows: { item_id: string; unit_value: string | null }[]; date: string; reason: string }) =>
+      invData("save_item_realisable_values", { _rows: v.rows, _date: v.date, _reason: v.reason }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["stock-closing-entries"] }); toast.success(tr("inventory:closing.values_saved")); },
+  });
+}
+
 export type InventoryRole = "inventory_clerk" | "inventory_manager" | "inventory_controller";
 
 export const INVENTORY_ROLE_LABELS: Array<{ value: InventoryRole; label: string }> = [

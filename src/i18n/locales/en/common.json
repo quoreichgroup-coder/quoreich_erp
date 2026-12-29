@@ -756,6 +756,7 @@
       "inventory_campaign": "Physical inventory",
       "stock_opening": "Stock take-over",
       "stock_regularisation": "Inventory adjustment",
+      "stock_writedown": "Inventory write-down",
       "landed_cost": "Landed costs",
       "treasury": "Treasury",
       "statement": "Bank statement",

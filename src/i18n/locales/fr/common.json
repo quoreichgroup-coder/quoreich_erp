@@ -756,6 +756,7 @@
       "inventory_campaign": "Inventaire physique",
       "stock_opening": "Reprise du stock",
       "stock_regularisation": "Régularisation de stock",
+      "stock_writedown": "Dépréciation des stocks",
       "landed_cost": "Frais d'approche",
       "treasury": "Trésorerie",
       "statement": "Relevé bancaire",

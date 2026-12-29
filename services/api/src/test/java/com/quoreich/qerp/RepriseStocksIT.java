@@ -95,9 +95,9 @@ class RepriseStocksIT {
     String fichier = "[{\"item\":\"CIM-50\",\"warehouse\":\"DEP\",\"quantity\":\"40\",\"unit_cost\":\"5000\"},"
         + "{\"item\":\"CIM-50\",\"warehouse\":\"CONSO\",\"quantity\":\"10\",\"unit_cost\":\"6000\"}]";
     String lot = lire("import", fichier, "->>'batch_id'");
-    // Un seul coût moyen par article (260 000 / 50 = 5 200) : le partage entre 311 et 381 le suit.
+    // V573 : chaque dépôt garde la valeur du fichier, 40 à 5 000 et 10 à 6 000.
     assertThat(lire("preview", fichier, "->>'skipped'")).isEqualTo("2");
-    assertThat(grandLivre("311") + " " + grandLivre("381") + " " + grandLivre("101")).isEqualTo("208000.00 52000.00 -260000.00");
+    assertThat(grandLivre("311") + " " + grandLivre("381") + " " + grandLivre("101")).isEqualTo("200000.00 60000.00 -260000.00");
     assertThat(texte("SELECT count(*)::text FROM journal_entries WHERE tenant_id = '" + societe + "'")).as("une écriture pour tout le lot").isEqualTo("1");
     assertThat(asUser("SELECT status FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'STK'")).isEqualTo("pass");
     assertThatThrownBy(() -> asUser("SELECT reverse_journal_entry((SELECT journal_entry_id FROM stock_opening_batches WHERE id = '" + lot

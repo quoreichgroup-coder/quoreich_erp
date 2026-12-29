@@ -35,7 +35,7 @@ public class InventoryController {
   static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "post_inventory_count", "close_inventory_period",
       "assign_inventory_role", "inventory_campaign", "inventory_campaign_control", "inventory_campaign_policy", "inventory_campaign_numbering",
       "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts", "inventory_campaign_save_bin_counts", "item_units_save", "item_unit_to_base",
-      "create_stock_adjustment_in_unit", "set_stock_accounting_mode", "transfer_stock_in_unit", "stock_reservation",
+      "create_stock_adjustment_in_unit", "set_stock_accounting_mode", "post_stock_closing_entry", "post_stock_writedown", "save_item_realisable_values", "transfer_stock_in_unit", "stock_reservation",
       "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment");
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
       "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
@@ -47,7 +47,7 @@ public class InventoryController {
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
       "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements",
-      "opening_counterpart_account_id", "opening_concordance");
+      "opening_counterpart_account_id", "opening_concordance", "closing_entry_control", "realisable_basis", "realisable_selling_cost_pct");
   private static final Map<String, String> VIEWS = Map.ofEntries(
       Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
           + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"
@@ -263,6 +263,18 @@ public class InventoryController {
   @Operation(operationId = "previewStockAccountingMode", summary = "Écriture de régularisation d'un changement de régime d'inventaire (rien n'est enregistré)")
   public JsonNode accountingModePreview(@RequestParam boolean permanent, @RequestParam(required = false) String date) {
     return sql.one("SELECT public.preview_stock_accounting_mode(?::boolean, ?::date) AS preview", permanent, date);
+  }
+
+  @GetMapping("/accounting/closing-preview")
+  @Operation(operationId = "previewStockClosingEntry", summary = "Écriture de clôture du stock en inventaire intermittent (rien n'est enregistré)")
+  public JsonNode closingPreview(@RequestParam String period) {
+    return sql.one("SELECT public.preview_stock_closing_entry(?) AS preview", period);
+  }
+
+  @GetMapping("/accounting/writedown-preview")
+  @Operation(operationId = "previewStockWritedown", summary = "Dépréciation des stocks par article à une clôture (rien n'est enregistré)")
+  public JsonNode writedownPreview(@RequestParam String period) {
+    return sql.one("SELECT public.preview_stock_writedown(?) AS preview", period);
   }
 
   // ─── Reprise du stock de départ (V571) ───

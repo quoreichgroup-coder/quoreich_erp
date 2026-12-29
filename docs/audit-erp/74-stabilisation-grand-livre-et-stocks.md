@@ -198,7 +198,7 @@ Limites :
   aujourd'hui et à une date passée, au téléphone. Parcours 146 et 147 rejoués.
 - Écrans simulés à 1440, 768 et 390 px, en français et en anglais.
 
-### Constat nouveau, T19 : faux écart entre 311 et 381 (non corrigé)
+### Constat nouveau, T19 : faux écart entre 311 et 381 (corrigé au lot D, V573)
 
 Mesuré le 29/12/2026 sur une base d'essai, en coût moyen. Un article reçoit 10 à 100 au dépôt de regroupement, puis 10 à 200 dans
 chacun de deux magasins.
@@ -213,3 +213,48 @@ chacun de deux magasins.
 - Seuls les articles présents à la fois en magasin et en regroupement ou transit sont concernés. Ce constat existait avant le lot C.
 - En FIFO, chaque dépôt garde ses couches : il ne reste que des centimes d'arrondi.
 - Proposition : suivre la valeur par nature de dépôt, au début du lot D.
+
+## 13. Lot D : clôture comptable du stock (V573)
+
+Constat T19, décisions S5 et S7. Mode d'emploi : `docs/guides/guide-utilisateur-cloture-comptable-du-stock.md`.
+
+### T19 : 311 et 381 exacts
+
+- La part du stock en regroupement ou en transit est suivie par article (`items.transit_value`) et par mouvement. La concordance la lit.
+- Une entrée touche son compte à son coût. Une sortie garde le coût moyen de la société ; si son propre dépôt valait moins ou plus,
+  la différence passe entre 311 et 381 dans la même écriture. Chaque compte se vide avec son stock.
+- Un transfert entre magasin et stock en route déplace la valeur du côté de départ.
+- La reprise de départ met sur chaque compte la valeur du fichier.
+- Un article déjà en stock garde la répartition montrée jusqu'ici. **Aucun historique n'est réécrit** : un écart né avant V573 reste
+  visible, et se corrige par une écriture manuelle entre 311 et 381.
+
+### S5 : inventaire intermittent
+
+- L'écriture part de la clôture de stock figée : stock initial annulé, stock final constaté, par compte.
+- Elle est refusée sans clôture de stock, en inventaire permanent, si les comptes sont déjà justes, ou si une régularisation plus récente existe.
+- Clôture d'exercice sans cette écriture : ne rien dire, signaler (départ) ou refuser, au choix de la société.
+
+### S7 : dépréciation
+
+- Dépréciation = valeur comptable figée moins quantité × valeur de réalisation, jamais négative.
+- Valeur de réalisation saisie par article, datée et justifiée, ou prix de vente moins frais selon le réglage.
+- Chaque ajustement n'écrit que la hausse (dotation) et la baisse (reprise). Il ne se contre-passe pas seul : on corrige et on relance.
+- **Comptes à valider avec un expert-comptable.** La source lue donne 391 à 398 pour les dépréciations
+  (<https://lefisk.cm/blog/plan-comptable-syscohada-revise-liste-comptes>). Les comptes de dotation et de reprise n'ont pas pu être
+  confirmés dans un texte officiel. Aucun numéro n'est donc prérempli, et l'écriture est refusée tant que les trois comptes manquent.
+
+Limites :
+
+- Un prix de vente dans une autre devise est ignoré.
+- L'évaluation se fait article par article, sans regroupement par famille.
+- Une dépréciation saisie à la main avant V573 est signalée, pas reprise automatiquement.
+
+### Contrôles du lot D (29/12/2026)
+
+- Tests Java : 81 séries, 430 tests, aucun échec. `ClotureComptableStockIT` compare 311 et 381 au grand livre après chacune de
+  160 opérations au hasard, en coût moyen et en FIFO, avec du stock négatif.
+- Parcours sur site `149-stocks-cloture-comptable` (société neuve « Quincaillerie de Koudougou … », données conservées dans la base
+  d'essai) : stock clôturé à l'écran, écriture de 1 450 000 XOF, dépréciation de 100 000 puis reprise de 60 000 au téléphone.
+  Parcours 146, 147 et 148 rejoués.
+- Client : 2 118 tests unitaires ; écrans simulés à 1440, 768 et 390 px, en français et en anglais.
+- V573 appliquée sur la copie de la base de démonstration, au-dessus de V572. Pas sur la démonstration ni en production.

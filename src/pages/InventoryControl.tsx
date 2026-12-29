@@ -1,3 +1,4 @@
+import { StockClosingEntries } from "@/components/StockClosingEntries";
 import { StockLedgerReconciliation } from "@/components/StockLedgerReconciliation";
 import { Link } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -164,6 +165,7 @@ function InventoryControlContent() {
         </CardContent>
       </Card>
 
+      {currency && <StockClosingEntries currency={currency} />}
       {currency && <StockLedgerReconciliation currency={currency} />}
 
       {/* Low stock alerts */}

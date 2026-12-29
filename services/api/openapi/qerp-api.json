@@ -35600,6 +35600,59 @@
         }
       }
     },
+    "/api/v1/inventory/accounting/writedown-preview" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Dépréciation des stocks par article à une clôture (rien n'est enregistré)",
+        "operationId" : "previewStockWritedown",
+        "parameters" : [ {
+          "name" : "period",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inventory/accounting/reconciliation" : {
       "get" : {
         "tags" : [ "Stocks" ],
@@ -35669,6 +35722,59 @@
           "name" : "date",
           "in" : "query",
           "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/accounting/closing-preview" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Écriture de clôture du stock en inventaire intermittent (rien n'est enregistré)",
+        "operationId" : "previewStockClosingEntry",
+        "parameters" : [ {
+          "name" : "period",
+          "in" : "query",
+          "required" : true,
           "schema" : {
             "type" : "string"
           }
