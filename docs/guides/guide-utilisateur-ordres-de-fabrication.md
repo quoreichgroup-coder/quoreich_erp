@@ -1,6 +1,6 @@
 # Guide utilisateur : ordres de fabrication
 
-Version anglaise : [user-guide-production-orders.en.md](user-guide-production-orders.en.md). Préparation des nomenclatures, gammes et versions : [guide Production](../impove/MVP_PP/GUIDE_UTILISATEUR_PRODUCTION.md).
+Version anglaise : [user-guide-production-orders.en.md](user-guide-production-orders.en.md). Réception métier : [production-reception-metier.md](production-reception-metier.md). Préparation des nomenclatures, gammes et versions : [guide Production](../impove/MVP_PP/GUIDE_UTILISATEUR_PRODUCTION.md).
 
 ## Droits
 
