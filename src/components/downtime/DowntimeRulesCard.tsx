@@ -12,7 +12,7 @@ import { downtimeMasterKey, useDowntimeMaster } from "@/hooks/use-downtime-maste
 import { downtimeStopsKey } from "@/hooks/use-downtime-stops";
 import type { DowntimeRules } from "@/lib/downtime-master";
 
-const TABS = ["calculation", "entry"] as const;
+const TABS = ["calculation", "entry", "approval"] as const;
 
 /** Règles de la société : calcul des indicateurs et saisie des arrêts. La règle de ligne attend le calcul de ligne. */
 export function DowntimeRulesCard({ tenant, canEdit }: { tenant: string; canEdit: boolean }) {
@@ -43,11 +43,11 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
       setError(refusal instanceof Error ? refusal.message : t("actionFailed"));
     } finally { setBusy(false); }
   }
-  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required") => <label className="flex min-h-10 items-center gap-2 text-sm">
+  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack") => <label className="flex min-h-10 items-center gap-2 text-sm">
     <input type="checkbox" checked={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />{t(`rules.${name}`)}</label>;
 
   return <form onSubmit={(event) => void save(event)}><fieldset disabled={!canEdit || busy} className="min-w-0 space-y-4">
-    {/* Une seule fiche pour les deux onglets : enregistrer garde aussi ce qui est saisi dans l'autre. */}
+    {/* Une seule fiche pour tous les onglets : enregistrer garde aussi ce qui est saisi dans les autres. */}
     <Tabs value={tab} onValueChange={(value) => setParams({ tab: value }, { replace: true })}>
       <TabsList className="h-auto flex-wrap justify-start">{TABS.map((value) => <TabsTrigger key={value} value={value}>{t(`rules.tabs.${value}`)}</TabsTrigger>)}</TabsList>
       <TabsContent value="calculation" className="grid gap-4 sm:grid-cols-2">
@@ -64,6 +64,10 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
         <div><Label htmlFor="dt-r-late">{t("rules.late_entry_hours")}</Label>
           <Input id="dt-r-late" type="number" min={1} max={8760} placeholder={t("rules.noLimit")} value={form.late_entry_hours} onChange={(event) => setForm({ ...form, late_entry_hours: event.target.value })} /></div>
         <div className="self-end">{check("reason_required")}</div>
+      </TabsContent>
+      <TabsContent value="approval" className="space-y-2">
+        <p className="text-sm text-muted-foreground">{t("rules.approvalHelp")}</p>
+        {check("approval_second_person")}{check("approval_requires_proof")}{check("approval_requires_ack")}
       </TabsContent>
     </Tabs>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

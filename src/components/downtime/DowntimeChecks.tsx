@@ -11,7 +11,7 @@ import { showSiteTime, siteNow, type DowntimeCheck, type DowntimePointState, typ
 
 /** Constats de marche d'un point : en ajouter un oublié, en retirer un faux. Rien ne s'efface. */
 export function DowntimeChecks({ tenant, point, rights, onClose }: { tenant: string; point: DowntimePointState; rights: DowntimeRights; onClose: () => void }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
   const checks = useQuery({
     queryKey: [...downtimeStopsKey(tenant), "checks", point.id], retry: false,
@@ -21,7 +21,7 @@ export function DowntimeChecks({ tenant, point, rights, onClose }: { tenant: str
   const [withdrawal, setWithdrawal] = useState<{ id: string; reason: string }>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const when = (value: string | null) => showSiteTime(value, i18n.language);
+  const when = (value: string | null) => showSiteTime(value);
 
   async function send(event: FormEvent<HTMLFormElement>, action: string, payload: Record<string, unknown>, done: () => void) {
     event.preventDefault();

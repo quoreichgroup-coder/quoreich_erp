@@ -24,7 +24,7 @@ type Declaration = { request_key: string; point_id: string; started: string; end
 export function DowntimeStops({ tenant, view, rights, pointId = "" }: {
   tenant: string; view: "control" | "transactions"; rights: DowntimeRights; pointId?: string;
 }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState({ ...NO_FILTER, point_id: pointId });
   const [offset, setOffset] = useState(0);
@@ -41,7 +41,7 @@ export function DowntimeStops({ tenant, view, rights, pointId = "" }: {
     <Button variant="outline" onClick={() => void register.refetch()}>{t("retry")}</Button></div>;
 
   const points = data.points;
-  const when = (value: string | null) => showSiteTime(value, i18n.language);
+  const when = (value: string | null) => showSiteTime(value);
   const narrow = (values: Partial<StopFilter>) => { setOffset(0); setFilter({ ...filter, ...values }); };
   const change = (values: Partial<Declaration>) => setDraft((current) => current && { ...current, ...values });
   const reasonsOf = (stop: DowntimeStop) => [...new Set(stop.segments.map((part) => part.reason_name ?? t("stops.toQualify")))].join(", ");

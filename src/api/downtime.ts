@@ -28,7 +28,11 @@ export const downtimeStopRequest = <T>(tenant: string, action: string, data: Rec
 export const downtimeReportRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
   downtimeRequest<T>("report", tenant, action, data);
 
-async function downtimeRequest<T>(area: "master" | "stop" | "report", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
+/** Relevés de quart (V563). */
+export const downtimeShiftRequest = <T>(tenant: string, action: string, data: Record<string, unknown> = {}) =>
+  downtimeRequest<T>("shift", tenant, action, data);
+
+async function downtimeRequest<T>(area: "master" | "stop" | "report" | "shift", tenant: string, action: string, data: Record<string, unknown>): Promise<T> {
   const payload = { ...data, expected_tenant: tenant };
   let result: T;
   if (isApiEnabled()) {

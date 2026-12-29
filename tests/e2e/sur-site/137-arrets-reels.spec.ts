@@ -119,6 +119,7 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   obs.etape("relecture après rechargement et export");
   await page.reload();
   await choisir(page, "Filtrer par point", `P${S}`);
+  await expect(registre).toHaveCount(2);
   const principal = registre.filter({ hasText: "1 h 50" });
   await expect(principal).toContainText("Clos");
   await principal.getByRole("button").click();
