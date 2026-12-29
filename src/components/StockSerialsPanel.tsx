@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { LedgerList, text } from "@/components/ledger-grid";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
@@ -57,21 +58,13 @@ export function StockSerialsPanel() {
       </div>
       {serials.isError ? <p className="text-sm text-destructive" role="alert">{(serials.error as Error).message}</p>
         : serials.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("title")}>
-          <thead className="text-left text-xs text-muted-foreground"><tr>
-            <th className="px-3 py-2">{t("number")}</th><th className="px-3 py-2">{t("item")}</th><th className="px-3 py-2">{t("status")}</th>
-            <th className="px-3 py-2">{t("warehouse")}</th><th className="px-3 py-2">{t("equipment")}</th>
-          </tr></thead>
-          <tbody>{rows.map((s) => (
-            <tr key={s.id} className="border-t border-border/60" data-testid="serial-row">
-              <td className="px-3 py-2 font-mono">{s.serial_number}</td>
-              <td className="px-3 py-2">{s.item ? `${s.item.code} — ${s.item.name}` : s.item_id}</td>
-              <td className="px-3 py-2">{t(`statusValue.${s.status}`)}</td>
-              <td className="px-3 py-2">{s.warehouse ? `${s.warehouse.code} — ${s.warehouse.name}` : ""}</td>
-              <td className="px-3 py-2 font-mono">{s.equipment_code ?? ""}</td>
-            </tr>))}</tbody>
-        </table></div>}
+        : <LedgerList<StockSerial> id="stock-serials" rows={rows} scope={filter} rowKey={(s) => s.id} rowTestId="serial-row" label={t("title")} empty={t("empty")} columns={[
+          text("number", t("number"), (s) => s.serial_number, { kind: "primary", cellClassName: "font-mono" }),
+          text("item", t("item"), (s) => (s.item ? `${s.item.code} — ${s.item.name}` : s.item_id), { wide: true }),
+          text("status", t("status"), (s) => t(`statusValue.${s.status}`), { filter: "values" }),
+          text("warehouse", t("warehouse"), (s) => (s.warehouse ? `${s.warehouse.code} — ${s.warehouse.name}` : null), { filter: "values" }),
+          text("equipment", t("equipment"), (s) => s.equipment_code, { cellClassName: "font-mono" }),
+        ]} />}
     </div>
   );
 }

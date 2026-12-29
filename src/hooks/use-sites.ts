@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -55,7 +56,7 @@ export function useSaveSite() {
   const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async ({ id, ...values }: SiteWrite & { id?: string }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected"));
       if (isApiEnabled()) {
         if (id) await apiPatch(`/api/v1/inventory/sites/${id}`, values); else await apiPost("/api/v1/inventory/sites", values);
         return;
@@ -68,9 +69,9 @@ export function useSaveSite() {
       const { data, error } = await db.from("sites").update(values).eq("tenant_id", tenantId).eq("id", id).select("id");
       if (error) throw error;
       // RLS refuse en silence : zéro ligne touchée = droit manquant.
-      if (!data?.length) throw new Error("Modification refusée : droit « Paramètres de stock » requis.");
+      if (!data?.length) throw new Error(tr("inventory:messages.change_refused_the_inventory_settings_right"));
     },
-    onSuccess: () => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); toast.success("Site enregistré"); },
+    onSuccess: () => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); toast.success(tr("inventory:messages.site_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

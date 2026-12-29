@@ -1,4 +1,5 @@
-﻿import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { tr } from "@/i18n";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
 import { isApiEnabled } from "@/api/client";
@@ -74,7 +75,7 @@ export function useCatalogueMutation() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ action, data }: { action: CatalogueAction; data: Record<string, unknown> }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected"));
       return catalogueRpc<ActionResult>(action, { ...data, expected_tenant: tenantId });
     },
     retry: false,

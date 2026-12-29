@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { LedgerList, quantity, text } from "@/components/ledger-grid";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -145,17 +146,12 @@ export function WarehouseBinsPanel() {
         {warehouse.bin_managed && <Card>
           <CardHeader className="pb-2"><CardTitle className="text-sm">{t("stock")}</CardTitle></CardHeader>
           <CardContent className="space-y-3">
-            {(stock.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("noStock")}</p> :
-              <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("stock")}>
-                <thead className="text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2">{t("bin")}</th><th className="px-3 py-2">{t("item")}</th>
-                  <th className="px-3 py-2 text-right">{t("quantity")}</th><th className="px-3 py-2">{t("fixedBin")}</th></tr></thead>
-                <tbody>{(stock.data ?? []).map((s) => <tr key={`${s.bin_id}-${s.item_id}`} className="border-t border-border/60" data-testid="bin-stock-row">
-                  <td className="px-3 py-2 font-mono">{s.bin?.code ?? binCode(s.bin_id)}</td>
-                  <td className="px-3 py-2">{s.item ? `${s.item.code} — ${s.item.name}` : itemLabel(s.item_id)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{s.quantity}</td>
-                  <td className="px-3 py-2 font-mono">{binCode((fixed.data ?? []).find((f) => f.item_id === s.item_id)?.bin_id)}</td>
-                </tr>)}</tbody>
-              </table></div>}
+            <LedgerList<NonNullable<typeof stock.data>[number]> id="stock-bins" rows={stock.data ?? []} scope={warehouse.id} rowKey={(s) => `${s.bin_id}-${s.item_id}`} rowTestId="bin-stock-row" label={t("stock")} empty={t("noStock")} columns={[
+              text("bin", t("bin"), (s) => s.bin?.code ?? binCode(s.bin_id), { kind: "primary", cellClassName: "font-mono" }),
+              text("item", t("item"), (s) => (s.item ? `${s.item.code} — ${s.item.name}` : itemLabel(s.item_id)), { wide: true }),
+              quantity("quantity", t("quantity"), (s) => s.quantity),
+              text("fixed", t("fixedBin"), (s) => binCode((fixed.data ?? []).find((f) => f.item_id === s.item_id)?.bin_id), { cellClassName: "font-mono" }),
+            ]} />
 
             {canEdit && <div className="grid gap-2 rounded-md border border-border p-3 sm:grid-cols-3">
               <p className="text-sm font-medium sm:col-span-3">{t("fixedTitle")}</p>

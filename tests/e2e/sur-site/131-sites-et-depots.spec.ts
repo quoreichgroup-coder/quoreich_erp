@@ -60,9 +60,9 @@ test("sites : créer un site, y rattacher un dépôt, lire le stock par site", a
   obs.etape("stock par site");
   await page.goto("/inventory/master-data?tab=sites");
   const cellules = page.getByTestId("site-row").filter({ hasText: site }).locator("td");
-  await expect(cellules.nth(3)).toHaveText("1");
-  await expect(cellules.nth(4)).toHaveText("1");
-  await expect(cellules.nth(5)).toHaveText(/^1\s?000$/);
+  await expect(cellules.nth(3)).toHaveText(/^\D*1$/);
+  await expect(cellules.nth(4)).toHaveText(/^\D*1$/);
+  await expect(cellules.nth(5)).toHaveText(/^\D*1\s?000$/);
 
   obs.etape("désactivation refusée tant que le dépôt est actif");
   await page.getByRole("button", { name: `Modifier le site ${site}` }).click();

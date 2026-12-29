@@ -102,7 +102,7 @@ function InventoryPosition() {
                 {!byWarehouseShown.length ? <p className="text-sm text-muted-foreground">{tr("inventory:dashboard.no_position")}</p>
                   : byWarehouseShown.some((row) => row.value < 0) ? <ul className="flex flex-col gap-2">{byWarehouseShown.map((row) => <li key={row.name}>{row.name} : {fmt(row.value)} {currency}</li>)}</ul>
                     : <div className="h-56"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={byWarehouseShown} dataKey="value" nameKey="name" outerRadius={75} labelLine={false}>
-                      {byWarehouseShown.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}
+                      {byWarehouseShown.map((row, index) => <Cell key={index} aria-label={`${row.name} : ${fmt(row.value)} ${currency}`} fill={COLORS[index % COLORS.length]} />)}
                     </Pie><Tooltip formatter={(value: number) => `${fmt(value)} ${currency}`} /></PieChart></ResponsiveContainer></div>}
               </CardContent></Card>
               <Card className="min-w-0"><CardHeader><CardTitle className="text-base">{tr("inventory:dashboard.below")}</CardTitle></CardHeader><CardContent className="p-0">
