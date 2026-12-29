@@ -101,6 +101,11 @@ export function Truncated({ shown, total }: { shown: number; total: number }) {
 const STOP_TONE = { OPEN: "error", CLOSED: "success", CANCELLED: "Draft" } as const;
 const POINT_TONE = { RUNNING: "success", STOPPED: "error", UNKNOWN: "warning" } as const;
 const SHIFT_TONE = { OPEN: "Draft", SUBMITTED: "info", RETURNED: "error", APPROVED: "success" } as const;
+const OFFICIAL_TONE = { PUBLISHED: "success", TO_REVISE: "warning", WITHDRAWN: "Draft" } as const;
+export function OfficialStatus({ status }: { status: keyof typeof OFFICIAL_TONE }) {
+  const { t } = useTranslation("downtime");
+  return <StatusBadge status={OFFICIAL_TONE[status]} label={t(`official.statuses.${status}`)} />;
+}
 export function StopStatus({ status }: { status: DowntimeStop["status"] }) {
   const { t } = useTranslation("downtime");
   return <StatusBadge status={STOP_TONE[status]} label={t(`stops.statuses.${status}`)} />;

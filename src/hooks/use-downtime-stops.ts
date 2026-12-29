@@ -3,8 +3,8 @@ import { downtimeStopRequest } from "@/api/downtime";
 import type { DowntimeRegister, DowntimeStop, DowntimeStopDetail } from "@/lib/downtime-stops";
 
 export const downtimeStopsKey = (tenant: string) => ["downtime-stops", tenant];
-/** `todo` : encore ouvert, ou sans motif. */
-export type StopFilter = { status: string; point_id: string; from: string; to: string; to_qualify: boolean; search: string; todo?: boolean };
+/** `todo` : encore ouvert, sans motif, ou de durée à vérifier. */
+export type StopFilter = { status: string; point_id: string; from: string; to: string; to_qualify: boolean; search: string; todo?: boolean; to_review?: boolean };
 export const NO_FILTER: StopFilter = { status: "", point_id: "", from: "", to: "", to_qualify: false, search: "" };
 
 /** Les 500 arrêts les plus récents du filtre ; `total` dit s'il en existe d'autres. */

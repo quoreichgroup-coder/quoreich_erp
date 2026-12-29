@@ -23,7 +23,7 @@ vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data
 const part = (over: Partial<DowntimePart> = {}): DowntimePart => ({ from: "2026-03-02T08:00", until: null, minutes: 240, reason_id: null, reason_code: null, reason_name: null, time_element: "unscheduled", note: null, ...over });
 const stop = (over: Partial<DowntimeStop> = {}): DowntimeStop => ({
   id: "s1", number: "ARR-2026-00001", status: "OPEN", version: 4, point_id: "p1", point_code: "P1", point_name: "Concasseur", line_code: "L1", timezone: "UTC", equipment_code: "EQ-1",
-  started: "2026-03-02T08:00", ended: null, minutes: 240, observation: null, cancel_reason: null, notice_number: null, notice_status: null, order_id: null, order_number: null, segments: [part()], ...over,
+  started: "2026-03-02T08:00", ended: null, minutes: 240, observation: null, cancel_reason: null, notice_number: null, notice_status: null, order_id: null, order_number: null, to_review: false, review: null, segments: [part()], ...over,
 });
 const points = [
   { id: "p1", code: "P1", name: "Concasseur", line_code: "L1", timezone: "Asia/Tokyo", equipment_code: "EQ-1", state: "UNKNOWN", state_since: null, open_stop: null },
@@ -37,7 +37,7 @@ const sent = (action: string) => request.mock.calls.filter(([, name]) => name ==
 const show = (view: "control" | "transactions" = "transactions", canWrite = true, url = "/downtime") => {
   const Screen = view === "control" ? DowntimeControl : DowntimeStops;
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[url]}>
-    <Screen tenant="t-1" rights={{ observe: canWrite, declare: canWrite, correct: canWrite, notify: canWrite, export: canWrite }} /></MemoryRouter></QueryClientProvider>);
+    <Screen tenant="t-1" rights={{ observe: canWrite, declare: canWrite, correct: canWrite, notify: canWrite, approve: canWrite, export: canWrite }} /></MemoryRouter></QueryClientProvider>);
 };
 beforeEach(() => {
   stops = [stop()];
@@ -46,7 +46,7 @@ beforeEach(() => {
   exported.mockReset();
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string, data: Data) => {
-    if (action === "snapshot") return { tenant_id: "t-1", total: stops.length, open: 1, to_qualify: 1, limit: data.limit, offset: data.offset, stops: stops.slice(data.offset, data.offset + data.limit), points };
+    if (action === "snapshot") return { tenant_id: "t-1", total: stops.length, open: 1, to_qualify: 1, to_review: 1, lines_without_shift: [{ id: "l9", code: "L9", name: "Emballage" }], limit: data.limit, offset: data.offset, stops: stops.slice(data.offset, data.offset + data.limit), points };
     if (action === "list") return { total: 0, counts: { OPEN: 0, SUBMITTED: 0, APPROVED: 0, RETURNED: 0 }, shifts: [] };
     if (action === "detail") return { tenant_id: "t-1", stop: stops[0], off_shift_minutes: 60, history: [{ version: 1, action: "declare", actor: "Awa", at: "2026-03-02T08:05", reason: null, started: "2026-03-02T08:00", ended: "2026-03-02T12:00" },
         { version: 2, action: "correct", actor: "Issa", at: "2026-03-02T13:00", reason: "Heure du cahier", started: "2026-03-02T08:30", ended: "2026-03-02T12:00" }],
@@ -60,6 +60,25 @@ beforeEach(() => {
 });
 
 describe("Arrêts réels", () => {
+  it("signale une durée à vérifier, puis l'accepte avec un motif", async () => {
+    stops = [stop({ status: "CLOSED", ended: "2026-03-04T08:00", minutes: 2880, to_review: true })];
+    show("transactions", true, "/downtime?stop=s1");
+    fireEvent.click(await screen.findByRole("button", { name: "Accepter la durée" }));
+    expect(screen.getByText(/Durée à vérifier : 48 h 00/)).toBeInTheDocument();
+    const dialog = within(screen.getByRole("dialog", { name: "Accepter la durée" }));
+    fireEvent.change(dialog.getByLabelText("Motif"), { target: { value: "Moteur remplacé" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Accepter la durée" }));
+    await waitFor(() => expect(sent("accept_duration")[0]).toMatchObject({ stop_id: "s1", version: 4, reason: "Moteur remplacé" }));
+  });
+
+  it("nomme au contrôle la ligne suivie sans quart, et garde la période choisie des quarts", async () => {
+    show("control");
+    expect(await screen.findByText(/La ligne L9 est suivie mais n'a aucun quart/)).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /Quarts à traiter/ }));
+    fireEvent.change(await screen.findByLabelText("Du"), { target: { value: "2026-02-01" } });
+    await waitFor(() => expect(sent("list").at(-1)).toMatchObject({ from: "2026-02-01" }));
+  });
+
   it("renvoie la même clé après un refus, pour ne jamais créer deux arrêts", async () => {
     refusal = new Error("L'arrêt ARR-2026-00009 couvre déjà cette période");
     show();

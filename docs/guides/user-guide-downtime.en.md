@@ -1,6 +1,6 @@
 # User guide: Downtime
 
-The module shows when a machine ran, when it stopped, and why. All figures are **provisional**.
+The module shows when a machine ran, when it stopped, and why. Indicators are **provisional**; only a published report is **official**.
 
 ## Who does what
 
@@ -8,7 +8,7 @@ The module shows when a machine ran, when it stopped, and why. All figures are *
 |---|---|
 | Opérateur (operator) | Confirm running, report a stop, record the restart and the reason |
 | Chef de quart (shift lead) | Also: correct stop times, withdraw a wrong check, approve or return a shift |
-| Responsable des arrêts (downtime manager) | Also: lines, stop points, reasons, shifts and rules; reopen an approved shift |
+| Responsable des arrêts (downtime manager) | Also: lines, stop points, reasons, shifts and rules; reopen an approved shift; publish or withdraw an official report |
 
 Assign these roles in Settings → Roles and permissions. To create a maintenance notification, add a Maintenance role.
 
@@ -33,8 +33,8 @@ In **Downtime → Master data**, in this order:
 
 ## Find and handle stops
 
-- The **dashboard** shows "To do": open stops, stops without a reason, shifts to submit or approve. Each line opens the right list.
-- In **Transactions**, click Open, To qualify, Closed or Cancelled. Search covers the number, line, point, equipment, notification and remark.
+- The **dashboard** shows "To do": open stops, stops without a reason or with a duration to check, shifts to submit or approve, reports to revise. Each line opens the right list.
+- In **Transactions**, click Open, To qualify, Duration to check, Closed or Cancelled. Search covers the number, line, point, equipment, notification and remark.
 - Click a column title to sort or filter.
 - **Several stops at once**: tick them, then set a reason, cancel or export. A stop that already has a reason is never overwritten.
 - The page address keeps the view and the open stop: copy it to share it with a colleague.
@@ -45,6 +45,15 @@ Exporting needs the "export downtime" right. Every reader can print a document.
 ## Correct a stop
 
 Open the stop, then "Correct the times". A reason is required. The old times stay in the history.
+
+## Duration to check
+
+A closed stop longer than 24 h is flagged: the restart may have been forgotten.
+
+- The time is wrong: correct it.
+- The duration is right: the shift lead clicks "Accept the duration" and gives the reason. The person who reported the stop cannot accept it.
+
+A duration to check blocks the official report, never the shift approval.
 
 ## Tell Maintenance
 
@@ -77,13 +86,34 @@ An approved shift keeps its figures and stops. To change them, the downtime mana
 
 A stop still open at the end of the shift is restarted as usual: only its part in the approved shift is frozen.
 
-**Settings → Approval** sets three rules: someone else approves (on by default), full proof is required (on), the acknowledgement is required (off).
+**Settings → Approval and publication** sets three rules: someone else approves (on by default), full proof is required (on), the acknowledgement is required (off).
 
-The general report stays provisional: it is recalculated, even for an approved shift.
+Provisional indicators are recalculated, even for an approved shift.
+
+## Publish an official report
+
+**Downtime → Reports → Official reports.** The report adds up the approved shifts of a site, or of a single line.
+
+1. Click "Prepare a report". The previous month is suggested.
+2. Read "To settle before publishing". Each link opens the shift or the stop.
+3. Check the figures, then click "Publish the report".
+
+The period must be over, one year at most. All shifts must be approved and no duration left to check.
+
+- **A published report never changes**, even if a reason, a rule or a machine changes later.
+- **To revise**: a shift of the report was reopened. Once that shift is approved, click "Prepare a new version" and give the reason. The number stays the same, the old version stays readable.
+- **Withdraw**: for a report published by mistake. It stays readable, its number is never reused.
+- **Time without proof**: the report shows "Not calculable". An official report does not estimate.
+
+**Settings → Approval and publication** sets the duration to check (24 h by default, empty: no check) and can require someone other than the shift approver to publish.
 
 ## Move a machine to another line
 
 Edit the point, pick the line and the date "On the new line since". Nothing changes before that date.
+
+## A line without shifts
+
+**Control** names the tracked lines that have had no shift for seven days. Without shifts, no availability is calculated. Add a shift in Master data.
 
 ## Common messages
 
@@ -94,4 +124,6 @@ Refusal messages come from the database and are in French.
 | L'arrêt … couvre déjà une partie de cette période | Another stop covers this time: correct it, or your times |
 | Le point a été constaté en marche le … | The machine was seen running: check the time, or have the check withdrawn |
 | L'avis … déclare déjà une panne pendant cet arrêt | Link that notification |
+| Les quarts ont changé depuis l'aperçu | The shifts changed since the preview: read it again, then publish |
+| Des quarts ont été approuvés avant la mise à jour | Have these shifts reopened, then approved again |
 | Saisie tardive refusée | Late entry refused: the limit is in Settings → Data entry |

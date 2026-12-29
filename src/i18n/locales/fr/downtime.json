@@ -19,7 +19,7 @@
     },
     "reporting": {
       "title": "Arrêts — Rapports",
-      "description": "Disponibilité, évolution et causes des arrêts ; chiffres provisoires."
+      "description": "Disponibilité, évolution et causes des arrêts ; rapports officiels publiés."
     },
     "settings": {
       "title": "Arrêts — Paramètres",
@@ -193,14 +193,18 @@
     "tabs": {
       "calculation": "Calcul",
       "entry": "Saisie",
-      "approval": "Approbation"
+      "approval": "Approbation et publication"
     },
     "calculationHelp": "Changer une règle recalcule aussi les périodes passées.",
     "entryHelp": "Ces règles s'appliquent aux nouvelles saisies et aux corrections.",
     "approvalHelp": "Un quart approuvé garde ses chiffres et ses arrêts : il faut le faire rouvrir pour les changer.",
     "approval_second_person": "Une autre personne que celle qui a soumis approuve le quart",
     "approval_requires_proof": "Refuser l'approbation s'il reste du temps sans preuve",
-    "approval_requires_ack": "Refuser l'approbation sans accusé de l'équipe suivante"
+    "approval_requires_ack": "Refuser l'approbation sans accusé de l'équipe suivante",
+    "long_stop_hours": "Durée d'arrêt à vérifier au-delà de (heures)",
+    "noCheck": "Aucun contrôle",
+    "publication_second_person": "Une autre personne que l'approbateur des quarts publie le rapport",
+    "publicationHelp": "Une durée à vérifier bloque le rapport officiel, jamais l'approbation du quart."
   },
   "stops": {
     "title": "Registre des arrêts",
@@ -274,7 +278,8 @@
       "cancel": "Annulé",
       "link_notice": "Avis lié ou délié",
       "create_notice": "Avis créé",
-      "correct": "Heures corrigées"
+      "correct": "Heures corrigées",
+      "accept_duration": "Durée acceptée"
     },
     "correct": "Corriger les heures",
     "correctReason": "Motif de la correction",
@@ -287,7 +292,11 @@
     "files": "Pièces jointes",
     "document": "Fiche d'arrêt",
     "cancelHelp": "L'arrêt ne compte plus. Il reste lisible, avec ce motif.",
-    "correctHelp": "L'ancien horaire reste dans l'historique."
+    "correctHelp": "L'ancien horaire reste dans l'historique.",
+    "longDuration": "Durée à vérifier : {{duration}}. Corrigez les heures, ou acceptez la durée si elle est juste.",
+    "acceptDuration": "Accepter la durée",
+    "acceptHelp": "La durée sera citée dans le rapport officiel, avec votre nom et ce motif.",
+    "durationAccepted": "Durée acceptée par {{name}} le {{at}} : {{reason}}"
   },
   "report": {
     "title": "Indicateurs des arrêts",
@@ -505,7 +514,8 @@
     "submitAsk_one": "Soumettre {{count}} quart ?",
     "submitAsk_other": "Soumettre {{count}} quarts ?",
     "acknowledgeAsk_one": "Accuser réception de {{count}} quart ?",
-    "acknowledgeAsk_other": "Accuser réception de {{count}} quarts ?"
+    "acknowledgeAsk_other": "Accuser réception de {{count}} quarts ?",
+    "review": "Durée à vérifier"
   },
   "done": {
     "declare": "Arrêt déclaré",
@@ -530,19 +540,26 @@
     "bulkQualify": "arrêt(s) qualifié(s)",
     "bulkCancel": "arrêt(s) annulé(s)",
     "bulkSubmit": "quart(s) soumis",
-    "bulkAcknowledge": "quart(s) reçu(s)"
+    "bulkAcknowledge": "quart(s) reçu(s)",
+    "accept_duration": "Durée acceptée",
+    "publish": "Rapport publié",
+    "withdraw": "Rapport retiré"
   },
   "control": {
     "nav": "Contrôles des arrêts",
     "points": "Points sans constat",
     "pointsHelp": "État de chaque point en ce moment. Sans constat depuis le début du quart, le temps compte comme sans preuve.",
     "stops": "Arrêts à traiter",
-    "stopsHelp": "Arrêts encore ouverts ou sans motif, toutes dates.",
+    "stopsHelp": "Arrêts encore ouverts, sans motif ou de durée à vérifier, toutes dates.",
     "stopsDone": "Aucun arrêt à traiter.",
     "shifts": "Quarts à traiter",
-    "shiftsHelp": "Quarts des sept derniers jours terminés et non soumis, soumis, ou renvoyés.",
+    "shiftsHelp": "Quarts terminés et non soumis, soumis, ou renvoyés. Trois mois au plus.",
     "shiftsDone": "Aucun quart à traiter.",
-    "toResume": "Reprise à saisir"
+    "toResume": "Reprise à saisir",
+    "noShift_one": "La ligne {{lines}} est suivie mais n'a aucun quart depuis sept jours : aucune disponibilité n'est calculée.",
+    "noShift_other": "Les lignes {{lines}} sont suivies mais n'ont aucun quart depuis sept jours : aucune disponibilité n'est calculée.",
+    "toShifts": "Voir les quarts",
+    "toReview": "Durée à vérifier"
   },
   "todo": {
     "title": "À traiter",
@@ -552,8 +569,76 @@
     "unknown": "Points sans constat",
     "submit": "Quarts à soumettre",
     "returned": "Quarts renvoyés",
-    "approve": "Quarts à approuver"
+    "approve": "Quarts à approuver",
+    "review": "Durées à vérifier",
+    "noShift": "Lignes sans quart",
+    "revise": "Rapports officiels à réviser"
   },
   "previous": "Précédent",
-  "next": "Suivant"
+  "next": "Suivant",
+  "official": {
+    "nav": "Nature des rapports",
+    "provisional": "Indicateurs provisoires",
+    "title": "Rapports officiels",
+    "document": "Rapport officiel des arrêts",
+    "empty": "Aucun rapport publié.",
+    "prepare": "Préparer un rapport",
+    "prepareHelp": "Le rapport additionne les quarts approuvés de la période. Une fois publié, il ne change plus.",
+    "publish": "Publier le rapport",
+    "publishVersion": "Publier la nouvelle version",
+    "newVersion": "Préparer une nouvelle version",
+    "version": "Version {{n}}",
+    "versionReason": "Motif de la version",
+    "versionHelp": "Le numéro du rapport reste le même. La version précédente reste lisible.",
+    "nextVersion": "{{number}} est déjà publié pour cette période (version {{n}}). Publier crée la version suivante.",
+    "unchanged": "{{number}} (version {{n}}) contient déjà ces chiffres.",
+    "withdraw": "Retirer le rapport",
+    "withdrawHelp": "Le rapport reste lisible, marqué « Retiré ». Son numéro ne sera pas réutilisé.",
+    "withdrawReason": "Motif du retrait",
+    "withdrawnFor": "Retiré par {{name}} le {{at}} : {{reason}}",
+    "publishedBy": "Publié par {{name}} le {{at}}",
+    "reviseHelp": "Un quart de ce rapport a été rouvert ou approuvé de nouveau. Les chiffres publiés restent ceux du jour de la publication.",
+    "changed": "Changé depuis",
+    "noProof": "Il reste du temps sans preuve : un rapport officiel n'estime pas la disponibilité.",
+    "longStops": "Durées inhabituelles",
+    "accepted": "durée acceptée par {{name}} : {{reason}}",
+    "stillOpen": "encore ouvert à la publication",
+    "before": "À régler avant de publier",
+    "firstOnly": "Les {{shown}} premiers sont listés.",
+    "blockers": {
+      "empty": "Aucun quart sur cette période.",
+      "no_shift": "La ligne {{line}} n'a aucun quart sur la période.",
+      "missing_one": "{{count}} quart n'est pas approuvé.",
+      "missing_other": "{{count}} quarts ne sont pas approuvés.",
+      "replaced": "Ces quarts approuvés ont été remplacés dans les données de base : faites-les rouvrir.",
+      "no_causes": "Ces quarts ont été approuvés avant la mise à jour : faites-les rouvrir puis approuver de nouveau.",
+      "long_stops": "Durées à vérifier : corrigez-les ou acceptez-les.",
+      "same_person": "Vous avez approuvé un de ces quarts : une autre personne doit publier."
+    },
+    "statuses": {
+      "PUBLISHED": "Publié",
+      "TO_REVISE": "À réviser",
+      "WITHDRAWN": "Retiré"
+    },
+    "columns": {
+      "number": "Numéro",
+      "scope": "Périmètre",
+      "period": "Période",
+      "from": "Du",
+      "to": "Au",
+      "version": "Version",
+      "availability": "Disponibilité",
+      "published": "Publié par",
+      "status": "Statut"
+    },
+    "rules": {
+      "title": "Règles de calcul",
+      "minorIn": "Micro-arrêts jusqu'à {{minutes}} min comptés",
+      "minorOut": "Micro-arrêts jusqu'à {{minutes}} min non comptés",
+      "scheduledOut": "arrêts planifiés et flux retirés du temps requis",
+      "scheduledIn": "arrêts planifiés et flux comptés",
+      "shifts_one": "{{count}} quart",
+      "shifts_other": "{{count}} quarts"
+    }
+  }
 }
