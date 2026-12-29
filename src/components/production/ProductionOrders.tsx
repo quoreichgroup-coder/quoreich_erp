@@ -8,12 +8,14 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelectio
 import { PaginationBar } from "@/components/DataTableControls";
 import { ExportMenu } from "@/components/ExportMenu";
 import { ClearGrid } from "@/components/ledger-grid";
-import { LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { FieldSelect, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { GridNoMatch, useGrid } from "@/components/maintenance/common/grid";
-import { ListToolbar, PageSizeFooter, useListFilter, usePageSize } from "@/components/maintenance/common/lists";
+import { PageSizeFooter, useListFilter, usePageSize } from "@/components/maintenance/common/lists";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { appConfirm } from "@/lib/app-dialogs";
@@ -85,6 +87,7 @@ function OrderList({ tenant, context, selected, onSelect }: { tenant: string; co
     { key: "completed", status: "completed", late: false, missing: false }, { key: "late", status: "", late: true, missing: false }, { key: "missing", status: "", late: false, missing: true }];
   // À côté de la fiche, la liste garde le numéro, l'article et le statut.
   const wide = selected ? "xl:hidden" : "md:max-lg:hidden";
+  const beside = selected ? "xl:hidden" : "";
   const grid = useGrid<ProductionOrder>("prod-orders", [
     ...(context.can_order ? [{ key: "select", label: "", kind: "selection" as const, pin: "start" as const,
       render: (o: ProductionOrder) => <SelectCell sel={sel} id={o.id} label={t("orders.select", { number: o.number })} /> }] : []),
@@ -92,7 +95,7 @@ function OrderList({ tenant, context, selected, onSelect }: { tenant: string; co
       cell: o => <Link id={linkId(o.id)} to={{ search: `?tab=orders&order=${o.id}` }} onClick={e => e.stopPropagation()} aria-current={o.id === selected ? "true" : undefined}
         className="rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:inline-flex max-md:min-h-11 max-md:items-center">{o.number}</Link> },
     { key: "item", label: t("orders.item"), text: o => `${o.item_code} · ${o.item_name}`, wide: true },
-    { key: "quantity", label: t("orders.quantity"), headClassName: "md:text-right", cellClassName: "md:text-right tabular-nums", text: o => `${quantity(o.quantity)} ${o.unit_name}`, sort: o => num(o.quantity) },
+    { key: "quantity", label: t("orders.quantity"), headClassName: `md:text-right ${beside}`, cellClassName: `md:text-right tabular-nums ${beside}`, text: o => `${quantity(o.quantity)} ${o.unit_name}`, sort: o => num(o.quantity) },
     { key: "received", label: t("orders.received"), headClassName: `md:text-right ${wide}`, cellClassName: `md:text-right tabular-nums ${wide}`, text: o => quantity(o.received_quantity), sort: o => num(o.received_quantity) },
     { key: "start", label: t("orders.startDate"), headClassName: wide, cellClassName: `whitespace-nowrap ${wide}`, text: o => formatDate(o.start_date), sort: o => o.start_date },
     { key: "due", label: t("orders.dueDate"), headClassName: wide, cellClassName: `whitespace-nowrap ${wide}`, text: o => o.due_date ? formatDate(o.due_date) : "—", sort: o => o.due_date },
@@ -135,7 +138,16 @@ function OrderList({ tenant, context, selected, onSelect }: { tenant: string; co
           return <Button key={s.key} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} className="max-md:min-h-11"
             onClick={() => { setLate(s.late); setMissing(s.missing); filterState.setStatus(s.status); }}>{t(`orders.situations.${s.key}`)}</Button>; })}
       </div>
-      <div className="px-6"><ListToolbar prefix="production-orders" state={filterState} shown={rows.length} total={list.data?.total ?? rows.length} statuses={statuses} /></div>
+      <div className="mb-3 space-y-1 px-6">
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-0 flex-[2_1_14rem] space-y-1"><Label htmlFor="production-orders-search">{t("orders.search")}</Label>
+            <Input id="production-orders-search" className="max-md:h-11" value={filterState.search} maxLength={100} onChange={e => filterState.setSearch(e.target.value)} /></div>
+          <div className="min-w-0 flex-[1_1_14rem]"><FieldSelect id="production-orders-status" label={t("orders.statusLabel")} value={filterState.status} onChange={filterState.setStatus}
+            placeholder={t("orders.allStatuses")} options={statuses} /></div>
+        </div>
+        {(list.data?.total ?? 0) > rows.length && <p className="text-xs text-muted-foreground" data-testid="production-orders-truncated">
+          {t("orders.truncated", { shown: rows.length, total: list.data!.total })}</p>}
+      </div>
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="production-orders-bulk">
         <BulkButton count={releasable.length} label={t("orders.command.release")} disabled={bulk.isPending} onClick={() => void releaseChosen()} />
       </BulkBar>

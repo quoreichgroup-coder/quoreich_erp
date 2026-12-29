@@ -14,13 +14,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useAttachments } from "@/hooks/use-attachments";
-import { formatDate, formatDateTime } from "@/lib/locale-format";
+import { formatDate, formatDateTime, localIsoDate } from "@/lib/locale-format";
 import { cn } from "@/lib/utils";
 import {
   num, orderCommands, productionOrderDocument, quantity, toReceive,
   type Num, type OrderCommand, type OrderContext, type OrderStatus, type ProductionOrder,
 } from "@/lib/production-orders";
-import { ConfirmForm, DecisionDialog, MoveForm, OrderForm, ProduceForm, ReceiveForm, today } from "./OrderForms";
+import { ConfirmForm, DecisionDialog, MoveForm, OrderForm, ProduceForm, ReceiveForm } from "./OrderForms";
 import { useOrderRun } from "./use-order-run";
 
 const TONE = { created: "neutral", released: "info", completed: "success", closed: "neutral", cancelled: "neutral" } as const;
@@ -64,7 +64,7 @@ export function OrderPanel({ tenant, id, context, onClose }: { tenant: string; i
   const versioned = { row_version: o.row_version };
   const start = (c: OrderCommand) => {
     if (c === "release" || c === "complete") void act(c, versioned);
-    else if (c === "issueAll") void act("issue", { date: today(), all: true });
+    else if (c === "issueAll") void act("issue", { date: localIsoDate(), all: true });
     else setDialog(c);
   };
   const inMenu = [...bar.secondary, ...bar.more];

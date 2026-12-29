@@ -8,13 +8,13 @@ import { Button } from "@/components/ui/button";
 import { DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { localIsoDate } from "@/lib/locale-format";
+import { localIsoDate as today } from "@/lib/locale-format";
 import {
   componentNeeds, lastOperation, netIssued, num, operationRemaining, proposal, quantity, remaining, toReceive, typed,
   type Num, type OrderContext, type ProductionOrder,
 } from "@/lib/production-orders";
 
-export const today = () => localIsoDate();
+
 const selectClass = "h-11 w-full rounded-md border border-input bg-background px-3 text-sm md:h-10";
 const fieldClass = "max-md:h-11";
 

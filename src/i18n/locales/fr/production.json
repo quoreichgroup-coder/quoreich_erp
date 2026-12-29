@@ -775,7 +775,10 @@
     "bulkReleased": "ordre(s) lancé(s)",
     "export_one": "Exporter ({{count}})",
     "export_other": "Exporter ({{count}})",
-    "noMatch": "Aucun ordre ne correspond à ce filtre."
+    "noMatch": "Aucun ordre ne correspond à ce filtre.",
+    "search": "Rechercher (numéro, article)",
+    "allStatuses": "Tous les statuts",
+    "truncated": "{{shown}} ordres affichés sur {{total}}. Affinez la recherche."
   },
   "conversion": {
     "title": "Programme directeur à convertir",

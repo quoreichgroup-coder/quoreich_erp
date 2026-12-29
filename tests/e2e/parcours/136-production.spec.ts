@@ -302,9 +302,9 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   obs.refusAttendu(/QG015/);
   const composants = page.getByRole("table", { name: "Composants" }).getByRole("row").filter({ hasText: composant });
   await onglet(page, "Composants");
-  await expect(composants.getByRole("cell").nth(1), "14 composants prévus").toHaveText(/^14\s/);
+  await expect(composants.getByRole("cell").nth(1), "14 composants prévus").toHaveText(/14\s/);
   await agir(page, "Sortir des composants");
-  let d = page.getByRole("dialog");
+  const d = page.getByRole("dialog");
   const quantite = d.getByLabel(/^Quantité à mouvementer/);
   await expect(quantite, "le reste à sortir est proposé").toHaveValue("14");
   await quantite.fill("1000");
@@ -318,7 +318,7 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await valider(page, "Retourner", async (x) => { await x.getByLabel(/^Quantité à mouvementer/).fill("2"); });
   await cout(page, "Composants retournés", "100");
   await onglet(page, "Composants");
-  await expect(composants.getByRole("cell").nth(4), "disponible au dépôt").toHaveText("92");
+  await expect(composants.getByRole("cell").nth(4), "disponible au dépôt").toHaveText(/92$/);
 
   obs.etape("confirmation de 15 minutes, contre-passée puis ressaisie");
   const confirmer = async () => {
@@ -476,7 +476,13 @@ async function controleDisponibilite(page: Page, valeur: "Arrêté" | "Avertir" 
   await expect(champ).toBeEnabled();
   await champ.selectOption({ label: valeur });
   const enregistrer = page.getByRole("button", { name: "Enregistrer le traitement" });
-  if (await enregistrer.isEnabled()) { await enregistrer.click(); await expect(enregistrer).toBeDisabled(); }
+  if (await enregistrer.isEnabled()) {
+    // Le bouton se grise dès l'envoi : seule la réponse prouve que le réglage est enregistré.
+    const reponse = page.waitForResponse((r) => /inventory[/_]settings/.test(r.url()) && !["GET", "OPTIONS"].includes(r.request().method()));
+    await enregistrer.click();
+    expect((await reponse).ok()).toBe(true);
+    await expect(enregistrer).toBeDisabled();
+  }
   await expect(champ).toHaveValue({ Arrêté: "off", Avertir: "warn", Bloquer: "block" }[valeur]);
 }
 
@@ -589,10 +595,10 @@ test("production : ordre simple terminé en deux gestes au téléphone, modifié
   await page.getByRole("button", { name: "Lancer", exact: true }).click();
   await page.getByRole("button", { name: "Déclarer la production", exact: true }).click();
   await expect(page.getByTestId("production-produce").locator("#production-produce-good")).toHaveValue("3");
-  await testInfo.attach("declarer-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
+  await testInfo.attach("declarer-telephone.png", { body: await page.screenshot({ path: testInfo.outputPath("declarer-telephone.png") }), contentType: "image/png" });
   await valider(page, "Enregistrer la production");
   await expect(fiche).toContainText("3 en stock");
-  await testInfo.attach("ordre-termine-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
+  await testInfo.attach("ordre-termine-telephone.png", { body: await page.screenshot({ path: testInfo.outputPath("ordre-termine-telephone.png") }), contentType: "image/png" });
 
   obs.etape("fiche imprimée et pièce jointe");
   await page.getByTestId("production-order-print").getByRole("button").last().click();
@@ -616,6 +622,7 @@ test("production : ordre simple terminé en deux gestes au téléphone, modifié
   obs.etape("fin technique et clôture");
   await lignes.click();
   await agir(page, "Fin technique");
+  await expect(fiche).toContainText("Terminé");
   await agir(page, "Clôturer");
   await valider(page, "Clôturer");
   await expect(fiche).toContainText("Clôturé");

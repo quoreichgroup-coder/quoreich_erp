@@ -775,7 +775,10 @@
     "bulkReleased": "order(s) released",
     "export_one": "Export ({{count}})",
     "export_other": "Export ({{count}})",
-    "noMatch": "No order matches this filter."
+    "noMatch": "No order matches this filter.",
+    "search": "Search (number, item)",
+    "allStatuses": "All statuses",
+    "truncated": "{{shown}} orders shown out of {{total}}. Refine the search."
   },
   "conversion": {
     "title": "Master schedule to convert",
