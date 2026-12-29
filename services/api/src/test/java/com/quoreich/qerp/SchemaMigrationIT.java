@@ -459,6 +459,11 @@ class SchemaMigrationIT {
       Set.of(
           // V580 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
+          // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
+          "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
+          "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",
+          // V576 — historique personnel de la calculatrice.
+          "smart_calculations_list", "smart_calculation_add", "smart_calculations_clear",
           // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
           "requisition_sourced_amount",
           // V347 — inventaire par emplacement.
