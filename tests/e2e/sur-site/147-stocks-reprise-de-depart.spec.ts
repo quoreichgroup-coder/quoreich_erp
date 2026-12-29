@@ -64,7 +64,9 @@ test("société neuve : fichier fautif refusé, fichier juste repris contre le c
   await api(page, "post", "/api/v1/inventory/warehouses", { code: "ZONE", name: "Dépôt de la zone industrielle" });
   const article = async (corps: object) => (await api<{ code: string }>(page, "post", "/api/v1/inventory/items", { item_type: "stock", ...corps })).code;
   ciment = await article({ name: "Ciment CPJ 45, sac de 50 kg", unit: "sac" });
-  disque = await article({ name: "Disque à tronçonner 230 mm", unit: "pièce", tracking_mode: "batch" });
+  const suivi = await api<{ id: string }>(page, "post", "/api/v1/inventory/actions/inventory_catalog", { _action: "save_item",
+    _data: { name: "Disque à tronçonner 230 mm", unit: "pièce", item_type: "stock", tracking_mode: "batch" } });
+  disque = (await api<Array<{ id: string; code: string }>>(page, "get", "/api/v1/inventory/items")).find((x) => x.id === suivi.id)!.code;
 
   const obs = surveiller(page);
   await connecter(page);
@@ -111,9 +113,9 @@ test("au téléphone : rejeu sans effet, annulation motivée, puis reprise défi
   await expect(page.getByTestId("stock-opening-preview")).toContainText("3 ligne(s) déjà reprise(s)");
 
   await page.getByRole("button", { name: /^Annuler le lot REPS/ }).click();
-  const fenetre = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+  const fenetre = page.getByRole("dialog");
   await fenetre.getByRole("textbox").fill("Coût du ciment à revoir avec le comptable");
-  await fenetre.getByRole("button").filter({ hasNotText: /^(Annuler|Fermer)$/ }).last().click();
+  await fenetre.getByRole("button", { name: "Confirmer", exact: true }).click();
   await toast(page, /annulé/);
   await page.goto("/inventory/control");
   await expect(page.getByTestId("stock-ledger-reconciliation")).not.toContainText(espace(2_465_250));

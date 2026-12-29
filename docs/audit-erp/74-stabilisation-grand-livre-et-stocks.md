@@ -155,3 +155,12 @@ Décision S1. Stocks → Transactions → « Stock de départ ». Mode d'emploi 
 - Droit `inventory.opening_import` : administrateur, comptable, responsable des stocks.
 - 2 000 lignes par fichier. Mesure sur une base d'essai : contrôle 1,4 s, reprise 2,7 s, rejeu 1,2 s.
 - **Limite** : les messages de contrôle de la base restent en français dans l'écran anglais, comme dans les autres modules.
+
+### Contrôles du lot B (29/12/2026)
+
+- Tests Java : 59 séries Stocks et Grand livre, 360 tests, aucun échec. Après la dernière retouche de V571, six séries rejouées.
+- Parcours sur site `147-stocks-reprise-de-depart` (société neuve « Matériaux du Houet … », données conservées) : fichier Excel fautif
+  refusé ligne par ligne, fichier corrigé repris contre le capital (2 465 250 XOF, une écriture, rien en variation de stock),
+  puis au téléphone rejeu sans effet, annulation motivée, reprise définitive (2 490 000 XOF). Concordance à chaque étape.
+- Écrans simulés à 1440, 768 et 390 px, en français et en anglais.
+- Défaut trouvé par le parcours et corrigé : la contre-passation d'un lot annulé comptait parmi les « écritures hors Stocks ».

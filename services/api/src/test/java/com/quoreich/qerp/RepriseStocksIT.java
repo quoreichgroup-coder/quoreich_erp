@@ -109,6 +109,9 @@ class RepriseStocksIT {
     assertThat(new java.math.BigDecimal(grandLivre("311"))).isZero();
     assertThat(new java.math.BigDecimal(grandLivre("101"))).isZero();
     assertThat(asUser("SELECT status FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'STK'")).isEqualTo("pass");
+    assertThat(asUser("SELECT sum(other_entries)::text FROM stock_account_reconciliation(CURRENT_DATE)")).as("l'annulation vient des Stocks").isEqualTo("0");
+    assertThatThrownBy(() -> asUser("SELECT reverse_journal_entry((SELECT cancel_entry_id FROM stock_opening_batches WHERE id = '" + lot
+        + "'), CURRENT_DATE, 'Depuis le GL')::text")).hasMessageContaining("annulation d'une reprise");
     // Lot annulé : le fichier corrigé passe.
     assertThat(lire("import", fichier, "->>'lines'")).isEqualTo("2");
     assertThatThrownBy(() -> asUser("SELECT cancel_stock_opening_batch('" + lot + "', 'Encore')::text")).hasMessageContaining("déjà annulé");

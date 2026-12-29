@@ -64,9 +64,11 @@ CREATE TABLE public.stock_opening_batches (
   cancelled_by uuid,
   cancelled_at timestamptz,
   cancel_reason text,
+  cancel_entry_id uuid REFERENCES public.journal_entries(id),
   UNIQUE (tenant_id,batch_number)
 );
 CREATE INDEX stock_opening_batches_entry ON public.stock_opening_batches(journal_entry_id) WHERE journal_entry_id IS NOT NULL;
+CREATE INDEX stock_opening_batches_cancel_entry ON public.stock_opening_batches(cancel_entry_id) WHERE cancel_entry_id IS NOT NULL;
 CREATE INDEX stock_movements_opening ON public.stock_movements(reference_id) WHERE reference_type='stock_opening';
 ALTER TABLE public.stock_opening_batches ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Lecture société" ON public.stock_opening_batches FOR SELECT TO authenticated USING (tenant_id=(SELECT public.get_user_tenant_id(auth.uid())));
@@ -84,7 +86,16 @@ INSERT INTO public.gl_transfer_sources(source,module_code) VALUES('stock_opening
 SELECT qerp_module_internal.patch_function('qerp_module_internal.journal_entry_document(uuid)',
 $o$      ('stock_movements', 'journal_entry_id',$o$,
 $n$      ('stock_opening_batches', 'journal_entry_id', 'une reprise du stock de départ (Stocks)'),
+      ('stock_opening_batches', 'cancel_entry_id', 'l''annulation d''une reprise du stock de départ (Stocks)'),
       ('stock_movements', 'journal_entry_id',$n$);
+
+-- L'annulation d'une reprise vient du module : elle ne compte pas parmi les écritures passées hors des Stocks.
+SELECT qerp_module_internal.patch_function('public.stock_account_reconciliation(date)',
+$o$LEFT JOIN public.gl_transfer_sources s ON s.source=e.source
+$o$,
+$n$LEFT JOIN public.gl_transfer_sources s ON s.source=CASE WHEN e.source='reversal'
+        AND EXISTS(SELECT 1 FROM public.stock_opening_batches b WHERE b.cancel_entry_id=e.id) THEN 'stock_opening' ELSE e.source END
+$n$);
 
 -- ─── 2. Le stock initial n'est ni une variation de stock, ni une consommation ───
 SELECT qerp_module_internal.patch_function('public.on_stock_movement_je()',
@@ -325,7 +336,7 @@ REVOKE ALL ON FUNCTION qerp_module_internal.stock_opening(date,text,jsonb,boolea
 -- ─── 4. Annulation : tant que rien d'autre n'a touché aux articles du lot ───
 CREATE FUNCTION qerp_module_internal.cancel_stock_opening(_batch_id uuid,_reason text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,public AS $fn$
-DECLARE _tenant uuid:=public.get_user_tenant_id(auth.uid()); _b public.stock_opening_batches%ROWTYPE; _used text; _n integer;
+DECLARE _tenant uuid:=public.get_user_tenant_id(auth.uid()); _b public.stock_opening_batches%ROWTYPE; _used text; _n integer; _reversal uuid;
 BEGIN
   IF _tenant IS NULL OR NOT public.has_permission(auth.uid(),'inventory.opening_import') THEN
     RAISE EXCEPTION 'Droit insuffisant : reprendre le stock de départ par fichier' USING ERRCODE='42501'; END IF;
@@ -350,8 +361,10 @@ BEGIN
     m.movement_date,'stock_opening',_b.id,_b.batch_number,auth.uid(),'posted',btrim(_reason)
     FROM public.stock_movements m WHERE m.reference_type='stock_opening' AND m.reference_id=_b.id ORDER BY m.posting_seq;
   GET DIAGNOSTICS _n=ROW_COUNT;
-  IF _b.journal_entry_id IS NOT NULL THEN PERFORM qerp_module_internal.reverse_journal_entry(_b.journal_entry_id,_b.cutoff_date,btrim(_reason)); END IF;
-  UPDATE public.stock_opening_batches SET status='cancelled',cancelled_by=auth.uid(),cancelled_at=now(),cancel_reason=btrim(_reason) WHERE id=_b.id;
+  IF _b.journal_entry_id IS NOT NULL THEN
+    -- Écriture encore en attente de transfert : elle est retirée, il n'y a pas de contre-passation à retenir.
+    _reversal:=nullif(qerp_module_internal.reverse_journal_entry(_b.journal_entry_id,_b.cutoff_date,btrim(_reason)),_b.journal_entry_id); END IF;
+  UPDATE public.stock_opening_batches SET status='cancelled',cancelled_by=auth.uid(),cancelled_at=now(),cancel_reason=btrim(_reason),cancel_entry_id=_reversal WHERE id=_b.id;
   RETURN jsonb_build_object('batch_id',_b.id,'lines',_n);
 END $fn$;
 REVOKE ALL ON FUNCTION qerp_module_internal.cancel_stock_opening(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
