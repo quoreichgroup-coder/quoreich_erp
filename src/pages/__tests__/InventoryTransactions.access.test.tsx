@@ -9,7 +9,7 @@ Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: t
 
 const mocks = vi.hoisted(() => ({ tenant: "tenant-a", rpc: vi.fn(), pdf: vi.fn() }));
 vi.mock("@/lib/inventory-api", () => ({ invRpc: mocks.rpc }));
-vi.mock("@/lib/document-pdf", () => ({ printDocumentPDF: mocks.pdf }));
+vi.mock("@/lib/document-pdf", async (original) => ({ ...await original<typeof import("@/lib/document-pdf")>(), printDocumentPDF: mocks.pdf }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/PageHeader", () => ({ PageHeader: ({ title, actions }: { title: string; actions: React.ReactNode }) => <><h1>{title}</h1>{actions}</> }));
 vi.mock("@/components/GuidanceBanner", () => ({ GuidanceBanner: () => null }));

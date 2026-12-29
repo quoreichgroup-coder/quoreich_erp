@@ -1,3 +1,6 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { useId, useRef, useState, type RefObject } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
@@ -16,6 +19,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { buildCsvTemplate } from "@/lib/import-templates";
 import { invRpc } from "@/lib/inventory-api";
+import { separators } from "@/lib/locale-format";
 import { INVENTORY_QUERY_KEYS, invalidateDocumentPrices } from "@/lib/inventory-cache";
 import {
   buildInventoryImportBatches, findDuplicateImportIdentifiers, inventoryImportFieldLabel,
@@ -41,13 +45,13 @@ export type InventoryItemsImportDialogProps = {
 };
 
 const controlClass = "min-h-10 w-full min-w-0 rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const itemTypes: Record<string, string> = { stock: "Stocké", non_stock: "Non stocké", service: "Service" };
+const itemTypes: Record<string, string> = lazyValue(() => ({ stock: tr("inventory:items_import.stocked"), non_stock: tr("inventory:items_import.non_stock"), service: tr("inventory:items_import.service") }));
 
 function downloadTemplate() {
   const url = URL.createObjectURL(new Blob(["\uFEFF", buildCsvTemplate("items")], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url;
-  link.download = "modele-articles.csv";
+  link.download = tr("inventory:items_import.template_file");
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -57,15 +61,16 @@ function sourceErrors(batch: BatchStatus, errors: InventoryImportError[]): Inven
 }
 
 function ErrorList({ errors }: { errors: InventoryImportError[] }) {
+  useTranslation("inventory");
   if (!errors.length) return null;
   return (
     <details open className="rounded-md border border-destructive/40 p-3">
       <summary className="cursor-pointer text-sm font-medium text-destructive">
-        {errors.length} correction{errors.length === 1 ? "" : "s"} à apporter
+        {tr("inventory:items_import.corrections", { count: errors.length })}
       </summary>
       <div className="mt-2 max-h-64 overflow-auto">
-        <Table aria-label="Diagnostics du fichier">
-          <TableHeader><TableRow><TableHead>Ligne</TableHead><TableHead>Colonne</TableHead><TableHead>Motif</TableHead></TableRow></TableHeader>
+        <Table aria-label={tr("inventory:items_import.file_diagnostics")}>
+          <TableHeader><TableRow><TableHead>{tr("inventory:items_import.line")}</TableHead><TableHead>{tr("inventory:items_import.column")}</TableHead><TableHead>{tr("inventory:items_import.reason")}</TableHead></TableRow></TableHeader>
           <TableBody>
             {errors.map(({ row, field, message }, i) => (
               <TableRow key={i}>
@@ -82,6 +87,7 @@ function ErrorList({ errors }: { errors: InventoryImportError[] }) {
 }
 
 export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: InventoryItemsImportDialogProps) {
+  useTranslation("inventory");
   const id = useId();
   const cache = useQueryClient();
   const tenant = useTenantId();
@@ -118,10 +124,10 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
   const previewErrors = draft?.batches.flatMap(batch => sourceErrors(batch,batch.preview?.errors ?? [])) ?? [];
   const applyErrors = draft?.batches.flatMap(batch => sourceErrors(batch,batch.result?.errors ?? [])) ?? [];
   const allErrors = [...problems, ...previewErrors, ...applyErrors].sort((a,b) => a.row - b.row);
-  const restriction = tenant.isError || access.isError || modules.isError ? "Impossible de vérifier la société ou les droits d’import."
-    : !tenant.data || access.isPending || modules.isPending ? "Vérification de la société et des droits…"
-    : !moduleActive ? "Le module Stocks est inactif dans cette société."
-    : !canImport ? "Les droits d’import et de gestion du catalogue sont requis."
+  const restriction = tenant.isError || access.isError || modules.isError ? tr("inventory:items_import.the_company_or_the_import_rights")
+    : !tenant.data || access.isPending || modules.isPending ? tr("inventory:items_import.checking_the_company_and_rights")
+    : !moduleActive ? tr("inventory:items_import.the_inventory_module_is_inactive_in")
+    : !canImport ? tr("inventory:items_import.the_import_and_catalogue_management_rights")
     : undefined;
 
   const run = async (phase: NonNullable<typeof busy>, job: () => Promise<void>) => {
@@ -133,7 +139,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
       await job();
     } catch (cause) {
       const reason = typeof cause === "object" && cause !== null && "message" in cause
-        ? String(cause.message) : "L’opération a échoué.";
+        ? String(cause.message) : tr("inventory:items_import.the_operation_failed");
       setError(reason);
     } finally {
       busyRef.current = false;
@@ -161,7 +167,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
     const scope = tenant.data;
     void run("file", async () => {
       const parsed = await readInventoryImportFile(selected);
-      if (activeTenant.current !== scope) throw new Error("La société active a changé pendant la lecture du fichier.");
+      if (activeTenant.current !== scope) throw new Error(tr("inventory:items_import.the_active_company_changed_while_the"));
       setFile(parsed);
       setFileTenant(scope);
       setMapping(suggestInventoryImportMapping(parsed.headers));
@@ -189,7 +195,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
       const resolvedIds = new Map<string, number>();
       const duplicates: InventoryImportError[] = [];
       for (const [index,batch] of plan.batches.entries()) {
-        if (activeTenant.current !== plan.tenant) throw new Error("La société active a changé. L’import est suspendu.");
+        if (activeTenant.current !== plan.tenant) throw new Error(tr("inventory:items_import.the_active_company_has_changed_the"));
         let result = batch.preview;
         if (!result) {
           const response = await invRpc("inventory_import", {
@@ -202,7 +208,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
           });
           if (response.error) throw response.error;
           const received = response.data as InventoryImportPreview;
-          if (received?.batch_id !== batch.id) throw new Error("Aperçu du lot introuvable. Réessayez l’aperçu.");
+          if (received?.batch_id !== batch.id) throw new Error(tr("inventory:items_import.batch_preview_not_found_try_the"));
           result = received;
           setDraft(previous => previous && ({
             ...previous,
@@ -214,7 +220,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
           if (!row.item_id) continue;
           const line = batch.rows[row.row - 1].line;
           const previous = resolvedIds.get(row.item_id);
-          if (previous !== undefined) duplicates.push({ row: line, field: "code", message: "Cet article figure déjà à la ligne " + previous + "." });
+          if (previous !== undefined) duplicates.push({ row: line, field: "code", message: tr("inventory:items_import.already", { line: previous }) });
           else resolvedIds.set(row.item_id,line);
         }
       }
@@ -229,7 +235,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
       try {
         for (const [index,batch] of draft.batches.entries()) {
           if (batch.result && !batch.result.errors.length) continue;
-          if (activeTenant.current !== draft.tenant) throw new Error("La société active a changé. L’import est suspendu.");
+          if (activeTenant.current !== draft.tenant) throw new Error(tr("inventory:items_import.the_active_company_has_changed_the"));
           if (batch.result) {
             setDraft(previous => previous && ({
               ...previous, batches: previous.batches.map((entry,i) => i === index ? { ...entry, result: undefined } : entry),
@@ -241,7 +247,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
           });
           if (refusal) throw refusal;
           const result = data as InventoryImportResult;
-          if (result?.batch_id !== batch.id) throw new Error("Résultat du lot indisponible. Réessayez avec le même lot.");
+          if (result?.batch_id !== batch.id) throw new Error(tr("inventory:items_import.batch_result_unavailable_try_again_with"));
           setDraft(previous => previous && ({
             ...previous,
             batches: previous.batches.map((entry,i) => i === index ? { ...entry, result } : entry),
@@ -267,9 +273,9 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
     <Dialog open={open} onOpenChange={next => { if (!next) close(); }}>
       <DialogContent className="max-w-4xl" returnFocusRef={returnFocusRef}>
         <DialogHeader>
-          <DialogTitle>Importer le catalogue d’articles</DialogTitle>
+          <DialogTitle>{tr("inventory:items_import.import_the_item_catalogue")}</DialogTitle>
           <DialogDescription>
-            Prévisualisez votre fichier CSV ou la première feuille d’un classeur Excel avant de publier les lots.
+            {tr("inventory:items_import.preview_your_csv_file_or_the")}
           </DialogDescription>
         </DialogHeader>
 
@@ -277,20 +283,20 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
           <Alert role="status">
             <AlertDescription>{restriction}</AlertDescription>
             {(tenant.isError || access.isError || modules.isError) && <Button variant="outline" size="sm" className="mt-2"
-              onClick={() => void Promise.all([tenant.refetch(),access.refetch(),modules.refetch()])}>Réessayer</Button>}
+              onClick={() => void Promise.all([tenant.refetch(),access.refetch(),modules.refetch()])}>{tr("inventory:items_import.retry")}</Button>}
           </Alert>
         ) : scopeChanged ? (
           <Alert variant="destructive">
-            <AlertDescription>La société active a changé. Les lots précédents restent liés à la société d’origine.</AlertDescription>
+            <AlertDescription>{tr("inventory:items_import.the_active_company_has_changed_the_2")}</AlertDescription>
           </Alert>
         ) : (
           <>
-            {company.data?.name && <p className="text-sm text-muted-foreground">Société active · {company.data.name}</p>}
+            {company.data?.name && <p className="text-sm text-muted-foreground">{tr("inventory:items_import.active_company", { name: company.data.name })}</p>}
             {!draft && (
               <div className="space-y-4">
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="min-w-0 flex-1 space-y-1">
-                    <Label htmlFor={id + "-file"}>Fichier du catalogue</Label>
+                    <Label htmlFor={id + "-file"}>{tr("inventory:items_import.catalogue_file")}</Label>
                     <Input id={id + "-file"} type="file" accept=".csv,.xlsx" disabled={!!busy}
                       onChange={event => {
                         const selected = event.target.files?.[0];
@@ -299,40 +305,40 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
                       }} />
                   </div>
                   <Button type="button" variant="outline" onClick={downloadTemplate}>
-                    <Download className="size-4" aria-hidden /> Modèle CSV
+                    <Download className="size-4" aria-hidden /> {tr("inventory:items_import.csv_template")}
                   </Button>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Pour l’ouverture des stocks, créez les articles ici, puis saisissez les quantités et les coûts dans un ajustement de stock autorisé.
+                  {tr("inventory:items_import.for_opening_stock_create_the_items")}
                 </p>
                 {file && (
                   <>
                     <div className="grid gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
-                        <Label htmlFor={id + "-mode"}>Opération</Label>
+                        <Label htmlFor={id + "-mode"}>{tr("inventory:items_import.operation")}</Label>
                         <select id={id + "-mode"} className={controlClass} value={mode} disabled={!!busy}
                           onChange={event => { setMode(event.target.value as InventoryImportMode); clearPreview(); }}>
-                          <option value="create">Créer des articles</option>
-                          <option value="update">Mettre à jour des articles</option>
+                          <option value="create">{tr("inventory:items_import.create_items")}</option>
+                          <option value="update">{tr("inventory:items_import.update_items")}</option>
                         </select>
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor={id + "-format"}>Format des nombres</Label>
+                        <Label htmlFor={id + "-format"}>{tr("inventory:items_import.number_format")}</Label>
                         <select id={id + "-format"} className={controlClass} value={format} disabled={!!busy}
                           onChange={event => { setFormat(event.target.value as NumberFormat); clearPreview(); }}>
-                          <option value="fr">Français (1 234,56)</option>
-                          <option value="en">Anglais (1,234.56)</option>
+                          <option value="fr">{tr("inventory:items_import.french_1_234_56")}</option>
+                          <option value="en">{tr("inventory:items_import.english_1_234_56")}</option>
                         </select>
                       </div>
                     </div>
-                    <p className="break-words text-sm font-medium">{file.name} · {file.records.length} lignes</p>
+                    <p className="break-words text-sm font-medium">{tr("inventory:items_import.file_line", { name: file.name, n: file.records.length })}</p>
                     <p className="text-sm text-muted-foreground">
                       {mode === "create"
-                        ? "Le nom est requis. Si le code est vide, le catalogue l’attribue à la publication."
-                        : "Indiquez le code ou la référence externe d’un article existant. Les cellules vides conservent la valeur actuelle. Associez chaque prix de vente à sa devise."}
+                        ? tr("inventory:items_import.the_name_is_required_if_the")
+                        : tr("inventory:items_import.give_the_code_or_external_reference")}
                     </p>
                     <fieldset className="space-y-2 rounded-md border p-3">
-                      <legend className="px-1 text-sm font-medium">Associer les colonnes</legend>
+                      <legend className="px-1 text-sm font-medium">{tr("inventory:items_import.match_the_columns")}</legend>
                       <div className="grid gap-3 sm:grid-cols-2">
                         {file.headers.map((header,i) => (
                           <div key={header} className="min-w-0 space-y-1">
@@ -346,7 +352,7 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
                                 clearPreview();
                                 setMapping(next);
                               }}>
-                              <option value="">Ignorer la colonne</option>
+                              <option value="">{tr("inventory:items_import.ignore_the_column")}</option>
                               {Object.entries(INVENTORY_IMPORT_LABELS).map(([field,label]) => (
                                 <option key={field} value={field} disabled={mapping[header] !== field && Object.values(mapping).includes(field as InventoryImportField)}>{label}</option>
                               ))}
@@ -357,14 +363,14 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
                     </fieldset>
                     {currencyNeeded && (
                       <div className="space-y-2 rounded-md border p-3 text-sm">
-                        {company.isPending ? <p role="status">Chargement de la devise de la société…</p>
+                        {company.isPending ? <p role="status">{tr("inventory:items_import.loading_the_company_currency")}</p>
                           : currency ? <div className="flex items-center gap-2">
                             <Checkbox id={id + "-currency"} checked={confirmedCurrency === currency}
                               onCheckedChange={checked => setConfirmedCurrency(checked === true ? currency : undefined)} />
-                            <Label htmlFor={id + "-currency"}>Utiliser {currency} pour les prix de vente sans devise</Label>
+                            <Label htmlFor={id + "-currency"}>{tr("inventory:items_import.use_currency", { currency })}</Label>
                           </div> : <>
-                            <p role="status">Devise de la société indisponible. Vérifiez la connexion ou renseignez les devises dans le fichier.</p>
-                            <Button variant="outline" size="sm" onClick={() => void company.refetch()}>Recharger la devise</Button>
+                            <p role="status">{tr("inventory:items_import.company_currency_unavailable_check_the_connection")}</p>
+                            <Button variant="outline" size="sm" onClick={() => void company.refetch()}>{tr("inventory:items_import.reload_the_currency")}</Button>
                           </>}
                       </div>
                     )}
@@ -375,17 +381,17 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
 
             {draft && (
               <div className="space-y-3">
-                <p className="text-sm">{draft.batches.length} lot{draft.batches.length === 1 ? "" : "s"} de 500 lignes maximum. Chaque lot est validé en une seule transaction.</p>
+                <p className="text-sm">{tr("inventory:items_import.batches", { count: draft.batches.length })}</p>
                 <div className="overflow-x-auto rounded-md border">
-                  <Table aria-label="Suivi des lots">
-                    <TableHeader><TableRow><TableHead>Lot</TableHead><TableHead>Aperçu</TableHead><TableHead>Application</TableHead></TableRow></TableHeader>
+                  <Table aria-label={tr("inventory:items_import.batch_progress")}>
+                    <TableHeader><TableRow><TableHead>{tr("inventory:items_import.batch")}</TableHead><TableHead>{tr("inventory:items_import.preview")}</TableHead><TableHead>{tr("inventory:items_import.application")}</TableHead></TableRow></TableHeader>
                     <TableBody>
                       {draft.batches.map((batch,i) => (
                         <TableRow key={batch.id}>
                           <TableCell>{i+1}</TableCell>
-                          <TableCell>{batch.preview ? batch.preview.valid + " / " + batch.preview.total + " lignes valides" : "À prévisualiser"}</TableCell>
-                          <TableCell>{batch.result ? batch.result.errors.length ? "Lot refusé" :
-                            batch.result.inserted + " créations, " + batch.result.updated + " mises à jour" : "En attente"}</TableCell>
+                          <TableCell>{batch.preview ? tr("inventory:items_import.valid_lines", { valid: batch.preview.valid, total: batch.preview.total }) : tr("inventory:items_import.to_preview")}</TableCell>
+                          <TableCell>{batch.result ? batch.result.errors.length ? tr("inventory:items_import.batch_refused") :
+                            tr("inventory:items_import.done_line", { inserted: batch.result.inserted, updated: batch.result.updated }) : tr("inventory:items_import.pending")}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -393,32 +399,32 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
                 </div>
                 {sample.length > 0 && !appliedAttempt && (
                   <div className="space-y-2">
-                    <p className="text-sm font-medium">Extrait des lignes valides · {sample.length} lignes affichées au maximum</p>
+                    <p className="text-sm font-medium">{tr("inventory:items_import.sample", { n: sample.length })}</p>
                     <div className="max-h-56 overflow-auto rounded-md border">
-                      <Table aria-label="Aperçu du catalogue">
+                      <Table aria-label={tr("inventory:items_import.catalogue_preview")}>
                         <TableHeader><TableRow>
-                          <TableHead>Ligne</TableHead><TableHead>Article</TableHead><TableHead>Type</TableHead>
-                          <TableHead>Unité</TableHead><TableHead>Catégorie</TableHead><TableHead>Prix de vente</TableHead>
+                          <TableHead>{tr("inventory:items_import.line")}</TableHead><TableHead>{tr("inventory:items_import.item")}</TableHead><TableHead>{tr("inventory:items_import.type")}</TableHead>
+                          <TableHead>{tr("inventory:items_import.unit")}</TableHead><TableHead>{tr("inventory:items_import.category")}</TableHead><TableHead>{tr("inventory:items_import.selling_price")}</TableHead>
                         </TableRow></TableHeader>
                         <TableBody>{sample.map(row => <TableRow key={row.sourceLine}>
                           <TableCell>{row.sourceLine}</TableCell>
-                          <TableCell><span className="font-medium">{row.name}</span><br /><span className="text-muted-foreground">{row.code ?? "Code automatique"}</span></TableCell>
+                          <TableCell><span className="font-medium">{row.name}</span><br /><span className="text-muted-foreground">{row.code ?? tr("inventory:items_import.automatic_code")}</span></TableCell>
                           <TableCell>{itemTypes[row.item_type] ?? row.item_type}</TableCell>
                           <TableCell>{row.unit ?? "—"}</TableCell>
                           <TableCell>{row.category ?? "—"}</TableCell>
-                          <TableCell>{row.selling_price !== null ? row.selling_price.replace(".",",") + " " + (row.sales_price_currency ?? "") : "—"}</TableCell>
+                          <TableCell>{row.selling_price !== null ? row.selling_price.replace(".", separators().decimal) + " " + (row.sales_price_currency ?? "") : "—"}</TableCell>
                         </TableRow>)}</TableBody>
                       </Table>
                     </div>
                   </div>
                 )}
                 {appliedAttempt && <p role="status" className="text-sm font-medium">
-                  {lastResults.reduce((sum,row) => sum + row.inserted,0)} créations, {lastResults.reduce((sum,row) => sum + row.updated,0)} mises à jour confirmées.
+                  {tr("inventory:items_import.done_confirmed", { inserted: lastResults.reduce((sum,row) => sum + row.inserted,0), updated: lastResults.reduce((sum,row) => sum + row.updated,0) })}
                 </p>}
                 {appliedAttempt && !complete && !busy && <p className="text-sm text-muted-foreground">
                   {lastResults.length > 0 && applyErrors.length > 0
-                    ? "Pour corriger le fichier, reprenez uniquement les lignes des lots non appliqués."
-                    : "La reprise utilise les mêmes identifiants de lot et confirme les écritures qui ont déjà abouti."}
+                    ? tr("inventory:items_import.to_correct_the_file_take_only")
+                    : tr("inventory:items_import.the_retry_uses_the_same_batch")}
                 </p>}
               </div>
             )}
@@ -427,17 +433,17 @@ export function InventoryItemsImportDialog({ open, onClose, returnFocusRef }: In
         )}
 
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        {busy && <p role="status" className="text-sm">{busy === "file" ? "Lecture du fichier…" : busy === "preview" ? "Validation des lots…" : "Application des lots…"}</p>}
+        {busy && <p role="status" className="text-sm">{busy === "file" ? tr("inventory:items_import.reading_the_file") : busy === "preview" ? tr("inventory:items_import.validating_the_batches") : tr("inventory:items_import.applying_the_batches")}</p>}
         <DialogFooter>
-          <Button variant="outline" disabled={!!busy} onClick={close}>Fermer</Button>
-          {!restriction && scopeChanged && <Button variant="outline" disabled={!!busy} onClick={restart}>Nouveau fichier</Button>}
+          <Button variant="outline" disabled={!!busy} onClick={close}>{tr("inventory:items_import.close")}</Button>
+          {!restriction && scopeChanged && <Button variant="outline" disabled={!!busy} onClick={restart}>{tr("inventory:items_import.new_file")}</Button>}
           {!restriction && !scopeChanged && <>
-            {draft && !appliedAttempt && <Button variant="outline" disabled={!!busy} onClick={clearPreview}>Modifier le mapping</Button>}
+            {draft && !appliedAttempt && <Button variant="outline" disabled={!!busy} onClick={clearPreview}>{tr("inventory:items_import.change_the_matching")}</Button>}
             {(complete || (appliedAttempt && applyErrors.length > 0)) &&
-              <Button variant="outline" disabled={!!busy} onClick={restart}>Nouveau fichier</Button>}
+              <Button variant="outline" disabled={!!busy} onClick={restart}>{tr("inventory:items_import.new_file")}</Button>}
             {(!draft && file || mayPreview && draft) && <Button disabled={!mayPreview || !!(currencyNeeded && company.isPending)}
-              onClick={preview}>{draft ? "Réessayer l’aperçu" : "Prévisualiser"}</Button>}
-            {mayApply && <Button disabled={!!busy} onClick={apply}>{appliedAttempt ? "Réessayer l’application" : "Appliquer les lots"}</Button>}
+              onClick={preview}>{draft ? tr("inventory:items_import.retry_the_preview") : tr("inventory:items_import.preview_2")}</Button>}
+            {mayApply && <Button disabled={!!busy} onClick={apply}>{appliedAttempt ? tr("inventory:items_import.retry_the_application") : tr("inventory:items_import.apply_the_batches")}</Button>}
           </>}
         </DialogFooter>
       </DialogContent>

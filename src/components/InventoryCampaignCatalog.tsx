@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { FileSpreadsheet, Search } from "lucide-react";
@@ -24,6 +26,7 @@ const mobileLabel = "mr-1 text-xs text-muted-foreground md:hidden";
 export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExport }: {
   tenantId: string; canCount: boolean; canReview: boolean; canExport: boolean;
 }) {
+  useTranslation("inventory");
   const warehouses = useWarehouses();
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState<Partial<CampaignCatalogFilters>>({});
@@ -45,8 +48,8 @@ export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExp
     mutationFn: async (selected: CampaignCatalogFilters) => {
       const campaigns = await readCampaignCatalogAll(selected, (scope, cursor, forExport) =>
         fetchCampaignCatalog(tenantId, scope, cursor, forExport));
-      if (!campaigns.length) throw new Error("Aucune campagne à exporter pour ces filtres.");
-      exportToXLSX(catalogueWorkbookRows(campaigns), catalogueWorkbookColumns, "catalogue-inventaires", "Campagnes");
+      if (!campaigns.length) throw new Error(tr("inventory:campaign.no_campaign_to_export_for_these"));
+      exportToXLSX(catalogueWorkbookRows(campaigns), catalogueWorkbookColumns, tr("inventory:campaign.catalogue_file"), tr("inventory:campaign.campaigns"));
       return campaigns.length;
     },
   });
@@ -66,65 +69,64 @@ export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExp
   };
 
   return <Card>
-    <CardHeader><CardTitle className="text-base">Catalogue des campagnes</CardTitle></CardHeader>
+    <CardHeader><CardTitle className="text-base">{tr("inventory:campaign.campaign_catalogue")}</CardTitle></CardHeader>
     <CardContent className="space-y-4">
       <form className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4" onSubmit={(event) => {
         event.preventDefault();
         apply(form);
       }}>
         <div className="space-y-1">
-          <Label htmlFor="catalog-reference">Référence de campagne</Label>
-          <Input id="catalog-reference" placeholder="Référence ou identifiant" value={form.search}
+          <Label htmlFor="catalog-reference">{tr("inventory:campaign.campaign_reference_3")}</Label>
+          <Input id="catalog-reference" placeholder={tr("inventory:campaign.reference_or_id")} value={form.search}
             onChange={(event) => setDraft({ ...draft, search: event.target.value })} />
         </div>
         <div className="space-y-1">
-          <Label htmlFor="catalog-depot">Dépôt</Label>
+          <Label htmlFor="catalog-depot">{tr("inventory:campaign.warehouse")}</Label>
           <select id="catalog-depot" className={selectClass} value={form.warehouse}
             onChange={(event) => setDraft({ ...draft, warehouse: event.target.value })}>
-            <option value="">Tous les dépôts</option>
+            <option value="">{tr("inventory:campaign.all_warehouses")}</option>
             {(warehouses.data ?? []).map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
           </select>
         </div>
         <div className="space-y-1">
-          <Label htmlFor="catalog-status">État</Label>
+          <Label htmlFor="catalog-status">{tr("inventory:campaign.status")}</Label>
           <select id="catalog-status" className={selectClass} value={form.state}
             onChange={(event) => setDraft({ ...draft, state: event.target.value as CampaignStatus | "" })}>
-            <option value="">Tous les états</option>
+            <option value="">{tr("inventory:campaign.all_statuses")}</option>
             {Object.entries(CAMPAIGN_STATUS_LABEL).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" size="sm" disabled={download.isPending}><Search className="mr-1 h-4 w-4" />Filtrer</Button>
+          <Button type="submit" size="sm" disabled={download.isPending}><Search className="mr-1 h-4 w-4" />{tr("inventory:campaign.filter")}</Button>
           <Button type="button" variant="outline" size="sm" disabled={download.isPending}
-            onClick={() => apply(emptyFilters)}>Réinitialiser</Button>
+            onClick={() => apply(emptyFilters)}>{tr("inventory:campaign.reset")}</Button>
         </div>
       </form>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm text-muted-foreground">
-          {rows.length} campagne{rows.length === 1 ? "" : "s"} affichée{rows.length === 1 ? "" : "s"}
-          {catalog.hasNextPage ? " · d’autres résultats sont disponibles" : ""}.
+          {tr("inventory:campaign.shown", { count: rows.length })}{catalog.hasNextPage ? " · " + tr("inventory:campaign.more_results_are_available") : ""}.
         </p>
         <div className="flex flex-wrap gap-2">
           {canCount && <Button asChild variant="outline" size="sm">
-            <Link to={campaignTabTarget(params, "inventory-cycle")}>Préparer un tournant ABC</Link>
+            <Link to={campaignTabTarget(params, "inventory-cycle")}>{tr("inventory:campaign.prepare_an_abc_cycle_count")}</Link>
           </Button>}
           {canExport && <Button variant="outline" size="sm" disabled={!rows.length || download.isPending || catalog.isPending}
             onClick={() => download.mutate(filters)}>
-            <FileSpreadsheet className="mr-1 h-4 w-4" />{download.isPending ? "Préparation de l’export…" : "Exporter le catalogue (Excel)"}
+            <FileSpreadsheet className="mr-1 h-4 w-4" />{download.isPending ? tr("inventory:campaign.preparing_the_export") : tr("inventory:campaign.export_the_catalogue_excel")}
           </Button>}
         </div>
       </div>
-      {warehouses.isError && <p role="alert" className="text-sm">Le filtre dépôt n’a pas pu être chargé.</p>}
+      {warehouses.isError && <p role="alert" className="text-sm">{tr("inventory:campaign.the_warehouse_filter_could_not_be")}</p>}
       {download.isError && <p role="alert" className="text-sm text-destructive">{download.error.message}</p>}
-      {download.isSuccess && <p role="status" className="text-sm">{download.data} campagne(s) dans le fichier Excel.</p>}
-      {catalog.isPending && <p role="status">Chargement du catalogue…</p>}
+      {download.isSuccess && <p role="status" className="text-sm">{tr("inventory:campaign.in_file", { n: download.data })}</p>}
+      {catalog.isPending && <p role="status">{tr("inventory:campaign.loading_the_catalogue")}</p>}
       {catalog.isError && <div role="alert" className="text-sm text-destructive">{catalog.error.message}{" "}
-        <Button variant="outline" size="sm" onClick={() => void (catalog.isFetchNextPageError ? catalog.fetchNextPage() : catalog.refetch())}>Réessayer</Button>
+        <Button variant="outline" size="sm" onClick={() => void (catalog.isFetchNextPageError ? catalog.fetchNextPage() : catalog.refetch())}>{tr("inventory:campaign.retry")}</Button>
       </div>}
-      {catalog.isSuccess && !rows.length && <p className="text-sm text-muted-foreground">Aucune campagne ne correspond aux filtres.</p>}
-      {!!rows.length && <Table role="table" aria-label="Campagnes d’inventaire" className="block md:table">
+      {catalog.isSuccess && !rows.length && <p className="text-sm text-muted-foreground">{tr("inventory:campaign.no_campaign_matches_the_filters")}</p>}
+      {!!rows.length && <Table role="table" aria-label={tr("inventory:campaign.inventory_campaigns")} className="block md:table">
         <TableHeader className="sr-only md:not-sr-only"><TableRow role="row">
-          {["Référence", "Dépôt", "État", "Comptage", "Recomptage", "Ouverture", "Dernière décision", "Actions"].map((label) =>
+          {[tr("inventory:campaign.reference_2"), tr("inventory:campaign.warehouse"), tr("inventory:campaign.status"), tr("inventory:campaign.count"), tr("inventory:campaign.recount"), tr("inventory:campaign.opened"), tr("inventory:campaign.last_decision"), tr("inventory:campaign.actions")].map((label) =>
             <TableHead role="columnheader" key={label}>{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody role="rowgroup" className="block md:table-row-group">{rows.map((row) =>
           <TableRow role="row" key={row.id} className="grid grid-cols-2 items-center gap-2 py-3 md:table-row md:py-0">
@@ -133,20 +135,20 @@ export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExp
             <span className="block text-xs text-muted-foreground">{CAMPAIGN_SCOPE_LABEL[row.item_scope]}</span></TableCell>
           <TableCell role="cell" className={`${responsiveCell} order-2 justify-self-end`}><Badge variant={row.state === "validated" ? "default" : "secondary"}>
             {CAMPAIGN_STATUS_LABEL[row.state]}</Badge></TableCell>
-          <TableCell role="cell" className={`${responsiveCell} order-4`}><span className={mobileLabel}>Comptés</span>{row.counted_lines} / {row.total_lines}</TableCell>
-          <TableCell role="cell" className={`${responsiveCell} order-5`}><span className={mobileLabel}>Recomptés</span>
+          <TableCell role="cell" className={`${responsiveCell} order-4`}><span className={mobileLabel}>{tr("inventory:campaign.counted_2")}</span>{row.counted_lines} / {row.total_lines}</TableCell>
+          <TableCell role="cell" className={`${responsiveCell} order-5`}><span className={mobileLabel}>{tr("inventory:campaign.recounted_2")}</span>
             {row.recount_lines ? `${row.recounted_lines} / ${row.recount_lines}` : "—"}</TableCell>
-          <TableCell role="cell" className={`${responsiveCell} order-6`}><span className={`${mobileLabel} block`}>Ouverture</span>{formatCatalogDate(row.opened_at)}</TableCell>
-          <TableCell role="cell" className={`${responsiveCell} order-7`}><span className={`${mobileLabel} block`}>Dernière décision</span>{formatCatalogDate(row.updated_at)}</TableCell>
+          <TableCell role="cell" className={`${responsiveCell} order-6`}><span className={`${mobileLabel} block`}>{tr("inventory:campaign.opened")}</span>{formatCatalogDate(row.opened_at)}</TableCell>
+          <TableCell role="cell" className={`${responsiveCell} order-7`}><span className={`${mobileLabel} block`}>{tr("inventory:campaign.last_decision")}</span>{formatCatalogDate(row.updated_at)}</TableCell>
           <TableCell role="cell" className={`${responsiveCell} order-8 col-span-2`}><div className="flex flex-wrap gap-1.5">
             {canCount && (row.state === "counting" || row.state === "submitted") && <Button asChild size="sm" variant="outline">
               <Link to={campaignTabTarget(params, "campaigns", { warehouse: row.warehouse_id, campaign: row.id })}>
-                {row.state === "counting" ? "Compter" : "Recompter"}
+                {row.state === "counting" ? tr("inventory:campaign.count_2") : tr("inventory:campaign.recount_2")}
               </Link>
             </Button>}
             {canReview && (row.state === "submitted" || row.state === "validated") && <Button asChild size="sm" variant="outline">
               <Link to={campaignTabTarget(params, "campaign-control", { campaign: row.id })}>
-                {row.state === "validated" ? "Voir les écarts" : "Contrôler"}
+                {row.state === "validated" ? tr("inventory:campaign.view_variances_2") : tr("inventory:campaign.review_2")}
               </Link>
             </Button>}
             {canReview && <InventoryCampaignTimeline tenantId={tenantId} campaignId={row.id} reference={row.reference ?? row.id} />}
@@ -154,7 +156,7 @@ export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExp
         </TableRow>)}</TableBody>
       </Table>}
       {catalog.hasNextPage && <Button size="sm" variant="outline" disabled={catalog.isFetching}
-        onClick={() => void catalog.fetchNextPage()}>{catalog.isFetchingNextPage ? "Chargement…" : "Afficher plus de campagnes"}</Button>}
+        onClick={() => void catalog.fetchNextPage()}>{catalog.isFetchingNextPage ? tr("inventory:campaign.loading") : tr("inventory:campaign.show_more_campaigns")}</Button>}
     </CardContent>
   </Card>;
 }

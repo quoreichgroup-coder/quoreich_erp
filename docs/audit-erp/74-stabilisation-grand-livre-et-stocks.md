@@ -301,3 +301,29 @@ Limites :
   100 sacs à 5 000, 40 sortis, facture à 5 250, 15 000 au stock et 10 000 en charge ; motif « Casse » au téléphone. Parcours 146 à 149 rejoués.
 - Client : 2 152 tests unitaires ; 206 essais d'écran simulés, dont 1440, 768 et 390 px en français et en anglais.
 - V574 appliquée sur la copie de la base de démonstration. Pas sur la démonstration ni en production.
+
+## 15. Lot F : listes, tablette, téléphone et traduction (sans migration)
+
+Mode d'emploi : `docs/guides/guide-utilisateur-listes-des-stocks.md`.
+
+- **Tableau commun** (`useGrid`) sur les mouvements, articles, dépôts, sites, emplacements, lots, numéros de série, réservations, types de
+  stock, équipements, clôtures, alertes, écarts de comptage et rapports. Le réapprovisionnement et l'historique des clôtures gardent leur tableau.
+- **Mouvements** : colonne « N° de pièce », recherche et total sur toutes les lignes, fiche à une adresse partageable (`?movement=`).
+  La lecture était déjà complète : le constat de la section 9 ne s'applique plus.
+- **Téléphone** : le contrôle des comptages, l'inventaire tournant et les droits passent en cartes. La liste des rôles débordait à 390 px.
+- **Traduction** : tout le module, messages et exports compris. Les feuilles Excel françaises et anglaises se réimportent toutes les deux.
+  Les six pages sont déclarées traduites : l'avertissement « affiché en français » disparaît.
+- **Accessibilité** : liste de définitions invalide sous les totaux (tous les modules qui utilisent `TotalBar`), noms de boutons différents du
+  texte visible, bouton imbriqué dans l’historique des clôtures, graphique du tableau de bord sans texte. Corrigés.
+- Le menu « Disposition » n'est pas affiché dans Stocks. Sa correction reste liée au socle commun.
+
+### Contrôles du lot F (29/12/2026)
+
+- `stocks-tableaux.spec.ts` (nouveau) : les six pages et tous leurs onglets en anglais à 1440, 768 et 390 px :
+  aucun texte français, aucune clé technique, aucun débordement, aucun défaut axe (WCAG 2.2 AA).
+- Écrans simulés des Stocks, Achats et Fournisseurs : 27 fichiers. Quatre écarts trouvés et réglés : deux noms de tableau, un prix affiché
+  « 12,5 » au lieu de « 12,50 », et un test à adapter au nouveau menu de tri.
+- Parcours sur site, vraie base : 146 à 150 (10 essais), 120, 122 à 126, 128, 130 à 133, et 10, 20, 30, 40, 70, 72, 74, 80, 96, 106. Le parcours 73
+  ne s'exécute que sur demande (`E2E_CLOTURE_STOCK`). Six parcours adaptés au nouveau tableau.
+- La fiche partageable et les corrections d'accessibilité sont arrivées après ces parcours : elles sont contrôlées par les écrans simulés.
+- Client : 2 154 tests unitaires. Aucun changement Java ni SQL.

@@ -1,27 +1,35 @@
+import { lazyValue } from "@/i18n/lazy-value";
 import Papa from "papaparse";
+import { i18n, tr } from "@/i18n";
 import { readXlsx } from "@/lib/xlsx";
 import { normalizeImportDecimal, type ImportNumberFormat } from "../../supabase/functions/_shared/import-numbers";
 
-export const INVENTORY_IMPORT_LABELS = {
-  name: "Nom de l’article",
-  code: "Code article",
-  external_id: "Référence externe",
-  item_type: "Type d’article",
-  procurement_mode: "Mode d’approvisionnement",
-  unit_code: "Code unité",
-  unit_id: "Identifiant unité",
-  unit: "Libellé unité",
-  category_code: "Code catégorie",
-  category_id: "Identifiant catégorie",
-  category: "Libellé catégorie",
-  unit_cost: "Coût de référence",
-  selling_price: "Prix de vente",
-  sales_price_currency: "Devise du prix de vente",
-  reorder_level: "Seuil de réapprovisionnement",
-  status: "Statut",
+/** Écritures admises dans l'en-tête d'un fichier, quelle que soit la langue de l'écran : [français, anglais]. */
+const FIELD_HEADERS = {
+  name: ["Nom de l’article", "Item name"],
+  code: ["Code article", "Item code"],
+  external_id: ["Référence externe", "External reference"],
+  item_type: ["Type d’article", "Item type"],
+  procurement_mode: ["Mode d’approvisionnement", "Procurement mode"],
+  unit_code: ["Code unité", "Unit code"],
+  unit_id: ["Identifiant unité", "Unit ID"],
+  unit: ["Libellé unité", "Unit label"],
+  category_code: ["Code catégorie", "Category code"],
+  category_id: ["Identifiant catégorie", "Category ID"],
+  category: ["Libellé catégorie", "Category label"],
+  unit_cost: ["Coût de référence", "Reference cost"],
+  selling_price: ["Prix de vente", "Selling price"],
+  sales_price_currency: ["Devise du prix de vente", "Selling price currency"],
+  reorder_level: ["Seuil de réapprovisionnement", "Reorder threshold"],
+  status: ["Statut", "Status"],
 } as const;
+export type InventoryImportField = keyof typeof FIELD_HEADERS;
+/** Libellés affichés, dans la langue de l'écran. */
+export const INVENTORY_IMPORT_LABELS: Record<InventoryImportField, string> = lazyValue(() => {
+  const written = i18n.language?.startsWith("en") ? 1 : 0;
+  return Object.fromEntries(Object.entries(FIELD_HEADERS).map(([field, texts]) => [field, texts[written]])) as Record<InventoryImportField, string>;
+});
 
-export type InventoryImportField = keyof typeof INVENTORY_IMPORT_LABELS;
 export type InventoryImportMapping = Record<string, InventoryImportField>;
 export type InventoryImportMode = "create" | "update";
 export type InventoryImportError = { row: number; field: string; message: string };
@@ -79,16 +87,16 @@ const historicalHeaders: Record<string, InventoryImportField> = {
 export function inventoryImportFieldLabel(field: string): string {
   if (Object.prototype.hasOwnProperty.call(INVENTORY_IMPORT_LABELS, field)) return INVENTORY_IMPORT_LABELS[field as InventoryImportField];
   if (field === "unit_of_measure") return INVENTORY_IMPORT_LABELS.unit;
-  if (forbiddenHeaders.has(headerKey(field))) return "Stock ou coût moyen";
-  return field === "row" ? "Ligne" : "Colonne non admise";
+  if (forbiddenHeaders.has(headerKey(field))) return tr("inventory:items_import.stock_or_average_cost");
+  return field === "row" ? tr("inventory:items_import.line") : tr("inventory:items_import.column_not_accepted");
 }
 
 export function suggestInventoryImportMapping(headers: string[]): InventoryImportMapping {
   const mapped = new Set<InventoryImportField>();
   const candidates = new Map<string, InventoryImportField>(Object.entries(historicalHeaders));
-  for (const [field, label] of Object.entries(INVENTORY_IMPORT_LABELS)) {
+  for (const [field, texts] of Object.entries(FIELD_HEADERS)) {
     candidates.set(field, field as InventoryImportField);
-    candidates.set(headerKey(label), field as InventoryImportField);
+    for (const text of texts) candidates.set(headerKey(text), field as InventoryImportField);
   }
   return Object.fromEntries(headers.flatMap((header) => {
     const field = candidates.get(headerKey(header));
@@ -99,7 +107,7 @@ export function suggestInventoryImportMapping(headers: string[]): InventoryImpor
 }
 
 export async function readInventoryImportFile(file: File): Promise<InventoryImportFile> {
-  if (file.size > MAX_FILE_BYTES) throw new Error("Le fichier dépasse 8 Mo.");
+  if (file.size > MAX_FILE_BYTES) throw new Error(tr("inventory:items_import.the_file_exceeds_8_mb"));
   let headers: string[];
   let records: SourceRecord[];
   if (/\.xlsx$/i.test(file.name)) {
@@ -117,7 +125,7 @@ export async function readInventoryImportFile(file: File): Promise<InventoryImpo
     const guessed = Papa.parse<string[]>(text, { preview: 8, skipEmptyLines: "greedy", delimitersToGuess: [";", ",", "\t"] });
     const csv = Papa.parse<string[]>(text, { preview: MAX_ROWS + 2, delimiter: guessed.meta.delimiter });
     if (csv.errors.some((error) => error.code !== "UndetectableDelimiter")) {
-      throw new Error("Le CSV est mal formé. Vérifiez ses séparateurs et guillemets.");
+      throw new Error(tr("inventory:items_import.the_csv_is_malformed_check_its"));
     }
     const [head = [], ...lines] = csv.data;
     const keys = head.map(h => h.trim());
@@ -125,30 +133,30 @@ export async function readInventoryImportFile(file: File): Promise<InventoryImpo
     records = lines.flatMap((line, i) => {
       if (line.every(cell => !cell.trim())) return [];
       if (line.length !== keys.length || line.some((cell, col) => !keys[col] && cell.trim())) {
-        throw new Error("Enregistrement CSV " + (i + 2) + " : vérifiez le nombre de colonnes et leurs en-têtes.");
+        throw new Error(tr("inventory:items_import.csv_record", { n: i + 2 }));
       }
       return [{ line: i + 2, values: Object.fromEntries(keys.flatMap((key, col) => key ? [[key, line[col]]] : [])) }];
     });
-    if (csv.meta.truncated || records.length > MAX_ROWS) throw new Error("Le fichier dépasse 5 000 lignes de données.");
+    if (csv.meta.truncated || records.length > MAX_ROWS) throw new Error(tr("inventory:items_import.the_file_exceeds_5_000_data"));
   } else {
-    throw new Error("Choisissez un fichier CSV ou un classeur Excel .xlsx.");
+    throw new Error(tr("inventory:items_import.choose_a_csv_file_or_an"));
   }
-  if (!headers.length || !records.length) throw new Error("Le fichier doit contenir des en-têtes et au moins une ligne de données.");
+  if (!headers.length || !records.length) throw new Error(tr("inventory:items_import.the_file_must_have_headers_and"));
   if (headers.length > MAX_COLUMNS || new Set(headers).size !== headers.length) {
-    throw new Error("Les en-têtes doivent être distincts et le fichier peut contenir au plus 100 colonnes.");
+    throw new Error(tr("inventory:items_import.headers_must_be_unique_and_the"));
   }
   const forbidden = headers.find(header => forbiddenHeaders.has(headerKey(header)));
-  if (forbidden) throw new Error("Colonne « " + forbidden + " » : utilisez le parcours d’ouverture des stocks pour les quantités et leur valorisation.");
+  if (forbidden) throw new Error(tr("inventory:items_import.forbidden", { column: forbidden }));
   return { name: file.name, headers, records };
 }
 
 /** A numeric XLSX cell has a canonical XML value regardless of the file's text locale. */
 function excelDecimal(cell: string): string {
   const parts = /^([+-]?)([0-9]+)(?:\.([0-9]+))?(?:e([+-]?[0-9]+))?$/i.exec(cell);
-  if (!parts) throw new Error("Valeur numérique Excel invalide");
+  if (!parts) throw new Error(tr("inventory:items_import.invalid_excel_number"));
   const [, sign, whole, fraction = "", exponent = "0"] = parts;
   const shift = Number(exponent); // Only the exponent, never the amount.
-  if (Math.abs(shift) > 308) throw new Error("Valeur numérique Excel hors limites");
+  if (Math.abs(shift) > 308) throw new Error(tr("inventory:items_import.excel_number_out_of_range"));
   const digits = whole + fraction;
   const point = whole.length + shift;
   const decimal = point <= 0 ? "0." + "0".repeat(-point) + digits
@@ -166,13 +174,13 @@ export function mapInventoryImportRows(
       const cell = values[header];
       if (!cell?.trim()) continue;
       const value = exactIdentifiers.has(field) ? cell : cell.trim();
-      if (value.length > 4096) throw new Error("Ligne " + line + " · " + inventoryImportFieldLabel(field) + " : valeur trop longue.");
+      if (value.length > 4096) throw new Error(tr("inventory:items_import.field_error", { line, field: inventoryImportFieldLabel(field), reason: tr("inventory:items_import.value_too_long") }));
       if (numericFields.has(field) && numericHeaders?.includes(header)) {
         try {
           const decimal = excelDecimal(value);
           data[field] = numberFormat === "fr" ? decimal.replace(".", ",") : decimal;
         } catch (error) {
-          throw new Error("Ligne " + line + " · " + inventoryImportFieldLabel(field) + " : " + (error as Error).message);
+          throw new Error(tr("inventory:items_import.field_error", { line, field: inventoryImportFieldLabel(field), reason: (error as Error).message }));
         }
       } else {
         // The RPC checks the user's declared format for CSV and Excel text cells.
@@ -212,7 +220,7 @@ export function findDuplicateImportIdentifiers(rows: MappedRow[]): InventoryImpo
       if (!identifier) continue;
       const previous = seen.get(identifier);
       if (previous !== undefined) {
-        errors.push({ row: row.line, field, message: "Cette référence figure déjà à la ligne " + previous + "." });
+        errors.push({ row: row.line, field, message: tr("inventory:items_import.seen", { line: previous }) });
       } else {
         seen.set(identifier,row.line);
       }

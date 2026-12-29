@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/lib/locale-format";
 import { Download, FileSpreadsheet, Package, Plus, Upload, Warehouse } from "lucide-react";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { BulkBar, countSelectedOnPage, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
-import { SortableHead, FilterBar, PaginationBar } from "@/components/DataTableControls";
+import { FilterBar } from "@/components/DataTableControls";
+import { ClearGrid, LedgerTable, RIGHT, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid, type GridColumn } from "@/components/maintenance/common/grid";
 import { InventoryItemsImportDialog } from "@/components/InventoryItemsImportDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
@@ -13,7 +15,6 @@ import { ReplenishmentRulesPanel } from "@/components/Replenishment";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { BULK_LIMIT, CatalogueBulkDialog } from "@/components/inventory-catalog/CatalogueBulkDialog";
 import { CatalogueReadState } from "@/components/inventory-catalog/CatalogueControls";
@@ -27,19 +28,20 @@ import { StockSerialsPanel } from "@/components/StockSerialsPanel";
 import { useInventoryItemCatalog, useWarehouses, type InventoryCatalogueItem, type InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { useInventoryCatalogue } from "@/hooks/use-inventory-catalog";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useTableFeatures } from "@/hooks/use-table-features";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { multiplyDecimalText } from "@/lib/decimal-text";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
-// Colonnes triables : clé de tri, clé de traduction (identifiants, pas du texte affiché).
-const ITEM_COLUMNS = [["code", "code"], ["name", "name"], ["category", "category"], ["typeLabel", "type"], ["quantity", "quantity"],
-  ["average", "average"], ["value", "value"], ["reorder_level", "reorder_level"], ["status", "status"]] as const;
 const formatter = { format: (value: number) => formatNumber(value) };
 const lookUpId = (row: { id: string }) => row.id;
 const csvText = (value: string | null | undefined) =>
   value && (/^[\s\uFEFF]*[=+@-]/.test(value) || /^[\t\r\n]/.test(value)) ? `'${value}` : value ?? "";
+
+const matching = <T,>(rows: T[], search: string, of: (row: T) => (string | null | undefined)[]) => {
+  const q = search.trim().toLowerCase();
+  return q ? rows.filter((row) => of(row).some((value) => value?.toLowerCase().includes(q))) : rows;
+};
 
 const emptyItems: InventoryCatalogueItem[] = [];
 const emptyWarehouses: InventoryWarehouse[] = [];
@@ -73,6 +75,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
   allowLink: boolean; pending?: boolean; error?: unknown; retry: () => void;
 }) {
   const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
+  useTranslation(["inventory", "maintenance"]);
   const itemsQuery = useInventoryItemCatalog();
   const warehousesQuery = useWarehouses();
   const catalogueQuery = useInventoryCatalogue();
@@ -110,13 +113,12 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
     });
   }, [items, warehouses, t]);
 
-  const table = useTableFeatures({ data: itemRows, pageSize: 15, searchableKeys: ["code", "name", "category", "external_id"],
-    filterConfigs: [{ key: "category", label: t("category"), options: [...new Set(itemRows.map((row) => row.category).filter(Boolean))].sort() as string[] }] });
-  const depotTable = useTableFeatures({ data: warehouses, pageSize: 15, searchableKeys: ["code", "name", "address"] });
-  const selection = useSelection<typeof itemRows[number]>(table.processedData, lookUpId);
+  const [search, setSearch] = useState("");
+  const [depotSearch, setDepotSearch] = useState("");
+  const foundItems = useMemo(() => matching(itemRows, search, (row) => [row.code, row.name, row.category, row.external_id]), [itemRows, search]);
+  const foundDepots = useMemo(() => matching(warehouses, depotSearch, (row) => [row.code, row.name, row.address]), [warehouses, depotSearch]);
+  const selection = useSelection<typeof itemRows[number]>(foundItems, lookUpId);
   const selectedIds = new Set(selection.chosen.map(lookUpId));
-  const pageIds = table.pagedData.map(lookUpId);
-  const pageSelected = countSelectedOnPage(selectedIds, pageIds);
   const canSelect = canEdit || canExport;
   const ready = itemsQuery.isSuccess && !itemsQuery.isFetching && warehousesQuery.isSuccess;
   const relevantDetail = detail ?? (allowLink && tab === "warehouses" && searchParams.get("depot") ? { kind: "warehouse", id: searchParams.get("depot")! }
@@ -135,12 +137,6 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
     }
   }
 
-  function openDetail(event: MouseEvent<HTMLElement>, target: OpenDetail) {
-    if (event.currentTarget !== event.target && (event.target as Element).closest("button, input, label, a")) return;
-    detailTrigger.current = event.currentTarget.querySelector<HTMLButtonElement>("[data-detail-opener]");
-    setDetail(target);
-  }
-
   function startForm(button: HTMLElement, next: OpenForm) {
     formTrigger.current = button;
     setForm(next);
@@ -149,7 +145,7 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
   function saveResult() { setForm(null); setResult(t("saved")); }
   function exportItems(format: ExportFormat, selected = false) {
     if (!canExport || !ready) return;
-    const dataset = selected ? selection.chosen : table.processedData;
+    const dataset = selected ? selection.chosen : itemGrid.rows;
     if (!dataset.length) return;
     const safe = format === "csv" ? csvText : (value: string | null | undefined) => value ?? "";
     const rows = dataset.map((row) => {
@@ -179,24 +175,55 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
   function exportDepots(format: ExportFormat) {
     if (!canExport || !warehousesQuery.isSuccess) return;
     const safe = format === "csv" ? csvText : (value: string | null | undefined) => value ?? "";
-    const rows = depotTable.processedData.map((row) => ({ code: safe(row.code), name: safe(row.name), address: safe(row.address),
+    const rows = depotGrid.rows.map((row) => ({ code: safe(row.code), name: safe(row.name), address: safe(row.address),
       purpose: t(`purposeValue.${row.purpose || "stock"}`), status: row.status }));
     exportTable(format, rows, (["code", "name", "address", "purpose", "status"] as const).map((key) => ({ key, header: t(key) })), "depots", t("depots"));
   }
 
-  const exportDisabled = tab === "warehouses" ? !warehousesQuery.isSuccess || !depotTable.totalItems : !ready || !table.totalItems;
-  const itemColumns = [
-    ...(canSelect ? [{ label: t("selection"), kind: "selection" as const }] : []),
-    { label: t("code"), kind: "primary", sortable: true }, { label: t("name"), wide: true, sortable: true },
-    { label: t("category") }, { label: t("type") }, { label: t("quantity"), sortable: true },
-    { label: t("average") }, { label: t("value") }, { label: t("reorder_level") }, { label: t("status") },
-  ] satisfies MobileTableColumn[];
-  const depotColumns = [
-    { label: t("code"), kind: "primary", sortable: true }, { label: t("name"), wide: true, sortable: true },
-    { label: t("address"), wide: true }, { label: t("purpose") }, { label: t("status") },
-  ] satisfies MobileTableColumn[];
+  const statusLabel = (status: string | null, alert = false) => t(status === "inactive" ? "inactive" : alert ? "lowStock" : "active");
   const statusBadge = (status: string | null, alert = false) => <StatusBadge
-    status={status === "inactive" ? "neutral" : alert ? "warning" : "success"} label={t(status === "inactive" ? "inactive" : alert ? "lowStock" : "active")} />;
+    status={status === "inactive" ? "neutral" : alert ? "warning" : "success"} label={statusLabel(status, alert)} />;
+  const opener = (kind: OpenDetail["kind"], row: { id: string; code: string }) => <Button data-detail-opener={row.id} variant="link" size="sm"
+    className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:whitespace-nowrap"
+    aria-label={t(kind === "item" ? "openItem" : "openDepot", { code: row.code })} onClick={(event) => {
+      event.stopPropagation(); detailTrigger.current = event.currentTarget; setDetail({ kind, id: row.id });
+    }}>{row.code}</Button>;
+  type ItemRow = typeof itemRows[number];
+  // Un service ou un article non stocké n'a ni quantité, ni coût moyen, ni valeur.
+  const stockFigure = (key: "quantity" | "average" | "value", unit = false): GridColumn<ItemRow> => ({ key, label: t(key), ...RIGHT,
+    text: (row) => (row.item_type === "stock" ? formatter.format(row[key]) : null), sort: (row) => (row.item_type === "stock" ? row[key] : null),
+    cell: (row) => (row.item_type === "stock" ? `${formatter.format(row[key])}${unit ? ` ${row.unit ?? ""}` : ""}` : "—") });
+  const itemGrid = useGrid<ItemRow>("stock-items", [
+    ...(canSelect ? [{ key: "select", label: t("selection"), kind: "selection" as const, pin: "start" as const,
+      render: (row: ItemRow) => <SelectCell sel={selection} id={row.id} label={t("selectItem", { code: row.code })} /> }] : []),
+    { key: "code", label: t("code"), kind: "primary", text: (row) => row.code, cell: (row) => opener("item", row) },
+    text("name", t("name"), (row) => row.name, { wide: true, cellClassName: "font-medium [overflow-wrap:anywhere] md:min-w-32" }),
+    text("category", t("category"), (row) => row.category, { filter: "values", cellClassName: "[overflow-wrap:anywhere]" }),
+    text("type", t("type"), (row) => row.typeLabel, { filter: "values" }),
+    stockFigure("quantity", true), stockFigure("average"), stockFigure("value"),
+    { key: "reorder_level", label: t("reorder_level"), ...RIGHT, text: (row) => (row.reorder_level == null ? null : formatter.format(Number(row.reorder_level))),
+      sort: (row) => (row.reorder_level == null ? null : Number(row.reorder_level)), cell: (row) => (row.reorder_level == null ? "—" : formatter.format(Number(row.reorder_level))) },
+    text("status", t("status"), (row) => statusLabel(row.status, row.alert), { filter: "values", cell: (row) => statusBadge(row.status, row.alert) }),
+  ], foundItems);
+  const depotGrid = useGrid<InventoryWarehouse>("stock-warehouses", [
+    { key: "code", label: t("code"), kind: "primary", text: (row) => row.code, cell: (row) => opener("warehouse", row) },
+    text("name", t("name"), (row) => `${row.name}${row.is_default ? ` · ${t("default")}` : ""}`, { wide: true, cellClassName: "font-medium [overflow-wrap:anywhere] md:min-w-32" }),
+    text("address", t("address"), (row) => row.address, { wide: true, cellClassName: "[overflow-wrap:anywhere]" }),
+    text("purpose", t("purpose"), (row) => t(`purposeValue.${row.purpose || "stock"}`), { filter: "values" }),
+    text("status", t("status"), (row) => statusLabel(row.status), { filter: "values", cell: (row) => statusBadge(row.status) }),
+  ], foundDepots);
+  const itemPage = useLedgerPage(itemGrid, search);
+  const depotPage = useLedgerPage(depotGrid, depotSearch);
+  const pageIds = itemPage.rows.map(lookUpId);
+  const pageSelected = countSelectedOnPage(selectedIds, pageIds);
+  // Un article masqué par la recherche ou un filtre ne reste pas dans une action groupée.
+  const { clear: clearSelection } = selection, view = `${itemGrid.filterKey}|${search}`;
+  useEffect(() => { clearSelection(); }, [view, clearSelection]);
+  const openRow = (kind: OpenDetail["kind"], id: string) => {
+    detailTrigger.current = document.querySelector<HTMLButtonElement>(`[data-detail-opener="${CSS.escape(id)}"]`);
+    setDetail({ kind, id });
+  };
+  const exportDisabled = tab === "warehouses" ? !warehousesQuery.isSuccess || !depotGrid.rows.length : !ready || !itemGrid.rows.length;
   const canEditDetail = relevantDetail?.kind === "item" ? canEdit && warehousesQuery.isSuccess : canMove;
   const go = (value: string) => {
     setDetail(null);
@@ -239,9 +266,8 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
         <CatalogueReadState pending={itemsQuery.isPending} error={itemsQuery.error} onRetry={() => void itemsQuery.refetch()} />
         <CatalogueReadState error={warehousesQuery.error} onRetry={() => void warehousesQuery.refetch()} />
         <Card><CardContent className="p-0">
-          <FilterBar search={table.search} onSearch={(value) => { selection.clear(); table.setSearch(value); table.setPage(0); }}
-            filters={table.filters} onFilter={(key, value) => { selection.clear(); table.setFilter(key, value); }}
-            onClear={() => { selection.clear(); table.clearFilters(); }} filterConfigs={table.filterConfigs} activeCount={table.activeFilterCount} searchPlaceholder={t("searchItems")} />
+          <FilterBar search={search} onSearch={setSearch} filters={{}} onFilter={() => undefined} onClear={() => setSearch("")}
+            filterConfigs={[]} activeCount={0} searchPlaceholder={t("searchItems")} />
           {canSelect && <BulkBar count={selection.chosen.length} onClear={selection.clear}>
             {pageSelected > 0 && pageSelected < pageIds.length &&
               <span role="status">{t("partial")}</span>}
@@ -250,66 +276,24 @@ function InventoryMasterDataContent({ allowLink, pending, error, retry }: {
             {canExport && <Button size="sm" variant="outline" disabled={!ready} onClick={() => exportItems("csv", true)}>{t("exportSelected")}</Button>}
             {selection.chosen.length > BULK_LIMIT && <span>{t("bulkLimit", { count: BULK_LIMIT })}</span>}
           </BulkBar>}
-          <Table aria-label={t("items")} mobileColumns={itemColumns}>
-            <TableHeader><TableRow className="bg-muted/30">
-              {canSelect && <SelectAllHead sel={selection} pageIds={pageIds} label={t("selectPage")} />}
-              {ITEM_COLUMNS
-                .map(([key, label]) => <SortableHead key={key} label={t(label)} sortKey={key} sort={table.sort} onSort={table.toggleSort} />)}
-            </TableRow></TableHeader>
-            <TableBody>
-              {itemsQuery.isSuccess && table.pagedData.length === 0 && <TableRow>
-                <TableCell colSpan={itemColumns.length} className="text-center text-muted-foreground">{t("noItems")}</TableCell>
-              </TableRow>}
-              {itemsQuery.isSuccess && table.pagedData.map((row) => <TableRow key={row.id} data-testid="item-row" className="cursor-pointer"
-                onClick={(event) => openDetail(event, { kind: "item", id: row.id })}>
-                {canSelect && <SelectCell sel={selection} id={row.id} label={t("selectItem", { code: row.code })} />}
-                <TableCell><Button data-detail-opener variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:whitespace-nowrap"
-                  aria-label={t("openItem", { code: row.code })} onClick={(event) => {
-                    event.stopPropagation(); detailTrigger.current = event.currentTarget; setDetail({ kind: "item", id: row.id });
-                  }}>{row.code}</Button></TableCell>
-                <TableCell className="font-medium [overflow-wrap:anywhere] md:min-w-32">
-                  <span className="block md:max-w-64 md:truncate" title={row.name}>{row.name}</span>
-                </TableCell>
-                <TableCell className="[overflow-wrap:anywhere]">{row.category || "—"}</TableCell><TableCell>{row.typeLabel}</TableCell>
-                <TableCell>{row.item_type === "stock" ? `${formatter.format(row.quantity)} ${row.unit ?? ""}` : "—"}</TableCell>
-                <TableCell>{row.item_type === "stock" ? formatter.format(row.average) : "—"}</TableCell>
-                <TableCell>{row.item_type === "stock" ? formatter.format(row.value) : "—"}</TableCell>
-                <TableCell>{row.reorder_level ?? "—"}</TableCell><TableCell>{statusBadge(row.status, row.alert)}</TableCell>
-              </TableRow>)}
-            </TableBody>
-          </Table>
-          <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={table.pageSize} onPageChange={table.setPage} />
+          {itemsQuery.isSuccess && <>
+            <div className="flex justify-end px-4 empty:hidden"><ClearGrid grid={itemGrid} /></div>
+            <LedgerTable grid={itemGrid} page={itemPage} label={t("items")} rowKey={lookUpId} rowTestId="item-row" onRow={(row) => openRow("item", row.id)} empty={t("noItems")}
+              heads={canSelect ? { select: <SelectAllHead sel={selection} pageIds={pageIds} label={t("selectPage")} /> } : undefined} />
+            {itemGrid.rows.length > 0 && <TotalBar testId="stock-items-total" label={`${t("items")} : ${itemGrid.rows.length}`}
+              values={[[t("value"), `${formatter.format(Math.round(itemGrid.rows.reduce((sum, row) => sum + (row.item_type === "stock" ? row.value : 0), 0) * 100) / 100)} ${currency ?? ""}`]]} />}
+          </>}
         </CardContent></Card>
       </TabsContent>
       <TabsContent value="warehouses">
         <CatalogueReadState pending={warehousesQuery.isPending} error={warehousesQuery.error} onRetry={() => void warehousesQuery.refetch()} />
         <Card><CardContent className="p-0">
-          <FilterBar search={depotTable.search} onSearch={depotTable.setSearch} filters={depotTable.filters} onFilter={depotTable.setFilter}
-            onClear={depotTable.clearFilters} filterConfigs={[]} activeCount={depotTable.activeFilterCount} searchPlaceholder={t("searchDepots")} />
-          <Table aria-label={t("depots")} mobileColumns={depotColumns}>
-            <TableHeader><TableRow className="bg-muted/30">
-              {(["code", "name", "address", "purpose", "status"] as const).map((key) => <SortableHead key={key} label={t(key)} sortKey={key}
-                sort={depotTable.sort} onSort={depotTable.toggleSort} />)}
-            </TableRow></TableHeader>
-            <TableBody>
-              {warehousesQuery.isSuccess && depotTable.pagedData.length === 0 && <TableRow>
-                <TableCell colSpan={depotColumns.length} className="text-center text-muted-foreground">{t("noDepots")}</TableCell>
-              </TableRow>}
-              {warehousesQuery.isSuccess && depotTable.pagedData.map((row) => <TableRow key={row.id} data-testid="warehouse-row" className="cursor-pointer"
-                onClick={(event) => openDetail(event, { kind: "warehouse", id: row.id })}>
-                <TableCell><Button data-detail-opener variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:whitespace-nowrap"
-                  aria-label={t("openDepot", { code: row.code })} onClick={(event) => {
-                    event.stopPropagation(); detailTrigger.current = event.currentTarget; setDetail({ kind: "warehouse", id: row.id });
-                  }}>{row.code}</Button></TableCell>
-                <TableCell className="font-medium [overflow-wrap:anywhere] md:min-w-32">
-                  <span className="block md:max-w-64 md:truncate" title={row.name}>{row.name}{row.is_default && ` · ${t("default")}`}</span>
-                </TableCell>
-                <TableCell className="[overflow-wrap:anywhere]">{row.address || "—"}</TableCell>
-                <TableCell>{t(`purposeValue.${row.purpose || "stock"}`)}</TableCell><TableCell>{statusBadge(row.status)}</TableCell>
-              </TableRow>)}
-            </TableBody>
-          </Table>
-          <PaginationBar page={depotTable.page} totalPages={depotTable.totalPages} totalItems={depotTable.totalItems} pageSize={depotTable.pageSize} onPageChange={depotTable.setPage} />
+          <FilterBar search={depotSearch} onSearch={setDepotSearch} filters={{}} onFilter={() => undefined} onClear={() => setDepotSearch("")}
+            filterConfigs={[]} activeCount={0} searchPlaceholder={t("searchDepots")} />
+          {warehousesQuery.isSuccess && <>
+            <div className="flex justify-end px-4 empty:hidden"><ClearGrid grid={depotGrid} /></div>
+            <LedgerTable grid={depotGrid} page={depotPage} label={t("depots")} rowKey={lookUpId} rowTestId="warehouse-row" onRow={(row) => openRow("warehouse", row.id)} empty={t("noDepots")} />
+          </>}
         </CardContent></Card>
       </TabsContent>
       <TabsContent value="replenishment"><Card><CardContent className="p-4"><ReplenishmentRulesPanel /></CardContent></Card></TabsContent>

@@ -1,3 +1,5 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { invAudit, invRpc } from "@/lib/inventory-api";
 
@@ -33,15 +35,15 @@ export type CampaignCountEntry = { item_id: string; quantity: number };
 export type CampaignStatus = "counting" | "submitted" | "validated" | "cancelled";
 export type CampaignSettingsItemScope = "warehouse" | "assigned" | "all_active";
 export type CampaignItemScope = CampaignSettingsItemScope | "cycle";
-export const CAMPAIGN_SCOPE_LABEL: Record<CampaignItemScope, string> = {
-  warehouse: "Articles suivis dans le dépôt",
-  assigned: "Articles suivis ou affectés au dépôt",
-  all_active: "Tous les articles actifs de la société",
-  cycle: "Inventaire tournant ABC",
-};
-export const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = {
-  counting: "Comptage en cours", submitted: "Soumise", validated: "Validée", cancelled: "Annulée",
-};
+export const CAMPAIGN_SCOPE_LABEL: Record<CampaignItemScope, string> = lazyValue(() => ({
+  warehouse: tr("inventory:campaign.items_tracked_in_the_warehouse"),
+  assigned: tr("inventory:campaign.items_tracked_in_or_assigned_to"),
+  all_active: tr("inventory:campaign.all_active_items_of_the_company"),
+  cycle: tr("inventory:campaign.abc_cycle_counting"),
+}));
+export const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = lazyValue(() => ({
+  counting: tr("inventory:campaign.counting_in_progress"), submitted: tr("inventory:campaign.submitted"), validated: tr("inventory:campaign.validated"), cancelled: tr("inventory:campaign.cancelled"),
+}));
 export type CampaignCatalogRow = {
   id: string;
   reference: string | null;

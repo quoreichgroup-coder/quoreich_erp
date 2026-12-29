@@ -1,4 +1,5 @@
-﻿import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
@@ -54,7 +55,7 @@ export function useInventoryItemCatalog() {
         if (error) throw error;
         if (!data?.length) break;
         const next = (data[data.length - 1] as unknown as InventoryCatalogueItem).id;
-        if (next === cursor) throw new Error("La pagination des articles n’a pas avancé. Rechargez le catalogue.");
+        if (next === cursor) throw new Error(tr("inventory:messages.item_paging_did_not_advance_reload"));
         rows.push(...data as unknown as InventoryCatalogueItem[]);
         cursor = next;
       }
@@ -76,7 +77,7 @@ export function useCreateItem() {
       const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: input });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article créé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success(tr("inventory:messages.item_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -88,7 +89,7 @@ export function useUpdateItem() {
       const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: { ...updates, id } });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article mis à jour"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success(tr("inventory:messages.item_updated")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -116,14 +117,14 @@ export function useCreateWarehouse() {
   const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async (input: WarehouseWrite & { code: string; name: string }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected"));
       if (isApiEnabled()) { await apiPost("/api/v1/inventory/warehouses", input); return; }
       const { error } = await supabase.from("warehouses" as never).insert({ ...input, tenant_id: tenantId! } as never);
       if (error) throw error;
     },
     onSuccess: () => {
       for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Entrepôt créé");
+      toast.success(tr("inventory:messages.warehouse_created"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -134,15 +135,15 @@ export function useUpdateWarehouse() {
   const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async ({ id, ...updates }: WarehouseWrite & { id: string }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected"));
       if (isApiEnabled()) { await apiPatch(`/api/v1/inventory/warehouses/${id}`, updates); return; }
       const { data, error } = await (supabase as any).from("warehouses").update(updates).eq("tenant_id", tenantId).eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « Mouvements de stock » requis.");
+      if (!data?.length) throw new Error(tr("inventory:messages.change_refused_the_stock_movements_right"));
     },
     onSuccess: () => {
       for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Dépôt mis à jour");
+      toast.success(tr("inventory:messages.warehouse_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -222,7 +223,7 @@ export function useCreateStockAdjustment() {
     },
     onSuccess: () => {
       for (const k of STOCK_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Ajustement enregistré");
+      toast.success(tr("inventory:messages.adjustment_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -271,7 +272,7 @@ export function useTransferStock() {
     },
     onSuccess: () => {
       for (const k of STOCK_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Transfert effectué");
+      toast.success(tr("inventory:messages.transfer_done"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -305,7 +306,7 @@ export function useCreateInventoryCount() {
       } as never);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inventory-counts"] }); toast.success("Inventaire créé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inventory-counts"] }); toast.success(tr("inventory:messages.inventory_count_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -322,7 +323,7 @@ export function usePostInventoryCount() {
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["stock-movements"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Inventaire validé");
+      toast.success(tr("inventory:messages.inventory_count_validated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -437,8 +438,8 @@ export async function fetchAllInventoryCloses(
   p: Omit<PagedClosesParams, "page" | "pageSize">,
   opts: FetchAllOpts = {},
 ): Promise<InventoryPeriodClose[]> {
-  if (!opts.tenantId) throw new Error("Aucune société sélectionnée pour cet export.");
-  const stopIfAborted = () => { if (opts.signal?.aborted) throw new Error("Export annulé"); };
+  if (!opts.tenantId) throw new Error(tr("inventory:messages.no_company_selected_for_this_export"));
+  const stopIfAborted = () => { if (opts.signal?.aborted) throw new Error(tr("inventory:messages.export_cancelled")); };
   stopIfAborted();
   const chunkSize = Math.max(100, Math.min(1000, opts.chunkSize ?? 500));
   if (isApiEnabled()) {
@@ -482,11 +483,11 @@ export async function fetchAllInventoryCloses(
     if (next.error) throw next.error;
     const rows = (next.data as unknown as InventoryPeriodClose[]) ?? [];
     if (rows.length === 0) {
-      if (typeof total === "number" && all.length < total) throw new Error("Historique incomplet. Relancez l’export.");
+      if (typeof total === "number" && all.length < total) throw new Error(tr("inventory:messages.incomplete_history_run_the_export_again"));
       break;
     }
     const page = JSON.stringify(rows);
-    if (page === previousPage) throw new Error("La pagination des clôtures n’a pas avancé.");
+    if (page === previousPage) throw new Error(tr("inventory:messages.closing_paging_did_not_advance"));
     previousPage = page;
     all.push(...rows);
     opts.onProgress?.(all.length, total ?? all.length);
@@ -546,7 +547,7 @@ export function useCloseInventoryPeriod() {
       return data as unknown as InventoryPeriodClose | null;
     },
     onMutate: async (period: string) => {
-      const toastId = toast.loading(`Clôture de la période ${period} en cours…`);
+      const toastId = toast.loading(tr("inventory:messages.closing", { period }));
       // Best-effort audit trail: record the launch attempt (RLS-checked).
       if (tenantId && user?.id) {
         await invAudit({
@@ -566,12 +567,12 @@ export function useCloseInventoryPeriod() {
       qc.invalidateQueries({ queryKey: ["inventory-period-locks"] });
       qc.invalidateQueries({ queryKey: ["inventory-close-audit"] });
       const msg = row
-        ? `Période ${period} clôturée — ${row.items_count} article(s), ${formatInventoryNumber(Number(row.total_value))} ${inventoryClosePrintSnapshot(row.snapshot).currency ?? "(devise non figée)"}`
-        : `Période ${period} clôturée`;
+        ? tr("inventory:messages.closed_detail", { period, n: row.items_count, value: formatInventoryNumber(Number(row.total_value)), currency: inventoryClosePrintSnapshot(row.snapshot).currency ?? tr("inventory:messages.currency_not_frozen") })
+        : tr("inventory:messages.closed", { period });
       toast.success(msg, { id: ctx?.toastId });
     },
     onError: async (e: Error, period, ctx) => {
-      toast.error(`Échec clôture ${period} — ${e.message}`, { id: ctx?.toastId });
+      toast.error(tr("inventory:messages.close_failed", { period, reason: e.message }), { id: ctx?.toastId });
       if (tenantId && user?.id) {
         await invAudit({
           tenant_id: tenantId,
@@ -657,7 +658,7 @@ export function useUpdateInventorySettings() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inventory-settings"] });
       qc.invalidateQueries({ queryKey: ["inventory-campaign-preview", tenantId] });
-      toast.success("Paramètres mis à jour");
+      toast.success(tr("inventory:messages.settings_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -764,11 +765,11 @@ export function useSaveRealisableValues() {
 
 export type InventoryRole = "inventory_clerk" | "inventory_manager" | "inventory_controller";
 
-export const INVENTORY_ROLE_LABELS: Array<{ value: InventoryRole; label: string }> = [
-  { value: "inventory_clerk",      label: "Magasinier — saisie mouvements, comptages" },
-  { value: "inventory_manager",    label: "Responsable Stock — ajustements, validation comptages" },
-  { value: "inventory_controller", label: "Contrôleur Stock — supervision, export, audit" },
-];
+export const INVENTORY_ROLE_LABELS: Array<{ value: InventoryRole; label: string }> = lazyValue(() => [
+  { value: "inventory_clerk",      label: tr("inventory:messages.storekeeper_enters_movements_and_counts") },
+  { value: "inventory_manager",    label: tr("inventory:messages.inventory_manager_adjustments_count_validation") },
+  { value: "inventory_controller", label: tr("inventory:messages.inventory_controller_supervision_export_audit") },
+]);
 
 const INV_ROLES: InventoryRole[] = ["inventory_clerk", "inventory_manager", "inventory_controller"];
 
@@ -821,7 +822,7 @@ export function useAssignInventoryRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success("Rôle mis à jour");
+      toast.success(tr("inventory:messages.role_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

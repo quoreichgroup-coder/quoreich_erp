@@ -1,4 +1,6 @@
+import { tr } from "@/i18n";
 import type { DocumentPdf } from "@/lib/document-pdf";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
 import type { CampaignStage, InventoryCampaignItem } from "@/lib/inventory-campaign";
 
 export type StockMovementPrintRow = {
@@ -24,15 +26,13 @@ export type InventoryClosePrintSnapshot = {
   currency: string | null; basis: string | null; asOf: string | null; historical: boolean; lines: InventoryClosePrintLine[];
 };
 
-const numericFormat = new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: 21 });
-
 /** Keep recorded fractions, including small or high-precision average costs. */
 export function formatInventoryNumber(value: number | null | undefined): string {
-  return value === null || value === undefined || !Number.isFinite(Number(value)) ? "—" : numericFormat.format(Number(value));
+  return value === null || value === undefined || !Number.isFinite(Number(value)) ? "—" : formatNumber(Number(value), { maximumFractionDigits: undefined, maximumSignificantDigits: 21 });
 }
 
 export function inventoryCloseBasisLabel(basis: string | null): string {
-  return basis === "month_end_movement_history" ? "Mouvements et frais enregistrés à fin de mois" : basis || "Historique non documenté";
+  return basis === "month_end_movement_history" ? tr("inventory:print.movements_and_costs_recorded_at_month") : basis || tr("inventory:print.undocumented_history");
 }
 
 /** Add the decimal representations received from the source, without binary sum artefacts. */
@@ -77,34 +77,34 @@ function completeTransfers(rows: StockMovementPrintRow[]): boolean {
 export function stockMovementDocument(rows: StockMovementPrintRow[], currency: string | null): Omit<DocumentPdf, "company"> {
   const isTransfer = rows.length > 0 && rows.every((row) => row.type === "transfer_in" || row.type === "transfer_out");
   const complete = isTransfer && completeTransfers(rows);
-  const title = isTransfer ? complete ? "Bon de transfert de stock" : "Relevé de mouvements de transfert"
-    : rows.length && rows.every((row) => row.type === "adjustment") ? "Bon d'ajustement de stock" : "Bon de mouvements de stock";
+  const title = isTransfer ? complete ? tr("inventory:print.stock_transfer_note") : tr("inventory:print.transfer_movement_statement")
+    : rows.length && rows.every((row) => row.type === "adjustment") ? tr("inventory:print.stock_adjustment_note") : tr("inventory:print.stock_movement_note");
   const dates = rows.map((row) => row.date).sort();
-  const currencyLabel = currency?.trim().toUpperCase() || "Non renseignée";
+  const currencyLabel = currency?.trim().toUpperCase() || tr("inventory:print.not_specified");
   const header: [string, string][] = [
-    ["Mouvements", String(rows.length)], ["Période", dates.length ? `${dates[0]} → ${dates.at(-1)}` : "—"],
-    ["Types", [...new Set(rows.map((row) => row.label))].join(", ")],
-    ["Dépôts", [...new Set(rows.map((row) => row.warehouse || "—"))].join(", ")], ["Devise", currencyLabel],
+    [tr("inventory:print.movements"), String(rows.length)], [tr("inventory:print.period"), dates.length ? `${dates[0]} → ${dates.at(-1)}` : "—"],
+    [tr("inventory:print.types"), [...new Set(rows.map((row) => row.label))].join(", ")],
+    [tr("inventory:print.warehouses"), [...new Set(rows.map((row) => row.warehouse || "—"))].join(", ")], [tr("inventory:print.currency"), currencyLabel],
   ];
   const references = [...new Set(rows.map((row) => row.referenceId).filter(Boolean))];
-  if (complete) header.push([references.length === 1 ? "Référence transfert" : "Références transferts", references.join(", ")]);
+  if (complete) header.push([references.length === 1 ? tr("inventory:print.transfer_reference") : tr("inventory:print.transfer_references"), references.join(", ")]);
   const notes = [
-    isTransfer && !complete ? "Ce relevé porte sur les mouvements sélectionnés. Un transfert complet n’est pas établi : aucune association de mouvements historiques n’est supposée." : "",
-    rows.some((row) => !row.unit?.trim()) ? "Les quantités avec unité non renseignée ne sont pas cumulées ; consulter chaque ligne." : "",
-    !currency ? "La devise comptable n’est pas renseignée ; aucune devise n’a été supposée." : "",
+    isTransfer && !complete ? tr("inventory:print.this_statement_covers_the_selected_movements") : "",
+    rows.some((row) => !row.unit?.trim()) ? tr("inventory:print.quantities_without_a_unit_are_not") : "",
+    !currency ? tr("inventory:print.the_accounting_currency_is_not_specified") : "",
   ].filter(Boolean).join("\n");
   return {
     title, fileName: `${complete ? "bon-transfert-stock" : isTransfer ? "releve-transferts-stock" : "bon-mouvements-stock"}-${dates.at(-1) ?? "selection"}`,
     amountInWords: false, orientation: "landscape", currency, header,
-    columns: [{ label: "Date" }, { label: "Type" }, { label: "Article" }, { label: "Dépôt" }, { label: "Unité" },
-      { label: "Quantité", align: "right" }, { label: `Coût unitaire (${currencyLabel})`, align: "right" },
-      { label: `Valeur (${currencyLabel})`, align: "right" }, { label: "Références" }, { label: "Motif" }],
-    rows: rows.map((row) => [row.date, row.label, [row.code, row.name].filter(Boolean).join(" — "), row.warehouse || "—", row.unit || "Non renseignée",
+    columns: [{ label: tr("inventory:print.date") }, { label: tr("inventory:print.type") }, { label: tr("inventory:print.item") }, { label: tr("inventory:print.warehouse") }, { label: tr("inventory:print.unit") },
+      { label: tr("inventory:print.quantity"), align: "right" }, { label: tr("inventory:print.unit_cost_in", { currency: currencyLabel }), align: "right" },
+      { label: tr("inventory:print.value_in", { currency: currencyLabel }), align: "right" }, { label: tr("inventory:print.references") }, { label: tr("inventory:print.reason") }],
+    rows: rows.map((row) => [row.date, row.label, [row.code, row.name].filter(Boolean).join(" — "), row.warehouse || "—", row.unit || tr("inventory:print.not_specified"),
       formatInventoryNumber(row.quantity), formatInventoryNumber(row.unitCost), formatInventoryNumber(row.value),
-      [`Mouvement : ${row.id}`, row.referenceType || row.referenceId ? `Source : ${[row.referenceType, row.referenceId].filter(Boolean).join(" / ")}` : "",
-        row.journalPieceNumber ? `Pièce : ${row.journalPieceNumber}` : "", row.journalEntryId ? `Écriture : ${row.journalEntryId}` : ""].filter(Boolean).join("\n"), row.reason || "—"]),
-    footer: [...quantityTotals(rows, "Quantité nette"), [`Valeur nette (${currency || "devise non renseignée"})`, formatInventoryNumber(decimalTotal(rows.map((row) => row.value))), true]],
-    notes: notes || undefined, signatures: ["Magasinier", "Contrôleur de stock"],
+      [tr("inventory:print.movement_ref", { ref: row.id }), row.referenceType || row.referenceId ? tr("inventory:print.source_ref", { ref: [row.referenceType, row.referenceId].filter(Boolean).join(" / ") }) : "",
+        row.journalPieceNumber ? tr("inventory:print.piece_ref", { ref: row.journalPieceNumber }) : "", row.journalEntryId ? tr("inventory:print.entry_ref", { ref: row.journalEntryId }) : ""].filter(Boolean).join("\n"), row.reason || "—"]),
+    footer: [...quantityTotals(rows, tr("inventory:print.net_quantity")), [tr("inventory:print.net_value_in", { currency: currency || tr("inventory:print.currency_not_specified") }), formatInventoryNumber(decimalTotal(rows.map((row) => row.value))), true]],
+    notes: notes || undefined, signatures: [tr("inventory:print.storekeeper"), tr("inventory:print.inventory_controller")],
   };
 }
 
@@ -123,23 +123,23 @@ export function inventoryClosePrintSnapshot(snapshot: unknown): InventoryClosePr
 export function inventoryCloseDocument(row: InventoryClosePrintRow): Omit<DocumentPdf, "company"> {
   const snapshot = inventoryClosePrintSnapshot(row.snapshot);
   const currency = snapshot.currency;
-  const currencyLabel = currency ?? "devise non figée";
-  const totalLabel = snapshot.historical ? `Total historique à vérifier (${currencyLabel})` : `Valeur totale (${currencyLabel})`;
+  const currencyLabel = currency ?? tr("inventory:print.currency_not_frozen");
+  const totalLabel = snapshot.historical ? tr("inventory:print.total_history", { currency: currencyLabel }) : tr("inventory:print.total_value_in", { currency: currencyLabel });
   return {
-    title: `Clôture de stock — Période ${row.period}`, fileName: `cloture-stock-${row.period}`, amountInWords: false,
+    title: tr("inventory:print.close_title", { period: row.period }), fileName: `cloture-stock-${row.period}`, amountInWords: false,
     orientation: "landscape", currency,
-    header: [["Période", row.period], ["Articles", String(row.items_count)], ["Clôturée le", new Date(row.closed_at).toLocaleString("fr-FR")],
-      ["Clôturée par", row.closed_by || "Non renseigné"], ["Devise figée", currency || "Non renseignée"],
-      ["Situation au", snapshot.asOf || "Non figée"], ["Base de valorisation", inventoryCloseBasisLabel(snapshot.basis)]],
-    columns: [{ label: "Code" }, { label: "Article" }, { label: "Catégorie" }, { label: "Unité" }, { label: "Quantité", align: "right" },
-      { label: `Coût unitaire (${currencyLabel})`, align: "right" }, { label: `Valeur (${currencyLabel})`, align: "right" }],
-    rows: snapshot.lines.map((line) => [line.code, line.name, line.category || "—", line.unit || "Non renseignée",
+    header: [[tr("inventory:print.period"), row.period], [tr("inventory:print.items"), String(row.items_count)], [tr("inventory:print.closed_on"), formatDateTime(row.closed_at, undefined, undefined, true)],
+      [tr("inventory:print.closed_by"), row.closed_by || tr("inventory:print.not_specified_2")], [tr("inventory:print.frozen_currency"), currency || tr("inventory:print.not_specified")],
+      [tr("inventory:print.position_at"), snapshot.asOf || tr("inventory:print.not_frozen")], [tr("inventory:print.valuation_basis"), inventoryCloseBasisLabel(snapshot.basis)]],
+    columns: [{ label: tr("inventory:print.code") }, { label: tr("inventory:print.item") }, { label: tr("inventory:print.category") }, { label: tr("inventory:print.unit") }, { label: tr("inventory:print.quantity"), align: "right" },
+      { label: tr("inventory:print.unit_cost_in", { currency: currencyLabel }), align: "right" }, { label: tr("inventory:print.value_in", { currency: currencyLabel }), align: "right" }],
+    rows: snapshot.lines.map((line) => [line.code, line.name, line.category || "—", line.unit || tr("inventory:print.not_specified"),
       formatInventoryNumber(line.qty), formatInventoryNumber(line.unit_cost), formatInventoryNumber(line.value)]),
-    footer: [...quantityTotals(snapshot.lines.map((line) => ({ unit: line.unit, quantity: line.qty })), "Quantité totale"),
+    footer: [...quantityTotals(snapshot.lines.map((line) => ({ unit: line.unit, quantity: line.qty })), tr("inventory:print.total_quantity")),
       [totalLabel, formatInventoryNumber(row.total_value), true]],
-    notes: snapshot.historical ? "Total historique à vérifier : la devise ou la base de valorisation n’a pas été figée avec cette clôture. Les données enregistrées sont conservées sans reconstitution ni conversion."
-      : "Quantités et valorisation issues de l’instantané de clôture, dans sa devise figée.",
-    signatures: ["Établi par", "Contrôlé par"],
+    notes: snapshot.historical ? tr("inventory:print.historical_total_to_check_the_currency")
+      : tr("inventory:print.quantities_and_valuation_from_the_closing"),
+    signatures: [tr("inventory:print.prepared_by"), tr("inventory:print.checked_by")],
   };
 }
 
@@ -148,14 +148,14 @@ export function inventoryCountSheetDocument({ campaignId, reference, stage, item
   items: InventoryCampaignItem[]; warehouseLabel?: string;
 }): Omit<DocumentPdf, "company"> {
   return {
-    title: stage === "first" ? "Feuille de comptage" : "Feuille de recomptage",
+    title: stage === "first" ? tr("inventory:print.count_sheet") : tr("inventory:print.recount_sheet"),
     fileName: `feuille-${stage === "first" ? "comptage" : "recomptage"}-${reference ?? campaignId}`,
-    amountInWords: false, subtitle: `Campagne ${reference ?? campaignId} · comptage à l'aveugle (quantité théorique non communiquée)`,
-    header: [["Campagne", reference ?? campaignId], ["Dépôt", warehouseLabel?.trim() || "Non renseigné"],
-      ["Passage", stage === "first" ? "Premier comptage" : "Recomptage"], ["Articles", String(items.length)], ["Date du comptage", "____ / ____ / ________"]],
-    columns: [{ label: "Code" }, { label: "Désignation" }, { label: "Unité" }, { label: "Quantité comptée", align: "right" }, { label: "Observations" }],
+    amountInWords: false, subtitle: tr("inventory:print.sheet_subtitle", { ref: reference ?? campaignId }),
+    header: [[tr("inventory:print.campaign"), reference ?? campaignId], [tr("inventory:print.warehouse"), warehouseLabel?.trim() || tr("inventory:print.not_specified_2")],
+      [tr("inventory:print.pass"), stage === "first" ? tr("inventory:print.first_count") : tr("inventory:print.recount")], [tr("inventory:print.items"), String(items.length)], [tr("inventory:print.count_date"), "____ / ____ / ________"]],
+    columns: [{ label: tr("inventory:print.code") }, { label: tr("inventory:print.name") }, { label: tr("inventory:print.unit") }, { label: tr("inventory:print.counted_quantity"), align: "right" }, { label: tr("inventory:print.remarks") }],
     rows: items.map((item) => [item.code, item.name, item.unit ?? "", "", ""]), footer: [],
-    notes: "Compter physiquement chaque article, inscrire la quantité dans l'unité indiquée, puis saisir ou importer la feuille dans QERP.",
-    signatures: ["Compteur", "Contrôleur (autre personne)"],
+    notes: tr("inventory:print.physically_count_each_item_write_the"),
+    signatures: [tr("inventory:print.counter"), tr("inventory:print.controller_another_person")],
   };
 }

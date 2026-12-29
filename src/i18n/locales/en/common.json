@@ -559,6 +559,7 @@
     "noStructure": "No structure"
   },
   "inventoryBatches": {
+    "actions": "Actions",
     "title": "Batches",
     "intro": "Batches of batch-managed items. A receipt without a batch creates one automatically (LOT-…), with an expiry date computed from the item's shelf life; an issue takes the batch with the nearest expiry date first (FEFO).",
     "item": "Item",
@@ -594,6 +595,7 @@
     }
   },
   "inventoryStockTypes": {
+    "actions": "Actions",
     "title": "Stock types",
     "intro": "Only unrestricted stock can be issued (delivery, transfer, adjustment). Receipts of items flagged « receipt into quality inspection » enter quality inspection; a supplier return takes blocked stock first, then quality inspection.",
     "loading": "Loading stock types…",
@@ -654,6 +656,7 @@
     "saved": "Alternative units saved"
   },
   "inventoryReservations": {
+    "actions": "Actions",
     "title": "Reservations",
     "intro": "Stock set aside for a need (site, job, customer). Confirmed sales orders and released maintenance orders already reserve their items; the availability check is set in Inventory → Settings.",
     "new": "New reservation",

@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -7,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { inventoryCampaignNumbering, type CampaignNumbering } from "@/lib/inventory-campaign";
 
 export function InventoryCampaignNumberingCard({ tenantId }: { tenantId: string }) {
+  useTranslation("inventory");
   const client = useQueryClient();
   const key = ["inventory-campaign-numbering", tenantId];
   const current = useQuery({ queryKey: key, queryFn: () => inventoryCampaignNumbering(tenantId), retry: false });
@@ -26,35 +29,35 @@ export function InventoryCampaignNumberingCard({ tenantId }: { tenantId: string 
   });
 
   return <Card>
-    <CardHeader><CardTitle className="text-sm">Références des campagnes d’inventaire</CardTitle></CardHeader>
+    <CardHeader><CardTitle className="text-sm">{tr("inventory:campaign.inventory_campaign_references")}</CardTitle></CardHeader>
     <CardContent className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Choisissez la série utilisée pour les prochaines campagnes. Les références déjà attribuées sont conservées.
+        {tr("inventory:campaign.choose_the_series_used_for_the")}
       </p>
-      {current.isPending && <p role="status">Chargement de la série…</p>}
+      {current.isPending && <p role="status">{tr("inventory:campaign.loading_the_series")}</p>}
       {current.isError && <div role="alert">{current.error.message}{" "}
-        <Button size="sm" variant="outline" onClick={() => void current.refetch()}>Réessayer</Button></div>}
+        <Button size="sm" variant="outline" onClick={() => void current.refetch()}>{tr("inventory:campaign.retry")}</Button></div>}
       {current.isSuccess && <>
-        {!current.data.prefix && <p className="text-sm">Sans série configurée, la campagne utilise sa référence système.</p>}
+        {!current.data.prefix && <p className="text-sm">{tr("inventory:campaign.without_a_series_the_campaign_uses")}</p>}
         <div className="grid gap-3 sm:grid-cols-3">
           {([
-            ["prefix", "Préfixe", prefixInput, 15, "text"],
-            ["width", "Nombre minimal de chiffres", widthInput, 2, "numeric"],
-            ["next", "Prochain numéro", nextInput, 10, "numeric"],
+            ["prefix", tr("inventory:campaign.prefix"), prefixInput, 15, "text"],
+            ["width", tr("inventory:campaign.minimum_number_of_digits"), widthInput, 2, "numeric"],
+            ["next", tr("inventory:campaign.next_number"), nextInput, 10, "numeric"],
           ] as const).map(([field, label, value, maxLength, mode]) => <div key={field} className="flex flex-col justify-end gap-1">
             <Label htmlFor={`inventory-number-${field}`}>{label}</Label>
             <Input id={`inventory-number-${field}`} inputMode={mode} value={value} maxLength={maxLength} disabled={save.isPending}
               onChange={(event) => { save.reset(); setDraft({ ...draft, [field]: event.target.value }); }} />
           </div>)}
         </div>
-        {valid && <p className="text-sm">Prochaine référence : <span className="font-mono">{prefix + String(next).padStart(width, "0")}</span></p>}
+        {valid && <p className="text-sm">{tr("inventory:campaign.next_reference")} <span className="font-mono">{prefix + String(next).padStart(width, "0")}</span></p>}
         {Object.keys(draft).length > 0 && !valid && <p className="text-sm text-muted-foreground">
-          Saisissez un préfixe alphanumérique, une longueur de 1 à 10 chiffres et un prochain numéro qui ne recule pas.
+          {tr("inventory:campaign.enter_an_alphanumeric_prefix_a_length")}
         </p>}
         {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
-        {save.isSuccess && <p role="status">Série enregistrée pour cette société.</p>}
+        {save.isSuccess && <p role="status">{tr("inventory:campaign.series_saved_for_this_company")}</p>}
         <Button size="sm" disabled={save.isPending || !valid || !Object.keys(draft).length}
-          onClick={() => save.mutate({ prefix, width, next })}>Enregistrer la série</Button>
+          onClick={() => save.mutate({ prefix, width, next })}>{tr("inventory:campaign.save_the_series")}</Button>
       </>}
     </CardContent>
   </Card>;

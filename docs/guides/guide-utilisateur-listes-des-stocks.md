@@ -1,0 +1,29 @@
+# Les listes du module Stocks
+
+Écrans : Stocks → Transactions, Données de base, Contrôle, Rapports et Paramètres.
+
+## Trier, filtrer, retrouver
+
+- Le champ de recherche filtre toute la liste, pas seulement la page affichée.
+- Cliquez le titre d'une colonne pour trier, filtrer, déplacer ou masquer la colonne.
+- L'écran garde vos réglages de colonnes. « Effacer les filtres et le tri » retire les filtres et le tri.
+- Le total sous la liste suit les filtres.
+
+## Un mouvement de stock
+
+- La colonne « N° de pièce » porte le numéro du document de stock. « Pièce comptable » porte le numéro au grand livre.
+- Cliquez une ligne pour ouvrir la fiche. L'adresse de la page contient alors ce mouvement : copiez-la pour la partager.
+  La personne doit avoir accès à la même société.
+
+## Actions groupées
+
+Cochez des lignes. La barre qui s'affiche propose les actions que vos droits permettent, comme exporter ou imprimer un bon.
+
+## Sur téléphone
+
+Chaque ligne devient une carte avec le nom de chaque champ. Sur tablette, un tableau large défile de gauche à droite.
+
+## Langue
+
+Tout le module existe en français et en anglais, y compris les messages, les exports et les feuilles de comptage Excel. Une feuille de
+comptage ou d'articles s'importe dans les deux langues, quelle que soit la langue de l'écran. Vos propres libellés ne sont pas traduits.

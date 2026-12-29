@@ -559,6 +559,7 @@
     "noStructure": "Sans structure"
   },
   "inventoryBatches": {
+    "actions": "Actions",
     "title": "Lots",
     "intro": "Lots des articles suivis par lot. Une entrée sans lot crée un lot automatiquement (LOT-…), avec une péremption calculée depuis la durée de vie de l'article ; une sortie prend d'abord le lot dont la péremption est la plus proche (FEFO).",
     "item": "Article",
@@ -594,6 +595,7 @@
     }
   },
   "inventoryStockTypes": {
+    "actions": "Actions",
     "title": "Types de stock",
     "intro": "Seul le stock libre peut sortir (livraison, transfert, ajustement). Les réceptions des articles « réception en contrôle qualité » entrent en contrôle ; un retour fournisseur prend d'abord le stock bloqué, puis le contrôle.",
     "loading": "Chargement des types de stock…",
@@ -654,6 +656,7 @@
     "saved": "Unités alternatives enregistrées"
   },
   "inventoryReservations": {
+    "actions": "Actions",
     "title": "Réservations",
     "intro": "Stock mis de côté pour un besoin (chantier, intervention, client). Les commandes clients confirmées et les ordres de maintenance libérés réservent déjà leurs articles ; le contrôle de disponibilité se règle dans Stocks → Paramètres.",
     "new": "Nouvelle réservation",

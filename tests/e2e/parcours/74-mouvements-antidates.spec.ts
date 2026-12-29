@@ -80,6 +80,8 @@ test("stocks : sortie saisie en retard, refusée ou acceptée selon le réglage"
     await regler(page, "allow");
     await saisir(jour(-1, 28), "-4", null, "Vente saisie en retard");
     await expect(adj).toBeHidden();
+    // Datée du mois passé, la vente peut être au-delà de la première page : on la cherche.
+    await page.getByPlaceholder(/pièce, motif/).fill(article);
     const vente = page.getByTestId("stock-movement-row").filter({ hasText: article }).filter({ hasText: "-4" });
     await expect(vente, "sortie au coût moyen du jour de la saisie : 4 × 15 000").toContainText("60 000");
 
