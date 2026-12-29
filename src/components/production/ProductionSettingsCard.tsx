@@ -10,15 +10,15 @@ import { productionKeys, productionSettingsRequest as rpc } from "@/api/producti
 import { useInventoryItemCatalog } from "@/hooks/use-inventory-data";
 
 type Flag = "approval_second_person" | "backflush_default" | "require_activity_rate" | "release_requires_availability"
-  | "check_confirmed_quantity" | "allow_future_dates";
+  | "check_confirmed_quantity" | "allow_future_dates" | "auto_receipt";
 const CLOSE_CONTROLS = ["off", "info", "warning", "block"] as const;
 const MISSING_COST = ["off", "warning", "block"] as const;
 type Values = Record<Flag, boolean> & { over_receipt_pct: number | string; close_control: typeof CLOSE_CONTROLS[number]; missing_cost_control: typeof MISSING_COST[number] };
 // release_requires_availability was removed by V384: the release follows the Stock availability check. Its label stays for past events.
-const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate", "check_confirmed_quantity", "allow_future_dates"];
+const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate", "check_confirmed_quantity", "auto_receipt", "allow_future_dates"];
 const SWITCH_ID: Record<Flag, string> = { approval_second_person: "production-second-person", backflush_default: "production-backflush-default",
   require_activity_rate: "production-require-rate", release_requires_availability: "production-release-availability",
-  check_confirmed_quantity: "production-check-quantity", allow_future_dates: "production-future-dates" };
+  check_confirmed_quantity: "production-check-quantity", allow_future_dates: "production-future-dates", auto_receipt: "production-auto-receipt" };
 
 export interface ProductionSettings extends Values {
   tenant_id: string;

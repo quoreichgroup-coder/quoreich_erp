@@ -24,7 +24,7 @@ import { ProductionRoutings } from "@/components/production/ProductionRoutings";
 import { ProductionVersions } from "@/components/production/ProductionVersions";
 import { ProductionForecastPreview } from "@/components/production/ProductionForecastPreview";
 import { ProductionDemandPlans } from "@/components/production/ProductionDemandPlans";
-import { ProductionOrders } from "@/components/production/ProductionOrders";
+import { ProductionOrders, ProductionWipTab } from "@/components/production/ProductionOrders";
 import { ProductionConversion } from "@/components/production/ProductionConversion";
 import { ProductionGenealogy } from "@/components/production/ProductionGenealogy";
 import { ProductionSettingsCard } from "@/components/production/ProductionSettingsCard";
@@ -33,7 +33,7 @@ import type { ProductionBom as Bom, ProductionBomSummary, ProductionContext as C
 
 export type ProductionView = "dashboard" | "transactions" | "master-data" | "reporting" | "control" | "settings";
 const VIEW_TABS: Record<ProductionView, string[]> = {
-  dashboard: [], transactions: ["orders", "conversion", "reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"],
+  dashboard: [], transactions: ["orders", "conversion", "wip", "reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"],
   control: ["history", "routing-history", "resource-history", "version-history"], settings: ["rules", "access"],
 };
 
@@ -51,6 +51,7 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
       : view === "master-data" && tab === "routings" ? <ProductionRoutings key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "versions" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} />
       : view === "transactions" && tab === "orders" ? <ProductionOrders key={workspaceKey} tenant={tenant.data} />
+      : view === "transactions" && tab === "wip" ? <ProductionWipTab key={workspaceKey} tenant={tenant.data} />
       : view === "transactions" && tab === "conversion" ? <ProductionConversion key={workspaceKey} tenant={tenant.data} />
       : view === "transactions" && tab === "version-reviews" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="review" />
       : view === "reporting" && tab === "version-requirements" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="report" />
@@ -67,7 +68,7 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
     <Breadcrumb items={view === "dashboard" ? [{ label: t("moduleTitle") }] : [{ label: t("moduleTitle"), href: "/production" }, { label: t(`view.${view}.title`) }]} />
     <PageHeader title={t(`view.${view}.title`)} description={t(`view.${view}.description`)} />
     {tabs.length ? <Tabs value={tab} onValueChange={value => {
-      const next = new URLSearchParams(params); next.set("tab", value); setParams(next, { replace: true });
+      const next = new URLSearchParams(params); next.set("tab", value); next.delete("order"); setParams(next, { replace: true });
     }}><TabsList className="grid h-auto w-full grid-cols-2 overflow-visible sm:flex sm:w-fit sm:flex-wrap" aria-label={t(`view.${view}.title`)}>{tabs.map(value => <TabsTrigger className="h-auto min-w-0 whitespace-normal break-words px-2 py-2 text-center" key={value} value={value}>{t(`tab.${value}`)}</TabsTrigger>)}</TabsList>
       <TabsContent className="min-w-0 break-words" value={tab}>{content}</TabsContent>
     </Tabs> : content}
