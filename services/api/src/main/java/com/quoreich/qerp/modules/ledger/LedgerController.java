@@ -2,6 +2,7 @@ package com.quoreich.qerp.modules.ledger;
 
 import static com.quoreich.qerp.platform.Sql.args;
 
+import com.quoreich.qerp.platform.ApiRefusal;
 import com.quoreich.qerp.platform.Sql;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -289,6 +290,12 @@ public class LedgerController {
     return sql.call("cancel_vat_return", args("_id", id, "_reason", body.get("reason")));
   }
 
+  @GetMapping("/vat-deferred")
+  @Operation(operationId = "listVatDeferredItems", summary = "TVA à l'encaissement en attente : part exigible et part restante par facture (V544)")
+  public JsonNode vatDeferred() {
+    return sql.list("SELECT * FROM public.vat_deferred_items() ORDER BY side, invoice_date, invoice_number");
+  }
+
   @GetMapping("/vat-settings")
   @Operation(operationId = "getGlVatSettings", summary = "Paramètre TVA de la société (liquidation passée au gel)")
   public JsonNode vatSettings() {
@@ -409,6 +416,12 @@ public class LedgerController {
     return sql.call("gl_opening_ap_concordance", args("_balance_date", date, "_import_id", importId));
   }
 
+  @GetMapping("/opening-ar-concordance")
+  @Operation(operationId = "getGlOpeningArConcordance", summary = "Concordance du 411 repris au grand livre avec les factures clients reprises à la même date (V543)")
+  public JsonNode openingArConcordance(@RequestParam("date") String date, @RequestParam(value = "importId", required = false) UUID importId) {
+    return sql.call("gl_opening_ar_concordance", args("_balance_date", date, "_import_id", importId));
+  }
+
   @GetMapping("/opening-reference")
   @Operation(operationId = "getGlOpeningReference", summary = "Date des soldes de la dernière reprise validée, sinon préparée (lisible avec ap.opening_import)")
   public JsonNode openingReference() {
@@ -418,12 +431,13 @@ public class LedgerController {
   @GetMapping("/opening-settings")
   @Operation(operationId = "getGlOpeningSettings", summary = "Paramètre du contrôle de concordance des reprises (off, warn, block)")
   public JsonNode openingSettings() {
-    return sql.list("SELECT ap_concordance, updated_at FROM public.gl_opening_settings");
+    return sql.list("SELECT ap_concordance, ar_concordance, updated_at FROM public.gl_opening_settings");
   }
 
   @PutMapping("/opening-settings")
   @Operation(operationId = "setGlOpeningSettings", summary = "Régler le contrôle de concordance des reprises : off, warn (défaut) ou block")
   public JsonNode setOpeningSettings(@RequestBody Map<String, Object> body) {
+    if (body.get("ar_concordance") != null) return sql.call("set_gl_opening_ar_concordance", args("_ar_concordance", body.get("ar_concordance")));
     return sql.call("set_gl_opening_settings", args("_ap_concordance", body.get("ap_concordance")));
   }
 
@@ -651,7 +665,8 @@ public class LedgerController {
   @PutMapping("/annex-notes/{code}/text")
   @Operation(operationId = "saveAnnexNoteText", summary = "Rédiger le commentaire d'une note annexe (droit accounting.annex)")
   public JsonNode saveAnnexNoteText(@PathVariable String code, @RequestBody Map<String, Object> b) {
-    return sql.upsertWith("annex_note_texts", Map.of("note_code", code, "period_end", b.get("period_end"), "body", b.get("body")),
+    if (b.get("period_end") == null) throw new ApiRefusal(400, "Date d'arrêté obligatoire");
+    return sql.upsertWith("annex_note_texts", Map.of("note_code", code, "period_end", b.get("period_end"), "body", b.get("body") == null ? "" : b.get("body")),
         Set.of("note_code", "period_end", "body", "updated_at", "updated_by"), List.of("tenant_id", "note_code", "period_end"),
         Map.of("updated_at", "now()", "updated_by", "auth.uid()"));
   }

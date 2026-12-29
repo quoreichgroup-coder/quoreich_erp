@@ -154,7 +154,7 @@ export default function GLMasterData() {
           {canExport && <ExportButtons label={tr("gl:master_data.exporter_le_plan")} rows={chartExportRows(accounts as any[])} columns={CHART_EXPORT_COLUMNS} filename="plan-comptable" sheetName="Plan comptable" />}
           <Button variant="outline" size="sm" className="h-8 text-xs" asChild><Link to="/journal/charts?tab=import">{tr("gl:master_data.importer")}</Link></Button>
           <Button variant="outline" size="sm" className="h-8 text-xs" onClick={() => setShowAttributes(true)}>{tr("gl:master_data.attributs_personnalises")}</Button>
-          <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setShowCreateDialog(true)}><Plus className="w-3.5 h-3.5" /> {tr("gl:master_data.ajouter_un_compte")}</Button>
+          <Button size="sm" className="h-8 text-xs gap-1.5" disabled={!canEditChart} title={canEditChart ? undefined : tr("gl:master_data.droit_plan_requis")} onClick={() => setShowCreateDialog(true)}><Plus className="w-3.5 h-3.5" /> {tr("gl:master_data.ajouter_un_compte")}</Button>
         </div>} />
 
       <ChartOfAccountsAudit />
@@ -218,7 +218,7 @@ export default function GLMasterData() {
               { ...amount<AccountWithBalance>("debit", tr("gl:master_data.debit"), (a) => a.debit_total), cell: (a) => a.debit_total ? fmt(a.debit_total) : "—" },
               { ...amount<AccountWithBalance>("credit", tr("gl:master_data.credit"), (a) => a.credit_total), cell: (a) => a.credit_total ? fmt(a.credit_total) : "—" },
               { key: "balance", label: tr("gl:master_data.solde"), ...RIGHT, text: (a) => fmt(Math.abs(a.balance)), sort: (a) => Math.abs(a.balance), cell: (a) => <span className="font-medium">{fmt(Math.abs(a.balance))}</span> },
-              { key: "actions", label: tr("gl:master_data.actions"), kind: "actions", pin: "end", cell: (a) => (
+              { key: "actions", label: tr("gl:master_data.actions"), kind: "actions", pin: "end", cell: (a) => canEditChart && (
                 <div className="flex items-center gap-1" onClick={e => e.stopPropagation()}>
                   <Button aria-label={tr("gl:master_data.modifier")} variant="ghost" type="button" size="icon" className="md:h-7 md:w-7" title={tr("gl:master_data.modifier")} onClick={() => setEditAccount(a)}><Pencil className="w-3.5 h-3.5 text-muted-foreground" /></Button>
                   {a.is_active && <Button aria-label={tr("gl:master_data.desactiver")} variant="ghost" type="button" size="icon" className="md:h-7 md:w-7" title={tr("gl:master_data.desactiver")} onClick={() => setDeactivateAccount(a)}><Trash2 className="w-3.5 h-3.5 text-muted-foreground" /></Button>}
@@ -251,8 +251,8 @@ export default function GLMasterData() {
             )}
             <DialogFooter>
               {selectedAccount.is_active && canEditChart && <Button variant="outline" disabled={nextCode.isPending} onClick={() => nextCode.mutate(selectedAccount)}>{tr("gl:numbering.create_sub_account")}</Button>}
-              {selectedAccount.is_active && <Button variant="outline" className="text-destructive" onClick={() => { setDeactivateAccount(selectedAccount); setSelectedAccount(null); }}>{tr("gl:master_data.desactiver")}</Button>}
-              <Button className="gap-1.5" onClick={() => { setEditAccount(selectedAccount); setSelectedAccount(null); }}><Pencil className="w-3.5 h-3.5" /> {tr("gl:master_data.modifier")}</Button>
+              {canEditChart && selectedAccount.is_active && <Button variant="outline" className="text-destructive" onClick={() => { setDeactivateAccount(selectedAccount); setSelectedAccount(null); }}>{tr("gl:master_data.desactiver")}</Button>}
+              {canEditChart && <Button className="gap-1.5" onClick={() => { setEditAccount(selectedAccount); setSelectedAccount(null); }}><Pencil className="w-3.5 h-3.5" /> {tr("gl:master_data.modifier")}</Button>}
             </DialogFooter>
           </SidePanelContent>
         </Dialog>

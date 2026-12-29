@@ -39,17 +39,17 @@ BEGIN
  INSERT INTO public.items(id,tenant_id,code,name,unit_id,procurement_mode) VALUES(product,t,'ORD-P','Order product',unit,'manufactured'),
   (component,t,'ORD-C','Order component',unit,'purchased');
  INSERT INTO public.production_boms(id,tenant_id,code,site_id,item_id,unit_id,base_quantity,created_by,updated_by,state,valid_from,valid_until)
- VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2027-01-01','2030-01-01');
+ VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2026-01-01','2030-01-01');
  INSERT INTO public.production_bom_lines(tenant_id,bom_id,position,item_id,unit_id,quantity) VALUES(t,bom,10,component,unit,7);
  INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason)
- VALUES(t,component,'adjustment',100,50,wh,'2027-03-01',admin,'posted','Stock initial');
+ VALUES(t,component,'adjustment',100,50,wh,'2026-03-01',admin,'posted','Stock initial');
 
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  binding:=public.production_resources('bind',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'site_id',site,'work_center_id',wc,'source_version',1));
  routing:=public.production_routing('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'source_bom_id',bom,'source_bom_version',1,
   'name','Order assembly','operations',jsonb_build_array(jsonb_build_object('name','Assembly','binding_id',binding->'id','binding_version',1,'setup_minutes','10','run_minutes','2'))));
- routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2027-02-01','valid_until','2029-01-01'));
+ routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2026-02-01','valid_until','2029-01-01'));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reviewer)::text,true);
  routing:=public.production_routing('approve',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',2));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
@@ -68,11 +68,11 @@ BEGIN
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  o:=public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id','quantity','30',
-  'start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+  'start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
  o:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','row_version',1));
  IF o->>'status'<>'released' THEN RAISE EXCEPTION 'First order not released: %',o; END IF;
  o2:=public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id','quantity','15',
-  'start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+  'start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
  PERFORM pg_temp.pp_order_refusal('block: releasing beyond free stock net of reservations is refused','release',
   jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','row_version',1),'QG057');
  IF public.production_order('read',jsonb_build_object('expected_tenant',t,'id',o2->'id'))->>'status'<>'created' THEN
@@ -102,23 +102,23 @@ BEGIN
  EXECUTE 'RESET ROLE';
  UPDATE public.inventory_settings SET availability_check='block' WHERE tenant_id=t;
  EXECUTE 'SET LOCAL ROLE authenticated';
- o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+ o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-02',
   'lines',jsonb_build_array(jsonb_build_object('component_id',o->'components'->0->>'id','quantity','10'))));
  -- Stock 90, réservé par l'ordre 70 − 10 = 60 : 31 de plus est refusé, 30 passe.
  BEGIN
   PERFORM public.stock_reservation('create',jsonb_build_object('item_id',component,'warehouse_id',wh,'quantity','31',
-   'needed_date','2027-03-03','reason','Besoin atelier'));
+   'needed_date','2026-03-03','reason','Besoin atelier'));
   RAISE EXCEPTION 'A manual reservation beyond free stock net of the production order was accepted';
  EXCEPTION WHEN SQLSTATE 'QG057' THEN NULL;
  END;
  r:=public.stock_reservation('create',jsonb_build_object('item_id',component,'warehouse_id',wh,'quantity','30',
-  'needed_date','2027-03-03','reason','Besoin atelier'));
+  'needed_date','2026-03-03','reason','Besoin atelier'));
  RAISE NOTICE 'PASS an issue reduces the reservation and Stock counts it: 60 + 31 > 90 refused, 60 + 30 accepted';
  PERFORM public.stock_reservation('cancel',jsonb_build_object('id',r->>'id','reason','Essai'));
  o:=public.production_order('complete',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id',
   'row_version',(o->>'row_version')::integer));
  r:=public.stock_reservation('create',jsonb_build_object('item_id',component,'warehouse_id',wh,'quantity','90',
-  'needed_date','2027-03-03','reason','Besoin atelier'));
+  'needed_date','2026-03-03','reason','Besoin atelier'));
  RAISE NOTICE 'PASS a completed order frees its reservation: 90 reservable again';
 
  EXECUTE 'RESET ROLE';

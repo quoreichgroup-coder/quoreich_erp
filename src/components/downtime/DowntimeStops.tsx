@@ -2,7 +2,8 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { downtimeStopRequest } from "@/api/downtime";
-import { DowntimeStopDialog } from "@/components/downtime/DowntimeStopDialog";
+import { DowntimeChecks } from "@/components/downtime/DowntimeChecks";
+import { DowntimeStopPanel } from "@/components/downtime/DowntimeStopPanel";
 import { ExportMenu } from "@/components/ExportMenu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,7 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { allStops, downtimeStopsKey, useDowntimeRegister, type StopFilter } from "@/hooks/use-downtime-stops";
-import { duration, exportRows, reasonsFor, showSiteTime, siteNow, type DowntimeStop } from "@/lib/downtime-stops";
+import { duration, exportRows, reasonsFor, showSiteTime, siteNow, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
 const FIELD = "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
@@ -20,15 +21,16 @@ const NO_FILTER: StopFilter = { status: "", point_id: "", from: "", to: "", to_q
 type Declaration = { request_key: string; point_id: string; started: string; ended: string; reason_id: string; observation: string };
 
 /** Arrêts réels : état des points (Contrôle), registre et déclaration (Transactions). */
-export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = "" }: {
-  tenant: string; view: "control" | "transactions"; canDeclare: boolean; canObserve: boolean; pointId?: string;
+export function DowntimeStops({ tenant, view, rights, pointId = "" }: {
+  tenant: string; view: "control" | "transactions"; rights: DowntimeRights; pointId?: string;
 }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState({ ...NO_FILTER, point_id: pointId });
   const [offset, setOffset] = useState(0);
   const [draft, setDraft] = useState<Declaration>();
   const [opened, setOpened] = useState<string>();
+  const [checked, setChecked] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const register = useDowntimeRegister(tenant, filter, offset);
@@ -39,7 +41,7 @@ export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = 
     <Button variant="outline" onClick={() => void register.refetch()}>{t("retry")}</Button></div>;
 
   const points = data.points;
-  const when = (value: string | null) => showSiteTime(value, i18n.language);
+  const when = (value: string | null) => showSiteTime(value);
   const narrow = (values: Partial<StopFilter>) => { setOffset(0); setFilter({ ...filter, ...values }); };
   const change = (values: Partial<Declaration>) => setDraft((current) => current && { ...current, ...values });
   const reasonsOf = (stop: DowntimeStop) => [...new Set(stop.segments.map((part) => part.reason_name ?? t("stops.toQualify")))].join(", ");
@@ -85,10 +87,11 @@ export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = 
         <p className="font-semibold">{t(`states.${point.state}`)}{point.open_stop && ` · ${point.open_stop}`}</p>
         <p className="text-muted-foreground">{point.state === "UNKNOWN" ? t("stops.unknownHelp") : t("stops.since", { at: when(point.state_since) })}</p>
         <div className="flex flex-wrap gap-2">
-          {canObserve && point.state !== "STOPPED" && <Button size="sm" variant="outline" disabled={busy} aria-label={t("stops.confirmRunningOf", { code: point.code })}
+          {rights.observe && point.state !== "STOPPED" && <Button size="sm" variant="outline" disabled={busy} aria-label={t("stops.confirmRunningOf", { code: point.code })}
             onClick={() => void send("confirm_running", { point_id: point.id })}>{t("stops.confirmRunning")}</Button>}
-          {canDeclare && point.state !== "STOPPED" && <Button size="sm" disabled={busy} aria-label={t("stops.declareOf", { code: point.code })}
+          {rights.declare && point.state !== "STOPPED" && <Button size="sm" disabled={busy} aria-label={t("stops.declareOf", { code: point.code })}
             onClick={() => start(point.id)}>{t("stops.declare")}</Button>}
+          <Button size="sm" variant="ghost" aria-label={t("checks.openOf", { code: point.code })} onClick={() => setChecked(point.id)}>{t("checks.open")}</Button>
         </div>
       </CardContent></Card>)}</div>}
 
@@ -108,7 +111,7 @@ export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = 
           {t("stops.onlyToQualify", { count: data.to_qualify })}</label>
         <div className="ml-auto flex flex-wrap gap-2">
           <ExportMenu variant="outline" disabled={busy || data.total === 0} onPick={(format) => void download(format)}>{t("master.export")}</ExportMenu>
-          {canDeclare && <Button disabled={busy || points.length === 0} onClick={() => start(points.length === 1 ? points[0].id : "")}>{t("stops.declare")}</Button>}
+          {rights.declare && <Button disabled={busy || points.length === 0} onClick={() => start(points.length === 1 ? points[0].id : "")}>{t("stops.declare")}</Button>}
         </div>
       </div>
       {data.stops.length === 0 ? <p>{t("stops.empty")}</p> : <Table aria-label={t("stops.title")} mobileColumns={[
@@ -124,7 +127,7 @@ export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = 
         </TableRow>)}</TableBody></Table>}
       {data.total > 25 && <div className="flex flex-wrap items-center gap-3">
         <Button variant="outline" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 25))}>{t("previous")}</Button>
-        <span>{offset + 1}–{offset + data.stops.length} / {data.total}</span>
+        <span>{`${offset + 1}–${offset + data.stops.length} / ${data.total}`}</span>
         <Button variant="outline" disabled={offset + 25 >= data.total} onClick={() => setOffset(offset + 25)}>{t("next")}</Button></div>}
     </>}
 
@@ -157,6 +160,7 @@ export function DowntimeStops({ tenant, view, canDeclare, canObserve, pointId = 
         </form>}
       </DialogContent>
     </Dialog>
-    {opened && <DowntimeStopDialog key={opened} tenant={tenant} id={opened} canDeclare={canDeclare} reasons={master.data?.reasons ?? []} onClose={() => setOpened(undefined)} />}
+    {opened && <DowntimeStopPanel key={opened} tenant={tenant} id={opened} rights={rights} reasons={master.data?.reasons ?? []} onClose={() => setOpened(undefined)} />}
+    {points.filter((point) => point.id === checked).map((point) => <DowntimeChecks key={point.id} tenant={tenant} point={point} rights={rights} onClose={() => setChecked(undefined)} />)}
   </section>;
 }

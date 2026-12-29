@@ -70,7 +70,7 @@ export default function DowntimePreviewPage() {
   }
   const label = (state: string) => t(`states.${state}`, { defaultValue: state });
   return <PageShell>
-    <Breadcrumb items={[{ label: "Downtime", href: "/downtime" }, { label: t("importCsv") }]} />
+    <Breadcrumb items={[{ label: t("module"), href: "/downtime" }, { label: t("importCsv") }]} />
     <PageHeader title={t("import.title")} description={t("import.description")} actions={<Button variant="outline" asChild><Link to="/downtime">{t("import.back")}</Link></Button>} />
     <p className="text-sm font-medium">{t("import.pilot")}</p>
     <p className="text-sm text-muted-foreground">{t("import.scope")}</p>

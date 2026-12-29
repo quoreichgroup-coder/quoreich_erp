@@ -221,4 +221,16 @@ export const FICHIERS_PILOTES = [
   "src/hooks/use-note-editor.ts",
   "src/hooks/use-panel-frame.ts",
   "src/hooks/use-smart-notes.ts",
+  // Module Arrêts (28 déc. 2026)
+  "src/pages/DowntimeWorkspace.tsx",
+  "src/pages/DowntimePreview.tsx",
+  "src/components/downtime/DowntimeChecks.tsx",
+  "src/components/downtime/DowntimeMasterData.tsx",
+  "src/components/downtime/DowntimeReport.tsx",
+  "src/components/downtime/DowntimeRulesCard.tsx",
+  "src/components/downtime/DowntimeShiftPanel.tsx",
+  "src/components/downtime/DowntimeShifts.tsx",
+  "src/components/downtime/DowntimeStopPanel.tsx",
+  "src/components/downtime/DowntimeStops.tsx",
+  "src/components/downtime/DowntimeTrend.tsx",
 ];

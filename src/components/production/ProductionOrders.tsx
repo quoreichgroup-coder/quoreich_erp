@@ -27,6 +27,7 @@ export interface ProductionOrder {
   site_name: string; quantity: Num; start_date: string; due_date: string | null; issue_warehouse_name: string; receipt_warehouse_name: string;
   version_code: string; planned_cost: Num | null; planned_unit_cost: Num | null; issued_value: Num; returned_value: Num; activity_value: Num;
   received_quantity: Num; received_value: Num; actual_cost: Num | null; variance: Num | null; variance_to_stock: Num | null;
+  missing_costs?: { item_code: string; item_name: string; kind: "planned" | "issued" }[];
   components?: OrderComponent[]; operations?: OrderOperation[]; confirmations?: OrderConfirmation[]; movements?: OrderMovement[];
 }
 interface OrderContext {
@@ -192,6 +193,7 @@ function OrderDetail({ tenant, id, context }: { tenant: string; id: string; cont
     if (action === "confirm") setConfirm(f => ({ ...f, yield_quantity: "", scrap_quantity: "", minutes: "", final: false }));
     if ("reason" in data) setReason("");
   }
+  const uncosted = (kind: "planned" | "issued") => (o.missing_costs ?? []).filter(m => m.kind === kind).map(m => `${m.item_code} · ${m.item_name}`).join(", ");
   const summary: [string, Num | null][] = [["plannedCost", o.planned_cost], ["plannedUnitCost", o.planned_unit_cost], ["issued", o.issued_value],
     ["returned", o.returned_value], ["activity", o.activity_value], ["received", o.received_value], ["actualCost", o.actual_cost], ["variance", o.variance]];
   return <Card>
@@ -203,6 +205,10 @@ function OrderDetail({ tenant, id, context }: { tenant: string; id: string; cont
     <CardContent className="space-y-5">
       <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{summary.map(([key, value]) =>
         <div key={key}><dt className="text-muted-foreground">{t(`orders.${key}`)}</dt><dd className="font-medium">{fmt(value, 2)}</dd></div>)}</dl>
+      {!!o.missing_costs?.length && <div role="status" className="space-y-1 break-words rounded-md border border-warning bg-warning/10 p-3 text-sm">
+        {uncosted("planned") && <p>{t(o.status === "created" ? "orders.missingCostCreated" : "orders.missingCostReleased", { items: uncosted("planned") })}</p>}
+        {uncosted("issued") && <p>{t("orders.missingCostIssued", { items: uncosted("issued") })}</p>}
+      </div>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-sm">{t("orders.date")}<Input type="date" value={day} onChange={e => setDay(e.target.value)} /></label>

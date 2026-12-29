@@ -54,7 +54,7 @@ Conception établie le 19/12/2026 avant le code, sur `module/production` (V380).
    Coût prévu unitaire = (Σ composants × coût moyen + Σ minutes / 60 × taux) / quantité.
 3. Sortie : ordre libéré, quantité ≤ disponible, au coût moyen ; composant hors liste refusé (MVP).
 4. Retour : ≤ sorti − retourné, au coût moyen de ses sorties.
-5. Confirmation : minutes ≥ 0, quantités ≥ 0 ; backflush des composants concernés au prorata de la quantité bonne.
+5. Confirmation : minutes ≥ 0, quantités ≥ 0 ; backflush des composants concernés à la dernière opération, au prorata des quantités bonnes **et rebutées**.
 6. Entrée : quantité ≤ commandée × (1 + `over_receipt_pct`) − déjà entrée, au coût prévu unitaire.
 7. Fin technique : plus de sortie, confirmation ni entrée.
 8. Clôture financière : coût réel = sorti − retourné + activité ; écart = réel − entré ; la part encore en stock
@@ -205,3 +205,18 @@ Mesure sur 10 000 ordres et 40 000 mouvements, résultats identiques (PostgreSQL
 | Recherche de 50 lots | 86 ms | 5 ms |
 | Lots d'un ordre | 42 ms | moins de 1 ms |
 | Arbre d'un lot (code inchangé) | 119 ms | 76 ms |
+
+## Justesse comptable (lot 2 après MVP, V551, V552 et V554, 28/12/2026)
+
+| Défaut | Correction |
+|---|---|
+| D1 | L'écart de clôture est une revalorisation datée (`stock_revaluations`), répartie sur les couches de l'ordre encore en stock et rejouée par `inventory_month_end_snapshot`. La part suit les quantités de **cet ordre**, et non plus tout le stock de l'article. Les ordres déjà clôturés sont repris si rien n'a bougé, sinon signalés. |
+| D4 | Une confirmation et sa contre-passation contrôlent la période des Stocks. |
+| D5 | `missing_cost_control` (avertir par défaut, décision du propriétaire) : l'ordre nomme les composants sans coût moyen, le lancement peut être bloqué, une sortie à un coût de 0 reste signalée. |
+| D6 | `wip_post` au dernier jour d'un mois terminé ; `wip_cancel` avec motif contre-passe les deux écritures à leurs dates ; « à refaire » si un fait du mois a changé. |
+| D10 | `production_close_issues` alimente l'étape 14 de `gl_close_checklist`, au niveau `production_settings.close_control` (avertir par défaut). |
+| D13 | `check_confirmed_quantity` (vrai) : enchaînement des opérations et quantité de l'ordre avec `over_receipt_pct`. |
+| D15 | `allow_future_dates` (faux) ; la clôture ne précède pas le dernier fait de l'ordre. |
+
+Une écriture d'écart ou d'en-cours ne se contre-passe plus seule depuis le grand livre. D14 (décision du propriétaire, 28/12/2026) :
+la consommation automatique compte aussi le rebut, calcul inchangé, règle 5 corrigée. Tests : `production-closing.sql`, `production-controls.sql`, `production-missing-cost.sql`, parcours 136.

@@ -521,22 +521,44 @@
       "require_activity_rate": "Exiger un taux horaire sur chaque poste au lancement",
       "release_requires_availability": "Refuser le lancement si un composant manque",
       "over_receipt_pct": "Tolérance d'entrée au-delà de la quantité de l'ordre (%)",
-      "approval_second_person": "Approbation par une autre personne"
+      "approval_second_person": "Approbation par une autre personne",
+      "check_confirmed_quantity": "Contrôler les quantités confirmées",
+      "allow_future_dates": "Accepter les dates futures à l'atelier",
+      "close_control": "Production dans la clôture du grand livre",
+      "missing_cost_control": "Composant sans coût moyen au lancement"
     },
     "help": {
-      "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Désactivé : chaque sortie est saisie.",
+      "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Activé : les composants des pièces bonnes et du rebut sortent à la dernière opération. Désactivé : chaque sortie est saisie.",
       "require_activity_rate": "Activé : un poste sans taux horaire bloque le lancement, le coût n'est jamais calculé à zéro par défaut.",
       "release_requires_availability": "Désactivé : le lancement signale les manques sans bloquer.",
-      "over_receipt_pct": "0 : on n'entre jamais plus que la quantité de l'ordre."
+      "over_receipt_pct": "0 : on n'entre jamais plus que la quantité de l'ordre.",
+      "check_confirmed_quantity": "Activé : une opération ne traite pas plus que les pièces bonnes de la précédente, et la dernière ne dépasse pas l'ordre et sa tolérance.",
+      "allow_future_dates": "Désactivé : une sortie, une confirmation, une entrée ou une clôture datée de demain est refusée.",
+      "close_control": "Ordres terminés à clôturer, en-cours du mois à comptabiliser ou à refaire.",
+      "missing_cost_control": "Un composant sans coût moyen compte pour 0 : le produit entre en stock sous-évalué."
     },
     "itemPolicyForm": "Régler un article",
     "itemPolicyItem": "Article stocké",
     "itemPolicyMode": "Composant",
     "itemPolicyDefault": "selon le réglage de la société",
     "itemPolicyApply": "Appliquer à l'article",
-    "itemPolicyReason": "Motif du réglage de l'article"
+    "itemPolicyReason": "Motif du réglage de l'article",
+    "missingCost": {
+      "off": "Ne pas contrôler",
+      "warning": "Avertir",
+      "block": "Bloquer le lancement"
+    },
+    "closeControl": {
+      "off": "Ne pas contrôler",
+      "info": "Informer",
+      "warning": "Avertir",
+      "block": "Bloquer la clôture"
+    }
   },
   "orders": {
+    "missingCostCreated": "Coût moyen absent : {{items}}. Le coût prévu les comptera pour 0. Entrez-les en stock avec leur prix avant de lancer l'ordre.",
+    "missingCostReleased": "Ordre lancé sans coût moyen pour : {{items}}. Le coût prévu les compte pour 0, donc le produit entre en stock sous-évalué. La clôture de l'ordre reprend le coût réel.",
+    "missingCostIssued": "Sorti à un coût de 0 : {{items}}. Le coût réel de l'ordre est sous-évalué. Vérifiez le prix de leur entrée en stock.",
     "title": "Ordres de fabrication",
     "loading": "Chargement des ordres…",
     "filterStatus": "Statut",
@@ -614,14 +636,22 @@
     "value": "Valeur",
     "wip": {
       "title": "En-cours de fabrication en fin de période",
-      "help": "Valeur des ordres non terminés à la date choisie (sorties − retours + activité − entrées). L'écriture est contre-passée le lendemain.",
-      "date": "Date de fin de période",
+      "help": "Valeur des ordres non terminés au dernier jour du mois choisi (sorties − retours + activité − entrées). L'écriture est contre-passée le lendemain.",
+      "date": "Mois",
       "post": "Comptabiliser l'en-cours",
       "total": "En-cours : {{total}}",
-      "alreadyPosted": "déjà comptabilisé à cette date",
+      "alreadyPosted": "déjà comptabilisé pour ce mois",
       "value": "En-cours",
       "history": "Comptabilisations",
-      "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}"
+      "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}",
+      "monthNotOver": "Mois non terminé : aperçu seulement.",
+      "stale": "À refaire : des faits ont changé",
+      "cancel": "Annuler",
+      "cancelRun": "Annuler l'en-cours du {{date}}",
+      "cancelReason": "Motif de l'annulation",
+      "cancelConfirm": "Annuler l'en-cours",
+      "cancelBack": "Garder",
+      "cancelled": "Annulé par {{actor}} · {{reason}}"
     },
     "batchFor": "Lot pour {{item}}",
     "batchAuto": "Lot automatique",

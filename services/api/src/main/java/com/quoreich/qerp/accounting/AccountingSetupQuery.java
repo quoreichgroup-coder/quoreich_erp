@@ -168,8 +168,10 @@ public class AccountingSetupQuery {
   @Transactional(readOnly = true)
   public List<TaxCodeView> taxCodes() {
     return jdbc.query(
-        "SELECT t.id, t.code, t.name, t.rate, t.gl_account_id, g.code AS account_code, t.is_active"
-            + " FROM tax_codes t LEFT JOIN gl_accounts g ON g.id = t.gl_account_id ORDER BY t.code",
+        "SELECT t.id, t.code, t.name, t.rate, t.gl_account_id, g.code AS account_code, t.is_active,"
+            + " t.exigibility, t.deferred_account_id, d.code AS deferred_code"
+            + " FROM tax_codes t LEFT JOIN gl_accounts g ON g.id = t.gl_account_id"
+            + " LEFT JOIN gl_accounts d ON d.id = t.deferred_account_id ORDER BY t.code",
         (rs, i) ->
             new TaxCodeView(
                 rs.getObject("id", UUID.class),
@@ -178,7 +180,10 @@ public class AccountingSetupQuery {
                 rs.getBigDecimal("rate"),
                 rs.getObject("gl_account_id", UUID.class),
                 rs.getString("account_code"),
-                rs.getBoolean("is_active")));
+                rs.getBoolean("is_active"),
+                rs.getString("exigibility"),
+                rs.getObject("deferred_account_id", UUID.class),
+                rs.getString("deferred_code")));
   }
 
   @Transactional
@@ -189,9 +194,9 @@ public class AccountingSetupQuery {
     }
     requireOwnAccount(in.glAccountId());
     jdbc.update(
-        "INSERT INTO tax_codes (tenant_id, code, name, rate, gl_account_id)"
-            + " VALUES (get_user_tenant_id(auth.uid()), ?, ?, ?, ?)",
-        in.code(), in.name().strip(), in.rate(), in.glAccountId());
+        "INSERT INTO tax_codes (tenant_id, code, name, rate, gl_account_id, exigibility, deferred_account_id)"
+            + " VALUES (get_user_tenant_id(auth.uid()), ?, ?, ?, ?, coalesce(?, 'debit'), ?)",
+        in.code(), in.name().strip(), in.rate(), in.glAccountId(), in.exigibility(), in.deferredAccountId());
     return taxCodes();
   }
 
@@ -200,8 +205,9 @@ public class AccountingSetupQuery {
     requireAdmin();
     requireOwnAccount(in.glAccountId());
     int n = jdbc.update(
-        "UPDATE tax_codes SET name = ?, is_active = ?, gl_account_id = ? WHERE id = ?",
-        in.name().strip(), in.active(), in.glAccountId(), id);
+        "UPDATE tax_codes SET name = ?, is_active = ?, gl_account_id = ?, exigibility = coalesce(?, exigibility),"
+            + " deferred_account_id = CASE WHEN ?::text IS NULL THEN deferred_account_id ELSE ?::uuid END WHERE id = ?",
+        in.name().strip(), in.active(), in.glAccountId(), in.exigibility(), in.exigibility(), in.deferredAccountId(), id);
     if (n == 0) throw new AccountingRefusal(HttpStatus.NOT_FOUND, "Code TVA introuvable");
     return taxCodes();
   }

@@ -1,7 +1,10 @@
+import type { TFunction } from "i18next";
+import { formatNumber } from "@/lib/locale-format";
+
 /** Indicateurs provisoires des arrêts (V434). Les minutes viennent de la base ; l'écran ne recalcule aucune disponibilité. */
 export type DowntimeMeasures = {
   opening: number; scheduled: number; flow: number; minor: number; unscheduled: number; unknown: number; required: number; retained: number;
-  coverage: number | null; availability: number | null; status: "ok" | "unknown" | "no_required";
+  coverage: number | null; availability: number | null; availability_low: number | null; availability_high: number | null; status: "ok" | "unknown" | "no_required";
 };
 export type DowntimeReportPoint = DowntimeMeasures & { id: string; code: string; name: string; line_code: string; site_code: string; stops: number };
 export type DowntimeCause = {
@@ -19,6 +22,14 @@ export type DowntimeContributions = {
   stops: { id: string; number: string; status: "OPEN" | "CLOSED"; point_code: string; line_code: string; started: string; ended: string | null; minutes: number }[];
 };
 export type ReportFilter = { from: string; to: string; site_id: string; line_id: string; point_id: string; shift_id: string };
+
+export const percentText = (value: number) => `${formatNumber(value, { maximumFractionDigits: 2 })}\u00a0%`;
+/** Un chiffre si tout est prouvé, deux bornes s'il manque des preuves, sinon « Non calculable ». */
+export function availabilityText(measures: DowntimeMeasures, t: TFunction<"downtime">): string {
+  if (measures.availability !== null) return percentText(measures.availability);
+  if (measures.availability_low === null || measures.availability_high === null) return t("notCalculable");
+  return t("report.range", { low: percentText(measures.availability_low), high: percentText(measures.availability_high) });
+}
 
 /** Les sept derniers jours, aujourd'hui compris. */
 export function lastSevenDays(today = new Date()): ReportFilter {

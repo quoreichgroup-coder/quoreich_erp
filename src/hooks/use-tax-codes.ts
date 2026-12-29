@@ -22,6 +22,7 @@ async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T>
 interface RawTaxCode {
   id: string; code: string; name: string; rate: number; gl_account_id: string | null; is_active: boolean;
   gl_accounts: { code: string } | null;
+  exigibility: "debit" | "receipt"; deferred_account_id: string | null; deferred: { code: string } | null;
 }
 
 export function useTaxCodes() {
@@ -33,11 +34,12 @@ export function useTaxCodes() {
     queryFn: async (): Promise<TaxCode[]> => {
       if (isApiEnabled()) return apiGet<TaxCode[]>("/api/v1/accounting/tax-codes");
       const rows = await check<RawTaxCode[]>(
-        db.from("tax_codes").select("id, code, name, rate, gl_account_id, is_active, gl_accounts!tax_codes_gl_account_id_tenant_id_fkey(code)").order("code"),
+        db.from("tax_codes").select("id, code, name, rate, gl_account_id, is_active, gl_accounts!tax_codes_gl_account_id_tenant_id_fkey(code), exigibility, deferred_account_id, deferred:gl_accounts!tax_codes_deferred_account_fkey(code)").order("code"),
       );
       return rows.map((r) => ({
         id: r.id, code: r.code, name: r.name, rate: Number(r.rate), active: r.is_active,
         glAccountId: r.gl_account_id ?? undefined, accountCode: r.gl_accounts?.code,
+        exigibility: r.exigibility, deferredAccountId: r.deferred_account_id ?? undefined, deferredAccountCode: r.deferred?.code,
       }));
     },
   });
@@ -53,10 +55,11 @@ function useTaxMutation<I>(run: (i: I) => Promise<unknown>, success: string) {
 }
 
 export function useCreateTaxCode() {
-  return useTaxMutation(async (t: { code: string; name: string; rate: number; glAccountId?: string }) => {
+  return useTaxMutation(async (t: { code: string; name: string; rate: number; glAccountId?: string; exigibility?: "debit" | "receipt"; deferredAccountId?: string }) => {
     if (isApiEnabled()) return apiPost("/api/v1/accounting/tax-codes", { ...t, glAccountId: t.glAccountId || null });
     return check(db.from("tax_codes").insert({
       tenant_id: await fetchTenantId(), code: t.code, name: t.name.trim(), rate: t.rate, gl_account_id: t.glAccountId || null,
+      exigibility: t.exigibility ?? "debit", deferred_account_id: t.deferredAccountId || null,
     }).select("id"));
   }, "Code TVA créé");
 }

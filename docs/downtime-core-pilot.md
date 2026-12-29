@@ -53,8 +53,7 @@ Structure reprise de SAP MII / OEE et validée par le propriétaire le 21/12/202
   (API `POST /api/v1/downtime/master/{action}`), avec contrôle de version et historique `downtime_master_history`.
 - `downtime_pilot_events.event_no` est unique par société, et non plus pour toute la base.
 
-Limites connues : les exceptions datées des calendriers Maintenance ne sont pas encore lues ; la page Quarts reste celle du pilote (Q1 / Q2) jusqu'au
-lot MII-4 (passation) ; le pilote garde ses points `SYN-`. Preuves : `DowntimeDonneesDeBaseIT`, `DowntimeMasterData.test.tsx`, `downtime-master.test.ts`.
+Limites connues : aucune sur ce lot depuis V560 et V561 (exceptions de calendrier lues, page Quarts réelle, pilote retiré des écrans). Preuves : `DowntimeDonneesDeBaseIT`, `DowntimeMasterData.test.tsx`, `downtime-master.test.ts`.
 
 ## Arrêts réels, V433 (lot MII-2, branche locale `module/downtime-mii2`)
 
@@ -99,3 +98,42 @@ Les chiffres sont **provisoires**. Rien n'est figé avant le lot MII-4 : changer
 - **Non calculés ici** : disponibilité d'une ligne (MII-5), MTTR et MTBF (Maintenance), TRS.
 
 Preuves : `DowntimeIndicateursIT`, `DowntimeReport.test.tsx`, parcours sur site 138.
+
+## V560 et V561 : fiabilité (lot A, 28 décembre 2026)
+
+Décisions du propriétaire : D1, D5, D6 et D9 de l'audit du 28/12/2026. Ni publié, ni déployé.
+
+- **Ligne à la date du fait** : `downtime_point_periods` garde la ligne d'un point par période. Changer de ligne (« Sur la nouvelle ligne depuis le »)
+  ou désactiver un point ne réécrit plus le passé. Une période à cheval montre le point une fois par ligne.
+- **Quarts** : deux quarts ouverts le même jour par une exception de calendrier ne comptent plus deux fois le même temps. Le premier garde le temps commun.
+- **Fourchette** : preuve partielle, la disponibilité s'affiche « entre X % et Y % » (temps sans preuve compté arrêté, puis en marche).
+  Sans aucune preuve : « Non calculable ». Le champ officiel `availability` reste vide tant qu'une minute manque de preuve.
+- **Constats** : `confirm_running` accepte une heure passée avec motif ; l'heure de saisie reste à part. `withdraw_check` retire un constat avec motif, sans l'effacer.
+- **Heures d'un arrêt** : `correct` rejoue les contrôles de la déclaration et garde l'ancien horaire et le motif dans l'historique.
+- **Avis** : « C'est une panne » est au choix. L'avis part du début de l'arrêt ; la reprise de la panne appartient à la Maintenance.
+  Si un avis couvre déjà la panne, le refus le nomme et l'écran le propose. L'arrêt mène à l'avis et à son ordre.
+- **Rôles système** : Opérateur (consulter, constater, déclarer), Chef de quart (+ corriger), Responsable des arrêts (+ données de base et règles).
+  Nouveau droit `downtime.correct`. Aucun de ces rôles ne crée d'avis : il faut un rôle de la Maintenance.
+- **Écrans** : arrêt, causes et constats en panneau ; paramètres en onglets ; page Quarts sur les vrais quarts ; pilote `SYN-` retiré.
+  Les tables et l'API du pilote restent en place. L'import CSV reste limité aux données d'essai.
+- **Masqué** : la règle d'arrêt de la ligne, sans effet avant le calcul de ligne (MII-5).
+
+Preuves : `DowntimeFiabiliteIT`, `DowntimeStops.test.tsx`, `DowntimeShifts.test.tsx`, `DowntimeReport.test.tsx`, parcours 160.
+Guides : `docs/guides/guide-utilisateur-arrets.md`, `docs/guides/user-guide-downtime.en.md`.
+
+## V562 et V563 : quart, passation, approbation (lot B, 28 décembre 2026)
+
+Décisions du propriétaire : renvoi avec motif sans circuit de contestation (D3), une autre personne approuve (D8, réglable), accusé manquant signalé sans bloquer (réglable). Ni publié, ni déployé.
+
+- **Relevé** : `downtime_shift_records`, une ligne × un jour × un quart, créé au premier geste. Statuts : en cours, soumis, approuvé, renvoyé. L'accusé est une marque à part ; de nouvelles consignes l'effacent.
+- **Aucun second calcul** : le relevé appelle `downtime_report` pour une ligne, un jour et un quart.
+- **Photographie** : `downtime_shift_revisions` garde une copie immuable par approbation (bornes, pauses, règles, mesures, arrêts, consignes, noms).
+- **Faits tenus** : `downtime_shift_frozen` garde, par point, les parts d'arrêt et les constats coupés au quart. Après chaque geste, `dt_guard_approved` les compare.
+  Il compare des faits, jamais des mesures : reprendre un arrêt resté ouvert, lier un avis ou changer une règle, un quart ou une ligne ne provoque pas de faux refus.
+- **Un nouveau geste qui écrit un arrêt ou un constat doit appeler `dt_guard_approved`**, sous le verrou du point.
+- **Approuver ce qui est affiché** : l'écran renvoie l'empreinte `seen` ; un changement entre-temps donne un refus 40001.
+- **Droits** : `downtime.approve` (Chef de quart, Responsable), `downtime.reopen` (Responsable). L'administrateur a les deux.
+- **Maintenance** : avis et permis ouverts affichés en lecture, à l'instant présent, avec l'accès Maintenance de l'utilisateur.
+- **Limite jusqu'au lot C** : le rapport général reste recalculé, même pour un quart approuvé. L'écran le dit.
+
+Preuves : `DowntimeQuartIT`, `DowntimeConcurrenceIT`, `DowntimeShifts.test.tsx`, `downtime-shifts.test.ts`, parcours 161.

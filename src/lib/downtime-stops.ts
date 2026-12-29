@@ -1,4 +1,5 @@
 import type { DowntimeReason } from "@/lib/downtime-master";
+import { getFormatLocale } from "@/lib/locale-format";
 
 /** Arrêts réels (V433). Les heures sont celles du site, à la minute (« 2026-03-02T08:00 »). */
 export type DowntimePart = {
@@ -8,7 +9,7 @@ export type DowntimePart = {
 export type DowntimeStop = {
   id: string; number: string; status: "OPEN" | "CLOSED" | "CANCELLED"; version: number; point_id: string; point_code: string; point_name: string; line_code: string;
   timezone: string; equipment_code: string | null; started: string; ended: string | null; minutes: number; observation: string | null; cancel_reason: string | null;
-  notice_number: string | null; notice_status: string | null; segments: DowntimePart[];
+  notice_number: string | null; notice_status: string | null; order_id: string | null; order_number: string | null; segments: DowntimePart[];
 };
 export type DowntimePointState = {
   id: string; code: string; name: string; line_code: string; timezone: string; equipment_code: string | null;
@@ -20,8 +21,15 @@ export type DowntimeRegister = {
 export type DowntimeStopDetail = {
   tenant_id: string; stop: DowntimeStop; off_shift_minutes: number;
   shifts: { code: string; name: string; day: string; from: string; until: string; minutes: number }[];
-  history: { version: number; action: string; actor: string | null; at: string }[];
+  history: { version: number; action: string; actor: string | null; at: string; reason: string | null; started: string; ended: string | null }[];
 };
+/** Constat de marche : heure observée et heure de saisie, à l'heure du site. Un constat retiré reste lisible. */
+export type DowntimeCheck = {
+  id: string; observed: string; recorded: string; actor: string | null; reason: string | null;
+  withdrawn: string | null; withdrawn_by: string | null; withdraw_reason: string | null;
+};
+/** Droits de la personne connectée ; la base refuse de toute façon ce qui n'est pas permis. */
+export type DowntimeRights = { observe: boolean; declare: boolean; correct: boolean; notify: boolean };
 /** Part en cours de saisie ; la fin de la dernière est toujours celle de l'arrêt. */
 export type PartDraft = { until: string; reason_id: string; note: string };
 
@@ -30,8 +38,8 @@ export function siteNow(timezone: string, at = new Date()): string {
   return at.toLocaleString("sv-SE", { timeZone: timezone, hour12: false }).slice(0, 16).replace(" ", "T");
 }
 /** Affichage d'une heure de site, sans la convertir dans le fuseau du navigateur. */
-export function showSiteTime(value: string | null, language: string): string {
-  return value ? new Date(`${value.slice(0, 16)}:00Z`).toLocaleString(language, { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
+export function showSiteTime(value: string | null): string {
+  return value ? new Date(`${value.slice(0, 16)}:00Z`).toLocaleString(getFormatLocale(), { timeZone: "UTC", dateStyle: "short", timeStyle: "short" }) : "—";
 }
 export function duration(minutes: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;

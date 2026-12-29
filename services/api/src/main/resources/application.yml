@@ -84,6 +84,11 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  # Réponses JSON compressées : une liste de 1 000 écritures passe d'environ 1,8 Mo à 0,2 Mo sur le réseau.
+  compression:
+    enabled: ${QERP_API_COMPRESSION:true}
+    mime-types: application/json,application/problem+json,text/plain,text/csv
+    min-response-size: 2KB
   error:
     # Jamais de trace de pile ni de message interne dans une réponse HTTP : ils
     # exposent la structure du schéma et les noms de contraintes.

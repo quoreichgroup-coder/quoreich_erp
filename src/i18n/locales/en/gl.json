@@ -488,6 +488,7 @@
     "annuler": "Cancel",
     "enregistrer": "Save",
     "conforme": "Compliant",
+    "information": "Information",
     "exception": "Exception",
     "en_defaut": "Failed"
   },
@@ -961,7 +962,8 @@
     "importer": "Import",
     "attributs_personnalises": "Custom attributes",
     "ajouter_un_compte": "Add an account",
-    "nombre_de_comptes": "{{n}} accounts"
+    "nombre_de_comptes": "{{n}} accounts",
+    "droit_plan_requis": "Right required: manage the chart of accounts"
   },
   "account_statements": {
     "income_title": "Income statement from {{from}} to {{to}}",
@@ -1153,7 +1155,9 @@
     "import_d_ecritures": "Entry import",
     "a_approuver": "To approve",
     "lot_drafts_one": "{{count}} draft",
-    "lot_drafts_other": "{{count}} drafts"
+    "lot_drafts_other": "{{count}} drafts",
+    "periode_v0": "Period {{v0}}",
+    "toutes_les_periodes_titre": "All periods"
   },
   "journal_entries": {
     "nouvelle_ecriture": "New entry",
@@ -1231,7 +1235,8 @@
     "source": "Source",
     "grand_livre": "General ledger",
     "exporter": "Export",
-    "ecritures_page_sur": "{{n}} entries · page {{page}} of {{pages}}"
+    "ecritures_page_sur": "{{n}} entries · page {{page}} of {{pages}}",
+    "axe_sur_compte": "{{axe}} on account {{compte}}"
   },
   "vat": {
     "declaration_de_tva": "VAT return",
@@ -1301,12 +1306,23 @@
       "ar_credit_note": "Customer credit notes",
       "ap_invoice": "Supplier invoices",
       "ap_credit_note": "Supplier credit notes",
-      "expense_report": "Expense reports"
+      "expense_report": "Expense reports",
+      "ar_vat_exigibility": "Customer receipts (deferred VAT)",
+      "ap_vat_exigibility": "Supplier payments (deferred VAT)"
     },
     "side": {
       "output": "Output",
       "input": "Deductible",
       "mixed": "Mixed"
+    },
+    "differee": {
+      "titre": "VAT on receipt still pending",
+      "intro": "VAT invoiced but not yet due: {{output}} to collect, {{input}} to deduct. It enters the return of the month of the payment.",
+      "tiers": "Party",
+      "compte_attente": "Deferral account",
+      "tva_facture": "VAT invoiced",
+      "tva_exigible": "Already due",
+      "tva_en_attente": "Pending"
     }
   },
   "opening_concordance": {
@@ -1327,7 +1343,14 @@
       "block": "Block validation",
       "off": "Off"
     },
-    "validation_bloquee": "Validation blocked: the payables balance does not match the supplier invoices taken over"
+    "validation_bloquee": "Validation blocked: the payables balance does not match the supplier invoices taken over",
+    "clients": {
+      "titre": "Match with the customer balances taken over",
+      "intro": "The receivables balance taken over in the general ledger must equal the total of customer invoices taken over at the same date, account by account.",
+      "rien_a_comparer": "No receivables balance and no invoice taken over at this date.",
+      "autres_dates": "Customer takeover batches dated other than {{date}}: {{lots}}.",
+      "validation_bloquee": "Validation blocked: the receivables balance does not match the customer invoices taken over"
+    }
   },
   "fiscal_calendar": {
     "audit": {
@@ -1335,7 +1358,8 @@
       "fiscal_year_opened": "Fiscal year opened",
       "fiscal_year_closed": "Fiscal year closed",
       "period_closed": "Period closed",
-      "period_reopened": "Period reopened"
+      "period_reopened": "Period reopened",
+      "fiscal_year_reopened": "Fiscal year reopened"
     },
     "status": {
       "not_open": "Not open",
@@ -1347,7 +1371,7 @@
     "unreadable": "Fiscal calendar unreadable: {{message}}",
     "retry": "Retry",
     "title": "Fiscal years and periods",
-    "intro": "A fiscal year lasts twelve months and follows the calendar year by default (SYSCOHADA, AUDCIF art. 7); only the first one may be shorter or longer and start in another month. Each period is closed module by module: operational modules first, the General Ledger last. Reopening requires a reason and starts with the General Ledger. Once closed, a fiscal year cannot be reopened.",
+    "intro": "A fiscal year lasts twelve months and follows the calendar year by default (SYSCOHADA, AUDCIF art. 7); only the first one may be shorter or longer and start in another month. Each period is closed module by module: operational modules first, the General Ledger last. Reopening requires a reason and starts with the General Ledger. A closed fiscal year can only be reopened exceptionally: the latest first, with a reason and a reserved right.",
     "no_year": "No fiscal year defined: only period closings apply. Create the first fiscal year so that the database refuses any entry outside an open fiscal year.",
     "read_only": "Read only: managing fiscal years and closings requires the “Close a period” right.",
     "no_years": "No fiscal year.",
@@ -1365,9 +1389,9 @@
     "next_hint": " — following the last fiscal year, 12 months.",
     "create": "Create the fiscal year",
     "open": "Open",
-    "final_close": "Final closing of the fiscal year",
+    "final_close": "Closing of the fiscal year",
     "all_periods": "Every period of every module must be closed",
-    "confirm_close": "Close fiscal year {{code}} for good? It can never be reopened.",
+    "confirm_close": "Close fiscal year {{code}}? Afterwards, only an exceptional reopening, with a reason, allows changes.",
     "close_year": "Close the fiscal year",
     "period": "Period",
     "cell_closed": "closed",
@@ -1420,7 +1444,13 @@
     "c_credit": "Credit",
     "f_debit": "Total debit",
     "f_credit": "Total credit",
-    "f_gap": "Difference"
+    "f_gap": "Difference",
+    "reopen_year": "Reopen fiscal year",
+    "reopen_year_hint": "Exceptional reopening: the result entry is reversed; periods stay closed and are reopened one by one.",
+    "reopen_year_reason": "Reason for the exceptional reopening of fiscal year {{code}} (recorded in the closing log)",
+    "setting_second": "Reopening a closed year requires a person other than the one who closed it",
+    "setting_second_aria": "Second person to reopen a fiscal year",
+    "setting_second_hint": "Recommended. Turn off only when a single person keeps the books."
   },
   "entry_import": {
     "titre": "Journal entry import",
@@ -1453,7 +1483,10 @@
     "libelle": "Label",
     "prepare": "Prepared",
     "importe": "Imported",
-    "annule": "Cancelled"
+    "annule": "Cancelled",
+    "journal": "Journal",
+    "section": "Analytic section",
+    "colonnes_facultatives": "Optional columns: Journal (journal code; OD when empty) and Analytic section (CODE, or AXIS/CODE; several axes separated by “;”)."
   },
   "batches": {
     "title": "Journal batches",
@@ -1982,5 +2015,14 @@
     "reference": "Framework",
     "reference_long": "Framework account",
     "root": "root {{root}}"
+  },
+  "tax_codes": {
+    "exigibility": "VAT due",
+    "debit": "On invoice",
+    "receipt": "On receipt",
+    "receipt_on": "On receipt ({{account}})",
+    "deferred_account": "Deferral account",
+    "choose_account": "Choose an account",
+    "receipt_hint": "VAT stays on this account until payment, then moves to the VAT account in proportion to the amount paid. The choice is frozen once an invoice is posted."
   }
 }

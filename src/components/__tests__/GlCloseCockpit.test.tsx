@@ -46,6 +46,14 @@ describe("GlCloseCockpit (V364)", () => {
     expect(mocks.close).toHaveBeenCalledWith(expect.objectContaining({ module: "GL", status: "closed" }));
   });
 
+  it("affiche un contrôle « info » sans demander de justification", () => {
+    mocks.checks = [check(9, "PAYROLL", "info")];
+    view();
+    expect(screen.getAllByText("Information").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: /Justifier les exceptions/ })).toBeDisabled();
+    expect(closeButton()).toBeEnabled();
+  });
+
   it("refuse la clôture tant qu'un contrôle bloque", () => {
     mocks.checks = [check(3, "DRAFTS", "fail", true)];
     view();

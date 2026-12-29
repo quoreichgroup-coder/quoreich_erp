@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import type { DowntimePart, DowntimeStop } from "@/lib/downtime-stops";
 import { DowntimeStops } from "./DowntimeStops";
 
@@ -18,7 +19,7 @@ vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data
 const part = (over: Partial<DowntimePart> = {}): DowntimePart => ({ from: "2026-03-02T08:00", until: null, minutes: 240, reason_id: null, reason_code: null, reason_name: null, time_element: "unscheduled", note: null, ...over });
 const stop = (over: Partial<DowntimeStop> = {}): DowntimeStop => ({
   id: "s1", number: "ARR-2026-00001", status: "OPEN", version: 4, point_id: "p1", point_code: "P1", point_name: "Concasseur", line_code: "L1", timezone: "UTC", equipment_code: "EQ-1",
-  started: "2026-03-02T08:00", ended: null, minutes: 240, observation: null, cancel_reason: null, notice_number: null, notice_status: null, segments: [part()], ...over,
+  started: "2026-03-02T08:00", ended: null, minutes: 240, observation: null, cancel_reason: null, notice_number: null, notice_status: null, order_id: null, order_number: null, segments: [part()], ...over,
 });
 const points = [
   { id: "p1", code: "P1", name: "Concasseur", line_code: "L1", timezone: "Asia/Tokyo", equipment_code: "EQ-1", state: "UNKNOWN", state_since: null, open_stop: null },
@@ -26,20 +27,25 @@ const points = [
 ];
 let stops: DowntimeStop[];
 let refusal: Error | undefined;
+let notices: { number: string; title: string; status: string; breakdown: boolean }[];
 type Data = Record<string, unknown> & { limit: number; offset: number };
 const sent = (action: string) => request.mock.calls.filter(([, name]) => name === action).map(([, , data]) => data as Data);
-const show = (view: "control" | "transactions" = "transactions", canWrite = true) => render(<QueryClientProvider client={new QueryClient()}>
-  <DowntimeStops tenant="t-1" view={view} canDeclare={canWrite} canObserve={canWrite} /></QueryClientProvider>);
+const show = (view: "control" | "transactions" = "transactions", canWrite = true) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
+  <DowntimeStops tenant="t-1" view={view} rights={{ observe: canWrite, declare: canWrite, correct: canWrite, notify: canWrite }} /></MemoryRouter></QueryClientProvider>);
 beforeEach(() => {
   stops = [stop()];
   refusal = undefined;
+  notices = [{ number: "AVM-1", title: "Bruit", status: "new", breakdown: false }];
   exported.mockReset();
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string, data: Data) => {
     if (action === "snapshot") return { tenant_id: "t-1", total: stops.length, open: 1, to_qualify: 1, limit: data.limit, offset: data.offset, stops: stops.slice(data.offset, data.offset + data.limit), points };
-    if (action === "detail") return { tenant_id: "t-1", stop: stops[0], off_shift_minutes: 60, history: [{ version: 1, action: "declare", actor: "Awa", at: "2026-03-02T08:05" }],
+    if (action === "detail") return { tenant_id: "t-1", stop: stops[0], off_shift_minutes: 60, history: [{ version: 1, action: "declare", actor: "Awa", at: "2026-03-02T08:05", reason: null, started: "2026-03-02T08:00", ended: "2026-03-02T12:00" },
+        { version: 2, action: "correct", actor: "Issa", at: "2026-03-02T13:00", reason: "Heure du cahier", started: "2026-03-02T08:30", ended: "2026-03-02T12:00" }],
       shifts: [{ code: "JOUR", name: "Jour", day: "2026-03-02", from: "2026-03-02T09:00", until: "2026-03-02T12:00", minutes: 180 }] };
-    if (action === "search_notices") return { notices: [{ number: "AVM-1", title: "Bruit", status: "new" }] };
+    if (action === "search_notices") return { notices };
+    if (action === "checks") return { tenant_id: "t-1", checks: [{ id: "k1", observed: "2026-03-02T08:05", recorded: "2026-03-02T17:00", actor: "Awa", reason: "Oubli", withdrawn: null, withdrawn_by: null, withdraw_reason: null },
+      { id: "k2", observed: "2026-03-01T08:00", recorded: "2026-03-01T08:00", actor: "Awa", reason: null, withdrawn: "2026-03-01T09:00", withdrawn_by: "Issa", withdraw_reason: "Mauvaise machine" }] };
     if (refusal) throw refusal;
     return { tenant_id: "t-1", stop: stops[0] };
   });
@@ -114,7 +120,7 @@ describe("Arrêts réels", () => {
   it("n'annonce jamais en marche un point que personne n'a constaté", async () => {
     show("control");
     expect(await screen.findByTestId("dt-state-P1")).toHaveTextContent("Aucune marche constatée");
-    expect(within(screen.getByTestId("dt-state-P2")).queryByRole("button")).toBeNull();
+    expect(within(screen.getByTestId("dt-state-P2")).queryByRole("button", { name: /Constater|Déclarer/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Constater la marche de P1" }));
     await waitFor(() => expect(sent("confirm_running")[0]).toEqual({ point_id: "p1" }));
   });
@@ -125,6 +131,62 @@ describe("Arrêts réels", () => {
     const dialog = within(await screen.findByRole("dialog"));
     expect(await dialog.findByText("Aucun avis lié.")).toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: /Enregistrer|Créer|Annuler|Fractionner/ })).toBeNull();
+    expect(dialog.queryByText("Corriger les heures")).toBeNull();
     expect(sent("search_notices")).toHaveLength(0);
+  });
+
+  it("corrige les heures avec un motif et montre avant et après", async () => {
+    stops = [stop({ status: "CLOSED", ended: "2026-03-02T12:00" })];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "ARR-2026-00001" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(await dialog.findByText("Corriger les heures"));
+    fireEvent.change(dialog.getByLabelText("Début de l'arrêt"), { target: { value: "2026-03-02T08:30" } });
+    fireEvent.change(dialog.getByLabelText("Motif de la correction"), { target: { value: "Heure du cahier" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer la correction" }));
+    await waitFor(() => expect(sent("correct")[0]).toEqual({ stop_id: "s1", version: 4, started: "2026-03-02T08:30", ended: "2026-03-02T12:00", reason: "Heure du cahier" }));
+    expect(dialog.getByText(/Heures corrigées/)).toHaveTextContent(/08:00.*⇒.*08:30.*Heure du cahier/);
+  });
+
+  it("crée un avis simple par défaut, une panne seulement si on la coche, et propose l'avis de la panne en cours", async () => {
+    notices = [{ number: "AVM-9", title: "Panne", status: "new", breakdown: true }, ...notices];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "ARR-2026-00001" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByLabelText("Avis de cet équipement")).toHaveValue("AVM-9");
+    const breakdown = dialog.getByRole("checkbox", { name: /C'est une panne/ });
+    expect(breakdown).not.toBeChecked();
+    fireEvent.click(dialog.getByRole("button", { name: "Créer un avis" }));
+    await waitFor(() => expect(sent("create_notice")[0]).toEqual({ stop_id: "s1", version: 4 }));
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Créer un avis" })).toBeEnabled());
+    fireEvent.click(breakdown);
+    fireEvent.click(dialog.getByRole("button", { name: "Créer un avis" }));
+    await waitFor(() => expect(sent("create_notice")[1]).toMatchObject({ breakdown: true }));
+  });
+
+  it("mène à l'avis et à son ordre de travail", async () => {
+    stops = [stop({ notice_number: "AVM-1", order_id: "o1", order_number: "OT-7" })];
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "ARR-2026-00001" }));
+    expect(await screen.findByRole("link", { name: "AVM-1" })).toHaveAttribute("href", "/maintenance/transactions?tab=notifications&search=AVM-1");
+    expect(screen.getByRole("link", { name: "Ordre OT-7" })).toHaveAttribute("href", "/maintenance/transactions?tab=orders&order=o1");
+  });
+
+  it("ajoute un constat oublié et en retire un faux, avec un motif", async () => {
+    show("control");
+    fireEvent.click(await screen.findByRole("button", { name: "Constats de P1" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.change(dialog.getByLabelText("Heure observée"), { target: { value: "2026-03-02T08:05" } });
+    fireEvent.change(dialog.getByLabelText("Motif de la saisie tardive"), { target: { value: "Oubli" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Ajouter le constat" }));
+    await waitFor(() => expect(sent("confirm_running")[0]).toEqual({ point_id: "p1", observed: "2026-03-02T08:05", reason: "Oubli" }));
+    expect(await dialog.findByText(/Mauvaise machine/)).toHaveTextContent("Issa");
+    const withdraw = dialog.getAllByRole("button", { name: /^Retirer le constat/ });
+    expect(withdraw).toHaveLength(1);
+    await waitFor(() => expect(withdraw[0]).toBeEnabled());
+    fireEvent.click(withdraw[0]);
+    fireEvent.change(dialog.getByLabelText("Motif du retrait"), { target: { value: "Erreur" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Confirmer le retrait" }));
+    await waitFor(() => expect(sent("withdraw_check")[0]).toEqual({ point_id: "p1", check_id: "k1", reason: "Erreur" }));
   });
 });

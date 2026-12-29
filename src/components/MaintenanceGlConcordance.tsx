@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Table } from "@/components/ui/table";
@@ -108,6 +109,8 @@ export function MaintenanceGlConcordance() {
 
 /** Ordres de maintenance liés à une écriture (audit 65 D10). Rien n'est montré sans accès à la Maintenance. */
 export function EntryMaintenanceOrders({ entryId }: { entryId: string | null | undefined }) {
+  // Montré sous l'écriture d'une facture, dans des écrans qui ne chargent pas ces libellés.
+  useTranslation("gl");
   const allowed = useCanSeeMaintenance();
   const q = useEntryMaintenanceOrders(allowed ? entryId : null);
   if (!q.data?.length) return null;

@@ -21,6 +21,9 @@ export const I18N_READY_PAGES = [
   "/treasury", "/treasury/transactions", "/treasury/master-data", "/treasury/reporting", "/treasury/control", "/treasury/settings",
   // Immobilisations : chaque écran, tous onglets compris.
   "/assets", "/assets/transactions", "/assets/master-data", "/assets/reporting", "/assets/control", "/assets/settings",
+  // Arrêts : chaque écran, tous onglets compris.
+  "/downtime", "/downtime/transactions", "/downtime/master-data", "/downtime/reporting", "/downtime/control", "/downtime/settings",
+  "/downtime/shifts", "/downtime/import",
   "/production", "/production/transactions", "/production/transactions?tab=reviews",
   "/production/transactions?tab=routing-reviews",
   "/production/transactions?tab=version-reviews",

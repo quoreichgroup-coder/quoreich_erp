@@ -39,21 +39,21 @@ BEGIN
  INSERT INTO public.items(id,tenant_id,code,name,unit_id,procurement_mode) VALUES(product,t,'ORD-P','Order product',unit,'manufactured'),
   (component,t,'ORD-C','Order component',unit,'purchased');
  UPDATE public.items SET tracking_mode='batch' WHERE id IN (product,component);
- INSERT INTO public.stock_batches(id,tenant_id,item_id,batch_number,expiry_date) VALUES(ba,t,component,'CA','2027-09-01'),(bb,t,component,'CB','2027-04-01');
+ INSERT INTO public.stock_batches(id,tenant_id,item_id,batch_number,expiry_date) VALUES(ba,t,component,'CA','2026-09-01'),(bb,t,component,'CB','2026-04-01');
  INSERT INTO public.production_boms(id,tenant_id,code,site_id,item_id,unit_id,base_quantity,created_by,updated_by,state,valid_from,valid_until)
- VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2027-01-01','2030-01-01');
+ VALUES(bom,t,'ORD-BOM',site,product,unit,3,admin,admin,'approved','2026-01-01','2030-01-01');
  INSERT INTO public.production_bom_lines(tenant_id,bom_id,position,item_id,unit_id,quantity) VALUES(t,bom,10,component,unit,7);
  INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason,batch_id)
- VALUES(t,component,'adjustment',60,50,wh,'2027-03-01',admin,'posted','Stock initial',ba);
+ VALUES(t,component,'adjustment',60,50,wh,'2026-03-01',admin,'posted','Stock initial',ba);
  INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason,batch_id)
- VALUES(t,component,'adjustment',40,50,wh,'2027-03-01',admin,'posted','Stock initial',bb);
+ VALUES(t,component,'adjustment',40,50,wh,'2026-03-01',admin,'posted','Stock initial',bb);
 
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  binding:=public.production_resources('bind',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'site_id',site,'work_center_id',wc,'source_version',1));
  routing:=public.production_routing('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'source_bom_id',bom,'source_bom_version',1,
   'name','Order assembly','operations',jsonb_build_array(jsonb_build_object('name','Assembly','binding_id',binding->'id','binding_version',1,'setup_minutes','10','run_minutes','2'))));
- routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2027-02-01','valid_until','2029-01-01'));
+ routing:=public.production_routing('submit',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',1,'valid_from','2026-02-01','valid_until','2029-01-01'));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reviewer)::text,true);
  routing:=public.production_routing('approve',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',routing->'id','row_version',2));
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',admin)::text,true);
@@ -72,13 +72,13 @@ BEGIN
  EXECUTE 'SET LOCAL ROLE authenticated';
  BEGIN
   PERFORM public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id',
-   'quantity','3','start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+   'quantity','3','start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
   RAISE EXCEPTION 'A serial-tracked product order was created';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
  BEGIN
   PERFORM public.production_order('convert',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'demand_plan_id',gen_random_uuid(),
-   'version_id',version->'id','quantity','3','start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+   'version_id',version->'id','quantity','3','start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
   RAISE EXCEPTION 'A serial-tracked product was converted';
  EXCEPTION WHEN invalid_parameter_value THEN
   GET STACKED DIAGNOSTICS label=MESSAGE_TEXT;
@@ -90,12 +90,12 @@ BEGIN
  EXECUTE 'SET LOCAL ROLE authenticated';
 
  o:=public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id',
-  'quantity','3','start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+  'quantity','3','start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
  o:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','row_version',1));
  comp_id:=(o->'components'->0->>'id')::uuid;
- o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+ o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-02',
   'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','3','batch_id',ba))));
- o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+ o:=public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-02',
   'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','2'))));
  EXECUTE 'RESET ROLE';
  SELECT (SELECT quantity FROM public.item_batch_stock WHERE batch_id=ba)*100+(SELECT quantity FROM public.item_batch_stock WHERE batch_id=bb) INTO n;
@@ -103,17 +103,17 @@ BEGIN
  RAISE NOTICE 'PASS a named batch overrides FEFO, an unnamed issue follows FEFO';
  EXECUTE 'SET LOCAL ROLE authenticated';
 
- o:=public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+ o:=public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-02',
   'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1'))));
  EXECUTE 'RESET ROLE';
  SELECT (SELECT quantity FROM public.item_batch_stock WHERE batch_id=ba)*100+(SELECT quantity FROM public.item_batch_stock WHERE batch_id=bb) INTO n;
  IF n<>5838 THEN RAISE EXCEPTION 'Unnamed return of 1: % (expected CA 58, CB 38: latest expiry first)',n; END IF;
  EXECUTE 'SET LOCAL ROLE authenticated';
  -- 3 de plus sans lot nommé : 2 dans CA (reste sorti) puis 1 dans CB, réparti sur un seul mouvement.
- o:=public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+ o:=public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-02',
   'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','3'))));
  BEGIN
-  PERFORM public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-02',
+  PERFORM public.production_order('return',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-02',
    'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','2','batch_id',bb))));
   RAISE EXCEPTION 'A return beyond the batch net issued was accepted';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
@@ -131,12 +131,12 @@ BEGIN
  ON CONFLICT(tenant_id) DO UPDATE SET expired_batch_policy='block_all';
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM pg_temp.pp_order_refusal('a named expired batch is refused when Stocks block every issue','issue',jsonb_build_object('expected_tenant',t,
-  'request_id',gen_random_uuid(),'id',o->'id','date','2027-09-02','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1','batch_id',ba))),'QG053');
+  'request_id',gen_random_uuid(),'id',o->'id','date','2026-09-02','lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1','batch_id',ba))),'QG053');
  EXECUTE 'RESET ROLE';
  UPDATE public.inventory_settings SET expired_batch_policy='block_deliveries' WHERE tenant_id=t;
  EXECUTE 'SET LOCAL ROLE authenticated';
  BEGIN
-  PERFORM public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-09-02',
+  PERFORM public.production_order('issue',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-09-02',
    'lines',jsonb_build_array(jsonb_build_object('component_id',comp_id,'quantity','1','batch_id',ba))));
   RAISE EXCEPTION USING ERRCODE='P0099';
  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
@@ -144,9 +144,9 @@ BEGIN
  RAISE NOTICE 'PASS a named expired batch stays allowed under the default Stocks setting';
 
  key:=gen_random_uuid();
- o:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',key,'id',o->'id','date','2027-03-03','quantity','1','batch_number','PF-001'));
- replay:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',key,'id',o->'id','date','2027-03-03','quantity','1','batch_number','PF-001'));
- o:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2027-03-03','quantity','1','batch_number','PF-001'));
+ o:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',key,'id',o->'id','date','2026-03-03','quantity','1','batch_number','PF-001'));
+ replay:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',key,'id',o->'id','date','2026-03-03','quantity','1','batch_number','PF-001'));
+ o:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o->'id','date','2026-03-03','quantity','1','batch_number','PF-001'));
  EXECUTE 'RESET ROLE';
  SELECT b.id INTO pf FROM public.stock_batches b WHERE b.tenant_id=t AND b.item_id=product AND b.batch_number='PF-001';
  SELECT quantity INTO n FROM public.item_batch_stock WHERE batch_id=pf;
@@ -156,14 +156,14 @@ BEGIN
  EXECUTE 'SET LOCAL ROLE authenticated';
 
  o2:=public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id',
-  'quantity','3','start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+  'quantity','3','start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
  o2:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','row_version',1));
  BEGIN
-  PERFORM public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','date','2027-03-03','quantity','1','batch_number','PF-001'));
+  PERFORM public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','date','2026-03-03','quantity','1','batch_number','PF-001'));
   RAISE EXCEPTION 'Another order reused batch PF-001';
  EXCEPTION WHEN invalid_parameter_value THEN NULL;
  END;
- o2:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','date','2027-03-03','quantity','1'));
+ o2:=public.production_order('receive',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','date','2026-03-03','quantity','1'));
  EXECUTE 'RESET ROLE';
  SELECT count(*) INTO n FROM public.stock_batches WHERE tenant_id=t AND item_id=product AND batch_number LIKE 'LOT%';
  IF n<>1 THEN RAISE EXCEPTION 'Automatic batch at receipt: %',n; END IF;
@@ -190,8 +190,8 @@ BEGIN
  INSERT INTO public.items(id,tenant_id,code,name,unit_id,procurement_mode,tracking_mode) VALUES(third,t,'ORD-T','Top product',unit,'manufactured','batch');
  INSERT INTO public.stock_batches(tenant_id,item_id,batch_number) VALUES(t,third,'TOP-1') RETURNING id INTO bt;
  INSERT INTO public.stock_movements(tenant_id,item_id,movement_type,quantity,unit_cost,warehouse_id,movement_date,created_by,status,reason,reference_type,reference_id,batch_id)
- VALUES(t,product,'production_issue',-1,10,wh,'2027-03-04',admin,'posted','Synthetic','production_order',fake,pf),
-       (t,third,'production_receipt',1,10,wh,'2027-03-04',admin,'posted','Synthetic','production_order',fake,bt);
+ VALUES(t,product,'production_issue',-1,10,wh,'2026-03-04',admin,'posted','Synthetic','production_order',fake,pf),
+       (t,third,'production_receipt',1,10,wh,'2026-03-04',admin,'posted','Synthetic','production_order',fake,bt);
  PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',reader)::text,true);
  EXECUTE 'SET LOCAL ROLE authenticated';
  r:=public.production_order('genealogy',jsonb_build_object('expected_tenant',t,'batch_id',bt,'direction','down'));
@@ -212,14 +212,14 @@ BEGIN
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM public.production_settings('item_policy',jsonb_build_object('expected_tenant',t,'item_id',component,'backflush',true,'reason','Vrac'));
  o2:=public.production_order('create',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'version_id',version->'id',
-  'quantity','3','start_date','2027-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
+  'quantity','3','start_date','2026-03-02','issue_warehouse_id',wh,'receipt_warehouse_id',wh));
  o2:=public.production_order('release',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id','row_version',1));
  o2:=public.production_order('confirm',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
-  'operation_id',o2->'operations'->0->'id','date','2027-03-06','yield_quantity','3','minutes','5'));
+  'operation_id',o2->'operations'->0->'id','date','2026-03-06','yield_quantity','3','minutes','5'));
  q:=(o2->'components'->0->>'issued_quantity')::numeric;
  IF q IS NULL OR q<=0 THEN RAISE EXCEPTION 'Backflush missing: %',o2; END IF;
  o2:=public.production_order('reverse_confirmation',jsonb_build_object('expected_tenant',t,'request_id',gen_random_uuid(),'id',o2->'id',
-  'confirmation_id',o2->'confirmations'->0->'id','date','2027-03-06','reason','Erreur de saisie'));
+  'confirmation_id',o2->'confirmations'->0->'id','date','2026-03-06','reason','Erreur de saisie'));
  IF (o2->'components'->0->>'returned_quantity')::numeric<>q THEN RAISE EXCEPTION 'Backflush not returned: %',o2; END IF;
  EXECUTE 'RESET ROLE';
  SELECT count(*) INTO k FROM public.stock_batches WHERE tenant_id=t AND item_id=component;

@@ -4303,7 +4303,7 @@
     "/api/v1/fiscal-calendar/close-settings" : {
       "get" : {
         "tags" : [ "Application" ],
-        "summary" : "Paramètre de clôture : écriture de détermination du résultat",
+        "summary" : "Paramètres de clôture : écriture de résultat, seconde personne à la réouverture",
         "operationId" : "getFiscalCloseSettings",
         "responses" : {
           "200" : {
@@ -20730,6 +20730,71 @@
         }
       }
     },
+    "/api/v1/fiscal-calendar/years/{id}/reopen" : {
+      "post" : {
+        "tags" : [ "Application" ],
+        "summary" : "Rouvrir exceptionnellement le dernier exercice clos (droit periods.reopen_year, motif obligatoire, V541)",
+        "operationId" : "reopenFiscalYear",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/fiscal-calendar/years/{id}/open" : {
       "post" : {
         "tags" : [ "Application" ],
@@ -21555,6 +21620,69 @@
         "tags" : [ "downtime-controller" ],
         "summary" : "Indicateurs provisoires : temps requis, couverture, disponibilité par point et Pareto",
         "operationId" : "downtimeReport",
+        "parameters" : [ {
+          "name" : "action",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExactJsonPayload"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/downtime/shift/{action}" : {
+      "post" : {
+        "tags" : [ "downtime-controller" ],
+        "summary" : "Relevé d'un quart : consignes, soumission, accusé de réception, approbation et réouverture",
+        "operationId" : "downtimeShift",
         "parameters" : [ {
           "name" : "action",
           "in" : "path",
@@ -24175,6 +24303,170 @@
               }
             }
           }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ar/opening-batches" : {
+      "get" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Lots de reprise des créances clients (V543)",
+        "operationId" : "listArOpeningBatches",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Reprendre les factures clients non encaissées : tout ou rien, sans écriture, rejouable (droit ar.opening_import)",
+        "operationId" : "importArOpeningBalances",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ar/opening-batches/{id}/cancellation" : {
+      "post" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Annuler un lot de reprise dont aucune facture n'est encaissée (motif obligatoire)",
+        "operationId" : "cancelArOpeningBatch",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
         },
         "responses" : {
           "200" : {
@@ -37260,6 +37552,51 @@
         }
       }
     },
+    "/api/v1/gl/vat-deferred" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "TVA à l'encaissement en attente : part exigible et part restante par facture (V544)",
+        "operationId" : "listVatDeferredItems",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/gl/trial-balance" : {
       "get" : {
         "tags" : [ "Grand livre" ],
@@ -37706,6 +38043,67 @@
           "name" : "id",
           "in" : "path",
           "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/gl/opening-ar-concordance" : {
+      "get" : {
+        "tags" : [ "Grand livre" ],
+        "summary" : "Concordance du 411 repris au grand livre avec les factures clients reprises à la même date (V543)",
+        "operationId" : "getGlOpeningArConcordance",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "importId",
+          "in" : "query",
+          "required" : false,
           "schema" : {
             "type" : "string",
             "format" : "uuid"
@@ -42836,6 +43234,60 @@
         }
       }
     },
+    "/api/v1/ar/opening-batches/{id}/invoices" : {
+      "get" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Factures clients reprises d'un lot, avec leur reste dû",
+        "operationId" : "listArOpeningBatchInvoices",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ar/numbering" : {
       "get" : {
         "tags" : [ "Comptes clients (complément)" ],
@@ -46486,6 +46938,13 @@
           "glAccountId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "exigibility" : {
+            "type" : "string"
+          },
+          "deferredAccountId" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }
       },
@@ -46859,6 +47318,13 @@
             "type" : "number"
           },
           "glAccountId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "exigibility" : {
+            "type" : "string"
+          },
+          "deferredAccountId" : {
             "type" : "string",
             "format" : "uuid"
           }
@@ -47468,6 +47934,19 @@
           },
           "active" : {
             "type" : "boolean"
+          },
+          "exigibility" : {
+            "type" : "string",
+            "description" : "Exigibilité : à la facture (debit) ou à l'encaissement (receipt, V544)",
+            "enum" : [ "debit", "receipt" ]
+          },
+          "deferredAccountId" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "Compte d'attente de la TVA à l'encaissement"
+          },
+          "deferredAccountCode" : {
+            "type" : "string"
           }
         },
         "required" : [ "active", "code", "id", "name", "rate" ]
