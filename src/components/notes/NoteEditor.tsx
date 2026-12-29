@@ -11,7 +11,7 @@ import { errorText } from "@/i18n/errors";
 import { appConfirm } from "@/lib/app-dialogs";
 import { CalcError, evaluate, expressionAt, formatExpression, formatResult, normalizeExpression, type CalcErrorCode, type CalcValue } from "@/lib/calculator";
 import { setLeaveGuard } from "@/lib/smart-notes-leaving";
-import { BODY_MAX, CHECKLIST_MAX, ITEM_MAX, isBlank, isMissing, moveItem, noteText, TITLE_MAX, type SmartNote } from "@/lib/smart-notes";
+import { BODY_MAX, CHECKLIST_MAX, fromTemplate, ITEM_MAX, isBlank, isMissing, moveItem, NOTE_TEMPLATES, noteText, TITLE_MAX, type SmartNote } from "@/lib/smart-notes";
 
 export function NoteEditor({ note, module, userId, onSaved, onBack }: {
   note: SmartNote | null; module: string; userId: string; onSaved: () => void; onBack: () => void;
@@ -120,6 +120,14 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
       <Input ref={title} value={draft.title} maxLength={TITLE_MAX} autoComplete="off" aria-label={t("note_title")} placeholder={t("note_title")}
         className="shrink-0 font-medium" onChange={(event) => change({ title: event.target.value }, true)} />
+      {/* Seulement dans une note neuve et vide : un modèle ne remplace jamais un texte. « Annuler » le retire. */}
+      {!note && isBlank(draft) && <div role="group" aria-labelledby={`${bodyId}-templates`} className="flex shrink-0 flex-wrap items-center gap-2">
+        <span id={`${bodyId}-templates`} className="w-full text-xs text-muted-foreground">{t("template.label")}</span>
+        {NOTE_TEMPLATES.map((code) => <Button key={code} type="button" variant="outline" size="sm" className="min-h-11 sm:min-h-0" onClick={() => {
+          change(fromTemplate(t(`template.${code}.title`), t(`template.${code}.body`), t(`template.${code}.items`)));
+          title.current?.focus();
+        }}>{t(`template.${code}.title`)}</Button>)}
+      </div>}
       <label htmlFor={bodyId} className="sr-only">{t("note_body")}</label>
       <Textarea ref={body} id={bodyId} value={draft.body} maxLength={BODY_MAX} placeholder={t("note_body")} className="min-h-40 flex-1 resize-none"
         onChange={(event) => change({ body: event.target.value }, true)} />

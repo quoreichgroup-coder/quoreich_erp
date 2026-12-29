@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headline, isBlank, moveItem, notesModule, noteText } from "@/lib/smart-notes";
+import { fromTemplate, headline, isBlank, moveItem, notesModule, noteText } from "@/lib/smart-notes";
 
 const mine = [{ capability: "smart_notes", module: "Procurement" }, { capability: "smart_notes", module: "GL" }, { capability: "autre", module: "Inventory" }];
 
@@ -21,5 +21,10 @@ describe("Smart Notes : règles", () => {
     expect(noteText(d)).toBe("Première\nSeconde\n\n[x] a\n[ ] b");
     expect(moveItem(d.checklist, 1, 0).map((i) => i.text)).toEqual(["b", "a"]);
     expect(moveItem(d.checklist, 0, -1)).toBe(d.checklist);
+  });
+
+  it("modèle : une ligne à cocher par ligne, aucune cochée ; un modèle sans liste reste sans liste", () => {
+    expect(fromTemplate("Appel", "Objet :", "Rappeler\nClasser").checklist).toEqual([{ text: "Rappeler", done: false }, { text: "Classer", done: false }]);
+    expect(fromTemplate("Appel", "Objet :", "").checklist).toEqual([]);
   });
 });

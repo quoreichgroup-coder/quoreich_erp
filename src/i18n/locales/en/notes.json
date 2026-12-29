@@ -179,5 +179,28 @@
     "too_long_other": "{{count}} characters too long for this field.",
     "search_more_one": "{{count}} note. Search to find the others.",
     "search_more_other": "{{count}} notes. Search to find the others."
+  },
+  "template": {
+    "label": "Start from a template, if you wish",
+    "meeting": {
+      "title": "Meeting",
+      "body": "Attendees:\n\nTopics discussed:\n\nDecisions:\n",
+      "items": "Send the minutes"
+    },
+    "call": {
+      "title": "Phone call",
+      "body": "Contact:\n\nSubject:\n\nAnswer given:\n",
+      "items": "Call back"
+    },
+    "check": {
+      "title": "Check before approval",
+      "body": "Document concerned:\n\nRemarks:\n",
+      "items": "Quantities checked\nAmounts checked\nDates checked\nSupporting documents attached"
+    },
+    "handover": {
+      "title": "Handover",
+      "body": "Done:\n\nStill to do:\n\nPoints to watch:\n",
+      "items": "Instructions handed over"
+    }
   }
 }

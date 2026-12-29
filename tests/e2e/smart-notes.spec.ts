@@ -72,6 +72,39 @@ for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1440, 900]]
   });
 }
 
+for (const [width, height] of [[320, 640], [1440, 900]] as const) {
+  test(`modèles : facultatifs, modifiables et annulables à ${width} px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height });
+    const notes = await backend(page);
+    await page.goto("/journal");
+    await page.getByRole("button", { name: "Mes notes" }).click();
+    const panel = page.getByTestId("smart-notes-panel");
+    const templates = panel.getByRole("group", { name: "Partir d'un modèle, si vous le souhaitez" });
+    await panel.getByText(/Relancer la banque/).click();
+    await expect(templates).toHaveCount(0); // jamais sur une note existante
+    await panel.getByRole("button", { name: "Retour à la liste" }).click();
+    await panel.getByRole("button", { name: "Nouvelle" }).click();
+    await expect(templates.getByRole("button")).toHaveCount(4);
+    await page.screenshot({ path: info.outputPath("modeles.png") });
+
+    await panel.getByLabel("Votre note").fill("libre");
+    await expect(templates).toHaveCount(0); // une note libre n'en a pas besoin
+    await panel.getByLabel("Votre note").fill("");
+    await templates.getByRole("button", { name: "Contrôle avant validation" }).click();
+    await expect(panel.getByLabel("Titre")).toBeFocused();
+    await expect(panel.getByLabel(/^Texte de la ligne/)).toHaveCount(4);
+    await panel.getByRole("button", { name: "Annuler la modification" }).click();
+    await expect(panel.getByLabel("Titre")).toHaveValue("");
+    await templates.getByRole("button", { name: "Réunion" }).click();
+    await panel.getByLabel("Titre").fill("Réunion budget");
+    await expect(panel.getByTestId("note-save-state")).toHaveText("Enregistré");
+    await page.screenshot({ path: info.outputPath("rempli.png") });
+    expect(notes.at(-1)).toMatchObject({ title: "Réunion budget", checklist: [{ text: "Envoyer le compte rendu", done: false }] });
+    expect(notes.at(-1)!.body).toContain("Décisions :");
+    expect(await noOverflow(page)).toBe(true);
+  });
+}
+
 for (const [width, height] of [[320, 640], [390, 844], [1440, 900]] as const) {
   test(`calculatrice : clavier, modes et historique à ${width} px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });

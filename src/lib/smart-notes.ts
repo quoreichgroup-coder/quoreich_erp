@@ -26,6 +26,12 @@ export function notesModule(url: string, mine: readonly Capability[] | undefined
   return modulesForPage(url).find((code) => mine?.some((c) => c.capability === "smart_notes" && c.module === code));
 }
 
+/** Modèles rapides (F15) : un point de départ facultatif, dans les textes traduits `template.<code>`. */
+export const NOTE_TEMPLATES = ["meeting", "call", "check", "handover"] as const;
+/** Texte et lignes à cocher d'un modèle : une ligne traduite par ligne à cocher. */
+export const fromTemplate = (title: string, body: string, items: string): Omit<NoteDraft, "pinned"> =>
+  ({ title, body, checklist: items.split("\n").filter(Boolean).map((text) => ({ text, done: false })) });
+
 export const draftOf = (n: SmartNote): NoteDraft => ({ title: n.title, body: n.body, checklist: n.checklist, pinned: n.pinned });
 /** Une note neuve sans rien d'écrit n'est pas enregistrée. */
 export const isBlank = (d: NoteDraft) => !d.title.trim() && !d.body.trim() && d.checklist.every((i) => !i.text.trim());

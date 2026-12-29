@@ -179,5 +179,28 @@
     "too_long_other": "Trop long de {{count}} caractères pour ce champ.",
     "search_more_one": "{{count}} note. Recherchez pour trouver les autres.",
     "search_more_other": "{{count}} notes. Recherchez pour trouver les autres."
+  },
+  "template": {
+    "label": "Partir d'un modèle, si vous le souhaitez",
+    "meeting": {
+      "title": "Réunion",
+      "body": "Participants :\n\nPoints abordés :\n\nDécisions :\n",
+      "items": "Envoyer le compte rendu"
+    },
+    "call": {
+      "title": "Appel téléphonique",
+      "body": "Interlocuteur :\n\nObjet :\n\nRéponse donnée :\n",
+      "items": "Rappeler"
+    },
+    "check": {
+      "title": "Contrôle avant validation",
+      "body": "Document concerné :\n\nRemarques :\n",
+      "items": "Quantités vérifiées\nMontants vérifiés\nDates vérifiées\nPièces justificatives présentes"
+    },
+    "handover": {
+      "title": "Passation de consignes",
+      "body": "Fait :\n\nReste à faire :\n\nPoints d'attention :\n",
+      "items": "Consignes transmises"
+    }
   }
 }
