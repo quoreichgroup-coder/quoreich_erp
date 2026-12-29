@@ -23,7 +23,7 @@ describe("relevé de quart", () => {
     expect(header["Reçu par"]).toBe("—");
     expect(header["Approuvé par"]).toContain("Awa");
     expect(paper.rows[0].at(-1)).toBe("À qualifier · commencé avant");
-    expect(paper.footer.at(-1)![0]).toBe("Disponibilité");
+    expect(paper.footer.at(-1)![0]).toBe("Disponibilité des points");
   });
   it("marque comme brouillon un quart qui n'est pas approuvé", () => {
     const paper = shiftDocument({ ...detail, shown_revision: null }, sheet, t);

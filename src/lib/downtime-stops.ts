@@ -14,14 +14,24 @@ export type DowntimeStop = {
   notice_number: string | null; notice_status: string | null; order_id: string | null; order_number: string | null; segments: DowntimePart[];
   /** Durée au-delà du seuil de la société, que personne n'a acceptée ; `review` dit qui l'a fait. */
   to_review: boolean; review: { reason: string; actor: string | null; at: string } | null;
+  /** Arrêt planifié de la Maintenance que celui-ci confirme : « CODE · Nom ». */
+  shutdown: string | null;
 };
 export type DowntimePointState = {
   id: string; code: string; name: string; line_code: string; timezone: string; equipment_code: string | null;
   state: "RUNNING" | "STOPPED" | "UNKNOWN"; state_since: string | null; open_stop: string | null;
 };
+type LineName = { id: string; code: string; name: string };
 export type DowntimeRegister = {
-  tenant_id: string; total: number; open: number; to_qualify: number; to_review: number; lines_without_shift: { id: string; code: string; name: string }[]; limit: number; offset: number; stops: DowntimeStop[]; points: DowntimePointState[];
+  tenant_id: string; total: number; open: number; to_qualify: number; to_review: number; lines_without_shift: LineName[]; lines_without_bottleneck: LineName[]; limit: number; offset: number; stops: DowntimeStop[]; points: DowntimePointState[];
 };
+/** Arrêt planifié par la Maintenance sur un point (V568) : proposé, jamais déclaré d'office. `near_number` : un autre arrêt couvre déjà ces jours. */
+export type DowntimePlan = {
+  shutdown_id: string; code: string; name: string; start_date: string; end_date: string; orders: string[]; point_id: string; point_code: string; point_name: string; line_code: string;
+  equipment_code: string; stop_id: string | null; stop_number: string | null; near_number: string | null; situation: "TODO" | "LATE" | "OTHER" | "DONE";
+};
+/** `available` est faux sans accès à la Maintenance ou si le module est inactif. */
+export type DowntimePlans = { tenant_id: string; available: boolean; total: number; late: number; plans: DowntimePlan[] };
 export type DowntimeStopDetail = {
   tenant_id: string; stop: DowntimeStop; off_shift_minutes: number;
   shifts: { code: string; name: string; day: string; from: string; until: string; minutes: number }[];
@@ -80,7 +90,8 @@ export function stopDocument(detail: DowntimeStopDetail, t: TFunction<"downtime"
   return {
     title: t("stops.document"), fileName: `arret-${stop.number}`, issuerTaxDetails: false, subtitle: `${stop.number} · ${t(`stops.statuses.${stop.status}`)}`,
     header: [[t("stops.columns.line"), stop.line_code], [t("stops.columns.point"), `${stop.point_code} · ${stop.point_name}`], [t("stops.columns.equipment"), stop.equipment_code ?? "—"],
-      [t("stops.columns.start"), showSiteTime(stop.started)], [t("stops.columns.end"), showSiteTime(stop.ended)], [t("stops.columns.notice"), [stop.notice_number, stop.order_number].filter(Boolean).join(" · ") || "—"]],
+      [t("stops.columns.start"), showSiteTime(stop.started)], [t("stops.columns.end"), showSiteTime(stop.ended)], [t("stops.columns.notice"), [stop.notice_number, stop.order_number].filter(Boolean).join(" · ") || "—"],
+      ...(stop.shutdown ? [[t("planned.label"), stop.shutdown] as [string, string]] : [])],
     columns: [{ label: t("stops.columns.start") }, { label: t("stops.columns.end") }, { label: t("stops.columns.duration"), align: "right" }, { label: t("stops.columns.reason") }, { label: t("stops.columns.timeElement") }, { label: t("stops.note") }],
     rows: stop.segments.map((part) => [showSiteTime(part.from), showSiteTime(part.until), duration(part.minutes), reason(part), t(`master.elements.${part.time_element}`), part.note ?? ""]),
     footer: [[t("stops.offShift"), duration(detail.off_shift_minutes)], [t("stops.columns.duration"), duration(stop.minutes), true]],
