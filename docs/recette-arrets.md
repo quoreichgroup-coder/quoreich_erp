@@ -35,8 +35,9 @@ Application de test : <http://localhost:8299>. Société « E2E QUOREICH (sur si
 
 | | |
 |---|---|
-| Accepté / accepté avec réserves / refusé | |
-| Date | |
-| Corrections demandées | |
+| Décision du propriétaire | « Tout est conforme » |
+| Date | 29/12/2026 |
+| Corrections demandées | Aucune |
+| Trace | À 15:02, la base ne contenait aucune saisie du 28/12 sur la ligne `RECETTE` : les étapes 1 à 8 n'y ont pas laissé de trace |
 
 Les autres lignes et sites viennent des essais automatiques.
