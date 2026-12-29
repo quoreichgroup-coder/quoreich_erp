@@ -46,7 +46,8 @@ public class InventoryController {
   static final Set<String> SITE = Set.of("code", "name", "country", "city", "address", "active");
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
-      "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements");
+      "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements",
+      "opening_counterpart_account_id", "opening_concordance");
   private static final Map<String, String> VIEWS = Map.ofEntries(
       Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
           + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"
@@ -262,6 +263,53 @@ public class InventoryController {
   @Operation(operationId = "previewStockAccountingMode", summary = "Écriture de régularisation d'un changement de régime d'inventaire (rien n'est enregistré)")
   public JsonNode accountingModePreview(@RequestParam boolean permanent, @RequestParam(required = false) String date) {
     return sql.one("SELECT public.preview_stock_accounting_mode(?::boolean, ?::date) AS preview", permanent, date);
+  }
+
+  // ─── Reprise du stock de départ (V571) ───
+
+  @GetMapping("/opening-batches")
+  @Operation(operationId = "listStockOpeningBatches", summary = "Lots de reprise du stock de départ")
+  public JsonNode openingBatches() {
+    return sql.list("SELECT b.*, (SELECT g.code || ' ' || g.name FROM public.gl_accounts g WHERE g.id = b.counterpart_account_id) AS counterpart"
+        + " FROM public.stock_opening_batches b ORDER BY b.created_at DESC");
+  }
+
+  @GetMapping("/opening-batches/gl-date")
+  @Operation(operationId = "getStockOpeningGlDate", summary = "Date des soldes repris au grand livre, pour proposer la date de reprise du stock")
+  public JsonNode openingGlDate() {
+    return sql.call("gl_opening_reference", Map.of());
+  }
+
+  @GetMapping("/opening-batches/{id}/lines")
+  @Operation(operationId = "listStockOpeningLines", summary = "Lignes d'un lot de reprise du stock")
+  public JsonNode openingLines(@PathVariable UUID id) {
+    return sql.list("SELECT m.id, m.quantity, m.unit_cost, m.total_value, i.code AS item_code, i.name AS item_name, i.unit, w.code AS warehouse_code,"
+        + " (SELECT k.batch_number FROM public.stock_batches k WHERE k.id = m.batch_id) AS batch_number,"
+        + " (SELECT z.code FROM public.warehouse_bins z WHERE z.id = m.bin_id) AS bin_code, m.serial_numbers"
+        + " FROM public.stock_movements m JOIN public.items i ON i.id = m.item_id LEFT JOIN public.warehouses w ON w.id = m.warehouse_id"
+        + " WHERE m.reference_type = 'stock_opening' AND m.reference_id = ?::uuid AND m.quantity > 0 ORDER BY m.posting_seq", id.toString());
+  }
+
+  @PostMapping("/opening-batches/preview")
+  @Operation(operationId = "previewStockOpening", summary = "Contrôler un fichier de stock de départ sans rien enregistrer")
+  public JsonNode previewOpening(@RequestBody ExactJsonPayload b) {
+    return sql.call("preview_stock_opening", openingArguments(b));
+  }
+
+  @PostMapping("/opening-batches")
+  @Operation(operationId = "importStockOpening", summary = "Reprendre le stock de départ : tout ou rien, jamais au résultat (droit inventory.opening_import)")
+  public JsonNode importOpening(@RequestBody ExactJsonPayload b) {
+    return sql.call("import_stock_opening", openingArguments(b));
+  }
+
+  @PostMapping("/opening-batches/{id}/cancel")
+  @Operation(operationId = "cancelStockOpeningBatch", summary = "Annuler un lot de reprise du stock (motif obligatoire)")
+  public JsonNode cancelOpening(@PathVariable UUID id, @RequestBody ExactJsonPayload b) {
+    return sql.call("cancel_stock_opening_batch", Sql.args("_batch_id", id, "_reason", b.get("reason")));
+  }
+
+  private static Map<String, Object> openingArguments(Map<String, Object> b) {
+    return Sql.args("_cutoff", b.get("cutoff_date"), "_file_name", b.get("file_name"), "_rows", b.get("rows"));
   }
 
   @GetMapping("/settings")

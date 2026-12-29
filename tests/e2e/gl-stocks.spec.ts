@@ -160,3 +160,58 @@ for (const [width, anglais] of [[1440, false], [768, true], [390, false]] as con
     await info.attach(`regime-${width}`, { body: await page.screenshot(), contentType: "image/png" });
   });
 }
+
+// Audit 74, lot B (V571) : reprise du stock de départ. Fichier lu par le navigateur, réponse de la base simulée.
+const lotRepris = { id: "b1", batch_number: "REPS-20261001-1", cutoff_date: "2026-10-01", file_name: "stock-magasin-central-au-30-septembre.xlsx", status: "imported", line_count: 3, item_count: 2,
+  total_value: 1_250_000, counterpart_account_id: null, account: null, journal_entry_id: null, created_at: "2026-10-02T08:00:00Z", cancelled_at: null, cancel_reason: null };
+const csv = (lignes: string) => ({ name: "stock.csv", mimeType: "text/csv", buffer: Buffer.from(`Code article;Dépôt;Quantité;Coût unitaire\n${lignes}`) });
+
+for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const) {
+  test(`reprise du stock de départ, ${langue}, ${width}px : anomalies, écart, reprise`, async ({ page }, info) => {
+    const en = langue === "en";
+    await page.setViewportSize({ width, height: 900 });
+    if (en) await enAnglais(page);
+    await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "inventory.opening_import", "inventory.settings"] } }));
+    await page.route("**/rest/v1/tenants?*", (r) => r.fulfill({ json: { id: "t-1", name: "Demo company", currency: "XOF" } }));
+    await page.route("**/rest/v1/rpc/gl_opening_reference", (r) => r.fulfill({ json: { balance_date: "2026-09-30", import_id: "i1", status: "validated" } }));
+    await page.route("**/rest/v1/stock_opening_batches?*", (r) => list(r, [lotRepris]));
+    const envois: Array<{ _cutoff: string; _rows: unknown[] }> = [];
+    await page.route("**/rest/v1/rpc/preview_stock_opening", (r) => {
+      const corps = r.request().postDataJSON();
+      envois.push(corps);
+      const faux = corps._rows.length === 1;
+      return r.fulfill({ json: faux
+        ? { ok: false, anomalies: [{ line: 2, message: "Article « XYZ » inconnu : créez-le d'abord dans le catalogue" }], lines: 0, items: 0, skipped: 0, total: 0, batch_id: null }
+        : { ok: true, anomalies: [], lines: 2, items: 2, skipped: 0, total: 250_000, batch_id: null, concordance: "warn", concordant: false, counterpart: null,
+          accounts: [{ account_id: "a1", code: "311", name: "Marchandises", taken: 250_000, stock: 0, ledger: 300_000, gap: -50_000 }] } });
+    });
+    let repris = 0;
+    await page.route("**/rest/v1/rpc/import_stock_opening", (r) => { repris += 1;
+      return r.fulfill({ json: { ok: true, anomalies: [], lines: 2, items: 2, skipped: 0, total: 250_000, batch_id: "b2", batch_number: "REPS-20261001-2" } }); });
+
+    await page.goto("/inventory/transactions?tab=opening", { waitUntil: "networkidle" });
+    const ecran = page.getByTestId("stock-opening");
+    await expect(ecran.locator("#stock-opening-date")).toHaveValue("2026-10-01");
+    await expect(ecran.getByTestId("stock-opening-batch")).toContainText("REPS-20261001-1");
+    const fichier = ecran.locator("input[type=file]");
+    await fichier.setInputFiles(csv("XYZ;MAG;4;100\n"));
+    await expect(page.getByTestId("stock-opening-anomalies")).toContainText("XYZ");
+    await contained(page);
+    await info.attach(`reprise-stock-anomalies-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+
+    await fichier.setInputFiles(csv("CIM-50;MAG;40;5000\nFER-12;MAG;10;5000\n"));
+    await expect(page.getByTestId("stock-opening-concordance")).toContainText(en ? "check the opening balances" : "vérifiez les soldes");
+    expect(envois.at(-1)).toMatchObject({ _cutoff: "2026-10-01", _rows: [{ item: "CIM-50", quantity: "40" }, { item: "FER-12" }] });
+    await expect(ecran).not.toContainText(/\binventory[.:][a-z_.]+\b/);
+    await contained(page);
+    await info.attach(`reprise-stock-apercu-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    await ecran.getByRole("button", { name: en ? "Take over 2 item(s)" : "Reprendre 2 article(s)" }).click();
+    await expect(page.getByTestId("stock-opening-preview")).toBeHidden();
+    expect(repris).toBe(1);
+
+    await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
+    await expect(page.getByLabel(en ? "Counterpart account" : "Compte de contrepartie")).toBeVisible();
+    await contained(page);
+    await info.attach(`reprise-stock-reglages-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}

@@ -1,3 +1,4 @@
+import { StockOpeningSettings } from "@/components/StockOpeningSettings";
 import { StockAccountingModeDialog } from "@/components/StockAccountingModeDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -187,6 +188,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
           <StockAccountingModeDialog permanent={autoGl} disabled={formsDisabled} />
         </CardContent>
       </Card>
+      <StockOpeningSettings disabled={formsDisabled} />
       <ModulePostingSettings modules={["STK"]} kinds={["item"]} />
       <div className="min-w-0 lg:col-span-2"><GlTransferPanel module="INVENTORY" /></div>
     </TabsContent>

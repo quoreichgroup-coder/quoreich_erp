@@ -130,3 +130,28 @@ Source : standards repris de la Maintenance (`QERP-audits/standards-eam.md`, 28/
   suivi intermittent, retour au permanent au téléphone avec son écriture (65 000 XOF), concordance retrouvée.
 - Écrans simulés à 1440, 768 et 390 px, en français et en anglais, avec un refus de la base gardé dans la fenêtre.
 - **Reste pour le lot F** : le module Stocks n'est pas entièrement traduit, un bandeau le signale en anglais ; tableaux au socle commun.
+
+## 11. Lot B : reprise du stock de départ (V571)
+
+Décision S1. Stocks → Transactions → « Stock de départ ». Mode d'emploi : `docs/guides/guide-utilisateur-reprise-du-stock.md`.
+
+- Un fichier (Excel ou CSV) : article, dépôt, quantité, coût ou valeur ; emplacement, lot, péremption et n° de série facultatifs.
+- La base contrôle le fichier et montre le résultat **sans rien enregistrer**. La reprise est ensuite complète ou nulle.
+- Le mouvement « Stock de départ » n'est ni une variation de stock (6031), ni une consommation (ABC, rotation, rotation lente).
+- Réglages par société (Paramètres → Comptabilité) :
+
+| Réglage | Choix | Par défaut |
+|---|---|---|
+| Compte de contrepartie | Vide : aucune écriture, la valeur est dans les soldes d'ouverture. Compte de bilan : une seule écriture | Vide |
+| Écart avec le grand livre | Ne pas contrôler, signaler, refuser | Signaler |
+
+- Un compte de résultat ou un compte de stock est refusé en contrepartie. Si les soldes d'ouverture portent déjà le stock,
+  l'écriture est refusée : la valeur serait comptée deux fois.
+- Un article n'a qu'un coût moyen, tous dépôts confondus. L'écriture partage donc sa valeur entre 311 et 381 à ce coût,
+  même si le fichier donne un coût différent par dépôt. Le total ne change pas.
+- Le rejeu d'un fichier ne crée rien. Un article qui a déjà du stock ou des mouvements est refusé.
+- L'annulation demande un motif. Elle passe des mouvements inverses au même jour et annule l'écriture. Elle est refusée si un article
+  du lot a bougé depuis.
+- Droit `inventory.opening_import` : administrateur, comptable, responsable des stocks.
+- 2 000 lignes par fichier. Mesure sur une base d'essai : contrôle 1,4 s, reprise 2,7 s, rejeu 1,2 s.
+- **Limite** : les messages de contrôle de la base restent en français dans l'écran anglais, comme dans les autres modules.

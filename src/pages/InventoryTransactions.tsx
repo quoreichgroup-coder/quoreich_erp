@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
+import { StockOpening } from "@/components/StockOpening";
 import { StockTypesPanel } from "@/components/StockTypesPanel";
 import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
 import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
@@ -405,7 +406,7 @@ function InventoryTransactionsContent() {
   const canReview = Boolean(tenantId) && perms.has("inventory.post_count");
   const canExport = perms.has("inventory.export");
   const canCatalog = Boolean(tenantId) && (canCount || canReview || canExport);
-  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", "reservations", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
+  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", "reservations", "opening", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
     ...(canReview ? ["campaign-control"] : []), ...(canCatalog ? ["campaign-catalog"] : [])];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "movements";
   const campaignId = searchParams.get("campaign") ?? undefined;
@@ -436,21 +437,21 @@ function InventoryTransactionsContent() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("inventory:control.bc_stocks") }, { label: tr("inventory:control.bc_module"), href: "/inventory" }, { label: tr("inventory:transactions.bc_tx") }]} />
-      {!["equipment", "stock-types", "reservations"].includes(tab) && <GuidanceBanner title={tr("inventory:transactions.title_movements")}
+      {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && <GuidanceBanner title={tr("inventory:transactions.title_movements")}
         description={tr("inventory:transactions.banner")} />}
 
       <PageHeader className="mb-4" title={tr("inventory:transactions.title")} actions={<>
-          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.adjust") && (
+          {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && perms.has("inventory.adjust") && (
             <Button size="sm" className="gap-1.5" ref={adjustmentTrigger} onClick={() => setAdjOpen(true)}><ClipboardEdit className="w-3.5 h-3.5" />{tr("inventory:transactions.adjustment")}</Button>
           )}
-          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.transfer") && (
+          {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && perms.has("inventory.transfer") && (
             <Button size="sm" variant="outline" className="gap-1.5" ref={transferTrigger} onClick={() => setTrOpen(true)}><ArrowLeftRight className="w-3.5 h-3.5" />{tr("inventory:transactions.transfer_btn")}</Button>
           )}
           {canExport && currency && !movementsQuery.isError && ["movements", "transfers", "adjustments", "posting"].includes(tab) &&
             <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}><Download className="w-3.5 h-3.5" />{tr("inventory:transactions.export")}</ExportMenu>}
         </>} />
 
-      {!["equipment", "stock-types", "reservations"].includes(tab) && !currency && <Alert><AlertDescription>{tr("inventory:transactions.currency_needed")}<Button variant="outline" onClick={() => void currencyQuery.refetch()}>{tr("inventory:transactions.reload_currency")}</Button></AlertDescription></Alert>}
+      {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && !currency && <Alert><AlertDescription>{tr("inventory:transactions.currency_needed")}<Button variant="outline" onClick={() => void currencyQuery.refetch()}>{tr("inventory:transactions.reload_currency")}</Button></AlertDescription></Alert>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => {
         sp.set("tab", v);
         sp.delete("campaign");
@@ -468,6 +469,7 @@ function InventoryTransactionsContent() {
           <TabsTrigger value="stock-types">{t("inventoryStockTypes.title")}</TabsTrigger>
           <TabsTrigger value="reservations">{t("inventoryReservations.title")}</TabsTrigger>
           <TabsTrigger value="equipment">{t("equipment.title")}</TabsTrigger>
+          <TabsTrigger value="opening">{tr("inventory:transactions.tab_opening")}</TabsTrigger>
           <TabsTrigger value="posting">{tr("inventory:transactions.tab_posting")}</TabsTrigger>
         </TabsList>
         {(["movements", "transfers", "adjustments"] as MovementTab[]).map((t) => (
@@ -492,6 +494,7 @@ function InventoryTransactionsContent() {
         {canCount && tenantId && <TabsContent value="inventory-cycle">
           <InventoryCyclePlanner key={tenantId} tenantId={tenantId} defaultWarehouseId={defaultWarehouseId} />
         </TabsContent>}
+        <TabsContent value="opening"><StockOpening /></TabsContent>
         <TabsContent value="reservations"><StockReservationsPanel /></TabsContent>
         <TabsContent value="stock-types"><Card><CardContent className="p-4"><StockTypesPanel /></CardContent></Card></TabsContent>
         <TabsContent value="equipment">

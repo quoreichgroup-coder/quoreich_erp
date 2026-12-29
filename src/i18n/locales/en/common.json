@@ -752,6 +752,7 @@
       "grni_return": "Supplier return (GRNI)",
       "stock_movement": "Stock movement",
       "inventory_campaign": "Physical inventory",
+      "stock_opening": "Stock take-over",
       "stock_regularisation": "Inventory adjustment",
       "landed_cost": "Landed costs",
       "treasury": "Treasury",

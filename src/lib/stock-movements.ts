@@ -18,6 +18,7 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   transfer_in: "Transfert (entrée)",
   transfer_out: "Transfert (sortie)",
   adjustment: "Ajustement",
+  opening: "Stock de départ",
   issue: "Sortie",
   sale: "Vente",
 };
