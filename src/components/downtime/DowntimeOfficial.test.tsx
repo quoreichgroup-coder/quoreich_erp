@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { i18n } from "@/i18n";
-import { lastMonth, officialDocument, type OfficialContent, type OfficialDetail, type OfficialPreview } from "@/lib/downtime-official";
+import { lastMonth, officialDocument, validPeriod, type OfficialContent, type OfficialDetail, type OfficialPreview } from "@/lib/downtime-official";
 import { DowntimeOfficial } from "./DowntimeOfficial";
 
 // Panneau et fenêtres : le calcul des rôles accessibles est lent sur une machine chargée.
@@ -94,4 +94,16 @@ it("imprime la version affichée, ses causes et ses réserves", () => {
 it("propose le mois précédent, janvier compris", () => {
   expect(lastMonth(new Date(2027, 0, 5))).toEqual({ from: "2026-12-01", to: "2026-12-31" });
   expect(lastMonth(new Date(2028, 2, 31))).toEqual({ from: "2028-02-01", to: "2028-02-29" });
+});
+
+it("n'interroge pas la base pour une période en cours de frappe", async () => {
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Préparer un rapport" }));
+  await screen.findByRole("button", { name: "Publier le rapport" });
+  fireEvent.change(screen.getByLabelText("Du"), { target: { value: "0002-12-01" } });
+  expect(screen.getByText("Un an au plus, avec la fin après le début.")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Publier le rapport" })).toBeNull();
+  expect(sent("preview")).toHaveLength(1);
+  expect(validPeriod({ from: "2026-01-01", to: "2027-01-01" })).toBe(true);
+  expect(validPeriod({ from: "2026-01-02", to: "2026-01-01" })).toBe(false);
 });

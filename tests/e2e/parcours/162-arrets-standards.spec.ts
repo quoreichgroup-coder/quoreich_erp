@@ -56,6 +56,16 @@ test("arrêts : écrans et panneaux accessibles, sur téléphone et en anglais",
     await expect(page).toHaveURL(new RegExp(`${chemin.replace("?", "\\?")}$`));
   }
 
+  obs.etape("un rapport en préparation, avec ce qui le bloque");
+  await lu(page, "/downtime/reporting?tab=official");
+  await page.getByRole("button", { name: "Préparer un rapport" }).click();
+  await page.getByRole("combobox", { name: "Site", exact: true }).selectOption({ index: 1 });
+  await expect(page.getByRole("region", { name: "À régler avant de publier" })).toBeVisible();
+  await verifier(page, "préparation d'un rapport", trouves);
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+
   obs.etape("anglais");
   await langue("en");
   try {

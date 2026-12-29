@@ -45,6 +45,8 @@ export function lastMonth(today = new Date()): Pick<OfficialScope, "from" | "to"
   const day = (month: number, date: number) => new Date(Date.UTC(today.getFullYear(), today.getMonth() + month, date)).toISOString().slice(0, 10);
   return { from: day(-1, 1), to: day(0, 0) };
 }
+/** Un an au plus, la fin après le début. Une date en cours de frappe passe par des périodes absurdes : rien n'est demandé à la base. */
+export const validPeriod = ({ from, to }: Pick<OfficialScope, "from" | "to">) => from <= to && (Date.parse(to) - Date.parse(from)) / 86_400_000 <= 365;
 export const periodText = (from: string, to: string) => `${formatDate(from)} – ${formatDate(to)}`;
 export const scopeText = (row: Pick<OfficialRow, "site_code" | "line_code">, t: T) => `${row.site_code} · ${row.line_code ?? t("shifts.allLines")}`;
 export const officialStatus = (row: Pick<OfficialRow, "status"> & { to_revise: boolean }) => row.to_revise ? "TO_REVISE" as const : row.status;

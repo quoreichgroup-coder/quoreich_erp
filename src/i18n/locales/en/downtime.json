@@ -585,6 +585,7 @@
     "prepare": "Prepare a report",
     "prepareHelp": "The report adds up the approved shifts of the period. Once published, it no longer changes.",
     "publish": "Publish the report",
+    "badPeriod": "One year at most, with the end after the start.",
     "publishVersion": "Publish the new version",
     "newVersion": "Prepare a new version",
     "version": "Version {{n}}",

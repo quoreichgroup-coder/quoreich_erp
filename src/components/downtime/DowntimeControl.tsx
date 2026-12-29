@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeStopRequest } from "@/api/downtime";
-import { PointStatus, Refreshing, ShiftStatusBadge, StopStatus, Truncated, useDowntimeAction } from "@/components/downtime/common";
+import { NOTE_LINK, PointStatus, Refreshing, ShiftStatusBadge, StopStatus, Truncated, useDowntimeAction } from "@/components/downtime/common";
 import { DowntimeChecks } from "@/components/downtime/DowntimeChecks";
 import { DowntimeDeclaration } from "@/components/downtime/DowntimeDeclaration";
 import { LedgerList, text } from "@/components/ledger-grid";
@@ -56,7 +56,7 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
       { key: "points", label: t("control.points"), count: points.filter((point) => point.state === "UNKNOWN").length + register.data.lines_without_shift.length, content: <>
         {register.data.lines_without_shift.length > 0 && <div role="note" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">
           {t("control.noShift", { count: register.data.lines_without_shift.length, lines: register.data.lines_without_shift.map((line) => line.code).join(", ") })}{" "}
-          <Link className={LINK} to="/downtime/master-data?tab=shifts">{t("control.toShifts")}</Link></div>}
+          <Link className={NOTE_LINK} to="/downtime/master-data?tab=shifts">{t("control.toShifts")}</Link></div>}
         <p className="text-sm text-muted-foreground">{t("control.pointsHelp")}</p>
         {points.length === 0 ? <p>{t("stops.noPoint")}</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{points.map(state)}</div>}</> },
       { key: "stops", label: t("control.stops"), count: register.data.total, content: <>

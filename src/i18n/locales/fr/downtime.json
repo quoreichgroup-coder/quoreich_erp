@@ -585,6 +585,7 @@
     "prepare": "Préparer un rapport",
     "prepareHelp": "Le rapport additionne les quarts approuvés de la période. Une fois publié, il ne change plus.",
     "publish": "Publier le rapport",
+    "badPeriod": "Un an au plus, avec la fin après le début.",
     "publishVersion": "Publier la nouvelle version",
     "newVersion": "Préparer une nouvelle version",
     "version": "Version {{n}}",

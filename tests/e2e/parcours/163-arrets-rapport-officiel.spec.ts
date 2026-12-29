@@ -24,7 +24,7 @@ async function ouvrirQuart(page: Page, statut: string) {
   await expect(page.getByTestId("dt-quart-availability")).toBeVisible();
 }
 async function ouvrirArret(page: Page) {
-  await page.goto("/downtime/transactions?situation=review");
+  await page.goto(`/downtime/transactions?situation=review&search=P${S}`);
   await page.getByRole("table", { name: "Registre des arrêts" }).locator("tbody tr").filter({ hasText: `P${S}` }).getByRole("button").click();
   await expect(page.getByRole("note")).toContainText("Durée à vérifier");
 }
@@ -121,7 +121,7 @@ test("rapport officiel : bloqué, accepté, publié, à réviser, version 2, ret
   await accepter(chef, "Moteur principal remplacé");
   await expect(chef.getByText(/^Durée acceptée par .* : Moteur principal remplacé$/)).toBeVisible();
   await chef.goto("/downtime/reporting?tab=official");
-  await expect(chef.getByRole("region", { name: "Rapports officiels" })).toBeVisible();
+  await expect(chef.getByRole("region", { name: "Rapports officiels", exact: true })).toBeVisible();
   await expect(chef.getByRole("button", { name: "Préparer un rapport" })).toBeHidden();
 
   obs.etape("publication : 80 %, durée citée, impression");
@@ -145,7 +145,7 @@ test("rapport officiel : bloqué, accepté, publié, à réviser, version 2, ret
   await page.getByRole("dialog", { name: "Rouvrir" }).getByLabel("Motif").fill("Reprise réelle à 11 h");
   await page.getByRole("dialog", { name: "Rouvrir" }).getByRole("button", { name: "Rouvrir" }).click();
   await expect(page.getByText("À reprendre : Reprise réelle à 11 h")).toBeVisible();
-  await page.goto("/downtime/transactions");
+  await page.goto(`/downtime/transactions?search=P${S}`);
   await page.getByRole("table", { name: "Registre des arrêts" }).locator("tbody tr").filter({ hasText: `P${S}` }).getByRole("button").click();
   await page.getByRole("button", { name: "Corriger les heures" }).click();
   const correction = page.getByRole("dialog", { name: "Corriger les heures" });

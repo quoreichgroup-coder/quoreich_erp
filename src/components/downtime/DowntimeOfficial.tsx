@@ -3,7 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeOfficialRequest } from "@/api/downtime";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
-import { DowntimeReason, DowntimeSheet, FIELD, OfficialStatus, Refreshing, Situations, Truncated, useDowntimeAction } from "@/components/downtime/common";
+import { DowntimeReason, DowntimeSheet, FIELD, NOTE_LINK, OfficialStatus, Refreshing, Situations, Truncated, useDowntimeAction } from "@/components/downtime/common";
 import { ExportMenu } from "@/components/ExportMenu";
 import { LedgerList, text } from "@/components/ledger-grid";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { useOfficialPreview, useOfficialReport, useOfficialReports } from "@/hooks/use-downtime-official";
 import {
-  causeText, lastMonth, longText, OFFICIAL_SITUATIONS, officialDocument, officialStatus, periodText, ruleText, scopeText, shiftLink,
+  causeText, lastMonth, longText, OFFICIAL_SITUATIONS, officialDocument, officialStatus, periodText, ruleText, scopeText, shiftLink, validPeriod,
   type OfficialBlockers, type OfficialContent, type OfficialDetail, type OfficialRow, type OfficialScope, type OfficialShift,
 } from "@/lib/downtime-official";
 import { availabilityText, type DowntimeMeasures } from "@/lib/downtime-report";
@@ -90,7 +90,8 @@ function Preparation({ tenant, start, onClose, onPublished }: { tenant: string; 
         <option value="">{t("shifts.allLines")}</option>{master.data?.lines.filter((one) => one.site_id === scope.site_id).map((one) => <option key={one.id} value={one.id}>{one.code} · {one.name}</option>)}</select></div>
       {date("from")}{date("to")}</div>
     <LoadError query={preview} />
-    {scope.site_id && preview.isPending && <p role="status">{t("loading")}</p>}
+    {!validPeriod(scope) && <p role="status" className="text-sm">{t("official.badPeriod")}</p>}
+    {preview.isFetching && !data && <p role="status">{t("loading")}</p>}
     {data && <div className="space-y-5 text-sm">
       {data.current && <p>{t(data.current.unchanged && !blocked ? "official.unchanged" : "official.nextVersion", { number: data.current.number, n: data.current.version })}</p>}
       {blocked && <Blockers blockers={data.blockers} />}
@@ -104,16 +105,16 @@ function Preparation({ tenant, start, onClose, onPublished }: { tenant: string; 
 function Blockers({ blockers }: { blockers: OfficialBlockers }) {
   const { t } = useTranslation("downtime");
   const shifts = (list: OfficialShift[]) => <ul className="mt-1 max-h-48 space-y-1 overflow-y-auto pl-4" tabIndex={0}>{list.map((one) => <li key={`${one.day}${one.line_id}${one.shift_id}`}>
-    <Link className={LINK} to={shiftLink(one)}>{formatDate(one.day)} · {one.shift_code} · {one.line_code}</Link></li>)}</ul>;
+    <Link className={NOTE_LINK} to={shiftLink(one)}>{formatDate(one.day)} · {one.shift_code} · {one.line_code}</Link></li>)}</ul>;
   const { missing, no_shift, replaced, no_causes, long_stops } = blockers;
   return <section id="dt-o-blockers" aria-label={t("official.before")} className="rounded-md border border-warning bg-warning/10 p-3"><h3 className="font-semibold">{t("official.before")}</h3>
     <ul className="list-disc space-y-2 pl-5">
       {blockers.empty && <li>{t("official.blockers.empty")}</li>}
-      {no_shift?.map((line) => <li key={line.id}>{t("official.blockers.no_shift", { line: line.code })} <Link className={LINK} to="/downtime/master-data?tab=shifts">{t("control.toShifts")}</Link></li>)}
+      {no_shift?.map((line) => <li key={line.id}>{t("official.blockers.no_shift", { line: line.code })} <Link className={NOTE_LINK} to="/downtime/master-data?tab=shifts">{t("control.toShifts")}</Link></li>)}
       {missing && <li>{t("official.blockers.missing", { count: missing.total })}{shifts(missing.shifts)}{missing.total > missing.shifts.length && t("official.firstOnly", { shown: missing.shifts.length })}</li>}
       {replaced && <li>{t("official.blockers.replaced")}{shifts(replaced)}</li>}
       {no_causes && <li>{t("official.blockers.no_causes")}{shifts(no_causes)}</li>}
-      {long_stops && <li>{t("official.blockers.long_stops")}<ul className="mt-1 space-y-1 pl-4">{long_stops.map((one) => <li key={one.id}><Link className={LINK} to={`/downtime/transactions?stop=${one.id}`}>{one.number} · {one.point_code}</Link></li>)}</ul></li>}
+      {long_stops && <li>{t("official.blockers.long_stops")}<ul className="mt-1 space-y-1 pl-4">{long_stops.map((one) => <li key={one.id}><Link className={NOTE_LINK} to={`/downtime/transactions?stop=${one.id}`}>{one.number} · {one.point_code}</Link></li>)}</ul></li>}
       {blockers.same_person && <li>{t("official.blockers.same_person")}</li>}</ul></section>;
 }
 
