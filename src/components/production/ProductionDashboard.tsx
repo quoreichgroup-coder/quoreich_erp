@@ -1,13 +1,17 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { productionKeys, productionOrderRequest as rpc } from "@/api/production";
 import { ExportButtons } from "@/components/ExportButtons";
-import { ControlTable, controlLink, daysSince, numericColumn } from "@/components/maintenance/common/control-table";
+import { ClearGrid } from "@/components/ledger-grid";
+import { controlLink, daysSince, numericColumn } from "@/components/maintenance/common/control-table";
+import { GridNoMatch, useGrid, type GridColumn } from "@/components/maintenance/common/grid";
+import { usePaged } from "@/components/maintenance/common/lists";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { TrendsWait } from "@/components/maintenance/reliability/TrendsWait";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { formatDate, formatNumber } from "@/lib/locale-format";
@@ -62,7 +66,7 @@ export function ProductionDashboard({ tenant }: { tenant: string }) {
           {t(`pilot.wipState.${wip.month_state}`, { date: formatDate(wip.month_end), total: money(wip.month_total) })}</p></div>
       <Link to="/production/transactions?tab=wip" className={`text-sm ${controlLink}`}>{t("pilot.openWip")}</Link>
     </CardContent></Card>}
-    {late.isError ? <LoadError query={late} /> : <ControlTable<ProductionOrder> id="production-late" title={t("pilot.lateTitle")} help={t("pilot.lateHelp")} rows={rows} pending={late.isPending} empty={t("pilot.lateEmpty")}
+    {late.isError ? <LoadError query={late} /> : <LateOrders rows={rows} pending={late.isPending}
       columns={[
         { key: "number", label: t("orders.number"), kind: "primary", text: o => o.number, cellClassName: "whitespace-nowrap",
           cell: o => <Link to={`${ORDERS}&order=${o.id}`} className={controlLink}>{o.number}</Link> },
@@ -82,4 +86,26 @@ export function ProductionDashboard({ tenant }: { tenant: string }) {
     {(late.data?.total ?? 0) > rows.length && <p className="text-xs text-muted-foreground">{t("orders.truncated", { shown: rows.length, total: late.data!.total })}</p>}
     <Suspense fallback={<TrendsWait cards={1} />}>{d ? <ProductionTrend months={d.months} /> : <TrendsWait cards={1} />}</Suspense>
   </div>;
+}
+
+/** Liste des retards. Sans `GridStatus` : son menu « Disposition » lit la Maintenance, refusée à qui n'y a pas accès. */
+function LateOrders({ rows, pending, columns, actions }: { rows: ProductionOrder[]; pending: boolean; columns: GridColumn<ProductionOrder>[]; actions: (shown: ProductionOrder[]) => ReactNode }) {
+  const { t } = useTranslation("production");
+  const grid = useGrid<ProductionOrder>("prod-late", columns, rows);
+  const paged = usePaged(grid.rows);
+  return <Card className="min-w-0">
+    <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
+      <div className="min-w-0 space-y-1"><CardTitle>{t("pilot.lateTitle")}</CardTitle><p className="text-sm text-muted-foreground">{t("pilot.lateHelp")}</p></div>
+      {actions(grid.rows)}
+    </CardHeader>
+    <CardContent className="overflow-x-auto"><ClearGrid grid={grid} />{paged.search}
+      <Table aria-label={t("pilot.lateTitle")} mobileColumns={grid.mobileColumns}>
+        <TableHeader><TableRow>{grid.heads()}</TableRow></TableHeader>
+        <TableBody>
+          {paged.rows.map(o => <TableRow key={o.id}>{grid.cells(o)}</TableRow>)}
+          <GridNoMatch grid={grid} />
+          {rows.length === 0 && <TableRow><TableCell colSpan={grid.span} className="text-center text-muted-foreground">{t(pending ? "orders.loading" : "pilot.lateEmpty")}</TableCell></TableRow>}
+        </TableBody>
+      </Table>{paged.bar}</CardContent>
+  </Card>;
 }

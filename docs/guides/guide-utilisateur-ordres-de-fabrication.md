@@ -52,7 +52,7 @@ Pour une production partielle, réduisez la quantité bonne. Une déclaration te
 
 ## Le cycle complet
 
-1. **Créer.** **Production → Transactions → Ordres de fabrication → Nouvel ordre**, ou l'onglet **Programme directeur à convertir** pour convertir un ou plusieurs besoins.
+1. **Créer.** **Production → Transactions → Ordres → Nouvel ordre**, ou **Planification → Programme directeur à convertir** pour convertir un ou plusieurs besoins.
 2. **Lancer.** Les taux horaires et le coût prévu sont figés. Les composants non sortis sont réservés pour l'ordre.
    Avant le lancement, **Modifier** change la quantité, les dates et les dépôts.
 3. **Tout sortir** prend le reste de chaque composant. **Sortir des composants** permet de corriger les quantités et de choisir un lot.

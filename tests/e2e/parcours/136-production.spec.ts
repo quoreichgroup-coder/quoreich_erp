@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 import { assurerRoleApprobateur, pageApprobateur } from "./actions";
@@ -670,7 +671,7 @@ test("production : toutes les pages et le détail d'un ordre à la largeur d'un 
   await page.goto("/");
   await verifierSocieteE2E(page);
   await page.setViewportSize({ width: LARGEUR, height: 844 });
-  const debordements: string[] = [];
+  const debordements: string[] = [], violations: string[] = [];
   const mesurer = async (nom: string) => {
     // La page défile dans un cadre intérieur : on mesure ce cadre et ses parents, pas seulement le document.
     // Les tableaux larges défilent dans leur propre cadre, qui n'est pas un parent du titre.
@@ -689,6 +690,8 @@ test("production : toutes les pages et le détail d'un ordre à la largeur d'un 
     await page.waitForLoadState("networkidle");
     await expect(page.getByText(/^Chargement/)).toHaveCount(0);
     await mesurer(chemin);
+    const axe = await new AxeBuilder({ page }).include("main").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    for (const v of axe.violations) violations.push(`${chemin} : ${v.id}, ${v.help} : ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(" | ")}`);
   }
   obs.etape("détail d'un ordre");
   await page.goto("/production/transactions?tab=orders");
@@ -698,6 +701,7 @@ test("production : toutes les pages et le détail d'un ordre à la largeur d'un 
   await mesurer("détail d'un ordre");
   await testInfo.attach("ordre-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
   expect(debordements, debordements.join("\n")).toEqual([]);
+  expect(violations, violations.join("\n")).toEqual([]);
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
