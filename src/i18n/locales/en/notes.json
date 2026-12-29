@@ -158,6 +158,7 @@
     "current": "Current value",
     "empty": "empty",
     "new": "New value",
+    "rounded_zero": "Result {{result}}, rounded to a whole number for this field.",
     "rounded": "Result {{result}}, rounded to {{count}} decimals for this field.",
     "confirm": "Insert into the field",
     "not_saved": "Nothing is saved: you then submit the document yourself.",

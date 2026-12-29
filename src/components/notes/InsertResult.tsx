@@ -9,6 +9,10 @@ export interface InsertResultProps {
   /** Nom du champ, tel que l'écran le montre. */
   label: string;
   current: string;
+  /** Précision propre à l'article choisi ; sinon celle du champ. */
+  decimals?: number;
+  /** Unité ou devise montrée dans l'aperçu. */
+  suffix?: string;
   /** Écrit dans l'état du formulaire ouvert, comme une saisie au clavier. */
   onInsert: (text: string) => void;
 }

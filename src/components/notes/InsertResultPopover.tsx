@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Calculator } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useMarkUnsaved } from "@/components/maintenance/common/unsaved";
 import type { InsertResultProps } from "@/components/notes/InsertResult";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +12,7 @@ import { useLocaleFormat } from "@/hooks/use-locale-format";
 import { useCalculationHistory, useSmartCalculations } from "@/hooks/use-smart-notes";
 import { errorText } from "@/i18n/errors";
 import { CalcError, evaluate, EXPRESSION_MAX, formatExpression, formatResult, normalizeExpression, plainResult, type CalcErrorCode } from "@/lib/calculator";
+import { useMarkUnsaved } from "@/lib/mark-unsaved";
 import { fitResult, INSERT_TARGETS } from "@/lib/note-insertion";
 
 type Props = InsertResultProps & { module: string; userId: string };
@@ -34,7 +34,7 @@ export default function InsertResultPopover(props: Props) {
 }
 
 /** Calculer ou reprendre un résultat → aperçu → confirmation → champ du formulaire. Rien n'est enregistré ici. */
-function InsertForm({ field, label, current, onInsert, module, userId, onDone }: Props & { onDone: () => void }) {
+function InsertForm({ field, label, current, decimals, suffix, onInsert, module, userId, onDone }: Props & { onDone: () => void }) {
   const { t } = useTranslation(["notes", "common"]);
   const { locale } = useLocaleFormat();
   const id = useId();
@@ -49,10 +49,10 @@ function InsertForm({ field, label, current, onInsert, module, userId, onDone }:
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  const target = INSERT_TARGETS[field];
+  const target = { ...INSERT_TARGETS[field], ...(decimals !== undefined && { decimals }) };
   const fit = chosen && fitResult(chosen, target);
   const recent = (history.data ?? []).map((c) => ({ ...c, value: c.result })).filter((c) => "value" in fitResult(c, target)).slice(0, RECENT);
-  const unit = target.unit ? ` ${t(`calc.unit.${target.unit}`)}` : "";
+  const unit = target.unit ? ` ${t(`calc.unit.${target.unit}`)}` : suffix ? ` ${suffix}` : "";
 
   const compute = () => {
     try {

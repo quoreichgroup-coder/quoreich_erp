@@ -17,6 +17,9 @@ export interface InsertTarget {
 export const INSERT_TARGETS = {
   "eam.order.planned_hours": { module: "Maintenance", unit: "h", decimals: 2, max: 10_000, zero: true },
   "eam.order.planned_quantity": { module: "Maintenance", unit: null, decimals: 2, max: 1_000_000_000, zero: false },
+  // Demande d'achat en brouillon : la base n'y limite rien ; l'article peut imposer sa propre précision de quantité.
+  "procurement.requisition.quantity": { module: "Procurement", unit: null, decimals: 2, max: 1_000_000_000, zero: false },
+  "procurement.requisition.unit_price": { module: "Procurement", unit: null, decimals: 2, max: 1_000_000_000_000, zero: true },
 } as const satisfies Record<string, InsertTarget>;
 export type InsertField = keyof typeof INSERT_TARGETS;
 

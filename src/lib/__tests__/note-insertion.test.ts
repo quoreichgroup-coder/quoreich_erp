@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { decimalPrice } from "@/lib/document-item-price";
 import { parsePositive } from "@/lib/maintenance";
 import { appendText, fitResult, INSERT_TARGETS, roundText } from "@/lib/note-insertion";
 
@@ -33,5 +34,13 @@ describe("insertion d'un résultat", () => {
   it("texte : ajouté à la fin, sans remplacer ce qui est écrit", () => {
     expect(appendText("  ", "note")).toBe("note");
     expect(appendText("déjà là\n", "note")).toBe("déjà là\n\nnote");
+  });
+  it("demande d'achat : la précision de l'article s'applique, la ligne relit la valeur, un prix nul est admis", () => {
+    const target = INSERT_TARGETS["procurement.requisition.quantity"];
+    expect(fitResult(of("3.4"), { ...target, decimals: 0 })).toEqual({ value: "3", rounded: true });
+    expect(fitResult(of("0.4"), { ...target, decimals: 0 })).toEqual({ refusal: "zero" });
+    const fit = fitResult(of("1234567.891"), INSERT_TARGETS["procurement.requisition.unit_price"]);
+    expect("value" in fit && decimalPrice(fit.value.replace(".", ","))).toBe("1234567.89");
+    expect(fitResult(of("0"), INSERT_TARGETS["procurement.requisition.unit_price"])).toEqual({ value: "0", rounded: false });
   });
 });

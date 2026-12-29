@@ -3,13 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { NotebookPen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { useMarkUnsaved } from "@/components/maintenance/common/unsaved";
 import type { InsertNoteProps } from "@/components/notes/InsertNote";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useSmartNotes } from "@/hooks/use-smart-notes";
 import { errorText } from "@/i18n/errors";
+import { useMarkUnsaved } from "@/lib/mark-unsaved";
 import { appendText, TEXT_TARGETS } from "@/lib/note-insertion";
 import { headline, noteText, type SmartNote } from "@/lib/smart-notes";
 

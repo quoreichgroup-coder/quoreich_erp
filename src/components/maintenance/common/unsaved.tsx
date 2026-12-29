@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { appConfirm } from "@/lib/app-dialogs";
 import { clearDialogError, dialogErrorStore } from "@/lib/maintenance-feedback";
+import { MarkUnsavedContext } from "@/lib/mark-unsaved";
 import { tr } from "@/i18n";
 
 /**
@@ -88,10 +89,6 @@ function useTouched(inside: (target: Element) => boolean) {
   return { touched, touch: useCallback(() => setTouched(true), []), reset: useCallback(() => setTouched(false), []) };
 }
 
-const TouchContext = createContext<() => void>(() => {});
-/** Pour une valeur écrite dans la fenêtre sans frappe (résultat inséré) : elle compte comme une saisie à enregistrer. */
-export const useMarkUnsaved = () => useContext(TouchContext);
-
 const CloseContext = createContext<{ request: () => void; busy: boolean }>({ request: () => {}, busy: false });
 
 /** Fenêtre de saisie : `onClose` n'est appelé qu'après confirmation si quelque chose a été saisi, jamais pendant l'envoi. */
@@ -113,7 +110,7 @@ export function GuardedDialog({ busy = false, onClose, children }: { busy?: bool
     });
   }, [busy, touched, onClose]);
   return <CloseContext.Provider value={{ request, busy }}>
-    <TouchContext.Provider value={touch}><Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog></TouchContext.Provider>
+    <MarkUnsavedContext.Provider value={touch}><Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog></MarkUnsavedContext.Provider>
   </CloseContext.Provider>;
 }
 

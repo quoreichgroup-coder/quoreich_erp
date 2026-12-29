@@ -158,6 +158,7 @@
     "current": "Valeur actuelle",
     "empty": "vide",
     "new": "Nouvelle valeur",
+    "rounded_zero": "Résultat {{result}}, arrondi à l'unité pour ce champ.",
     "rounded": "Résultat {{result}}, arrondi à {{count}} décimales pour ce champ.",
     "confirm": "Insérer dans le champ",
     "not_saved": "Rien n'est enregistré : vous validez ensuite le document vous-même.",
