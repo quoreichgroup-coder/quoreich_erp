@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import { ProductionVersionSources } from "./ProductionVersionSources";
 import { ProductionMaterialPaths } from "./ProductionMaterialPaths";
+import { LedgerList, text } from "@/components/ledger-grid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ProductionReviewPanel } from "./ProductionReviewPanel";
@@ -34,7 +35,6 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
   const [success, setSuccess] = useState("");
   const [review, setReview] = useState<ProductionVersion | null>(null);
   const [filter, setFilter] = useState(mode === "review" ? "submitted" : "");
-  const [limit, setLimit] = useState(100);
   const [calculation, setCalculation] = useState<ProductionVersionCalculation | null>(null);
   const [quantity, setQuantity] = useState("");
   const [date, setDate] = useState("");
@@ -117,7 +117,7 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
   }
   const visible = versions.filter(v => mode === "report"
     ? (!demandSite || v.site_id === demandSite) && (!demandProduct || v.item_id === demandProduct) && versionMatchesDemand(v, demandDate, demandQuantity)
-    : !filter || v.state === filter);
+    : !filter || v.state === filter).reverse();
   const contributor = review && !!user?.id && ([review.created_by, review.updated_by, review.submitted_by].includes(user.id)
     || !!review.events?.some(e => e.actor_id === user.id && ["create", "save", "submit"].includes(e.action)));
   const current = selected && selected !== "new" ? listing.data.find(v => v.id === selected.id) : undefined;
@@ -179,7 +179,7 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
       {mode === "report" ? <fieldset className="flex min-w-0 flex-wrap gap-3"><legend>{t("versions.demandFilters")}</legend>
         <label className="block min-w-0 flex-1">{t("site")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={demandSite} disabled={pending} onChange={e => {
           const site = e.target.value;
-          setDemandSite(site); setLimit(100);
+          setDemandSite(site);
           if (site && !versions.some(v => v.check.selectable && v.site_id === site && v.item_id === demandProduct)) setDemandProduct("");
         }}>
           <option value="">{t("allSites")}</option>
@@ -187,29 +187,35 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
           {Array.from(sites, ([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
         <label className="block min-w-0 flex-1">{t("product")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={demandProduct} disabled={pending}
-          onChange={e => { setDemandProduct(e.target.value); setLimit(100); }}>
+          onChange={e => { setDemandProduct(e.target.value); }}>
           <option value="">{t("allProducts")}</option>
           {demandProduct && !products.has(demandProduct) && <option value={demandProduct} disabled>{t("unavailableItem")}</option>}
           {Array.from(products, ([id, label]) => <option key={id} value={id}>{label}</option>)}
         </select></label>
-        <label className="block min-w-0 flex-1">{t("needDate")}<Input type="date" disabled={pending} value={demandDate} onChange={e => { setDemandDate(e.target.value); setLimit(100); }} /></label>
-        <label className="block min-w-0 flex-1">{t("quantity")}<Input inputMode="decimal" disabled={pending} value={demandQuantity} onChange={e => { setDemandQuantity(e.target.value); setLimit(100); }} /></label>
+        <label className="block min-w-0 flex-1">{t("needDate")}<Input type="date" disabled={pending} value={demandDate} onChange={e => { setDemandDate(e.target.value); }} /></label>
+        <label className="block min-w-0 flex-1">{t("quantity")}<Input inputMode="decimal" disabled={pending} value={demandQuantity} onChange={e => { setDemandQuantity(e.target.value); }} /></label>
         {demandQuantity.trim() && !normalizeProductionQuantity(demandQuantity) && <p role="alert">{t("quantityHint")}</p>}
-      </fieldset> : <label>{t("status")}<select className="ml-3 rounded border bg-background p-2" value={filter} disabled={pending} onChange={e => { setFilter(e.target.value); setLimit(100); }}>
+      </fieldset> : <label>{t("status")}<select className="ml-3 rounded border bg-background p-2" value={filter} disabled={pending} onChange={e => { setFilter(e.target.value); }}>
         <option value="">{t("allStates")}</option>{["draft", "submitted", "approved", "rejected"].map(state => <option key={state} value={state}>{t(`state.${state}`)}</option>)}</select></label>}
-      {!visible.length && <p>{t(mode === "report" ? "versions.noCandidate" : "versions.empty")}</p>}
-      <ul className="space-y-2">{visible.slice(0, limit).map(v => <li key={v.id} className="flex flex-wrap items-center gap-3 rounded border p-3">
-        <Button variant="link" disabled={pending} onClick={() => void open(v.id)}>{v.code} · {v.name}</Button>
-        <span>{v.item_name} · {v.site_name} · {t(`state.${v.state}`)}</span><span>{t(v.active ? "versions.active" : "versions.inactive")}</span>
-        {mode === "report" && <div className="w-full text-sm">
-          <p>{t("versions.sources", { bom: v.bom.code, br: v.bom.revision, routing: v.routing.code, rr: v.routing.revision })}</p>
-          <p>{t("sourceReview.period", { from: formatDate(v.valid_from), until: v.valid_until ? formatDate(v.valid_until) : t("indefinite") })}</p>
-          <p>{t("versions.lots", { min: v.lot_min ? formatDecimalText(v.lot_min) : t("versions.unbounded"), max: v.lot_max ? formatDecimalText(v.lot_max) : t("versions.unbounded") })} · {v.unit_name}</p>
-        </div>}
-        <VersionCheck version={v} />
-        {["prepare", "review"].includes(mode) && <Button variant="outline" disabled={pending} onClick={event => void open(v.id, event.currentTarget)}>{t("validate")}</Button>}
-      </li>)}</ul>
-      {visible.length > limit && <Button variant="outline" onClick={() => setLimit(limit + 100)}>{t("moreBoms")}</Button>}
+      <LedgerList<ProductionVersion> id={mode === "report" ? "prod-versions-report" : "prod-versions"} rows={visible} rowKey={v => v.id} label={t("versions.title")}
+        scope={[filter, demandSite, demandProduct, demandDate, demandQuantity].join("|")} rowClass={() => "align-top"}
+        empty={t(mode === "report" ? "versions.noCandidate" : "versions.empty")} columns={[
+          { key: "code", label: t("list.code"), kind: "primary", text: v => `${v.code} · ${v.name}`,
+            cell: v => <Button variant="link" className="h-auto whitespace-normal p-0 text-left max-md:min-h-11" disabled={pending} onClick={() => void open(v.id)}>{v.code} · {v.name}</Button> },
+          text("item", t("product"), v => v.item_name, { wide: true }),
+          text("site", t("site"), v => v.site_name),
+          ...(mode === "report" ? [
+            text<ProductionVersion>("sources", t("list.sources"), v => t("versions.sources", { bom: v.bom.code, br: v.bom.revision, routing: v.routing.code, rr: v.routing.revision }), { wide: true }),
+            text<ProductionVersion>("period", t("list.period"), v => t("sourceReview.period", { from: formatDate(v.valid_from), until: v.valid_until ? formatDate(v.valid_until) : t("indefinite") }), { sort: v => v.valid_from, wide: true }),
+            text<ProductionVersion>("lots", t("list.lots"), v => `${t("versions.lots", { min: v.lot_min ? formatDecimalText(v.lot_min) : t("versions.unbounded"), max: v.lot_max ? formatDecimalText(v.lot_max) : t("versions.unbounded") })} · ${v.unit_name}`, { wide: true }),
+          ] : [
+            { key: "state", label: t("status"), text: (v: ProductionVersion) => t(`state.${v.state}`), external: { value: filter, set: setFilter, options: ["draft", "submitted", "approved", "rejected"].map(value => ({ value, label: t(`state.${value}`) })) } },
+            text<ProductionVersion>("active", t("list.use"), v => t(v.active ? "versions.active" : "versions.inactive"), { filter: "values" }),
+          ]),
+          { key: "check", label: t("list.check"), filter: "values", text: v => t(v.check.consistent ? "versions.consistent" : "versions.inconsistent"), cell: v => <VersionCheck version={v} />, wide: true },
+          ...(["prepare", "review"].includes(mode) ? [{ key: "actions", label: t("list.actions"), kind: "actions" as const, pin: "end" as const,
+            cell: (v: ProductionVersion) => <Button size="sm" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={event => void open(v.id, event.currentTarget)}>{t("validate")}</Button> }] : []),
+        ]} />
     </>}
     {dirty && <p role="note">{t("versions.unsaved")}</p>}
     {selected && selected !== "new" && ["prepare", "review"].includes(mode) && <Button variant="outline" disabled={pending || dirty}

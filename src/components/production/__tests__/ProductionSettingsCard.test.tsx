@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ProductionSettingsCard, type ProductionSettings } from "../ProductionSettingsCard";
@@ -7,6 +7,8 @@ const backend = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("@/api/production", async original => ({ ...await original<typeof import("@/api/production")>(), productionSettingsRequest: backend.request }));
 vi.mock("@/hooks/use-inventory-data", () => ({ useInventoryItemCatalog: () => ({ isError: false, data: [
   { id: "c1", code: "C-1", name: "Flour", item_type: "stock" }, { id: "s1", code: "S-1", name: "Cleaning", item_type: "service" }] }) }));
+const dialogs = vi.hoisted(() => ({ confirm: vi.fn() }));
+vi.mock("@/lib/app-dialogs", () => ({ appConfirm: dialogs.confirm }));
 let settings: ProductionSettings;
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -70,4 +72,19 @@ it("saves what happens when a component has no average cost", async () => {
   fireEvent.change(screen.getByLabelText("Motif du changement"), { target: { value: "Coûts exigés" } });
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
   await waitFor(() => expect(backend.request).toHaveBeenCalledWith("tenant", "save", { missing_cost_control: "block", reason: "Coûts exigés" }));
+});
+it("saves one card without losing what is typed in another one", async () => {
+  show();
+  fireEvent.change(await screen.findByLabelText("Conservation des réponses rejouables (jours)"), { target: { value: "120" } });
+  fireEvent.click(screen.getByRole("switch", { name: /Approbation par une autre personne/ }));
+  const card = within(screen.getByText("Approbation").closest(".h-full")! as HTMLElement);
+  fireEvent.change(card.getByLabelText("Motif du changement"), { target: { value: "Petite équipe" } });
+  fireEvent.click(card.getByRole("button", { name: "Enregistrer" }));
+  expect(await screen.findByText("Paramètre enregistré.")).toBeInTheDocument();
+  expect(backend.request).toHaveBeenCalledWith("tenant", "save", { approval_second_person: false, reason: "Petite équipe" });
+  expect(await screen.findByText(/séparation désactivée · Petite équipe/)).toBeInTheDocument();
+  expect(screen.getByLabelText("Conservation des réponses rejouables (jours)")).toHaveValue(120);
+  const { confirmLeavePage } = await import("@/components/maintenance/common/unsaved");
+  dialogs.confirm.mockResolvedValueOnce(false);
+  expect(await confirmLeavePage()).toBe(false);
 });

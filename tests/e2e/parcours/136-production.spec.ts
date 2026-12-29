@@ -98,7 +98,7 @@ async function creerArticle(page: Page, nom: string, mode: "purchased" | "manufa
 /** Soumission par le préparateur, qui ne peut pas approuver, puis approbation par le second membre. */
 async function soumettreEtApprouver(page: Page, tiers: Page, preparation: string, validation: string) {
   await page.goto(`/production/master-data?tab=${preparation}`);
-  const ligne = page.getByRole("listitem").filter({ hasText: produit });
+  const ligne = page.getByRole("row").filter({ hasText: produit });
   await ligne.getByRole("button", { name: "Validation", exact: true }).click();
   let d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Soumettre", exact: true }).click();
@@ -110,7 +110,7 @@ async function soumettreEtApprouver(page: Page, tiers: Page, preparation: string
   await d.getByRole("button", { name: "Fermer", exact: true }).first().click();
 
   await tiers.goto(`/production/transactions?tab=${validation}`);
-  await tiers.getByRole("listitem").filter({ hasText: produit }).getByRole("button", { name: "Validation", exact: true }).click();
+  await tiers.getByRole("row").filter({ hasText: produit }).getByRole("button", { name: "Validation", exact: true }).click();
   d = tiers.getByRole("dialog");
   await d.getByRole("button", { name: "Approuver", exact: true }).click();
   await expect(d).toBeHidden();
@@ -155,7 +155,7 @@ test("production : des articles à la version productive approuvée par un tiers
   await choisir(page.getByRole("combobox", { name: "Poste Maintenance", exact: true }), poste);
   await choisir(page.getByRole("combobox", { name: "Site", exact: true }), site);
   await page.getByRole("button", { name: "Rattacher le poste" }).click();
-  await expect(page.getByRole("listitem").filter({ hasText: poste })).toContainText("Source validée pour la préparation des gammes");
+  await expect(page.getByRole("row").filter({ hasText: poste })).toContainText("Source validée pour la préparation des gammes");
 
   const { ctx, page: tiers } = await pageApprobateur(browser, baseURL);
   const obsTiers = surveiller(tiers);
@@ -339,7 +339,7 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   if (await comptabiliser.isDisabled()) await annulerCalcul("Essai précédent interrompu");
   await comptabiliser.click();
   await expect(page.getByText(/déjà comptabilisé pour ce mois/)).toBeVisible();
-  const calcul = page.getByRole("listitem").filter({ hasText: /pièce OD-.*contre-passation OD-/ }).first();
+  const calcul = page.getByRole("table", { name: "Comptabilisations" }).getByRole("row").filter({ hasText: /OD-.*OD-/ }).first();
   await expect(calcul).toBeVisible();
 
   obs.etape("entrée de 6 produits au coût prévu");
@@ -702,6 +702,36 @@ test("production : toutes les pages et le détail d'un ordre à la largeur d'un 
   await testInfo.attach("ordre-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
   expect(debordements, debordements.join("\n")).toEqual([]);
   expect(violations, violations.join("\n")).toEqual([]);
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+test("production : chaque écran en anglais", async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const obs = surveiller(page);
+  await page.goto("/");
+  await verifierSocieteE2E(page);
+  const choisirLangue = async (langue: "en" | "fr") => {
+    const enregistrement = page.waitForResponse((r) => r.url().includes("language") && r.request().method() !== "GET");
+    await page.getByTestId(`language-${langue}`).first().click();
+    await enregistrement;
+    await expect(page.locator("html")).toHaveAttribute("lang", langue);
+  };
+  await choisirLangue("en");
+  try {
+    for (const chemin of PAGES) {
+      obs.etape(`anglais ${chemin}`);
+      await page.goto(chemin);
+      await expect(page.getByText("In development", { exact: true })).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId("untranslated-notice")).toHaveCount(0);
+      await expect(page.getByText(/En développement|Chargement|Enregistrer|Statut/)).toHaveCount(0);
+    }
+    await testInfo.attach("parametres-anglais.png", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  } finally {
+    // Remise au français même en cas d'échec : la préférence suit le compte des autres parcours.
+    await page.goto("/production");
+    await choisirLangue("fr");
+  }
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });

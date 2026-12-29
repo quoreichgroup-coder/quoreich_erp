@@ -7,7 +7,7 @@ import type { ProductionVersion, ProductionVersionContext } from "@/lib/producti
 
 const backend = vi.hoisted(() => ({ request: vi.fn(), userId: "author" }));
 vi.mock("@/api/production", async original => ({ ...await original<typeof import("@/api/production")>(), productionVersionRequest: backend.request }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: backend.userId } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: backend.userId } }), useOptionalAuth: () => ({ user: { id: backend.userId } }) }));
 const bomSource = { id: "bom", code: "BOM-1", revision: 2, row_version: 4, item_id: "product", site_id: "site", unit_id: "unit",
   item_name: "Product", site_name: "Factory", unit_name: "Unit", base_quantity: "3", valid_from: "2027-01-01", valid_until: "2030-01-01" };
 const routingSource = { ...bomSource, id: "routing", code: "RTG-1", name: "Assembly", revision: 1, row_version: 3, base_quantity: "1", valid_from: "2027-02-01", valid_until: "2029-01-01" };

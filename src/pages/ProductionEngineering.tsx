@@ -5,6 +5,10 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTenantId } from "@/hooks/use-tenant";
 import { PageShell } from "@/components/PageShell";
 import { PageHeader } from "@/components/PageHeader";
+import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { LedgerList, text } from "@/components/ledger-grid";
+import { confirmLeavePage } from "@/components/maintenance/common/unsaved";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -73,7 +77,8 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
       : view === "control" && tab === "resource-history" ? <ProductionResources key={workspaceKey} tenant={tenant.data} readOnly />
       : <Workspace key={workspaceKey} tenant={tenant.data} view={view} tab={tab} /> : <p role="status">{t("loadingTenant")}</p>;
   if (view === "reporting" && MOVED.includes(params.get("tab") ?? "")) return <Navigate replace to={`/production/transactions?${params}`} />;
-  const open = (value: string) => {
+  const open = async (value: string) => {
+    if (!await confirmLeavePage()) return;
     const next = new URLSearchParams(params); next.set("tab", value);
     // Les filtres d'une liste ne suivent pas dans un autre onglet.
     for (const key of ["order", "status", "search", "late", "missing", "state"]) next.delete(key);
@@ -86,7 +91,8 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
   const tabLabels = (values: string[]) => values.map(value => ({ value, label: t(`tab.${value}`) }));
   return <PageShell>
     <Breadcrumb items={view === "dashboard" ? [{ label: t("moduleTitle") }] : [{ label: t("moduleTitle"), href: "/production" }, { label: t(`view.${view}.title`) }]} />
-    <PageHeader title={t(`view.${view}.title`)} description={t(`view.${view}.description`)} />
+    <GuidanceBanner message={t(`view.${view}.description`)} />
+    <PageHeader title={t(`view.${view}.title`)} actions={<Badge variant="outline">{t("inDevelopment")}</Badge>} />
     {view === "transactions" && group ? <Tabs value={group[0]} onValueChange={value => open(TRANSACTION_GROUPS[value as keyof typeof TRANSACTION_GROUPS][0])}>
       {list(groups.map(([value]) => ({ value, label: t(`group.${value}`) })), t(`view.${view}.title`))}
       <TabsContent className="min-w-0 break-words" value={group[0]}>{group[1].length === 1 ? content : <Tabs value={tab} onValueChange={open}>
@@ -126,7 +132,6 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
   const [success, setSuccess] = useState("");
   const [dirty, setDirty] = useState(false);
   const [structurePending, setStructurePending] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(100);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const request = useRef<{ signature: string; id: string } | null>(null);
@@ -141,7 +146,6 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
   // Le tableau de bord demande les fiches soumises : son lien prime sur les derniers filtres choisis.
   const asked = useSearchParams()[0].get("state");
   useEffect(() => { if (asked) { setFilterState(asked); setFilterSite(""); setFilterItem(""); } }, [asked, setFilterState, setFilterSite, setFilterItem]);
-  useEffect(() => { setVisibleCount(100); }, [filterSite, filterItem, filterState]);
   const [review, setReview] = useState<Bom | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
@@ -229,8 +233,9 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
   const master = view === "master-data";
   const canReview = master || view === "transactions";
   const readOnlyContext = master ? c : { ...c, can_manage: false };
+  const itemOf = (b: ProductionBomSummary) => c.items.find(i => i.id === b.item_id)?.name || b.item_id;
   const visibleBoms = listing.data.filter(b => (!siteFilter || b.site_id === siteFilter)
-    && (!itemFilter || b.item_id === itemFilter) && (!filterState || b.state === filterState));
+    && (!itemFilter || b.item_id === itemFilter) && (!filterState || b.state === filterState)).reverse();
   return <div className="min-w-0 space-y-6 break-words">
     {(master || view === "transactions") && <p className="text-sm text-muted-foreground">{t("preparationHint")}</p>}
     {feedback}
@@ -260,17 +265,19 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
           <label>{t("status")}<select className="block w-full rounded border bg-background p-2" value={filterState} onChange={e => setFilterState(e.target.value)}>
             <option value="">{t("allStates")}</option>{["draft", "submitted", "approved", "rejected"].map(state => <option key={state} value={state}>{t(`state.${state}`)}</option>)}</select></label>
         </fieldset>
-        {!listing.data.length && <p>{t("noBoms")}</p>}
-        {!!listing.data.length && !visibleBoms.length && <p>{t("noFilteredBoms")}</p>}
         <p role="status" className="text-sm text-muted-foreground">{t("listCount", { count: visibleBoms.length, total: listing.data.length })}</p>
-        <ul className="space-y-2">{visibleBoms.slice(0,visibleCount).map(b => <li key={b.id} className="flex flex-wrap items-center gap-3 rounded-md border p-3">
-          <Button variant="link" disabled={pending} onClick={() => void open(b.id)}>{b.code} · {t("revision", { number: b.revision })}</Button>
-          {canReview && <Button variant="outline" disabled={pending} onClick={event => void loadReview(b.id, event.currentTarget)}>{t("validate")}</Button>}
-          <span>{c.items.find(i => i.id === b.item_id)?.name || b.item_id}</span>
-          <span className="text-sm text-muted-foreground">{c.sites.find(s => s.id === b.site_id)?.name} · {t(`state.${b.state}`, { defaultValue: b.state })}</span>
-          {master && c.can_manage && b.state === "approved" && b.is_latest && <Button variant="outline" disabled={pending} onClick={() => void perform("revise", { id: b.id, row_version: b.row_version }, select)}>{t("createRevision")}</Button>}
-        </li>)}</ul>
-        {visibleCount < visibleBoms.length && <Button variant="outline" onClick={() => setVisibleCount(visibleCount+100)}>{t("moreBoms")}</Button>}
+        <LedgerList<ProductionBomSummary> id="prod-boms" rows={visibleBoms} rowKey={b => b.id} scope={[siteFilter, itemFilter, filterState].join("|")} label={t("tab.boms")}
+          empty={t(listing.data.length ? "noFilteredBoms" : "noBoms")} columns={[
+            { key: "code", label: t("list.code"), kind: "primary", text: b => `${b.code} · ${t("revision", { number: b.revision })}`,
+              cell: b => <Button variant="link" className="h-auto whitespace-normal p-0 text-left max-md:min-h-11" disabled={pending} onClick={() => void open(b.id)}>{b.code} · {t("revision", { number: b.revision })}</Button> },
+            text("item", t("product"), itemOf, { wide: true }),
+            text("site", t("site"), b => c.sites.find(s => s.id === b.site_id)?.name),
+            { key: "state", label: t("status"), text: b => t(`state.${b.state}`, { defaultValue: b.state }), external: { value: filterState, set: setFilterState, options: ["draft", "submitted", "approved", "rejected"].map(value => ({ value, label: t(`state.${value}`) })) } },
+            ...(canReview ? [{ key: "actions", label: t("list.actions"), kind: "actions" as const, pin: "end" as const, cell: (b: ProductionBomSummary) => <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={event => void loadReview(b.id, event.currentTarget)}>{t("validate")}</Button>
+              {master && c.can_manage && b.state === "approved" && b.is_latest && <Button size="sm" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={() => void perform("revise", { id: b.id, row_version: b.row_version }, select)}>{t("createRevision")}</Button>}
+            </div> }] : []),
+          ]} />
       </section>}
 
   </div>;
