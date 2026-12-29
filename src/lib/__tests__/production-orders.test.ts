@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componentNeeds, operationRemaining, orderCommands, productionOrderDocument, proposal, typed, type ProductionOrder } from "../production-orders";
+import { componentNeeds, minutesBetween, operationRemaining, orderCommands, productionOrderDocument, proposal, typed, workHours, type ProductionOrder } from "../production-orders";
 
 const all = { can_order: true, can_execute: true, can_close: true };
 const order = (extra: Partial<ProductionOrder> = {}): ProductionOrder => ({
@@ -32,6 +32,16 @@ describe("ordre de fabrication", () => {
     expect(componentNeeds(order(), 14, true)).toMatchObject([{ need: 30, short: false }]);
     expect(componentNeeds(order(), 14, false)).toEqual([]);
     expect(componentNeeds(order({ components: order().components!.map(c => ({ ...c, available: 29 })) }), 14, true)[0].short).toBe(true);
+  });
+  it("écrit les heures de travail, avec les dates seulement quand elles diffèrent de la confirmation (V557)", () => {
+    const heures = (started_local: string | null, ended_local: string | null) => workHours({ confirmation_date: "2027-03-02", started_local, ended_local });
+    expect(heures("2027-03-02T08:00", "2027-03-02T10:30")).toBe("08:00 – 10:30");
+    expect(heures("2027-03-01T22:00", "2027-03-02T02:00")).toMatch(/01.03.*22:00 – 02.03.*02:00/);
+    expect(heures("2027-03-01T08:00", "2027-03-01T09:00")).toMatch(/01.03.*08:00 – 09:00$/);
+    expect(heures(null, null)).toBe("—");
+    expect(minutesBetween("2027-03-01T22:00", "2027-03-02T02:00")).toBe(240);
+    expect(minutesBetween("2027-03-01T22:00", "2027-03-01T22:00")).toBeNull();
+    expect(minutesBetween("", "2027-03-01T22:00")).toBeNull();
   });
   it("limite une opération à ce que la précédente a laissé passer", () => {
     const o = order();

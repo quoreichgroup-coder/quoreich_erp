@@ -130,7 +130,7 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
   await page.getByRole("button", { name: `Modifier P${S}` }).click();
   await choisir(page, "Ligne", `M${S}`);
   await choisir(page, "Poste de production", `W${S}`);
-  await expect(d.getByLabel("Sur la nouvelle ligne depuis le")).toBeVisible();
+  await expect(d.getByLabel("Changement valable depuis le")).toBeVisible();
   await enregistrer(page);
   await rapport(page);
   await expect(page.getByRole("table", { name: "Disponibilité par point" })).toContainText(`L${S} · P${S}`);

@@ -80,6 +80,8 @@ Un composant jamais entré en stock avec un prix compte pour 0. L'ordre l'affich
 
 ## Contrôles des saisies
 
+- **Heures de travail.** Cochez **Saisir les heures de début et de fin** pour situer le travail, à l'heure du site. Les minutes se calculent, et vous pouvez en retirer une pause. Seules les minutes comptent dans le coût.
+  **Production → Paramètres → Exiger les heures de début et de fin** les rend obligatoires. Ce réglage est arrêté par défaut. Une confirmation enregistrée sans heures ne se complète pas : contre-passez-la, puis ressaisissez-la.
 - **Date.** Une date future est refusée. Un mois dont les Stocks sont clôturés est refusé, même pour des minutes seules.
 - **Quantité.** Une opération ne traite pas plus que les pièces bonnes de l'opération précédente. La dernière ne dépasse pas l'ordre et sa tolérance.
 - **Contre-passation.** Commencez par la dernière opération. Elle annule aussi les composants sortis et le produit entré par cette confirmation.

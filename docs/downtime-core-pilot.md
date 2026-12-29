@@ -168,3 +168,18 @@ Décisions du propriétaire : un seul avis par arrêt (D4), une durée anormale 
 - **Mesure** : un an, dix lignes, trois quarts, soit 10 950 quarts : 2 à 3 secondes sur le poste.
 
 Preuves : `DowntimeOfficielIT`, `DowntimeConcurrenceIT`, `DowntimeOfficial.test.tsx`, parcours 163.
+
+## V567 et V568 : disponibilité de ligne et arrêt prévu (lot D, 29 décembre 2026)
+
+Décisions du propriétaire : la ligne se mesure par ses goulots (D11), elle entre dans le rapport officiel (D12), un arrêt prévu est proposé et jamais créé d'office (D13). Ni publié, ni déployé.
+
+- **Règle** : `downtime_settings.line_rule`. `any_bottleneck` réunit les arrêts des goulots, `all_bottlenecks` les croise. Une minute de ligne n'entre que dans une case : elle n'est comptée qu'une fois.
+- **Goulot daté** : `downtime_point_periods.bottleneck`, reconstruit depuis `downtime_master_history`. La date `line_from` sert à la ligne et au goulot.
+- **Sans goulot** : le temps compte comme sans preuve (`undesignated`), donc « Non calculable ». Jamais 100 % par défaut.
+- **Figé** : `line` dans la photographie du quart, `lines` et `line_totals` dans le rapport officiel. Un quart approuvé avant V567 n'a pas de mesure de ligne (`unmeasured`) : il ne bloque pas le rapport.
+- **Empreinte** : `seen` contient les goulots. En changer un entre la lecture et l'approbation donne un refus 40001.
+- **Arrêt prévu** : `downtime_stop('planned')` lit `eam_shutdowns` et `eam_work_orders`, sans rien y écrire. Accès Maintenance exigé, sinon `available` est faux et l'onglet disparaît.
+- **Une fois par point** : `downtime_stops.shutdown_id`, index unique hors arrêts annulés.
+- **Mesure** : un an, onze lignes, trois quarts, deux goulots par ligne : 1,7 à 3,2 secondes sur le poste.
+
+Preuves : `DowntimeLigneIT`, `DowntimePrevuIT`, `DowntimeOfficielIT`, tests des écrans, parcours 164.

@@ -307,17 +307,24 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await expect(composants.getByRole("cell").nth(4), "disponible au dépôt").toHaveText(/92$/);
 
   obs.etape("confirmation de 15 minutes, contre-passée puis ressaisie");
+  // Heures de la veille (V557) : elles calculent les minutes, une pause de 5 minutes est retirée à la main.
+  const veille = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
   const confirmer = async () => {
     await agir(page, "Confirmer une opération");
     await valider(page, "Confirmer", async (x) => {
       await expect(x.getByLabel("Quantité bonne", { exact: true }), "tout le reste est proposé").toHaveValue("6");
       await expect(x.getByLabel("Confirmation finale")).toBeChecked();
+      await x.getByLabel(/^Saisir les heures/).check();
+      await x.getByLabel("Début du travail").fill(`${veille}T08:00`);
+      await x.getByLabel("Fin du travail").fill(`${veille}T08:20`);
+      await expect(x.getByLabel("Minutes", { exact: true })).toHaveValue("20");
       await x.getByLabel("Minutes", { exact: true }).fill("15");
     });
     await cout(page, "Activité", /^1\s500$/);
   };
   await confirmer();
   await onglet(page, "Opérations");
+  await expect(page.getByRole("table", { name: "Confirmations" }), "heures du site, telles que saisies").toContainText(/08:00 – 08:20/);
   await page.getByRole("button", { name: "Contre-passer", exact: true }).click();
   await valider(page, "Contre-passer", async (x) => { await x.getByLabel("Motif").fill("Mauvais temps saisi"); });
   await cout(page, "Activité", "0");
@@ -581,6 +588,11 @@ test("production : ordre simple terminé en deux gestes au téléphone, modifié
   await page.getByRole("button", { name: "Lancer", exact: true }).click();
   await page.getByRole("button", { name: "Déclarer la production", exact: true }).click();
   await expect(page.getByTestId("production-produce").locator("#production-produce-good")).toHaveValue("3");
+  const produire = page.getByTestId("production-produce");
+  await produire.getByLabel(/^Saisir les heures/).check();
+  const hier = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+  await produire.getByLabel("Début du travail").fill(`${hier}T09:00`);
+  await produire.getByLabel("Fin du travail").fill(`${hier}T09:16`);
   await testInfo.attach("declarer-telephone.png", { body: await page.screenshot({ path: testInfo.outputPath("declarer-telephone.png") }), contentType: "image/png" });
   await valider(page, "Enregistrer la production");
   await expect(fiche).toContainText("3 en stock");

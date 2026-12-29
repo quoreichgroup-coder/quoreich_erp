@@ -98,8 +98,8 @@ class DowntimeFiabiliteIT {
         + "PERFORM " + point("1", "f", "") + ";PERFORM " + point("2", "f", ",'active',false") + ";PERFORM " + point("3", "f", ",'active',false") + ";"
         + proprietaire("UPDATE downtime_master_history SET occurred_at=CASE version WHEN 1 THEN '2026-02-01' WHEN 2 THEN '2026-03-05' WHEN 3 THEN '2026-03-10' ELSE '2026-03-20' END::timestamptz"
             + " WHERE object_type='point' AND object_id=p; DELETE FROM downtime_point_periods; PERFORM qerp_module_internal.dt_rebuild_point_periods();"
-            + "SELECT jsonb_agg(jsonb_build_array(valid_from,CASE line_id WHEN l THEN 'L1' WHEN f THEN 'L2' END) ORDER BY valid_from) INTO r FROM downtime_point_periods WHERE point_id=p;"
-            + check("r='[[\"0001-01-01\",\"L1\"],[\"2026-03-05\",\"L2\"],[\"2026-03-11\",null]]'", "affectations", "r")
+            + "SELECT jsonb_agg(jsonb_build_array(valid_from,CASE line_id WHEN l THEN 'L1' WHEN f THEN 'L2' END,bottleneck) ORDER BY valid_from) INTO r FROM downtime_point_periods WHERE point_id=p;"
+            + check("r='[[\"0001-01-01\",\"L1\",true],[\"2026-03-05\",\"L2\",true],[\"2026-03-11\",null,false]]'", "affectations", "r")
             + check("(SELECT count(*) FROM downtime_point_periods WHERE point_id=q)=1", "autre point", "r")));
   }
 

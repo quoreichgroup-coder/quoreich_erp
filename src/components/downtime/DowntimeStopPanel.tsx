@@ -47,6 +47,7 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
       {work.stop.to_review && <div role="note" className="space-y-2 rounded-md border border-warning bg-warning/10 p-3"><p>{t("stops.longDuration", { duration: duration(work.stop.minutes) })}</p>
         {rights.approve && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("accept")}>{t("stops.acceptDuration")}</Button>}</div>}
       {work.stop.review && <p>{t("stops.durationAccepted", { name: work.stop.review.actor ?? "—", at: showSiteTime(work.stop.review.at), reason: work.stop.review.reason })}</p>}
+      {work.stop.shutdown && <p>{t("planned.confirms", { plan: work.stop.shutdown })}</p>}
       {work.stop.observation && <p>{work.stop.observation}</p>}
       {work.stop.cancel_reason && <p>{t("stops.cancelledFor", { reason: work.stop.cancel_reason })}</p>}
       {work.editable && work.stop.status === "OPEN" && <div><UnsavedZone version={work.stop.version}><Resume {...work} /></UnsavedZone></div>}
