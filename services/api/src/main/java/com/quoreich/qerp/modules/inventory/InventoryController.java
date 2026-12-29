@@ -35,7 +35,7 @@ public class InventoryController {
   static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "post_inventory_count", "close_inventory_period",
       "assign_inventory_role", "inventory_campaign", "inventory_campaign_control", "inventory_campaign_policy", "inventory_campaign_numbering",
       "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts", "inventory_campaign_save_bin_counts", "item_units_save", "item_unit_to_base",
-      "create_stock_adjustment_in_unit", "transfer_stock_in_unit", "stock_reservation",
+      "create_stock_adjustment_in_unit", "set_stock_accounting_mode", "transfer_stock_in_unit", "stock_reservation",
       "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment");
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
       "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
@@ -250,6 +250,18 @@ public class InventoryController {
     if (q != null) return sql.list(q);
     if (view.equals("kpis")) return sql.one("SELECT * FROM public.inventory_kpis_view");
     throw new ApiRefusal(404, "Vue inconnue : " + view);
+  }
+
+  @GetMapping("/accounting/reconciliation")
+  @Operation(operationId = "getStockAccountReconciliation", summary = "Concordance du stock et du grand livre, compte par compte, à une date")
+  public JsonNode accountReconciliation(@RequestParam(required = false) String asOf) {
+    return sql.list("SELECT * FROM public.stock_account_reconciliation(COALESCE(?::date, CURRENT_DATE))", asOf);
+  }
+
+  @GetMapping("/accounting/mode-preview")
+  @Operation(operationId = "previewStockAccountingMode", summary = "Écriture de régularisation d'un changement de régime d'inventaire (rien n'est enregistré)")
+  public JsonNode accountingModePreview(@RequestParam boolean permanent, @RequestParam(required = false) String date) {
+    return sql.one("SELECT public.preview_stock_accounting_mode(?::boolean, ?::date) AS preview", permanent, date);
   }
 
   @GetMapping("/settings")

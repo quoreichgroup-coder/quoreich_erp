@@ -92,3 +92,33 @@ Ordre conseillé : A, B, C, D, E, F. **Aucun historique n'est modifié** : une r
   partent **après** la fusion de la PR #167, avec des numéros supérieurs à V561.
 - `revalue_receipt_layers` (V551) réévalue les couches d'une réception : à réutiliser pour S8, sans doublon.
 - S8 touche la facture fournisseur : à annoncer dans COORDINATION-ACHATS-GL avant tout code.
+
+## 8. Lot A : fait (V570)
+
+| Constat | Ce qui change |
+|---|---|
+| T5, T6 | `items.stock_value` porte la valeur comptable. La sortie qui vide le stock solde le reste ; l'entrée qui couvre un stock négatif le réévalue à son coût |
+| T3 | Le régime ne se change plus directement s'il reste du stock. `set_stock_accounting_mode` montre puis passe l'écriture, avec un motif |
+| T8, T9 | `stock_account_reconciliation(date)` compare chaque compte à toute date. La concordance du grand livre l'emploie : des écarts opposés ne se compensent plus |
+| T10 | Les écritures sans document de stock sont comptées par compte. Les comptes ne sont pas bloqués |
+
+- La valeur à une date passée est celle du jour moins les variations postérieures. Aucune clôture figée n'est nécessaire.
+- **Aucun historique n'est réécrit** : un article sans valeur suivie vaut quantité × coût moyen jusqu'à son prochain mouvement.
+- Conséquence à connaître : la clôture mensuelle peut maintenant avertir d'un écart de stock à une date passée, que la ligne
+  « non comparable » taisait avant. Cet avertissement ne bloque pas la clôture.
+- Une sortie est toujours comptabilisée au coût moyen du jour. Un écart d'inventaire validé après un changement de coût
+  peut donc différer de quelques francs du montant affiché par la campagne.
+- En méthode FIFO, l'écart T1 demeure jusqu'au lot C.
+
+## 9. Standards d'écran (lot F)
+
+Source : standards repris de la Maintenance (`QERP-audits/standards-eam.md`, 28/12/2026), à la demande du propriétaire.
+
+- Listes : `useGrid`, identifiants `stock-…`, filtres et tri dans les en-têtes, actions groupées, export de toutes les lignes filtrées.
+- Une pièce s'ouvre en panneau, à une adresse partageable. Une fenêtre reste permise pour un motif ou une confirmation :
+  c'est le cas du changement de régime (lot A).
+- Contrôles à 390, 768 et 1440 px, en français et en anglais, axe compris.
+- **Mouvements de stock** : les filtres et l'export ne voient que les lignes chargées. Une lecture complète est nécessaire.
+- **Limite constatée dans le code** : le menu « Disposition » lit l'action `maintenance`. Sans le module Maintenance, la base
+  refuse à chaque ouverture de liste et aucune disposition nommée ne s'enregistre. Les listes du Grand livre, des Clients et des
+  Fournisseurs qui affichent ce menu sont concernées. La correction passe par le socle commun, déjà décidé.

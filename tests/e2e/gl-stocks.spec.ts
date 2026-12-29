@@ -101,7 +101,7 @@ for (const width of [1440, 390]) {
     await page.route("**/rest/v1/inventory_settings?*", (r) => r.fulfill({ json: { default_warehouse_id: null, auto_je_on_movement: false, adjustment_reason_required: true } }));
     await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
     await expect(page.getByRole("heading", { name: "Inventory settings" }).first()).toBeVisible();
-    await expect(page.getByLabel("Perpetual inventory")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Switch to perpetual inventory" })).toBeVisible();
     await expect(main).toContainText("Periodic inventory");
     await page.getByRole("tab", { name: "Processing" }).click();
     await expect(page.getByLabel("Negative stock allowed")).toBeVisible();

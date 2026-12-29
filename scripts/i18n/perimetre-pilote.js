@@ -164,6 +164,8 @@ export const FICHIERS_PILOTES = [
   "src/pages/InventoryReporting.tsx",
   "src/pages/InventoryTransactions.tsx",
   "src/pages/InventorySettings.tsx",
+  "src/components/StockLedgerReconciliation.tsx",
+  "src/components/StockAccountingModeDialog.tsx",
   "src/components/TreasuryRolesPanel.tsx",
   "src/components/Breadcrumb.tsx",
   "src/pages/ProductionEngineering.tsx",

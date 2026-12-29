@@ -749,6 +749,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
             <li><strong className="text-foreground">Inventaire permanent</strong> : chaque mouvement passe une écriture stock / variation de stock (SYSCOHADA 311 / 6031).</li>
             <li><strong className="text-foreground">Inventaire intermittent</strong> : aucune écriture par mouvement.</li>
+            <li><strong className="text-foreground">Changer de régime</strong> : Paramètres → Comptabilité montre l'écriture de régularisation avant de la passer. Un motif est demandé et la date ne peut pas précéder le dernier mouvement.</li>
+            <li><strong className="text-foreground">Stock et Grand livre</strong> : Contrôle compare la valeur du stock au solde de chaque compte, à la date choisie. Les écritures passées sans document de stock y sont comptées à part.</li>
+            <li>Une sortie est comptabilisée au coût moyen. Celle qui vide un article solde aussi son reste d'arrondi.</li>
             <li>Le stock d'un dépôt de transit ou de consolidation reste en compte 381 jusqu'à son transfert vers un dépôt de la société.</li>
             <li>Les unités, catégories et séries de numérotation se gèrent dans Paramètres, onglet catalogue. Chaque action demande le droit correspondant du catalogue des droits.</li>
           </ul>

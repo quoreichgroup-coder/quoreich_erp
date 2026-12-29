@@ -752,6 +752,7 @@
       "grni_return": "Retour fournisseur (FNP)",
       "stock_movement": "Mouvement de stock",
       "inventory_campaign": "Inventaire physique",
+      "stock_regularisation": "Régularisation de stock",
       "landed_cost": "Frais d'approche",
       "treasury": "Trésorerie",
       "statement": "Relevé bancaire",

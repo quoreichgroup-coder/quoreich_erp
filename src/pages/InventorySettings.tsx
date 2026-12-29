@@ -1,3 +1,4 @@
+import { StockAccountingModeDialog } from "@/components/StockAccountingModeDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -47,7 +48,6 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string; availability_check?: string; backdated_movements?: string }>({});
   const [depot, setDepot] = useState<string>();
   const [scope, setScope] = useState<CampaignSettingsItemScope>();
-  const [permanent, setPermanent] = useState<boolean>();
   const formsDisabled = !canEdit || !settings.isSuccess || update.isPending;
   const negative = processing.negative_stock_allowed ?? Boolean(settings.data?.negative_stock_allowed ?? false);
   const reasonRequired = processing.adjustment_reason_required ?? Boolean(settings.data?.adjustment_reason_required ?? true);
@@ -58,7 +58,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const expiredPolicy = processing.expired_batch_policy ?? String((settings.data as { expired_batch_policy?: string } | undefined)?.expired_batch_policy ?? "block_deliveries");
   const defaultDepot = depot ?? String(settings.data?.default_warehouse_id ?? "");
   const itemScope = scope ?? (settings.data?.campaign_item_scope as CampaignSettingsItemScope | undefined) ?? "warehouse";
-  const autoGl = permanent ?? Boolean(settings.data?.auto_je_on_movement ?? true);
+  const autoGl = Boolean(settings.data?.auto_je_on_movement ?? true);
 
   const readOnly = !canEdit && <p className="text-sm text-muted-foreground">
     {tr("inventory:settings.read_only")}
@@ -180,17 +180,11 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
       <Card>
         <CardHeader><CardTitle className="text-sm">{tr("inventory:settings.accounting")}</CardTitle></CardHeader>
         <CardContent className="space-y-3">
-          <Label htmlFor="inventory-permanent">{tr("inventory:settings.permanent")}</Label>
-          <div className="flex items-center gap-2">
-            <Switch id="inventory-permanent" checked={autoGl} disabled={formsDisabled} onCheckedChange={setPermanent} />
-            <span className="text-sm text-muted-foreground">{autoGl ? tr("inventory:settings.permanent_on") : tr("inventory:settings.periodic")}</span>
-          </div>
+          <p className="text-sm"><span className="font-medium">{autoGl ? tr("inventory:settings.permanent") : tr("inventory:settings.periodic")}</span>
+            {autoGl && <span className="text-muted-foreground"> · {tr("inventory:settings.permanent_on")}</span>}</p>
           <p className="text-sm text-muted-foreground">{tr("inventory:settings.accounting_help")}</p>
           {readOnly}
-          <Button size="sm" disabled={formsDisabled || permanent === undefined}
-            onClick={() => update.mutate({ auto_je_on_movement: autoGl }, { onSuccess: () => setPermanent(undefined) })}>
-            {tr("inventory:settings.save_accounting")}
-          </Button>
+          <StockAccountingModeDialog permanent={autoGl} disabled={formsDisabled} />
         </CardContent>
       </Card>
       <ModulePostingSettings modules={["STK"]} kinds={["item"]} />

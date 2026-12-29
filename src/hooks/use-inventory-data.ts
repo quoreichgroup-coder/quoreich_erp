@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import type { Tables } from "@/integrations/supabase/types";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -628,6 +629,56 @@ export function useUpdateInventorySettings() {
       qc.invalidateQueries({ queryKey: ["inventory-settings"] });
       qc.invalidateQueries({ queryKey: ["inventory-campaign-preview", tenantId] });
       toast.success("Paramètres mis à jour");
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+async function invData<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await invRpc(name, args);
+  if (error) throw error;
+  return data as T;
+}
+
+/** V570 : valeur du stock et solde du grand livre, compte par compte, à une date. */
+export type StockAccountRow = { account_id: string; code: string; name: string; stock_value: number; ledger: number; pending: number; difference: number; other_entries: number; other_amount: number };
+
+export function useStockAccountReconciliation(asOf: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-account-reconciliation", tenantId, isApiEnabled() ? "api" : "supabase", asOf],
+    enabled: Boolean(tenantId && asOf), retry: false,
+    queryFn: async ({ signal }) => isApiEnabled()
+      ? apiGet<StockAccountRow[]>(`/api/v1/inventory/accounting/reconciliation?${new URLSearchParams({ asOf })}`, { signal })
+      : await invData<StockAccountRow[]>("stock_account_reconciliation", { _as_of: asOf }),
+  });
+}
+
+export type StockModePreview = {
+  permanent: boolean; date: string; total: number; variation_account: string | null;
+  lines: { account_id: string; code: string; name: string; stock_value: number; ledger: number; amount: number }[];
+};
+
+/** Aperçu de l'écriture de régularisation : la base calcule, rien n'est enregistré. */
+export function useStockModePreview(permanent: boolean, date: string, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-mode-preview", tenantId, isApiEnabled() ? "api" : "supabase", permanent, date],
+    enabled: Boolean(enabled && tenantId && date), retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async ({ signal }) => isApiEnabled()
+      ? (await apiGet<{ preview: StockModePreview }>(`/api/v1/inventory/accounting/mode-preview?${new URLSearchParams({ permanent: String(permanent), date })}`, { signal })).preview
+      : await invData<StockModePreview>("preview_stock_accounting_mode", { _permanent: permanent, _date: date }),
+  });
+}
+
+export function useSetStockAccountingMode() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { permanent: boolean; date: string; reason: string }) =>
+      invData("set_stock_accounting_mode", { _permanent: v.permanent, _date: v.date, _reason: v.reason }),
+    onSuccess: () => {
+      for (const key of ["inventory-settings", "stock-account-reconciliation", "gl-reconciliation"]) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success(tr("inventory:settings.mode_done"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
