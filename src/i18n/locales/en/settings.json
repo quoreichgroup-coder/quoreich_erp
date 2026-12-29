@@ -24,7 +24,8 @@
     "roles": "Roles and permissions",
     "audit": "Audit and logs",
     "ai": "AI scheduling",
-    "numbering": "Document numbering"
+    "numbering": "Document numbering",
+    "capabilities": "Features by module"
   },
   "languages": {
     "mine_title": "My preferences",
@@ -195,5 +196,61 @@
     "approver_ph": "Finance director",
     "add": "Add the level",
     "reserved": "Changes require the right “{{right}}”."
+  },
+  "capabilities": {
+    "title": "Features by module",
+    "hint": "Each feature stays off until it has been requested, approved by another person, then switched on. Each user's permissions then apply.",
+    "loading": "Loading features…",
+    "module": "Module",
+    "date": "Date",
+    "event": "Event",
+    "person": "Person",
+    "reason": "Reason",
+    "reason_required": "Reason *",
+    "comment": "Comment (optional)",
+    "requested_by": "Requested by {{name}}: {{reason}}",
+    "other_person": "Another person must decide.",
+    "rejected_because": "Last request rejected: {{reason}}",
+    "journal": "Feature log",
+    "journal_hint": "Requests, decisions and activations. Note content never appears here.",
+    "journal_empty": "No events.",
+    "status": {
+      "enabled": "On",
+      "disabled": "Off",
+      "module_off": "Module not active",
+      "pending": "Awaiting decision",
+      "approved": "Approved, ready to switch on"
+    },
+    "action": {
+      "request": "Request",
+      "approve": "Approve",
+      "reject": "Reject",
+      "withdraw": "Withdraw request",
+      "enable": "Switch on",
+      "disable": "Switch off"
+    },
+    "explain": {
+      "request": "Request {{feature}} for the {{module}} module. Another person will decide.",
+      "approve": "Approve {{feature}} for the {{module}} module. Switching it on remains a separate step.",
+      "reject": "Reject {{feature}} for the {{module}} module.",
+      "disable": "Switch off {{feature}} for the {{module}} module. Data is kept but can no longer be reached from this module. A new request will be needed to switch it back on."
+    },
+    "done": {
+      "request": "Request sent",
+      "approve": "Request approved",
+      "reject": "Request rejected",
+      "withdraw": "Request withdrawn",
+      "enable": "Feature switched on",
+      "disable": "Feature switched off"
+    },
+    "events": {
+      "requested": "Requested",
+      "approved": "Approved",
+      "rejected": "Rejected",
+      "withdrawn": "Request withdrawn",
+      "enabled": "Switched on",
+      "disabled": "Switched off",
+      "suspended": "Switched off with the module"
+    }
   }
 }

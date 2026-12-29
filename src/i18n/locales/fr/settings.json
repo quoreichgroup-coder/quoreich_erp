@@ -24,7 +24,8 @@
     "roles": "Rôles et autorisations",
     "audit": "Audit et journaux",
     "ai": "Planification IA",
-    "numbering": "Numérotation des pièces"
+    "numbering": "Numérotation des pièces",
+    "capabilities": "Fonctionnalités par module"
   },
   "languages": {
     "mine_title": "Mes préférences",
@@ -195,5 +196,61 @@
     "approver_ph": "Directeur financier",
     "add": "Ajouter le niveau",
     "reserved": "Modification réservée au droit « {{right}} »."
+  },
+  "capabilities": {
+    "title": "Fonctionnalités par module",
+    "hint": "Chaque fonctionnalité est éteinte tant qu'elle n'a pas été demandée, approuvée par une autre personne, puis mise en service. Les droits de chacun s'appliquent ensuite.",
+    "loading": "Chargement des fonctionnalités…",
+    "module": "Module",
+    "date": "Date",
+    "event": "Événement",
+    "person": "Personne",
+    "reason": "Motif",
+    "reason_required": "Motif *",
+    "comment": "Commentaire (facultatif)",
+    "requested_by": "Demandée par {{name}} : {{reason}}",
+    "other_person": "Une autre personne doit décider.",
+    "rejected_because": "Dernière demande refusée : {{reason}}",
+    "journal": "Journal des fonctionnalités",
+    "journal_hint": "Demandes, décisions et mises en service. Le contenu des notes n'y figure jamais.",
+    "journal_empty": "Aucun événement.",
+    "status": {
+      "enabled": "En service",
+      "disabled": "Éteinte",
+      "module_off": "Module non actif",
+      "pending": "En attente de décision",
+      "approved": "Approuvée, à mettre en service"
+    },
+    "action": {
+      "request": "Demander",
+      "approve": "Approuver",
+      "reject": "Refuser",
+      "withdraw": "Retirer la demande",
+      "enable": "Mettre en service",
+      "disable": "Éteindre"
+    },
+    "explain": {
+      "request": "Demander {{feature}} pour le module {{module}}. Une autre personne décidera.",
+      "approve": "Approuver {{feature}} pour le module {{module}}. La mise en service reste une étape séparée.",
+      "reject": "Refuser {{feature}} pour le module {{module}}.",
+      "disable": "Éteindre {{feature}} pour le module {{module}}. Les données sont conservées, mais plus accessibles depuis ce module. Il faudra une nouvelle demande pour remettre en service."
+    },
+    "done": {
+      "request": "Demande envoyée",
+      "approve": "Demande approuvée",
+      "reject": "Demande refusée",
+      "withdraw": "Demande retirée",
+      "enable": "Fonctionnalité mise en service",
+      "disable": "Fonctionnalité éteinte"
+    },
+    "events": {
+      "requested": "Demandée",
+      "approved": "Approuvée",
+      "rejected": "Refusée",
+      "withdrawn": "Demande retirée",
+      "enabled": "Mise en service",
+      "disabled": "Éteinte",
+      "suspended": "Éteinte avec le module"
+    }
   }
 }

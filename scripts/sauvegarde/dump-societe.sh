@@ -58,7 +58,7 @@ SELECT 'TABLE', tbl, lignes, empreinte FROM pg_temp.constat();
 SELECT 'UTILISATEUR', u FROM pg_temp.utilisateurs() u;
 -- Profils d'import communs à toutes les sociétés : leur identifiant est tiré au sort dans chaque base, leur code non.
 SELECT 'PROFIL', id, code FROM public.import_profiles WHERE tenant_id IS NULL;
-SELECT 'SEQUENCE', schemaname || '.' || sequencename, coalesce(last_value, 0) FROM pg_sequences WHERE schemaname = 'public';
+SELECT 'SEQUENCE', schemaname || '.' || sequencename, coalesce(last_value, 0) FROM pg_sequences WHERE schemaname IN ('public', 'qerp_capabilities');
 SELECT 'FICHIER', f FROM (SELECT storage_path FROM public.document_attachments WHERE tenant_id = :'societe'::uuid
   UNION SELECT storage_path FROM public.issued_documents WHERE tenant_id = :'societe'::uuid
   UNION SELECT receipt_path FROM public.expense_lines WHERE tenant_id = :'societe'::uuid) x(f) WHERE f IS NOT NULL ORDER BY 1;
