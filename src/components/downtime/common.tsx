@@ -15,6 +15,9 @@ import type { DowntimePointState, DowntimeStop } from "@/lib/downtime-stops";
 
 export const FIELD = "h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm";
 
+/** Lien dans un encadré d'alerte : le bleu n'y est pas assez contrasté. */
+export const NOTE_LINK = "font-medium text-foreground underline underline-offset-4";
+
 /** Un geste à la fois : succès annoncé avec la pièce, refus en toast et dans la fenêtre ouverte, écrans relus dans les deux cas. */
 export function useDowntimeAction(tenant: string) {
   const { t } = useTranslation("downtime");
@@ -101,6 +104,11 @@ export function Truncated({ shown, total }: { shown: number; total: number }) {
 const STOP_TONE = { OPEN: "error", CLOSED: "success", CANCELLED: "Draft" } as const;
 const POINT_TONE = { RUNNING: "success", STOPPED: "error", UNKNOWN: "warning" } as const;
 const SHIFT_TONE = { OPEN: "Draft", SUBMITTED: "info", RETURNED: "error", APPROVED: "success" } as const;
+const OFFICIAL_TONE = { PUBLISHED: "success", TO_REVISE: "warning", WITHDRAWN: "Draft" } as const;
+export function OfficialStatus({ status }: { status: keyof typeof OFFICIAL_TONE }) {
+  const { t } = useTranslation("downtime");
+  return <StatusBadge status={OFFICIAL_TONE[status]} label={t(`official.statuses.${status}`)} />;
+}
 export function StopStatus({ status }: { status: DowntimeStop["status"] }) {
   const { t } = useTranslation("downtime");
   return <StatusBadge status={STOP_TONE[status]} label={t(`stops.statuses.${status}`)} />;

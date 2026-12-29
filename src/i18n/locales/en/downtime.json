@@ -19,7 +19,7 @@
     },
     "reporting": {
       "title": "Downtime — Reports",
-      "description": "Availability, trend and causes of stops; provisional figures."
+      "description": "Availability, trend and causes of stops; published official reports."
     },
     "settings": {
       "title": "Downtime — Settings",
@@ -193,14 +193,18 @@
     "tabs": {
       "calculation": "Calculation",
       "entry": "Data entry",
-      "approval": "Approval"
+      "approval": "Approval and publication"
     },
     "calculationHelp": "Changing a rule also recalculates past periods.",
     "entryHelp": "These rules apply to new entries and corrections.",
     "approvalHelp": "An approved shift keeps its figures and stops: it must be reopened before they can change.",
     "approval_second_person": "Someone other than the submitter approves the shift",
     "approval_requires_proof": "Refuse approval while some time has no proof",
-    "approval_requires_ack": "Refuse approval until the next team acknowledges"
+    "approval_requires_ack": "Refuse approval until the next team acknowledges",
+    "long_stop_hours": "Stop duration to check beyond (hours)",
+    "noCheck": "No check",
+    "publication_second_person": "Someone other than the shift approver publishes the report",
+    "publicationHelp": "A duration to check blocks the official report, never the shift approval."
   },
   "stops": {
     "title": "Stop register",
@@ -274,7 +278,8 @@
       "cancel": "Cancelled",
       "link_notice": "Notification linked or unlinked",
       "create_notice": "Notification created",
-      "correct": "Times corrected"
+      "correct": "Times corrected",
+      "accept_duration": "Duration accepted"
     },
     "correct": "Correct the times",
     "correctReason": "Correction reason",
@@ -287,7 +292,11 @@
     "files": "Attachments",
     "document": "Stop sheet",
     "cancelHelp": "The stop no longer counts. It stays readable, with this reason.",
-    "correctHelp": "The previous times stay in the history."
+    "correctHelp": "The previous times stay in the history.",
+    "longDuration": "Duration to check: {{duration}}. Correct the times, or accept the duration if it is right.",
+    "acceptDuration": "Accept the duration",
+    "acceptHelp": "The duration will be quoted in the official report, with your name and this reason.",
+    "durationAccepted": "Duration accepted by {{name}} on {{at}}: {{reason}}"
   },
   "report": {
     "title": "Downtime indicators",
@@ -505,7 +514,8 @@
     "submitAsk_one": "Submit {{count}} shift?",
     "submitAsk_other": "Submit {{count}} shifts?",
     "acknowledgeAsk_one": "Acknowledge {{count}} shift?",
-    "acknowledgeAsk_other": "Acknowledge {{count}} shifts?"
+    "acknowledgeAsk_other": "Acknowledge {{count}} shifts?",
+    "review": "Duration to check"
   },
   "done": {
     "declare": "Stop declared",
@@ -530,19 +540,26 @@
     "bulkQualify": "stop(s) qualified",
     "bulkCancel": "stop(s) cancelled",
     "bulkSubmit": "shift(s) submitted",
-    "bulkAcknowledge": "shift(s) acknowledged"
+    "bulkAcknowledge": "shift(s) acknowledged",
+    "accept_duration": "Duration accepted",
+    "publish": "Report published",
+    "withdraw": "Report withdrawn"
   },
   "control": {
     "nav": "Downtime checks",
     "points": "Points without a check",
     "pointsHelp": "State of each point right now. Without a check since the shift started, time counts as unproven.",
     "stops": "Stops to handle",
-    "stopsHelp": "Stops still open or without a reason, all dates.",
+    "stopsHelp": "Stops still open, without a reason or with a duration to check, all dates.",
     "stopsDone": "No stop to handle.",
     "shifts": "Shifts to handle",
-    "shiftsHelp": "Shifts of the last seven days that are ended and not submitted, submitted, or returned.",
+    "shiftsHelp": "Shifts ended and not submitted, submitted, or returned. Three months at most.",
     "shiftsDone": "No shift to handle.",
-    "toResume": "Restart to record"
+    "toResume": "Restart to record",
+    "noShift_one": "Line {{lines}} is tracked but has had no shift for seven days: no availability is calculated.",
+    "noShift_other": "Lines {{lines}} are tracked but have had no shift for seven days: no availability is calculated.",
+    "toShifts": "View shifts",
+    "toReview": "Duration to check"
   },
   "todo": {
     "title": "To do",
@@ -552,8 +569,77 @@
     "unknown": "Points without a check",
     "submit": "Shifts to submit",
     "returned": "Returned shifts",
-    "approve": "Shifts to approve"
+    "approve": "Shifts to approve",
+    "review": "Durations to check",
+    "noShift": "Lines without shifts",
+    "revise": "Official reports to revise"
   },
   "previous": "Previous",
-  "next": "Next"
+  "next": "Next",
+  "official": {
+    "nav": "Type of report",
+    "provisional": "Provisional indicators",
+    "title": "Official reports",
+    "document": "Official downtime report",
+    "empty": "No published report.",
+    "prepare": "Prepare a report",
+    "prepareHelp": "The report adds up the approved shifts of the period. Once published, it no longer changes.",
+    "publish": "Publish the report",
+    "badPeriod": "One year at most, with the end after the start.",
+    "publishVersion": "Publish the new version",
+    "newVersion": "Prepare a new version",
+    "version": "Version {{n}}",
+    "versionReason": "Reason for the version",
+    "versionHelp": "The report number stays the same. The previous version remains readable.",
+    "nextVersion": "{{number}} is already published for this period (version {{n}}). Publishing creates the next version.",
+    "unchanged": "{{number}} (version {{n}}) already holds these figures.",
+    "withdraw": "Withdraw the report",
+    "withdrawHelp": "The report stays readable, marked “Withdrawn”. Its number is never reused.",
+    "withdrawReason": "Reason for withdrawal",
+    "withdrawnFor": "Withdrawn by {{name}} on {{at}}: {{reason}}",
+    "publishedBy": "Published by {{name}} on {{at}}",
+    "reviseHelp": "A shift of this report was reopened or approved again. The published figures remain those of the publication day.",
+    "changed": "Changed since",
+    "noProof": "Some time is unproven: an official report does not estimate availability.",
+    "longStops": "Unusual durations",
+    "accepted": "duration accepted by {{name}}: {{reason}}",
+    "stillOpen": "still open at publication",
+    "before": "To settle before publishing",
+    "firstOnly": "The first {{shown}} are listed.",
+    "blockers": {
+      "empty": "No shift in this period.",
+      "no_shift": "Line {{line}} has no shift in the period.",
+      "missing_one": "{{count}} shift is not approved.",
+      "missing_other": "{{count}} shifts are not approved.",
+      "replaced": "These approved shifts were replaced in the master data: have them reopened.",
+      "no_causes": "These shifts were approved before the update: have them reopened, then approved again.",
+      "long_stops": "Durations to check: correct or accept them.",
+      "same_person": "You approved one of these shifts: someone else must publish."
+    },
+    "statuses": {
+      "PUBLISHED": "Published",
+      "TO_REVISE": "To revise",
+      "WITHDRAWN": "Withdrawn"
+    },
+    "columns": {
+      "number": "Number",
+      "scope": "Scope",
+      "period": "Period",
+      "from": "From",
+      "to": "To",
+      "version": "Version",
+      "availability": "Availability",
+      "published": "Published by",
+      "status": "Status"
+    },
+    "rules": {
+      "title": "Calculation rules",
+      "minorIn": "Minor stops up to {{minutes}} min counted",
+      "minorOut": "Minor stops up to {{minutes}} min not counted",
+      "scheduledOut": "scheduled stops and flow removed from required time",
+      "scheduledIn": "scheduled stops and flow counted",
+      "shifts_one": "{{count}} shift",
+      "shifts_other": "{{count}} shifts"
+    }
+  }
 }
