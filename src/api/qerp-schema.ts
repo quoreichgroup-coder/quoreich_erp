@@ -2457,7 +2457,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Créer une note (title, body, checklist, pinned) */
+        /** Créer une note (title, body, checklist, pinned ; id choisi par l'appelant : la renvoyer ne crée pas de doublon) */
         post: operations["createSmartNote"];
         delete?: never;
         options?: never;

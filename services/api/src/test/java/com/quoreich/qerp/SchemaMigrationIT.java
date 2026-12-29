@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "563";
+  private static final String DERNIERE_MIGRATION = "572";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -448,10 +448,10 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
-          // V562 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
+          // V570 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
           "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
           "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",
-          // V563 — historique personnel de la calculatrice.
+          // V571 — historique personnel de la calculatrice.
           "smart_calculations_list", "smart_calculation_add", "smart_calculations_clear",
           // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
           "requisition_sourced_amount",
@@ -1446,7 +1446,9 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
-          // V562 — un module désactivé éteint ses fonctionnalités.
+          "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
+          "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
+          // V570 — un module désactivé éteint ses fonctionnalités.
           "tenant_modules/trg_capabilities_follow_module",
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",

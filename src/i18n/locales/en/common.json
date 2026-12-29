@@ -364,7 +364,7 @@
     "save": "Save",
     "done": "Done"
   },
-  "smart_notes": { "open": "My notes" },
+  "smart_notes": { "failed": "Notes could not be opened. Save your work, then reload the page.", "open": "My notes" },
   "account": {
     "menu": "User account",
     "appearance": "Appearance",

@@ -14,7 +14,9 @@ export class CalcError extends Error {
   constructor(readonly code: CalcErrorCode) { super(code); }
 }
 
-export const EXPRESSION_MAX = 200;
+/** Texte saisi : assez pour relire l'affichage (espaces compris) de toute forme normalisée admise. */
+export const EXPRESSION_MAX = 1000;
+/** Forme normalisée : même limite que la base (V571). */
 const CANONICAL_MAX = 500;
 const DEPTH_MAX = 20;
 const INTEGER_DIGITS_MAX = 40;
@@ -28,6 +30,8 @@ const OPERATORS: Record<string, string> = { "+": "+", "-": "-", "−": "-", "–
 export function normalizeExpression(text: string, locale: string = getFormatLocale()): string {
   if (!text.trim()) throw new CalcError("empty");
   if (text.length > EXPRESSION_MAX) throw new CalcError("too_long");
+  // Cellules collées ou lignes différentes : deux nombres, jamais un séparateur de milliers.
+  if (/\d\s*[\t\n\v\f\r]\s*\d/.test(text)) throw new CalcError("invalid");
   const comma = separators(locale).decimal === ",";
   const number = comma ? /^(\d{1,3}(?: \d{3})+(?!\d)|\d+)(?:[.,](\d+))?/ : /^(\d{1,3}(?:[, ]\d{3})+(?!\d)|\d+)(?:\.(\d+))?/;
   let rest = text.replace(/\s/g, " ");
@@ -47,6 +51,7 @@ export function normalizeExpression(text: string, locale: string = getFormatLoca
       rest = rest.slice(1);
     }
   }
+  if (out.length > CANONICAL_MAX) throw new CalcError("too_long");
   return out;
 }
 
@@ -61,6 +66,8 @@ export function normalizeNumber(text: string, locale: string = getFormatLocale()
 export const keypad = (locale: string) => [..."()%÷789×456−123+0", separators(locale).decimal];
 
 interface Fraction { n: bigint; d: bigint }
+/** `percent` : ce n'est qu'un pourcentage (« 10 % », « (10 %) »), sans rien à quoi l'appliquer. */
+interface Term { value: Fraction; percent: boolean }
 
 /** Évalue une forme normalisée. */
 export function evaluate(expression: string): CalcValue {
@@ -69,17 +76,18 @@ export function evaluate(expression: string): CalcValue {
   let at = 0;
   let depth = 0;
 
-  const primary = (): Fraction => {
+  const primary = (): Term => {
     if (++depth > DEPTH_MAX) throw new CalcError("too_deep");
     let value: Fraction;
+    let percent = false;
     const sign = expression[at];
     if (sign === "-" || sign === "+") {
       at += 1;
-      value = primary();
+      ({ value, percent } = primary());
       if (sign === "-") value = { n: -value.n, d: value.d };
     } else if (sign === "(") {
       at += 1;
-      value = sum();
+      ({ value, percent } = sum());
       if (expression[at] !== ")") throw new CalcError("invalid");
       at += 1;
     } else {
@@ -88,18 +96,16 @@ export function evaluate(expression: string): CalcValue {
       at += match[0].length;
       value = { n: BigInt(match[1] + (match[2] ?? "")), d: 10n ** BigInt(match[2]?.length ?? 0) };
     }
-    if (expression[at] === "%") { at += 1; value = { n: value.n, d: value.d * 100n }; }
+    if (expression[at] === "%") { at += 1; value = { n: value.n, d: value.d * 100n }; percent = true; }
     depth -= 1;
-    return value;
+    return { value, percent };
   };
 
-  /** `percent` : le terme n'est qu'un pourcentage (« 10 % »), sans rien à quoi l'appliquer. */
-  const product = () => {
-    let value = primary();
-    let percent = expression[at - 1] === "%";
+  const product = (): Term => {
+    let { value, percent } = primary();
     while (expression[at] === "*" || expression[at] === "/") {
       const operator = expression[at++];
-      const right = primary();
+      const { value: right } = primary();
       percent = false;
       if (operator === "*") value = { n: value.n * right.n, d: value.d * right.d };
       else if (right.n === 0n) throw new CalcError("division_by_zero");
@@ -108,21 +114,21 @@ export function evaluate(expression: string): CalcValue {
     return { value, percent };
   };
 
-  const sum = (): Fraction => {
-    const first = product();
-    let value = first.value;
+  const sum = (): Term => {
+    let { value, percent } = product();
     while (expression[at] === "+" || expression[at] === "-") {
       const operator = expression[at++];
       const right = product();
       // « 200 + 10 % » : 200,1 ou 220 ? On demande d'écrire « 200 × 110 % » ou « 200 + 200 × 10 % ».
-      if (right.percent && !first.percent) throw new CalcError("ambiguous_percent");
+      if (right.percent && !percent) throw new CalcError("ambiguous_percent");
+      percent = right.percent;
       const n = right.value.n * value.d;
       value = { n: value.n * right.value.d + (operator === "+" ? n : -n), d: value.d * right.value.d };
     }
-    return value;
+    return { value, percent };
   };
 
-  const { n, d } = sum();
+  const { n, d } = sum().value;
   if (at !== expression.length) throw new CalcError("invalid");
   const scaled = (n < 0n ? -n : n) * 10n ** BigInt(RESULT_DECIMALS);
   const units = (scaled * 2n + d) / (d * 2n);
@@ -206,7 +212,13 @@ export function conversionExpression(value: string, dimension: Dimension, from: 
 
 // ------------------------------------------------------------------------------------------------ Dans une note
 
-/** Le calcul visé dans un texte : la sélection, sinon la ligne du curseur ; un ancien « = résultat » est remplacé. */
+/** Ancien résultat après le calcul : « = 1 500,25 ». Ce qui le suit (unité, commentaire) appartient à la personne. */
+const OLD_RESULT = /^[=≈](?:\s*[-−–]?(?:\d{1,3}(?:[\s,]\d{3})+(?!\d)|\d+)(?:[.,]\d+)?)?/;
+
+/**
+ * Le calcul visé dans un texte : la sélection, sinon la ligne du curseur. `start` et `end` ne couvrent que le calcul et son
+ * ancien « = résultat », seuls remplacés. Une sélection de plusieurs lignes est refusée.
+ */
 export function expressionAt(text: string, selectionStart: number, selectionEnd: number) {
   let start = selectionStart;
   let end = selectionEnd;
@@ -216,5 +228,11 @@ export function expressionAt(text: string, selectionStart: number, selectionEnd:
     const next = text.indexOf("\n", end);
     end = next < 0 ? text.length : next;
   }
-  return { start, end, source: text.slice(start, end).split(/[=≈]/)[0].trim() };
+  const picked = text.slice(start, end);
+  const trimmed = picked.trim();
+  if (trimmed.includes("\n")) throw new CalcError("invalid");
+  start += picked.length - picked.trimStart().length;
+  const equals = trimmed.search(/[=≈]/);
+  const length = equals < 0 ? trimmed.length : equals + OLD_RESULT.exec(trimmed.slice(equals))![0].length;
+  return { start, end: start + length, source: (equals < 0 ? trimmed : trimmed.slice(0, equals)).trim() };
 }

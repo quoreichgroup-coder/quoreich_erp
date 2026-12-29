@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { clampFrame, moveFrame, PANEL_PREFS_KEY, resizeFrame, setPanelPrefs } from "@/lib/smart-notes-panel";
+import { renderHook } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { leaveNote, setLeaveGuard } from "@/lib/smart-notes-leaving";
+import { clampFrame, moveFrame, PANEL_PREFS_KEY, resizeFrame, setNotesOpen, setPanelPrefs, toggleNotes, usePanelState } from "@/lib/smart-notes-panel";
 
 const screen = { width: 1000, height: 800 };
 const frame = { x: 600, y: 100, w: 380, h: 600 };
@@ -21,5 +23,37 @@ describe("place du panneau", () => {
     setPanelPrefs({ frame });
     expect(JSON.parse(localStorage.getItem(PANEL_PREFS_KEY)!)).toEqual({ frame, shortcut: "n" });
     setPanelPrefs({ frame: null });
+  });
+  it("réduit : descend jusqu'en bas sans perdre la hauteur qu'il reprendra", () => {
+    const low = moveFrame(frame, 0, 900, screen, true);
+    expect(low).toMatchObject({ y: 728, h: 600 });
+    expect(clampFrame(low, screen)).toMatchObject({ y: 192, h: 600 });
+  });
+  it("sur Mac, aucun raccourci par défaut ; un choix explicite est gardé", async () => {
+    vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+    const shortcut = async () => {
+      vi.resetModules();
+      const fresh = await import("@/lib/smart-notes-panel");
+      return renderHook(() => fresh.usePanelState()).result.current.shortcut;
+    };
+    localStorage.clear();
+    expect(await shortcut()).toBe("off");
+    localStorage.setItem(PANEL_PREFS_KEY, JSON.stringify({ shortcut: "j" }));
+    expect(await shortcut()).toBe("j");
+    localStorage.clear();
+    vi.restoreAllMocks();
+  });
+  it("le bouton et le raccourci passent par l'accord de la note ouverte", () => {
+    const isOpen = () => renderHook(() => usePanelState()).result.current.open;
+    setNotesOpen(true);
+    const release = setLeaveGuard(() => {});
+    toggleNotes();
+    expect(isOpen()).toBe(true);
+    release();
+    toggleNotes();
+    expect(isOpen()).toBe(false);
+    const then = vi.fn();
+    leaveNote(then);
+    expect(then).toHaveBeenCalledTimes(1);
   });
 });

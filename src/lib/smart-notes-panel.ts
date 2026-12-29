@@ -3,6 +3,7 @@
  * et le panneau ; il survit aux pages. Seules la place et la touche sont gardées dans le navigateur, jamais un contenu.
  */
 import { useSyncExternalStore } from "react";
+import { leaveNote } from "@/lib/smart-notes-leaving";
 
 export interface Frame { x: number; y: number; w: number; h: number }
 export interface Viewport { width: number; height: number }
@@ -16,18 +17,20 @@ export const PANEL_PREFS_KEY = "qerp:smart-notes:panel";
 export const FLOATING_MIN_WIDTH = 640;
 const MIN = 320;
 const EDGE = 8;
+/** Hauteur réservée au panneau réduit à son en-tête. */
+const BAR = 64;
 
 // -------------------------------------------------------------------------------------------- Place à l'écran
 
 const between = (value: number, min: number, max: number) => Math.round(Math.max(min, Math.min(value, Math.max(min, max))));
 
-/** Ramène le panneau entier dans l'écran : fenêtre rétrécie, autre moniteur, zoom. */
-export function clampFrame(f: Frame, { width, height }: Viewport): Frame {
+/** Ramène le panneau entier dans l'écran : fenêtre rétrécie, autre moniteur, zoom. Réduit, seul son en-tête compte ; `h` reste sa hauteur dépliée. */
+export function clampFrame(f: Frame, { width, height }: Viewport, compact = false): Frame {
   const w = between(f.w, Math.min(MIN, width - 2 * EDGE), width - 2 * EDGE);
   const h = between(f.h, Math.min(MIN, height - 2 * EDGE), height - 2 * EDGE);
-  return { x: between(f.x, EDGE, width - w - EDGE), y: between(f.y, EDGE, height - h - EDGE), w, h };
+  return { x: between(f.x, EDGE, width - w - EDGE), y: between(f.y, EDGE, height - (compact ? BAR : h) - EDGE), w, h };
 }
-export const moveFrame = (f: Frame, dx: number, dy: number, viewport: Viewport) => clampFrame({ ...f, x: f.x + dx, y: f.y + dy }, viewport);
+export const moveFrame = (f: Frame, dx: number, dy: number, viewport: Viewport, compact = false) => clampFrame({ ...f, x: f.x + dx, y: f.y + dy }, viewport, compact);
 
 /** Poignée en bas à gauche : les bords droit et haut ne bougent pas. */
 export function resizeFrame(f: Frame, dx: number, dy: number, viewport: Viewport): Frame {
@@ -38,13 +41,16 @@ export function resizeFrame(f: Frame, dx: number, dy: number, viewport: Viewport
 
 // -------------------------------------------------------------------------------------------- État partagé
 
+/** Sur Mac, Option + lettre écrit un caractère (« ñ », « ~ ») : aucun raccourci tant que la personne n'en choisit pas un. */
+const defaultShortcut = (): Shortcut => (/Mac|iPhone|iPad/.test(navigator.platform) ? "off" : "n");
+
 function readPrefs(): Pick<PanelState, "frame" | "shortcut"> {
   try {
     const { frame, shortcut } = JSON.parse(localStorage.getItem(PANEL_PREFS_KEY) ?? "{}");
     const valid = frame && [frame.x, frame.y, frame.w, frame.h].every(Number.isFinite);
-    return { frame: valid ? { x: frame.x, y: frame.y, w: frame.w, h: frame.h } : null, shortcut: SHORTCUTS.includes(shortcut) ? shortcut : "n" };
+    return { frame: valid ? { x: frame.x, y: frame.y, w: frame.w, h: frame.h } : null, shortcut: SHORTCUTS.includes(shortcut) ? shortcut : defaultShortcut() };
   } catch {
-    return { frame: null, shortcut: "n" };
+    return { frame: null, shortcut: defaultShortcut() };
   }
 }
 
@@ -66,9 +72,11 @@ export function setPanelPrefs(patch: Partial<Pick<PanelState, "frame" | "shortcu
   try { localStorage.setItem(PANEL_PREFS_KEY, JSON.stringify({ frame: state.frame, shortcut: state.shortcut })); } catch { /* stockage refusé : valable pour cette page */ }
 }
 
-/** Bouton : ouvre, déplie un panneau réduit, sinon ferme. */
+/** Bouton : ouvre, déplie un panneau réduit, sinon ferme (après l'enregistrement de la note ouverte). */
 export function toggleNotes() {
-  if (state.open && state.compact) { setNotesCompact(false); document.getElementById(PANEL_ID)?.focus(); } else setNotesOpen(!state.open);
+  if (state.open && state.compact) { setNotesCompact(false); document.getElementById(PANEL_ID)?.focus(); }
+  else if (state.open) leaveNote(() => setNotesOpen(false));
+  else setNotesOpen(true);
 }
 
 /** Raccourci : comme le bouton, mais un panneau ouvert où l'on n'est pas reçoit d'abord le focus. */

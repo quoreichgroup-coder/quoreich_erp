@@ -1,8 +1,8 @@
--- V563 : Smart Notes, calculatrice (lot WP04) — historique personnel des calculs.
+-- V571 : Smart Notes, calculatrice (lot WP04) — historique personnel des calculs.
 --
 -- Le calcul se fait dans le navigateur ; la base ne garde que l'expression normalisée (chiffres et opérateurs), le résultat
 -- décimal en texte et son unité. Un calcul enregistré ne se modifie pas : il se réutilise ou s'efface. Résultat indicatif,
--- jamais un montant officiel. Mêmes règles d'accès que les notes (V562) : l'auteur seul, dans sa société, depuis un module
+-- jamais un montant officiel. Mêmes règles d'accès que les notes (V570) : l'auteur seul, dans sa société, depuis un module
 -- où Smart Notes est en service. Les 100 calculs les plus récents sont conservés.
 
 CREATE TABLE qerp_notes.calculations (

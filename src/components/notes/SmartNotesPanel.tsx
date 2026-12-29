@@ -16,6 +16,7 @@ import { usePanelFrame } from "@/hooks/use-panel-frame";
 import { useSmartNotes } from "@/hooks/use-smart-notes";
 import { errorText } from "@/i18n/errors";
 import { headline, isRefused, LIST_MAX, PAGE, type SmartNote } from "@/lib/smart-notes";
+import { leaveNote } from "@/lib/smart-notes-leaving";
 import { cn } from "@/lib/utils";
 import { PANEL_ID, setNotesCompact, setNotesOpen, setPanelPrefs, shortcutLabel, SHORTCUTS, usePanelState, type Shortcut } from "@/lib/smart-notes-panel";
 
@@ -42,10 +43,10 @@ export default function SmartNotesPanel({ module, userId }: { module: string; us
   const refresh = () => { void qc.invalidateQueries({ queryKey: ["smart-notes"] }); };
 
   useEffect(() => { panel.current?.focus(); }, []);
-  const close = () => {
+  const close = () => leaveNote(() => {
     setNotesOpen(false);
     document.getElementById(LAUNCHER_ID)?.focus();
-  };
+  });
 
   return (
     <aside ref={panel} id={PANEL_ID} tabIndex={-1} aria-label={t("title")} data-testid="smart-notes-panel"

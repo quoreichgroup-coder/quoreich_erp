@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.quoreich.qerp.tenant.TenantContextHolder;
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * V562 : Smart Notes est éteint par défaut, s'allume par module après décision d'une autre personne, et une note n'est
+ * V570 : Smart Notes est éteint par défaut, s'allume par module après décision d'une autre personne, et une note n'est
  * accessible qu'à son auteur, dans sa société, tant que la fonctionnalité est en service.
  */
 @SpringBootTest
@@ -158,7 +159,7 @@ class SmartNotesApiIT {
     assertThat(chercher(ADMIN, "GL", "5_%", 200).get("total").asInt()).isZero();
 
     assertThat(notes(SECOND, "GL", 200).get("total").asInt()).isZero();
-    appeler(put(chemin).param("module", "GL").content("{\"expected_version\":1,\"body\":\"x\"}"), SECOND, 403);
+    appeler(put(chemin).param("module", "GL").content("{\"expected_version\":1,\"body\":\"x\"}"), SECOND, 422);
     appeler(delete(chemin).param("module", "GL").param("expectedVersion", "1"), SECOND, 403);
     notes(LECTEUR, "GL", 403);
     notes(ADMIN_B, "GL", 403);
@@ -167,6 +168,22 @@ class SmartNotesApiIT {
         .isEqualTo("Confidentiel");
     appeler(put(chemin).param("module", "GL").content("{\"expected_version\":1,\"body\":\"perdu\"}"), ADMIN, 409);
     appeler(put(chemin).param("module", "GL").content("{\"body\":\"sans version\"}"), ADMIN, 409);
+    // Réponse perdue : la même création, puis la même modification, renvoyées par le même éditeur.
+    String editeur = "\"editor\":\"" + UUID.randomUUID() + "\",\"editor_seq\":";
+    String cle = "{\"id\":\"" + UUID.randomUUID() + "\"," + editeur;
+    JsonNode un = poster(NOTES + "?module=GL", ADMIN, cle + "1,\"body\":\"a\"}", 200);
+    JsonNode deux = poster(NOTES + "?module=GL", ADMIN, cle + "2,\"body\":\"ab\"}", 200);
+    assertThat(deux.get("id")).isEqualTo(un.get("id"));
+    assertThat(deux.get("body").asString()).isEqualTo("ab");
+    poster(NOTES + "?module=GL", ADMIN, cle + "1,\"body\":\"a\"}", 409); // première demande arrivée en retard
+    poster(NOTES + "?module=GL", SECOND, cle + "3,\"body\":\"vol\"}", 403);
+    String neuve = NOTES + "/" + un.get("id").asString();
+    assertThat(appeler(put(neuve).param("module", "GL").content("{\"expected_version\":1," + editeur + "3,\"body\":\"abc\"}"), ADMIN, 200).get("version").asInt()).isEqualTo(3);
+    appeler(put(neuve).param("module", "GL").content("{\"expected_version\":3,\"body\":\"autre fenêtre\"}"), ADMIN, 200);
+    appeler(put(neuve).param("module", "GL").content("{\"expected_version\":3," + editeur + "4,\"body\":\"abcd\"}"), ADMIN, 409);
+    assertThat(chercher(ADMIN, "GL", "autre fenêtre", 200).get("total").asInt()).isEqualTo(1);
+    appeler(delete(neuve).param("module", "GL").param("expectedVersion", "4"), ADMIN, 200);
+    appeler(put(neuve).param("module", "GL").content("{\"body\":\"sans version\"}"), ADMIN, 422);
     poster(NOTES + "?module=GL", ADMIN, "{\"owner_id\":\"" + SECOND + "\"}", 422);
     poster(NOTES + "?module=GL", ADMIN, "{\"body\":\"a\\u0000b\"}", 422);
     assertThat(notes(ADMIN, "GL", 200).get("rows").get(0).get("body").asString()).isEqualTo("v2");

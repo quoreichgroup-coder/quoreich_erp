@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Notes et historique de calculs personnels (Smart Notes, V562 et V563). La base ne sert que les notes de l'appelant, dans sa société, et seulement si
+ * Notes et historique de calculs personnels (Smart Notes, V570 et V571). La base ne sert que les notes de l'appelant, dans sa société, et seulement si
  * la fonctionnalité est en service pour le module d'où il l'ouvre ({@code module}). Aucun contenu n'est journalisé.
  */
 @RestController
@@ -46,9 +46,9 @@ public class SmartNotesController {
   }
 
   @PostMapping
-  @Operation(operationId = "createSmartNote", summary = "Créer une note (title, body, checklist, pinned)")
+  @Operation(operationId = "createSmartNote", summary = "Créer une note (title, body, checklist, pinned ; id choisi par l'appelant : la renvoyer ne crée pas de doublon)")
   public JsonNode create(@RequestParam String module, @RequestBody Map<String, Object> note) {
-    if (note.containsKey("id")) throw new ApiRefusal(422, "Une nouvelle note n'a pas d'identifiant");
+    if (note.containsKey("expected_version")) throw new ApiRefusal(422, "Une nouvelle note n'a pas de version");
     return save(module, note);
   }
 
@@ -57,6 +57,7 @@ public class SmartNotesController {
   public JsonNode update(@PathVariable UUID id, @RequestParam String module, @RequestBody Map<String, Object> note) {
     Map<String, Object> body = new LinkedHashMap<>(note);
     body.put("id", id.toString());
+    body.putIfAbsent("expected_version", null); // sans version : une modification refusée (409), jamais une création
     return save(module, body);
   }
 

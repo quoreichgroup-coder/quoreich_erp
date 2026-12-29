@@ -3,21 +3,24 @@ import { clampFrame, FLOATING_MIN_WIDTH, moveFrame, resizeFrame, setPanelPrefs, 
 
 const subscribe = (notify: () => void) => { window.addEventListener("resize", notify); return () => { window.removeEventListener("resize", notify); }; };
 const STEP = 24;
+/** Marges haute et basse de la place d'origine : `sm:top-[4.5rem]` et `sm:bottom-4`. */
+const HOME_MARGINS = 88;
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-STEP, 0], ArrowRight: [STEP, 0], ArrowUp: [0, -STEP], ArrowDown: [0, STEP] };
 
 /** Déplacement et redimensionnement à la souris, au doigt et aux flèches. `frame` vide = place d'origine, à droite. */
 export function usePanelFrame(panel: RefObject<HTMLElement | null>) {
   const width = useSyncExternalStore(subscribe, () => window.innerWidth);
   const height = useSyncExternalStore(subscribe, () => window.innerHeight);
-  const { frame: saved } = usePanelState();
+  const { frame: saved, compact } = usePanelState();
   const [dragged, setDragged] = useState<Frame | null>(null);
   const gesture = useRef<{ x: number; y: number; from: Frame; last: Frame | null } | null>(null);
   const viewport = { width, height };
   const floating = width >= FLOATING_MIN_WIDTH;
 
+  /** Réduit, le panneau garde la hauteur qu'il reprendra une fois déplié. */
   const measure = (): Frame => {
     const r = panel.current!.getBoundingClientRect();
-    return { x: r.x, y: r.y, w: r.width, h: r.height };
+    return { x: r.x, y: r.y, w: r.width, h: compact ? saved?.h ?? height - HOME_MARGINS : r.height };
   };
 
   const handlers = (apply: typeof moveFrame) => ({
@@ -32,7 +35,7 @@ export function usePanelFrame(panel: RefObject<HTMLElement | null>) {
     onPointerMove: (event: PointerEvent<HTMLElement>) => {
       const g = gesture.current;
       if (!g) return;
-      g.last = apply(g.from, event.clientX - g.x, event.clientY - g.y, viewport);
+      g.last = apply(g.from, event.clientX - g.x, event.clientY - g.y, viewport, compact);
       setDragged(g.last);
     },
     // Geste interrompu par le système : le panneau reste où il est.
@@ -46,10 +49,10 @@ export function usePanelFrame(panel: RefObject<HTMLElement | null>) {
       const arrow = ARROWS[event.key];
       if (!floating || !arrow || !(event.target as Element).hasAttribute("data-handle")) return;
       event.preventDefault();
-      setPanelPrefs({ frame: apply(measure(), ...arrow, viewport) });
+      setPanelPrefs({ frame: apply(measure(), ...arrow, viewport, compact) });
     },
   });
 
   const current = dragged ?? saved;
-  return { floating, frame: floating && current ? clampFrame(current, viewport) : null, move: handlers(moveFrame), resize: handlers(resizeFrame) };
+  return { floating, frame: floating && current ? clampFrame(current, viewport, compact) : null, move: handlers(moveFrame), resize: handlers(resizeFrame) };
 }

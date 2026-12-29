@@ -11739,7 +11739,7 @@
     "/api/v1/notes" : {
       "post" : {
         "tags" : [ "Smart Notes" ],
-        "summary" : "Créer une note (title, body, checklist, pinned)",
+        "summary" : "Créer une note (title, body, checklist, pinned ; id choisi par l'appelant : la renvoyer ne crée pas de doublon)",
         "operationId" : "createSmartNote",
         "parameters" : [ {
           "name" : "module",
