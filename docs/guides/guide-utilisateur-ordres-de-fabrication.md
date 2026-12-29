@@ -69,6 +69,18 @@ L'annulation demande un motif. Elle est refusée dès qu'un composant est sorti 
 
 Le contrôle suit **Stocks → Paramètres → Traitement → Contrôle de disponibilité** : arrêté, avertir ou bloquer.
 
+## Réapprovisionnement
+
+Un ordre lancé compte dans le stock prévisionnel. Un ordre seulement créé ne compte pas.
+
+- Les composants encore à sortir sont réservés au dépôt de sortie.
+- La quantité encore à entrer est attendue au dépôt d'entrée, rebut confirmé déduit. Elle est en retard quand la date de fin est passée.
+- **Stocks → Données de base → Réapprovisionnement** affiche « dont 6 en fabrication » sous la quantité attendue.
+- La **fin technique** ou l'annulation retire l'ordre du calcul.
+- Ne réservez pas à la main les composants d'un ordre lancé : ils compteraient deux fois.
+
+**Approvisionnement → Paramètres → Contrôles et suivi** permet d'arrêter ce calcul. Il est activé par défaut. QERP ne propose pas encore d'ordres de fabrication.
+
 ## Composant sans coût moyen
 
 Un composant jamais entré en stock avec un prix compte pour 0. L'ordre l'affiche avant le lancement. Entrez-le en stock avec son prix, puis lancez.

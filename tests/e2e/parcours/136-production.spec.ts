@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
-import { identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { dernierToast, identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 import { assurerRoleApprobateur, pageApprobateur } from "./actions";
 
 /*
@@ -642,7 +642,8 @@ test("production : le responsable, sans droit d'administrateur, part du tableau 
     await aLancer.click();
     await expect(page).toHaveURL(/tab=orders&status=created/);
     await expect(page.getByTestId("kpi-production-created")).toHaveCount(0);
-    if (nombre > 0) await expect(page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("link", { name: /^OF-/ })).toHaveCount(Math.min(nombre, 15));
+    // Le compteur de l'export porte sur toutes les pages : les données des passages précédents s'accumulent.
+    if (nombre > 0) await expect(page.getByRole("button", { name: `Exporter (${nombre})` })).toBeVisible();
 
     obs.etape("créer, lancer, déclarer, clôturer");
     await page.goto("/production/transactions?tab=orders");
@@ -665,6 +666,75 @@ test("production : le responsable, sans droit d'administrateur, part du tableau 
     await page.goto("/production/settings?tab=rules");
     await expect(page.locator("#production-auto-receipt")).toBeDisabled();
   } finally { await obs.joindre(testInfo); await ctx.close(); }
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
+test("production : ordre lancé compté dans le réapprovisionnement, puis plus une fois terminé (V558)", async ({ page }, testInfo) => {
+  test.setTimeout(300_000);
+  const obs = surveiller(page);
+  const ligne = (article: string) => page.getByTestId("replenishment-rule-row").filter({ hasText: article });
+  const regles = async () => { await page.goto("/inventory/master-data?tab=replenishment"); await expect(ligne(produit)).toBeVisible(); };
+  // Le réglage est partagé par la société de test : on le remet toujours à « activé ».
+  const compter = async (actif: boolean) => {
+    await page.goto("/procurement/settings");
+    await page.getByRole("tab", { name: "Contrôles et suivi" }).click();
+    const reglage = page.getByLabel("Stock prévisionnel : compter les ordres de fabrication lancés");
+    await expect(reglage).toBeEnabled();
+    if ((await reglage.getAttribute("aria-checked")) === String(actif)) return;
+    await reglage.click();
+    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await dernierToast(page);
+  };
+
+  obs.etape("une règle pour le produit fabriqué et une pour son composant");
+  await page.goto("/inventory/master-data?tab=replenishment");
+  await verifierSocieteE2E(page);
+  for (const article of [produit, composant]) {
+    await page.getByRole("button", { name: "Nouvelle règle" }).click();
+    const d = page.getByRole("dialog");
+    await choisir(d.getByLabel("Article"), article);
+    await d.getByLabel("Point de commande").fill("20");
+    await d.getByLabel("Stock maximum").fill("50");
+    await d.getByRole("button", { name: "Enregistrer" }).click();
+    await expect(d).toBeHidden();
+  }
+  await expect(ligne(produit)).not.toContainText("en fabrication");
+  // « — » : la prévision charge encore.
+  const reserve = async () => {
+    const cellule = ligne(composant).getByRole("cell").nth(8);
+    await expect(cellule).toHaveText(/\d/);
+    return Number((await cellule.textContent())!.replace(/[^\d,]/g, "").replace(",", "."));
+  };
+  const avant = await reserve();
+
+  try {
+    obs.etape("ordre de 6 lancé : 6 en fabrication, 14 composants réservés");
+    await page.goto("/production/transactions?tab=orders");
+    const fiche = await creerOrdre(page, "6");
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await expect(fiche).toContainText("Lancé");
+    const ordre = page.url();
+    await regles();
+    await expect(ligne(produit)).toContainText("dont 6 en fabrication");
+    expect(await reserve(), "14 composants de plus sont réservés").toBe(avant + 14);
+    await testInfo.attach("reapprovisionnement.png", { body: await page.screenshot({ fullPage: true, path: testInfo.outputPath("reapprovisionnement.png") }), contentType: "image/png" });
+
+    obs.etape("réglage arrêté : la fabrication ne compte plus");
+    await compter(false);
+    await regles();
+    await expect(ligne(produit)).not.toContainText("en fabrication");
+    expect(await reserve()).toBe(avant);
+    await compter(true);
+
+    obs.etape("production déclarée : en stock, plus en fabrication");
+    await page.goto(ordre);
+    await page.getByRole("button", { name: "Déclarer la production", exact: true }).click();
+    await valider(page, "Enregistrer la production");
+    await expect(page.getByTestId("production-order-panel")).toContainText("6 en stock");
+    await regles();
+    await expect(ligne(produit)).not.toContainText("en fabrication");
+  } finally { await compter(true); }
+  await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
