@@ -34,7 +34,7 @@ beforeEach(() => {
   preview = { tenant_id: "t-1", content, blockers: {}, seen: "vu-1", current: null };
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string) => action === "list"
-    ? { tenant_id: "t-1", total: 1, to_revise: 1, reports: [{ id: "r1", number: detail.number, status: "PUBLISHED", version: 2, from_day: detail.from, to_day: detail.to, site_code: "S1", site_name: "Usine", line_code: null, line_name: null, totals, published_name: "Awa", published_at: detail.published_at, to_revise: true }] }
+    ? { tenant_id: "t-1", total: 1, to_revise: 1, reports: [{ id: "r1", number: detail.number, status: "PUBLISHED", version: 2, from_day: detail.from, to_day: detail.to, site_code: "S1", site_name: "Usine", line_code: null, line_name: null, totals, line_totals: null, published_name: "Awa", published_at: detail.published_at, to_revise: true }] }
     : action === "preview" ? preview : detail);
 });
 
@@ -44,6 +44,16 @@ it("publie exactement l'aperçu affiché, sur le mois précédent", async () => 
   fireEvent.click(await screen.findByRole("button", { name: "Publier le rapport" }));
   await waitFor(() => expect(sent("publish")[0]).toMatchObject({ site_id: "z1", line_id: "", ...lastMonth(), version: 0, seen: "vu-1" }));
   expect(await screen.findByRole("dialog", { name: "RAR-2026-00001 · Version 2" })).toBeInTheDocument();
+});
+
+it("montre et imprime la ligne, sauf dans un rapport d'avant sa mesure", () => {
+  const t = i18n.getFixedT("fr", "downtime"), before = officialDocument(detail, t);
+  expect(before.footer.map(([label]) => label)).not.toContain("Disponibilité des lignes");
+  const line = { ...totals, availability: 85, id: "l1", code: "L1", name: "Ligne", undesignated: 0, unmeasured: 1, bottlenecks: ["P1"] };
+  const printed = officialDocument({ ...detail, content: { ...content, line_totals: { ...totals, availability: 85 }, lines: [line], rules: [{ ...content.rules[0], line_rule: "any_bottleneck" }] } }, t);
+  expect(printed.footer.at(-1)).toEqual(["Disponibilité des lignes", "85\u00a0%", true]);
+  expect(printed.notes).toContain("L1 · Ligne : 85\u00a0% · Goulots : 1 quart approuvé avant la mesure de ligne · P1");
+  expect(printed.notes).toContain("Un goulot arrêté arrête la ligne");
 });
 
 it("dit ce qui bloque et mène au quart à approuver", async () => {

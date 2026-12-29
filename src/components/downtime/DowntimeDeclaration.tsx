@@ -6,18 +6,24 @@ import { FormDialog } from "@/components/maintenance/MaintenanceForms";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { DowntimeReason } from "@/lib/downtime-master";
+import { formatDate } from "@/lib/locale-format";
 import { notifyDone } from "@/lib/maintenance-feedback";
-import { reasonsFor, siteNow, type DowntimePointState, type DowntimeStop } from "@/lib/downtime-stops";
+import { reasonsFor, siteNow, type DowntimePlan, type DowntimePointState, type DowntimeStop } from "@/lib/downtime-stops";
 
 /** Déclarer un arrêt, dans un panneau à droite de la liste. */
-export function DowntimeDeclaration({ tenant, points, reasons, pointId, onClose }: {
-  tenant: string; points: DowntimePointState[]; reasons: DowntimeReason[]; pointId: string; onClose: () => void;
+export function DowntimeDeclaration({ tenant, points, reasons, pointId, plan, onClose }: {
+  tenant: string; points: DowntimePointState[]; reasons: DowntimeReason[]; pointId: string; plan?: DowntimePlan; onClose: () => void;
 }) {
   const { t } = useTranslation("downtime");
   const { busy, run } = useDowntimeAction(tenant);
   const zone = (id: string) => points.find((point) => point.id === id)?.timezone;
   // La clé reste la même tant que le formulaire est ouvert : un renvoi après coupure ne crée pas un second arrêt.
-  const [draft, setDraft] = useState(() => ({ request_key: crypto.randomUUID(), point_id: pointId, started: pointId && zone(pointId) ? siteNow(zone(pointId)!) : "", ended: "", reason_id: "", observation: "" }));
+  const [draft, setDraft] = useState(() => {
+    const now = pointId && zone(pointId) ? siteNow(zone(pointId)!) : "", scheduled = reasonsFor(reasons, pointId).filter((reason) => reason.time_element === "scheduled");
+    // Le plan ne connaît que des jours : passé, l'heure réelle reste à saisir.
+    return { request_key: crypto.randomUUID(), point_id: pointId, started: plan && now.slice(0, 10) > plan.end_date ? "" : now, ended: "", reason_id: plan && scheduled.length === 1 ? scheduled[0].id : "", observation: "",
+      ...(plan && { shutdown_id: plan.shutdown_id }) };
+  });
   const change = (values: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...values }));
   const save = async () => {
     let created: DowntimeStop | undefined;
@@ -26,10 +32,11 @@ export function DowntimeDeclaration({ tenant, points, reasons, pointId, onClose 
       notifyDone(t("done.declare"), { stop: { number: created?.number } });
     }
   };
-  return <FormDialog title={t("stops.declare")} busy={busy} canSubmit={Boolean(draft.point_id && draft.started)} onClose={onClose} onSubmit={() => void save()} submitLabel={t("master.save")}>
+  return <FormDialog title={t(plan ? "planned.confirm" : "stops.declare")} busy={busy} canSubmit={Boolean(draft.point_id && draft.started)} onClose={onClose} onSubmit={() => void save()} submitLabel={t("master.save")}>
+    {plan && <p className="text-sm">{t("planned.from", { plan: `${plan.code} · ${plan.name}`, from: formatDate(plan.start_date), to: formatDate(plan.end_date) })}</p>}
     <p className="text-sm text-muted-foreground">{t("stops.declareHelp")}</p>
     <div><Label htmlFor="dt-s-point">{t("stops.columns.point")}</Label>
-      <select id="dt-s-point" className={FIELD} required value={draft.point_id} onChange={(event) => {
+      <select id="dt-s-point" className={FIELD} required disabled={Boolean(plan)} value={draft.point_id} onChange={(event) => {
         const id = event.target.value, site = zone(id);
         change({ point_id: id, reason_id: "", ...(site && !draft.started && { started: siteNow(site) }) });
       }}><option value="">{t("master.choose")}</option>{points.map((point) => <option key={point.id} value={point.id}>{point.code} · {point.name}</option>)}</select></div>

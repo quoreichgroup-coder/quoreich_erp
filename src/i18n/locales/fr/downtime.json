@@ -168,10 +168,10 @@
       "end_time": "Fin",
       "calendar_id": "Jours travaillés",
       "breaks": "Pauses",
-      "line_from": "Sur la nouvelle ligne depuis le"
+      "line_from": "Changement valable depuis le"
     },
     "pastWarning": "Date passée : depuis le {{day}}, les quarts sans constat compteront comme du temps sans preuve.",
-    "lineFromHelp": "Avant cette date, les arrêts et le temps restent sur l'ancienne ligne.",
+    "lineFromHelp": "Avant cette date, le point garde son ancienne ligne et son ancien réglage de goulot.",
     "breaksExample": "12:00-12:30, 15:00-15:10",
     "enable": "Réactiver",
     "disable": "Désactiver",
@@ -204,7 +204,9 @@
     "long_stop_hours": "Durée d'arrêt à vérifier au-delà de (heures)",
     "noCheck": "Aucun contrôle",
     "publication_second_person": "Une autre personne que l'approbateur des quarts publie le rapport",
-    "publicationHelp": "Une durée à vérifier bloque le rapport officiel, jamais l'approbation du quart."
+    "publicationHelp": "Une durée à vérifier bloque le rapport officiel, jamais l'approbation du quart.",
+    "line_rule": "Arrêt d'une ligne à plusieurs goulots",
+    "lineRuleHelp": "Un quart déjà approuvé et un rapport publié gardent la règle de leur jour."
   },
   "stops": {
     "title": "Registre des arrêts",
@@ -310,14 +312,15 @@
       "shift_id": "Quart"
     },
     "cards": {
-      "availability": "Disponibilité",
+      "availability": "Disponibilité des points",
       "required": "Temps requis",
       "retained": "Arrêts retenus",
       "unknown": "Temps sans preuve",
       "started": "Nouveaux arrêts",
       "open": "Arrêts ouverts",
       "to_qualify": "Arrêts à qualifier",
-      "mean": "Durée moyenne d'un arrêt"
+      "mean": "Durée moyenne d'un arrêt",
+      "line": "Disponibilité des lignes"
     },
     "noRequired": "Aucun temps requis sur la période.",
     "missingProof": "Preuve sur {{coverage}} du temps requis. Le temps sans preuve est compté arrêté, puis en marche.",
@@ -389,7 +392,7 @@
     "before": "commencé avant",
     "after": "continue après",
     "cards": {
-      "availability": "Disponibilité",
+      "availability": "Disponibilité des points",
       "required": "Temps requis",
       "stopped": "Temps d'arrêt",
       "unknown": "Temps sans preuve"
@@ -559,7 +562,10 @@
     "noShift_one": "La ligne {{lines}} est suivie mais n'a aucun quart depuis sept jours : aucune disponibilité n'est calculée.",
     "noShift_other": "Les lignes {{lines}} sont suivies mais n'ont aucun quart depuis sept jours : aucune disponibilité n'est calculée.",
     "toShifts": "Voir les quarts",
-    "toReview": "Durée à vérifier"
+    "toReview": "Durée à vérifier",
+    "noBottleneck_one": "La ligne {{lines}} n'a aucun goulot désigné : sa disponibilité n'est pas calculable.",
+    "noBottleneck_other": "Les lignes {{lines}} n'ont aucun goulot désigné : leur disponibilité n'est pas calculable.",
+    "toPoints": "Voir les points d'arrêt"
   },
   "todo": {
     "title": "À traiter",
@@ -572,7 +578,9 @@
     "approve": "Quarts à approuver",
     "review": "Durées à vérifier",
     "noShift": "Lignes sans quart",
-    "revise": "Rapports officiels à réviser"
+    "revise": "Rapports officiels à réviser",
+    "noBottleneck": "Lignes sans goulot",
+    "planned": "Arrêts prévus à confirmer"
   },
   "previous": "Précédent",
   "next": "Suivant",
@@ -628,7 +636,7 @@
       "from": "Du",
       "to": "Au",
       "version": "Version",
-      "availability": "Disponibilité",
+      "availability": "Disponibilité des points",
       "published": "Publié par",
       "status": "Statut"
     },
@@ -640,6 +648,45 @@
       "scheduledIn": "arrêts planifiés et flux comptés",
       "shifts_one": "{{count}} quart",
       "shifts_other": "{{count}} quarts"
+    }
+  },
+  "lines": {
+    "title": "Disponibilité par ligne",
+    "one": "Disponibilité de la ligne",
+    "total": "Disponibilité des lignes",
+    "bottlenecks": "Goulots",
+    "export": "Exporter les lignes",
+    "help": "Une ligne se mesure par ses goulots. Une ligne sans goulot n'est pas calculable.",
+    "pointChosen": "Choisissez « Tous » les points : un point seul ne dit rien de sa ligne.",
+    "undesignated": "aucun goulot désigné pendant {{time}}",
+    "unmeasured_one": "{{count}} quart approuvé avant la mesure de ligne",
+    "unmeasured_other": "{{count}} quarts approuvés avant la mesure de ligne",
+    "rules": {
+      "any_bottleneck": "Un goulot arrêté arrête la ligne",
+      "all_bottlenecks": "La ligne s'arrête quand tous ses goulots sont arrêtés"
+    }
+  },
+  "planned": {
+    "title": "Arrêts prévus",
+    "label": "Arrêt planifié",
+    "help": "Arrêts planifiés par la Maintenance sur vos points. Rien n'est déclaré d'office : confirmez avec l'heure réelle.",
+    "none": "Aucun arrêt prévu sur cette période.",
+    "unavailable": "Les arrêts prévus demandent l'accès au module Maintenance.",
+    "confirm": "Confirmer l'arrêt",
+    "confirmOf": "Confirmer l'arrêt {{plan}} de {{point}}",
+    "from": "{{plan}} : prévu du {{from}} au {{to}}. Saisissez l'heure réelle.",
+    "confirms": "Confirme l'arrêt planifié {{plan}}.",
+    "columns": {
+      "plan": "Arrêt planifié",
+      "days": "Prévu",
+      "orders": "Ordres",
+      "stop": "Arrêt réel"
+    },
+    "situations": {
+      "TODO": "À venir",
+      "LATE": "À confirmer",
+      "OTHER": "Autre arrêt ces jours-là",
+      "DONE": "Confirmé"
     }
   }
 }

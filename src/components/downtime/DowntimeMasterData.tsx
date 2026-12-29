@@ -145,9 +145,9 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
       {input("equipment_code", { list: "dt-m-equipment", maxLength: 80 })}
       <datalist id="dt-m-equipment">{equipment.data?.equipment.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</datalist>
       {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}{pastWarning}
-      {savedPoint?.active && draft?.active && text.line_id && text.line_id !== savedPoint.line_id && <>{input("line_from", { type: "date", required: true })}
-        <p className="text-xs text-muted-foreground sm:col-span-2">{t("master.lineFromHelp")}</p></>}
       {check("bottleneck")}
+      {savedPoint?.active && draft?.active && text.line_id && (text.line_id !== savedPoint.line_id || draft.bottleneck !== savedPoint.bottleneck) && <>{input("line_from", { type: "date", required: true })}
+        <p className="text-xs text-muted-foreground sm:col-span-2">{t("master.lineFromHelp")}</p></>}
     </>,
     reasons: () => <>
       {edited?.level === 1 ? null : select("parent_id", options(reasonTree(data.reasons).filter((reason) => edited ? reason.level === edited.level - 1 : reason.level < 3), text.parent_id),
