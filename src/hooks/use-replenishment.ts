@@ -102,7 +102,7 @@ export function useDeleteReplenishmentRule() {
 type RuleProjection = {
   rule_id: string; item_id: string; warehouse_id: string | null;
   on_hand: number; available_on_hand: number; on_order: number; reserved: number; projected: number;
-  available_scope: boolean; scope_conflict: boolean; overdue_on_order: number;
+  available_scope: boolean; scope_conflict: boolean; overdue_on_order: number; on_order_production: number;
   procurement_mode: "purchased" | "manufactured" | "mixed"; item_status: string;
 };
 

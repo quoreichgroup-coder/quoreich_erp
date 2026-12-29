@@ -517,7 +517,7 @@ class SchemaMigrationIT {
           "inventory_import_prepare_row", "inventory_import_check_batch", "inventory_import",
           // V169–V171 — prix, brouillons, réapprovisionnement et matériel.
           "document_item_tenant", "document_item_page", "resolve_item_price", "inherit_document_item_price",
-          "check_document_price_currency", "save_document_draft", "stock_planning_reservations",
+          "check_document_price_currency", "save_document_draft", "stock_planning_reservations", "stock_expected_production", // V558
           "resolve_replenishment_proposal_price", "inventory_equipment",
           // V172 — lectures Sales déléguées et vérification des liens CRM historiques.
           "review_crm_conversion_link", "crm_opportunity_quote", "crm_converted_quotations", "ar_advance_order_options",

@@ -15,7 +15,7 @@ const rules = [
 ];
 const scope = [
   { rule_id: "a", item_id: "item", projected: 0, available_on_hand: 0, on_hand: 0, available_scope: true },
-  { rule_id: "b", item_id: "item", projected: 12, available_on_hand: 10, on_hand: 10, available_scope: true, overdue_on_order: 2 },
+  { rule_id: "b", item_id: "item", projected: 12, available_on_hand: 10, on_hand: 10, available_scope: true, overdue_on_order: 2, on_order: 9, on_order_production: 7 },
   { rule_id: "c", item_id: "made", projected: 0, available_scope: true, procurement_mode: "manufactured" },
   { rule_id: "d", item_id: "mixed", projected: 0, available_scope: true, scope_conflict: true },
 ];
@@ -52,6 +52,9 @@ describe("warehouse replenishment", () => {
     expect(within(a).getByText("À commander")).toBeInTheDocument();
     expect(within(b).getByText("Couvert")).toBeInTheDocument();
     expect(within(b).getByText(/retard/)).toBeInTheDocument();
+    expect(within(b).getByText(/dont 7.* en fabrication/)).toBeInTheDocument();
+    expect(within(a).queryByText(/en fabrication/)).toBeNull();
+    expect(screen.getByText(/achats ouverts \+ fabrication lancée/)).toBeInTheDocument();
     expect(within(manufacture).getByText("Besoin de production")).toBeInTheDocument();
     expect(within(conflict).getByText("Conflit de portée")).toBeInTheDocument();
   });

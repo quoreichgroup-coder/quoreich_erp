@@ -278,7 +278,7 @@ export function ReplenishmentRulesPanel() {
       {stockProjection.isError && <ReadError error={stockProjection.error} retry={() => void stockProjection.refetch()} />}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-xs text-muted-foreground">Prévisionnel = stock disponible + achats ouverts − réservations clients.</p>
+        <p className="text-xs text-muted-foreground">Prévisionnel = stock disponible + achats ouverts + fabrication lancée − réservations (ventes, maintenance, fabrication).</p>
         {canEdit && <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" onClick={event => { editTrigger.current = event.currentTarget; setEdit(null); }}><Plus className="w-3.5 h-3.5" />Nouvelle règle</Button>}
       </div>
       <div className="min-w-0 rounded-lg border border-border">
@@ -307,7 +307,7 @@ export function ReplenishmentRulesPanel() {
                     <TableCell className="tabular-nums md:text-right">{fmt(r.reorder_point)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(r.safety_stock)}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{fmt(r.method === "min_max" ? r.max_qty : r.order_qty)}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{p ? fmt(p.available_on_hand) : "—"}</TableCell><TableCell className="tabular-nums md:text-right">
-                      {p ? fmt(p.on_order) : "—"}{p && Number(p.overdue_on_order) > 0 && <p className="text-xs text-destructive">{fmt(p.overdue_on_order)} en retard</p>}
+                      {p ? fmt(p.on_order) : "—"}{p && Number(p.on_order_production) > 0 && <p className="text-xs text-muted-foreground">dont {fmt(p.on_order_production)} en fabrication</p>}{p && Number(p.overdue_on_order) > 0 && <p className="text-xs text-destructive">{fmt(p.overdue_on_order)} en retard</p>}
                     </TableCell>
                     <TableCell className="tabular-nums md:text-right">{p ? fmt(p.reserved) : "—"}</TableCell><TableCell className="tabular-nums md:text-right font-medium">{p ? fmt(p.projected) : "—"}</TableCell>
                     <TableCell className="pl-3"><StatusBadge status={status[0]} label={status[1]} />
