@@ -29,6 +29,7 @@ const tocData: TocItem[] = [
       { id: "navigation", title: "Navigation", level: 2 },
       { id: "structure-des-ecrans", title: "Structure des écrans", level: 2 },
       { id: "actions-communes", title: "Actions communes", level: 2 },
+      { id: "smart-notes", title: "Mes notes et calculatrice", level: 2 },
     ]
   },
   {
@@ -346,6 +347,9 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
             <li className="flex items-start gap-2"><span className="text-primary font-bold">•</span><span><strong className="text-foreground">Export</strong> : Bouton Export (CSV / PDF)</span></li>
             <li className="flex items-start gap-2"><span className="text-primary font-bold">•</span><span><strong className="text-foreground">Drill-down</strong> : Cliquer sur une ligne pour le panneau de détails</span></li>
           </ul>
+        </DocSub>
+        <DocSub id="smart-notes" title={"Mes notes et calculatrice (Smart Notes)"}>
+          <p className="text-muted-foreground">Bouton « Mes notes » de la barre du haut, dans le Grand livre, la Maintenance, l'Approvisionnement et les Stocks. Les notes et les calculs sont visibles par leur auteur seul. La fonction est éteinte au départ : Paramètres → « Fonctionnalités par module », avec l'accord d'une autre personne. Un résultat inséré dans un champ n'enregistre rien : vous validez le document vous-même. Guide complet : <code>docs/guides/guide-utilisateur-smart-notes.md</code> (anglais : <code>user-guide-smart-notes.en.md</code>).</p>
         </DocSub>
       </div>
     )
