@@ -51,4 +51,14 @@ describe("insertion d'un résultat", () => {
     expect(fitResult(of("-1000000001"), target)).toEqual({ refusal: "too_large" });
     expect(fitResult(of("-2", "kg"), target)).toEqual({ refusal: "unit" });
   });
+  it("écriture comptable : deux décimales, jamais négatif, nul ou avec une unité", () => {
+    for (const target of [INSERT_TARGETS["gl.entry.debit"], INSERT_TARGETS["gl.entry.credit"]]) {
+      expect(fitResult(of("205320"), target)).toEqual({ value: "205320", rounded: false });
+      expect(fitResult(of("33333.3333333333"), target)).toEqual({ value: "33333.33", rounded: true });
+      expect(fitResult(of("-5"), target)).toEqual({ refusal: "negative" });
+      expect(fitResult(of("0.001"), target)).toEqual({ refusal: "zero" });
+      expect(fitResult(of("18", "%"), target)).toEqual({ refusal: "unit" });
+      expect(fitResult(of("1000000000001"), target)).toEqual({ refusal: "too_large" });
+    }
+  });
 });

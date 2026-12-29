@@ -1,10 +1,18 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import APTransactions from "@/pages/APTransactions";
 import SalesTransactions from "@/pages/SalesTransactions";
+
+// Écrans complets : marge pour un poste ou un serveur de CI chargé.
+vi.setConfig({ testTimeout: 20_000 });
+configure({ asyncUtilTimeout: 10_000 });
+
+// Recherche par texte et non par rôle : sur une page entière, `getByRole` avec un nom recalcule les styles de chaque
+// élément (environ 0,7 s par appel sous jsdom), ce qui faisait dépasser le délai du test.
+const button = { selector: "button" };
 
 const transport = vi.hoisted(() => ({ api: true, headerOnly: false, post: vi.fn(), put: vi.fn(), rpc: vi.fn() }));
 const tenant = "company";
@@ -98,10 +106,10 @@ function renderPage(page: ReactNode, backend: string, headerOnly = false) {
 
 it.each(["Java", "Supabase"])("keeps the historical Sales quantity and accepted price when editing a quote through %s", async (backend) => {
   renderPage(<SalesTransactions />, backend);
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  fireEvent.click(await screen.findByText("Modifier", button));
   expect(await screen.findByLabelText("Quantité ligne 1")).toHaveValue(exactQuantity);
   fireEvent.change(screen.getByLabelText("Libellé ligne 1"), { target: { value: "Libellé modifié" } });
-  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  fireEvent.click(screen.getByText("Enregistrer", button));
   const line = expect.objectContaining({ description: "Libellé modifié", quantity: exactQuantity,
     unit_price: "0.125", item_id: "article", price_source: "sales_default", price_currency: "XOF" });
   await waitFor(() => expect(transport.api ? transport.post : transport.rpc).toHaveBeenCalledWith(
@@ -112,7 +120,7 @@ it.each(["Java", "Supabase"])("keeps the historical Sales quantity and accepted 
 
 it.each(["Java", "Supabase"])("retains AP quantity and detects a one-centime control difference through %s", async (backend) => {
   renderPage(<APTransactions />, backend);
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  fireEvent.click(await screen.findByText("Modifier", button));
   await waitFor(() => expect(screen.getByLabelText("Quantité ligne 1")).toHaveValue(exactQuantity));
   const control = screen.getByLabelText("Montant TTC de la facture");
   expect(control).toHaveValue(exactTotal);
@@ -120,7 +128,7 @@ it.each(["Java", "Supabase"])("retains AP quantity and detects a one-centime con
   fireEvent.change(control, { target: { value: "90071992547409.90" } });
   expect(screen.getByText(/diffère du montant TTC/)).toBeInTheDocument();
   fireEvent.change(control, { target: { value: exactTotal } });
-  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  fireEvent.click(screen.getByText("Enregistrer", button));
   const header = expect.objectContaining({ control_total: exactTotal });
   const lines = [expect.objectContaining({ quantity: exactQuantity, unit_price: "0" }),
     expect.objectContaining({ quantity: 1, unit_price: exactTotal })];
@@ -135,12 +143,12 @@ it.each(["Java", "Supabase"])("retains AP quantity and detects a one-centime con
 
 it.each(["Java", "Supabase"])("preserves the exact historical AP subtotal when saving a header edit through %s", async (backend) => {
   renderPage(<APTransactions />, backend, true);
-  fireEvent.click(await screen.findByRole("button", { name: "Modifier" }));
+  fireEvent.click(await screen.findByText("Modifier", button));
   await waitFor(() => expect(screen.getByLabelText("Libellé ligne 1")).toHaveValue("Montant facturé"));
   expect(screen.getByLabelText("Prix unitaire ligne 1")).toHaveValue(exactTotal);
   expect(screen.queryByText(/diffère du montant TTC/)).toBeNull();
   fireEvent.change(screen.getByLabelText("Échéance"), { target: { value: "2027-01-02" } });
-  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  fireEvent.click(screen.getByText("Enregistrer", button));
 
   const header = expect.objectContaining({ due_date: "2027-01-02" });
   const lines = [expect.objectContaining({ description: "Montant facturé", quantity: 1, unit_price: exactTotal })];
