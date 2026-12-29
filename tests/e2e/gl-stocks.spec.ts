@@ -312,3 +312,83 @@ for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const)
     await info.attach(`cloture-stock-reglages-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
+
+// Audit 74, lot E (V574) : écart de prix et motifs d'ajustement, aux trois largeurs et dans les deux langues.
+const motifsStock = [
+  { id: "r1", code: "CASSE", label: "Casse et marchandises abîmées pendant la manutention", direction: "out", account_id: "g1", analytic_value_id: "v1", is_active: true,
+    account: { code: "658800", name: "Pertes sur marchandises" }, section: { code: "OUA", name: "Agence de Ouagadougou", axis_id: "x1" } },
+  { id: "r2", code: "TROUVE", label: "Marchandise retrouvée", direction: "in", account_id: null, analytic_value_id: null, is_active: true, account: null, section: null },
+  { id: "r3", code: "ECART", label: "Écart de comptage", direction: "both", account_id: null, analytic_value_id: null, is_active: true, account: null, section: null },
+  { id: "r4", code: "ANCIEN", label: "Ancien motif", direction: "both", account_id: null, analytic_value_id: null, is_active: false, account: null, section: null },
+];
+for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const) {
+  test(`écart de prix et motifs d'ajustement, ${langue}, ${width}px`, async ({ page }, info) => {
+    const en = langue === "en";
+    await page.setViewportSize({ width, height: 900 });
+    if (en) await enAnglais(page);
+    const envois: Array<[string, unknown]> = [];
+    await page.route("**/rest/v1/tenants?*", (r) => r.fulfill({ json: { id: "t-1", name: "Demo company", currency: "XOF" } }));
+    await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "inventory.settings", "inventory.adjust"] } }));
+    await page.route("**/rest/v1/inventory_settings?*", (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { auto_je_on_movement: true, price_variance: "expense", adjustment_reason_from_list: true, adjustment_reason_required: true } });
+      envois.push(["settings", r.request().postDataJSON()]);
+      return r.fulfill({ status: 201, json: [] });
+    });
+    await page.route("**/rest/v1/stock_adjustment_reasons?*", (r) => {
+      if (r.request().method() === "GET") return list(r, motifsStock);
+      envois.push(["motif", r.request().postDataJSON()]);
+      return r.fulfill({ status: 201, json: [{ id: "r5" }] });
+    });
+    await page.route("**/rest/v1/gl_accounts?*", (r) => list(r, [{ id: "g1", code: "658800", name: "Pertes sur marchandises", account_type: "expense", is_active: true, is_header: false, posting_mode: "manual" },
+      { id: "g2", code: "311000", name: "Marchandises", account_type: "asset", is_active: true, is_header: false, posting_mode: "manual" }]));
+    await page.route("**/rest/v1/analytic_axes?*", (r) => list(r, [{ id: "x1", code: "SITE", name: en ? "Site" : "Agence", sort_order: 1, is_active: true }]));
+    await page.route("**/rest/v1/analytic_values?*", (r) => list(r, [{ id: "v1", axis_id: "x1", code: "OUA", name: "Agence de Ouagadougou", is_active: true }, { id: "v2", axis_id: "x1", code: "BOB", name: "Agence de Bobo", is_active: true }]));
+    await page.route("**/rest/v1/items?*", (r) => list(r, [{ id: "i1", code: "CIM-50", name: "Ciment 50 kg", unit: "SAC", item_type: "stock", status: "active", quantity_on_hand: 40, average_cost: 5000 }]));
+    await page.route("**/rest/v1/item_locations?*", (r) => list(r, []));
+
+    await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
+    const carte = page.getByTestId("stock-reasons");
+    await expect(carte.getByRole("row")).toHaveCount(5);
+    await expect(carte).toContainText("658800 Pertes sur marchandises");
+    await contained(page);
+    await info.attach(`motifs-reglages-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+    await page.getByLabel(en ? "Invoice price different from the order" : "Prix de la facture différent de la commande").selectOption("stock");
+    await page.locator("#stock-price-variance").locator("xpath=../following-sibling::button").click();
+    await expect.poll(() => envois.at(-1)).toEqual(["settings", expect.objectContaining({ price_variance: "stock" })]);
+    // Inventaires : seulement un motif valable dans les deux sens, et actif.
+    await expect(page.locator("#stock-count-reason option")).toHaveCount(2);
+    await expect(page.locator("#stock-scrap-reason option")).toHaveCount(3);
+
+    await carte.getByRole("button", { name: en ? "Add a reason" : "Ajouter un motif" }).click();
+    const fenetre = page.getByRole("dialog");
+    await fenetre.locator("#reason-code").fill("vol");
+    await expect(fenetre.getByRole("button", { name: en ? "Save" : "Enregistrer" })).toBeDisabled();
+    await fenetre.locator("#reason-label").fill("Vol");
+    await fenetre.locator("#reason-direction").selectOption("out");
+    await expect(fenetre.locator("#reason-account option")).toHaveCount(2);
+    await fenetre.locator("#reason-account").selectOption("g1");
+    await fenetre.locator("#reason-section").selectOption("v2");
+    await info.attach(`motif-fenetre-${langue}-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    await fenetre.getByRole("button", { name: en ? "Save" : "Enregistrer" }).click();
+    await expect.poll(() => envois.at(-1)).toEqual(["motif", expect.objectContaining({ code: "VOL", label: "Vol", direction: "out", account_id: "g1", analytic_value_id: "v2", is_active: true })]);
+    await expect(fenetre).toBeHidden();
+    await expect(page.locator("main")).not.toContainText(/\b(inventory|common)[.:][a-z_.]+\b/);
+
+    await page.route("**/rest/v1/rpc/create_stock_adjustment", (r) => { envois.push(["ajustement", r.request().postDataJSON()]); return r.fulfill({ json: "m1" }); });
+    await page.goto("/inventory/transactions?tab=adjustments", { waitUntil: "networkidle" });
+    await page.getByRole("button", { name: en ? "Stock adjustment" : "Ajustement de stock" }).first().click();
+    const saisie = page.getByRole("dialog"), motif = saisie.locator("#adj-reason-list");
+    await saisie.locator("#adj-item").selectOption("i1");
+    await saisie.locator("#adj-qty").fill("-3");
+    await expect(motif.locator("option")).toHaveCount(3);
+    await expect(saisie.getByRole("alert")).toContainText(en ? "Choose the reason from the list." : "Choisissez le motif dans la liste.");
+    await motif.selectOption("r1");
+    await expect(saisie).toContainText("658800 Pertes sur marchandises");
+    await expect(saisie).toContainText("OUA Agence de Ouagadougou");
+    await saisie.locator("#adj-axis-SITE").selectOption("v2");
+    await info.attach(`ajustement-${langue}-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    expect(await saisie.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+    await saisie.getByRole("button").filter({ hasText: en ? /Save/ : /Enregistrer/ }).click();
+    await expect.poll(() => envois.at(-1)).toEqual(["ajustement", expect.objectContaining({ _quantity: -3, _reason: "", _reason_id: "r1", _analytic_values: ["v2"] })]);
+  });
+}

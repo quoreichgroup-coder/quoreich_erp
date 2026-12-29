@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "573";
+  private static final String DERNIERE_MIGRATION = "574";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -236,6 +236,7 @@ class SchemaMigrationIT {
           "stock_regularisations", // V570
           "stock_opening_batches", // V571
           "item_realisable_values", "stock_writedown_runs", "stock_writedown_lines", // V573
+          "ap_price_variances", "stock_adjustment_reasons", // V574
           // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
           "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -496,6 +497,7 @@ class SchemaMigrationIT {
           "guard_item_valuation_method", "apply_company_valuation_method", // V572
           "guard_item_transit_value", "stock_closing_entry_missing", "preview_stock_closing_entry", "post_stock_closing_entry", // V573
           "preview_stock_writedown", "post_stock_writedown", "save_item_realisable_values", // V573
+          "guard_stock_adjustment_reason", "guard_default_stock_reasons", "default_stock_movement_reason", // V574
           "assign_stock_posting_seq", "assign_import_allocation_seq", "guard_backdated_stock_movement", "inventory_month_end_replay", // V553
           "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
@@ -1076,6 +1078,7 @@ class SchemaMigrationIT {
           "stock_regularisations/Lecture société", // V570
           "stock_opening_batches/Lecture société", // V571
           "item_realisable_values/Lecture société", "stock_writedown_runs/Lecture société", "stock_writedown_lines/Lecture société", // V573
+          "ap_price_variances/Lecture société", "stock_adjustment_reasons/Lecture société", "stock_adjustment_reasons/Écriture habilitée", // V574
          
           // V344 — numéros de série.
           "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
@@ -1467,6 +1470,8 @@ class SchemaMigrationIT {
           "items/trg_guard_item_valuation_method", "inventory_settings/trg_company_valuation_method_insert",
           "inventory_settings/trg_company_valuation_method_update", // V572
           "items/trg_guard_item_transit_value", // V573
+          "stock_adjustment_reasons/trg_guard_stock_adjustment_reason", "inventory_settings/trg_guard_default_stock_reasons",
+          "stock_movements/trg_default_stock_movement_reason", // V574
           "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",

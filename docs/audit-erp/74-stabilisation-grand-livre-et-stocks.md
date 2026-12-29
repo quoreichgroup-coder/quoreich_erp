@@ -258,3 +258,46 @@ Limites :
   Parcours 146, 147 et 148 rejoués.
 - Client : 2 118 tests unitaires ; écrans simulés à 1440, 768 et 390 px, en français et en anglais.
 - V573 appliquée sur la copie de la base de démonstration, au-dessus de V572. Pas sur la démonstration ni en production.
+
+## 14. Lot E : écart de prix et motifs d'ajustement (V574)
+
+Constats T11, T12, T13 ; décisions S8 et S9. Mode d'emploi : `docs/guides/guide-utilisateur-ecart-de-prix-et-motifs.md`.
+
+### S8 : écart de prix
+
+- Réglage de société, **« En charge » au départ : rien ne change** pour une société existante.
+- Avec « Sur le stock encore présent », l'approbation de la facture ajoute une écriture séparée : débit stock, crédit variation de stock.
+  L'écriture de la facture ne change pas.
+- La part vient des couches de la réception (`revalue_receipt_layers`, V551, réutilisée) : reçu, moins retourné, moins sorti.
+- Le stock en route prend sa part au 381, le stock en magasin au 311.
+- La contrepartie garde les sections de la ligne de facture.
+- Mois de stock clôturé, ou coût non modifiable : la facture passe quand même, l'écart reste en charge, et le panneau de la facture dit pourquoi.
+  Un compte de stock devenu inactif refuse l'approbation avec son nom, comme pour toute écriture.
+- Un avoir reprend l'écart, au plus à sa hauteur. L'avoir d'un retour ne le reprend pas : la marchandise est déjà sortie.
+- Inventaire intermittent : le coût de l'article suit, sans écriture.
+
+### S9 : motifs d'ajustement
+
+- Liste par société : code, libellé, sens, compte de charge ou de produit facultatif, section facultative. Droit : « Modifier les paramètres de stock ».
+- Sans compte, la contrepartie reste la variation de stock. Sans motif, l'ajustement fonctionne comme avant.
+- L'utilisateur peut choisir une section par axe. Un axe laissé vide prend la section du motif.
+- Réglages : motif de la liste obligatoire ou non, motif des écarts d'inventaire, motif des mises au rebut.
+- Un motif se désactive, il ne se supprime pas. Un motif employé par défaut est protégé.
+
+Limites :
+
+- L'écart suit la quantité encore en stock **à l'approbation de la facture**. Une sortie ultérieure n'est pas recalculée.
+- Si un mouvement plus récent existe, l'écriture prend sa date, pas celle de la facture : un coût ne change pas dans le passé.
+- En coût moyen, les autres entrées du même article partagent la hausse, comme pour les frais d'approche.
+- Une facture sans commande n'a pas d'écart à mesurer.
+
+### Contrôles du lot E (29/12/2026)
+
+- Tests Java : 108 séries, 529 tests, y compris celles touchées par l'intégration de `main` (V566). Un échec au premier passage : une facture créée
+  déjà approuvée était refusée. Corrigé dans V574, puis 8 séries rejouées (38 tests), aucun échec.
+- `EcartPrixEtMotifsStockIT` : 311 et 381 égaux au grand livre après chacune de 60 opérations au hasard, en coût moyen et en FIFO, et
+  clôture mensuelle qui retrouve la même valeur.
+- Parcours sur site `150-stocks-ecart-de-prix-et-motifs` (société neuve « Matériaux du Kadiogo … », données conservées dans la base d'essai) :
+  100 sacs à 5 000, 40 sortis, facture à 5 250, 15 000 au stock et 10 000 en charge ; motif « Casse » au téléphone. Parcours 146 à 149 rejoués.
+- Client : 2 152 tests unitaires ; 206 essais d'écran simulés, dont 1440, 768 et 390 px en français et en anglais.
+- V574 appliquée sur la copie de la base de démonstration. Pas sur la démonstration ni en production.

@@ -2653,6 +2653,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/adjustment-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Motifs d'ajustement de stock de la société (V574) */
+        get: operations["listStockAdjustmentReasons"];
+        put?: never;
+        /** Créer un motif d'ajustement (droit inventory.settings) */
+        post: operations["createStockAdjustmentReason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/actions/{function}": {
         parameters: {
             query?: never;
@@ -4675,23 +4693,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/downtime/official/{action}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Rapport officiel des arrêts : aperçu, publication, versions et retrait */
-        post: operations["downtimeOfficial"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/downtime/pilot/{action}": {
         parameters: {
             query?: never;
@@ -4703,6 +4704,23 @@ export interface paths {
         put?: never;
         /** Pilote synthétique des points et événements Downtime */
         post: operations["downtimePilot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downtime/official/{action}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rapport officiel des arrêts : aperçu, publication, versions et retrait */
+        post: operations["downtimeOfficial"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6525,6 +6543,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["updateBatch"];
+        trace?: never;
+    };
+    "/api/v1/inventory/adjustment-reasons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Modifier ou désactiver un motif d'ajustement (droit inventory.settings) */
+        patch: operations["updateStockAdjustmentReason"];
         trace?: never;
     };
     "/api/v1/gl/charts/account-sets/{id}": {
@@ -11359,6 +11394,23 @@ export interface paths {
         };
         /** Factures reprises d'un lot, avec leur reste dû */
         get: operations["listApOpeningBatchInvoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ap/invoices/{id}/price-variances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Écart de prix d'une facture : part passée au stock, part restée en charge (V574) */
+        get: operations["listApInvoicePriceVariances"];
         put?: never;
         post?: never;
         delete?: never;
@@ -23240,6 +23292,96 @@ export interface operations {
             };
         };
     };
+    listStockAdjustmentReasons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    createStockAdjustmentReason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     runInventoryAction: {
         parameters: {
             query?: never;
@@ -30401,7 +30543,7 @@ export interface operations {
             };
         };
     };
-    downtimeOfficial: {
+    downtimePilot: {
         parameters: {
             query?: never;
             header?: never;
@@ -30449,7 +30591,7 @@ export interface operations {
             };
         };
     };
-    downtimePilot: {
+    downtimeOfficial: {
         parameters: {
             query?: never;
             header?: never;
@@ -36696,6 +36838,56 @@ export interface operations {
         };
     };
     updateBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    updateStockAdjustmentReason: {
         parameters: {
             query?: never;
             header?: never;
@@ -49527,6 +49719,50 @@ export interface operations {
         };
     };
     listApOpeningBatchInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listApInvoicePriceVariances: {
         parameters: {
             query?: never;
             header?: never;

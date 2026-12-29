@@ -13,7 +13,7 @@ test.use({ storageState: { cookies: [], origins: [] } });
 test.describe.configure({ mode: "serial" });
 
 const marque = new Date().toISOString().slice(5, 16).replace(/\D/g, "");
-const compte = { email: `e2e-quincaillerie-${marque}@quoreich-e2e.invalid`, password: `Qk-${randomBytes(12).toString("hex")}` };
+const compte = { email: `e2e-koudougou-cloture-${marque}@quoreich-e2e.invalid`, password: `Qk-${randomBytes(12).toString("hex")}` };
 const an = new Date().getFullYear();
 const espace = (n: number) => new RegExp(`(^|\\D)${n.toLocaleString("fr-FR").split(/\s/).join("\\s")}\\s`);
 

@@ -1,4 +1,5 @@
 import { StockClosingSettings } from "@/components/StockClosingEntries";
+import { PriceVarianceSettings, StockReasonSettings } from "@/components/StockReasonSettings";
 import { StockOpeningSettings } from "@/components/StockOpeningSettings";
 import { StockValuationMethod } from "@/components/StockValuationMethod";
 import { StockAccountingModeDialog } from "@/components/StockAccountingModeDialog";
@@ -193,6 +194,8 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
       </Card>
       <StockOpeningSettings disabled={formsDisabled} />
       <StockClosingSettings disabled={formsDisabled} />
+      <PriceVarianceSettings disabled={formsDisabled} />
+      <StockReasonSettings disabled={formsDisabled} />
       <ModulePostingSettings modules={["STK"]} kinds={["item"]} />
       <div className="min-w-0 lg:col-span-2"><GlTransferPanel module="INVENTORY" /></div>
     </TabsContent>

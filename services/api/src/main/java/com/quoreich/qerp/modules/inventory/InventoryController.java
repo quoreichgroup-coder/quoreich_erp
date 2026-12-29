@@ -47,7 +47,10 @@ public class InventoryController {
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
       "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements",
-      "opening_counterpart_account_id", "opening_concordance", "closing_entry_control", "realisable_basis", "realisable_selling_cost_pct");
+      "opening_counterpart_account_id", "opening_concordance", "closing_entry_control", "realisable_basis", "realisable_selling_cost_pct",
+      "price_variance", "adjustment_reason_from_list", "count_reason_id", "scrap_reason_id");
+  /** V574 : motifs d'ajustement ; écriture avec inventory.settings (RLS), un motif se désactive. */
+  static final Set<String> REASON = Set.of("code", "label", "direction", "account_id", "analytic_value_id", "is_active");
   private static final Map<String, String> VIEWS = Map.ofEntries(
       Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
           + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"
@@ -154,6 +157,27 @@ public class InventoryController {
   @Operation(operationId = "updateSite", summary = "Modifier un site")
   public JsonNode updateSite(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.update("sites", id, body, SITE);
+  }
+
+  @GetMapping("/adjustment-reasons")
+  @Operation(operationId = "listStockAdjustmentReasons", summary = "Motifs d'ajustement de stock de la société (V574)")
+  public JsonNode adjustmentReasons() {
+    return sql.list("SELECT r.*, (SELECT jsonb_build_object('code', a.code, 'name', a.name) FROM public.gl_accounts a WHERE a.id = r.account_id) AS account,"
+        + " (SELECT jsonb_build_object('code', v.code, 'name', v.name, 'axis_id', v.axis_id) FROM public.analytic_values v WHERE v.id = r.analytic_value_id) AS section"
+        + " FROM public.stock_adjustment_reasons r ORDER BY r.code, r.id");
+  }
+
+  @PostMapping("/adjustment-reasons")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createStockAdjustmentReason", summary = "Créer un motif d'ajustement (droit inventory.settings)")
+  public JsonNode createAdjustmentReason(@RequestBody Map<String, Object> body) {
+    return sql.insert("stock_adjustment_reasons", body, REASON);
+  }
+
+  @PatchMapping("/adjustment-reasons/{id}")
+  @Operation(operationId = "updateStockAdjustmentReason", summary = "Modifier ou désactiver un motif d'ajustement (droit inventory.settings)")
+  public JsonNode updateAdjustmentReason(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("stock_adjustment_reasons", id, body, REASON);
   }
 
   @GetMapping("/stock-by-site")

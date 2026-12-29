@@ -206,16 +206,17 @@ const STOCK_KEYS = [...INVENTORY_QUERY_KEYS, "journal-entries", "gl-batches"];
 export function useCreateStockAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string }) => {
+    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string; reason_id?: string; analytic_values?: string[] }) => {
+      const extra = { ...(input.reason_id ? { _reason_id: input.reason_id } : {}), ...(input.analytic_values?.length ? { _analytic_values: input.analytic_values } : {}) };
       // Saisie dans une unité alternative (V348) : la base convertit et fige l'unité saisie sur le mouvement.
       const { error } = input.unit_id
         ? await invRpc("create_stock_adjustment_in_unit", {
           _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_id: input.unit_id,
-          _unit_cost: input.unit_cost, _movement_date: input.date, _reason: input.reason,
+          _unit_cost: input.unit_cost, _movement_date: input.date, _reason: input.reason, ...extra,
         })
         : await invRpc("create_stock_adjustment", {
           _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_cost: input.unit_cost,
-          _movement_date: input.date, _reason: input.reason,
+          _movement_date: input.date, _reason: input.reason, ...extra,
         });
       if (error) throw error;
     },
@@ -223,6 +224,34 @@ export function useCreateStockAdjustment() {
       for (const k of STOCK_KEYS) qc.invalidateQueries({ queryKey: [k] });
       toast.success("Ajustement enregistré");
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** V574 : motif d'ajustement de la société ; sans compte, la variation de stock est utilisée. */
+export type AdjustmentReasonInput = { code: string; label: string; direction: "in" | "out" | "both"; account_id: string | null; analytic_value_id: string | null; is_active: boolean };
+export type AdjustmentReason = AdjustmentReasonInput & { id: string; account?: { code: string; name: string } | null; section?: { code: string; name: string; axis_id: string } | null };
+
+export function useAdjustmentReasons() {
+  return useInventoryRows<AdjustmentReason>({ key: "stock-adjustment-reasons", table: "stock_adjustment_reasons", endpoint: "/api/v1/inventory/adjustment-reasons",
+    select: "*, account:gl_accounts(code, name), section:analytic_values(code, name, axis_id)", order: [["code"], ["id"]] });
+}
+
+export function useSaveAdjustmentReason() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    mutationFn: async ({ id, ...reason }: AdjustmentReasonInput & { id?: string }) => {
+      if (isApiEnabled()) {
+        if (id) await apiPatch(`/api/v1/inventory/adjustment-reasons/${id}`, reason); else await apiPost("/api/v1/inventory/adjustment-reasons", reason);
+        return;
+      }
+      const table = (supabase as any).from("stock_adjustment_reasons");
+      const { data, error } = await (id ? table.update(reason).eq("id", id) : table.insert({ ...reason, tenant_id: tenantId })).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error(tr("inventory:reasons.denied"));
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["stock-adjustment-reasons"] }); toast.success(tr("inventory:reasons.saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

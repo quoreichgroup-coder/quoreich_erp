@@ -24,19 +24,20 @@ import { StockOpening } from "@/components/StockOpening";
 import { StockTypesPanel } from "@/components/StockTypesPanel";
 import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
 import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeftRight, BookOpen, ClipboardEdit, Download, Loader2 } from "lucide-react";
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { SortableHead, FilterBar, PaginationBar } from "@/components/DataTableControls";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
-import { useAllStockMovements, useCreateStockAdjustment, useInventorySettings, useItemLocations, useItems, useTransferStock, useWarehouses } from "@/hooks/use-inventory-data";
+import { useAllStockMovements, useAdjustmentReasons, useCreateStockAdjustment, useInventorySettings, useItemLocations, useItems, useTransferStock, useWarehouses } from "@/hooks/use-inventory-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantId } from "@/hooks/use-tenant";
 import { InventoryCampaignPanel } from "@/components/InventoryCampaignPanel";
 import { InventoryCampaignControl } from "@/components/InventoryCampaignControl";
 import { InventoryCampaignCatalog } from "@/components/InventoryCampaignCatalog";
 import { InventoryCyclePlanner } from "@/components/InventoryCyclePlanner";
-import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementsOfTab, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
+import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementsOfTab, reasonsFor, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
 import { exportToCSV } from "@/lib/csv-export";
 import { campaignTabTarget } from "@/lib/inventory-campaign";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
@@ -224,19 +225,25 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
   const [cost, setCost] = useState("");
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState("");
+  const [reasonId, setReasonId] = useState("");
+  const [sections, setSections] = useState<Record<string, string>>({});
+  const reasonsQuery = useAdjustmentReasons();
   const item: any = items.find((i: any) => i.id === itemId);
   const locations = useItemLocations(itemId);
   const entered = num(qty);
   const entry = useEntryUnit(item, entered);
   const q = entry.base ?? NaN;
+  const reasons = reasonsFor(reasonsQuery.data ?? [], q);
+  // Un motif qui ne convient plus au sens de la quantité est oublié.
+  const chosenReason = reasons.find((r) => r.id === reasonId);
   const available = warehouseId ? Number(locations.data?.find((l) => l.warehouse_id === warehouseId)?.quantity_on_hand ?? 0)
     : Number(item?.quantity_on_hand ?? 0) - (locations.data ?? []).reduce((sum, l) => sum + Number(l.quantity_on_hand ?? 0), 0);
   const error = (entry.chosen && qty && entry.base === null ? tr("inventory:transactions.err_convert") : null)
-    || validateAdjustment({ itemId, quantity: q, reason }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed))
+    || validateAdjustment({ itemId, quantity: q, reason, reasonId: chosenReason?.id }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed), Boolean(stockSettings?.adjustment_reason_from_list))
     || (cost && (!Number.isFinite(num(cost)) || num(cost) < 0) ? tr("inventory:transactions.err_cost") : null)
     || (!date ? tr("inventory:transactions.err_date") : null)
     || (itemId && !locations.isSuccess ? tr("inventory:transactions.err_loc_adj") : null);
-  const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); onClose(); };
+  const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); setReasonId(""); setSections({}); onClose(); };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg">
@@ -280,8 +287,19 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
                 placeholder={item ? tr("inventory:transactions.avg_cost", { cost: fmt(Number(item.average_cost ?? 0)) }) : ""} onChange={(e) => setCost(e.target.value)} />
             </div>
           </div>
+          {reasonsQuery.isError && <p role="alert" className="text-xs text-destructive">{reasonsQuery.error.message}</p>}
+          {(reasonsQuery.data ?? []).some((r) => r.is_active) && <div className="space-y-1.5">
+            <Label className="text-xs" htmlFor="adj-reason-list">{tr("inventory:transactions.c_reason")}</Label>
+            <select id="adj-reason-list" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={chosenReason?.id ?? ""} onChange={(e) => setReasonId(e.target.value)}>
+              <option value="">{tr("inventory:reasons.choose")}</option>
+              {reasons.map((r) => <option key={r.id} value={r.id}>{r.code} {r.label}</option>)}
+            </select>
+            {chosenReason && <p className="text-xs text-muted-foreground">{[tr("inventory:reasons.used_account", { account: chosenReason.account ? `${chosenReason.account.code} ${chosenReason.account.name}` : tr("inventory:reasons.default_account") }),
+              chosenReason.section && !sections[chosenReason.section.axis_id] ? tr("inventory:reasons.used_section", { section: `${chosenReason.section.code} ${chosenReason.section.name}` }) : ""].filter(Boolean).join(" · ")}</p>}
+          </div>}
+          <AnalyticSelectors idPrefix="adj" date={date} value={sections} onChange={(axis, v) => setSections((s) => ({ ...s, [axis]: v }))} />
           <div className="space-y-1.5">
-            <Label className="text-xs" htmlFor="adj-reason">{reasonRequired ? tr("inventory:transactions.reason_required") : tr("inventory:transactions.c_reason")}</Label>
+            <Label className="text-xs" htmlFor="adj-reason">{chosenReason ? tr("inventory:reasons.detail") : reasonRequired ? tr("inventory:transactions.reason_required") : tr("inventory:transactions.c_reason")}</Label>
             <Input id="adj-reason" className="h-11 sm:h-8 text-base sm:text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("inventory:transactions.reason_ph")} />
           </div>
           {itemId && <p className="text-xs text-muted-foreground">{tr("inventory:transactions.available_scope", { qty: fmt(available), unit: item?.unit ?? "" })}</p>}
@@ -294,7 +312,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
           <Button variant="outline" size="sm" onClick={close}>{tr("inventory:transactions.cancel")}</Button>
           <Button size="sm" disabled={!!error || create.isPending || itemsQuery.isError || warehousesQuery.isError}
             onClick={() => create.mutate({ item_id: itemId, warehouse_id: warehouseId || null, quantity: entry.chosen ? entered : q, unit_cost: num(cost) || 0, date,
-              reason: reason.trim(), ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
+              reason: reason.trim(), reason_id: chosenReason?.id, analytic_values: Object.values(sections).filter(Boolean), ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
               { onSuccess: close })}>
             {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}{tr("inventory:transactions.save_adj")}
           </Button>

@@ -12807,6 +12807,105 @@
         }
       }
     },
+    "/api/v1/inventory/adjustment-reasons" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Motifs d'ajustement de stock de la société (V574)",
+        "operationId" : "listStockAdjustmentReasons",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Créer un motif d'ajustement (droit inventory.settings)",
+        "operationId" : "createStockAdjustmentReason",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inventory/actions/{function}" : {
       "post" : {
         "tags" : [ "Stocks" ],
@@ -21519,11 +21618,11 @@
         }
       }
     },
-    "/api/v1/downtime/official/{action}" : {
+    "/api/v1/downtime/pilot/{action}" : {
       "post" : {
         "tags" : [ "downtime-controller" ],
-        "summary" : "Rapport officiel des arrêts : aperçu, publication, versions et retrait",
-        "operationId" : "downtimeOfficial",
+        "summary" : "Pilote synthétique des points et événements Downtime",
+        "operationId" : "downtimePilot",
         "parameters" : [ {
           "name" : "action",
           "in" : "path",
@@ -21582,11 +21681,11 @@
         }
       }
     },
-    "/api/v1/downtime/pilot/{action}" : {
+    "/api/v1/downtime/official/{action}" : {
       "post" : {
         "tags" : [ "downtime-controller" ],
-        "summary" : "Pilote synthétique des points et événements Downtime",
-        "operationId" : "downtimePilot",
+        "summary" : "Rapport officiel des arrêts : aperçu, publication, versions et retrait",
+        "operationId" : "downtimeOfficial",
         "parameters" : [ {
           "name" : "action",
           "in" : "path",
@@ -29127,6 +29226,71 @@
       "patch" : {
         "tags" : [ "stock-batches-controller" ],
         "operationId" : "updateBatch",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/adjustment-reasons/{id}" : {
+      "patch" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Modifier ou désactiver un motif d'ajustement (droit inventory.settings)",
+        "operationId" : "updateStockAdjustmentReason",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -44554,6 +44718,60 @@
         "tags" : [ "Comptes fournisseurs" ],
         "summary" : "Factures reprises d'un lot, avec leur reste dû",
         "operationId" : "listApOpeningBatchInvoices",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/ap/invoices/{id}/price-variances" : {
+      "get" : {
+        "tags" : [ "Comptes fournisseurs" ],
+        "summary" : "Écart de prix d'une facture : part passée au stock, part restée en charge (V574)",
+        "operationId" : "listApInvoicePriceVariances",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",

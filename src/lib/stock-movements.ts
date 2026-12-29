@@ -44,11 +44,17 @@ export function movementsOfTab<T extends { movement_type: string }>(rows: T[], t
   return rows;
 }
 
+/** Motifs utilisables pour cette quantité : actifs, dans le bon sens (tous tant que la quantité est vide). */
+export function reasonsFor<T extends { is_active: boolean; direction: "in" | "out" | "both" }>(reasons: T[], quantity: number): T[] {
+  return reasons.filter((r) => r.is_active && (r.direction === "both" || !quantity || (quantity > 0 ? r.direction === "in" : r.direction === "out")));
+}
+
 /** Contrôle de saisie d'un ajustement : message traduit, ou null. */
-export function validateAdjustment(a: { itemId: string; quantity: number; reason: string }, onHand: number, reasonRequired = true, negativeAllowed = false): string | null {
+export function validateAdjustment(a: { itemId: string; quantity: number; reason: string; reasonId?: string }, onHand: number, reasonRequired = true, negativeAllowed = false, fromList = false): string | null {
   if (!a.itemId) return label("err_item", "Choisissez l'article.");
   if (!Number.isFinite(a.quantity) || a.quantity === 0) return label("err_qty", "Saisissez une quantité (positive pour un excédent, négative pour un manquant).");
-  if (reasonRequired && !a.reason.trim()) return label("err_reason", "Le motif de l'ajustement est obligatoire.");
+  if (fromList && !a.reasonId) return label("err_reason_list", "Choisissez le motif dans la liste.");
+  if (reasonRequired && !a.reasonId && !a.reason.trim()) return label("err_reason", "Le motif de l'ajustement est obligatoire.");
   if (!negativeAllowed && a.quantity < 0 && -a.quantity > onHand) return label("err_short", "Manquant supérieur au stock ({{onHand}}).", { onHand });
   return null;
 }
