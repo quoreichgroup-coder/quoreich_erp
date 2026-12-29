@@ -35,7 +35,7 @@ public class InventoryController {
   static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "post_inventory_count", "close_inventory_period",
       "assign_inventory_role", "inventory_campaign", "inventory_campaign_control", "inventory_campaign_policy", "inventory_campaign_numbering",
       "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts", "inventory_campaign_save_bin_counts", "item_units_save", "item_unit_to_base",
-      "create_stock_adjustment_in_unit", "transfer_stock_in_unit", "stock_reservation",
+      "create_stock_adjustment_in_unit", "set_stock_accounting_mode", "post_stock_closing_entry", "post_stock_writedown", "save_item_realisable_values", "transfer_stock_in_unit", "stock_reservation",
       "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment");
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
       "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
@@ -46,7 +46,11 @@ public class InventoryController {
   static final Set<String> SITE = Set.of("code", "name", "country", "city", "address", "active");
   static final Set<String> SETTINGS = Set.of("valuation_method", "negative_stock_allowed", "auto_je_on_movement", "low_stock_alerts_enabled",
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
-      "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements");
+      "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements",
+      "opening_counterpart_account_id", "opening_concordance", "closing_entry_control", "realisable_basis", "realisable_selling_cost_pct",
+      "price_variance", "adjustment_reason_from_list", "count_reason_id", "scrap_reason_id");
+  /** V574 : motifs d'ajustement ; écriture avec inventory.settings (RLS), un motif se désactive. */
+  static final Set<String> REASON = Set.of("code", "label", "direction", "account_id", "analytic_value_id", "is_active");
   private static final Map<String, String> VIEWS = Map.ofEntries(
       Map.entry("valuation", "SELECT v.*, v.quantity_on_hand::text AS quantity_on_hand_exact,"
           + " v.average_cost::text AS average_cost_exact, v.stock_value::text AS stock_value_exact"
@@ -155,6 +159,27 @@ public class InventoryController {
     return sql.update("sites", id, body, SITE);
   }
 
+  @GetMapping("/adjustment-reasons")
+  @Operation(operationId = "listStockAdjustmentReasons", summary = "Motifs d'ajustement de stock de la société (V574)")
+  public JsonNode adjustmentReasons() {
+    return sql.list("SELECT r.*, (SELECT jsonb_build_object('code', a.code, 'name', a.name) FROM public.gl_accounts a WHERE a.id = r.account_id) AS account,"
+        + " (SELECT jsonb_build_object('code', v.code, 'name', v.name, 'axis_id', v.axis_id) FROM public.analytic_values v WHERE v.id = r.analytic_value_id) AS section"
+        + " FROM public.stock_adjustment_reasons r ORDER BY r.code, r.id");
+  }
+
+  @PostMapping("/adjustment-reasons")
+  @ResponseStatus(HttpStatus.CREATED)
+  @Operation(operationId = "createStockAdjustmentReason", summary = "Créer un motif d'ajustement (droit inventory.settings)")
+  public JsonNode createAdjustmentReason(@RequestBody Map<String, Object> body) {
+    return sql.insert("stock_adjustment_reasons", body, REASON);
+  }
+
+  @PatchMapping("/adjustment-reasons/{id}")
+  @Operation(operationId = "updateStockAdjustmentReason", summary = "Modifier ou désactiver un motif d'ajustement (droit inventory.settings)")
+  public JsonNode updateAdjustmentReason(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
+    return sql.update("stock_adjustment_reasons", id, body, REASON);
+  }
+
   @GetMapping("/stock-by-site")
   @Operation(operationId = "listStockBySite", summary = "Stock et valeur par site et article (V372)")
   public JsonNode stockBySite() {
@@ -250,6 +275,77 @@ public class InventoryController {
     if (q != null) return sql.list(q);
     if (view.equals("kpis")) return sql.one("SELECT * FROM public.inventory_kpis_view");
     throw new ApiRefusal(404, "Vue inconnue : " + view);
+  }
+
+  @GetMapping("/accounting/reconciliation")
+  @Operation(operationId = "getStockAccountReconciliation", summary = "Concordance du stock et du grand livre, compte par compte, à une date")
+  public JsonNode accountReconciliation(@RequestParam(required = false) String asOf) {
+    return sql.list("SELECT * FROM public.stock_account_reconciliation(COALESCE(?::date, CURRENT_DATE))", asOf);
+  }
+
+  @GetMapping("/accounting/mode-preview")
+  @Operation(operationId = "previewStockAccountingMode", summary = "Écriture de régularisation d'un changement de régime d'inventaire (rien n'est enregistré)")
+  public JsonNode accountingModePreview(@RequestParam boolean permanent, @RequestParam(required = false) String date) {
+    return sql.one("SELECT public.preview_stock_accounting_mode(?::boolean, ?::date) AS preview", permanent, date);
+  }
+
+  @GetMapping("/accounting/closing-preview")
+  @Operation(operationId = "previewStockClosingEntry", summary = "Écriture de clôture du stock en inventaire intermittent (rien n'est enregistré)")
+  public JsonNode closingPreview(@RequestParam String period) {
+    return sql.one("SELECT public.preview_stock_closing_entry(?) AS preview", period);
+  }
+
+  @GetMapping("/accounting/writedown-preview")
+  @Operation(operationId = "previewStockWritedown", summary = "Dépréciation des stocks par article à une clôture (rien n'est enregistré)")
+  public JsonNode writedownPreview(@RequestParam String period) {
+    return sql.one("SELECT public.preview_stock_writedown(?) AS preview", period);
+  }
+
+  // ─── Reprise du stock de départ (V571) ───
+
+  @GetMapping("/opening-batches")
+  @Operation(operationId = "listStockOpeningBatches", summary = "Lots de reprise du stock de départ")
+  public JsonNode openingBatches() {
+    return sql.list("SELECT b.*, (SELECT g.code || ' ' || g.name FROM public.gl_accounts g WHERE g.id = b.counterpart_account_id) AS counterpart"
+        + " FROM public.stock_opening_batches b ORDER BY b.created_at DESC");
+  }
+
+  @GetMapping("/opening-batches/gl-date")
+  @Operation(operationId = "getStockOpeningGlDate", summary = "Date des soldes repris au grand livre, pour proposer la date de reprise du stock")
+  public JsonNode openingGlDate() {
+    return sql.call("gl_opening_reference", Map.of());
+  }
+
+  @GetMapping("/opening-batches/{id}/lines")
+  @Operation(operationId = "listStockOpeningLines", summary = "Lignes d'un lot de reprise du stock")
+  public JsonNode openingLines(@PathVariable UUID id) {
+    return sql.list("SELECT m.id, m.quantity, m.unit_cost, m.total_value, i.code AS item_code, i.name AS item_name, i.unit, w.code AS warehouse_code,"
+        + " (SELECT k.batch_number FROM public.stock_batches k WHERE k.id = m.batch_id) AS batch_number,"
+        + " (SELECT z.code FROM public.warehouse_bins z WHERE z.id = m.bin_id) AS bin_code, m.serial_numbers"
+        + " FROM public.stock_movements m JOIN public.items i ON i.id = m.item_id LEFT JOIN public.warehouses w ON w.id = m.warehouse_id"
+        + " WHERE m.reference_type = 'stock_opening' AND m.reference_id = ?::uuid AND m.quantity > 0 ORDER BY m.posting_seq", id.toString());
+  }
+
+  @PostMapping("/opening-batches/preview")
+  @Operation(operationId = "previewStockOpening", summary = "Contrôler un fichier de stock de départ sans rien enregistrer")
+  public JsonNode previewOpening(@RequestBody ExactJsonPayload b) {
+    return sql.call("preview_stock_opening", openingArguments(b));
+  }
+
+  @PostMapping("/opening-batches")
+  @Operation(operationId = "importStockOpening", summary = "Reprendre le stock de départ : tout ou rien, jamais au résultat (droit inventory.opening_import)")
+  public JsonNode importOpening(@RequestBody ExactJsonPayload b) {
+    return sql.call("import_stock_opening", openingArguments(b));
+  }
+
+  @PostMapping("/opening-batches/{id}/cancel")
+  @Operation(operationId = "cancelStockOpeningBatch", summary = "Annuler un lot de reprise du stock (motif obligatoire)")
+  public JsonNode cancelOpening(@PathVariable UUID id, @RequestBody ExactJsonPayload b) {
+    return sql.call("cancel_stock_opening_batch", Sql.args("_batch_id", id, "_reason", b.get("reason")));
+  }
+
+  private static Map<String, Object> openingArguments(Map<String, Object> b) {
+    return Sql.args("_cutoff", b.get("cutoff_date"), "_file_name", b.get("file_name"), "_rows", b.get("rows"));
   }
 
   @GetMapping("/settings")

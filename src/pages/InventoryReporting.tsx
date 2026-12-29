@@ -10,6 +10,7 @@ import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { amount, day, LedgerList, quantity, RIGHT, text, TotalBar } from "@/components/ledger-grid";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -481,33 +482,17 @@ function InventoryReportingContent() {
           ) : valuation.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">{tr("inventory:reporting.no_valuation")}</div>
           ) : (
-            <Table aria-label={tr("inventory:reporting.valuation_table")} className="w-full text-xs">
-              <thead><tr className="border-b border-border bg-muted/30">
-                {[tr("inventory:reporting.c_category"), tr("inventory:reporting.c_items"), `${tr("inventory:reporting.c_fifo")} (${currency})`, `${tr("inventory:reporting.c_avg")} (${currency})`, tr("inventory:reporting.c_variance")].map((h) => (
-                  <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {valuation.map((r) => (
-                  <tr key={r.category} className="border-b border-border hover:bg-muted/20">
-                    <td className="px-3 py-2 font-medium">{r.category}</td>
-                    <td className="px-3 py-2 text-right font-mono">{r.items_count}</td>
-                    <td className="px-3 py-2 text-right font-mono">{fmt(r.fifo_value)}</td>
-                    <td className="px-3 py-2 text-right font-mono">{fmt(r.avg_cost_value)}</td>
-                    <td className={`px-3 py-2 text-right font-mono font-medium ${Number(r.variance) >= 0 ? "text-success" : "text-destructive"}`}>
-                      {fmt(r.variance)}
-                    </td>
-                  </tr>
-                ))}
-                <tr className="bg-muted/30 font-medium">
-                  <td className="px-3 py-2">{tr("inventory:reporting.total")}</td>
-                  <td className="px-3 py-2 text-right font-mono">{totals.items}</td>
-                  <td className="px-3 py-2 text-right font-mono">{fmt(totals.fifo)}</td>
-                  <td className="px-3 py-2 text-right font-mono">{fmt(totals.avg)}</td>
-                  <td className={`px-3 py-2 text-right font-mono ${totals.var_ >= 0 ? "text-success" : "text-destructive"}`}>{fmt(totals.var_)}</td>
-                </tr>
-              </tbody>
-            </Table>
+            <LedgerList<(typeof valuation)[number]> id="stock-valuation" rows={valuation} rowKey={(r) => r.category} label={tr("inventory:reporting.valuation_table")} empty={tr("inventory:reporting.no_valuation")} columns={[
+              text("category", tr("inventory:reporting.c_category"), (r) => r.category, { kind: "primary", cellClassName: "font-medium" }),
+              amount("items", tr("inventory:reporting.c_items"), (r) => Number(r.items_count)),
+              amount("fifo", `${tr("inventory:reporting.c_fifo")} (${currency})`, (r) => Number(r.fifo_value)),
+              amount("average", `${tr("inventory:reporting.c_avg")} (${currency})`, (r) => Number(r.avg_cost_value)),
+              { ...amount("variance", tr("inventory:reporting.c_variance"), (r) => Number(r.variance)),
+                cell: (r) => <span className={Number(r.variance) >= 0 ? "text-success" : "text-destructive"}>{fmt(r.variance)}</span> },
+            ]} total={(rows) => { const sum = (of: (r: (typeof rows)[number]) => unknown) => rows.reduce((s, r) => s + Number(of(r)), 0);
+              return <TotalBar testId="stock-valuation-total" label={tr("inventory:reporting.total")} values={[[tr("inventory:reporting.c_items"), fmt(sum((r) => r.items_count))],
+                [tr("inventory:reporting.c_fifo"), fmt(sum((r) => r.fifo_value))], [tr("inventory:reporting.c_avg"), fmt(sum((r) => r.avg_cost_value))],
+                [tr("inventory:reporting.c_variance"), fmt(sum((r) => r.variance))]]} />; }} />
           )}
         </CardContent>
       </Card>
@@ -622,26 +607,16 @@ function InventoryReportingContent() {
                     );
                   })}
                 </div>
-                <Table aria-label={tr("inventory:reporting.slow_table")} className="w-full text-xs">
-                  <thead><tr className="border-b border-border bg-muted/30">
-                    {[tr("inventory:reporting.c_code"), tr("inventory:reporting.c_item"), tr("inventory:reporting.c_qty"), tr("inventory:reporting.c_value"), tr("inventory:reporting.c_last_out"), tr("inventory:reporting.c_class")].map((h) =>
-                      <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-                  </tr></thead>
-                  <tbody>{slow.filter((r) => r.movement_class !== "Actif").slice(0, 15).map((r) => (
-                    <tr key={r.item_id} className="border-b border-border hover:bg-muted/20">
-                      <td className="px-3 py-2 font-mono text-primary">{r.code}</td>
-                      <td className="px-3 py-2 font-medium truncate max-w-[180px]">{r.name}</td>
-                      <td className="px-3 py-2 text-right font-mono">{fmt(r.quantity_on_hand)}</td>
-                      <td className="px-3 py-2 text-right font-mono">{fmt(r.stock_value)}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{r.last_outbound_date ?? "—"}</td>
-                      <td className="px-3 py-2">
-                        <Badge variant="outline" className={`text-[10px] ${r.movement_class === "Mort" ? "bg-destructive/15 text-destructive" : r.movement_class === "Dormant" ? "bg-muted text-muted-foreground" : "bg-warning/15 text-warning"}`}>
-                          {dataLabel(r.movement_class)}
-                        </Badge>
-                      </td>
-                    </tr>
-                  ))}</tbody>
-                </Table>
+                <LedgerList<(typeof slow)[number]> id="stock-slow" rows={slow.filter((r) => r.movement_class !== "Actif")} rowKey={(r) => r.item_id} label={tr("inventory:reporting.slow_table")} empty={tr("inventory:reporting.no_items")} columns={[
+                  text("code", tr("inventory:reporting.c_code"), (r) => r.code, { kind: "primary", cellClassName: "font-mono text-primary" }),
+                  text("item", tr("inventory:reporting.c_item"), (r) => r.name, { wide: true, cellClassName: "font-medium" }),
+                  quantity("quantity", tr("inventory:reporting.c_qty"), (r) => r.quantity_on_hand), amount("value", tr("inventory:reporting.c_value"), (r) => Number(r.stock_value)),
+                  day("last_out", tr("inventory:reporting.c_last_out"), (r) => r.last_outbound_date),
+                  text("class", tr("inventory:reporting.c_class"), (r) => dataLabel(r.movement_class), { filter: "values",
+                    cell: (r) => <Badge variant="outline" className={`text-[10px] ${r.movement_class === "Mort" ? "bg-destructive/15 text-destructive" : r.movement_class === "Dormant" ? "bg-muted text-muted-foreground" : "bg-warning/15 text-warning"}`}>
+                      {dataLabel(r.movement_class)}</Badge> }),
+                ]} total={(rows) => <TotalBar testId="stock-slow-total" label={`${tr("inventory:reporting.c_items")} : ${rows.length}`}
+                  values={[[tr("inventory:reporting.c_value"), `${fmt(rows.reduce((s, r) => s + Number(r.stock_value || 0), 0))} ${currency}`]]} />} />
               </>
             )}
           </CardContent>
@@ -818,26 +793,18 @@ function InventoryReportingContent() {
                   const invalid = !isValidPeriod(c.period);
                   const showContext = failed || invalid || c.attempts > 0;
                   const openDetail = (initiator: HTMLElement) => { detailTrigger.current = initiator; setDetail(c); };
-                  const onRowKey = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
-                    if (e.key === "Enter" || e.key === " " || e.key === "Spacebar") {
-                      e.preventDefault();
-                      openDetail(e.currentTarget);
-                    }
-                  };
                   return (
                     <tr
                       key={c.id}
-                      role="button"
-                      tabIndex={0}
                       data-testid={`close-row-${c.id}`}
-                      aria-label={tr("inventory:reporting.open_detail", { period: c.period, status: dataLabel(c.status_label) })}
-                      className="border-b border-border hover:bg-muted/20 cursor-pointer focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary focus-visible:bg-muted/20"
-                      onClick={event => openDetail(event.currentTarget)}
-                      onKeyDown={onRowKey}
+                      className="border-b border-border hover:bg-muted/20 cursor-pointer"
+                      onClick={event => openDetail(event.currentTarget.querySelector<HTMLElement>("[data-close-opener]")!)}
                       title={tr("inventory:reporting.see_snapshot")}
                     >
                       <td className="px-3 py-2 font-mono font-medium">
-                        {c.period}
+                        <Button type="button" variant="link" size="sm" data-close-opener="" className="h-auto min-h-6 p-0 font-mono"
+                          aria-label={tr("inventory:reporting.open_detail", { period: c.period, status: dataLabel(c.status_label) })}
+                          onClick={event => { event.stopPropagation(); openDetail(event.currentTarget); }}>{c.period}</Button>
                         {invalid && <Badge variant="outline" className="ml-2 text-[9px] bg-warning/15 text-warning">{tr("inventory:reporting.invalid")}</Badge>}
                       </td>
                       <td className="px-3 py-2 text-muted-foreground">{c.closed_at_fmt}</td>
@@ -863,7 +830,7 @@ function InventoryReportingContent() {
                           </div>
                         ) : "—"}
                       </td>
-                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+                      <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                         <Button size="sm" variant="ghost" className="h-6 text-[10px] gap-1" onClick={event => openDetail(event.currentTarget)} aria-label={tr("inventory:reporting.see_detail", { period: c.period })}>
                           <Eye className="w-3 h-3" /> {tr("inventory:reporting.detail")}
                         </Button>
@@ -908,26 +875,13 @@ function InventoryReportingContent() {
               ) : closeAudit.length === 0 ? (
                 <div className="p-4 text-xs text-muted-foreground">{tr("inventory:reporting.no_close_run")}</div>
               ) : (
-                <Table aria-label={tr("inventory:reporting.triggers")} className="w-full text-xs">
-                  <thead><tr className="border-b border-border bg-muted/30">
-                    {[tr("inventory:reporting.c_when"), tr("inventory:reporting.c_action"), tr("inventory:reporting.c_period"), tr("inventory:reporting.c_by")].map((h) =>
-                      <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-                  </tr></thead>
-                  <tbody>{closeAudit.map((a) => (
-                    <tr key={a.id} className="border-b border-border hover:bg-muted/20">
-                      <td className="px-3 py-2 text-muted-foreground">{formatDateTime(a.created_at)}</td>
-                      <td className="px-3 py-2">
-                        {(() => {
-                          const meta = CLOSE_ACTION_LABEL[a.action] ?? { label: a.action, cls: NEUTRAL_BADGE };
-                          return <Badge variant="outline" className={`text-[10px] ${meta.cls}`}>{meta.label}</Badge>;
-                        })()}
-                      </td>
-
-                      <td className="px-3 py-2 font-mono">{a.comment ?? "—"}</td>
-                      <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{a.performed_by?.slice(0, 8) ?? "—"}</td>
-                    </tr>
-                  ))}</tbody>
-                </Table>
+                <LedgerList<(typeof closeAudit)[number]> id="stock-close-audit" rows={closeAudit} rowKey={(a) => a.id} label={tr("inventory:reporting.triggers")} empty={tr("inventory:reporting.no_close_run")} columns={[
+                  { key: "when", label: tr("inventory:reporting.c_when"), text: (a) => formatDateTime(a.created_at), sort: (a) => a.created_at, cellClassName: "text-muted-foreground" },
+                  text("action", tr("inventory:reporting.c_action"), (a) => (CLOSE_ACTION_LABEL[a.action]?.label ?? a.action), { filter: "values",
+                    cell: (a) => <Badge variant="outline" className={`text-[10px] ${CLOSE_ACTION_LABEL[a.action]?.cls ?? NEUTRAL_BADGE}`}>{CLOSE_ACTION_LABEL[a.action]?.label ?? a.action}</Badge> }),
+                  text("period", tr("inventory:reporting.c_period"), (a) => a.comment, { kind: "primary", cellClassName: "font-mono" }),
+                  text("by", tr("inventory:reporting.c_by"), (a) => a.performed_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                ]} />
               )}
             </div>
             <div>
@@ -939,20 +893,13 @@ function InventoryReportingContent() {
               ) : periodLocks.length === 0 ? (
                 <div className="p-4 text-xs text-muted-foreground">{tr("inventory:reporting.no_lock")}</div>
               ) : (
-                <Table aria-label={tr("inventory:reporting.locks_table")} className="w-full text-xs">
-                  <thead><tr className="border-b border-border bg-muted/30">
-                    {[tr("inventory:reporting.c_period"), tr("inventory:reporting.c_locked_at"), tr("inventory:reporting.c_by"), tr("inventory:reporting.c_status")].map((h) =>
-                      <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>)}
-                  </tr></thead>
-                  <tbody>{periodLocks.map((l) => (
-                    <tr key={l.id} className="border-b border-border hover:bg-muted/20">
-                      <td className="px-3 py-2 font-mono font-medium">{l.period}</td>
-                      <td className="px-3 py-2 text-muted-foreground">{formatDateTime(l.locked_at)}</td>
-                      <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{l.locked_by?.slice(0, 8) ?? "—"}</td>
-                      <td className="px-3 py-2"><Badge variant="outline" className="bg-warning/15 text-warning text-[10px] gap-1"><Lock className="w-2.5 h-2.5" />{tr("inventory:reporting.locked")}</Badge></td>
-                    </tr>
-                  ))}</tbody>
-                </Table>
+                <LedgerList<(typeof periodLocks)[number]> id="stock-locks" rows={periodLocks} rowKey={(l) => l.id} label={tr("inventory:reporting.locks_table")} empty={tr("inventory:reporting.no_lock")} columns={[
+                  text("period", tr("inventory:reporting.c_period"), (l) => l.period, { kind: "primary", cellClassName: "font-mono font-medium" }),
+                  { key: "locked_at", label: tr("inventory:reporting.c_locked_at"), text: (l) => formatDateTime(l.locked_at), sort: (l) => l.locked_at, cellClassName: "text-muted-foreground" },
+                  text("by", tr("inventory:reporting.c_by"), (l) => l.locked_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                  text("status", tr("inventory:reporting.c_status"), () => tr("inventory:reporting.locked"), {
+                    cell: () => <Badge variant="outline" className="bg-warning/15 text-warning text-[10px] gap-1"><Lock className="w-2.5 h-2.5" />{tr("inventory:reporting.locked")}</Badge> }),
+                ]} />
               )}
             </div>
           </div>
@@ -979,46 +926,24 @@ function InventoryReportingContent() {
           ) : exportAudit.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">{tr("inventory:reporting.no_export")}</div>
           ) : (
-            <Table aria-label={tr("inventory:reporting.tab_exports")} className="w-full text-xs" data-testid="export-history-table">
-              <thead><tr className="border-b border-border bg-muted/30">
-                {[tr("inventory:reporting.c_when"), tr("inventory:reporting.c_user"), tr("inventory:reporting.c_type"), tr("inventory:reporting.c_rows"), tr("inventory:reporting.c_status"), tr("inventory:reporting.c_action")].map((h) => (
-                  <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground">{h}</th>
-                ))}
-              </tr></thead>
-              <tbody>
-                {exportAudit.map((r) => {
-                  const cls = exportStatusClass(r.status_label);
-                  return (
-                    <tr key={r.id} className="border-b border-border hover:bg-muted/20" data-testid={`export-audit-${r.id}`}>
-                      <td className="px-3 py-2 text-muted-foreground">{formatDateTime(r.created_at)}</td>
-                      <td className="px-3 py-2 font-mono text-[10px] text-muted-foreground">{r.performed_by?.slice(0, 8) ?? "—"}</td>
-                      <td className="px-3 py-2 uppercase font-mono text-[10px]">{r.kind ?? "—"}</td>
-                      <td className="px-3 py-2 text-right font-mono">{count(r.rows)}</td>
-                      <td className="px-3 py-2">
-                        <Badge variant="outline" className={`text-[10px] ${cls}`}>{dataLabel(r.status_label)}</Badge>
-                        {r.error && (
-                          <div className="text-[10px] text-destructive mt-0.5 truncate max-w-[260px]" title={r.error}>
-                            {r.error}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-3 py-2">
-                        <Button
-                          size="sm" variant="ghost" className="h-6 text-[10px] gap-1"
-                          onClick={() => retryExportFromAudit(r)}
-                          disabled={!canExport || !r.kind || exporting !== null}
-                          aria-label={tr("inventory:reporting.retry_export", { kind: r.kind?.toUpperCase() ?? "" })}
-                          title={canExport ? tr("inventory:reporting.retry_hint") : actionTooltip(perms, "export")}
-                          data-testid={`retry-export-${r.id}`}
-                        >
-                          <RefreshCw className="w-3 h-3" /> {tr("inventory:reporting.retry_action")}
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </Table>
+            <LedgerList<(typeof exportAudit)[number]> id="stock-exports" testId="export-history-table" rows={exportAudit} rowKey={(r) => r.id} rowTestId={(r) => `export-audit-${r.id}`}
+              label={tr("inventory:reporting.tab_exports")} empty={tr("inventory:reporting.no_export")} columns={[
+                { key: "when", label: tr("inventory:reporting.c_when"), text: (r) => formatDateTime(r.created_at), sort: (r) => r.created_at, cellClassName: "text-muted-foreground" },
+                text("user", tr("inventory:reporting.c_user"), (r) => r.performed_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                text("type", tr("inventory:reporting.c_type"), (r) => r.kind?.toUpperCase(), { kind: "primary", filter: "values", cellClassName: "font-mono" }),
+                { key: "rows", label: tr("inventory:reporting.c_rows"), ...RIGHT, text: (r) => count(r.rows), sort: (r) => r.rows },
+                text("status", tr("inventory:reporting.c_status"), (r) => dataLabel(r.status_label), { filter: "values", cell: (r) => <>
+                  <Badge variant="outline" className={`text-[10px] ${exportStatusClass(r.status_label)}`}>{dataLabel(r.status_label)}</Badge>
+                  {r.error && <div className="mt-0.5 text-[10px] text-destructive [overflow-wrap:anywhere]">{r.error}</div>}
+                </> }),
+                { key: "actions", label: tr("inventory:reporting.c_action"), kind: "actions", pin: "end", cell: (r) => <Button
+                  size="sm" variant="ghost" className="gap-1 text-[10px] md:h-6"
+                  onClick={() => retryExportFromAudit(r)} disabled={!canExport || !r.kind || exporting !== null}
+                  aria-label={tr("inventory:reporting.retry_export", { kind: r.kind?.toUpperCase() ?? "" })}
+                  title={canExport ? tr("inventory:reporting.retry_hint") : actionTooltip(perms, "export")} data-testid={`retry-export-${r.id}`}>
+                  <RefreshCw className="w-3 h-3" /> {tr("inventory:reporting.retry_action")}
+                </Button> },
+              ]} />
           )}
         </CardContent>
       </Card>

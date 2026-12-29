@@ -283,7 +283,7 @@ class InventoryIntegrityIT {
         + " ('" + expensiveMovement + "','" + tenant + "','" + item + "','" + warehouse + "','receipt',1,200,'2020-01-01','2020-01-01T08:00:00Z','receipt','" + actor + "'),"
         + " ('" + cheapMovement + "','" + tenant + "','" + item + "','" + warehouse + "','receipt',1,100,'2020-01-01','2020-01-01T08:00:00Z','receipt','" + actor + "');"
         + "UPDATE stock_valuation_layers SET id=CASE cost_in WHEN 100 THEN '" + cheapLayer + "'::uuid ELSE '" + expensiveLayer
-        + "'::uuid END,created_at='2020-01-01T08:00:00Z' WHERE item_id='" + item + "'");
+        + "'::uuid END,created_at='2020-01-01T08:00:00Z',posting_seq=NULL WHERE item_id='" + item + "'");
     // The live engine consumes the cheap layer first, while movement UUID order would replay
     // the expensive receipt first. Once February consumes the last unit, current layers cannot
     // reveal that January should have retained 200 rather than 100.

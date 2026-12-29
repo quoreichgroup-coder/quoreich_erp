@@ -958,5 +958,19 @@
     "export": "Exporter l'état",
     "sheet": "Retenues",
     "no_category": "Aucune catégorie."
+  },
+  "price_variance": {
+    "title": "Écart de prix",
+    "item": "Article",
+    "receipt": "Réception",
+    "variance": "Écart",
+    "to_stock": "Au stock",
+    "in_expense": "En charge",
+    "entry": "Écriture",
+    "credit": "avoir",
+    "note_period": "Mois de stock clôturé : resté en charge",
+    "note_stock": "Coût du stock non modifiable : resté en charge",
+    "note_gone": "Plus rien en stock",
+    "note_periodic": "Inventaire intermittent : coût seulement"
   }
 }

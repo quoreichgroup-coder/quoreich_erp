@@ -37,6 +37,7 @@ import { Button } from "@/components/ui/button";
 import { SettlementDialog } from "@/components/SettlementDialog";
 import { DocumentDetail, documentFileName, exportDocument } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
+import { APPriceVariances } from "@/components/APPriceVariances";
 import { JournalEntryPreview } from "@/components/JournalEntryPreview";
 import { APCreditNoteDialog, APCreditNotesList } from "@/components/SupplierReturns";
 import { usePurchaseOrders } from "@/hooks/use-procurement-data";
@@ -443,6 +444,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
             ]}
           />
           {!(inv as any).journal_entry_id && inv.entry_batch_id ? <APInvoiceEntryPreview batchId={inv.entry_batch_id} invoiceId={inv.id} /> : <JournalEntryPreview entryId={(inv as any).journal_entry_id} />}
+          <APPriceVariances invoiceId={inv.id} money={fmtCurrency} />
           <APCreditNotesList invoiceId={inv.id} title={tr("payables:transactions.credits_on_invoice")} />
           <InvoiceSupplierCredits invoice={inv as any} canApply={canPay} />
 

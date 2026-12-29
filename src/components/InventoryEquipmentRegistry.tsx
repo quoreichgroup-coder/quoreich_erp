@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { LedgerList, text } from "@/components/ledger-grid";
 import { InventoryEquipmentActionDialog } from "@/components/InventoryEquipmentActionDialog";
 import { useEquipmentDetail, useEquipmentList } from "@/hooks/use-inventory-equipment";
 import { printDocumentPDF } from "@/lib/document-pdf";
@@ -138,7 +138,6 @@ export function InventoryEquipmentRegistry({ tenantId }: { tenantId: string }) {
   }
 
   const retryReload = () => { void reloadEquipment().catch(() => undefined); };
-  const columns = [t("name"), t("holder"), t("conditionLabel"), t("availabilityLabel")];
 
   return <section aria-labelledby={`${searchId}-heading`} className="space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -155,25 +154,19 @@ export function InventoryEquipmentRegistry({ tenantId }: { tenantId: string }) {
               <Label htmlFor={searchId}>{t("search")}</Label>
               <Input id={searchId} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
             </div>
-            {rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("noMatches")}</p>
-              : <Table aria-label={t("register")} mobileColumns={columns.map((label, index) => ({
-                  label, ...(index === 0 ? { kind: "primary" as const, wide: true } : {}),
-                }))}>
-                <TableHeader><TableRow>{columns.map((label) => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
-                <TableBody>{rows.map((unit) => <TableRow key={unit.id}>
-                  <TableCell>
-                    <Button variant="link" size="sm" className="h-auto min-h-9 whitespace-normal break-words p-0 text-left"
-                      aria-label={t("open", { name: unit.name })} onClick={(event) => {
-                        detailTrigger.current = event.currentTarget;
-                        setSaved(false);
-                        setSelected(unit.id);
-                      }}>{unit.code} · {unit.name}</Button>
-                  </TableCell>
-                  <TableCell>{unit.current_custody ? holderText(unit.current_custody.holder, t) : "—"}</TableCell>
-                  <TableCell>{t(`condition.${unit.condition}`)}</TableCell>
-                  <TableCell><Badge variant={unit.availability === "blocked" ? "destructive" : "secondary"}>{t(`availability.${unit.availability}`)}</Badge></TableCell>
-                </TableRow>)}</TableBody>
-              </Table>}
+            <LedgerList<(typeof rows)[number]> id="stock-equipment" rows={rows} scope={search} rowKey={(unit) => unit.id} label={t("register")} empty={t("noMatches")} columns={[
+              { key: "name", label: t("name"), kind: "primary", wide: true, text: (unit) => `${unit.code} · ${unit.name}`,
+                cell: (unit) => <Button variant="link" size="sm" className="h-auto min-h-9 whitespace-normal break-words p-0 text-left"
+                  aria-label={t("open", { name: unit.name })} onClick={(event) => {
+                    detailTrigger.current = event.currentTarget;
+                    setSaved(false);
+                    setSelected(unit.id);
+                  }}>{unit.code} · {unit.name}</Button> },
+              text("holder", t("holder"), (unit) => (unit.current_custody ? holderText(unit.current_custody.holder, t) : null)),
+              text("condition", t("conditionLabel"), (unit) => t(`condition.${unit.condition}`), { filter: "values" }),
+              text("availability", t("availabilityLabel"), (unit) => t(`availability.${unit.availability}`), { filter: "values",
+                cell: (unit) => <Badge variant={unit.availability === "blocked" ? "destructive" : "secondary"}>{t(`availability.${unit.availability}`)}</Badge> }),
+            ]} />
           </>}
     <Sheet open={Boolean(selected)} onOpenChange={(open) => { if (!open) setSelected(null); }}>
       <SheetContent className="w-full sm:max-w-2xl" onCloseAutoFocus={(event) => {

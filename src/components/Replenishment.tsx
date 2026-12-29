@@ -1,3 +1,6 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { useRef, useState, type RefObject } from "react";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { useQueryClient } from "@tanstack/react-query";
@@ -13,6 +16,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel, AlertDialogAction } from "@/components/ui/alert-dialog";
 import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell, type MobileTableColumn } from "@/components/ui/table";
 import { StatusBadge } from "@/components/StatusBadge";
+import { DENSE } from "@/components/ledger-grid";
 import { useItems, useWarehouses } from "@/hooks/use-inventory-data";
 import { useSuppliers } from "@/hooks/use-ap-data";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -21,7 +25,7 @@ import {
   useReplenishmentProposals, useReplenishmentRules, useResolveReplenishmentPrice, useSaveReplenishmentRule, useSaveSupplierItem, useStockProjection, useSupplierItems,
 } from "@/hooks/use-replenishment";
 import { decimalPrice } from "@/lib/document-item-price";
-import { formatDecimalText } from "@/lib/locale-format";
+import { formatDate, formatDecimalText, formatNumber } from "@/lib/locale-format";
 
 /** Décimal exact stocké (texte ou nombre) affiché à la française, sans passer par un flottant ; « — » si absent. */
 const exactFr = (value: unknown) => value == null || value === "" ? "—"
@@ -35,21 +39,23 @@ import { exportToCSV } from "@/lib/csv-export";
  * de base), règles par article et dépôt (Stocks → Données de base), propositions converties en
  * demandes d'achat (Achats → Transactions). Tout est contrôlé par le droit procurement.replenish.
  */
-const fmt = (n: number) => Number(n ?? 0).toLocaleString("fr-FR", { maximumFractionDigits: 12 });
+const fmt = (n: number) => formatNumber(Number(n ?? 0), { maximumFractionDigits: 12 });
 const num = (s: string) => Number(String(s ?? "").replace(",", ".")) || 0;
 const field = "h-11 min-w-0 w-full text-base sm:h-9 sm:text-sm";
 const sel = field + " rounded-md border border-input bg-background px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const catalogColumns: MobileTableColumn[] = [{ label: "Fournisseur", wide: true }, { label: "Article", kind: "primary" }, { label: "Référence fournisseur", wide: true }, { label: "Prix" }, { label: "Délai" }, { label: "Minimum" }, { label: "Multiple" }, { label: "Préféré" }];
-const ruleColumns: MobileTableColumn[] = [{ label: "Article", kind: "primary" }, { label: "Dépôt", wide: true }, { label: "Méthode", wide: true }, { label: "Point de commande" }, { label: "Sécurité" }, { label: "Qté / max" }, { label: "Disponible" }, { label: "Commandé" }, { label: "Réservé" }, { label: "Prévisionnel" }, { label: "État", wide: true }];
-const proposalColumns: MobileTableColumn[] = [{ label: "Article", kind: "primary" }, { label: "Dépôt", wide: true }, { label: "Fournisseur", wide: true }, { label: "Prévisionnel" }, { label: "Point de commande" }, { label: "À commander" }, { label: "Prix" }, { label: "Besoin et arrivée", wide: true }, { label: "État", wide: true }];
-const actionColumn: MobileTableColumn = { label: "Actions", kind: "actions" };
+const catalogColumns: MobileTableColumn[] = lazyValue(() => [{ label: tr("inventory:replenishment.supplier"), wide: true }, { label: tr("inventory:replenishment.item"), kind: "primary" }, { label: tr("inventory:replenishment.supplier_reference"), wide: true }, { label: tr("inventory:replenishment.price") }, { label: tr("inventory:replenishment.lead_time") }, { label: tr("inventory:replenishment.minimum") }, { label: tr("inventory:replenishment.multiple") }, { label: tr("inventory:replenishment.preferred") }]);
+const ruleColumns: MobileTableColumn[] = lazyValue(() => [{ label: tr("inventory:replenishment.item"), kind: "primary" }, { label: tr("inventory:replenishment.warehouse"), wide: true }, { label: tr("inventory:replenishment.method"), wide: true }, { label: tr("inventory:replenishment.reorder_point") }, { label: tr("inventory:replenishment.safety") }, { label: tr("inventory:replenishment.qty_max") }, { label: tr("inventory:replenishment.available") }, { label: tr("inventory:replenishment.on_order") }, { label: tr("inventory:replenishment.reserved") }, { label: tr("inventory:replenishment.projected") }, { label: tr("inventory:replenishment.status"), wide: true }]);
+const proposalColumns: MobileTableColumn[] = lazyValue(() => [{ label: tr("inventory:replenishment.item"), kind: "primary" }, { label: tr("inventory:replenishment.warehouse"), wide: true }, { label: tr("inventory:replenishment.supplier"), wide: true }, { label: tr("inventory:replenishment.projected") }, { label: tr("inventory:replenishment.reorder_point") }, { label: tr("inventory:replenishment.to_order") }, { label: tr("inventory:replenishment.price") }, { label: tr("inventory:replenishment.need_and_arrival"), wide: true }, { label: tr("inventory:replenishment.status"), wide: true }]);
+const actionColumn: MobileTableColumn = lazyValue(() => ({ label: tr("inventory:replenishment.actions"), kind: "actions" }));
 function ReadError({ error, retry }: { error: unknown; retry: () => void }) {
-  return <Alert variant="destructive"><AlertDescription className="flex flex-col gap-2 break-words flex-wrap"><p>{String((error as { message?: string })?.message ?? "Lecture indisponible.")}</p><Button size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={retry}>Réessayer le chargement</Button></AlertDescription></Alert>;
+  useTranslation("inventory");
+  return <Alert variant="destructive"><AlertDescription className="flex flex-col gap-2 break-words flex-wrap"><p>{String((error as { message?: string })?.message ?? tr("inventory:replenishment.data_unavailable"))}</p><Button size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" onClick={retry}>{tr("inventory:replenishment.retry_loading")}</Button></AlertDescription></Alert>;
 }
 function RemoveConfirmation({ title, name, pending, onClose, onConfirm, returnFocusRef }: { title: string; name: string; pending: boolean; onClose: () => void; onConfirm: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
+  useTranslation("inventory");
   return <AlertDialog open onOpenChange={open => { if (!open && !pending) onClose(); }}><AlertDialogContent onCloseAutoFocus={event => { if (returnFocusRef.current?.isConnected) { event.preventDefault(); returnFocusRef.current.focus({ preventScroll: true }); } }}>
-    <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription className="break-words">Confirmez la suppression de {name}.</AlertDialogDescription></AlertDialogHeader>
-    <AlertDialogFooter><AlertDialogCancel disabled={pending}>Annuler</AlertDialogCancel><AlertDialogAction disabled={pending} onClick={event => { event.preventDefault(); onConfirm(); }}>Supprimer</AlertDialogAction></AlertDialogFooter>
+    <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription className="break-words">{tr("inventory:replenishment.confirm_delete", { name })}</AlertDialogDescription></AlertDialogHeader>
+    <AlertDialogFooter><AlertDialogCancel disabled={pending}>{tr("inventory:replenishment.cancel")}</AlertDialogCancel><AlertDialogAction disabled={pending} onClick={event => { event.preventDefault(); onConfirm(); }}>{tr("inventory:replenishment.delete")}</AlertDialogAction></AlertDialogFooter>
   </AlertDialogContent></AlertDialog>;
 }
 
@@ -60,6 +66,7 @@ function useCanReplenish() {
 
 /* ─── Catalogue fournisseur ─── */
 function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null | undefined; onClose: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
+  useTranslation("inventory");
   const company = useTenantInfo();
   const { data: items = [] } = useItems();
   const { data: suppliers = [] } = useSuppliers();
@@ -89,47 +96,47 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
   const priceFields = unconfirmedPrice
     ? (price ? { unit_price: price, price_needs_confirmation: false } : {})
     : { unit_price: price || null };
-  const error = !f.supplier_id ? "Choisissez le fournisseur." : !f.item_id ? "Choisissez l'article."
-    : !/^[A-Z]{3}$/.test(currency) ? "Indiquez une devise sur trois lettres."
-    : !positiveDecimal.test(minimum) ? "Minimum de commande : saisissez un nombre positif ou nul."
-    : !positiveDecimal.test(multiple) ? "Multiple de commande : saisissez un nombre positif ou nul."
-    : !/^\d+$/.test(lead) || Number(lead) > 2147483647 ? "Délai : saisissez un nombre entier de jours positif ou nul."
-    : f.unit_price && !/^[0-9]{1,14}([.][0-9]{1,4})?$/.test(price) ? "Le prix doit être positif ou nul, avec au plus quatre décimales." : null;
+  const error = !f.supplier_id ? tr("inventory:replenishment.choose_the_supplier") : !f.item_id ? tr("inventory:replenishment.choose_the_item")
+    : !/^[A-Z]{3}$/.test(currency) ? tr("inventory:replenishment.enter_a_three_letter_currency")
+    : !positiveDecimal.test(minimum) ? tr("inventory:replenishment.minimum_order_enter_a_number_of")
+    : !positiveDecimal.test(multiple) ? tr("inventory:replenishment.order_multiple_enter_a_number_of")
+    : !/^\d+$/.test(lead) || Number(lead) > 2147483647 ? tr("inventory:replenishment.lead_time_enter_a_whole_number")
+    : f.unit_price && !/^[0-9]{1,14}([.][0-9]{1,4})?$/.test(price) ? tr("inventory:replenishment.the_price_must_be_zero_or") : null;
   return (
     <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent className="max-w-xl" returnFocusRef={returnFocusRef}>
         <DialogHeader>
-          <DialogTitle>{row ? "Ligne de catalogue fournisseur" : "Nouvelle ligne de catalogue"}</DialogTitle>
-          <DialogDescription className="text-xs">Prix, délai, minimum et multiple de commande servent au calcul des propositions ; un seul fournisseur préféré par article.</DialogDescription>
+          <DialogTitle>{row ? tr("inventory:replenishment.supplier_catalogue_line") : tr("inventory:replenishment.new_catalogue_line")}</DialogTitle>
+          <DialogDescription className="text-xs">{tr("inventory:replenishment.price_lead_time_minimum_and_order")}</DialogDescription>
         </DialogHeader>
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="si-supplier">Fournisseur</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="si-supplier">{tr("inventory:replenishment.supplier")}</Label>
             <select id="si-supplier" className={sel} value={String(f.supplier_id)} onChange={s("supplier_id")} disabled={!!row}>
-              <option value="">Choisir…</option>{suppliers.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              <option value="">{tr("inventory:replenishment.choose")}</option>{suppliers.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="si-item">Article</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="si-item">{tr("inventory:replenishment.item")}</Label>
             <select id="si-item" className={sel} value={String(f.item_id)} onChange={s("item_id")} disabled={!!row}>
-              <option value="">Choisir…</option>{items.map((x: any) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
+              <option value="">{tr("inventory:replenishment.choose")}</option>{items.map((x: any) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
             </select></div>
-          {([["supplier_ref", "Référence fournisseur"], ["unit_price", "Prix unitaire"], ["currency", "Devise"], ["lead_time_days", "Délai (jours)"],
-            ["min_order_qty", "Minimum de commande"], ["order_multiple", "Multiple de commande"]] as const).map(([k, l]) => (
+          {([["supplier_ref", tr("inventory:replenishment.supplier_reference")], ["unit_price", tr("inventory:replenishment.unit_price")], ["currency", tr("inventory:replenishment.currency")], ["lead_time_days", tr("inventory:replenishment.lead_time_days")],
+            ["min_order_qty", tr("inventory:replenishment.minimum_order")], ["order_multiple", tr("inventory:replenishment.order_multiple")]] as const).map(([k, l]) => (
             <div key={k} className="space-y-1.5"><Label className="text-xs" htmlFor={`si-${k}`}>{l}</Label>
               <Input id={`si-${k}`} className={field} value={k === "currency" ? currency : String(f[k] ?? "")} onChange={s(k)} /></div>
           ))}
           <label className="col-span-1 flex min-h-11 items-center gap-3 text-sm sm:col-span-2">
-            <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={!!f.is_preferred} onChange={(e) => setF({ ...f, is_preferred: e.target.checked })} />Fournisseur préféré pour cet article
+            <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={!!f.is_preferred} onChange={(e) => setF({ ...f, is_preferred: e.target.checked })} />{tr("inventory:replenishment.preferred_supplier_for_this_item")}
           </label>
         </div>
-        {unconfirmedPrice && <p className="text-sm text-muted-foreground">L’ancien prix de {exactFr(row.unit_price_text ?? row.unit_price)} {row.currency} reste à confirmer. Saisissez le prix convenu, y compris zéro si l’article est gratuit.</p>}
+        {unconfirmedPrice && <p className="text-sm text-muted-foreground">{tr("inventory:replenishment.old_price", { price: exactFr(row.unit_price_text ?? row.unit_price), currency: row.currency })}</p>}
         {error && (f.supplier_id || f.item_id) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={close}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={close}>{tr("inventory:replenishment.cancel")}</Button>
           <Button size="sm" disabled={!!error || save.isPending} onClick={() => save.mutate({
             ...(row ? { id: row.id } : { supplier_id: f.supplier_id, item_id: f.item_id }),
             supplier_ref: String(f.supplier_ref || "") || null, ...priceFields, currency,
             lead_time_days: Number(lead), min_order_qty: minimum,
             order_multiple: multiple, is_preferred: !!f.is_preferred,
-          }, { onSuccess: close })}>Enregistrer</Button>
+          }, { onSuccess: close })}>{tr("inventory:replenishment.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -137,6 +144,7 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
 }
 
 export function SupplierCatalogPanel() {
+  useTranslation("inventory");
   const query = useSupplierItems();
   const { data: rows = [], isLoading } = query;
   const canEdit = useCanReplenish();
@@ -147,52 +155,53 @@ export function SupplierCatalogPanel() {
   const heading = useRef<HTMLHeadingElement>(null);
   const [deleting, setDeleting] = useState<any | null>(null);
   return (
-    <section aria-label="Catalogue fournisseurs" className="min-w-0 space-y-3">
-      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">Catalogue fournisseurs</h3>
+    <section aria-label={tr("inventory:replenishment.supplier_catalogue")} className="min-w-0 space-y-3">
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">{tr("inventory:replenishment.supplier_catalogue")}</h3>
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-xs text-muted-foreground">Fiches d'achat : quel fournisseur livre quel article, à quel prix, en combien de jours.</p>
+        <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.purchasing_records_which_supplier_delivers_which")}</p>
         <div className="flex min-w-0 max-w-full flex-wrap gap-2">
-          {canEdit && <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" onClick={event => { editTrigger.current = event.currentTarget; setEdit(null); }}><Plus className="w-3.5 h-3.5" />Nouvelle ligne de catalogue</Button>}
-          <ExportMenu size="sm" variant="outline" aria-label="Exporter le catalogue fournisseurs" data-testid="btn-export-csv" disabled={query.isPending || query.isError || !rows.length} className="px-2 text-xs" onPick={(f) => exportTable(f, rows.map((r) => ({
+          {canEdit && <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" onClick={event => { editTrigger.current = event.currentTarget; setEdit(null); }}><Plus className="w-3.5 h-3.5" />{tr("inventory:replenishment.new_catalogue_line")}</Button>}
+          <ExportMenu size="sm" variant="outline" aria-label={tr("inventory:replenishment.export_the_supplier_catalogue")} data-testid="btn-export-csv" disabled={query.isPending || query.isError || !rows.length} className="px-2 text-xs" onPick={(f) => exportTable(f, rows.map((r) => ({
             fournisseur: r.supplier?.name, article: `${r.item?.code} ${r.item?.name}`, reference: r.supplier_ref ?? "", prix: r.price_needs_confirmation || (r.unit_price_text ?? r.unit_price) == null ? "" : Number(r.unit_price_text ?? r.unit_price),
-            devise: r.currency, delai: r.lead_time_days, minimum: Number(r.min_order_qty), multiple: Number(r.order_multiple), prefere: r.is_preferred ? "oui" : "",
-          })), [{ key: "fournisseur", header: "Fournisseur" }, { key: "article", header: "Article" }, { key: "reference", header: "Réf. fournisseur" },
-            { key: "prix", header: "Prix" }, { key: "devise", header: "Devise" }, { key: "delai", header: "Délai (j)" }, { key: "minimum", header: "Minimum" },
-            { key: "multiple", header: "Multiple" }, { key: "prefere", header: "Préféré" }], "catalogue-fournisseurs")}>Exporter</ExportMenu>
+            devise: r.currency, delai: r.lead_time_days, minimum: Number(r.min_order_qty), multiple: Number(r.order_multiple), prefere: r.is_preferred ? tr("inventory:replenishment.yes") : "",
+          })), [{ key: "fournisseur", header: tr("inventory:replenishment.supplier") }, { key: "article", header: tr("inventory:replenishment.item") }, { key: "reference", header: tr("inventory:replenishment.supplier_ref") },
+            { key: "prix", header: tr("inventory:replenishment.price") }, { key: "devise", header: tr("inventory:replenishment.currency") }, { key: "delai", header: tr("inventory:replenishment.lead_time_d") }, { key: "minimum", header: tr("inventory:replenishment.minimum") },
+            { key: "multiple", header: tr("inventory:replenishment.multiple") }, { key: "prefere", header: tr("inventory:replenishment.preferred") }], tr("inventory:replenishment.file_catalogue"))}>{tr("inventory:replenishment.export")}</ExportMenu>
         </div>
       </div>
       <div className="min-w-0 rounded-lg border border-border">
-        <Table aria-label="Catalogue fournisseurs" mobileColumns={[...catalogColumns, ...(canEdit ? [actionColumn] : [])]} className="text-sm">
+        <Table aria-label={tr("inventory:replenishment.supplier_catalogue")} mobileColumns={[...catalogColumns, ...(canEdit ? [actionColumn] : [])]} className={DENSE}>
           <TableHeader><TableRow className="bg-muted/30 text-muted-foreground">
-            <TableHead className="text-left p-2">Fournisseur</TableHead><TableHead className="text-left">Article</TableHead><TableHead className="text-left">Réf.</TableHead><TableHead className="text-right">Prix</TableHead>
-            <TableHead className="text-right">Délai</TableHead><TableHead className="text-right">Minimum</TableHead><TableHead className="text-right">Multiple</TableHead><TableHead className="text-left pl-3">Préféré</TableHead>{canEdit && <TableHead>Actions</TableHead>}
+            <TableHead className="text-left p-2">{tr("inventory:replenishment.supplier")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.item")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.ref")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.price")}</TableHead>
+            <TableHead className="text-right">{tr("inventory:replenishment.lead_time")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.minimum")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.multiple")}</TableHead><TableHead className="text-left pl-3">{tr("inventory:replenishment.preferred")}</TableHead>{canEdit && <TableHead>{tr("inventory:replenishment.actions")}</TableHead>}
           </TableRow></TableHeader>
           <TableBody>
-            {rows.length === 0 ? <TableRow><TableCell colSpan={canEdit ? 9 : 8} className="text-center text-muted-foreground py-6">{isLoading ? "Chargement…" : query.isError ? "Chargement indisponible." : "Aucune ligne de catalogue."}</TableCell></TableRow>
+            {rows.length === 0 ? <TableRow><TableCell colSpan={canEdit ? 9 : 8} className="text-center text-muted-foreground py-6">{isLoading ? tr("inventory:replenishment.loading") : query.isError ? tr("inventory:replenishment.loading_failed") : tr("inventory:replenishment.no_catalogue_line")}</TableCell></TableRow>
               : rows.map((r) => (
                 <TableRow key={r.id} data-testid="supplier-item-row" className="border-t border-border/50 cursor-pointer hover:bg-muted/40" onClick={event => { if (canEdit) { editTrigger.current = event.currentTarget.querySelector("button"); setEdit(r); } }}>
-                  <TableCell>{r.supplier?.name}</TableCell><TableCell>{canEdit ? <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left" aria-label={`Modifier ${r.item?.code}`} onClick={event => { event.stopPropagation(); editTrigger.current = event.currentTarget; setEdit(r); }}><span className="min-w-0 break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span></Button> : <span className="break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span>}</TableCell>
+                  <TableCell>{r.supplier?.name}</TableCell><TableCell>{canEdit ? <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left" aria-label={tr("inventory:replenishment.edit_item", { code: `${r.item?.code} — ${r.item?.name}` })} onClick={event => { event.stopPropagation(); editTrigger.current = event.currentTarget; setEdit(r); }}><span className="min-w-0 break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span></Button> : <span className="break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span>}</TableCell>
                   <TableCell>{r.supplier_ref || "—"}</TableCell><TableCell className="tabular-nums md:text-right">{r.unit_price_text != null ? exactFr(r.unit_price_text) : "—"} {r.unit_price_text != null && r.currency}
-                    {r.price_needs_confirmation && <p className="text-xs text-muted-foreground">Prix historique à confirmer</p>}
+                    {r.price_needs_confirmation && <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.historical_price_to_confirm")}</p>}
                   </TableCell>
-                  <TableCell className="tabular-nums md:text-right">{r.lead_time_days} j</TableCell><TableCell className="tabular-nums md:text-right">{exactFr(r.min_order_qty_text ?? r.min_order_qty)}</TableCell>
+                  <TableCell className="tabular-nums md:text-right">{tr("inventory:replenishment.days", { n: r.lead_time_days })}</TableCell><TableCell className="tabular-nums md:text-right">{exactFr(r.min_order_qty_text ?? r.min_order_qty)}</TableCell>
                   <TableCell className="tabular-nums md:text-right">{exactFr(r.order_multiple_text ?? r.order_multiple)}</TableCell>
-                  <TableCell className="pl-3">{r.is_preferred ? <StatusBadge status="success" label="Préféré" /> : ""}</TableCell>
-                  {canEdit && <TableCell onClick={(e) => e.stopPropagation()}><Button size="icon" variant="ghost"  aria-label="Supprimer la ligne" onClick={event => { deleteTrigger.current = event.currentTarget; setDeleting(r); }}><Trash2 className="w-3 h-3" /></Button></TableCell>}
+                  <TableCell className="pl-3">{r.is_preferred ? <StatusBadge status="success" label={tr("inventory:replenishment.preferred")} /> : ""}</TableCell>
+                  {canEdit && <TableCell onClick={(e) => e.stopPropagation()}><Button size="icon" variant="ghost"  aria-label={tr("inventory:replenishment.delete_the_line")} onClick={event => { deleteTrigger.current = event.currentTarget; setDeleting(r); }}><Trash2 className="w-3 h-3" /></Button></TableCell>}
                 </TableRow>
               ))}
           </TableBody>
         </Table>
       </div>
       <SupplierItemDialog row={edit} returnFocusRef={editTrigger} onClose={() => setEdit(undefined)} />
-      {deleting && <RemoveConfirmation title="Supprimer la ligne de catalogue" name={deleting.item?.name ?? deleting.item?.code ?? "cette ligne"} pending={remove.isPending} returnFocusRef={deleteTrigger} onClose={() => setDeleting(null)} onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => { deleteTrigger.current = heading.current; setDeleting(null); } })} />}
+      {deleting && <RemoveConfirmation title={tr("inventory:replenishment.delete_the_catalogue_line")} name={deleting.item?.name ?? deleting.item?.code ?? tr("inventory:replenishment.this_line")} pending={remove.isPending} returnFocusRef={deleteTrigger} onClose={() => setDeleting(null)} onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => { deleteTrigger.current = heading.current; setDeleting(null); } })} />}
     </section>
   );
 }
 
 /* ─── Règles par article × dépôt ─── */
 function RuleDialog({ row, onClose, returnFocusRef }: { row: any | null | undefined; onClose: () => void; returnFocusRef: RefObject<HTMLElement | null> }) {
+  useTranslation("inventory");
   const { data: items = [] } = useItems();
   const { data: warehouses = [] } = useWarehouses();
   const save = useSaveReplenishmentRule();
@@ -215,44 +224,43 @@ function RuleDialog({ row, onClose, returnFocusRef }: { row: any | null | undefi
     <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent className="max-w-xl" returnFocusRef={returnFocusRef}>
         <DialogHeader>
-          <DialogTitle>{row ? "Règle de réapprovisionnement" : "Nouvelle règle de réapprovisionnement"}</DialogTitle>
+          <DialogTitle>{row ? tr("inventory:replenishment.replenishment_rule") : tr("inventory:replenishment.new_replenishment_rule")}</DialogTitle>
           <DialogDescription className="text-xs">
-            Une proposition naît quand le stock prévisionnel (en stock + commandé − réservé client) atteint le point de commande.
-            Le stock de sécurité reste sous le point de commande.
+            {tr("inventory:replenishment.a_proposal_is_created_when_projected")}
           </DialogDescription>
         </DialogHeader>
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="rule-item">Article</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="rule-item">{tr("inventory:replenishment.item")}</Label>
             <select id="rule-item" className={sel} value={f.item_id} onChange={s("item_id")} disabled={!!row}>
-              <option value="">Choisir…</option>{items.filter((i: any) => (i.item_type ?? "stock") === "stock").map((x: any) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
+              <option value="">{tr("inventory:replenishment.choose")}</option>{items.filter((i: any) => (i.item_type ?? "stock") === "stock").map((x: any) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
             </select></div>
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="rule-warehouse">Dépôt</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="rule-warehouse">{tr("inventory:replenishment.warehouse")}</Label>
             <select id="rule-warehouse" className={sel} value={f.warehouse_id} onChange={s("warehouse_id")} disabled={!!row}>
-              <option value="">Tous les dépôts (stock total)</option>{warehouses.filter(w => w.id === row?.warehouse_id || (w.status === "active" && w.purpose === "stock"))
+              <option value="">{tr("inventory:replenishment.all_warehouses_total_stock")}</option>{warehouses.filter(w => w.id === row?.warehouse_id || (w.status === "active" && w.purpose === "stock"))
                 .map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
             </select></div>
-          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="rule-method">Méthode</Label>
+          <div className="col-span-1 sm:col-span-2 space-y-1.5"><Label className="text-xs" htmlFor="rule-method">{tr("inventory:replenishment.method")}</Label>
             <select id="rule-method" className={sel} value={method} onChange={s("method")}>
               {Object.entries(METHOD_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select></div>
-          {([["reorder_point", "Point de commande"], ["safety_stock", "Stock de sécurité"],
-            method === "min_max" ? ["max_qty", "Stock maximum"] : ["order_qty", "Quantité à commander"]] as const).map(([k, l]) => (
+          {([["reorder_point", tr("inventory:replenishment.reorder_point")], ["safety_stock", tr("inventory:replenishment.safety_stock")],
+            method === "min_max" ? ["max_qty", tr("inventory:replenishment.maximum_stock")] : ["order_qty", tr("inventory:replenishment.quantity_to_order")]] as const).map(([k, l]) => (
             <div key={k} className="space-y-1.5"><Label className="text-xs" htmlFor={`rule-${k}`}>{l}</Label>
               <Input id={`rule-${k}`} className={field + " text-right"} inputMode="decimal" value={f[k] ?? ""} onChange={s(k)} /></div>
           ))}
           {row && (
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="rule-active">Statut</Label>
-              <select id="rule-active" className={sel} value={f.active} onChange={s("active")}><option value="true">Actif</option><option value="false">Suspendue</option></select></div>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="rule-active">{tr("inventory:replenishment.status_2")}</Label>
+              <select id="rule-active" className={sel} value={f.active} onChange={s("active")}><option value="true">{tr("inventory:replenishment.active")}</option><option value="false">{tr("inventory:replenishment.suspended")}</option></select></div>
           )}
         </div>
         {error && f.item_id && <p className="text-xs text-destructive" role="alert">{error}</p>}
         <DialogFooter>
-          <Button variant="outline" size="sm" onClick={close}>Annuler</Button>
+          <Button variant="outline" size="sm" onClick={close}>{tr("inventory:replenishment.cancel")}</Button>
           <Button size="sm" disabled={!!error || save.isPending} onClick={() => save.mutate({
             ...(row ? { id: row.id, active: f.active === "true" } : { item_id: f.item_id, warehouse_id: f.warehouse_id || null }),
             method, reorder_point: v.reorderPoint, safety_stock: v.safetyStock,
             order_qty: method === "reorder_point" ? v.orderQty : 0, max_qty: method === "min_max" ? v.maxQty : 0,
-          }, { onSuccess: close })}>Enregistrer</Button>
+          }, { onSuccess: close })}>{tr("inventory:replenishment.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -260,6 +268,7 @@ function RuleDialog({ row, onClose, returnFocusRef }: { row: any | null | undefi
 }
 
 export function ReplenishmentRulesPanel() {
+  useTranslation("inventory");
   const query = useReplenishmentRules();
   const { data: rules = [], isLoading } = query;
   const stockProjection = useStockProjection();
@@ -273,47 +282,47 @@ export function ReplenishmentRulesPanel() {
   const [deleting, setDeleting] = useState<any | null>(null);
   const proj = new Map(projection.map((p) => [p.rule_id, p]));
   return (
-    <section aria-label="Règles de réapprovisionnement" className="min-w-0 space-y-3">
-      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">Règles de réapprovisionnement</h3>
+    <section aria-label={tr("inventory:replenishment.replenishment_rules")} className="min-w-0 space-y-3">
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">{tr("inventory:replenishment.replenishment_rules")}</h3>
       {stockProjection.isError && <ReadError error={stockProjection.error} retry={() => void stockProjection.refetch()} />}
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <p className="text-xs text-muted-foreground">Prévisionnel = stock disponible + achats ouverts − réservations clients.</p>
-        {canEdit && <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" onClick={event => { editTrigger.current = event.currentTarget; setEdit(null); }}><Plus className="w-3.5 h-3.5" />Nouvelle règle</Button>}
+        <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.projected_available_stock_open_purchases_customer")}</p>
+        {canEdit && <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" onClick={event => { editTrigger.current = event.currentTarget; setEdit(null); }}><Plus className="w-3.5 h-3.5" />{tr("inventory:replenishment.new_rule")}</Button>}
       </div>
       <div className="min-w-0 rounded-lg border border-border">
-        <Table aria-label="Règles de réapprovisionnement" mobileColumns={[...ruleColumns, ...(canEdit ? [actionColumn] : [])]} className="text-sm">
+        <Table aria-label={tr("inventory:replenishment.replenishment_rules")} mobileColumns={[...ruleColumns, ...(canEdit ? [actionColumn] : [])]} className={DENSE}>
           <TableHeader><TableRow className="bg-muted/30 text-muted-foreground">
-            <TableHead className="text-left p-2">Article</TableHead><TableHead className="text-left">Dépôt</TableHead><TableHead className="text-left">Méthode</TableHead>
-            <TableHead className="text-right">Point de commande</TableHead><TableHead className="text-right">Sécurité</TableHead><TableHead className="text-right">Qté / max</TableHead>
-            <TableHead className="text-right">Disponible</TableHead><TableHead className="text-right">Commandé</TableHead><TableHead className="text-right">Réservé</TableHead><TableHead className="text-right">Prévisionnel</TableHead><TableHead className="pl-3 text-left">État</TableHead>{canEdit && <TableHead>Actions</TableHead>}
+            <TableHead className="text-left p-2">{tr("inventory:replenishment.item")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.warehouse")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.method")}</TableHead>
+            <TableHead className="text-right">{tr("inventory:replenishment.reorder_point")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.safety")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.qty_max")}</TableHead>
+            <TableHead className="text-right">{tr("inventory:replenishment.available")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.on_order")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.reserved")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.projected")}</TableHead><TableHead className="pl-3 text-left">{tr("inventory:replenishment.status")}</TableHead>{canEdit && <TableHead>{tr("inventory:replenishment.actions")}</TableHead>}
           </TableRow></TableHeader>
           <TableBody>
-            {rules.length === 0 ? <TableRow><TableCell colSpan={canEdit ? 12 : 11} className="text-center text-muted-foreground py-6">{isLoading ? "Chargement…" : query.isError ? "Chargement indisponible." : "Aucune règle : aucun article n'est suivi."}</TableCell></TableRow>
+            {rules.length === 0 ? <TableRow><TableCell colSpan={canEdit ? 12 : 11} className="text-center text-muted-foreground py-6">{isLoading ? tr("inventory:replenishment.loading") : query.isError ? tr("inventory:replenishment.loading_failed") : tr("inventory:replenishment.no_rule_no_item_is_monitored")}</TableCell></TableRow>
               : rules.map((r) => {
                 const p = stockProjection.isSuccess ? proj.get(r.id) : undefined;
                 const needed = p && Number(p.projected) <= Number(r.reorder_point);
-                const status = !r.active ? ["neutral", "Suspendue"]
-                  : !p ? ["neutral", "Prévision indisponible"]
-                  : p.scope_conflict ? ["error", "Conflit de portée"]
-                  : !p.available_scope ? ["neutral", "Dépôt indisponible"]
-                  : p.item_status === "inactive" ? ["neutral", "Article inactif"]
-                  : needed && p.procurement_mode === "manufactured" ? ["warning", "Besoin de production"]
-                  : needed ? ["warning", "À commander"] : ["success", "Couvert"];
+                const status = !r.active ? ["neutral", tr("inventory:replenishment.suspended")]
+                  : !p ? ["neutral", tr("inventory:replenishment.projection_unavailable")]
+                  : p.scope_conflict ? ["error", tr("inventory:replenishment.scope_conflict")]
+                  : !p.available_scope ? ["neutral", tr("inventory:replenishment.warehouse_unavailable")]
+                  : p.item_status === "inactive" ? ["neutral", tr("inventory:replenishment.inactive_item")]
+                  : needed && p.procurement_mode === "manufactured" ? ["warning", tr("inventory:replenishment.production_needed")]
+                  : needed ? ["warning", tr("inventory:replenishment.to_order")] : ["success", tr("inventory:replenishment.covered")];
                 return (
                   <TableRow key={r.id} data-testid="replenishment-rule-row" className="border-t border-border/50 cursor-pointer hover:bg-muted/40" onClick={event => { if (canEdit) { editTrigger.current = event.currentTarget.querySelector("button"); setEdit(r); } }}>
-                    <TableCell>{canEdit ? <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left" aria-label={`Modifier ${r.item?.code}`} onClick={event => { event.stopPropagation(); editTrigger.current = event.currentTarget; setEdit(r); }}><span className="min-w-0 break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span></Button> : <span className="break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span>}</TableCell>
-                    <TableCell>{r.warehouse ? r.warehouse.code : "Tous"}</TableCell><TableCell>{r.method === "min_max" ? "Min / max" : "Point de commande"}</TableCell>
+                    <TableCell>{canEdit ? <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left" aria-label={tr("inventory:replenishment.edit_item", { code: `${r.item?.code} — ${r.item?.name}` })} onClick={event => { event.stopPropagation(); editTrigger.current = event.currentTarget; setEdit(r); }}><span className="min-w-0 break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span></Button> : <span className="break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span>}</TableCell>
+                    <TableCell>{r.warehouse ? r.warehouse.code : tr("inventory:replenishment.all")}</TableCell><TableCell>{r.method === "min_max" ? tr("inventory:replenishment.min_max") : tr("inventory:replenishment.reorder_point")}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{fmt(r.reorder_point)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(r.safety_stock)}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{fmt(r.method === "min_max" ? r.max_qty : r.order_qty)}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{p ? fmt(p.available_on_hand) : "—"}</TableCell><TableCell className="tabular-nums md:text-right">
-                      {p ? fmt(p.on_order) : "—"}{p && Number(p.overdue_on_order) > 0 && <p className="text-xs text-destructive">{fmt(p.overdue_on_order)} en retard</p>}
+                      {p ? fmt(p.on_order) : "—"}{p && Number(p.overdue_on_order) > 0 && <p className="text-xs text-destructive">{tr("inventory:replenishment.overdue", { qty: fmt(p.overdue_on_order) })}</p>}
                     </TableCell>
                     <TableCell className="tabular-nums md:text-right">{p ? fmt(p.reserved) : "—"}</TableCell><TableCell className="tabular-nums md:text-right font-medium">{p ? fmt(p.projected) : "—"}</TableCell>
                     <TableCell className="pl-3"><StatusBadge status={status[0]} label={status[1]} />
-                      {p?.scope_conflict && <p className="mt-1 text-xs text-muted-foreground">Suspendez la règle globale ou les règles par dépôt.</p>}
-                      {needed && p?.procurement_mode === "manufactured" && !p.scope_conflict && <p className="mt-1 text-xs text-muted-foreground">À traiter en production ou via un mode mixte explicite.</p>}</TableCell>
-                    {canEdit && <TableCell onClick={(e) => e.stopPropagation()}><Button size="icon" variant="ghost"  aria-label="Supprimer la règle" onClick={event => { deleteTrigger.current = event.currentTarget; setDeleting(r); }}><Trash2 className="w-3 h-3" /></Button></TableCell>}
+                      {p?.scope_conflict && <p className="mt-1 text-xs text-muted-foreground">{tr("inventory:replenishment.suspend_the_global_rule_or_the")}</p>}
+                      {needed && p?.procurement_mode === "manufactured" && !p.scope_conflict && <p className="mt-1 text-xs text-muted-foreground">{tr("inventory:replenishment.to_be_handled_in_production_or")}</p>}</TableCell>
+                    {canEdit && <TableCell onClick={(e) => e.stopPropagation()}><Button size="icon" variant="ghost"  aria-label={tr("inventory:replenishment.delete_the_rule")} onClick={event => { deleteTrigger.current = event.currentTarget; setDeleting(r); }}><Trash2 className="w-3 h-3" /></Button></TableCell>}
                   </TableRow>
                 );
               })}
@@ -321,17 +330,18 @@ export function ReplenishmentRulesPanel() {
         </Table>
       </div>
       <RuleDialog row={edit} returnFocusRef={editTrigger} onClose={() => setEdit(undefined)} />
-      {deleting && <RemoveConfirmation title="Supprimer la règle de réapprovisionnement" name={deleting.item?.name ?? deleting.item?.code ?? "cette ligne"} pending={remove.isPending} returnFocusRef={deleteTrigger} onClose={() => setDeleting(null)} onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => { deleteTrigger.current = heading.current; setDeleting(null); } })} />}
+      {deleting && <RemoveConfirmation title={tr("inventory:replenishment.delete_the_replenishment_rule")} name={deleting.item?.name ?? deleting.item?.code ?? tr("inventory:replenishment.this_line")} pending={remove.isPending} returnFocusRef={deleteTrigger} onClose={() => setDeleting(null)} onConfirm={() => remove.mutate(deleting.id, { onSuccess: () => { deleteTrigger.current = heading.current; setDeleting(null); } })} />}
     </section>
   );
 }
 
 /* ─── Propositions ─── */
-const PROPOSAL_STATUS: Record<string, [string, string]> = {
-  proposed: ["warning", "Proposée"], converted: ["success", "Convertie"], dismissed: ["neutral", "Écartée"],
-};
+const PROPOSAL_STATUS: Record<string, [string, string]> = lazyValue(() => ({
+  proposed: ["warning", tr("inventory:replenishment.proposed")], converted: ["success", tr("inventory:replenishment.converted")], dismissed: ["neutral", tr("inventory:replenishment.dismissed")],
+}));
 
 export function ReplenishmentProposalsPanel() {
+  useTranslation("inventory");
   const queryClient = useQueryClient();
   const { data: tenantId } = useTenantId();
   const query = useReplenishmentProposals();
@@ -352,70 +362,70 @@ export function ReplenishmentProposalsPanel() {
   const heading = useRef<HTMLHeadingElement>(null);
   const toggle = (id: string) => setPicked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (
-    <section aria-label="Propositions de réapprovisionnement" className="min-w-0 space-y-3">
-      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">Propositions de réapprovisionnement</h3>
+    <section aria-label={tr("inventory:replenishment.replenishment_proposals")} className="min-w-0 space-y-3">
+      <h3 ref={heading} tabIndex={-1} className="text-base font-semibold">{tr("inventory:replenishment.replenishment_proposals")}</h3>
       {query.isError && <ReadError error={query.error} retry={() => void query.refetch()} />}
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <p className="text-xs text-muted-foreground">
-          La conversion crée des demandes d’achat par fournisseur, dépôt et date de besoin. Si le besoin a changé, utilisez « Calculer les besoins » puis sélectionnez la nouvelle proposition.
+          {tr("inventory:replenishment.conversion_creates_purchase_requisitions_by_supplier")}
         </p>
         {canRun && (
           <div className="flex min-w-0 max-w-full flex-wrap gap-2">
             <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" disabled={generate.isPending} onClick={() => { setPicked(new Set()); generate.mutate(); }}>
-              {generate.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}Calculer les besoins
+              {generate.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}{tr("inventory:replenishment.compute_needs")}
             </Button>
             <Button size="sm" variant="outline" className="h-auto min-h-11 max-w-full whitespace-normal" disabled={selectedIds.length === 0 || convert.isPending}
               onClick={() => convert.mutate(selectedIds, { onSuccess: () => setPicked(new Set()) })}>
-              Convertir en demandes d'achat ({selectedIds.length})
+              {tr("inventory:replenishment.convert_n", { n: selectedIds.length })}
             </Button>
           </div>
         )}
       </div>
       <div className="min-w-0 rounded-lg border border-border">
-        <Table aria-label="Propositions de réapprovisionnement" mobileColumns={[...(canRun ? [{ label: "Sélection", kind: "selection" as const }] : []), ...proposalColumns, ...(canRun ? [actionColumn] : [])]} className="text-sm">
+        <Table aria-label={tr("inventory:replenishment.replenishment_proposals")} mobileColumns={[...(canRun ? [{ label: tr("inventory:replenishment.selection"), kind: "selection" as const }] : []), ...proposalColumns, ...(canRun ? [actionColumn] : [])]} className={DENSE}>
           <TableHeader><TableRow className="bg-muted/30 text-muted-foreground">
             {canRun && <TableHead className="p-2 w-8">
               {canRun && open.length > 0 && (
-                <input type="checkbox" aria-label="Tout sélectionner" checked={open.every((r) => picked.has(r.id))}
+                <input type="checkbox" aria-label={tr("inventory:replenishment.select_all")} checked={open.every((r) => picked.has(r.id))}
                   onChange={(e) => setPicked(e.target.checked ? new Set(open.map((r) => r.id)) : new Set())} />)}
             </TableHead>}
-            <TableHead className="text-left">Article</TableHead><TableHead className="text-left">Dépôt</TableHead><TableHead className="text-left">Fournisseur</TableHead>
-            <TableHead className="text-right">Prévisionnel</TableHead><TableHead className="text-right">Point de commande</TableHead><TableHead className="text-right">À commander</TableHead>
-            <TableHead className="text-right">Prix</TableHead><TableHead className="text-left pl-3">Besoin et arrivée</TableHead><TableHead className="text-left">État</TableHead>{canRun && <TableHead>Actions</TableHead>}
+            <TableHead className="text-left">{tr("inventory:replenishment.item")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.warehouse")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.supplier")}</TableHead>
+            <TableHead className="text-right">{tr("inventory:replenishment.projected")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.reorder_point")}</TableHead><TableHead className="text-right">{tr("inventory:replenishment.to_order")}</TableHead>
+            <TableHead className="text-right">{tr("inventory:replenishment.price")}</TableHead><TableHead className="text-left pl-3">{tr("inventory:replenishment.need_and_arrival")}</TableHead><TableHead className="text-left">{tr("inventory:replenishment.status")}</TableHead>{canRun && <TableHead>{tr("inventory:replenishment.actions")}</TableHead>}
           </TableRow></TableHeader>
           <TableBody>
-            {rows.length === 0 ? <TableRow><TableCell colSpan={canRun ? 11 : 9} className="text-center text-muted-foreground py-6">{isLoading ? "Chargement…" : query.isError ? "Chargement indisponible." : "Aucune proposition : lancer « Calculer les besoins »."}</TableCell></TableRow>
+            {rows.length === 0 ? <TableRow><TableCell colSpan={canRun ? 11 : 9} className="text-center text-muted-foreground py-6">{isLoading ? tr("inventory:replenishment.loading") : query.isError ? tr("inventory:replenishment.loading_failed") : tr("inventory:replenishment.no_proposal_run_compute_needs")}</TableCell></TableRow>
               : rows.map((r) => {
                 const [st, lbl] = PROPOSAL_STATUS[r.status] ?? ["neutral", r.status];
                 const historicalPrice = r.status !== "proposed" && r.price_amount == null ? r.unit_price_text ?? r.unit_price : null;
                 return (
                   <TableRow key={r.id} data-testid="replenishment-proposal-row" className="border-t border-border/50">
                     {canRun && <TableCell className={r.status === "proposed" && r.price_amount != null ? "p-2" : "max-md:hidden"}>{r.status === "proposed" && r.price_amount != null && (
-                      <input type="checkbox" aria-label={`Sélectionner ${r.item?.code}`} checked={picked.has(r.id)} onChange={() => toggle(r.id)} />)}</TableCell>}
+                      <input type="checkbox" aria-label={tr("inventory:replenishment.pick_item", { code: r.item?.code })} checked={picked.has(r.id)} onChange={() => toggle(r.id)} />)}</TableCell>}
                     <TableCell><span className="font-mono text-muted-foreground mr-1">{r.item?.code}</span>{r.item?.name}</TableCell>
-                    <TableCell>{r.warehouse?.code ?? "Non affecté"}</TableCell><TableCell>{r.supplier?.name ?? <span className="text-muted-foreground">à choisir</span>}</TableCell>
+                    <TableCell>{r.warehouse?.code ?? tr("inventory:replenishment.not_assigned")}</TableCell><TableCell>{r.supplier?.name ?? <span className="text-muted-foreground">{tr("inventory:replenishment.to_choose")}</span>}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{fmt(r.projected)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(r.reorder_point)}</TableCell>
                     <TableCell className="tabular-nums md:text-right font-medium">{fmt(r.quantity)} {r.item?.unit ?? ""}</TableCell>
                     <TableCell className="tabular-nums md:text-right">
                       {r.price_amount != null && <span>{exactFr(r.price_amount)} {r.currency}</span>}
-                      {historicalPrice != null && <><span>{exactFr(historicalPrice)} {r.currency}</span><p className="text-xs text-muted-foreground">Prix historique</p></>}
+                      {historicalPrice != null && <><span>{exactFr(historicalPrice)} {r.currency}</span><p className="text-xs text-muted-foreground">{tr("inventory:replenishment.historical_price")}</p></>}
                       {r.price_amount == null && historicalPrice == null && (r.status === "proposed"
-                        ? <span className="text-destructive">Prix à confirmer</span> : "—")}
-                      {r.offered_price_amount != null && <p className="text-xs text-muted-foreground">Offre fournisseur <span>{exactFr(r.offered_price_amount)} {r.offered_currency}</span></p>}
-                      {r.price_source === "manual" && <p className="text-xs text-muted-foreground">Estimation manuelle</p>}
+                        ? <span className="text-destructive">{tr("inventory:replenishment.price_to_confirm")}</span> : "—")}
+                      {r.offered_price_amount != null && <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.supplier_offer")} <span>{exactFr(r.offered_price_amount)} {r.offered_currency}</span></p>}
+                      {r.price_source === "manual" && <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.manual_estimate")}</p>}
                     </TableCell>
                     <TableCell className="pl-3 tabular-nums">
-                      {r.required_date ?? r.needed_by ?? "—"}
-                      {r.expected_date && <p className="text-xs">Arrivée prévue {r.expected_date}</p>}
-                      {r.required_date && r.expected_date > r.required_date && <p className="text-xs text-destructive">Après le besoin</p>}
+                      {formatDate(r.required_date ?? r.needed_by)}
+                      {r.expected_date && <p className="text-xs">{tr("inventory:replenishment.arrival", { date: formatDate(r.expected_date) })}</p>}
+                      {r.required_date && r.expected_date > r.required_date && <p className="text-xs text-destructive">{tr("inventory:replenishment.after_the_need_date")}</p>}
                     </TableCell>
                     <TableCell><StatusBadge status={st} label={r.requisition?.pr_number ? `${lbl} · ${r.requisition.pr_number}` : lbl} /></TableCell>
                     {canRun && <TableCell className={r.status === "proposed" ? undefined : "max-md:hidden"}>{r.status === "proposed" && (
                       <div className="flex flex-wrap gap-1">
                         <Button size="sm" variant="outline" onClick={event => { priceTrigger.current = event.currentTarget; setPricing(r); }}>
-                          {r.price_amount == null ? "Confirmer un prix" : "Modifier le prix"}
+                          {r.price_amount == null ? tr("inventory:replenishment.confirm_a_price") : tr("inventory:replenishment.change_the_price")}
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={event => { dismissTrigger.current = event.currentTarget; setEcarter(r); setMotif(""); }}>Écarter</Button>
+                        <Button size="sm" variant="ghost" onClick={event => { dismissTrigger.current = event.currentTarget; setEcarter(r); setMotif(""); }}>{tr("inventory:replenishment.dismiss")}</Button>
                       </div>)}</TableCell>}
                   </TableRow>
                 );
@@ -427,18 +437,18 @@ export function ReplenishmentProposalsPanel() {
       {ecarter && (
         <Dialog open onOpenChange={(o) => { if (!o) setEcarter(null); }}>
           <DialogContent className="max-w-md" returnFocusRef={dismissTrigger}>
-            <DialogHeader><DialogTitle>Écarter la proposition {ecarter.item?.code}</DialogTitle><DialogDescription>Le motif est conservé avec la proposition.</DialogDescription></DialogHeader>
-            <div className="space-y-1.5"><Label className="text-xs" htmlFor="dismiss-reason">Motif (obligatoire)</Label>
+            <DialogHeader><DialogTitle>{tr("inventory:replenishment.dismiss_title", { code: ecarter.item?.code })}</DialogTitle><DialogDescription>{tr("inventory:replenishment.the_reason_is_kept_with_the")}</DialogDescription></DialogHeader>
+            <div className="space-y-1.5"><Label className="text-xs" htmlFor="dismiss-reason">{tr("inventory:replenishment.reason_required")}</Label>
               <Input id="dismiss-reason" className={field} value={motif} onChange={(e) => setMotif(e.target.value)} /></div>
             <DialogFooter>
-              <Button variant="outline" size="sm" onClick={() => setEcarter(null)}>Annuler</Button>
+              <Button variant="outline" size="sm" onClick={() => setEcarter(null)}>{tr("inventory:replenishment.cancel")}</Button>
               <Button size="sm" disabled={!motif.trim() || dismiss.isPending}
                 onClick={() => dismiss.mutate({ id: ecarter.id, reason: motif.trim() }, { onSuccess: () => {
                   // Le rejet est confirmé : ne pas attendre un refetch pour retirer cette proposition des choix.
                   queryClient.setQueriesData<any[]>({ queryKey: ["replenishment-proposals", tenantId] }, cached => cached?.map(row => row.id === ecarter.id ? { ...row, status: "dismissed" } : row));
                   setPicked(current => { const next = new Set(current); next.delete(ecarter.id); return next; });
                   dismissTrigger.current = heading.current; setEcarter(null);
-                } })}>Écarter</Button>
+                } })}>{tr("inventory:replenishment.dismiss")}</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
@@ -448,6 +458,7 @@ export function ReplenishmentProposalsPanel() {
 }
 
 function ProposalPriceDialog({ row, onClose, returnFocusRef }: { row: any; onClose: () => void; returnFocusRef: RefObject<HTMLButtonElement | null> }) {
+  useTranslation("inventory");
   const company = useTenantInfo();
   const currency = company.data?.currency;
   const [value, setValue] = useState(row.price_amount ?? "");
@@ -458,20 +469,20 @@ function ProposalPriceDialog({ row, onClose, returnFocusRef }: { row: any; onClo
     <Dialog open onOpenChange={open => { if (!open && !save.isPending) onClose(); }}>
       <DialogContent className="max-w-md" returnFocusRef={returnFocusRef}>
         <DialogHeader>
-          <DialogTitle>Confirmer l’estimation de {row.item?.code}</DialogTitle>
-          <DialogDescription>Saisissez le prix unitaire estimé dans la devise de la société. Un montant de zéro peut être confirmé.</DialogDescription>
+          <DialogTitle>{tr("inventory:replenishment.confirm_estimate", { code: row.item?.code })}</DialogTitle>
+          <DialogDescription>{tr("inventory:replenishment.enter_the_estimated_unit_price_in")}</DialogDescription>
         </DialogHeader>
-        {!currency && <p role="status">{company.isLoading ? "Chargement de la devise…" : "Devise de la société indisponible."}</p>}
+        {!currency && <p role="status">{company.isLoading ? tr("inventory:replenishment.loading_the_currency") : tr("inventory:replenishment.company_currency_unavailable")}</p>}
         <div className="space-y-1.5">
-          <Label htmlFor="proposal-price">Prix unitaire{currency ? " (" + currency + ")" : ""}</Label>
+          <Label htmlFor="proposal-price">{currency ? tr("inventory:replenishment.unit_price_in", { currency }) : tr("inventory:replenishment.unit_price")}</Label>
           <Input id="proposal-price" className={field} value={value} inputMode="decimal" onChange={event => setValue(event.target.value)} />
-          {value && !valid && <p role="alert" className="text-xs text-destructive">Saisissez un montant positif ou nul avec au plus quatre décimales.</p>}
+          {value && !valid && <p role="alert" className="text-xs text-destructive">{tr("inventory:replenishment.enter_an_amount_of_zero_or")}</p>}
         </div>
         <DialogFooter>
-          <Button variant="outline" disabled={save.isPending} onClick={onClose}>Annuler</Button>
+          <Button variant="outline" disabled={save.isPending} onClick={onClose}>{tr("inventory:replenishment.cancel")}</Button>
           <Button disabled={!currency || !valid || save.isPending} onClick={() => {
             if (currency) save.mutate({ id: row.id, amount, currency }, { onSuccess: onClose });
-          }}>Enregistrer le prix</Button>
+          }}>{tr("inventory:replenishment.save_the_price")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

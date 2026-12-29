@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -58,8 +59,8 @@ export function useStockReservationAction() {
     },
     onSuccess: (row, { action }) => {
       for (const k of [...INVENTORY_QUERY_KEYS, "stock-reservations", "availability-warnings", "stock-projection"]) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(action === "create" ? `Réservation ${row.document_number} enregistrée`
-        : action === "cancel" ? `Réservation ${row.document_number} annulée` : `Sortie enregistrée sur ${row.document_number}`);
+      toast.success(action === "create" ? tr("inventory:messages.res_saved", { number: row.document_number })
+        : action === "cancel" ? tr("inventory:messages.res_cancelled", { number: row.document_number }) : tr("inventory:messages.res_issued", { number: row.document_number }));
     },
     onError: (e: Error) => toast.error(e.message),
   });

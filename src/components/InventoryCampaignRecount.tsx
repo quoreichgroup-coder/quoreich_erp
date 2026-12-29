@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -10,6 +12,7 @@ import { InventoryCampaignSheet } from "@/components/InventoryCampaignSheet";
 export function InventoryCampaignRecount({ tenantId, campaignId, reference, warehouseLabel }: {
   tenantId: string; campaignId: string; reference: string | null; warehouseLabel?: string;
 }) {
+  useTranslation("inventory");
   const client = useQueryClient();
   const key = ["inventory-campaign-recount", tenantId, campaignId];
   const tasks = useQuery({
@@ -37,15 +40,15 @@ export function InventoryCampaignRecount({ tenantId, campaignId, reference, ware
 
   return <section aria-labelledby="inventory-recount-title" className="space-y-2 border-t pt-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
-      <h3 className="font-medium" id="inventory-recount-title">Recomptage à l’aveugle</h3>
+      <h3 className="font-medium" id="inventory-recount-title">{tr("inventory:campaign.blind_recount")}</h3>
       <Button size="sm" variant="outline" disabled={tasks.isFetching || save.isPending}
-        onClick={() => void tasks.refetch()}>Actualiser les recomptages</Button>
+        onClick={() => void tasks.refetch()}>{tr("inventory:campaign.refresh_recounts")}</Button>
     </div>
-    {tasks.isFetching && <p role="status">Recherche des recomptages…</p>}
+    {tasks.isFetching && <p role="status">{tr("inventory:campaign.looking_for_recounts")}</p>}
     {tasks.isError && <p role="alert" className="text-destructive">{tasks.error.message}</p>}
     {save.isError && <p role="alert" className="text-destructive">{save.error.message}</p>}
-    {save.isSuccess && <p role="status">Recomptage enregistré.</p>}
-    {tasks.isSuccess && !tasks.data.lines.length && <p className="text-sm text-muted-foreground">Aucun article à recompter pour vous.</p>}
+    {save.isSuccess && <p role="status">{tr("inventory:campaign.recount_saved")}</p>}
+    {tasks.isSuccess && !tasks.data.lines.length && <p className="text-sm text-muted-foreground">{tr("inventory:campaign.no_item_for_you_to_recount")}</p>}
     {!!tasks.data?.lines.length && <InventoryCampaignSheet campaignId={campaignId} reference={reference} stage="recount" items={tasks.data.lines} warehouseLabel={warehouseLabel}
       disabled={tasks.isFetching || save.isPending} onImport={async (counts) => { await save.mutateAsync(counts); }} />}
     <ul className="divide-y">
@@ -58,13 +61,13 @@ export function InventoryCampaignRecount({ tenantId, campaignId, reference, ware
             disabled={save.isPending} onChange={(event) => setDraft({ ...draft, [line.item_id]: event.target.value })} />
           <Button size="sm" variant="outline" disabled={tasks.isFetching || save.isPending || quantity === null}
             onClick={() => { if (quantity !== null) save.mutate([{ item_id: line.item_id, quantity }]); }}>
-            Enregistrer le recomptage
+            {tr("inventory:campaign.save_the_recount")}
           </Button>
         </li>;
       })}
     </ul>
     {entries.length > 1 && <Button size="sm" variant="outline" disabled={save.isPending || tasks.isFetching
       || entries.length !== Object.keys(draft).length || entries.length > 5000}
-      onClick={() => save.mutate(entries)}>Enregistrer tous les recomptages</Button>}
+      onClick={() => save.mutate(entries)}>{tr("inventory:campaign.save_all_recounts")}</Button>}
   </section>;
 }

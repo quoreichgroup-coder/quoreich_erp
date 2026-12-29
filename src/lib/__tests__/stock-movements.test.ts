@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movementLabel, movementsOfTab, validateAdjustment } from "@/lib/stock-movements";
+import { movementLabel, movementsOfTab, reasonsFor, validateAdjustment } from "@/lib/stock-movements";
 
 describe("mouvements de stock", () => {
   const rows = [{ movement_type: "receipt" }, { movement_type: "transfer_out" }, { movement_type: "transfer_in" }, { movement_type: "adjustment" }];
@@ -29,5 +29,15 @@ describe("mouvements de stock", () => {
 
   it("respecte la permission de stock négatif configurée par la société", () => {
     expect(validateAdjustment({ itemId: "i", quantity: -3, reason: "Écart" }, 1, true, true)).toBeNull();
+  });
+
+  it("motifs de la liste : actifs et du bon sens ; exigés seulement si la société le décide (V574)", () => {
+    const motifs = [{ id: "a", is_active: true, direction: "out" as const }, { id: "b", is_active: true, direction: "in" as const },
+      { id: "c", is_active: true, direction: "both" as const }, { id: "d", is_active: false, direction: "both" as const }];
+    const ids = (q: number) => reasonsFor(motifs, q).map((m) => m.id).join("");
+    expect([ids(-2), ids(2), ids(NaN)]).toEqual(["ac", "bc", "abc"]);
+    const sans = { itemId: "i", quantity: -2, reason: "Casse" };
+    expect(validateAdjustment(sans, 10, true, false, true)).toMatch(/dans la liste/);
+    expect(validateAdjustment({ ...sans, reason: "", reasonId: "a" }, 10, true, false, true)).toBeNull();
   });
 });

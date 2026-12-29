@@ -86,7 +86,7 @@ describe("warehouse replenishment", () => {
 
   it("confirms an ambiguous catalogue zero only when the user enters a price", () => {
     show(<SupplierCatalogPanel />);
-    fireEvent.click(screen.getByRole("button", { name: "Modifier STK" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Modifier STK/ }));
     expect(screen.getByLabelText("Prix unitaire")).toHaveValue("");
     fireEvent.change(screen.getByLabelText("Référence fournisseur"), { target: { value: "REF" } });
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
@@ -101,7 +101,7 @@ describe("warehouse replenishment", () => {
 it("keeps invalid supplier terms open and sends fractional ordering quantities as exact text", () => {
   state.supplierSave.mockClear();
   show(<SupplierCatalogPanel />);
-  fireEvent.click(screen.getByRole("button", { name: "Modifier STK" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Modifier STK/ }));
   const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   for (const [label, invalid] of [["Minimum de commande","12x"],["Multiple de commande","-0.1"],["Délai (jours)","2.7"]]) {
     change(label, invalid);

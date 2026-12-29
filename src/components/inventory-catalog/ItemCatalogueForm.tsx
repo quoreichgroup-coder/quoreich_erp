@@ -31,6 +31,7 @@ const initialValues = (item: InventoryCatalogueItem | undefined) => ({
   tracking_mode: item?.tracking_mode ?? "none", shelf_life_days: item?.shelf_life_days ? String(item.shelf_life_days) : "",
   serial_equipment_on_receipt: item?.serial_equipment_on_receipt ? "true" : "false",
   receive_into_quality: item?.receive_into_quality ? "true" : "false",
+  valuation_method: item?.valuation_method ?? "",
 });
 type ItemFields = ReturnType<typeof initialValues>;
 
@@ -127,6 +128,9 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
     {dropdown("procurement_mode", t("procurement"), procurementModes.map((value) => ({ value, label: t(`procurementValue.${value}`) })))}
     {form.item_type === "stock" && dropdown("tracking_mode", t("tracking"), trackingModes.map((value) => ({ value, label: t(`trackingValue.${value}`) })))}
     {form.item_type === "stock" && form.tracking_mode === "batch" && input("shelf_life_days", t("shelfLife"), { inputMode: "numeric" })}
+    {/* V572 : figée dès le premier mouvement ; vide à la création = méthode de la société. */}
+    {form.item_type === "stock" && !Number(item?.quantity_on_hand ?? 0) && dropdown("valuation_method", t("valuationMethod"),
+      ["CMP", "FIFO"].map((value) => ({ value, label: t(`valuationValue.${value}`) })), item ? undefined : t("valuationCompany"))}
     {form.item_type === "stock" && dropdown("receive_into_quality", t("qualityOnReceipt"), [
       { value: "false", label: t("qualityOnReceiptNo") }, { value: "true", label: t("qualityOnReceiptYes") }])}
     {form.item_type === "stock" && form.tracking_mode === "serial" && dropdown("serial_equipment_on_receipt", t("equipmentOnReceipt"), [
