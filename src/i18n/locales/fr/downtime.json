@@ -32,12 +32,9 @@
   },
   "importCsv": "Import CSV",
   "loading": "Chargement des arrêts…",
-  "retry": "Réessayer",
   "actionFailed": "Action impossible.",
   "notCalculable": "Non calculable",
   "actions": "Actions",
-  "previous": "Précédent",
-  "next": "Suivant",
   "tenantMismatch": "Réponse incohérente avec la société courante.",
   "resumedAt": "Heure de reprise",
   "cancel": "Annuler",
@@ -175,7 +172,13 @@
     },
     "pastWarning": "Date passée : depuis le {{day}}, les quarts sans constat compteront comme du temps sans preuve.",
     "lineFromHelp": "Avant cette date, les arrêts et le temps restent sur l'ancienne ligne.",
-    "breaksExample": "12:00-12:30, 15:00-15:10"
+    "breaksExample": "12:00-12:30, 15:00-15:10",
+    "enable": "Réactiver",
+    "disable": "Désactiver",
+    "enableAsk_one": "Réactiver {{count}} fiche ?",
+    "enableAsk_other": "Réactiver {{count}} fiches ?",
+    "disableAsk_one": "Désactiver {{count}} fiche ?",
+    "disableAsk_other": "Désactiver {{count}} fiches ?"
   },
   "rules": {
     "minor_stop_minutes": "Micro-arrêt : jusqu'à (minutes)",
@@ -210,12 +213,10 @@
     "declare": "Déclarer un arrêt",
     "declareOf": "Déclarer un arrêt de {{code}}",
     "declareHelp": "Heures locales du site. Laissez la reprise vide si la machine est encore arrêtée.",
-    "filterStatus": "Filtrer par statut",
     "filterPoint": "Filtrer par point",
     "from": "Du",
     "to": "Au",
     "all": "Tous",
-    "onlyToQualify": "À qualifier seulement ({{count}})",
     "empty": "Aucun arrêt pour ce filtre.",
     "start": "Début de l'arrêt",
     "end": "Reprise",
@@ -242,7 +243,6 @@
     "link": "Lier l'avis",
     "unlink": "Délier",
     "createNotice": "Créer un avis",
-    "cancelReason": "Motif d'annulation",
     "cancelStop": "Annuler l'arrêt",
     "shifts": "Temps par quart",
     "offShift": "Hors quart",
@@ -282,7 +282,12 @@
     "order": "Ordre {{number}}",
     "breakdownNow": "panne en cours pendant l'arrêt",
     "asBreakdown": "C'est une panne : l'avis part de l'heure de début",
-    "cannotNotify": "Pour créer un avis, il faut le droit de la Maintenance."
+    "cannotNotify": "Pour créer un avis, il faut le droit de la Maintenance.",
+    "details": "Détail",
+    "files": "Pièces jointes",
+    "document": "Fiche d'arrêt",
+    "cancelHelp": "L'arrêt ne compte plus. Il reste lisible, avec ce motif.",
+    "correctHelp": "L'ancien horaire reste dans l'historique."
   },
   "report": {
     "title": "Indicateurs des arrêts",
@@ -325,7 +330,6 @@
     "trend": "Disponibilité par jour",
     "noTrend": "Aucune preuve sur la période : constatez la marche en début de quart.",
     "trendHelp": "La bande montre la fourchette d'un jour mal prouvé. Un jour sans aucune preuve reste vide. Un quart de nuit compte sur le jour où il commence.",
-    "dayTable": "Voir le tableau par jour",
     "pareto": "Causes des arrêts",
     "noCause": "Aucune minute d'arrêt pendant les quarts de la période.",
     "paretoHelp": "Minutes d'arrêt pendant les quarts, micro-arrêts et arrêts planifiés compris. Un arrêt à plusieurs motifs apparaît sur plusieurs lignes.",
@@ -360,7 +364,8 @@
       "availabilityHigh": "Disponibilité haute"
     },
     "range": "entre {{low}} et {{high}}",
-    "rangeLabel": "Fourchette"
+    "rangeLabel": "Fourchette",
+    "nav": "Rapports des arrêts"
   },
   "noAccess": "Il faut le droit de consulter les arrêts.",
   "shifts": {
@@ -397,7 +402,7 @@
     },
     "toSubmit": "À soumettre",
     "notSubmitted": "Non soumis",
-    "openOf": "Ouvrir le quart {{shift}} du {{day}}, ligne {{line}}",
+    "openOf": "{{day}} · {{shift}}, ouvrir le quart de la ligne {{line}}",
     "ackDone": "Reçu",
     "ackMissing": "En attente",
     "todo": {
@@ -454,7 +459,8 @@
       "draft": "Permis à délivrer",
       "issued": "Permis délivré"
     },
-    "validTo": "valable jusqu'au {{at}}"
+    "validTo": "valable jusqu'au {{at}}",
+    "noHistory": "Aucun geste enregistré."
   },
   "checks": {
     "title": "Constats de {{code}}",
@@ -470,13 +476,84 @@
     "recorded": "Saisi le {{at}}",
     "withdraw": "Retirer",
     "withdrawOf": "Retirer le constat du {{at}}",
-    "withdrawReason": "Motif du retrait",
     "confirmWithdraw": "Confirmer le retrait",
-    "withdrawn": "Retiré le {{at}} : {{reason}}"
+    "withdrawn": "Retiré le {{at}} : {{reason}}",
+    "withdrawHelp": "Le constat ne prouve plus la marche. Il reste écrit."
   },
   "tabs": {
     "nav": "Pièces de la page Transactions",
     "stops": "Arrêts",
     "shifts": "Quarts"
-  }
+  },
+  "back": "Retour",
+  "list": {
+    "situation": "Situation",
+    "open": "Ouverts",
+    "qualify": "À qualifier",
+    "closed": "Clos",
+    "cancelled": "Annulés",
+    "search": "Rechercher un arrêt",
+    "searchHint": "Numéro, point, équipement, avis…",
+    "selectAll": "Sélectionner la page",
+    "select": "Sélectionner {{number}}",
+    "truncated": "{{shown}} lignes chargées sur {{total}} : réduisez la période ou cherchez.",
+    "qualifyAction": "Donner un motif",
+    "qualifyHelp_one": "Le motif s'applique à {{count}} arrêt à qualifier.",
+    "qualifyHelp_other": "Le même motif s'applique à {{count}} arrêts à qualifier.",
+    "cancelHelp_one": "{{count}} arrêt sera annulé. Il reste lisible, avec ce motif.",
+    "cancelHelp_other": "{{count}} arrêts seront annulés. Ils restent lisibles, avec ce motif.",
+    "submitAsk_one": "Soumettre {{count}} quart ?",
+    "submitAsk_other": "Soumettre {{count}} quarts ?",
+    "acknowledgeAsk_one": "Accuser réception de {{count}} quart ?",
+    "acknowledgeAsk_other": "Accuser réception de {{count}} quarts ?"
+  },
+  "done": {
+    "declare": "Arrêt déclaré",
+    "resume": "Reprise enregistrée",
+    "qualify": "Motifs enregistrés",
+    "correct": "Heures corrigées",
+    "cancel": "Arrêt annulé",
+    "link_notice": "Avis lié ou délié",
+    "create_notice": "Avis créé",
+    "confirm_running": "Marche constatée",
+    "withdraw_check": "Constat retiré",
+    "save_notes": "Consignes enregistrées",
+    "submit": "Quart soumis",
+    "acknowledge": "Réception accusée",
+    "approve": "Quart approuvé",
+    "return": "Quart renvoyé",
+    "reopen": "Quart rouvert",
+    "master": "Fiche enregistrée",
+    "rules": "Règles enregistrées",
+    "enabled": "fiche(s) réactivée(s)",
+    "disabled": "fiche(s) désactivée(s)",
+    "bulkQualify": "arrêt(s) qualifié(s)",
+    "bulkCancel": "arrêt(s) annulé(s)",
+    "bulkSubmit": "quart(s) soumis",
+    "bulkAcknowledge": "quart(s) reçu(s)"
+  },
+  "control": {
+    "nav": "Contrôles des arrêts",
+    "points": "Points sans constat",
+    "pointsHelp": "État de chaque point en ce moment. Sans constat depuis le début du quart, le temps compte comme sans preuve.",
+    "stops": "Arrêts à traiter",
+    "stopsHelp": "Arrêts encore ouverts ou sans motif, toutes dates.",
+    "stopsDone": "Aucun arrêt à traiter.",
+    "shifts": "Quarts à traiter",
+    "shiftsHelp": "Quarts des sept derniers jours terminés et non soumis, soumis, ou renvoyés.",
+    "shiftsDone": "Aucun quart à traiter.",
+    "toResume": "Reprise à saisir"
+  },
+  "todo": {
+    "title": "À traiter",
+    "none": "Rien n'attend.",
+    "open": "Arrêts ouverts",
+    "qualify": "Arrêts à qualifier",
+    "unknown": "Points sans constat",
+    "submit": "Quarts à soumettre",
+    "returned": "Quarts renvoyés",
+    "approve": "Quarts à approuver"
+  },
+  "previous": "Précédent",
+  "next": "Suivant"
 }

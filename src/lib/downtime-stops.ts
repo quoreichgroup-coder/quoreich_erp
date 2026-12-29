@@ -1,3 +1,5 @@
+import type { TFunction } from "i18next";
+import type { DocumentPdf } from "@/lib/document-pdf";
 import type { DowntimeReason } from "@/lib/downtime-master";
 import { getFormatLocale } from "@/lib/locale-format";
 
@@ -29,7 +31,7 @@ export type DowntimeCheck = {
   withdrawn: string | null; withdrawn_by: string | null; withdraw_reason: string | null;
 };
 /** Droits de la personne connectée ; la base refuse de toute façon ce qui n'est pas permis. */
-export type DowntimeRights = { observe: boolean; declare: boolean; correct: boolean; notify: boolean };
+export type DowntimeRights = { observe: boolean; declare: boolean; correct: boolean; notify: boolean; export: boolean };
 /** Part en cours de saisie ; la fin de la dernière est toujours celle de l'arrêt. */
 export type PartDraft = { until: string; reason_id: string; note: string };
 
@@ -67,4 +69,19 @@ export function exportRows(stops: DowntimeStop[]) {
     reason: part.reason_code ? `${part.reason_code} · ${part.reason_name}` : "", timeElement: part.time_element,
     observation: part.note ?? stop.observation ?? "", notice: stop.notice_number ?? "",
   })));
+}
+
+/** L'arrêt imprimé : ce qui est arrêté, quand, et chaque part avec son motif ; la durée au pied. */
+export function stopDocument(detail: DowntimeStopDetail, t: TFunction<"downtime">): Omit<DocumentPdf, "company"> {
+  const { stop } = detail;
+  const reason = (part: DowntimePart) => part.reason_code ? `${part.reason_code} · ${part.reason_name}` : t("stops.toQualify");
+  return {
+    title: t("stops.document"), fileName: `arret-${stop.number}`, issuerTaxDetails: false, subtitle: `${stop.number} · ${t(`stops.statuses.${stop.status}`)}`,
+    header: [[t("stops.columns.line"), stop.line_code], [t("stops.columns.point"), `${stop.point_code} · ${stop.point_name}`], [t("stops.columns.equipment"), stop.equipment_code ?? "—"],
+      [t("stops.columns.start"), showSiteTime(stop.started)], [t("stops.columns.end"), showSiteTime(stop.ended)], [t("stops.columns.notice"), [stop.notice_number, stop.order_number].filter(Boolean).join(" · ") || "—"]],
+    columns: [{ label: t("stops.columns.start") }, { label: t("stops.columns.end") }, { label: t("stops.columns.duration"), align: "right" }, { label: t("stops.columns.reason") }, { label: t("stops.columns.timeElement") }, { label: t("stops.note") }],
+    rows: stop.segments.map((part) => [showSiteTime(part.from), showSiteTime(part.until), duration(part.minutes), reason(part), t(`master.elements.${part.time_element}`), part.note ?? ""]),
+    footer: [[t("stops.offShift"), duration(detail.off_shift_minutes)], [t("stops.columns.duration"), duration(stop.minutes), true]],
+    notes: [stop.observation, stop.cancel_reason && t("stops.cancelledFor", { reason: stop.cancel_reason })].filter(Boolean).join("\n") || null,
+  };
 }

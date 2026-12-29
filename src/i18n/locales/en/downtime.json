@@ -32,12 +32,9 @@
   },
   "importCsv": "CSV import",
   "loading": "Loading downtime…",
-  "retry": "Retry",
   "actionFailed": "The action failed.",
   "notCalculable": "Not calculable",
   "actions": "Actions",
-  "previous": "Previous",
-  "next": "Next",
   "tenantMismatch": "The response does not match the current company.",
   "resumedAt": "Restart time",
   "cancel": "Cancel",
@@ -175,7 +172,13 @@
     },
     "pastWarning": "Past date: since {{day}}, shifts without a check will count as time without proof.",
     "lineFromHelp": "Before this date, stops and time stay on the old line.",
-    "breaksExample": "12:00-12:30, 15:00-15:10"
+    "breaksExample": "12:00-12:30, 15:00-15:10",
+    "enable": "Reactivate",
+    "disable": "Deactivate",
+    "enableAsk_one": "Reactivate {{count}} record?",
+    "enableAsk_other": "Reactivate {{count}} records?",
+    "disableAsk_one": "Deactivate {{count}} record?",
+    "disableAsk_other": "Deactivate {{count}} records?"
   },
   "rules": {
     "minor_stop_minutes": "Minor stop: up to (minutes)",
@@ -210,12 +213,10 @@
     "declare": "Report a stop",
     "declareOf": "Report a stop of {{code}}",
     "declareHelp": "Local site times. Leave the restart empty if the machine is still stopped.",
-    "filterStatus": "Filter by status",
     "filterPoint": "Filter by point",
     "from": "From",
     "to": "To",
     "all": "All",
-    "onlyToQualify": "To qualify only ({{count}})",
     "empty": "No stop matches this filter.",
     "start": "Stop start",
     "end": "Restart",
@@ -242,7 +243,6 @@
     "link": "Link notification",
     "unlink": "Unlink",
     "createNotice": "Create a notification",
-    "cancelReason": "Cancellation reason",
     "cancelStop": "Cancel the stop",
     "shifts": "Time per shift",
     "offShift": "Outside shifts",
@@ -282,7 +282,12 @@
     "order": "Order {{number}}",
     "breakdownNow": "breakdown during this stop",
     "asBreakdown": "This is a breakdown: the notification starts at the stop time",
-    "cannotNotify": "You need the Maintenance right to create a notification."
+    "cannotNotify": "You need the Maintenance right to create a notification.",
+    "details": "Details",
+    "files": "Attachments",
+    "document": "Stop sheet",
+    "cancelHelp": "The stop no longer counts. It stays readable, with this reason.",
+    "correctHelp": "The previous times stay in the history."
   },
   "report": {
     "title": "Downtime indicators",
@@ -325,7 +330,6 @@
     "trend": "Availability per day",
     "noTrend": "No proof in this period: confirm running at the start of each shift.",
     "trendHelp": "The band shows the range of a day with partial proof. A day without any proof stays empty. A night shift counts on the day it starts.",
-    "dayTable": "Show the table per day",
     "pareto": "Stop causes",
     "noCause": "No stop minutes during the shifts of this period.",
     "paretoHelp": "Stop minutes during shifts, minor and scheduled stops included. A stop with several reasons appears on several rows.",
@@ -360,7 +364,8 @@
       "availabilityHigh": "Highest availability"
     },
     "range": "between {{low}} and {{high}}",
-    "rangeLabel": "Range"
+    "rangeLabel": "Range",
+    "nav": "Downtime reports"
   },
   "noAccess": "You need the right to view downtime.",
   "shifts": {
@@ -397,7 +402,7 @@
     },
     "toSubmit": "To submit",
     "notSubmitted": "Not submitted",
-    "openOf": "Open shift {{shift}} of {{day}}, line {{line}}",
+    "openOf": "{{day}} · {{shift}}, open the shift of line {{line}}",
     "ackDone": "Received",
     "ackMissing": "Awaited",
     "todo": {
@@ -454,7 +459,8 @@
       "draft": "Permit to issue",
       "issued": "Permit issued"
     },
-    "validTo": "valid until {{at}}"
+    "validTo": "valid until {{at}}",
+    "noHistory": "No action recorded."
   },
   "checks": {
     "title": "Running checks of {{code}}",
@@ -470,13 +476,84 @@
     "recorded": "Recorded on {{at}}",
     "withdraw": "Withdraw",
     "withdrawOf": "Withdraw the check of {{at}}",
-    "withdrawReason": "Withdrawal reason",
     "confirmWithdraw": "Confirm the withdrawal",
-    "withdrawn": "Withdrawn on {{at}}: {{reason}}"
+    "withdrawn": "Withdrawn on {{at}}: {{reason}}",
+    "withdrawHelp": "The check no longer proves running. It stays on record."
   },
   "tabs": {
     "nav": "Documents on the Transactions page",
     "stops": "Stops",
     "shifts": "Shifts"
-  }
+  },
+  "back": "Back",
+  "list": {
+    "situation": "Status",
+    "open": "Open",
+    "qualify": "To qualify",
+    "closed": "Closed",
+    "cancelled": "Cancelled",
+    "search": "Search a stop",
+    "searchHint": "Number, point, equipment, notification…",
+    "selectAll": "Select the page",
+    "select": "Select {{number}}",
+    "truncated": "{{shown}} of {{total}} rows loaded: narrow the period or search.",
+    "qualifyAction": "Set a reason",
+    "qualifyHelp_one": "The reason applies to {{count}} stop to qualify.",
+    "qualifyHelp_other": "The same reason applies to {{count}} stops to qualify.",
+    "cancelHelp_one": "{{count}} stop will be cancelled. It stays readable, with this reason.",
+    "cancelHelp_other": "{{count}} stops will be cancelled. They stay readable, with this reason.",
+    "submitAsk_one": "Submit {{count}} shift?",
+    "submitAsk_other": "Submit {{count}} shifts?",
+    "acknowledgeAsk_one": "Acknowledge {{count}} shift?",
+    "acknowledgeAsk_other": "Acknowledge {{count}} shifts?"
+  },
+  "done": {
+    "declare": "Stop declared",
+    "resume": "Restart recorded",
+    "qualify": "Reasons saved",
+    "correct": "Times corrected",
+    "cancel": "Stop cancelled",
+    "link_notice": "Notification linked or unlinked",
+    "create_notice": "Notification created",
+    "confirm_running": "Running confirmed",
+    "withdraw_check": "Check withdrawn",
+    "save_notes": "Instructions saved",
+    "submit": "Shift submitted",
+    "acknowledge": "Shift acknowledged",
+    "approve": "Shift approved",
+    "return": "Shift returned",
+    "reopen": "Shift reopened",
+    "master": "Record saved",
+    "rules": "Rules saved",
+    "enabled": "record(s) reactivated",
+    "disabled": "record(s) deactivated",
+    "bulkQualify": "stop(s) qualified",
+    "bulkCancel": "stop(s) cancelled",
+    "bulkSubmit": "shift(s) submitted",
+    "bulkAcknowledge": "shift(s) acknowledged"
+  },
+  "control": {
+    "nav": "Downtime checks",
+    "points": "Points without a check",
+    "pointsHelp": "State of each point right now. Without a check since the shift started, time counts as unproven.",
+    "stops": "Stops to handle",
+    "stopsHelp": "Stops still open or without a reason, all dates.",
+    "stopsDone": "No stop to handle.",
+    "shifts": "Shifts to handle",
+    "shiftsHelp": "Shifts of the last seven days that are ended and not submitted, submitted, or returned.",
+    "shiftsDone": "No shift to handle.",
+    "toResume": "Restart to record"
+  },
+  "todo": {
+    "title": "To do",
+    "none": "Nothing is waiting.",
+    "open": "Open stops",
+    "qualify": "Stops to qualify",
+    "unknown": "Points without a check",
+    "submit": "Shifts to submit",
+    "returned": "Returned shifts",
+    "approve": "Shifts to approve"
+  },
+  "previous": "Previous",
+  "next": "Next"
 }

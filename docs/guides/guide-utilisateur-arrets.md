@@ -31,6 +31,17 @@ Dans **Arrêts → Données de base**, dans cet ordre :
 
 **Constat oublié ?** Cliquez « Constats », saisissez l'heure observée et le motif. **Constat faux ?** Le chef de quart le retire avec un motif.
 
+## Retrouver et traiter les arrêts
+
+- Le **tableau de bord** montre « À traiter » : arrêts ouverts, sans motif, quarts à soumettre ou à approuver. Chaque ligne ouvre la bonne liste.
+- Dans **Transactions**, cliquez Ouverts, À qualifier, Clos ou Annulés. La recherche porte sur le numéro, la ligne, le point, l'équipement, l'avis et l'observation.
+- Cliquez un titre de colonne pour trier ou filtrer.
+- **Plusieurs arrêts à la fois** : cochez-les, puis « Donner un motif », « Annuler l'arrêt » ou exportez. Un arrêt qui a déjà un motif n'est jamais écrasé.
+- L'adresse de la page garde la vue et l'arrêt ouvert : copiez-la pour l'envoyer à un collègue.
+- Une saisie commencée est protégée : l'écran demande avant de la perdre.
+
+L'export demande le droit « Exporter les arrêts ». L'impression d'une pièce reste ouverte à tous les lecteurs.
+
 ## Corriger un arrêt
 
 Ouvrez l'arrêt, puis « Corriger les heures ». Le motif est obligatoire. L'ancien horaire reste dans l'historique.
@@ -50,7 +61,7 @@ La Maintenance enregistre elle-même la fin de la panne. Si un avis existe déj�
 
 Exemple : quart de 600 min, 60 min d'arrêt, 60 min sans preuve. Au pire 480 / 600 = 80 %, au mieux 540 / 600 = 90 %.
 
-**Arrêts → Rapports** montre une période, les causes et les exports Excel, CSV et PDF.
+**Arrêts → Rapports** a trois onglets : par point, causes, par jour. Cliquez un chiffre pour voir les lignes. Exports Excel, CSV et PDF.
 
 ## Passer le quart et l'approuver
 
@@ -59,6 +70,8 @@ Exemple : quart de 600 min, 60 min d'arrêt, 60 min sans preuve. Au pire 480 / 6
 1. **En fin de quart**, ouvrez-le, écrivez les consignes, cliquez « Soumettre le quart ». Avant la fin, « Enregistrer les consignes » suffit.
 2. **L'équipe suivante** ouvre le quart et clique « Accuser réception ».
 3. **Le chef de quart** clique « Approuver », ou « Renvoyer » avec un motif.
+
+Cochez plusieurs quarts pour les soumettre ou en accuser réception ensemble. L'approbation se fait quart par quart : il faut l'avoir lu.
 
 Un quart approuvé garde ses chiffres et ses arrêts. Pour les changer, le responsable clique « Rouvrir » avec un motif. Chaque approbation reste lisible dans « Version affichée ».
 

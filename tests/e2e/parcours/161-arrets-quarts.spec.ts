@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { identifiants, RUN, surveiller } from "./outils";
 import { assurerRoleApprobateur, pageApprobateur } from "./actions";
-import { choisir, enregistrer, siteEtPoste } from "../sur-site/arrets-outils";
+import { choisir, enregistrer, motifs, siteEtPoste } from "../sur-site/arrets-outils";
 
 /*
  * V562 et V563 : le quart d'hier, 08:00 à 18:00 (600 min), sur une ligne de broyage. L'auteur le soumet, le chef de quart accuse
@@ -55,12 +55,7 @@ test("quart : soumettre, accuser réception, approuver, rouvrir et approuver de 
   await choisir(page, "Poste de production", `W${S}`);
   await d.getByLabel("Valable du").fill("2026-01-01");
   await enregistrer(page);
-  await page.getByRole("tab", { name: "Motifs" }).click();
-  const proposer = page.getByRole("button", { name: "Proposer une liste de départ" });
-  const panne = page.getByRole("table").locator("tbody tr").filter({ hasText: "PANNE-MECA" });
-  await expect(proposer.or(panne)).toBeVisible();
-  if (await proposer.isVisible()) await proposer.click();
-  await expect(panne).toBeVisible();
+  await motifs(page);
   await page.getByRole("tab", { name: "Quarts" }).click();
   await page.getByRole("button", { name: "Ajouter un quart" }).click();
   await d.getByLabel("Code", { exact: true }).fill(`J${S}`);
@@ -80,6 +75,7 @@ test("quart : soumettre, accuser réception, approuver, rouvrir et approuver de 
   await page.getByLabel("Consignes pour l'équipe suivante").fill("Surveiller la température du palier du broyeur.");
   await page.screenshot({ path: test.info().outputPath("a-soumettre.png") });
   await page.getByRole("button", { name: "Soumettre le quart" }).click();
+  await d.getByRole("tab", { name: /Historique/ }).click();
   await expect(d.getByRole("region", { name: "Historique" })).toContainText("Soumis");
   await expect(d.getByRole("button", { name: "Accuser réception" })).toBeHidden();
 
@@ -137,6 +133,8 @@ test("quart : soumettre, accuser réception, approuver, rouvrir et approuver de 
   const panneau = page.getByRole("dialog", { name: /^ARR-/ });
   await panneau.getByLabel("Commentaire 1").fill("Courroie du convoyeur");
   await panneau.getByRole("button", { name: "Enregistrer les motifs" }).click();
+  await expect(page.getByText("Motifs enregistrés").first()).toBeVisible();
+  await panneau.getByRole("tab", { name: /Historique/ }).click();
   await expect(panneau.getByRole("region", { name: "Historique" })).toContainText("Motifs modifiés");
   await page.keyboard.press("Escape");
   await expect(panneau).toBeHidden();

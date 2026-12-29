@@ -7,7 +7,7 @@ import { DowntimeReport } from "./DowntimeReport";
 
 const request = vi.hoisted(() => vi.fn());
 const exported = vi.hoisted(() => vi.fn());
-vi.mock("@/api/downtime", () => ({ downtimeReportRequest: request, downtimeStopRequest: request }));
+vi.mock("@/api/downtime", () => ({ downtimeReportRequest: request, downtimeStopRequest: request, downtimeShiftRequest: request }));
 vi.mock("@/lib/table-export", async (original) => ({ ...(await original<object>()), exportTable: exported }));
 vi.mock("@/components/downtime/DowntimeTrend", () => ({ default: () => <p>courbe</p> }));
 vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data: {
@@ -24,8 +24,8 @@ const cause = (over: Partial<DowntimeCause> = {}): DowntimeCause => ({
   reason_id: "m1", code: "M1", name: "Panne", category: "Mécanique", time_element: "unscheduled", minutes: 45, minor_minutes: 0, stops: 2, ...over });
 let summary: DowntimeReportData;
 const sent = (action: string) => request.mock.calls.filter(([, name]) => name === action).map(([, , data]) => data as Record<string, unknown>);
-const show = (view: "overview" | "reporting" = "reporting") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-  <DowntimeReport tenant="t-1" view={view} rights={{ observe: true, declare: true, correct: true, notify: true }} /></MemoryRouter></QueryClientProvider>);
+const show = (view: "overview" | "reporting" = "reporting", tab = "availability") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/downtime/reporting?tab=${tab}`]}>
+  <DowntimeReport tenant="t-1" view={view} rights={{ observe: true, declare: true, correct: true, notify: true, export: true }} /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
   summary = {
@@ -42,7 +42,8 @@ beforeEach(() => {
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string) => action === "summary" ? summary
     : action === "contributions" ? { tenant_id: "t-1", total: 1, minutes: 25, stops: [{ id: "s1", number: "ARR-2026-00001", status: "CLOSED", point_code: "P1", line_code: "L1", started: "2026-03-02T08:00", ended: "2026-03-02T08:25", minutes: 25 }] }
-      : { tenant_id: "t-1", total: 0, to_qualify: 0, stops: [], points: [{ id: "p1", state: "RUNNING" }, { id: "p2", state: "UNKNOWN" }] });
+      : action === "list" ? { total: 3, counts: { OPEN: 1, SUBMITTED: 2, APPROVED: 0, RETURNED: 0 }, shifts: [{ status: "OPEN", ended: true }, { status: "SUBMITTED", ended: true }, { status: "SUBMITTED", ended: true }] }
+      : { tenant_id: "t-1", total: 0, open: 4, to_qualify: 0, stops: [], points: [{ id: "p1", state: "RUNNING" }, { id: "p2", state: "UNKNOWN" }] });
 });
 
 describe("Indicateurs provisoires", () => {
@@ -56,9 +57,9 @@ describe("Indicateurs provisoires", () => {
     const rows = within(screen.getByRole("table", { name: "Disponibilité par point" })).getAllByRole("row");
     expect(rows[1]).toHaveTextContent("92,5 %");
     expect(rows[2]).toHaveTextContent("entre 89,17 % et 92,5 %");
-    const days = within(screen.getByRole("table", { name: "Disponibilité par jour", hidden: true })).getAllByRole("row", { hidden: true });
-    expect(days[2]).toHaveTextContent("Non calculable");
-    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/downtime/transactions?point=p1");
+    expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/downtime/transactions?point=p1&from=2026-03-02&to=2026-03-08");
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Disponibilité par jour" }), { button: 0 });
+    expect(within(await screen.findByRole("table", { name: "Disponibilité par jour" })).getAllByRole("row")[2]).toHaveTextContent("Non calculable");
   });
 
   it("propose les lignes et points du site choisi et retire les choix devenus faux", async () => {
@@ -72,7 +73,7 @@ describe("Indicateurs provisoires", () => {
   });
 
   it("détaille une cause avec les mêmes filtres, y compris « à qualifier »", async () => {
-    show();
+    show("reporting", "causes");
     fireEvent.click(await screen.findByRole("button", { name: "À qualifier" }));
     const dialog = within(screen.getByRole("dialog"));
     expect(await dialog.findByRole("button", { name: "ARR-2026-00001" })).toBeInTheDocument();
@@ -89,13 +90,17 @@ describe("Indicateurs provisoires", () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]).toMatchObject({ from: "2026-03-02", availability: 92.5 });
     expect(rows[2]).toMatchObject({ point: "Total", availability: "Non calculable", availabilityLow: 89.17, availabilityHigh: 92.5, figure: expect.stringContaining("96,66\u00a0%") });
-    fireEvent.click(screen.getByTestId("dt-export-causes-pdf"));
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Causes des arrêts" }), { button: 0 });
+    fireEvent.click(await screen.findByTestId("dt-export-causes-pdf"));
     expect(exported.mock.calls[1][1].map((row: { reason: string; cumulative: number }) => [row.reason, row.cumulative])).toEqual([["M1 · Panne", 75], ["À qualifier", 100]]);
   });
 
   it("montre les sept derniers jours et l'état présent au tableau de bord, sans filtre ni export", async () => {
     show("overview");
     expect(await screen.findByText("En ce moment : 1 en marche, 0 à l'arrêt, 1 sans constat.")).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /Quarts à approuver\s*2/ })).toHaveAttribute("href", "/downtime/shifts?status=SUBMITTED");
+    expect(screen.getByRole("link", { name: /Arrêts ouverts\s*4/ })).toHaveAttribute("href", "/downtime/transactions?situation=open");
+    expect(screen.queryByText("Quarts renvoyés")).toBeNull();
     expect(screen.queryByLabelText("Site")).not.toBeInTheDocument();
     expect(screen.queryByText("Causes des arrêts")).not.toBeInTheDocument();
   });
