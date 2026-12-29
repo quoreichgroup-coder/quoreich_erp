@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { InventoryCampaignTimeline } from "@/components/InventoryCampaignTimeline";
-import { CAMPAIGN_CATALOG_PARAMS, CAMPAIGN_SCOPE_LABEL, CAMPAIGN_STATUS_LABEL, campaignTabTarget, fetchCampaignCatalog,
+import { CAMPAIGN_CATALOG_PARAMS, CAMPAIGN_SCOPE_LABEL, CAMPAIGN_STATUS_LABEL, campaignName, campaignTabTarget, fetchCampaignCatalog,
   type CampaignCatalogCursor, type CampaignCatalogFilters,
   type CampaignStatus } from "@/lib/inventory-campaign";
 import { catalogueWorkbookColumns, catalogueWorkbookRows, formatCatalogDate, readCampaignCatalogAll } from "@/lib/inventory-campaign-workbook";
@@ -130,7 +130,7 @@ export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExp
             <TableHead role="columnheader" key={label}>{label}</TableHead>)}</TableRow></TableHeader>
         <TableBody role="rowgroup" className="block md:table-row-group">{rows.map((row) =>
           <TableRow role="row" key={row.id} className="grid grid-cols-2 items-center gap-2 py-3 md:table-row md:py-0">
-          <TableCell role="cell" className={`${responsiveCell} order-1 break-all font-mono font-medium`}>{row.reference ?? row.id}</TableCell>
+          <TableCell role="cell" className={`${responsiveCell} order-1 font-medium ${row.reference ? "break-all font-mono" : ""}`}>{campaignName(row.reference, row.opened_at)}</TableCell>
           <TableCell role="cell" className={`${responsiveCell} order-3 col-span-2`}>{row.warehouse_code} — {row.warehouse_name}
             <span className="block text-xs text-muted-foreground">{CAMPAIGN_SCOPE_LABEL[row.item_scope]}</span></TableCell>
           <TableCell role="cell" className={`${responsiveCell} order-2 justify-self-end`}><Badge variant={row.state === "validated" ? "default" : "secondary"}>
@@ -151,7 +151,7 @@ export function InventoryCampaignCatalog({ tenantId, canCount, canReview, canExp
                 {row.state === "validated" ? tr("inventory:campaign.view_variances_2") : tr("inventory:campaign.review_2")}
               </Link>
             </Button>}
-            {canReview && <InventoryCampaignTimeline tenantId={tenantId} campaignId={row.id} reference={row.reference ?? row.id} />}
+            {canReview && <InventoryCampaignTimeline tenantId={tenantId} campaignId={row.id} reference={campaignName(row.reference, row.opened_at)} />}
           </div></TableCell>
         </TableRow>)}</TableBody>
       </Table>}

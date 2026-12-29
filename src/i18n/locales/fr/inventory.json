@@ -1,5 +1,6 @@
 {
   "control": {
+    "member": "Membre de la société",
     "h_period": "Période",
     "h_closed_at": "Clôturée le",
     "h_by": "Par",
@@ -417,6 +418,8 @@
     "retry_action": "Retenter"
   },
   "movements": {
+    "campaign_variance": "Écart de campagne d’inventaire",
+    "campaign_variance_ref": "Écart de campagne d’inventaire {{reference}}",
     "type_receipt": "Réception fournisseur",
     "type_delivery": "Livraison client",
     "type_customer_return": "Retour client",
@@ -685,6 +688,8 @@
     "variance_stock_help": "Le coût des articles encore en stock suit la facture. La part déjà sortie reste en charge."
   },
   "campaign": {
+    "campaign_of": "Campagne du {{date}}",
+    "campaign_without_number": "Campagne sans numéro",
     "policy_line": "Seuils de la campagne : {{percent}} · {{value}}.",
     "percent_value": "{{value}} %",
     "value_value": "{{value}} en devise comptable",

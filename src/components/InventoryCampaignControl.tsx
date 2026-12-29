@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { useWarehouses } from "@/hooks/use-inventory-data";
-import { campaignTabTarget, inventoryCampaignControl, type InventoryCampaignReview } from "@/lib/inventory-campaign";
+import { campaignName, campaignTabTarget, inventoryCampaignControl, type InventoryCampaignReview } from "@/lib/inventory-campaign";
 import { exportToXLSX } from "@/lib/xlsx";
 import { formatNumber } from "@/lib/locale-format";
 
@@ -64,7 +64,7 @@ export function InventoryCampaignControl({
   const download = () => {
     if (!review) return;
     const rows = review.lines.map((line) => ({
-      campaign: review.reference ?? review.id, code: line.code, article: line.name, unit: line.unit,
+      campaign: campaignName(review.reference), code: line.code, article: line.name, unit: line.unit,
       expected: line.expected, first: line.first_count, second: line.second_count,
       counted: line.effective_count, difference: line.variance, movement: line.movement_id,
       postedCost: line.posted_unit_cost, postedValue: line.posted_value, piece: line.journal_piece_number,
@@ -85,7 +85,7 @@ export function InventoryCampaignControl({
     <CardContent className="space-y-4">
       {campaignId
         ? <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm">{tr("inventory:campaign.campaign_reference_2")} <span className="font-mono">{review?.reference ?? campaignId}</span></p>
+          <p className="text-sm">{tr("inventory:campaign.campaign_reference_2")} <span>{campaignName(review?.reference)}</span></p>
           <Button asChild size="sm" variant="outline"><Link to={campaignTabTarget(params, "campaign-catalog")}>{tr("inventory:campaign.back_to_the_catalogue")}</Link></Button>
         </div>
         : <div className="space-y-1">
@@ -109,7 +109,7 @@ export function InventoryCampaignControl({
       </div>}
       {review && <>
         <p role="status" className="text-sm">{review.state === "validated" ? tr("inventory:campaign.campaign_validated_warehouse_released") : tr("inventory:campaign.campaign_submitted_warehouse_frozen")}</p>
-        {!campaignId && <p className="text-sm">{tr("inventory:campaign.reference")} <span className="font-mono">{review.reference ?? review.id}</span></p>}
+        {!campaignId && <p className="text-sm">{tr("inventory:campaign.reference")} <span>{campaignName(review.reference)}</span></p>}
         <p className="text-sm text-muted-foreground">
           {tr("inventory:campaign.policy_line", {
             percent: review.percent === null ? tr("inventory:campaign.percentage_not_used") : tr("inventory:campaign.percent_value", { value: display(review.percent) }),
