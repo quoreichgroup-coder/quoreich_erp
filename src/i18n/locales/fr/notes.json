@@ -149,5 +149,32 @@
     "shortcut": "Raccourci clavier",
     "shortcut_off": "Aucun",
     "reset": "Remettre à droite"
+  },
+  "insert": {
+    "open": "Calculer pour le champ « {{field}} »",
+    "recent": "Vos derniers calculs utilisables ici",
+    "current": "Valeur actuelle",
+    "empty": "vide",
+    "new": "Nouvelle valeur",
+    "rounded": "Résultat {{result}}, arrondi à {{count}} décimales pour ce champ.",
+    "confirm": "Insérer dans le champ",
+    "not_saved": "Rien n'est enregistré : vous validez ensuite le document vous-même.",
+    "done": "« {{field}} » : valeur insérée, pas encore enregistrée.",
+    "refusal": {
+      "unit": "L'unité de ce résultat ne convient pas à ce champ.",
+      "negative": "Ce champ n'accepte pas de valeur négative.",
+      "zero": "Ce résultat est nul ou trop petit pour ce champ.",
+      "too_large": "Ce résultat dépasse la valeur maximale de ce champ."
+    },
+    "open_note": "Ajouter une note dans le champ « {{field}} »",
+    "added": "Texte ajouté à la fin du champ",
+    "visible": "Votre note est privée ; ce texte sera lu par toutes les personnes qui ont accès au document.",
+    "other_note": "Autre note",
+    "confirm_note": "Ajouter au champ",
+    "done_note": "« {{field}} » : texte ajouté, pas encore enregistré.",
+    "too_long_one": "Trop long d'un caractère pour ce champ.",
+    "too_long_other": "Trop long de {{count}} caractères pour ce champ.",
+    "search_more_one": "{{count}} note. Recherchez pour trouver les autres.",
+    "search_more_other": "{{count}} notes. Recherchez pour trouver les autres."
   }
 }

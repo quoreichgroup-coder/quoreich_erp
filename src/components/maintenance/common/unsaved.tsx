@@ -85,15 +85,19 @@ function useTouched(inside: (target: Element) => boolean) {
       document.removeEventListener("click", clicked);
     };
   }, []);
-  return { touched, reset: useCallback(() => setTouched(false), []) };
+  return { touched, touch: useCallback(() => setTouched(true), []), reset: useCallback(() => setTouched(false), []) };
 }
+
+const TouchContext = createContext<() => void>(() => {});
+/** Pour une valeur écrite dans la fenêtre sans frappe (résultat inséré) : elle compte comme une saisie à enregistrer. */
+export const useMarkUnsaved = () => useContext(TouchContext);
 
 const CloseContext = createContext<{ request: () => void; busy: boolean }>({ request: () => {}, busy: false });
 
 /** Fenêtre de saisie : `onClose` n'est appelé qu'après confirmation si quelque chose a été saisi, jamais pendant l'envoi. */
 export function GuardedDialog({ busy = false, onClose, children }: { busy?: boolean; onClose: () => void; children: ReactNode }) {
   // Une fenêtre de saisie est modale : toute saisie dans une fenêtre (la question de confirmation n'en est pas une) est la sienne.
-  const { touched } = useTouched((target) => target.closest('[role="dialog"]') !== null);
+  const { touched, touch } = useTouched((target) => target.closest('[role="dialog"]') !== null);
   useUnsaved(touched, "dialog");
   // Un refus affiché appartient à la fenêtre qui l'a reçu : une fenêtre qui s'ouvre ou se ferme repart sans message.
   useEffect(() => { clearDialogError(); return clearDialogError; }, []);
@@ -109,7 +113,7 @@ export function GuardedDialog({ busy = false, onClose, children }: { busy?: bool
     });
   }, [busy, touched, onClose]);
   return <CloseContext.Provider value={{ request, busy }}>
-    <Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog>
+    <TouchContext.Provider value={touch}><Dialog open onOpenChange={(next) => { if (!next) request(); }}>{children}</Dialog></TouchContext.Provider>
   </CloseContext.Provider>;
 }
 
