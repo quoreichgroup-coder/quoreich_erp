@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -43,6 +43,9 @@ export function ProductionRoutings({ tenant, mode = "prepare" }: { tenant: strin
   const [calculating, setCalculating] = useState(false);
   const reviewTrigger = useRef<HTMLButtonElement | null>(null);
   const [filter, setFilter] = usePersistentState<string>(`production:${tenant}:${user?.id ?? ""}:routings:${mode}:state`, mode === "review" ? "submitted" : "");
+  // Le tableau de bord demande les fiches soumises : son lien prime sur le dernier filtre choisi.
+  const asked = useSearchParams()[0].get("state");
+  useEffect(() => { if (asked) setFilter(asked); }, [asked, setFilter]);
   const busy = useRef(false);
   const request = useRef<{ signature: string; id: string } | null>(null);
   async function open(id: string) {

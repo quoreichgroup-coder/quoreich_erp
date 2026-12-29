@@ -227,6 +227,7 @@ class SchemaMigrationIT {
           "production_item_policies", "production_orders", "production_order_components", "production_order_operations",
           "production_order_confirmations", "production_order_movements", "production_order_events", "production_order_requests",
           "production_wip_runs", // V382
+          "production_signals", // V556
           "stock_revaluations", // V551
           // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
           "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
@@ -1051,6 +1052,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",
           // V347 — inventaire par emplacement.
@@ -1448,6 +1450,9 @@ class SchemaMigrationIT {
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",
           "production_orders/trg_pp_order_availability_check", // V384
           "document_attachments/trg_pp_attachment_guard", // V555
+          "production_orders/trg_pp_signal", "production_wip_runs/trg_pp_signal", "production_boms/trg_pp_signal", "production_routings/trg_pp_signal", "production_versions/trg_pp_signal", // V556
+          "production_signals/trg_zz_realtime_notify", "production_order_requests/trg_pp_purge_requests", "production_bom_requests/trg_pp_purge_requests",
+          "production_resource_requests/trg_pp_purge_requests", "production_routing_requests/trg_pp_purge_requests", "production_version_requests/trg_pp_purge_requests",
           "purchase_requisitions/trg_a_purchase_requisition_number", "purchase_orders/trg_a_purchase_order_number",
           "goods_receipts/trg_a_goods_receipt_number", "gr_lines/trg_gr_line_bin",
           "warehouses/trg_guard_warehouse_site", "sites/trg_guard_site",

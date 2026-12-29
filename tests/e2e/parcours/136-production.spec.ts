@@ -12,7 +12,8 @@ import { assurerRoleApprobateur, pageApprobateur } from "./actions";
 test.skip(!identifiants() || !identifiants("approbateur"), "identifiants des comptes de test absents");
 test.describe.configure({ mode: "serial" });
 
-const ROLE = "Approbateur Production";
+/** Rôle standard (V556) : approuve, fabrique et clôture, sans accès aux paramètres. */
+const ROLE = "Responsable de production";
 const produit = `Produit fini ${RUN}`, composant = `Composant ${RUN}`, site = `Usine ${RUN}`, depot = `PP-${RUN}`;
 const poste = `LG${RUN}`.slice(0, 20);
 const LARGEUR = 390;
@@ -78,21 +79,6 @@ async function activerModules(page: Page) {
   }
 }
 
-/** Aucun rôle standard n'approuve en Production : la société crée le sien, avec la lecture et l'approbation. */
-async function assurerRole(page: Page) {
-  await page.goto("/settings?tab=roles");
-  await expect(page.getByTestId("new-role-form")).toBeVisible();
-  if (await page.getByRole("button", { name: new RegExp(`^${ROLE}`) }).count()) return;
-  await page.getByTestId("new-role-form").getByLabel("Nouveau rôle").fill(ROLE);
-  await page.getByTestId("btn-create-role").click();
-  const detail = page.getByTestId("role-detail");
-  await expect(detail.getByRole("heading", { name: ROLE })).toBeVisible();
-  for (const droit of ["production.read", "production.approve"]) await detail.getByTestId(`perm-${droit}`).check();
-  await detail.getByTestId("btn-save-permissions").click();
-  await expect(detail.getByText("Droits (2)")).toBeVisible();
-  await expect(detail.getByTestId("btn-save-permissions")).toHaveCount(0);
-}
-
 async function creerArticle(page: Page, nom: string, mode: "purchased" | "manufactured") {
   await page.goto("/inventory/master-data");
   await page.getByRole("button", { name: "Nouvel article" }).click();
@@ -139,7 +125,6 @@ test("production : des articles à la version productive approuvée par un tiers
   await page.goto("/");
   await verifierSocieteE2E(page);
   await activerModules(page);
-  await assurerRole(page);
   await assurerRoleApprobateur(browser, baseURL, page, ROLE);
 
   obs.etape("dépôt, produit fabriqué, composant acheté sans stock ni coût");
@@ -339,7 +324,7 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
 
   obs.etape("en-cours du jour : 500 − 100 + 1 500 = 1 900");
   const fiche = page.url();
-  await page.getByRole("tab", { name: "En-cours de fin de mois" }).click();
+  await page.getByRole("tab", { name: "Comptabilisation", exact: true }).click();
   await page.locator("#production-wip-month").fill(new Date().toISOString().slice(0, 7));
   const enCours = page.getByRole("table", { name: "En-cours de fabrication en fin de période" }).getByRole("row").filter({ hasText: produit });
   await expect(enCours.getByRole("cell").last()).toHaveText(/^1\s900$/);
@@ -425,7 +410,7 @@ test("production : besoin du programme directeur converti en ordres, un à un pu
 
   obs.etape("prévision de 10 enregistrée et publiée au programme directeur");
   const besoin = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
-  await page.goto("/production/reporting?tab=forecast-preview");
+  await page.goto("/production/transactions?tab=forecast-preview");
   await page.getByLabel("Fichier de prévisions").setInputFiles({ name: `pdp-${RUN}.csv`, mimeType: "text/csv",
     buffer: Buffer.from(`source_ref;site_code;item_code;need_date;quantity\r\nPDP-${RUN};${codeSite};${codeProduit};${besoin};10\r\n`) });
   await page.getByRole("button", { name: "Enregistrer une version" }).click();
@@ -630,13 +615,53 @@ test("production : ordre simple terminé en deux gestes au téléphone, modifié
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
+test("production : le responsable, sans droit d'administrateur, part du tableau de bord et déroule un ordre entier (V556)", async ({ browser, baseURL }, testInfo) => {
+  test.setTimeout(240_000);
+  const { ctx, page } = await pageApprobateur(browser, baseURL);
+  const obs = surveiller(page);
+  try {
+    obs.etape("tableau de bord : un chiffre ouvre la liste des mêmes lignes");
+    await page.goto("/production");
+    await verifierSocieteE2E(page);
+    const aLancer = page.getByTestId("kpi-production-created").getByRole("link");
+    const nombre = Number(await aLancer.textContent());
+    await testInfo.attach("tableau-de-bord.png", { body: await page.screenshot({ fullPage: true, path: testInfo.outputPath("tableau-de-bord.png") }), contentType: "image/png" });
+    await aLancer.click();
+    await expect(page).toHaveURL(/tab=orders&status=created/);
+    await expect(page.getByTestId("kpi-production-created")).toHaveCount(0);
+    if (nombre > 0) await expect(page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("link", { name: /^OF-/ })).toHaveCount(Math.min(nombre, 15));
+
+    obs.etape("créer, lancer, déclarer, clôturer");
+    await page.goto("/production/transactions?tab=orders");
+    const fiche = await creerOrdre(page, "3");
+    await page.getByRole("button", { name: "Lancer", exact: true }).click();
+    await page.getByRole("button", { name: "Déclarer la production", exact: true }).click();
+    await valider(page, "Enregistrer la production");
+    await expect(fiche).toContainText("3 en stock");
+    await agir(page, "Fin technique");
+    await expect(fiche).toContainText("Terminé");
+    await agir(page, "Clôturer");
+    await valider(page, "Clôturer");
+    await expect(fiche).toContainText("Clôturé");
+
+    obs.etape("quatre groupes d'onglets, paramètres en lecture seule");
+    for (const groupe of ["Planification", "Approbations", "Comptabilisation", "Ordres"]) {
+      await page.getByRole("tab", { name: groupe, exact: true }).click();
+      await expect(page.getByRole("tab", { name: groupe, exact: true })).toHaveAttribute("aria-selected", "true");
+    }
+    await page.goto("/production/settings?tab=rules");
+    await expect(page.locator("#production-auto-receipt")).toBeDisabled();
+  } finally { await obs.joindre(testInfo); await ctx.close(); }
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
 const PAGES = [
   "/production",
-  ...["orders", "conversion", "wip", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
+  ...["orders", "forecast-preview", "demand-plans", "conversion", "wip", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
   ...["boms", "sites", "resources", "routings", "versions"].map((t) => `/production/master-data?tab=${t}`),
-  ...["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"].map((t) => `/production/reporting?tab=${t}`),
+  ...["requirements", "routing-times", "version-requirements", "genealogy"].map((t) => `/production/reporting?tab=${t}`),
   ...["history", "routing-history", "resource-history", "version-history"].map((t) => `/production/control?tab=${t}`),
-  ...["rules", "access"].map((t) => `/production/settings?tab=${t}`),
+  ...["rules", "posting", "access"].map((t) => `/production/settings?tab=${t}`),
 ];
 
 test("production : toutes les pages et le détail d'un ordre à la largeur d'un téléphone", async ({ page }, testInfo) => {

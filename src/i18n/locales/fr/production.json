@@ -234,16 +234,16 @@
     "orders": "Ordres de fabrication",
     "conversion": "Programme directeur à convertir",
     "genealogy": "Traçabilité des lots",
-    "wip": "En-cours de fin de mois"
+    "posting": "Comptabilisation"
   },
   "view": {
     "dashboard": {
       "title": "Production",
-      "description": "Suivez la préparation et la validation des nomenclatures de votre entreprise."
+      "description": "Ordres à traiter, retards, composants manquants, en-cours et validations en attente."
     },
     "transactions": {
       "title": "Transactions de production",
-      "description": "Soumettez, approuvez ou rejetez les nomenclatures et les gammes selon vos autorisations."
+      "description": "Fabriquez, planifiez, approuvez les fiches techniques et comptabilisez l’en-cours."
     },
     "master-data": {
       "title": "Données de base de production",
@@ -272,7 +272,11 @@
     "sites": "Gestion des sites",
     "resources": "Rattachement des postes",
     "publish": "Publication du plan et du programme directeur",
-    "settings": "Paramétrage de la production"
+    "settings": "Paramétrage de la production",
+    "order": "Création et lancement des ordres",
+    "execute": "Exécution à l’atelier : sorties, temps, entrées",
+    "close": "Clôture des ordres et en-cours de fin de mois",
+    "export": "Export des listes"
   },
   "allowed": "Autorisé",
   "notAllowed": "Non autorisé",
@@ -280,16 +284,6 @@
   "manageRoles": "Gérer les rôles",
   "manageModules": "Gérer les activations",
   "replacementPolicy": "Une révision approuvée conserve sa composition. L’approbation d’une remplaçante clôture sa période avec historique, sous réserve des dépendances parentes.",
-  "dashboard": {
-    "draft": "Brouillons",
-    "submitted": "À valider",
-    "approved": "Approuvées",
-    "rejected": "Rejetées"
-  },
-  "dashboardScope": "Les compteurs portent sur toutes les nomenclatures de l’entreprise courante, toutes révisions comprises.",
-  "openMasterData": "Ouvrir les données de base",
-  "openReviews": "Ouvrir les validations",
-  "openRequirements": "Calculer les besoins composants",
   "routingReview": {
     "title": "Validation de {{code}} · Révision {{revision}} · {{state}}",
     "source": "Gamme source : {{code}} · Révision {{revision}}",
@@ -527,7 +521,8 @@
       "allow_future_dates": "Accepter les dates futures à l'atelier",
       "close_control": "Production dans la clôture du grand livre",
       "missing_cost_control": "Composant sans coût moyen au lancement",
-      "auto_receipt": "Entrée automatique du produit fini"
+      "auto_receipt": "Entrée automatique du produit fini",
+      "request_retention_days": "Conservation des réponses rejouables (jours)"
     },
     "help": {
       "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Activé : les composants des pièces bonnes et du rebut sortent à la dernière opération. Désactivé : chaque sortie est saisie.",
@@ -538,7 +533,8 @@
       "allow_future_dates": "Désactivé : une sortie, une confirmation, une entrée ou une clôture datée de demain est refusée.",
       "close_control": "Ordres terminés à clôturer, en-cours du mois à comptabiliser ou à refaire.",
       "missing_cost_control": "Un composant sans coût moyen compte pour 0 : le produit entre en stock sous-évalué.",
-      "auto_receipt": "Activé : la confirmation finale de la dernière opération propose d'entrer les pièces bonnes en stock. Désactivé : l'entrée se choisit à chaque fois."
+      "auto_receipt": "Activé : la confirmation finale de la dernière opération propose d'entrer les pièces bonnes en stock. Désactivé : l'entrée se choisit à chaque fois.",
+      "request_retention_days": "Protège d’un double enregistrement après une coupure réseau. De 30 à 3650 jours ; les réponses plus anciennes sont effacées."
     },
     "itemPolicyForm": "Régler un article",
     "itemPolicyItem": "Article stocké",
@@ -827,5 +823,52 @@
       "up": "Quantité produite"
     },
     "expiry": "Péremption"
+  },
+  "group": {
+    "orders": "Ordres",
+    "planning": "Planification",
+    "reviews": "Approbations",
+    "posting": "Comptabilisation"
+  },
+  "pilot": {
+    "tile": {
+      "created": "Ordres à lancer",
+      "released": "Ordres en cours",
+      "late": "Ordres en retard",
+      "missing": "Composants manquants",
+      "completed": "Ordres à clôturer",
+      "boms": "Nomenclatures à valider",
+      "routings": "Gammes à valider",
+      "versions": "Versions à valider"
+    },
+    "wip": "En-cours de fabrication à ce jour",
+    "wipState": {
+      "none": "Aucun en-cours à comptabiliser au {{date}}.",
+      "to_post": "À comptabiliser au {{date}} : {{total}}.",
+      "posted": "Comptabilisé au {{date}} : {{total}}.",
+      "stale": "À annuler et refaire au {{date}} : des faits ont changé."
+    },
+    "openWip": "Ouvrir la comptabilisation",
+    "lateTitle": "Ordres en retard",
+    "lateHelp": "Créés ou lancés, date de besoin dépassée.",
+    "lateEmpty": "Aucun ordre en retard.",
+    "remaining": "Reste à fabriquer",
+    "delay": "Retard",
+    "delayDays": "Retard (jours)",
+    "days_one": "{{count}} jour",
+    "days_other": "{{count}} jours",
+    "export": "Exporter les retards",
+    "trend": "Respect des dates de besoin",
+    "trendHelp": "Ordres finis par mois. La fin est la date de la dernière confirmation.",
+    "trendEmpty": "Aucun ordre daté n’a été fini sur les six derniers mois.",
+    "trendTable": "Voir les chiffres",
+    "month": "Mois",
+    "onTime": "À temps",
+    "lateDone": "En retard",
+    "noDue": "Sans date de besoin",
+    "undated_one": "{{count}} ordre fini sans date de besoin : son respect ne se mesure pas.",
+    "undated_other": "{{count}} ordres finis sans date de besoin : leur respect ne se mesure pas.",
+    "partial": "* Mois en cours, incomplet.",
+    "postingRight": "Le paramétrage des comptes demande un droit de comptabilité."
   }
 }

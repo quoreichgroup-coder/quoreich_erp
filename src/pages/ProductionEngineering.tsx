@@ -10,8 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { ModulePostingSettings } from "@/components/AccountSets";
+import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { canAccessPage } from "@/lib/module-access";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -19,6 +21,7 @@ import { usePersistentState } from "@/hooks/use-persistent-state";
 import { ProductionBomEditor as Editor } from "@/components/production/ProductionBomEditor";
 import { ProductionBomStructure as Structure } from "@/components/production/ProductionBomStructure";
 import { ProductionBomReview } from "@/components/production/ProductionBomReview";
+import { ProductionDashboard } from "@/components/production/ProductionDashboard";
 import { ProductionResources } from "@/components/production/ProductionResources";
 import { ProductionRoutings } from "@/components/production/ProductionRoutings";
 import { ProductionVersions } from "@/components/production/ProductionVersions";
@@ -33,9 +36,13 @@ import type { ProductionBom as Bom, ProductionBomSummary, ProductionContext as C
 
 export type ProductionView = "dashboard" | "transactions" | "master-data" | "reporting" | "control" | "settings";
 const VIEW_TABS: Record<ProductionView, string[]> = {
-  dashboard: [], transactions: ["orders", "conversion", "wip", "reviews", "routing-reviews", "version-reviews"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"],
-  control: ["history", "routing-history", "resource-history", "version-history"], settings: ["rules", "access"],
+  dashboard: [], transactions: ["orders", "forecast-preview", "demand-plans", "conversion", "reviews", "routing-reviews", "version-reviews", "wip"], "master-data": ["boms", "sites", "resources", "routings", "versions"], reporting: ["requirements", "routing-times", "version-requirements", "genealogy"],
+  control: ["history", "routing-history", "resource-history", "version-history"], settings: ["rules", "posting", "access"],
 };
+/** Transactions : quatre groupes, puis les onglets du groupe. Les valeurs de `?tab=` ne changent pas. */
+const TRANSACTION_GROUPS = { orders: ["orders"], planning: ["forecast-preview", "demand-plans", "conversion"], reviews: ["reviews", "routing-reviews", "version-reviews"], posting: ["wip"] };
+/** Onglets déplacés des Rapports vers les Transactions (V556) : les anciens liens restent valables. */
+const MOVED = ["forecast-preview", "demand-plans"];
 
 export default function ProductionEngineering({ view = "master-data" }: { view?: ProductionView }) {
   const { t } = useTranslation("production");
@@ -46,7 +53,8 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
   const tab = tabs.includes(params.get("tab") ?? "") ? params.get("tab")! : tabs[0] ?? "";
   const workspaceKey = `${tenant.data}:${user?.id ?? ""}:${view}:${tab}`;
   const content = tenant.isError ? <div role="alert"><p>{tenant.error?.message}</p><Button onClick={() => void tenant.refetch()}>{t("retry")}</Button></div>
-    : tenant.data ? view === "master-data" && tab === "resources"
+    : tenant.data ? view === "dashboard" ? <ProductionDashboard key={workspaceKey} tenant={tenant.data} />
+      : view === "master-data" && tab === "resources"
       ? <ProductionResources key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "routings" ? <ProductionRoutings key={workspaceKey} tenant={tenant.data} />
       : view === "master-data" && tab === "versions" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} />
@@ -55,8 +63,8 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
       : view === "transactions" && tab === "conversion" ? <ProductionConversion key={workspaceKey} tenant={tenant.data} />
       : view === "transactions" && tab === "version-reviews" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="review" />
       : view === "reporting" && tab === "version-requirements" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="report" />
-      : view === "reporting" && tab === "forecast-preview" ? <ProductionForecastPreview key={workspaceKey} tenant={tenant.data} />
-      : view === "reporting" && tab === "demand-plans" ? <ProductionDemandPlans key={workspaceKey} tenant={tenant.data} />
+      : view === "transactions" && tab === "forecast-preview" ? <ProductionForecastPreview key={workspaceKey} tenant={tenant.data} />
+      : view === "transactions" && tab === "demand-plans" ? <ProductionDemandPlans key={workspaceKey} tenant={tenant.data} />
       : view === "reporting" && tab === "genealogy" ? <ProductionGenealogy key={workspaceKey} tenant={tenant.data} />
       : view === "control" && tab === "version-history" ? <ProductionVersions key={workspaceKey} tenant={tenant.data} mode="history" />
       : view === "transactions" && tab === "routing-reviews" ? <ProductionRoutings key={workspaceKey} tenant={tenant.data} mode="review" />
@@ -64,12 +72,28 @@ export default function ProductionEngineering({ view = "master-data" }: { view?:
       : view === "control" && tab === "routing-history" ? <ProductionRoutings key={workspaceKey} tenant={tenant.data} mode="history" />
       : view === "control" && tab === "resource-history" ? <ProductionResources key={workspaceKey} tenant={tenant.data} readOnly />
       : <Workspace key={workspaceKey} tenant={tenant.data} view={view} tab={tab} /> : <p role="status">{t("loadingTenant")}</p>;
+  if (view === "reporting" && MOVED.includes(params.get("tab") ?? "")) return <Navigate replace to={`/production/transactions?${params}`} />;
+  const open = (value: string) => {
+    const next = new URLSearchParams(params); next.set("tab", value);
+    // Les filtres d'une liste ne suivent pas dans un autre onglet.
+    for (const key of ["order", "status", "search", "late", "missing", "state"]) next.delete(key);
+    setParams(next, { replace: true });
+  };
+  const groups = Object.entries(TRANSACTION_GROUPS);
+  const group = groups.find(([, values]) => values.includes(tab));
+  const list = (values: readonly { value: string; label: string }[], label: string) => <TabsList className="grid h-auto w-full grid-cols-2 overflow-visible sm:flex sm:w-fit sm:flex-wrap" aria-label={label}>
+    {values.map(({ value, label: name }) => <TabsTrigger className="h-auto min-w-0 whitespace-normal break-words px-2 py-2 text-center max-md:min-h-11" key={value} value={value}>{name}</TabsTrigger>)}</TabsList>;
+  const tabLabels = (values: string[]) => values.map(value => ({ value, label: t(`tab.${value}`) }));
   return <PageShell>
     <Breadcrumb items={view === "dashboard" ? [{ label: t("moduleTitle") }] : [{ label: t("moduleTitle"), href: "/production" }, { label: t(`view.${view}.title`) }]} />
     <PageHeader title={t(`view.${view}.title`)} description={t(`view.${view}.description`)} />
-    {tabs.length ? <Tabs value={tab} onValueChange={value => {
-      const next = new URLSearchParams(params); next.set("tab", value); next.delete("order"); setParams(next, { replace: true });
-    }}><TabsList className="grid h-auto w-full grid-cols-2 overflow-visible sm:flex sm:w-fit sm:flex-wrap" aria-label={t(`view.${view}.title`)}>{tabs.map(value => <TabsTrigger className="h-auto min-w-0 whitespace-normal break-words px-2 py-2 text-center" key={value} value={value}>{t(`tab.${value}`)}</TabsTrigger>)}</TabsList>
+    {view === "transactions" && group ? <Tabs value={group[0]} onValueChange={value => open(TRANSACTION_GROUPS[value as keyof typeof TRANSACTION_GROUPS][0])}>
+      {list(groups.map(([value]) => ({ value, label: t(`group.${value}`) })), t(`view.${view}.title`))}
+      <TabsContent className="min-w-0 break-words" value={group[0]}>{group[1].length === 1 ? content : <Tabs value={tab} onValueChange={open}>
+        {list(tabLabels(group[1]), t(`group.${group[0]}`))}
+        <TabsContent className="min-w-0 break-words" value={tab}>{content}</TabsContent>
+      </Tabs>}</TabsContent>
+    </Tabs> : tabs.length ? <Tabs value={tab} onValueChange={open}>{list(tabLabels(tabs), t(`view.${view}.title`))}
       <TabsContent className="min-w-0 break-words" value={tab}>{content}</TabsContent>
     </Tabs> : content}
   </PageShell>;
@@ -114,6 +138,9 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
   const filterSite = typeof storedSite === "string" ? storedSite : "";
   const filterItem = typeof storedItem === "string" ? storedItem : "";
   const filterState = typeof storedState === "string" && ["draft","submitted","approved","rejected"].includes(storedState) ? storedState : "";
+  // Le tableau de bord demande les fiches soumises : son lien prime sur les derniers filtres choisis.
+  const asked = useSearchParams()[0].get("state");
+  useEffect(() => { if (asked) { setFilterState(asked); setFilterSite(""); setFilterItem(""); } }, [asked, setFilterState, setFilterSite, setFilterItem]);
   useEffect(() => { setVisibleCount(100); }, [filterSite, filterItem, filterState]);
   const [review, setReview] = useState<Bom | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
@@ -176,6 +203,9 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
     </section>
   );
   if (view === "master-data" && tab === "sites") return <div className="space-y-4">{feedback}{sitesPanel}</div>;
+  if (view === "settings" && tab === "posting") return canAccessPage("/journal", access.data)
+    ? <div className="flex min-w-0 flex-col gap-4"><ModulePostingSettings modules={["PRD"]} /><GlTransferPanel module="PRODUCTION" /></div>
+    : <p className="text-sm text-muted-foreground">{t("pilot.postingRight")}</p>;
   if (view === "settings") return <div className="space-y-4">{feedback}{tab === "rules" ? <><ProductionSettingsCard tenant={tenant} /><Card>
     <CardHeader><CardTitle>{t("rulesTitle")}</CardTitle></CardHeader><CardContent className="space-y-3 text-sm">
       <p>{t("inheritedHint")}</p><p>{t("quantityHint")}</p><p>{t("independentReviewHint")}</p><p>{t("replacementPolicy")}</p>
@@ -186,7 +216,8 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
         <Button asChild variant="outline"><Link to="/production/master-data?tab=routings">{t("routings.title")}</Link></Button></div>
     </CardContent></Card></> : <Card><CardHeader><CardTitle>{t("accessTitle")}</CardTitle></CardHeader><CardContent className="min-w-0 space-y-4">
       <dl className="grid gap-3 sm:grid-cols-2">{([
-        ["read", true], ["prepare", c.can_manage], ["approve", c.can_approve], ["sites", c.can_manage_sites],
+        ["read", true], ["prepare", c.can_manage], ["approve", c.can_approve],
+        ...(["order", "execute", "close", "export"] as const).map(code => [code, access.data?.permissions.includes(`production.${code}`) ?? false] as const), ["sites", c.can_manage_sites],
         ["resources", access.data?.permissions.includes("production.resources_manage") ?? false],
         ["publish", access.data?.permissions.includes("production.plan_publish") ?? false],
         ["settings", access.data?.permissions.includes("production.settings") ?? false],
@@ -195,15 +226,6 @@ function Workspace({ tenant, view, tab }: { tenant: string; view: ProductionView
       {canAccessPage("/settings?tab=roles", access.data) && <Button asChild variant="outline"><Link to="/settings?tab=roles">{t("manageRoles")}</Link></Button>}
       {canAccessPage("/admin/modules", access.data) && <Button asChild variant="outline"><Link to="/admin/modules">{t("manageModules")}</Link></Button>}
     </CardContent></Card>}</div>;
-  if (view === "dashboard") return <div className="min-w-0 space-y-4 break-words">{feedback}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{(["draft", "submitted", "approved", "rejected"] as const).map(state =>
-      <Card key={state}><CardHeader><CardTitle className="text-sm">{t(`dashboard.${state}`)}</CardTitle></CardHeader>
-        <CardContent className="text-2xl font-semibold tabular-nums">{listing.data.filter(bom => bom.state === state).length}</CardContent></Card>)}</div>
-    <p className="text-sm text-muted-foreground">{t("dashboardScope")}</p>
-    <div className="flex flex-wrap gap-3"><Button asChild><Link to="/production/master-data">{t("openMasterData")}</Link></Button>
-      <Button asChild variant="outline"><Link to="/production/transactions">{t("openReviews")}</Link></Button>
-      <Button asChild variant="outline"><Link to="/production/reporting">{t("openRequirements")}</Link></Button></div>
-  </div>;
   const master = view === "master-data";
   const canReview = master || view === "transactions";
   const readOnlyContext = master ? c : { ...c, can_manage: false };

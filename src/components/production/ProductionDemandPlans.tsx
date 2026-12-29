@@ -37,7 +37,7 @@ export function ProductionDemandPlans({ tenant }: { tenant: string }) {
     {refresh}
     <MpsSnapshots tenant={tenant} />
     {rows.length === 0 ? <div className="space-y-2"><p>{t("demandPlans.empty")}</p>
-      <Button asChild variant="outline"><Link to="/production/reporting?tab=forecast-preview">{t("demandPlans.startForecast")}</Link></Button>
+      <Button asChild variant="outline"><Link to="/production/transactions?tab=forecast-preview">{t("demandPlans.startForecast")}</Link></Button>
     </div> : <Table aria-label={t("demandPlans.title")} mobileColumns={[
       { label: t("demandPlans.columns.version"), kind: "primary", wide: true },
       { label: t("demandPlans.columns.date") }, { label: t("demandPlans.columns.site") },

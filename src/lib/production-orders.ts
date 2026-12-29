@@ -26,9 +26,19 @@ export interface ProductionOrder {
   components?: OrderComponent[]; operations?: OrderOperation[]; confirmations?: OrderConfirmation[]; movements?: OrderMovement[]; events?: OrderEvent[];
 }
 export interface OrderContext {
-  tenant_id: string; can_order: boolean; can_execute: boolean; can_close: boolean; settings?: { auto_receipt?: boolean };
+  tenant_id: string; can_order: boolean; can_execute: boolean; can_close: boolean; can_export?: boolean; settings?: { auto_receipt?: boolean };
   versions: { id: string; code: string; name: string; item_code: string; item_name: string; site_name: string; unit_name: string }[];
   warehouses: { id: string; code: string; name: string }[];
+}
+
+export interface ProductionMonth { month: string; partial: boolean; on_time: number; late: number; no_due: number }
+/** Tableau de bord (V556). `wip` et `reviews` : absents sans droit de lecture, de préparation ou de clôture. */
+export interface ProductionDashboardData {
+  tenant_id: string; today: string;
+  orders: { created: number; released: number; completed: number; late: number; missing: number };
+  wip: { value: Num; month_end: string; month_total: Num; month_state: "none" | "to_post" | "posted" | "stale" } | null;
+  reviews: { boms: number; routings: number; versions: number } | null;
+  months: ProductionMonth[];
 }
 
 export const num = (value: Num | null | undefined) => Number(value ?? 0) || 0;

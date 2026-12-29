@@ -13,7 +13,7 @@ type Flag = "approval_second_person" | "backflush_default" | "require_activity_r
   | "check_confirmed_quantity" | "allow_future_dates" | "auto_receipt";
 const CLOSE_CONTROLS = ["off", "info", "warning", "block"] as const;
 const MISSING_COST = ["off", "warning", "block"] as const;
-type Values = Record<Flag, boolean> & { over_receipt_pct: number | string; close_control: typeof CLOSE_CONTROLS[number]; missing_cost_control: typeof MISSING_COST[number] };
+type Values = Record<Flag, boolean> & { over_receipt_pct: number | string; request_retention_days: number | string; close_control: typeof CLOSE_CONTROLS[number]; missing_cost_control: typeof MISSING_COST[number] };
 // release_requires_availability was removed by V384: the release follows the Stock availability check. Its label stays for past events.
 const FLAGS: Flag[] = ["approval_second_person", "backflush_default", "require_activity_rate", "check_confirmed_quantity", "auto_receipt", "allow_future_dates"];
 const SWITCH_ID: Record<Flag, string> = { approval_second_person: "production-second-person", backflush_default: "production-backflush-default",
@@ -47,7 +47,8 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
   const s = query.data;
   const flag = (k: Flag) => draft[k] ?? s[k];
   const pct = String(draft.over_receipt_pct ?? s.over_receipt_pct ?? 0);
-  const changes = Object.fromEntries(Object.entries(draft).filter(([k, v]) => String(v) !== String(s[k as keyof Values])));
+  const changes = Object.fromEntries(Object.entries(draft).filter(([k, v]) => String(v) !== String(s[k as keyof Values]))
+    .map(([k, v]) => [k, k === "request_retention_days" ? Number(v) : v]));
   const changed = Object.keys(changes).length > 0;
   async function save() {
     setPending(true); setError(""); setSuccess("");
@@ -98,6 +99,12 @@ export function ProductionSettingsCard({ tenant }: { tenant: string }) {
           {CLOSE_CONTROLS.map(k => <option key={k} value={k}>{t(`settingsCard.closeControl.${k}`)}</option>)}
         </select>
         <span className="text-muted-foreground">{t("settingsCard.help.close_control")}</span>
+      </div>
+      <div className="grid max-w-md gap-1">
+        <label className="font-medium" htmlFor="production-retention">{t("settingsCard.field.request_retention_days")}</label>
+        <Input id="production-retention" type="number" min={30} max={3650} step={1} className="max-w-32" disabled={!s.can_edit || pending} value={String(draft.request_retention_days ?? s.request_retention_days ?? 90)}
+          onChange={event => { setDraft(d => ({ ...d, request_retention_days: event.target.value })); setSuccess(""); }} />
+        <span className="text-muted-foreground">{t("settingsCard.help.request_retention_days")}</span>
       </div>
       {!s.can_edit && <p className="text-muted-foreground">{t("settingsCard.readOnly")}</p>}
       {s.can_edit && changed && <form className="space-y-2" onSubmit={event => { event.preventDefault(); void save(); }}>
