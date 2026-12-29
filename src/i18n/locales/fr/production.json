@@ -520,7 +520,8 @@
       "close_control": "Production dans la clôture du grand livre",
       "missing_cost_control": "Composant sans coût moyen au lancement",
       "auto_receipt": "Entrée automatique du produit fini",
-      "request_retention_days": "Conservation des réponses rejouables (jours)"
+      "request_retention_days": "Conservation des réponses rejouables (jours)",
+      "confirmation_times_required": "Exiger les heures de début et de fin"
     },
     "help": {
       "backflush_default": "Valeur par défaut des nouveaux ordres ; un article peut avoir son propre réglage. Activé : les composants des pièces bonnes et du rebut sortent à la dernière opération. Désactivé : chaque sortie est saisie.",
@@ -532,7 +533,8 @@
       "close_control": "Ordres terminés à clôturer, en-cours du mois à comptabiliser ou à refaire.",
       "missing_cost_control": "Un composant sans coût moyen compte pour 0 : le produit entre en stock sous-évalué.",
       "auto_receipt": "Activé : la confirmation finale de la dernière opération propose d'entrer les pièces bonnes en stock. Désactivé : l'entrée se choisit à chaque fois.",
-      "request_retention_days": "Protège d’un double enregistrement après une coupure réseau. De 30 à 3650 jours ; les réponses plus anciennes sont effacées."
+      "request_retention_days": "Protège d’un double enregistrement après une coupure réseau. De 30 à 3650 jours ; les réponses plus anciennes sont effacées.",
+      "confirmation_times_required": "Activé : une confirmation avec quantité ou temps demande ses heures. Désactivé : elles restent facultatives, et le calcul des Arrêts signale les confirmations sans heures."
     },
     "itemPolicyForm": "Régler un article",
     "itemPolicyItem": "Article stocké",
@@ -789,7 +791,15 @@
     "noMatch": "Aucun ordre ne correspond à ce filtre.",
     "search": "Rechercher (numéro, article)",
     "allStatuses": "Tous les statuts",
-    "truncated": "{{shown}} ordres affichés sur {{total}}. Affinez la recherche."
+    "truncated": "{{shown}} ordres affichés sur {{total}}. Affinez la recherche.",
+    "hours": "Heures de travail",
+    "hoursOf": "Heures de travail, {{operation}}",
+    "started_at": "Début du travail",
+    "ended_at": "Fin du travail",
+    "withTimes": "Saisir les heures de début et de fin",
+    "timesHelp": "Facultatif, à l'heure du site. Les minutes se calculent, vous pouvez en retirer une pause.",
+    "timesRequired": "Exigé par les paramètres de Production, à l'heure du site. Les minutes se calculent, vous pouvez en retirer une pause.",
+    "timesOrder": "La fin doit suivre le début."
   },
   "conversion": {
     "title": "Programme directeur à convertir",

@@ -520,7 +520,8 @@
       "close_control": "Production in the general ledger close",
       "missing_cost_control": "Component without average cost at release",
       "auto_receipt": "Automatic receipt of the finished product",
-      "request_retention_days": "Retention of replayable responses (days)"
+      "request_retention_days": "Retention of replayable responses (days)",
+      "confirmation_times_required": "Require start and end times"
     },
     "help": {
       "backflush_default": "Default for new orders; an item may have its own setting. On: components of both yield and scrap are issued at the last operation. Off: every issue is entered.",
@@ -532,7 +533,8 @@
       "close_control": "Completed orders to close, work in progress of the month to post or to redo.",
       "missing_cost_control": "A component without average cost counts as 0: the product enters stock undervalued.",
       "auto_receipt": "On: the final confirmation of the last operation proposes to receive the good parts into stock. Off: the receipt is chosen each time.",
-      "request_retention_days": "Prevents a double entry after a network failure. From 30 to 3650 days; older responses are deleted."
+      "request_retention_days": "Prevents a double entry after a network failure. From 30 to 3650 days; older responses are deleted.",
+      "confirmation_times_required": "On: a confirmation with a quantity or time needs its hours. Off: they stay optional, and the Downtime calculation flags confirmations without hours."
     },
     "itemPolicyForm": "Set an item",
     "itemPolicyItem": "Stocked item",
@@ -789,7 +791,15 @@
     "noMatch": "No order matches this filter.",
     "search": "Search (number, item)",
     "allStatuses": "All statuses",
-    "truncated": "{{shown}} orders shown out of {{total}}. Refine the search."
+    "truncated": "{{shown}} orders shown out of {{total}}. Refine the search.",
+    "hours": "Working hours",
+    "hoursOf": "Working hours, {{operation}}",
+    "started_at": "Work started",
+    "ended_at": "Work ended",
+    "withTimes": "Enter start and end times",
+    "timesHelp": "Optional, in site time. Minutes are calculated, and you can take out a break.",
+    "timesRequired": "Required by the Production settings, in site time. Minutes are calculated, and you can take out a break.",
+    "timesOrder": "The end must follow the start."
   },
   "conversion": {
     "title": "Master schedule to convert",
