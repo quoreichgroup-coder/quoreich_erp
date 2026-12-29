@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { RUN, surveiller } from "./outils";
-import { choisir, enregistrer, siteEtPoste } from "../sur-site/arrets-outils";
+import { choisir, enregistrer, filtrer, motifs, siteEtPoste } from "../sur-site/arrets-outils";
 
 /*
  * V560 et V561 : un quart d'hier, 08:00 à 18:00 (600 min), sur un concasseur. Constat oublié puis retiré, heures corrigées,
@@ -58,12 +58,7 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
   await expect(proposition).toBeAttached();
   await equipement.fill(await proposition.getAttribute("value") ?? "");
   await enregistrer(page);
-  await page.getByRole("tab", { name: "Motifs" }).click();
-  const proposer = page.getByRole("button", { name: "Proposer une liste de départ" });
-  const panne = page.getByRole("table").locator("tbody tr").filter({ hasText: "PANNE-MECA" });
-  await expect(proposer.or(panne)).toBeVisible();
-  if (await proposer.isVisible()) await proposer.click();
-  await expect(panne).toBeVisible();
+  await motifs(page);
   await page.getByRole("tab", { name: "Quarts" }).click();
   await page.getByRole("button", { name: "Ajouter un quart" }).click();
   await d.getByLabel("Code", { exact: true }).fill(`J${S}`);
@@ -102,7 +97,7 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
   obs.etape("constat retiré avec motif : il reste écrit, il ne prouve plus rien");
   await constats();
   await d.getByRole("button", { name: /^Retirer le constat/ }).click();
-  await d.getByLabel("Motif du retrait").fill("Autre machine");
+  await d.getByLabel("Motif", { exact: true }).fill("Autre machine");
   await d.getByRole("button", { name: "Confirmer le retrait" }).click();
   await expect(d.getByText(/Retiré le .* : Autre machine/)).toBeVisible();
 
@@ -114,7 +109,9 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
   await d.getByLabel("Début de l'arrêt").fill(`${HIER}T09:30`);
   await d.getByLabel("Motif de la correction").fill("Heure relue sur le cahier de quart");
   await d.getByRole("button", { name: "Enregistrer la correction" }).click();
+  await d.getByRole("tab", { name: /Historique/ }).click();
   await expect(d.getByRole("region", { name: "Historique" })).toContainText("Heure relue sur le cahier de quart");
+  await d.getByRole("tab", { name: /Avis/ }).click();
   await d.getByRole("checkbox", { name: /C'est une panne/ }).check();
   await d.getByRole("button", { name: "Créer un avis" }).click();
   const avis = d.getByRole("link", { name: /^AV/ });
@@ -129,6 +126,7 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
 
   obs.etape("le point change de ligne aujourd'hui : hier reste sur l'ancienne");
   await page.goto("/downtime/master-data?tab=points");
+  await filtrer(page, "downtime-points", "code", `P${S}`);
   await page.getByRole("button", { name: `Modifier P${S}` }).click();
   await choisir(page, "Ligne", `M${S}`);
   await choisir(page, "Poste de production", `W${S}`);

@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { RUN, surveiller } from "../parcours/outils";
-import { choisir, enregistrer, siteEtPoste } from "./arrets-outils";
+import { abandonner, choisir, enregistrer, motifs, siteEtPoste } from "./arrets-outils";
 
 /*
  * V433 sur site : un arrêt réel, de la déclaration à la reprise, avec ses parts de motif, son avis de maintenance, sa
@@ -46,12 +46,7 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await expect(proposition).toBeAttached();
   await equipement.fill(await proposition.getAttribute("value") ?? "");
   await enregistrer(page);
-  await page.getByRole("tab", { name: "Motifs" }).click();
-  const proposer = page.getByRole("button", { name: "Proposer une liste de départ" });
-  const panne = page.getByRole("table").locator("tbody tr").filter({ hasText: "PANNE-MECA" });
-  await expect(proposer.or(panne)).toBeVisible();
-  if (await proposer.isVisible()) await proposer.click();
-  await expect(panne).toBeVisible();
+  await motifs(page);
   await page.getByRole("tab", { name: "Quarts" }).click();
   for (const [code, debut, fin] of [["J", "06:00", "18:00"], ["N", "18:00", "06:00"]]) {
     await page.getByRole("button", { name: "Ajouter un quart" }).click();
@@ -89,7 +84,7 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await declarer(60, 30);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d.getByRole("alert")).toContainText("couvre déjà");
-  await d.getByRole("button", { name: "Annuler" }).click();
+  await abandonner(page);
   await declarer(300, 240);
   await enregistrer(page);
   await expect(registre).toHaveCount(2);
@@ -107,16 +102,19 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await motif(1, "PANNE-MECA");
   await d.getByLabel("Fin de la part 1").fill(ilYA(60));
   await d.getByRole("button", { name: "Enregistrer les motifs" }).click();
-  await expect(d.getByText("Motifs modifiés")).toBeVisible();
+  await expect(page.getByText("Motifs enregistrés").first()).toBeVisible();
   await expect(d.getByLabel("Motif 2", { exact: true })).toHaveValue("");
   await d.getByRole("button", { name: "Créer un avis" }).click();
   await expect(d.getByRole("button", { name: "Délier" })).toBeVisible();
+  await d.getByRole("tab", { name: "Pièces jointes" }).click();
   await d.getByTestId("attachments").locator("input[type=file]").setInputFiles({ name: "machoire.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
   await d.getByTestId("attachments").getByRole("button", { name: /Joindre|Ajouter/ }).click();
   await expect(d.getByTestId("attachment-row")).toContainText("machoire.png");
 
   obs.etape("relecture après rechargement et export");
+  await page.keyboard.press("Escape");
+  await expect(d).toBeHidden();
   await page.reload();
   await choisir(page, "Filtrer par point", `P${S}`);
   await expect(registre).toHaveCount(2);
@@ -125,7 +123,9 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await principal.getByRole("button").click();
   await expect(d.getByLabel("Motif 1", { exact: true })).not.toHaveValue("");
   await expect(d.getByRole("button", { name: "Délier" })).toBeVisible();
+  await d.getByRole("tab", { name: "Pièces jointes" }).click();
   await expect(d.getByTestId("attachment-row")).toHaveCount(1);
+  await d.getByRole("tab", { name: /Temps par quart/ }).click();
   await expect(d.getByRole("region", { name: "Temps par quart" })).toContainText(new RegExp(`[JN]${S}`));
   await page.keyboard.press("Escape");
   const fichier = page.waitForEvent("download");
@@ -134,8 +134,9 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
 
   obs.etape("annulation motivée et marche constatée");
   await registre.filter({ hasNotText: "1 h 50" }).getByRole("button").click();
-  await d.getByLabel("Motif d'annulation").fill("Saisie en double");
   await d.getByRole("button", { name: "Annuler l'arrêt" }).click();
+  await page.getByRole("dialog", { name: "Annuler l'arrêt" }).getByLabel("Motif").fill("Saisie en double");
+  await page.getByRole("dialog", { name: "Annuler l'arrêt" }).getByRole("button", { name: "Annuler l'arrêt" }).click();
   await expect(d.getByText("Annulé : Saisie en double")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(registre.filter({ hasText: "Annulé" })).toHaveCount(1);
