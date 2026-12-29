@@ -2143,11 +2143,6 @@
               "desc": "Constater la marche et déclarer un arrêt"
             },
             {
-              "path": "/downtime/import",
-              "name": "Import CSV",
-              "desc": "Phase pilote : contrôler un fichier d'essai, sans créer d'arrêt"
-            },
-            {
               "path": "/downtime/settings",
               "name": "Paramètres",
               "desc": "Calcul, Saisie, Approbation et publication"

@@ -2143,11 +2143,6 @@
               "desc": "Confirm running and report a stop"
             },
             {
-              "path": "/downtime/import",
-              "name": "CSV import",
-              "desc": "Pilot phase: check a test file, without creating any stop"
-            },
-            {
               "path": "/downtime/settings",
               "name": "Settings",
               "desc": "Calculation, Data entry, Approval and publication"

@@ -155,3 +155,15 @@ BEGIN
   END IF;
   PERFORM cron.schedule('qerp-maintenance-preventif', '15 * * * *', 'SELECT count(*) FROM qerp_jobs.eam_scheduling_tick()');
 END $$;
+
+-- Alertes des arrêts (V601) : toutes les dix minutes, la même fonction que l'ordonnanceur de l'API sur site.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    RAISE NOTICE 'pg_cron absent : alertes des arrêts non planifiées';
+  ELSIF to_regprocedure('qerp_jobs.downtime_alert_tick()') IS NULL THEN
+    RAISE NOTICE 'qerp_jobs.downtime_alert_tick absente (V601 non appliquée) : alertes des arrêts non planifiées';
+  ELSE
+    PERFORM cron.schedule('qerp-arrets-alertes', '*/10 * * * *', 'SELECT count(*) FROM qerp_jobs.downtime_alert_tick()');
+  END IF;
+END $$;

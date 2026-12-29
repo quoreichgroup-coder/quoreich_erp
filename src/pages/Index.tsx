@@ -22,8 +22,7 @@ import { GLBatchesByModule } from "@/components/GLPostingConfig";
 import { useGLBatchesByModule } from "@/hooks/use-gl-batches";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { apiGet, isApiEnabled } from "@/api/client";
+import { fetchPaymentTotals } from "@/lib/pilotage-totals";
 import { Button } from "@/components/ui/button";
 import { useLocaleFormat } from "@/hooks/use-locale-format";
 import { formatMonth, formatNumber } from "@/lib/locale-format";
@@ -75,15 +74,7 @@ const Index = () => {
   const highAlerts = alerts.filter((a) => (severityRank[a.severity] ?? 9) <= 1).length;
   const { data: paymentsRaw = [] } = useQuery({
     queryKey: ["cash-trend-payments"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/pilotage/payments");
-      const { data, error } = await supabase
-        .from("payments")
-        .select("amount, payment_date, payment_type")
-        .order("payment_date");
-      if (error) throw error;
-      return data || [];
-    },
+    queryFn: fetchPaymentTotals,
   });
   const f = fmt;
   const { locale } = useLocaleFormat();

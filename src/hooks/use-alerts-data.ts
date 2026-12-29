@@ -27,6 +27,8 @@ export interface ERPAlertRow {
   resolved_by: string | null;
   read_at: string | null;
   created_at: string;
+  link?: string | null;
+  params?: Record<string, string> | null;
 }
 
 export type AlertSortField = "created_at" | "severity" | "module";

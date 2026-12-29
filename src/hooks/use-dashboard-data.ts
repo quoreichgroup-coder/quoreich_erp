@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { fetchPilotageTotals, paymentsOf, type InvoiceTotal, type PaymentTotal } from "@/lib/pilotage-totals";
 
 export interface DashboardKpis {
   totalAROutstanding: number;
@@ -23,23 +24,22 @@ export function useDashboardKpis() {
         const d = await apiGet<any>("/api/v1/pilotage/dashboard");
         return dashboardKpis(d.ar, d.ap, d.customers, d.suppliers, d.arPayments, d.apPayments);
       }
-      // Parallel queries for performance
-      const [arRes, apRes, custRes, supRes, arPayRes, apPayRes] = await Promise.all([
-        supabase.from("ar_invoices").select("total, amount_paid, status, invoice_date"),
-        supabase.from("ap_invoices").select("total, amount_paid, status, invoice_date"),
+      const [t, custRes, supRes] = await Promise.all([
+        fetchPilotageTotals(),
         supabase.from("customers").select("id", { count: "exact", head: true }),
         supabase.from("suppliers").select("id", { count: "exact", head: true }),
-        supabase.from("payments").select("amount, payment_date").eq("payment_type", "ar_receipt"),
-        supabase.from("payments").select("amount, payment_date").eq("payment_type", "ap_payment"),
       ]);
-
-      return dashboardKpis(arRes.data || [], apRes.data || [], custRes.count || 0, supRes.count || 0, arPayRes.data || [], apPayRes.data || []);
+      if (custRes.error) throw custRes.error;
+      if (supRes.error) throw supRes.error;
+      return dashboardKpis(t.ar, t.ap, custRes.count || 0, supRes.count || 0, paymentsOf(t, "ar_receipt"), paymentsOf(t, "ap_payment"));
     },
     staleTime: 10000, // Data considered fresh for 10s (realtime handles updates)
   });
 }
 
-function dashboardKpis(arInvoices: any[], apInvoices: any[], customerCount: number, supplierCount: number, arPayments: any[], apPayments: any[]): DashboardKpis {
+const countOf = (rows: InvoiceTotal[]) => rows.reduce((s, r) => s + r.count, 0);
+
+export function dashboardKpis(arInvoices: InvoiceTotal[], apInvoices: InvoiceTotal[], customerCount: number, supplierCount: number, arPayments: PaymentTotal[], apPayments: PaymentTotal[]): DashboardKpis {
 
       const totalAROutstanding = arInvoices
         .filter(i => i.status !== "paid")
@@ -69,8 +69,8 @@ function dashboardKpis(arInvoices: any[], apInvoices: any[], customerCount: numb
       return {
         totalAROutstanding,
         totalAPOutstanding,
-        arInvoiceCount: arInvoices.length,
-        apInvoiceCount: apInvoices.length,
+        arInvoiceCount: countOf(arInvoices),
+        apInvoiceCount: countOf(apInvoices),
         customerCount,
         supplierCount,
         arPaidThisMonth,

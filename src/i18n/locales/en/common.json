@@ -443,7 +443,22 @@
     "load_error": "Alerts could not be loaded.",
     "empty": "No active alerts.",
     "resolve": "Resolve",
-    "see_all": "See all alerts →"
+    "see_all": "See all alerts →",
+    "open": "Open",
+    "alerts": {
+      "downtime_stop_open": {
+        "title": "Stop still open: {{number}}",
+        "message": "{{point}} ({{line}}) has been stopped since {{since}}. Record the restart or complete the stop."
+      },
+      "downtime_shift_to_approve": {
+        "title": "Shift record to approve: {{line}} {{shift}}",
+        "message": "The record of {{day}} is waiting for approval."
+      },
+      "downtime_shift_not_received": {
+        "title": "Handover not received: {{line}} {{shift}}",
+        "message": "The record of {{day}} has not been received by the next team."
+      }
+    }
   },
   "appearance": {
     "title": "Your appearance",
