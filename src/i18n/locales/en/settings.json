@@ -252,5 +252,11 @@
       "disabled": "Switched off",
       "suspended": "Switched off with the module"
     }
+  },
+  "members": {
+    "edit": "Edit name",
+    "edit_for": "Edit the name of {{who}}",
+    "prompt": "Full name of {{who}}",
+    "saved": "Name saved"
   }
 }

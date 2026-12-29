@@ -457,6 +457,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V525 — nom et adresse des utilisateurs, pour l'administrateur.
+          "member_emails", "set_member_name",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
           "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
           "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",

@@ -252,5 +252,11 @@
       "disabled": "Éteinte",
       "suspended": "Éteinte avec le module"
     }
+  },
+  "members": {
+    "edit": "Modifier le nom",
+    "edit_for": "Modifier le nom de {{who}}",
+    "prompt": "Nom et prénom de {{who}}",
+    "saved": "Nom enregistré"
   }
 }

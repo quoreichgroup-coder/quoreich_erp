@@ -37,7 +37,7 @@ Le module doit être actif pour la société (**Administration → Modules**). S
 
 ## 2. Qui fait quoi : droits
 
-Les droits se donnent dans **Paramètres → Rôles et autorisations**. Par défaut, seul l'administrateur de la société les détient tous : créez des rôles sur mesure (technicien, préparateur, responsable) à partir du catalogue.
+Les droits se donnent dans **Paramètres → Rôles et autorisations**. Par défaut, seul l'administrateur de la société les détient tous : créez des rôles sur mesure (technicien, préparateur, responsable) à partir du catalogue. L'onglet **Utilisateurs** montre le nom et l'adresse de chacun ; le crayon corrige un nom, et le changement va au journal.
 
 | Droit | Libellé | Utilisé pour |
 |---|---|---|

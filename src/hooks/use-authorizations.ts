@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,7 +33,7 @@ async function checkTouched(p: PromiseLike<{ data: unknown[] | null; error: unkn
 }
 
 async function fetchFromSupabase(): Promise<Authorizations> {
-  const [catalog, roles, systemRoles, rolePermissions, assignments, profiles, canManage] = await Promise.all([
+  const [catalog, roles, systemRoles, rolePermissions, assignments, profiles, canManage, emails] = await Promise.all([
     check<Permission[]>(db.from("erp_permission_catalog").select("code, module, action, label")),
     check<RawRole[]>(db.from("erp_roles").select("id, name, description, code, is_system, needs_review")),
     check<RawSystemRole[]>(db.from("erp_system_roles").select("code, module")),
@@ -40,8 +41,9 @@ async function fetchFromSupabase(): Promise<Authorizations> {
     check<{ user_id: string; role_id: string }[]>(db.from("user_role_assignments").select("user_id, role_id")),
     check<{ id: string; full_name: string | null }[]>(db.from("profiles").select("id, full_name")),
     check<boolean>(db.rpc("is_tenant_admin")),
+    check<{ user_id: string; email: string | null }[]>(db.rpc("member_emails")),
   ]);
-  return buildAuthorizations({ canManage: Boolean(canManage), catalog, roles, systemRoles, rolePermissions, assignments, profiles });
+  return buildAuthorizations({ canManage: Boolean(canManage), catalog, roles, systemRoles, rolePermissions, assignments, profiles, emails });
 }
 
 export function useAuthorizations() {
@@ -63,9 +65,9 @@ export function useAuthorizationAudit(enabled: boolean) {
     queryFn: async (): Promise<AuthorizationAudit[]> => {
       if (isApiEnabled()) return apiGet<AuthorizationAudit[]>("/api/v1/authorizations/audit?limit=100");
       const rows = await check<{ created_at: string; action: string; role_name: string | null; permission_code: string | null;
-        actor_id: string | null; target_user_id: string | null }[]>(
+        detail: string | null; actor_id: string | null; target_user_id: string | null }[]>(
         db.from("erp_authorization_audit")
-          .select("created_at, action, role_name, permission_code, actor_id, target_user_id")
+          .select("created_at, action, role_name, permission_code, detail, actor_id, target_user_id")
           // seq (V28) : created_at est l'heure de la transaction, commune à tous ses événements.
           .order("seq", { ascending: false }).limit(100),
       );
@@ -75,6 +77,7 @@ export function useAuthorizationAudit(enabled: boolean) {
       const nameOf = (id: string | null) => (id ? names.find((n) => n.id === id)?.full_name ?? undefined : undefined);
       return rows.map((r) => ({
         at: r.created_at, action: r.action, roleName: r.role_name ?? undefined, permission: r.permission_code ?? undefined,
+        detail: r.detail ?? undefined,
         actor: nameOf(r.actor_id), targetUser: nameOf(r.target_user_id),
       }));
     },
@@ -150,4 +153,12 @@ export function useRevokeRole() {
     if (isApiEnabled()) return apiDelete(`/api/v1/authorizations/assignments/${a.userId}/${a.roleId}`);
     return checkTouched(db.from("user_role_assignments").delete().eq("user_id", a.userId).eq("role_id", a.roleId).select("id"));
   }, "Rôle retiré");
+}
+
+/** Corrige le nom d'un membre ; la base garde l'ancien et le nouveau dans le journal (V525). */
+export function useRenameMember() {
+  return useMatrixMutation(async (m: { userId: string; fullName: string }) => {
+    if (isApiEnabled()) return apiPut(`/api/v1/authorizations/members/${m.userId}/name`, { fullName: m.fullName });
+    return check(db.rpc("set_member_name", { _user: m.userId, _name: m.fullName }));
+  }, tr("settings:members.saved"));
 }

@@ -41,6 +41,7 @@ record RoleView(
 record UserView(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) UUID id,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String fullName,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Adresse, pour l'administrateur seulement") String email,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<UUID> roleIds) {}
 
 record AuthorizationAuditView(
@@ -49,7 +50,8 @@ record AuthorizationAuditView(
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String action,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String roleName,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String targetUser,
-    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String permission) {}
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String permission,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) String detail) {}
 
 /** Rôles système détenus et droits accordés au porteur, dans sa société (my_access, V27). */
 record MyAccessView(
@@ -74,6 +76,13 @@ record UpdateRole(String name, String description, Boolean active) {
 record SetRolePermissions(List<String> permissions) {
   String problem() {
     return permissions == null ? "permissions obligatoire (liste, éventuellement vide)" : null;
+  }
+}
+
+record RenameMember(String fullName) {
+  String problem() {
+    if (fullName == null || fullName.isBlank()) return "Nom obligatoire";
+    return fullName.strip().length() > 120 ? "Nom : 120 caractères au plus" : null;
   }
 }
 

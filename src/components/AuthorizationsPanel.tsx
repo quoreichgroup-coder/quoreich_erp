@@ -1,7 +1,8 @@
-import { appConfirm } from "@/lib/app-dialogs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
-import { Copy, History, KeyRound, Loader2, Lock, MailPlus, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Copy, History, KeyRound, Loader2, Lock, MailPlus, Pencil, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { apiPost, isApiEnabled } from "@/api/client";
@@ -10,7 +11,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
 import {
   useAssignRole, useAuthorizationAudit, useAuthorizations, useCreateRole, useDeleteRole,
-  useRevokeRole, useSetRolePermissions, useUpdateRole,
+  useRenameMember, useRevokeRole, useSetRolePermissions, useUpdateRole,
 } from "@/hooks/use-authorizations";
 import { AUDIT_LABELS, MODULE_LABELS, catalogByModule, isLastAdmin, type Authorizations, type Role } from "@/lib/authorizations";
 import { useCreateInvitation, useInvitations, useRevokeInvitation } from "@/hooks/use-invitations";
@@ -304,6 +305,13 @@ function TemporaryPassword({ userId, name }: { userId: string; name: string }) {
 function UsersTab({ view }: { view: Authorizations }) {
   const assign = useAssignRole();
   const revoke = useRevokeRole();
+  const rename = useRenameMember();
+  const { t } = useTranslation("settings");
+  const editName = async (u: Authorizations["users"][number]) => {
+    const current = u.fullName === "Sans nom" ? "" : u.fullName;
+    const next = (await appPrompt(t("members.prompt", { who: u.email ?? u.fullName }), current))?.trim();
+    if (next && next !== current) rename.mutate({ userId: u.id, fullName: next });
+  };
   const roleById = new Map(view.roles.map((r) => [r.id, r]));
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="users-tab">
@@ -321,7 +329,16 @@ function UsersTab({ view }: { view: Authorizations }) {
             const assignable = view.roles.filter((r) => !u.roleIds.includes(r.id) && !r.needsReview);
             return (
               <tr key={u.id} className="border-b border-border last:border-0 align-top" data-testid={`user-row-${u.id}`}>
-                <td className="py-2 px-4 text-foreground font-medium">{u.fullName}</td>
+                <td className="py-2 px-4 text-foreground font-medium">
+                  <div className="flex items-center gap-1">
+                    <span>{u.fullName}</span>
+                    {view.canManage && (
+                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" disabled={rename.isPending} onClick={() => void editName(u)}
+                        title={t("members.edit")} aria-label={t("members.edit_for", { who: u.email ?? u.fullName })}><Pencil className="w-3 h-3" /></Button>
+                    )}
+                  </div>
+                  {u.email && <div className="font-normal text-muted-foreground break-all">{u.email}</div>}
+                </td>
                 <td className="py-2 px-4">
                   <div className="flex flex-wrap gap-1">
                     {u.roleIds.length === 0 && <span className="text-muted-foreground">Aucun rôle</span>}
@@ -384,7 +401,7 @@ function AuditTab() {
               <td className="py-2 px-4 text-foreground">{r.actor ?? "Système"}</td>
               <td className="py-2 px-4">{AUDIT_LABELS[r.action] ?? r.action}</td>
               <td className="py-2 px-4 text-muted-foreground">
-                {[r.roleName, r.targetUser && `→ ${r.targetUser}`, r.permission].filter(Boolean).join(" ")}
+                {[r.roleName, r.targetUser && `→ ${r.targetUser}`, r.permission, r.detail && `: ${r.detail}`].filter(Boolean).join(" ")}
               </td>
             </tr>
           ))}
