@@ -1,5 +1,4 @@
 import { Component, lazy, Suspense, type ReactNode } from "react";
-import { toast } from "sonner";
 import { tr } from "@/i18n";
 import { setNotesOpen, useNotesOpen } from "@/lib/smart-notes-panel";
 
@@ -11,7 +10,8 @@ class NotesBoundary extends Component<{ children: ReactNode }, { failed: boolean
   static getDerivedStateFromError() { return { failed: true }; }
   componentDidCatch() {
     setNotesOpen(false);
-    toast.error(tr("common:smart_notes.failed"));
+    // Chargé ici seulement : au premier écran, « sonner » coûterait 10 Ko pour une panne rare.
+    void import("sonner").then(({ toast }) => toast.error(tr("common:smart_notes.failed")), () => {});
   }
   render() { return this.state.failed ? null : this.props.children; }
 }
