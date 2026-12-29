@@ -4,8 +4,11 @@ import { moduleRpc } from "@/api/rpc";
 import { Button } from "@/components/ui/button";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { appConfirm } from "@/lib/app-dialogs";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 export function CrmConversionLinkReview({ opportunityId, quoteId }: { opportunityId: string; quoteId: string }) {
+  useTranslation("crm");
   const { data: access } = useMyAccess();
   const client = useQueryClient();
   const review = useMutation({
@@ -19,25 +22,25 @@ export function CrmConversionLinkReview({ opportunityId, quoteId }: { opportunit
       for (const key of ["crm-opportunities", "crm-opp-quote", "crm-opp-so-ids"]) {
         client.invalidateQueries({ queryKey: [key] });
       }
-      toast.success("Vérification du lien enregistrée");
+      toast.success(tr("crm:link.saved"));
     },
     onError: (error: Error) => toast.error(error.message),
   });
 
   async function resolve(confirm: boolean) {
     const prompt = confirm
-      ? "Avez-vous vérifié dans les pièces commerciales que ce devis provient de cette opportunité ?"
-      : "Retirer ce lien historique ? Le devis et ses commandes seront conservés.";
+      ? tr("crm:link.confirm_prompt")
+      : tr("crm:link.remove_prompt");
     if (await appConfirm(prompt)) review.mutate(confirm);
   }
 
   return <div className="space-y-2 text-xs">
-    <p>Un administrateur de la société doit vérifier le lien historique avec le devis.</p>
+    <p>{tr("crm:link.intro")}</p>
     {access?.roles.includes("admin") && <>
-      <p className="break-all">Opportunité {opportunityId} · Devis {quoteId}</p>
+      <p className="break-all">{tr("crm:link.reference", { opportunity: opportunityId, quote: quoteId })}</p>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => resolve(true)}>Confirmer le lien vérifié</Button>
-        <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => resolve(false)}>Retirer le lien erroné</Button>
+        <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => resolve(true)}>{tr("crm:link.confirm")}</Button>
+        <Button size="sm" variant="outline" disabled={review.isPending} onClick={() => resolve(false)}>{tr("crm:link.remove")}</Button>
       </div>
     </>}
   </div>;

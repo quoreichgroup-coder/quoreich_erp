@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPut, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /*
  * Notes annexes (V123) : référentiel des notes, lignes chiffrées calculées par la base (annex_note_lines) et
@@ -61,9 +63,9 @@ export function useAnnexNoteTexts(periodEnd: string) {
       const rows = await check<unknown[]>(db.from("annex_note_texts")
         .upsert({ tenant_id: tenantId, note_code: code, period_end: periodEnd, body, updated_at: new Date().toISOString() },
           { onConflict: "tenant_id,note_code,period_end" }).select("note_code"));
-      if (!rows?.length) throw new Error("Refusé : droit « Rédiger les notes annexes » requis.");
+      if (!rows?.length) throw await catalogError("gl", () => tr("gl:messages.annex_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["annex-note-texts"] }); toast.success("Commentaire de la note enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["annex-note-texts"] }); withCatalog("gl", () => toast.success(tr("gl:messages.annex_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
   return { query, save };

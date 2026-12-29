@@ -1,3 +1,7 @@
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
 import { CustomsClassification } from "@/components/CustomsClassification";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { appConfirm } from "@/lib/app-dialogs";
@@ -24,9 +28,9 @@ import { useWarehouses } from "@/hooks/use-inventory-data";
  */
 const db = supabase as any;
 const P = "/api/v1/procurement";
-const fmt = (n: number) => Number(n || 0).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+const fmt = (n: number) => formatNumber(Number(n || 0));
 const today = () => new Date().toISOString().slice(0, 10);
-const PRESETS: [string, string][] = [["IMP-{YYYY}-{SEQ4}", "IMP-2026-0012"], ["{YYYY}-{FWD}-{MODE}-{SEQ3}", "2026-BOL-MER-012 (procédure Sage 300)"]];
+const PRESETS: [string, string][] = lazyValue(() => [["IMP-{YYYY}-{SEQ4}", "IMP-2026-0012"], ["{YYYY}-{FWD}-{MODE}-{SEQ3}", tr("procurement:import_process.2026_bol_mer_012_sage")]]);
 
 async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
   const { data, error } = await p;
@@ -46,6 +50,7 @@ function useRun<I>(run: (i: I) => Promise<unknown>, success: (r: any) => string)
 
 /** Actions du processus dans le détail d'un dossier. */
 export function ImportFileProcess({ file, editable }: { file: any; editable: boolean }) {
+  const { t } = useTranslation("procurement");
   const base = useBaseCurrency();
   const id = file.id as string;
   const { data: warehouses = [] } = useWarehouses();
@@ -60,22 +65,22 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
       : check<any[]>(db.from("import_file_transfers").select("*, item:items(name)").eq("import_file_id", id).order("created_at")),
   });
   const setWarehouse = useRun(async (patch: Record<string, string | null>) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, patch)
-    : check(db.from("import_files").update(patch).eq("id", id).select("id")), () => "Dépôts du dossier enregistrés");
+    : check(db.from("import_files").update(patch).eq("id", id).select("id")), () => t("import_process.file_warehouses_saved"));
   const estimate = useRun(async () => isApiEnabled() ? apiPost(`${P}/import-files/${id}/estimate`, {}) : check(db.rpc("apply_landed_cost_rules", { _file: id })),
-    (n) => `${n} frais estimé(s) d'après les règles de la société`);
+    (n) => t("import_process.cost_estimated_companys_rules", { count: n }));
   const transportPo = useRun(async () => isApiEnabled() ? apiPost(`${P}/import-files/${id}/transport-po`, {}) : check(db.rpc("create_transport_po", { _file: id })),
-    () => "Commande de transport créée (brouillon) et rattachée au dossier");
+    () => t("import_process.transport_order_created_draft_linked"));
   const report = useQuery({
     queryKey: ["import-cost-report", id],
     queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/cost-report`)
       : check<any[]>(db.from("import_file_cost_report").select("*").eq("import_file_id", id).order("item_code")),
   });
   const receive = useRun(async () => isApiEnabled() ? apiPost(`${P}/import-files/${id}/receive`, { date })
-    : check(db.rpc("receive_import_file", { _file: id, _date: date })), (r) => `${r.receipts} réception(s) validée(s) pour le dossier`);
+    : check(db.rpc("receive_import_file", { _file: id, _date: date })), (r) => t("import_process.receipt_validated_file", { count: r.receipts }));
   const [date, setDate] = useState(today());
   const transfer = useRun(async (stage: "ship" | "deliver") => isApiEnabled() ? apiPost(`${P}/import-files/${id}/transit`, { stage, date })
     : check(db.rpc("import_file_transit_transfer", { _file: id, _stage: stage, _date: date })),
-    (r) => `Transfert effectué : ${r.lines} article(s), ${fmt(r.value)} ${base}`);
+    (r) => t("import_process.transfer_completed_item", { count: r.lines, value: fmt(r.value), base }));
   const wh = (kind: string[]) => (warehouses as any[]).filter((w) => kind.includes(w.kind ?? "standard") && w.status !== "inactive");
   const select = (label: string, field: string, kinds: string[]) => (
     <div className="space-y-1"><Label className="text-xs" htmlFor={`imp-${field}`}>{label}</Label>
@@ -85,40 +90,40 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
   );
   return (
     <section className="space-y-3 border-t border-border pt-3" data-testid="import-process">
-      <p className="text-xs font-medium">Processus d'importation</p>
+      <p className="text-xs font-medium">{t("import_process.import_process")}</p>
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
-        {select("Magasin de consolidation", "consolidation_warehouse_id", ["consolidation"])}
-        {select("Dépôt de transit", "transit_warehouse_id", ["transit"])}
-        {select("Dépôt de destination", "destination_warehouse_id", ["standard"])}
+        {select(t("import_process.consolidation_warehouse"), "consolidation_warehouse_id", ["consolidation"])}
+        {select(t("import_process.transit_warehouse"), "transit_warehouse_id", ["transit"])}
+        {select(t("import_process.destination_warehouse"), "destination_warehouse_id", ["standard"])}
       </div>
       {editable && (
         <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
-          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={estimate.isPending} onClick={() => estimate.mutate(undefined)} data-testid="import-estimate">Appliquer les frais estimés</Button>
-          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={transportPo.isPending || !file.forwarder_id} title={file.forwarder_id ? "" : "Choisissez d'abord le transitaire"}
-            onClick={() => transportPo.mutate(undefined)} data-testid="import-transport-po">Créer la commande de transport</Button>
-          <div className="space-y-1"><Label className="text-xs" htmlFor="imp-transit-date">Date du transfert</Label>
+          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={estimate.isPending} onClick={() => estimate.mutate(undefined)} data-testid="import-estimate">{t("import_process.apply_estimated_costs")}</Button>
+          <Button size="sm" variant="outline" className="h-8 text-xs" disabled={transportPo.isPending || !file.forwarder_id} title={file.forwarder_id ? "" : t("import_process.select_the_forwarder_first")}
+            onClick={() => transportPo.mutate(undefined)} data-testid="import-transport-po">{t("import_process.create_transport_order")}</Button>
+          <div className="space-y-1"><Label className="text-xs" htmlFor="imp-transit-date">{t("import_process.transfer_date")}</Label>
             <Input id="imp-transit-date" type="date" className="h-8 text-xs w-full sm:w-36" value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <Button size="sm" variant="outline" className="h-8 text-xs" disabled={receive.isPending} onClick={() => receive.mutate(undefined)} data-testid="import-receive"
-            title="Une réception validée par commande du dossier, pour tout le reste à recevoir, dans le magasin de consolidation (sinon le dépôt de destination)">
-            Réceptionner tout le dossier</Button>
+            title={t("import_process.one_validated_receipt_per_order")}>
+            {t("import_process.receive_the_whole_file")}</Button>
           <Button size="sm" className="h-8 text-xs" disabled={transfer.isPending} onClick={() => transfer.mutate("ship")} data-testid="import-ship">
-            {transfer.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}Expédier (consolidation → transit)</Button>
-          <Button size="sm" className="h-8 text-xs" disabled={transfer.isPending} onClick={() => transfer.mutate("deliver")} data-testid="import-deliver">Arrivée au dépôt (transit → destination)</Button>
+            {transfer.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}{t("import_process.ship_consolidation_to_transit")}</Button>
+          <Button size="sm" className="h-8 text-xs" disabled={transfer.isPending} onClick={() => transfer.mutate("deliver")} data-testid="import-deliver">{t("import_process.arrival_warehouse_transit_destination")}</Button>
         </div>
       )}
       {(comparison.data ?? []).length > 0 && (
-        <Table aria-label="Comparatif des frais estimés et réels" className="w-full text-xs" data-testid="import-cost-comparison">
-          <thead className="text-muted-foreground"><tr><th className="text-left">Frais</th><th className="text-right">Estimé</th><th className="text-right">Réel</th><th className="text-right">Écart</th></tr></thead>
+        <Table aria-label={t("import_process.comparison_estimated_actual_costs")} className="w-full text-xs" data-testid="import-cost-comparison">
+          <thead className="text-muted-foreground"><tr><th className="text-left">{t("import_process.cost")}</th><th className="text-right">{t("shared.estimated")}</th><th className="text-right">{t("shared.actual")}</th><th className="text-right">{t("shared.variance")}</th></tr></thead>
           <tbody>{(comparison.data ?? []).map((c) => (
             <tr key={c.cost_type_id} className="border-t border-border/50"><td>{c.label}</td><td className="text-right tabular-nums">{fmt(c.estimated)}</td>
               <td className="text-right tabular-nums">{fmt(c.actual)}</td><td className={`text-right tabular-nums ${Number(c.variance) > 0 ? "text-destructive" : ""}`}>{fmt(c.variance)}</td></tr>))}</tbody>
         </Table>
       )}
       {(report.data ?? []).length > 0 && (
-        <Table aria-label="Coût de revient par article" className="w-full text-xs" data-testid="import-cost-report">
-          <caption className="text-left font-medium pb-1">Coût de revient par article</caption>
-          <thead className="text-muted-foreground"><tr><th className="text-left">Article</th><th className="text-right">Quantité</th><th className="text-right">Valeur d'achat</th>
-            <th className="text-right">Frais répartis</th><th className="text-right">Coût unitaire rendu</th></tr></thead>
+        <Table aria-label={t("import_process.landed_cost_per_item")} className="w-full text-xs" data-testid="import-cost-report">
+          <caption className="text-left font-medium pb-1">{t("import_process.landed_cost_per_item")}</caption>
+          <thead className="text-muted-foreground"><tr><th className="text-left">{t("shared.item")}</th><th className="text-right">{t("shared.quantity")}</th><th className="text-right">{t("import_process.purchase_value")}</th>
+            <th className="text-right">{t("shared.costs_allocated")}</th><th className="text-right">{t("import_process.landed_unit_cost")}</th></tr></thead>
           <tbody>{(report.data ?? []).map((c) => (
             <tr key={`${c.item_id}-${c.item_name}`} className="border-t border-border/50"><td>{c.item_code ? `${c.item_code} — ` : ""}{c.item_name}</td>
               <td className="text-right tabular-nums">{fmt(c.quantity)}</td><td className="text-right tabular-nums">{fmt(c.purchase_value)}</td>
@@ -126,10 +131,10 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
         </Table>
       )}
       {(transfers.data ?? []).length > 0 && (
-        <Table aria-label="Transferts du dossier" className="w-full text-xs" data-testid="import-transfers">
-          <thead className="text-muted-foreground"><tr><th className="text-left">Date</th><th className="text-left">Étape</th><th className="text-left">Article</th><th className="text-right">Quantité</th><th className="text-right">Valeur</th></tr></thead>
+        <Table aria-label={t("import_process.file_transfers")} className="w-full text-xs" data-testid="import-transfers">
+          <thead className="text-muted-foreground"><tr><th className="text-left">{t("shared.date")}</th><th className="text-left">{t("shared.step")}</th><th className="text-left">{t("shared.item")}</th><th className="text-right">{t("shared.quantity")}</th><th className="text-right">{t("shared.value")}</th></tr></thead>
           <tbody>{(transfers.data ?? []).map((t) => (
-            <tr key={t.id} className="border-t border-border/50"><td>{t.transfer_date}</td><td>{t.stage === "ship" ? "Expédition" : "Arrivée"}</td><td>{t.item_name ?? t.item?.name}</td>
+            <tr key={t.id} className="border-t border-border/50"><td>{t.transfer_date}</td><td>{t.stage === "ship" ? tr("procurement:import_process.shipment") : tr("procurement:import_process.arrival")}</td><td>{t.item_name ?? t.item?.name}</td>
               <td className="text-right tabular-nums">{fmt(t.quantity)}</td><td className="text-right tabular-nums">{fmt(Number(t.quantity) * Number(t.unit_cost))}</td></tr>))}</tbody>
         </Table>
       )}
@@ -139,6 +144,7 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
 
 /** Stock acheté encore en consolidation ou en transit (381). */
 export function ConsolidationStock() {
+  const { t } = useTranslation("procurement");
   const base = useBaseCurrency();
   const { data: tenantId } = useTenantId();
   const q = useQuery({
@@ -150,19 +156,20 @@ export function ConsolidationStock() {
   if (rows.length === 0) return null;
   return (
     <div className="bg-card border border-border rounded-lg p-3 text-xs space-y-1" data-testid="consolidation-stock">
-      <p className="font-medium">Marchandises en consolidation ou en transit (compte 381)</p>
-      <Table aria-label="Stock en consolidation ou en transit" className="w-full"><tbody>{rows.map((r) => (
+      <p className="font-medium">{t("import_process.goods_consolidation_transit_account_381")}</p>
+      <Table aria-label={t("import_process.stock_consolidation_transit")} className="w-full"><tbody>{rows.map((r) => (
         <tr key={`${r.warehouse_id}-${r.item_id}`} className="border-t border-border/50"><td className="py-1">{r.warehouse_code} · {r.kind === "consolidation" ? "consolidation" : "transit"}</td>
           <td>{r.item_code} — {r.item_name}</td><td className="text-right tabular-nums">{fmt(r.quantity_on_hand)}</td><td className="text-right tabular-nums">{fmt(r.value)} {base}</td></tr>))}</tbody></Table>
     </div>
   );
 }
 
-const PROVIDERS: [string, string][] = [["dcsa", "Format DCSA (compagnie ou plateforme compatible)"], ["terminal49", "Terminal49"], ["vizion", "Vizion"],
-  ["shipsgo", "ShipsGo"], ["searates", "SeaRates"]];
+const PROVIDERS: [string, string][] = lazyValue(() => [["dcsa", tr("procurement:import_process.dcsa_format_compatible_carrier_platform")], ["terminal49", "Terminal49"], ["vizion", "Vizion"],
+  ["shipsgo", "ShipsGo"], ["searates", "SeaRates"]]);
 
 /** Suivi automatique par un prestataire (V134) : adresse de réception propre à la société, clé API en écriture seule. */
 function TrackingConnection({ canSettings }: { canSettings: boolean }) {
+  const { t } = useTranslation("procurement");
   const { data: tenantId } = useTenantId();
   const invalidate = useQueryClient();
   const conn = useQuery({
@@ -177,7 +184,7 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
     mutationFn: async (v: { provider: string; enabled: boolean; api_key: string | null; regenerate?: boolean }) => isApiEnabled()
       ? apiPut(`${P}/tracking-connection`, v)
       : check(db.rpc("set_tracking_connection", { _provider: v.provider, _enabled: v.enabled, _api_key: v.api_key, _regenerate: v.regenerate ?? false })),
-    onSuccess: () => { invalidate.invalidateQueries({ queryKey: ["tracking-connection"] }); setApiKey(""); toast.success("Connexion de suivi enregistrée"); },
+    onSuccess: () => { invalidate.invalidateQueries({ queryKey: ["tracking-connection"] }); setApiKey(""); toast.success(t("import_process.tracking_connection_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
   if (!canSettings) return null;
@@ -187,24 +194,22 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
   const url = c?.webhook_token ? (isApiEnabled() ? `${base}/api/v1/tracking-webhook/${c.webhook_token}` : `${base}/functions/v1/tracking-webhook?token=${c.webhook_token}`) : null;
   return (
     <div className="space-y-2 border-t border-border pt-2" data-testid="tracking-connection">
-      <p className="font-medium">Suivi automatique par un prestataire</p>
-      <p className="text-muted-foreground">Le prestataire envoie les événements (format DCSA) à l'adresse ci-dessous ; ils se rattachent au dossier par le connaissement
-        ou le numéro de conteneur. Service payant, à souscrire auprès du prestataire choisi.</p>
+      <p className="font-medium">{t("import_process.automatic_tracking_provider")}</p>
+      <p className="text-muted-foreground">{t("import_process.provider_sends_events_dcsa_format")}</p>
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
-        <div className="space-y-1"><Label className="text-xs" htmlFor="trk-provider">Prestataire</Label>
+        <div className="space-y-1"><Label className="text-xs" htmlFor="trk-provider">{t("import_process.provider")}</Label>
           <select id="trk-provider" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={current} onChange={(e) => setProvider(e.target.value)}>
             {PROVIDERS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
-        <div className="space-y-1"><Label className="text-xs" htmlFor="trk-key">Clé API du prestataire</Label>
-          <Input id="trk-key" type="password" autoComplete="off" className="h-8 text-xs w-full sm:w-56" placeholder={c ? "inchangée (jamais affichée)" : "facultative"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} /></div>
+        <div className="space-y-1"><Label className="text-xs" htmlFor="trk-key">{t("import_process.provider_api_key")}</Label>
+          <Input id="trk-key" type="password" autoComplete="off" className="h-8 text-xs w-full sm:w-56" placeholder={c ? t("import_process.unchanged_never_displayed") : t("import_process.optional")} value={apiKey} onChange={(e) => setApiKey(e.target.value)} /></div>
         <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={c ? Boolean(c.enabled) : true}
-          onChange={(e) => save.mutate({ provider: current, enabled: e.target.checked, api_key: null })} />Activé</label>
+          onChange={(e) => save.mutate({ provider: current, enabled: e.target.checked, api_key: null })} />{t("import_process.enabled")}</label>
         <Button size="sm" variant="outline" className="h-8 text-xs" disabled={save.isPending} data-testid="tracking-connection-save"
-          onClick={() => save.mutate({ provider: current, enabled: c ? Boolean(c.enabled) : true, api_key: apiKey || null })}>Enregistrer</Button>
-        {c && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={async () => { if ((await appConfirm("Changer l'adresse ? L'ancienne ne recevra plus rien."))) save.mutate({ provider: current, enabled: Boolean(c.enabled), api_key: null, regenerate: true }); }}>Nouvelle adresse</Button>}
+          onClick={() => save.mutate({ provider: current, enabled: c ? Boolean(c.enabled) : true, api_key: apiKey || null })}>{t("common:actions.save")}</Button>
+        {c && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={async () => { if ((await appConfirm(t("import_process.change_address_old_one_will")))) save.mutate({ provider: current, enabled: Boolean(c.enabled), api_key: null, regenerate: true }); }}>{t("import_process.new_address")}</Button>}
       </div>
-      {url && <p className="break-all" data-testid="tracking-webhook-url">Adresse de réception : <code>{url}</code></p>}
-      {c?.last_received_at && <p className="text-muted-foreground">Dernière réception {new Date(c.last_received_at).toLocaleString("fr-FR")} :
-        {" "}{c.last_result?.added ?? 0} ajouté(s), {c.last_result?.unmatched ?? 0} sans dossier, {c.last_result?.ignored ?? 0} ignoré(s).</p>}
+      {url && <p className="break-all" data-testid="tracking-webhook-url">{t("import_process.receiving_address")} <code>{url}</code></p>}
+      {c?.last_received_at && <p className="text-muted-foreground">{t("import_process.last_received_added_without_file", { last_received_at: formatDateTime(c.last_received_at, undefined, undefined, true), added: c.last_result?.added ?? 0, unmatched: c.last_result?.unmatched ?? 0, ignored: c.last_result?.ignored ?? 0 })}</p>}
     </div>
   );
 }
@@ -212,6 +217,7 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
 /** Paramètres des dossiers : format du numéro d'expédition, dépôts par défaut, transferts automatiques, règles de frais. */
 /** Paramètres de l'import : sous Paramètres → « Achats internationaux » (V188), ouverts d'emblée. */
 export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean } = {}) {
+  const { t } = useTranslation("procurement");
   const base = useBaseCurrency();
   const access = useMyAccess();
   const canSettings = access.data?.permissions.includes("procurement.settings") ?? false;
@@ -232,75 +238,75 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
     queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/landed-cost-rules`) : check<any[]>(db.from("landed_cost_rules").select("*").order("cost_type_id")) });
   const save = useRun(async (v: Record<string, unknown>) => isApiEnabled() ? apiPut(`${P}/import-settings`, v)
     : check(db.from("import_settings").upsert({ ...(settings.data ?? {}), ...v, tenant_id: tenantId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id")),
-    () => "Paramètres des dossiers enregistrés");
+    () => t("import_process.file_settings_saved"));
   const addRule = useRun(async (r: Record<string, unknown>) => isApiEnabled() ? apiPost(`${P}/landed-cost-rules`, r)
-    : check(db.from("landed_cost_rules").insert({ ...r, tenant_id: tenantId }).select("id")), () => "Règle de frais ajoutée");
+    : check(db.from("landed_cost_rules").insert({ ...r, tenant_id: tenantId }).select("id")), () => t("import_process.cost_rule_added"));
   const delRule = useRun(async (rid: string) => isApiEnabled() ? apiDelete(`${P}/landed-cost-rules/${rid}`) : check(db.from("landed_cost_rules").delete().eq("id", rid).select("id")),
-    () => "Règle retirée");
+    () => t("import_process.rule_removed"));
   const [rule, setRule] = useState({ type: "", mode: "", method: "percent", value: "" });
   const s = settings.data ?? { number_format: "IMP-{YYYY}-{SEQ4}", auto_transit_transfers: false, auto_detect_import: true, uemoa_as_local: false, auto_create_file: true };
   const [country, setCountry] = useState<string | null>(null);
   const typeLabel = new Map((types.data ?? []).map((t: any) => [t.id, t.label]));
   return (
     <div className="bg-card border border-border rounded-lg p-3 text-xs space-y-3" data-testid="import-settings">
-      {!embedded && <Button variant="ghost" type="button" className="font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>{open ? "▾" : "▸"} Paramètres des dossiers d'importation</Button>}
+      {!embedded && <Button variant="ghost" type="button" className="font-medium" onClick={() => setOpen(!open)} aria-expanded={open}>{t("import_process.import_file_settings", { marker: open ? "▾" : "▸" })}</Button>}
       {open && (
         <>
           <fieldset className="space-y-2" data-testid="import-classification">
-            <legend className="font-medium">Commandes import</legend>
+            <legend className="font-medium">{t("import_process.import_orders")}</legend>
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
-              <div className="space-y-1"><Label className="text-xs" htmlFor="imp-home-country">Pays de la société (code ISO, ex. BF)</Label>
+              <div className="space-y-1"><Label className="text-xs" htmlFor="imp-home-country">{t("import_process.company_country_iso_code_e")}</Label>
                 <Input id="imp-home-country" maxLength={2} className="h-11 sm:h-8 text-base sm:text-xs w-full sm:w-24 uppercase" disabled={!canSettings}
                   value={country ?? s.home_country ?? ""} onChange={(e) => setCountry(e.target.value.toUpperCase())}
                   onBlur={() => { if (country != null && country !== (s.home_country ?? "") && (country === "" || /^[A-Z]{2}$/.test(country))) save.mutate({ home_country: country || null }); }} /></div>
               <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.auto_detect_import !== false} disabled={!canSettings}
-                onChange={(e) => save.mutate({ auto_detect_import: e.target.checked })} />Classer automatiquement en « Import » une commande à un fournisseur étranger</label>
+                onChange={(e) => save.mutate({ auto_detect_import: e.target.checked })} />{t("import_process.automatically_classify_order_foreign_supplier")}</label>
               <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.uemoa_as_local)} disabled={!canSettings}
-                onChange={(e) => save.mutate({ uemoa_as_local: e.target.checked })} />Traiter un fournisseur de la zone UEMOA comme local</label>
+                onChange={(e) => save.mutate({ uemoa_as_local: e.target.checked })} />{t("import_process.treat_supplier_uemoa_zone_as")}</label>
               <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.auto_create_file !== false} disabled={!canSettings}
-                onChange={(e) => save.mutate({ auto_create_file: e.target.checked })} />Ouvrir le dossier d'import à l'approbation de la commande</label>
+                onChange={(e) => save.mutate({ auto_create_file: e.target.checked })} />{t("import_process.open_import_file_when_order")}</label>
             </div>
-            {!s.home_country && <p className="text-[11px] text-muted-foreground">Sans pays de la société, seule une devise étrangère fait classer une commande en « Import ».</p>}
+            {!s.home_country && <p className="text-[11px] text-muted-foreground">{t("import_process.without_company_country_only_foreign")}</p>}
           </fieldset>
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
-            <div className="space-y-1"><Label className="text-xs" htmlFor="imp-format">Numéro d'expédition</Label>
+            <div className="space-y-1"><Label className="text-xs" htmlFor="imp-format">{t("import_process.shipment_number")}</Label>
               <select id="imp-format" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={s.number_format} disabled={!canSettings}
                 onChange={(e) => save.mutate({ number_format: e.target.value })}>
                 {[...PRESETS, ...(PRESETS.some(([f]) => f === s.number_format) ? [] : [[s.number_format, s.number_format] as [string, string]])].map(([f, l]) => <option key={f} value={f}>{l}</option>)}
               </select></div>
             {(["default_consolidation_warehouse_id", "default_transit_warehouse_id", "default_destination_warehouse_id"] as const).map((f, i) => (
-              <div key={f} className="space-y-1"><Label className="text-xs" htmlFor={`imp-${f}`}>{["Consolidation par défaut", "Transit par défaut", "Destination par défaut"][i]}</Label>
+              <div key={f} className="space-y-1"><Label className="text-xs" htmlFor={`imp-${f}`}>{[t("import_process.default_consolidation"), t("import_process.default_transit"), t("import_process.default_destination")][i]}</Label>
                 <select id={`imp-${f}`} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={s[f] ?? ""} disabled={!canSettings}
                   onChange={(e) => save.mutate({ [f]: e.target.value || null })}>
                   <option value="">—</option>{(warehouses as any[]).filter((w) => (w.kind ?? "standard") === ["consolidation", "transit", "standard"][i]).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}
                 </select></div>
             ))}
             <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.auto_transit_transfers)} disabled={!canSettings}
-              onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />Transferts automatiques au départ et à la livraison (événements réels)</label>
+              onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />{t("import_process.automatic_transfers_departure_delivery_actual")}</label>
           </div>
           <CustomsClassification canEdit={canSettings} />
           <TrackingConnection canSettings={canSettings} />
           <div className="space-y-1">
-            <p className="font-medium">Règles de frais estimés</p>
-            <Table aria-label="Règles de frais estimés" className="w-full"><tbody>
-              {(rules.data ?? []).length === 0 && <tr><td className="text-muted-foreground py-1">Aucune règle : les frais se saisissent sur le dossier.</td></tr>}
+            <p className="font-medium">{t("import_process.estimated_cost_rules")}</p>
+            <Table aria-label={t("import_process.estimated_cost_rules")} className="w-full"><tbody>
+              {(rules.data ?? []).length === 0 && <tr><td className="text-muted-foreground py-1">{t("import_process.no_rules_costs_entered_file")}</td></tr>}
               {(rules.data ?? []).map((r: any) => (
-                <tr key={r.id} className="border-t border-border/50"><td className="py-1">{typeLabel.get(r.cost_type_id) ?? "?"}</td><td>{r.transport_mode ?? "tous modes"}</td>
-                  <td>{r.method === "percent" ? `${r.value} % de la valeur` : `${fmt(r.value)} ${base}`}</td>
-                  <td className="text-right">{canRules && <Button variant="ghost" type="button" aria-label="Retirer la règle" onClick={() => delRule.mutate(r.id)}><Trash2 className="w-3 h-3" /></Button>}</td></tr>))}
+                <tr key={r.id} className="border-t border-border/50"><td className="py-1">{typeLabel.get(r.cost_type_id) ?? "?"}</td><td>{r.transport_mode ?? t("import_process.all_modes")}</td>
+                  <td>{r.method === "percent" ? t("import_process.pct_of_the_value", { value: r.value }) : `${fmt(r.value)} ${base}`}</td>
+                  <td className="text-right">{canRules && <Button variant="ghost" type="button" aria-label={t("import_process.remove_rule")} onClick={() => delRule.mutate(r.id)}><Trash2 className="w-3 h-3" /></Button>}</td></tr>))}
             </tbody></Table>
             {canRules && (
               <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
-                <select aria-label="Type de frais de la règle" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.type} onChange={(e) => setRule((x) => ({ ...x, type: e.target.value }))}>
-                  <option value="">— Type de frais —</option>{(types.data ?? []).map((t: any) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
-                <select aria-label="Mode de transport de la règle" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.mode} onChange={(e) => setRule((x) => ({ ...x, mode: e.target.value }))}>
-                  <option value="">Tous modes</option><option value="sea">Maritime</option><option value="air">Aérien</option><option value="road">Routier</option><option value="rail">Ferroviaire</option></select>
-                <select aria-label="Méthode de la règle" className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.method} onChange={(e) => setRule((x) => ({ ...x, method: e.target.value }))}>
-                  <option value="percent">% de la valeur</option><option value="fixed">Forfait ({base})</option></select>
-                <Input aria-label="Valeur de la règle" inputMode="decimal" className="h-8 text-xs w-full sm:w-24 text-right" value={rule.value} onChange={(e) => setRule((x) => ({ ...x, value: e.target.value }))} />
+                <select aria-label={t("import_process.cost_type_rule")} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.type} onChange={(e) => setRule((x) => ({ ...x, type: e.target.value }))}>
+                  <option value="">{t("import_process.cost_type")}</option>{(types.data ?? []).map((t: any) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
+                <select aria-label={t("import_process.transport_mode_rule")} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.mode} onChange={(e) => setRule((x) => ({ ...x, mode: e.target.value }))}>
+                  <option value="">{t("import_process.all_modes_2")}</option><option value="sea">{t("shared.sea")}</option><option value="air">{t("shared.air")}</option><option value="road">{t("shared.road")}</option><option value="rail">{t("shared.rail")}</option></select>
+                <select aria-label={t("import_process.rule_method")} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={rule.method} onChange={(e) => setRule((x) => ({ ...x, method: e.target.value }))}>
+                  <option value="percent">{t("import_process.pct_of_the_value_2")}</option><option value="fixed">{t("import_process.fixed_amount", { base })}</option></select>
+                <Input aria-label={t("import_process.rule_value")} inputMode="decimal" className="h-8 text-xs w-full sm:w-24 text-right" value={rule.value} onChange={(e) => setRule((x) => ({ ...x, value: e.target.value }))} />
                 <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!rule.type || !(Number(rule.value.replace(",", ".")) > 0)}
                   onClick={() => addRule.mutate({ cost_type_id: rule.type, transport_mode: rule.mode || null, method: rule.method, value: Number(rule.value.replace(",", ".")) },
-                    { onSuccess: () => setRule({ type: "", mode: "", method: "percent", value: "" }) })}>Ajouter la règle</Button>
+                    { onSuccess: () => setRule({ type: "", mode: "", method: "percent", value: "" }) })}>{t("import_process.add_rule")}</Button>
               </div>
             )}
           </div>

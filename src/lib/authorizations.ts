@@ -6,6 +6,8 @@
  * Administrateur protégé, dernier administrateur, rôle à revoir) sont imposées par la base ; ce
  * module ne fait que les annoncer avant l'envoi.
  */
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import type { ApiSchemas } from "@/api";
 
 export type Authorizations = ApiSchemas["AuthorizationsView"];
@@ -19,27 +21,27 @@ export interface RawRole {
 }
 export interface RawSystemRole { code: string; module: string }
 
-export const MODULE_LABELS: Record<string, string> = {
-  general: "Général",
-  periods: "Exercices et périodes",
-  crm: "CRM",
-  hr: "RH / Paie",
-  inventory: "Stocks",
-  maintenance: "Maintenance",
-  procurement: "Achats",
-  sales: "Ventes",
-  treasury: "Trésorerie",
-  assets: "Immobilisations",
-  budget: "Budget",
-  projects: "Projets",
-  expenses: "Notes de frais",
-  compliance: "Conformité",
-  risk: "Risques",
-  reports: "Rapports",
-  workflow: "Circuits de validation",
-  numbering: "Numérotation des pièces",
-  backups: "Sauvegardes",
-};
+export const MODULE_LABELS: Record<string, string> = lazyValue(() => ({
+  general: tr("platform:authorizations.module.general"),
+  periods: tr("platform:authorizations.module.periods"),
+  crm: tr("platform:authorizations.module.crm"),
+  hr: tr("platform:authorizations.module.hr"),
+  inventory: tr("platform:authorizations.module.inventory"),
+  maintenance: tr("platform:authorizations.module.maintenance"),
+  procurement: tr("platform:authorizations.module.procurement"),
+  sales: tr("platform:authorizations.module.sales"),
+  treasury: tr("platform:authorizations.module.treasury"),
+  assets: tr("platform:authorizations.module.assets"),
+  budget: tr("platform:authorizations.module.budget"),
+  projects: tr("platform:authorizations.module.projects"),
+  expenses: tr("platform:authorizations.module.expenses"),
+  compliance: tr("platform:authorizations.module.compliance"),
+  risk: tr("platform:authorizations.module.risk"),
+  reports: tr("platform:authorizations.module.reports"),
+  workflow: tr("platform:authorizations.module.workflow"),
+  numbering: tr("platform:authorizations.module.numbering"),
+  backups: tr("platform:authorizations.module.backups"),
+}));
 
 export function buildAuthorizations(input: {
   canManage: boolean;
@@ -64,7 +66,7 @@ export function buildAuthorizations(input: {
     Number(a.is_system) - Number(b.is_system)
     || (moduleOf.get(a.code ?? "") ?? "").localeCompare(moduleOf.get(b.code ?? "") ?? "")
     || a.name.localeCompare(b.name));
-  const name = (p: { full_name: string | null }) => (p.full_name ?? "").trim() || "Sans nom";
+  const name = (p: { full_name: string | null }) => (p.full_name ?? "").trim() || tr("platform:authorizations.unnamed_user");
   return {
     canManage: input.canManage,
     catalog: [...input.catalog].sort((a, b) => a.module.localeCompare(b.module) || a.code.localeCompare(b.code)),
@@ -94,13 +96,13 @@ export function isLastAdmin(view: Authorizations, userId: string, roleId: string
   return !view.users.some((u) => u.id !== userId && u.roleIds.includes(roleId));
 }
 
-export const AUDIT_LABELS: Record<string, string> = {
-  role_created: "Rôle créé",
-  role_updated: "Rôle modifié",
-  role_activated: "Rôle activé",
-  role_deleted: "Rôle supprimé",
-  permission_granted: "Droit accordé",
-  permission_removed: "Droit retiré",
-  role_assigned: "Rôle affecté",
-  role_revoked: "Rôle retiré",
-};
+export const AUDIT_LABELS: Record<string, string> = lazyValue(() => ({
+  role_created: tr("platform:authorizations.change_type.role_created"),
+  role_updated: tr("platform:authorizations.change_type.role_updated"),
+  role_activated: tr("platform:authorizations.change_type.role_activated"),
+  role_deleted: tr("platform:authorizations.change_type.role_deleted"),
+  permission_granted: tr("platform:authorizations.change_type.permission_granted"),
+  permission_removed: tr("platform:authorizations.change_type.permission_removed"),
+  role_assigned: tr("platform:authorizations.change_type.role_assigned"),
+  role_revoked: tr("platform:authorizations.change_type.role_revoked"),
+}));

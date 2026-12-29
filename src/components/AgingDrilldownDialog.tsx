@@ -25,13 +25,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowUp, ArrowDown, ArrowUpDown, Download, Inbox, RefreshCw, AlertTriangle } from "lucide-react";
 import { exportToCSV } from "@/lib/csv-export";
+import { formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 export type AgingKind = "ar" | "ap";
 
 const PAGE_SIZE = 25;
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v) + " XOF";
+  formatNumber(v, { maximumFractionDigits: 0 }) + " XOF";
 
 const daysBetween = (a: string, b: string) =>
   Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
@@ -66,6 +69,7 @@ export function AgingDrilldownDialog({
   onOpenChange: (o: boolean) => void;
   kind: AgingKind;
 }) {
+  useTranslation("pilotage");
   const [kind, setKind] = useState<AgingKind>(initialKind);
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
@@ -83,7 +87,7 @@ export function AgingDrilldownDialog({
   }, [kind, from, to, sortKey, sortDir]);
 
   const table = kind === "ar" ? "ar_invoices" : "ap_invoices";
-  const title = kind === "ar" ? "Créances en retard" : "Dettes en retard";
+  const title = kind === "ar" ? tr("pilotage:shared.overdue_receivables") : tr("pilotage:shared.overdue_payables");
   const today = new Date().toISOString().slice(0, 10);
 
   // sort by due_date server-side. "days overdue" is inverse of due_date.
@@ -188,12 +192,12 @@ export function AgingDrilldownDialog({
         status: r.status,
       })),
       [
-        { key: "invoice_number", header: "N° facture" },
-        { key: "invoice_date", header: "Date facture" },
-        { key: "due_date", header: "Échéance" },
-        { key: "days_overdue", header: "Jours en retard" },
-        { key: "remaining", header: "Restant dû" },
-        { key: "status", header: "Statut" },
+        { key: "invoice_number", header: tr("pilotage:aging.invoice_number") },
+        { key: "invoice_date", header: tr("pilotage:aging.invoice_date") },
+        { key: "due_date", header: tr("pilotage:aging.due_date") },
+        { key: "days_overdue", header: tr("pilotage:aging.days_overdue") },
+        { key: "remaining", header: tr("pilotage:aging.outstanding") },
+        { key: "status", header: tr("pilotage:shared.status") },
       ],
       `aging-${kind}-${today}`,
     );
@@ -216,8 +220,8 @@ export function AgingDrilldownDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription id="aging-desc">
             {isLoading
-              ? "Chargement…"
-              : `${totalCount} facture(s) — ${fmt(totalAmount)}`}
+              ? tr("pilotage:aging.loading")
+              : tr("pilotage:aging.summary", { count: totalCount, amount: fmt(totalAmount) })}
           </DialogDescription>
         </DialogHeader>
 
@@ -225,10 +229,10 @@ export function AgingDrilldownDialog({
         <div
           className="flex flex-wrap items-end gap-3 border-b pb-3"
           role="group"
-          aria-label="Filtres d'échéances"
+          aria-label={tr("pilotage:aging.filters")}
         >
           <div className="space-y-1">
-            <Label className="text-xs" id="aging-kind-label">Type</Label>
+            <Label className="text-xs" id="aging-kind-label">{tr("pilotage:shared.type")}</Label>
             <ToggleGroup
               className="flex flex-wrap rounded-md border overflow-hidden"
               type="single" value={kind} onValueChange={(value) => { if (value) setKind(value as AgingKind); }}
@@ -242,7 +246,7 @@ export function AgingDrilldownDialog({
                 className={`px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${kind === "ar" ? "bg-primary text-primary-foreground" : "bg-background"}`}
                 data-testid="aging-filter-ar"
               >
-                Créances (AR)
+                {tr("pilotage:aging.receivables")}
               </ToggleGroupItem>
               <ToggleGroupItem value="ap"
 
@@ -252,39 +256,39 @@ export function AgingDrilldownDialog({
                 className={`px-3 py-1.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${kind === "ap" ? "bg-primary text-primary-foreground" : "bg-background"}`}
                 data-testid="aging-filter-ap"
               >
-                Dettes (AP)
+                {tr("pilotage:aging.payables")}
               </ToggleGroupItem>
             </ToggleGroup>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="aging-from" className="text-xs">Échéance du</Label>
+            <Label htmlFor="aging-from" className="text-xs">{tr("pilotage:aging.due_from")}</Label>
             <Input
               id="aging-from"
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
               className="h-9 w-[160px]"
-              aria-label="Échéance à partir du"
+              aria-label={tr("pilotage:aging.due_from_label")}
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="aging-to" className="text-xs">au</Label>
+            <Label htmlFor="aging-to" className="text-xs">{tr("pilotage:aging.to")}</Label>
             <Input
               id="aging-to"
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
               className="h-9 w-[160px]"
-              aria-label="Échéance jusqu'au"
+              aria-label={tr("pilotage:aging.due_to_label")}
             />
           </div>
           <Button
             variant="ghost"
             size="sm"
             onClick={resetFilters}
-            aria-label="Réinitialiser les filtres"
+            aria-label={tr("pilotage:aging.reset_filters")}
           >
-            Réinitialiser
+            {tr("pilotage:aging.reset")}
           </Button>
           <div className="ml-auto">
             <Button
@@ -292,10 +296,10 @@ export function AgingDrilldownDialog({
               onClick={handleExport}
               disabled={(summaryQuery.data?.rows.length ?? 0) === 0 || summaryQuery.isLoading}
               data-testid="aging-export-csv"
-              aria-label="Exporter en CSV"
+              aria-label={tr("pilotage:aging.export_label")}
             >
               <Download className="h-4 w-4 mr-2" aria-hidden="true" />
-              Exporter (CSV)
+              {tr("pilotage:aging.export")}
             </Button>
           </div>
         </div>
@@ -306,10 +310,10 @@ export function AgingDrilldownDialog({
             className="flex flex-col items-center justify-center py-12 text-muted-foreground"
           >
             <AlertTriangle className="h-10 w-10 mb-2 text-destructive" aria-hidden="true" />
-            <p className="text-sm mb-3">Impossible de charger les échéances.</p>
+            <p className="text-sm mb-3">{tr("pilotage:aging.load_error")}</p>
             <Button size="sm" variant="outline" onClick={retry}>
               <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
-              Réessayer
+              {tr("common:actions.retry")}
             </Button>
           </div>
         ) : isLoading ? (
@@ -324,10 +328,9 @@ export function AgingDrilldownDialog({
             role="status"
           >
             <Inbox className="h-10 w-10 mb-2 opacity-50" aria-hidden="true" />
-            <p className="text-sm font-medium">Aucune facture en retard</p>
+            <p className="text-sm font-medium">{tr("pilotage:aging.empty")}</p>
             <p className="text-xs mt-1">
-              Aucune {kind === "ar" ? "créance" : "dette"} ne correspond aux filtres
-              sélectionnés.
+              {kind === "ar" ? tr("pilotage:aging.no_receivable") : tr("pilotage:aging.no_payable")}
             </p>
           </div>
         ) : (
@@ -336,15 +339,15 @@ export function AgingDrilldownDialog({
               <Table aria-label={title}>
                 <TableHeader>
                   <TableRow>
-                    <TableHead scope="col">N° facture</TableHead>
+                    <TableHead scope="col">{tr("pilotage:aging.invoice_number")}</TableHead>
                     <TableHead scope="col" aria-sort={ariaSort("due_date")}>
                       <Button variant="ghost"
                         type="button"
                         onClick={() => toggleSort("due_date")}
                         className="inline-flex items-center gap-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
-                        aria-label={`Trier par échéance (${ariaSort("due_date")})`}
+                        aria-label={tr("pilotage:aging.sort_due", { state: ariaSort("due_date") })}
                       >
-                        Échéance {sortIcon("due_date")}
+                        {tr("pilotage:aging.due_date")} {sortIcon("due_date")}
                       </Button>
                     </TableHead>
                     <TableHead scope="col" className="text-right" aria-sort={ariaSort("days")}>
@@ -352,13 +355,13 @@ export function AgingDrilldownDialog({
                         type="button"
                         onClick={() => toggleSort("days")}
                         className="inline-flex items-center gap-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded px-1"
-                        aria-label={`Trier par jours en retard (${ariaSort("days")})`}
+                        aria-label={tr("pilotage:aging.sort_days", { state: ariaSort("days") })}
                       >
-                        Jours en retard {sortIcon("days")}
+                        {tr("pilotage:aging.days_overdue")} {sortIcon("days")}
                       </Button>
                     </TableHead>
-                    <TableHead scope="col" className="text-right">Restant dû</TableHead>
-                    <TableHead scope="col">Statut</TableHead>
+                    <TableHead scope="col" className="text-right">{tr("pilotage:aging.outstanding")}</TableHead>
+                    <TableHead scope="col">{tr("pilotage:shared.status")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -370,7 +373,7 @@ export function AgingDrilldownDialog({
                         <TableCell className="font-mono text-xs">{r.invoice_number}</TableCell>
                         <TableCell>{r.due_date}</TableCell>
                         <TableCell className="text-right">
-                          <Badge variant={days > 60 ? "destructive" : "outline"}>{days} j</Badge>
+                          <Badge variant={days > 60 ? "destructive" : "outline"}>{tr("pilotage:aging.days_short", { days })}</Badge>
                         </TableCell>
                         <TableCell className="text-right font-medium">{fmt(remaining)}</TableCell>
                         <TableCell>
@@ -386,10 +389,10 @@ export function AgingDrilldownDialog({
             {/* Pagination */}
             <nav
               className="flex flex-wrap items-center justify-between pt-2 text-sm"
-              aria-label="Pagination des échéances"
+              aria-label={tr("pilotage:aging.pagination")}
             >
               <span className="text-muted-foreground" aria-live="polite">
-                Page {safePage + 1} / {totalPages} — {totalCount} ligne(s)
+                {tr("pilotage:aging.page_summary", { count: totalCount, page: safePage + 1, pages: totalPages })}
               </span>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -397,18 +400,18 @@ export function AgingDrilldownDialog({
                   size="sm"
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                   disabled={safePage === 0}
-                  aria-label="Page précédente"
+                  aria-label={tr("common:table.previous_page")}
                 >
-                  Précédent
+                  {tr("pilotage:shared.previous")}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
                   disabled={safePage >= totalPages - 1}
-                  aria-label="Page suivante"
+                  aria-label={tr("common:table.next_page")}
                 >
-                  Suivant
+                  {tr("pilotage:shared.next")}
                 </Button>
               </div>
             </nav>

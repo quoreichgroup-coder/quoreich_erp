@@ -1,5 +1,7 @@
 # Sortie du salarié : recette du dernier paiement
 
+English version: [hr-exit-final-payment.en.md](hr-exit-final-payment.en.md).
+
 Ce guide décrit le parcours technique existant. Le logiciel applique les règles saisies par la société ; il ne contient aucun barème légal et ne constitue pas un solde de tout compte juridiquement validé. Les règles, indemnités, congés non pris et documents de sortie doivent être déterminés et validés par les personnes habilitées.
 
 ## Préparer les données

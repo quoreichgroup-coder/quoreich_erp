@@ -1,5 +1,7 @@
 # Tutoriel Trésorerie et Grand livre
 
+English version: [tutorial-treasury.en.md](tutorial-treasury.en.md).
+
 Pour le trésorier, le caissier et le comptable. Les montants sont des exemples ; aucun taux légal n'est proposé.
 Parcours automatisé équivalent : `tests/e2e/parcours/153-tresorerie-complete.spec.ts`.
 
@@ -54,4 +56,4 @@ Après l'arrêté, aucun mouvement antérieur ne peut entrer dans cette caisse. 
 ## 7. Clôturer le mois
 
 **Contrôle → Clôture de période** liste les points à régler : relevé manquant, lignes ou mouvements non rapprochés, rapprochement
-non validé, caisse non arrêtée. Par défaut, c'est un avertissement : la clôture du grand livre demande alors une justification. **Paramètres → Clôture** permet d'ignorer, d'informer ou de bloquer.
+non validé, caisse non arrêtée. Par défaut, c'est un avertissement : la clôture du grand livre demande alors une justification. **Paramètres → Clôture du mois** permet d'ignorer, d'informer ou de bloquer.

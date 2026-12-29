@@ -1,7 +1,8 @@
 import { lazyValue } from "@/i18n/lazy-value";
 import { i18n, tr } from "@/i18n";
 import { formatDateTime } from "@/lib/locale-format";
-import { readXlsx, type XlsxColumn } from "@/lib/xlsx";
+import type { XlsxColumn } from "@/lib/xlsx";
+import { readWorkbook } from "@/lib/xlsx-read";
 import { CAMPAIGN_SCOPE_LABEL, CAMPAIGN_STATUS_LABEL, parseInventoryCount, type CampaignCatalogCursor, type CampaignCatalogFilters,
   type CampaignCatalogPage, type CampaignCatalogRow, type CampaignCountEntry, type CampaignStage,
   type InventoryCampaignItem } from "@/lib/inventory-campaign";
@@ -37,7 +38,7 @@ export function countSheetRows(campaign: string, reference: string | null, stage
 export async function parseCampaignCountWorkbook(
   buffer: ArrayBuffer, campaign: string, stage: CampaignStage, items: InventoryCampaignItem[],
 ): Promise<CampaignCountEntry[]> {
-  const { headers, records } = await readXlsx(buffer);
+  const { headers, records } = await readWorkbook(buffer);
   const required = ["campaign", "stage", "item", "code", "unit", "quantity"] as const;
   const found = required.map((key) => headers.filter((value) => (HEADERS[key] as readonly string[]).includes(value)));
   if (found.some((matches) => matches.length !== 1)) {

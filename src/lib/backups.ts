@@ -1,3 +1,6 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatNumber } from "@/lib/locale-format";
 /** Sauvegardes d'une société (V413) : ce que renvoie backup_overview() et ses libellés. */
 export type BackupStatus = "pending_approval" | "queued" | "running" | "done" | "failed" | "rejected" | "cancelled";
 
@@ -15,16 +18,16 @@ export interface BackupOverview {
   archives: BackupArchive[]; requests: BackupRequest[];
 }
 
-export const STATUS_LABELS: Record<BackupStatus, string> = {
-  pending_approval: "En attente d'approbation", queued: "En file", running: "En cours", done: "Terminée",
-  failed: "Échec", rejected: "Refusée", cancelled: "Annulée",
-};
-export const KIND_LABELS: Record<BackupRequest["kind"], string> = { dump: "Sauvegarde", load: "Rechargement" };
+export const STATUS_LABELS: Record<BackupStatus, string> = lazyValue(() => ({
+  pending_approval: tr("platform:backups.status.pending_approval"), queued: tr("platform:backups.status.queued"), running: tr("platform:backups.status.running"), done: tr("platform:backups.status.done"),
+  failed: tr("platform:backups.status.failed"), rejected: tr("platform:backups.status.rejected"), cancelled: tr("platform:backups.status.cancelled"),
+}));
+export const KIND_LABELS: Record<BackupRequest["kind"], string> = lazyValue(() => ({ dump: tr("platform:backups.kind.dump"), load: tr("platform:backups.kind.load") }));
 
 /** Demande en cours : la base n'en accepte qu'une par société. */
 export const activeRequest = (o?: BackupOverview) => o?.requests.find((r) => ["pending_approval", "queued", "running"].includes(r.status));
 
 export function formatSize(bytes: number): string {
-  const [v, u] = bytes < 1024 ** 2 ? [bytes / 1024, "Ko"] : bytes < 1024 ** 3 ? [bytes / 1024 ** 2, "Mo"] : [bytes / 1024 ** 3, "Go"];
-  return `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} ${u}`;
+  const [v, u] = bytes < 1024 ** 2 ? [bytes / 1024, tr("platform:backups.unit.kilobytes")] : bytes < 1024 ** 3 ? [bytes / 1024 ** 2, tr("platform:backups.unit.megabytes")] : [bytes / 1024 ** 3, tr("platform:backups.unit.gigabytes")];
+  return `${formatNumber(v, { maximumFractionDigits: 1 })} ${u}`;
 }

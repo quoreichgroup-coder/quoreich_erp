@@ -33,6 +33,8 @@ import {
   useARGeneralSettings, useUpdateARGeneralSettings,
   useARNotificationRules, useUpsertARNotificationRule, useToggleARNotificationRule, useDeleteARPaymentTerm, useDeleteARDunningRule, useDeleteARNotificationRule } from "@/hooks/use-ar-data";
 
+const STATE_DOT = "●";
+
 const tabs = lazyValue(() => [
   { id: "general", label: tr("receivables:settings.tab_general"), icon: Settings },
   { id: "glposting", label: tr("receivables:settings.tab_glposting"), icon: BookOpen },
@@ -67,7 +69,7 @@ function ActiveField({ checked, onChange }: { checked: boolean; onChange: (activ
   );
 }
 const ActiveState = ({ active }: { active: boolean }) => (
-  <span className={active ? "text-success" : "text-muted-foreground"}>● {active ? tr("receivables:settings.active") : tr("receivables:settings.inactive")}</span>
+  <span className={active ? "text-success" : "text-muted-foreground"}>{STATE_DOT} {active ? tr("receivables:settings.active") : tr("receivables:settings.inactive")}</span>
 );
 
 const select = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-xs";

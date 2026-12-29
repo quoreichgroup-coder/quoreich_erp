@@ -2,6 +2,9 @@
 // SoD: HR Clerk (saisie paie) ↔ HR Approver (validation paie) sont exclusifs.
 //      Payroll Officer (exécution) ↔ HR Auditor (contrôle ex-post) sont exclusifs.
 
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
+
 export type HrRole =
   | "hr_clerk"
   | "hr_approver"
@@ -95,7 +98,7 @@ export function canDo(perms: HrPerms | undefined, action: HrAction): boolean {
 }
 
 export function missingRoleHint(_action: HrAction): string {
-  return "Action verrouillée — le droit correspondant doit être attribué dans Paramètres d’administration > Rôles et autorisations.";
+  return tr("hr:roles.locked");
 }
 
 export function actionTooltip(
@@ -111,7 +114,7 @@ export function maskAmount(perms: HrPerms | undefined, value: number | string): 
     // Un montant entier (XOF) s'affiche sans décimale ; un montant décimal en a toujours deux (« 174,10 », pas « 174,1 »).
     if (typeof value !== "number") return String(value);
     const decimals = Math.round(value * 100) % 100 !== 0 ? 2 : 0;
-    return value.toLocaleString("fr-FR", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+    return formatNumber(value, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
   }
   return "•••••";
 }

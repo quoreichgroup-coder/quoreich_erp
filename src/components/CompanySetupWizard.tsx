@@ -17,6 +17,8 @@ import { isSupportedLanguage } from "@/i18n";
 import { isSupportedLocale, validTimeZone } from "@/lib/locale-format";
 import { CompanyLogoField } from "@/components/CompanyLogoField";
 
+const TIME_ZONE_KIND = "timeZone" as const;
+
 type SetupDraft = {
   name: string; legal_name: string; address: string; phone: string; email: string; rccm: string;
   tax_id: string; bank_details: string; currency: string; language: string; locale: string;
@@ -260,7 +262,7 @@ export function CompanySetupWizard({ setup, onCreate, onComplete, onBack, creati
                 {select("locale", localeChoices)}
                 {field("timezone", { required: true })}
               </div>
-              <datalist id={timezoneList}>{referenceValues("timeZone").map(zone => <option key={zone} value={zone} />)}</datalist>
+              <datalist id={timezoneList}>{referenceValues(TIME_ZONE_KIND).map(zone => <option key={zone} value={zone} />)}</datalist>
               <p className="text-sm text-muted-foreground">{t("regional_help")}</p>
               <FormField control={form.control} name="languages" render={({ field: input }) => <FormItem className="flex flex-col gap-2">
                 <fieldset disabled={pending || regionalUnavailable} className="flex flex-col gap-3">

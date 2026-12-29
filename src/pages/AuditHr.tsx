@@ -1,3 +1,7 @@
+import { useTranslation } from "react-i18next";
+import { formatDateTime } from "@/lib/locale-format";
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useMemo, useState } from "react";
@@ -14,29 +18,38 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Download, FileText, Lock, X, History, Columns3 } from "lucide-react";
 import { useHrRoleAudit, useMyHrRoles } from "@/hooks/use-hr-data";
 import { useTenantProfiles } from "@/hooks/use-rbac-data";
-import { ROLE_LABELS, canDo, actionTooltip, type HrRole } from "@/lib/hr-roles";
+import { canDo, type HrRole } from "@/lib/hr-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 
 type ColKey = "date" | "action" | "role" | "actor" | "target" | "reason";
-const ALL_COLS: { key: ColKey; header: string }[] = [
-  { key: "date", header: "Date" },
-  { key: "action", header: "Action" },
-  { key: "role", header: "Rôle" },
-  { key: "actor", header: "Acteur" },
-  { key: "target", header: "Utilisateur cible" },
-  { key: "reason", header: "Motif" },
-];
+const ALL_COLS = lazyValue((): { key: ColKey; header: string }[] => [
+  { key: "date", header: tr("grc:shared.date") },
+  { key: "action", header: tr("grc:shared.action") },
+  { key: "role", header: tr("grc:roles.role") },
+  { key: "actor", header: tr("grc:audit.actor") },
+  { key: "target", header: tr("grc:roles.target_user") },
+  { key: "reason", header: tr("grc:shared.reason") },
+]);
+
+const ROLE_LABELS = lazyValue((): Record<HrRole, string> => ({
+  hr_clerk: tr("grc:role.hr_clerk"),
+  hr_approver: tr("grc:role.hr_approver"),
+  payroll_officer: tr("grc:role.payroll_officer"),
+  hr_auditor: tr("grc:role.hr_auditor"),
+  hr_admin: tr("grc:role.hr_admin"),
+}));
 
 const PAGE_SIZE = 25;
 
 export default function AuditHr() {
+  const { t } = useTranslation("grc");
   const designFieldId = useId();
   const perms = useMyHrRoles();
   const canView = canDo(perms, "view_sensitive");
   const canExport = canDo(perms, "export");
-  const exportTip = actionTooltip(perms, "export", "Exporter l'audit");
-  const viewTip = actionTooltip(perms, "view_sensitive", "Consulter l'audit");
+  const exportTip = canExport ? t("roles.export_audit") : t("audit.hr_locked");
+  const viewTip = canView ? t("audit.view") : t("audit.hr_locked");
 
   const { data: audit = [], isLoading } = useHrRoleAudit();
   const { data: users = [] } = useTenantProfiles();
@@ -93,7 +106,7 @@ export default function AuditHr() {
 
   const rowToFlat = (r: any) => ({
     date: new Date(r.created_at).toISOString(),
-    action: r.action === "grant" ? "Attribution" : "Révocation",
+    action: r.action === "grant" ? t("roles.grant") : t("roles.revoke"),
     role: ROLE_LABELS[r.role as HrRole] ?? r.role,
     actor: nameOf(r.performed_by),
     target: nameOf(r.target_user_id),
@@ -112,8 +125,8 @@ export default function AuditHr() {
   const exportPDF = () => {
     if (!canExport || activeCols.length === 0) return;
     const formatters: Record<ColKey, (r: any) => string> = {
-      date: (r) => new Date(r.created_at).toLocaleString("fr-FR"),
-      action: (r) => (r.action === "grant" ? "Attribution" : "Révocation"),
+      date: (r) => formatDateTime(r.created_at, undefined, undefined, true),
+      action: (r) => (r.action === "grant" ? t("roles.grant") : t("roles.revoke")),
       role: (r) => ROLE_LABELS[r.role as HrRole] ?? r.role,
       actor: (r) => nameOf(r.performed_by),
       target: (r) => nameOf(r.target_user_id),
@@ -121,8 +134,8 @@ export default function AuditHr() {
     };
     exportToPDF({
       filename: `hr-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
-      title: "Historique — Rôles RH / Paie",
-      subtitle: `${filtered.length} ligne(s) · ${activeCols.length} colonne(s)`,
+      title: t("audit.hr_title"),
+      subtitle: `${t("shared.lines", { count: filtered.length })} · ${t("audit.columns_count", { count: activeCols.length })}`,
       columns: activeCols.map((c) => ({ key: c.key, header: c.header, format: formatters[c.key] })),
       rows: filtered as any[],
     });
@@ -131,10 +144,10 @@ export default function AuditHr() {
   if (!canView) {
     return (
       <PageShell>
-        <Breadcrumb items={[{ label: "Audit" }, { label: "Rôles RH / Paie" }]} />
+        <Breadcrumb items={[{ label: t("audit.breadcrumb") }, { label: t("audit.hr_roles") }]} />
         <div className="bg-card border border-border rounded-lg p-8 text-center">
           <Lock className="w-8 h-8 mx-auto mb-3 text-muted-foreground" />
-          <h2 className="text-base font-semibold mb-1">Accès restreint</h2>
+          <h2 className="text-base font-semibold mb-1">{t("audit.restricted")}</h2>
           <p className="text-sm text-muted-foreground">{viewTip}</p>
         </div>
       </PageShell>
@@ -143,15 +156,15 @@ export default function AuditHr() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Audit" }, { label: "Rôles RH / Paie" }]} />
+      <Breadcrumb items={[{ label: t("audit.breadcrumb") }, { label: t("audit.hr_roles") }]} />
       <GuidanceBanner
-        title="Historique des rôles — RH / Paie"
-        description="Journal complet des attributions et révocations de rôles hr_*, par tenant et utilisateur."
+        title={t("audit.hr_guidance_title")}
+        description={t("audit.hr_guidance")}
       />
 
       <div className="flex items-center justify-between mb-4 flex-wrap">
         <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">
-          <History className="w-4 h-4 text-primary" /> Historique — Rôles RH / Paie
+          <History className="w-4 h-4 text-primary" /> {t("audit.hr_title")}
         </span>} />
         <div className="flex gap-2 flex-wrap">
           <Popover>
@@ -159,16 +172,16 @@ export default function AuditHr() {
               <Button
                 variant="outline" size="sm" className="h-8 text-xs gap-1"
                 disabled={!canExport}
-                title={canExport ? "Choisir les colonnes à exporter" : exportTip}
-                aria-label="Sélection des colonnes d'export"
+                title={canExport ? t("audit.columns_choose") : exportTip}
+                aria-label={t("audit.columns_label")}
               >
                 {canExport ? <Columns3 className="w-3 h-3" /> : <Lock className="w-3 h-3" />}
-                Colonnes ({activeCols.length}/{ALL_COLS.length})
+                {t("audit.columns_button", { n: activeCols.length, total: ALL_COLS.length })}
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-56 p-2">
               <div className="text-[11px] font-medium text-muted-foreground uppercase px-1 pb-1">
-                Colonnes à exporter
+                {t("audit.columns_title")}
               </div>
               {ALL_COLS.map((c) => (
                 <label key={c.key} className="flex items-center gap-2 px-1 py-1.5 text-xs rounded hover:bg-muted/40 cursor-pointer">
@@ -182,11 +195,11 @@ export default function AuditHr() {
               <div className="flex justify-between pt-2 border-t border-border mt-1 flex-wrap">
                 <Button variant="ghost" size="sm" className="h-6 text-[11px]"
                   onClick={() => setSelectedCols(new Set(ALL_COLS.map((c) => c.key)))}>
-                  Tout
+                  {t("audit.columns_all")}
                 </Button>
                 <Button variant="ghost" size="sm" className="h-6 text-[11px]"
                   onClick={() => setSelectedCols(new Set([ALL_COLS[0].key]))}>
-                  Minimum
+                  {t("audit.columns_min")}
                 </Button>
               </div>
             </PopoverContent>
@@ -209,65 +222,65 @@ export default function AuditHr() {
       </div>
 
       <div className="bg-card rounded-lg border border-border p-3 mb-3 flex flex-wrap items-end gap-2">
-        <FilterSelect label="Utilisateur cible" value={fUser} onChange={(v) => { setFUser(v); setPage(0); }}>
-          <SelectItem value="all">Tous</SelectItem>
+        <FilterSelect label={t("roles.target_user")} value={fUser} onChange={(v) => { setFUser(v); setPage(0); }}>
+          <SelectItem value="all">{t("common:table.all")}</SelectItem>
           {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
         </FilterSelect>
-        <FilterSelect label="Acteur" value={fActor} onChange={(v) => { setFActor(v); setPage(0); }}>
-          <SelectItem value="all">Tous</SelectItem>
+        <FilterSelect label={t("audit.actor")} value={fActor} onChange={(v) => { setFActor(v); setPage(0); }}>
+          <SelectItem value="all">{t("common:table.all")}</SelectItem>
           {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
         </FilterSelect>
-        <FilterSelect label="Action" value={fAction} onChange={(v) => { setFAction(v); setPage(0); }} width={140}>
-          <SelectItem value="all">Toutes</SelectItem>
-          <SelectItem value="grant">Attribution</SelectItem>
-          <SelectItem value="revoke">Révocation</SelectItem>
+        <FilterSelect label={t("shared.action")} value={fAction} onChange={(v) => { setFAction(v); setPage(0); }} width={140}>
+          <SelectItem value="all">{t("roles.all_actions")}</SelectItem>
+          <SelectItem value="grant">{t("roles.grant")}</SelectItem>
+          <SelectItem value="revoke">{t("roles.revoke")}</SelectItem>
         </FilterSelect>
-        <FilterSelect label="Rôle" value={fRole} onChange={(v) => { setFRole(v); setPage(0); }}>
-          <SelectItem value="all">Tous</SelectItem>
+        <FilterSelect label={t("roles.role")} value={fRole} onChange={(v) => { setFRole(v); setPage(0); }}>
+          <SelectItem value="all">{t("common:table.all")}</SelectItem>
           {(Object.keys(ROLE_LABELS) as HrRole[]).map((r) => (
             <SelectItem key={r} value={r}>{ROLE_LABELS[r]}</SelectItem>
           ))}
         </FilterSelect>
         <div className="space-y-1">
-          <Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">Du</Label>
+          <Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">{t("roles.from")}</Label>
           <Input id={`${designFieldId}-0`} type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
         </div>
         <div className="space-y-1">
-          <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Au</Label>
+          <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">{t("roles.to")}</Label>
           <Input id={`${designFieldId}-1`} type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
         </div>
         {activeCount > 0 && (
           <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
-            <X className="w-3 h-3" /> Effacer ({activeCount})
+            <X className="w-3 h-3" /> {t("roles.clear", { n: activeCount })}
           </Button>
         )}
         <span className="text-[11px] text-muted-foreground ml-auto">
-          {filtered.length} / {audit.length} entrée(s)
+          {t("audit.entries", { shown: filtered.length, count: audit.length })}
         </span>
       </div>
 
       <div className="bg-card rounded-lg border border-border overflow-hidden">
         <div className="overflow-auto">
-          <Table aria-label="Historique des rôles RH et paie" className="w-full text-xs min-w-[40rem]">
+          <Table aria-label={t("audit.hr_table")} className="w-full text-xs min-w-[40rem]">
             <thead>
               <tr className="border-b border-border bg-muted/50">
-                <Th>Date</Th><Th>Action</Th><Th>Rôle</Th>
-                <Th>Acteur</Th><Th>Utilisateur cible</Th><Th>Motif</Th>
+                <Th>{t("shared.date")}</Th><Th>{t("shared.action")}</Th><Th>{t("roles.role")}</Th>
+                <Th>{t("audit.actor")}</Th><Th>{t("roles.target_user")}</Th><Th>{t("shared.reason")}</Th>
               </tr>
             </thead>
             <tbody>
-              {isLoading && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">Chargement…</td></tr>}
+              {isLoading && <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">{t("audit.loading")}</td></tr>}
               {!isLoading && pageRows.length === 0 && (
                 <tr><td colSpan={6} className="px-3 py-6 text-center text-muted-foreground">
-                  {activeCount > 0 ? "Aucune entrée ne correspond aux filtres" : "Aucune action enregistrée"}
+                  {activeCount > 0 ? t("audit.none_match") : t("roles.no_action")}
                 </td></tr>
               )}
               {pageRows.map((row) => (
                 <tr key={row.id} className="border-b border-border/50 hover:bg-muted/20">
-                  <td className="px-3 py-2 whitespace-nowrap">{new Date(row.created_at).toLocaleString("fr-FR")}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(row.created_at, undefined, undefined, true)}</td>
                   <td className="px-3 py-2">
                     <Badge variant={row.action === "grant" ? "default" : "destructive"} className="text-[10px]">
-                      {row.action === "grant" ? "Attribution" : "Révocation"}
+                      {row.action === "grant" ? t("roles.grant") : t("roles.revoke")}
                     </Badge>
                   </td>
                   <td className="px-3 py-2">{ROLE_LABELS[row.role as HrRole] ?? row.role}</td>
@@ -281,10 +294,10 @@ export default function AuditHr() {
         </div>
         {totalPages > 1 && (
           <div className="flex items-center justify-between px-3 py-2 border-t border-border text-xs flex-wrap">
-            <span className="text-muted-foreground">Page {safePage + 1} / {totalPages}</span>
+            <span className="text-muted-foreground">{t("audit.page", { page: safePage + 1, total: totalPages })}</span>
             <div className="flex gap-1 flex-wrap">
-              <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Précédent</Button>
-              <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Suivant</Button>
+              <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>{t("roles.previous")}</Button>
+              <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>{t("roles.next")}</Button>
             </div>
           </div>
         )}

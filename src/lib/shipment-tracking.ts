@@ -3,6 +3,8 @@
  * sans saisie. Les colonnes sont reconnues par leur en-tête (français ou anglais), l'étape par son libellé (mots-clés
  * du référentiel shipment_event_codes, inspiré de DCSA Track & Trace), la date au format français, ISO ou Excel.
  */
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { parseDate } from "@/lib/bank-statement";
 
 export interface EventCode { code: string; label: string; stage: number; keywords: string[] }
@@ -79,10 +81,10 @@ export function parseTrackingRows(rows: string[][], codes: EventCode[]): ParsedE
   });
 }
 
-export const TRACKING_STATES: Record<string, { label: string; tone: "success" | "warning" | "destructive" | "muted" }> = {
-  on_time: { label: "À l'heure", tone: "success" },
-  delayed: { label: "Retardé", tone: "warning" },
-  overdue: { label: "En retard (ETA dépassée)", tone: "destructive" },
-  arrived: { label: "Arrivé", tone: "success" },
-  delivered: { label: "Livré", tone: "muted" },
-};
+export const TRACKING_STATES: Record<string, { label: string; tone: "success" | "warning" | "destructive" | "muted" }> = lazyValue(() => ({
+  on_time: { label: tr("procurement:tracking.on_time"), tone: "success" },
+  delayed: { label: tr("procurement:tracking.delayed"), tone: "warning" },
+  overdue: { label: tr("procurement:tracking.late_eta_passed"), tone: "destructive" },
+  arrived: { label: tr("procurement:shared.arrived"), tone: "success" },
+  delivered: { label: tr("procurement:tracking.delivered"), tone: "muted" },
+}));

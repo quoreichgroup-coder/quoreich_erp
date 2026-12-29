@@ -219,7 +219,7 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
           <div className="space-y-1"><Label className="text-xs" htmlFor="mtb-from">{tr("gl:chart_mappings.du")}</Label><Input id="mtb-from" type="date" className="h-8 text-xs w-36" value={period.from} onChange={(e) => setPeriod({ ...period, from: e.target.value })} /></div>
           <div className="space-y-1"><Label className="text-xs" htmlFor="mtb-to">{tr("gl:chart_mappings.au")}</Label><Input id="mtb-to" type="date" className="h-8 text-xs w-36" value={period.to} onChange={(e) => setPeriod({ ...period, to: e.target.value })} /></div>
           <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setPeriod({ ...period, show: true })}>{tr("gl:chart_mappings.calculer")}</Button>
-          <ExportButtons label={tr("gl:chart_mappings.exporter_la_balance")} filename="balance-convertie" sheetName="Balance convertie"
+          <ExportButtons label={tr("gl:chart_mappings.exporter_la_balance")} filename="balance-convertie" sheetName={tr("gl:labels.sheet_converted_balance")}
             rows={balance.map((b) => ({ code: b.target_code, name: b.target_name, debit: Number(b.debit), credit: Number(b.credit), balance: Number(b.balance), sources: b.sources }))}
             columns={[{ key: "code", header: tr("gl:chart_mappings.compte"), width: 14 }, { key: "name", header: tr("gl:chart_mappings.intitule"), width: 40 }, { key: "debit", header: tr("gl:chart_mappings.debit"), width: 16 },
               { key: "credit", header: tr("gl:chart_mappings.credit"), width: 16 }, { key: "balance", header: tr("gl:chart_mappings.solde"), width: 16 }, { key: "sources", header: tr("gl:chart_mappings.comptes_source"), width: 30 }]} />

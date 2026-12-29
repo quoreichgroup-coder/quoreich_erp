@@ -1,3 +1,6 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 // RBAC mapping for Risk Management — mirrors compliance-roles.
 
 export type RiskRole = "risk_owner" | "risk_assessor" | "risk_admin";
@@ -23,16 +26,16 @@ export const REQUIRED_ROLES: Record<RiskAction, RiskRole[]> = {
   view_sensitive:      ["risk_owner", "risk_assessor", "risk_admin"],
 };
 
-export const ACTION_LABELS: Record<RiskAction, string> = {
-  create_risk:        "Créer un risque",
-  edit_risk:          "Modifier un risque",
-  assess_risk:        "Évaluer un risque",
-  approve_assessment: "Approuver une évaluation",
-  close_risk:         "Clôturer un risque",
-  manage_settings:    "Configurer les paramètres",
-  export:             "Exporter (CSV/PDF)",
-  view_sensitive:     "Voir les données sensibles",
-};
+export const ACTION_LABELS = lazyValue((): Record<RiskAction, string> => ({
+  create_risk:        tr("grc:role_action.create_risk"),
+  edit_risk:          tr("grc:role_action.edit_risk"),
+  assess_risk:        tr("grc:role_action.assess_risk"),
+  approve_assessment: tr("grc:role_action.approve_assessment"),
+  close_risk:         tr("grc:role_action.close_risk"),
+  manage_settings:    tr("grc:role_action.manage_settings"),
+  export:             tr("grc:role_action.export"),
+  view_sensitive:     tr("grc:role_action.view_sensitive"),
+}));
 
 export const ALL_RISK_ACTIONS: RiskAction[] = [
   "create_risk", "edit_risk", "assess_risk", "approve_assessment",
@@ -41,11 +44,11 @@ export const ALL_RISK_ACTIONS: RiskAction[] = [
 
 export const ALL_RISK_ROLES: RiskRole[] = ["risk_owner", "risk_assessor", "risk_admin"];
 
-export const ROLE_LABELS: Record<RiskRole, string> = {
-  risk_owner:    "Propriétaire de Risques",
-  risk_assessor: "Évaluateur de Risques",
-  risk_admin:    "Administrateur Risques",
-};
+export const ROLE_LABELS = lazyValue((): Record<RiskRole, string> => ({
+  risk_owner:    tr("grc:role.risk_owner"),
+  risk_assessor: tr("grc:role.risk_assessor"),
+  risk_admin:    tr("grc:role.risk_admin"),
+}));
 
 // SoD: Owner ⇄ Assessor mutually exclusive
 const SOD_CONFLICTS: Record<RiskRole, RiskRole | null> = {
@@ -86,7 +89,7 @@ export function canDo(perms: RiskPerms | undefined, action: RiskAction): boolean
 
 export function missingRoleHint(action: RiskAction): string {
   const roles = REQUIRED_ROLES[action].map((r) => ROLE_LABELS[r]).join(", ");
-  return `Action verrouillée — rôle requis : ${roles}.`;
+  return tr("grc:roles.locked", { roles });
 }
 
 export function actionTooltip(perms: RiskPerms | undefined, action: RiskAction, enabledLabel?: string): string {
@@ -95,7 +98,7 @@ export function actionTooltip(perms: RiskPerms | undefined, action: RiskAction, 
 
 export function maskAmount(perms: RiskPerms | undefined, value: number | string): string {
   if (canDo(perms, "view_sensitive")) {
-    return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
+    return typeof value === "number" ? formatNumber(Math.round(value)) : String(value);
   }
   return "•••••";
 }

@@ -25,6 +25,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { Button } from "@/components/ui/button";
+import { useLocaleFormat } from "@/hooks/use-locale-format";
+import { formatMonth, formatNumber } from "@/lib/locale-format";
 
 // ── Consolidated KPIs ──────────────────────────────────────────────────────
 
@@ -34,7 +36,7 @@ import { Button } from "@/components/ui/button";
 
 // Cash trend is computed from real payment data inside the component
 
-const fmt = (n: number) => n.toLocaleString("fr-FR");
+const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
 
 // ── GL Posting Overview for CFO Dashboard ─────────────────────────────────
 
@@ -58,6 +60,7 @@ function GLPostingOverview() {
 }
 
 const Index = () => {
+  useTranslation("pilotage");
   useRealtimeInvalidation();
   const { data: kpis } = useDashboardKpis();
   const navigate = useNavigate();
@@ -82,7 +85,8 @@ const Index = () => {
       return data || [];
     },
   });
-  const f = (n: number) => n.toLocaleString("fr-FR");
+  const f = fmt;
+  const { locale } = useLocaleFormat();
 
   // Build cash trend from real payments (cumulative net: AR receipts - AP payments)
   const cashTrend = useMemo(() => {
@@ -93,7 +97,7 @@ const Index = () => {
     for (let i = 11; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-      const label = d.toLocaleDateString("fr-FR", { month: "short" });
+      const label = formatMonth(key, locale);
       const prevKey = `${d.getFullYear() - 1}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const net = (k: string) => paymentsRaw.filter(p => p.payment_date.startsWith(k)).reduce((s, p) =>
         s + (p.payment_type === "ar_receipt" ? Number(p.amount) : p.payment_type === "ap_payment" ? -Number(p.amount) : 0), 0);
@@ -102,24 +106,24 @@ const Index = () => {
       months.push({ month: label, current: cumulative / 1000, prevYear: cumulativePrev / 1000 });
     }
     return months;
-  }, [paymentsRaw]);
+  }, [paymentsRaw, locale]);
 
   const consolidatedKpis = [
-    { title: "Créances clients", value: f(kpis?.totalAROutstanding || 0), sub: "XOF", detail: `${kpis?.arInvoiceCount || 0} factures · ${kpis?.customerCount || 0} clients`, icon: CreditCard },
-    { title: "Dettes fournisseurs", value: f(kpis?.totalAPOutstanding || 0), sub: "XOF", detail: `${kpis?.apInvoiceCount || 0} factures · ${kpis?.supplierCount || 0} fournisseurs`, icon: CreditCard },
-    { title: "Délai clients (DSO)", value: String(kpis?.dso || 0), sub: "jours", detail: "encours / chiffre facturé × 365", icon: BarChart3 },
-    { title: "Délai fournisseurs (DPO)", value: String(kpis?.dpo || 0), sub: "jours", detail: "encours / achats facturés × 365", icon: BarChart3 },
-    { title: "Encaissé ce mois", value: f(kpis?.arPaidThisMonth || 0), sub: "XOF", detail: "règlements clients", icon: DollarSign },
-    { title: "Payé ce mois", value: f(kpis?.apPaidThisMonth || 0), sub: "XOF", detail: "règlements fournisseurs", icon: DollarSign },
+    { title: tr("pilotage:shared.customer_receivables"), value: f(kpis?.totalAROutstanding || 0), sub: "XOF", detail: `${tr("pilotage:home.invoices", { count: kpis?.arInvoiceCount || 0 })} · ${tr("pilotage:home.customers", { count: kpis?.customerCount || 0 })}`, icon: CreditCard },
+    { title: tr("pilotage:shared.supplier_payables"), value: f(kpis?.totalAPOutstanding || 0), sub: "XOF", detail: `${tr("pilotage:home.invoices", { count: kpis?.apInvoiceCount || 0 })} · ${tr("pilotage:home.suppliers", { count: kpis?.supplierCount || 0 })}`, icon: CreditCard },
+    { title: tr("pilotage:home.dso"), value: String(kpis?.dso || 0), sub: tr("pilotage:home.days"), detail: tr("pilotage:home.dso_hint"), icon: BarChart3 },
+    { title: tr("pilotage:home.dpo"), value: String(kpis?.dpo || 0), sub: tr("pilotage:home.days"), detail: tr("pilotage:home.dpo_hint"), icon: BarChart3 },
+    { title: tr("pilotage:home.received_month"), value: f(kpis?.arPaidThisMonth || 0), sub: "XOF", detail: tr("pilotage:home.received_hint"), icon: DollarSign },
+    { title: tr("pilotage:home.paid_month"), value: f(kpis?.apPaidThisMonth || 0), sub: "XOF", detail: tr("pilotage:home.paid_hint"), icon: DollarSign },
   ];
 
   return (
     <PageShell>
             {/* Header */}
             <div>
-              <PageHeader className="mb-4" title={<>Tableau de bord</>} />
+              <PageHeader className="mb-4" title={<>{tr("pilotage:home.title")}</>} />
               <p className="text-xs text-muted-foreground">
-                {fiscalYear ? fiscalYearText(fiscalYear) : "Aucun exercice en cours : définissez-le dans Paramètres → Exercices et périodes"}
+                {fiscalYear ? fiscalYearText(fiscalYear) : tr("pilotage:home.no_fiscal_year")}
               </p>
             </div>
 
@@ -145,8 +149,8 @@ const Index = () => {
               <div className="lg:col-span-2 bg-card rounded-lg border border-border p-4">
                 <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
                   <div>
-                    <h3 className="text-sm font-medium text-foreground">Trésorerie nette cumulée — 12 mois et année précédente</h3>
-                    <p className="text-[11px] text-muted-foreground">Encaissements clients − paiements fournisseurs, en milliers de XOF (société courante)</p>
+                    <h3 className="text-sm font-medium text-foreground">{tr("pilotage:home.cash_trend")}</h3>
+                    <p className="text-[11px] text-muted-foreground">{tr("pilotage:home.cash_trend_hint")}</p>
                   </div>
                 </div>
                 <div className="h-52">
@@ -157,8 +161,8 @@ const Index = () => {
                       <YAxis tick={{ fontSize: 10 }} stroke="hsl(220 10% 46%)" tickFormatter={(v) => `${(v / 1000).toFixed(0)}M`} />
                       <Tooltip contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(220 14% 88%)" }}
                         formatter={(v: number) => [`${fmt(v * 1000)} XOF`]} />
-                      <Area type="monotone" dataKey="current" fill="hsl(220 50% 22% / 0.1)" stroke="hsl(220, 50%, 22%)" strokeWidth={2} name="12 derniers mois" dot={false} />
-                      <Area type="monotone" dataKey="prevYear" fill="hsl(220 14% 88% / 0.3)" stroke="hsl(220, 14%, 70%)" strokeWidth={1.5} strokeDasharray="4 3" name="Même période, année précédente" dot={false} />
+                      <Area type="monotone" dataKey="current" fill="hsl(220 50% 22% / 0.1)" stroke="hsl(220, 50%, 22%)" strokeWidth={2} name={tr("pilotage:home.last_12_months")} dot={false} />
+                      <Area type="monotone" dataKey="prevYear" fill="hsl(220 14% 88% / 0.3)" stroke="hsl(220, 14%, 70%)" strokeWidth={1.5} strokeDasharray="4 3" name={tr("pilotage:home.previous_year")} dot={false} />
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -168,13 +172,13 @@ const Index = () => {
               <div className="bg-card rounded-lg border border-border overflow-hidden" data-testid="dashboard-alerts">
                 <div className="px-4 py-3 border-b border-border flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5 text-destructive" />
-                  <h3 className="text-sm font-medium text-foreground">Alertes ouvertes</h3>
+                  <h3 className="text-sm font-medium text-foreground">{tr("pilotage:home.open_alerts")}</h3>
                   {highAlerts > 0 && (
-                    <span className="text-[10px] bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-full font-medium ml-auto">{highAlerts} critique(s)</span>
+                    <span className="text-[10px] bg-destructive/10 text-destructive px-1.5 py-0.5 rounded-full font-medium ml-auto">{tr("pilotage:home.critical", { count: highAlerts })}</span>
                   )}
                 </div>
                 <div className="divide-y divide-border/50 max-h-[260px] overflow-y-auto">
-                  {topAlerts.length === 0 && <p className="px-4 py-6 text-xs text-muted-foreground">Aucune alerte ouverte.</p>}
+                  {topAlerts.length === 0 && <p className="px-4 py-6 text-xs text-muted-foreground">{tr("pilotage:home.no_alert")}</p>}
                   {topAlerts.map((alert) => (
                     <div key={alert.id} className="px-4 py-2.5 hover:bg-muted/20 transition-colors">
                       <div className="flex items-start gap-2">
@@ -190,7 +194,7 @@ const Index = () => {
                   ))}
                 </div>
                 <Button variant="ghost" onClick={() => navigate("/alerts")} className="w-full px-4 py-2 border-t border-border text-[11px] text-primary font-medium flex items-center justify-center gap-1 hover:underline">
-                  Toutes les alertes <ArrowRight className="w-3 h-3" />
+                  {tr("pilotage:home.all_alerts")} <ArrowRight className="w-3 h-3" />
                 </Button>
               </div>
             </div>
@@ -198,23 +202,23 @@ const Index = () => {
             {/* Sociétés accessibles */}
             <div className="bg-card rounded-lg border border-border overflow-hidden" data-testid="dashboard-entities">
               <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-3">
-                <h3 className="text-sm font-medium text-foreground">Sociétés accessibles</h3>
+                <h3 className="text-sm font-medium text-foreground">{tr("pilotage:home.accessible_companies")}</h3>
                 <Button variant="ghost" onClick={() => navigate("/cockpit/consolidated")} className="text-[11px] text-primary font-medium flex items-center gap-1 hover:underline">
-                  Cockpit consolidé <ArrowRight className="w-3 h-3" />
+                  {tr("pilotage:home.consolidated_cockpit")} <ArrowRight className="w-3 h-3" />
                 </Button>
               </div>
               <div className="overflow-x-auto">
-                <Table aria-label="Tableau de bord — 2" className="w-full text-xs">
+                <Table aria-label={tr("pilotage:home.companies_table")} className="w-full text-xs">
                   <thead><tr className="border-b border-border bg-muted/50">
-                    <th className="text-left px-4 py-2 font-medium text-muted-foreground">Société</th>
-                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">Trésorerie</th>
-                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">Créances</th>
-                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">Dettes</th>
-                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">Échu clients</th>
-                    <th className="text-center px-4 py-2 font-medium text-muted-foreground">Risques élevés</th>
+                    <th className="text-left px-4 py-2 font-medium text-muted-foreground">{tr("pilotage:shared.company")}</th>
+                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">{tr("pilotage:shared.treasury")}</th>
+                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">{tr("pilotage:shared.receivables")}</th>
+                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">{tr("pilotage:shared.payables")}</th>
+                    <th className="text-right px-4 py-2 font-medium text-muted-foreground">{tr("pilotage:home.overdue_customers")}</th>
+                    <th className="text-center px-4 py-2 font-medium text-muted-foreground">{tr("pilotage:shared.high_risks")}</th>
                   </tr></thead>
                   <tbody>
-                    {entities.length === 0 && <tr><td colSpan={6} className="px-4 py-4 text-muted-foreground">Aucune donnée consolidée.</td></tr>}
+                    {entities.length === 0 && <tr><td colSpan={6} className="px-4 py-4 text-muted-foreground">{tr("pilotage:home.no_consolidated")}</td></tr>}
                     {entities.map((e) => (
                       <tr key={e.tenant_id} className="border-b border-border/50 hover:bg-muted/20">
                         <td className="px-4 py-2.5 font-medium text-foreground">{e.tenant_name}</td>

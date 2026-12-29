@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Suspense, lazy } from "react";
 import { AppDecisionDialogs } from "@/components/AppDecisionDialogs";
 import { FocusRecovery } from "@/components/FocusRecovery";
@@ -144,15 +145,18 @@ const P = ({ children }: { children: React.ReactNode }) => (
 );
 const CompanyHome = lazy(() => import("./pages/CompanyHome"));
 
-const PageFallback = () => (
+const PageFallback = () => {
+  const { t } = useTranslation("common");
+  return (
   <div
     className="flex min-h-screen items-center justify-center bg-background text-muted-foreground"
     role="status"
     aria-live="polite"
   >
-    Chargement…
+    {t("actions.loading_page")}
   </div>
 );
+};
 
 const App = () => (
   <AppearanceProvider>

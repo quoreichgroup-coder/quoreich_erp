@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 
 /*
  * V363 — lettrage manuel, partiel et délettrage tracé. Lectures en SECURITY INVOKER (RLS de la société),
@@ -82,7 +84,7 @@ export function useLetterLines() {
     onSuccess: (g, v) => {
       refresh(qc);
       if (!v.note?.startsWith("Proposition")) {
-        toast.success(g.kind === "full" ? `Lettrage ${g.code} : soldé` : `Lettrage partiel ${g.code} : reste ${g.residual}`);
+        withCatalog("gl", () => toast.success(g.kind === "full" ? tr("gl:messages.matching_full", { code: g.code }) : tr("gl:messages.matching_partial", { code: g.code, residual: g.residual })));
       }
     },
     onError: (e: any) => toast.error(e.message),
@@ -98,7 +100,7 @@ export function useUnletter() {
       if (error) throw error;
       return data;
     },
-    onSuccess: (g: GlLettering) => { refresh(qc); toast.success(`Lettrage ${g.code} délettré`); },
+    onSuccess: (g: GlLettering) => { refresh(qc); withCatalog("gl", () => toast.success(tr("gl:messages.matching_undone", { code: g.code }))); },
     onError: (e: any) => toast.error(e.message),
   });
 }

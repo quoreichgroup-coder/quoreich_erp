@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import type { FiscalModule, FiscalPeriod, FiscalYear, PeriodLock } from "@/lib/fiscal-calendar";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { i18n, tr } from "@/i18n";
+import { withCatalog, catalogError, loadCatalog } from "@/lib/catalog-message";
 
 /*
  * Calendrier fiscal central (V33). Lecture : fiscal_years, fiscal_periods, fiscal_modules et le
@@ -33,6 +35,8 @@ export function useFiscalCalendar() {
     enabled: Boolean(tenantId),
     retry: false,
     queryFn: async (): Promise<FiscalCalendar> => {
+      // La barre latérale affiche le statut sur toutes les pages : en français, le libellé de repli suffit.
+      if (!i18n.language?.startsWith("fr")) await loadCatalog("gl").catch(() => undefined);
       if (isApiEnabled()) return apiGet<FiscalCalendar>("/api/v1/fiscal-calendar");
       const [years, periods, modules, locks] = await Promise.all([
         check<FiscalYear[]>(db.from("fiscal_years").select("id, code, start_date, end_date, status, result_amount").order("start_date")),
@@ -63,7 +67,7 @@ export function useFiscalCalendarAudit(enabled: boolean) {
   });
 }
 
-function useCalendarMutation<I>(run: (i: I) => Promise<unknown>, success: string | ((i: I) => string)) {
+function useCalendarMutation<I>(run: (i: I) => Promise<unknown>, success: (i: I) => string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: run,
@@ -78,7 +82,7 @@ function useCalendarMutation<I>(run: (i: I) => Promise<unknown>, success: string
       qc.invalidateQueries({ queryKey: ["gl-close"] });
       qc.invalidateQueries({ queryKey: ["inventory-period-locks"] });
       qc.invalidateQueries({ queryKey: ["treasury-close-history"] });
-      toast.success(typeof success === "function" ? success(i) : success);
+      withCatalog("gl", () => toast.success(success(i)));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -87,22 +91,22 @@ function useCalendarMutation<I>(run: (i: I) => Promise<unknown>, success: string
 export function useCreateFiscalYear() {
   return useCalendarMutation(
     (i: { start: string; end: string }) => isApiEnabled() ? apiPost("/api/v1/fiscal-calendar/years", i) : check(db.rpc("create_fiscal_year", { _start: i.start, _end: i.end })),
-    "Exercice créé (non ouvert)");
+    () => tr("gl:messages.year_created"));
 }
 
 export function useOpenFiscalYear() {
-  return useCalendarMutation((id: string) => isApiEnabled() ? apiPost(`/api/v1/fiscal-calendar/years/${id}/open`, {}) : check(db.rpc("open_fiscal_year", { _id: id })), "Exercice ouvert");
+  return useCalendarMutation((id: string) => isApiEnabled() ? apiPost(`/api/v1/fiscal-calendar/years/${id}/open`, {}) : check(db.rpc("open_fiscal_year", { _id: id })), () => tr("gl:messages.year_opened"));
 }
 
 export function useCloseFiscalYear() {
-  return useCalendarMutation((id: string) => isApiEnabled() ? apiPost(`/api/v1/fiscal-calendar/years/${id}/close`, {}) : check(db.rpc("close_fiscal_year", { _id: id })), "Exercice clôturé");
+  return useCalendarMutation((id: string) => isApiEnabled() ? apiPost(`/api/v1/fiscal-calendar/years/${id}/close`, {}) : check(db.rpc("close_fiscal_year", { _id: id })), () => tr("gl:messages.year_closed"));
 }
 
 /** V541 : réouverture exceptionnelle du dernier exercice clos (droit periods.reopen_year) ; les périodes restent clôturées. */
 export function useReopenFiscalYear() {
   return useCalendarMutation((v: { id: string; reason: string }) => isApiEnabled()
     ? apiPost(`/api/v1/fiscal-calendar/years/${v.id}/reopen`, { reason: v.reason })
-    : check(db.rpc("reopen_fiscal_year", { _id: v.id, _reason: v.reason })), "Exercice rouvert : ses périodes restent clôturées");
+    : check(db.rpc("reopen_fiscal_year", { _id: v.id, _reason: v.reason })), () => tr("gl:messages.year_reopened"));
 }
 
 export function useSetPeriodStatus() {
@@ -110,7 +114,7 @@ export function useSetPeriodStatus() {
     (i: { period: string; module: string; status: "open" | "closed"; reason?: string }) =>
       isApiEnabled() ? apiPost("/api/v1/fiscal-calendar/period-status", { period: i.period, module: i.module, status: i.status, reason: i.reason ?? null })
         : check(db.rpc("set_period_status", { _period: i.period, _module: i.module, _status: i.status, _reason: i.reason ?? null })),
-    (i) => (i.status === "closed" ? "Période clôturée" : "Période rouverte"));
+    (i) => (i.status === "closed" ? tr("gl:messages.period_closed") : tr("gl:messages.period_reopened")));
 }
 
 // ─── Clôture d'exercice (V121) : aperçu, état des à-nouveaux, paramètre de l'écriture de résultat ───
@@ -162,9 +166,9 @@ export function useFiscalCloseSettings() {
       const { data: tenant } = await db.rpc("get_user_tenant_id", { _user_id: (await db.auth.getUser()).data.user?.id });
       const rows = await check<unknown[]>(db.from("fiscal_close_settings").upsert({ tenant_id: tenant, ...changes, updated_at: new Date().toISOString() },
         { onConflict: "tenant_id" }).select("tenant_id"));
-      if (!rows?.length) throw new Error("Refusé : droit « Clôturer une période » requis.");
+      if (!rows?.length) throw await catalogError("gl", () => tr("gl:messages.close_period_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fiscal-close-settings"] }); qc.invalidateQueries({ queryKey: ["fiscal-close-preview"] }); toast.success("Paramètre de clôture enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["fiscal-close-settings"] }); qc.invalidateQueries({ queryKey: ["fiscal-close-preview"] }); withCatalog("gl", () => toast.success(tr("gl:messages.close_setting_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
   return { query, save };

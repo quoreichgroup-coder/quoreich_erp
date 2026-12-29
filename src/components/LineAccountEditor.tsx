@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useGLAccounts } from "@/hooks/use-gl-data";
@@ -14,6 +15,7 @@ type WithAccount = { description: string; accountId?: string | null };
 export function LineAccountEditor<L extends WithAccount>({ lines, onChange, idPrefix, disabled = false }: {
   lines: L[]; onChange: (lines: L[]) => void; idPrefix: string; disabled?: boolean;
 }) {
+  const { t } = useTranslation("procurement");
   const { data: accounts = [] } = useGLAccounts();
   const choices = lineAccountChoices(accounts);
   const used = lines.some((l) => !!l.accountId);
@@ -23,28 +25,28 @@ export function LineAccountEditor<L extends WithAccount>({ lines, onChange, idPr
     <div className="space-y-2 text-xs" data-testid={`${idPrefix}-line-accounts`}>
       <label className="inline-flex flex-wrap items-center gap-2 cursor-pointer">
         <input type="checkbox" checked={open || used} disabled={disabled || used} onChange={(e) => setOpen(e.target.checked)} />
-        <span className="font-medium text-foreground">Imputer certaines lignes sur un autre compte</span>
-        <span className="text-muted-foreground">(sinon le compte d'achat par défaut ; une immobilisation va en classe 2)</span>
+        <span className="font-medium text-foreground">{t("line_accounts.post_some_lines_another_account")}</span>
+        <span className="text-muted-foreground">{t("line_accounts.otherwise_default_purchase_account_fixed")}</span>
       </label>
       {(open || used) && (
         <div className="overflow-x-auto border border-border rounded">
-          <Table aria-label="Comptes d'imputation par ligne" className="w-full">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-1.5">Ligne</th><th className="text-left p-1.5">Compte</th></tr></thead>
+          <Table aria-label={t("line_accounts.posting_accounts_by_line")} className="w-full">
+            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-1.5">{t("shared.line")}</th><th className="text-left p-1.5">{t("line_accounts.account")}</th></tr></thead>
             <tbody>
               {lines.map((l, i) => (
                 <tr key={i} className="border-t border-border/50">
                   <td className="p-1.5 max-w-[12rem] truncate">{i + 1}. {l.description || "—"}</td>
                   <td className="p-1 min-w-[12rem]">
-                    <select aria-label={`Compte d'imputation ligne ${i + 1}`} value={l.accountId ?? ""} disabled={disabled}
+                    <select aria-label={t("line_accounts.posting_account_line", { line: i + 1 })} value={l.accountId ?? ""} disabled={disabled}
                       className="w-full h-9 sm:h-7 px-1.5 rounded-md border border-input bg-background text-xs"
                       onChange={(e) => set(i, e.target.value)}>
-                      <option value="">Compte d'achat par défaut</option>
+                      <option value="">{t("line_accounts.default_purchase_account")}</option>
                       {choices.map((g) => (
                         <optgroup key={g.label} label={g.label}>
                           {g.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name}</option>)}
                         </optgroup>))}
                       {l.accountId && !choices.some((g) => g.accounts.some((a) => a.id === l.accountId)) &&
-                        <option value={l.accountId}>Compte actuel (inactif ou non proposé)</option>}
+                        <option value={l.accountId}>{t("line_accounts.current_account_inactive_not_offered")}</option>}
                     </select>
                   </td>
                 </tr>))}

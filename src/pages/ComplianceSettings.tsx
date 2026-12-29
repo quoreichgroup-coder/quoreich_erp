@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { ComplianceRolesPanel } from "@/components/ComplianceRolesPanel";
@@ -7,26 +8,27 @@ import { useComplianceSettings, useGrcPerms, useSaveComplianceSettings } from "@
 
 /* Conformité → Paramètres : séparation des tâches sur la clôture des constats ; rôles. */
 export default function ComplianceSettings() {
+  const { t } = useTranslation("grc");
   const perms = useGrcPerms();
   const { data } = useComplianceSettings();
   const save = useSaveComplianceSettings();
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Conformité", href: "/compliance" }, { label: "Paramètres" }]} />
-      <GuidanceBanner title="Paramètres de la conformité" description="Règles de la société pour le suivi des constats." />
-      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Conformité — Paramètres</span>} />
+      <Breadcrumb items={[{ label: t("shared.governance") }, { label: t("shared.compliance"), href: "/compliance" }, { label: t("shared.settings") }]} />
+      <GuidanceBanner title={t("compliance_settings.guidance_title")} description={t("compliance_settings.guidance")} />
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">{t("compliance_settings.title")}</span>} />
       <section className="bg-card border border-border rounded-lg p-4 space-y-2" data-testid="compliance-settings">
-        <h2 className="text-sm font-semibold">Constats</h2>
+        <h2 className="text-sm font-semibold">{t("compliance.findings")}</h2>
         <label className="flex items-center gap-2 text-xs min-h-11">
           <input type="checkbox" disabled={!perms.complianceSettings || !data || save.isPending} checked={data?.issue_second_person ?? true}
             onChange={(e) => save.mutate({ issue_second_person: e.target.checked })} />
-          Un constat est clôturé par une autre personne que celle qui l'a relevé
+          {t("compliance_settings.second_person")}
         </label>
-        {!perms.complianceSettings && <p className="text-xs text-muted-foreground">Droit « compliance.settings » requis pour modifier.</p>}
+        {!perms.complianceSettings && <p className="text-xs text-muted-foreground">{t("compliance_settings.right_required")}</p>}
       </section>
       <section className="space-y-2">
-        <h2 className="text-sm font-semibold">Rôles</h2>
-        <p className="text-xs text-muted-foreground">Droits du catalogue : compliance.manage (référentiels et contrôles), compliance.test (tests), compliance.close_issue (clôture des constats), compliance.settings, compliance.export.</p>
+        <h2 className="text-sm font-semibold">{t("shared.roles")}</h2>
+        <p className="text-xs text-muted-foreground">{t("compliance_settings.rights")}</p>
         <ComplianceRolesPanel />
       </section>
     </PageShell>

@@ -9,6 +9,8 @@
  *     (enforce_analytics) : la règle au préfixe le plus long l'emporte, sans règle l'axe est
  *     facultatif.
  */
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import type { ApiSchemas } from "@/api";
 
 export type AnalyticsSetup = ApiSchemas["AnalyticsSetupView"];
@@ -107,8 +109,8 @@ export function requiredAxisIds(setup: AnalyticsSetup | undefined, accountCode: 
 export const AXIS_CODE = /^[A-Z][A-Z0-9_]*$/;
 export const ACCOUNT_PREFIX = /^[0-9]+$/;
 
-export const REQUIREMENT_LABELS: Record<Requirement, string> = {
-  required: "Obligatoire",
-  forbidden: "Interdit",
-  optional: "Facultatif",
-};
+export const REQUIREMENT_LABELS: Record<Requirement, string> = lazyValue(() => ({
+  required: tr("platform:analytics.requirement.required"),
+  forbidden: tr("platform:analytics.requirement.forbidden"),
+  optional: tr("platform:analytics.requirement.optional"),
+}));

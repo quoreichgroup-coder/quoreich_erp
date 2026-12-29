@@ -1,7 +1,9 @@
+import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo, useCallback, useRef } from "react";
 import { InventoryItemsImportDialog } from "@/components/InventoryItemsImportDialog";
 import Papa from "papaparse";
+import { Trans } from "react-i18next";
 import { PageShell } from "@/components/PageShell";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -30,6 +32,7 @@ interface ImportResult {
 }
 
 export default function DataImport() {
+  const { t } = useTranslation("platform");
   const [step, setStep] = useState<Step>(1);
   const [entity, setEntity] = useState<ImportEntity>("customers");
   const [numberFormat, setNumberFormat] = useState<NumberFormat>("fr");
@@ -78,11 +81,11 @@ export default function DataImport() {
           setStep(2);
         },
         error: (err) => {
-          toast.error("Erreur de lecture du fichier", { description: err.message });
+          toast.error(t("import.read_error"), { description: err.message });
         },
       });
     },
-    [entity, targetFields, toast],
+    [entity, targetFields, t],
   );
 
   const onDrop = (e: React.DragEvent) => {
@@ -103,11 +106,12 @@ export default function DataImport() {
   }, [rows, mapping, targetFields]);
 
   const missingRequired = template.required.filter((f) => !mapping[f]);
+  const missingFields = missingRequired.join(", ");
 
   const handleImport = async () => {
     if (entity === "items") return;
     if (missingRequired.length) {
-      toast.error("Mapping incomplet", { description: `Champs requis manquants: ${missingRequired.join(", ")}` });
+      toast.error(t("import.mapping_incomplete"), { description: t("import.missing_fields_toast", { missingFields }) });
       return;
     }
     setImporting(true);
@@ -128,9 +132,9 @@ export default function DataImport() {
       if (error) throw error;
       setResult(data as ImportResult);
       setStep(3);
-      toast.success("Import terminé", { description: `${(data as ImportResult).inserted} ligne(s) insérée(s)` });
+      toast.success(t("import.done"), { description: t("import.inserted_count", { inserted: (data as ImportResult).inserted }) });
     } catch (e) {
-      toast.error("Erreur d'import", { description: (e as Error).message });
+      toast.error(t("import.error"), { description: (e as Error).message });
     } finally {
       setImporting(false);
     }
@@ -149,13 +153,13 @@ export default function DataImport() {
   return (
     <PageShell>
       <div className="space-y-1">
-        <PageHeader className="mb-4" title={<>Import de données</>} />
+        <PageHeader className="mb-4" title={<>{t("import.title")}</>} />
         <p className="text-sm text-muted-foreground">
-          Migrez vos données depuis Excel/CSV en 3 étapes simples.
+          {t("import.description")}
         </p>
       </div>
       {/* Stepper */}
-      <div className="mb-6 flex flex-wrap items-center justify-center gap-3" aria-label="Étapes d’importation">
+      <div className="mb-6 flex flex-wrap items-center justify-center gap-3" aria-label={t("import.steps")}>
         {[1, 2, 3].map((s) => (
           <div key={s} className="flex items-center gap-2">
             <div
@@ -166,7 +170,7 @@ export default function DataImport() {
               {step > s ? <CheckCircle2 className="w-4 h-4" /> : s}
             </div>
             <span className={`text-sm ${step >= s ? "font-medium" : "text-muted-foreground"}`}>
-              {s === 1 ? "Upload" : s === 2 ? "Mapping" : "Résultat"}
+              {s === 1 ? t("import.step_upload") : s === 2 ? t("import.step_mapping") : t("import.step_result")}
             </span>
             {s < 3 && <ArrowRight className="w-4 h-4 text-muted-foreground" />}
           </div>
@@ -177,38 +181,38 @@ export default function DataImport() {
       {step === 1 && (
         <Card>
           <CardHeader>
-            <CardTitle>Étape 1 — Sélection et upload</CardTitle>
+            <CardTitle>{t("import.step1_title")}</CardTitle>
             <CardDescription>
-              Choisissez le type de données pour ouvrir le parcours correspondant.
+              {t("import.step1_help")}
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-2 max-w-sm">
-              <label htmlFor="import-entity" className="text-sm font-medium">Type de données</label>
+              <label htmlFor="import-entity" className="text-sm font-medium">{t("import.data_type")}</label>
               <Select value={entity} onValueChange={(v) => setEntity(v as ImportEntity)}>
                 <SelectTrigger id="import-entity">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {Object.values(IMPORT_TEMPLATES).map((t) => (
-                    <SelectItem key={t.key} value={t.key}>
-                      {t.label}
+                  {Object.values(IMPORT_TEMPLATES).map((entry) => (
+                    <SelectItem key={entry.key} value={entry.key}>
+                      {t(`import.entity.${entry.key}.label`)}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">{template.description}</p>
+              <p className="text-xs text-muted-foreground">{t(`import.entity.${entity}.description`)}</p>
             </div>
 
             {entity === "items" ? (
               <Button ref={importArticlesTrigger} onClick={() => setImportArticles("open")}>
-                <Upload className="mr-2 size-4" aria-hidden /> Importer des articles
+                <Upload className="mr-2 size-4" aria-hidden /> {t("import.import_items")}
               </Button>
             ) : <>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" onClick={handleDownloadTemplate}>
                   <Download className="w-4 h-4 mr-2" />
-                  Télécharger le modèle CSV
+                  {t("import.download_template")}
                 </Button>
                 <div className="flex flex-wrap gap-1">
                   {template.required.map((f) => (
@@ -226,8 +230,8 @@ export default function DataImport() {
                 onClick={() => document.getElementById("file-input")?.click()}
               >
                 <FileSpreadsheet className="w-12 h-12 mx-auto text-muted-foreground mb-3" />
-                <p className="font-medium mb-1">Glissez-déposez votre fichier CSV ici</p>
-                <p className="text-sm text-muted-foreground">ou cliquez pour parcourir</p>
+                <p className="font-medium mb-1">{t("import.drop_file")}</p>
+                <p className="text-sm text-muted-foreground">{t("import.or_browse")}</p>
                 <input
                   id="file-input"
                   type="file"
@@ -250,31 +254,30 @@ export default function DataImport() {
       {step === 2 && (
         <Card>
           <CardHeader>
-            <CardTitle>Étape 2 — Mapping des colonnes</CardTitle>
+            <CardTitle>{t("import.step2_title")}</CardTitle>
             <CardDescription>
-              Fichier <span className="font-medium">{fileName}</span> — {rows.length} ligne(s) détectée(s).
-              Faites correspondre vos colonnes aux champs cibles.
+              <Trans t={t} i18nKey="import.file_summary" values={{ fileName, n: rows.length }} components={{ file: <span className="font-medium" /> }} />
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="grid max-w-sm gap-2">
-              <Label htmlFor="import-number-format">Format des nombres</Label>
+              <Label htmlFor="import-number-format">{t("import.number_format")}</Label>
               <Select value={numberFormat} onValueChange={(value) => setNumberFormat(value as NumberFormat)} disabled={importing}>
                 <SelectTrigger id="import-number-format">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="fr">Français (1 234,50)</SelectItem>
-                  <SelectItem value="en">Anglais (1,234.50)</SelectItem>
+                  <SelectItem value="fr">{t("import.number_format_fr")}</SelectItem>
+                  <SelectItem value="en">{t("import.number_format_en")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             {missingRequired.length > 0 && (
               <Alert variant="destructive">
                 <AlertTriangle className="w-4 h-4" />
-                <AlertTitle>Mapping incomplet</AlertTitle>
+                <AlertTitle>{t("import.mapping_incomplete")}</AlertTitle>
                 <AlertDescription>
-                  Champs requis non mappés : {missingRequired.join(", ")}
+                  {t("import.missing_fields", { missingFields })}
                 </AlertDescription>
               </Alert>
             )}
@@ -301,11 +304,11 @@ export default function DataImport() {
                         })
                       }
                     >
-                      <SelectTrigger aria-label={`Colonne source pour ${tf}`} className="flex-1">
-                        <SelectValue placeholder="— Ignorer —" />
+                      <SelectTrigger aria-label={t("import.source_column_for", { tf })} className="flex-1">
+                        <SelectValue placeholder={t("import.ignore")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">— Ignorer —</SelectItem>
+                        <SelectItem value="__none__">{t("import.ignore")}</SelectItem>
                         {headers.map((h) => (
                           <SelectItem key={h} value={h}>
                             {h}
@@ -319,9 +322,9 @@ export default function DataImport() {
             </div>
 
             <div>
-              <h4 className="text-sm font-semibold mb-2">Aperçu (5 premières lignes)</h4>
+              <h4 className="text-sm font-semibold mb-2">{t("import.preview")}</h4>
               <div className="border rounded-lg overflow-x-auto">
-                <Table aria-label="Aperçu des données à importer">
+                <Table aria-label={t("import.preview_table")}>
                   <TableHeader>
                     <TableRow>
                       {targetFields.map((tf) => (
@@ -347,11 +350,11 @@ export default function DataImport() {
             <div className="flex justify-between flex-wrap gap-3">
               <Button variant="outline" onClick={reset}>
                 <ArrowLeft className="w-4 h-4 mr-2" />
-                Recommencer
+                {t("import.restart")}
               </Button>
               <Button onClick={handleImport} disabled={importing || missingRequired.length > 0}>
                 <Upload className="w-4 h-4 mr-2" />
-                {importing ? "Import en cours..." : `Importer ${rows.length} ligne(s)`}
+                {importing ? t("import.importing") : t("import.import_rows", { n: rows.length })}
               </Button>
             </div>
             {importing && <Progress value={60} />}
@@ -363,34 +366,34 @@ export default function DataImport() {
       {step === 3 && result && (
         <Card>
           <CardHeader>
-            <CardTitle>Étape 3 — Résultat de l'import</CardTitle>
-            <CardDescription>Récapitulatif de l'opération</CardDescription>
+            <CardTitle>{t("import.step3_title")}</CardTitle>
+            <CardDescription>{t("import.step3_help")}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-3 gap-4">
               <div className="border rounded-lg p-4 text-center">
                 <div className="text-3xl font-bold">{result.total}</div>
-                <div className="text-xs text-muted-foreground mt-1">Lignes traitées</div>
+                <div className="text-xs text-muted-foreground mt-1">{t("import.rows_processed")}</div>
               </div>
               <div className="border rounded-lg p-4 text-center">
                 <div className="text-3xl font-bold text-success">{result.inserted}</div>
-                <div className="text-xs text-muted-foreground mt-1">Insérées avec succès</div>
+                <div className="text-xs text-muted-foreground mt-1">{t("import.rows_inserted")}</div>
               </div>
               <div className="border rounded-lg p-4 text-center">
                 <div className="text-3xl font-bold text-destructive">{result.skipped}</div>
-                <div className="text-xs text-muted-foreground mt-1">Ignorées</div>
+                <div className="text-xs text-muted-foreground mt-1">{t("import.rows_skipped")}</div>
               </div>
             </div>
 
             {result.errors.length > 0 && (
               <div>
-                <h4 className="text-sm font-semibold mb-2">Erreurs détaillées</h4>
+                <h4 className="text-sm font-semibold mb-2">{t("import.error_details")}</h4>
                 <div className="border rounded-lg max-h-64 overflow-y-auto">
-                  <Table aria-label="Résultats de l’import">
+                  <Table aria-label={t("import.results_table")}>
                     <TableHeader>
                       <TableRow>
-                        <TableHead className="w-20">Ligne</TableHead>
-                        <TableHead>Erreur</TableHead>
+                        <TableHead className="w-20">{t("import.row")}</TableHead>
+                        <TableHead>{t("import.error_column")}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -407,7 +410,7 @@ export default function DataImport() {
             )}
 
             <div className="flex justify-end">
-              <Button onClick={reset}>Nouvel import</Button>
+              <Button onClick={reset}>{t("import.new_import")}</Button>
             </div>
           </CardContent>
         </Card>

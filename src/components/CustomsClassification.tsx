@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -26,6 +27,7 @@ async function readAll(table: string, columns: string, filter: [string, unknown]
 
 /** Classement douanier (V205) : catégorie TEC par catégorie d'articles, exceptions par article. Droit procurement.settings. */
 export function CustomsClassification({ canEdit }: { canEdit: boolean }) {
+  const { t } = useTranslation("procurement");
   const { data: tenantId } = useTenantId();
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
@@ -49,7 +51,7 @@ export function CustomsClassification({ canEdit }: { canEdit: boolean }) {
     },
     onSuccess: () => {
       for (const k of ["customs-classification", "import-tec-suggestion"]) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Catégorie TEC enregistrée");
+      toast.success(t("customs.cet_category_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -60,10 +62,10 @@ export function CustomsClassification({ canEdit }: { canEdit: boolean }) {
       <tr key={r.id} className="border-t border-border/50" data-testid={`customs-${r.kind}-row`}>
         <td className="py-1 pr-2 break-words">{r.code} · {r.name}</td>
         <td className="py-1 text-right">
-          <select aria-label={`Catégorie TEC de ${r.code}`} className="h-11 sm:h-8 max-w-full px-2 rounded-md border border-input bg-background text-base sm:text-xs"
+          <select aria-label={t("customs.cet_category_of", { code: r.code })} className="h-11 sm:h-8 max-w-full px-2 rounded-md border border-input bg-background text-base sm:text-xs"
             disabled={!canEdit || save.isPending} value={r.customs_tec == null ? "" : String(Number(r.customs_tec))}
             onChange={(e) => save.mutate({ row: r, tec: e.target.value === "" ? null : Number(e.target.value) })}>
-            <option value="">{r.kind === "category" ? "Non classée" : inherited == null ? "Non classé" : `Catégorie (${inherited} %)`}</option>
+            <option value="">{r.kind === "category" ? t("customs.unclassified") : inherited == null ? t("customs.unclassified_2") : t("customs.category_pct", { inherited })}</option>
             {[...new Set([...TEC, ...(r.customs_tec == null ? [] : [Number(r.customs_tec)])])].map((t) => <option key={t} value={t}>{t} %</option>)}
           </select>
         </td>
@@ -73,18 +75,18 @@ export function CustomsClassification({ canEdit }: { canEdit: boolean }) {
   const items = visibleItems(rows, search);
   return (
     <div className="space-y-2" data-testid="customs-classification">
-      <p className="font-medium">Classement douanier des articles (catégorie TEC)</p>
-      <p className="text-[11px] text-muted-foreground">Le dossier d'import reprend cette catégorie à son ouverture quand tous les articles de la commande ont la même.</p>
-      {list.isError ? <p role="alert" className="text-destructive">Classement illisible : {(list.error as Error).message}</p> : list.isLoading ? <p className="text-muted-foreground">Chargement…</p> : (
+      <p className="font-medium">{t("customs.customs_classification_items_cet_category")}</p>
+      <p className="text-[11px] text-muted-foreground">{t("customs.import_file_takes_category_when")}</p>
+      {list.isError ? <p role="alert" className="text-destructive">{t("customs.classification_could_not_read", { message: (list.error as Error).message })}</p> : list.isLoading ? <p className="text-muted-foreground">{t("shared.loading")}</p> : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="min-w-0"><Table aria-label="Catégorie TEC par catégorie d'articles" className="w-full"><tbody>
-            {categories.length === 0 && <tr><td className="py-1 text-muted-foreground">Aucune catégorie d'articles active.</td></tr>}
+          <div className="min-w-0"><Table aria-label={t("customs.cet_category_item_category")} className="w-full"><tbody>
+            {categories.length === 0 && <tr><td className="py-1 text-muted-foreground">{t("customs.no_active_item_categories")}</td></tr>}
             {categories.map(line)}</tbody></Table></div>
           <div className="min-w-0 space-y-1">
-            <Label className="text-xs" htmlFor="customs-search">Exception pour un article</Label>
-            <Input id="customs-search" placeholder="Code ou nom de l'article" className="h-11 sm:h-8 text-base sm:text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
-            <Table aria-label="Catégorie TEC par article" className="w-full"><tbody>
-              {items.length === 0 && <tr><td className="py-1 text-muted-foreground">{search.trim() ? "Aucun article trouvé." : "Aucune exception : les articles suivent leur catégorie."}</td></tr>}
+            <Label className="text-xs" htmlFor="customs-search">{t("customs.exception_for_an_item")}</Label>
+            <Input id="customs-search" placeholder={t("customs.item_code_or_name")} className="h-11 sm:h-8 text-base sm:text-xs" value={search} onChange={(e) => setSearch(e.target.value)} />
+            <Table aria-label={t("customs.cet_category_by_item")} className="w-full"><tbody>
+              {items.length === 0 && <tr><td className="py-1 text-muted-foreground">{search.trim() ? t("customs.no_items_found") : t("customs.no_exceptions_items_follow_their")}</td></tr>}
               {items.map(line)}</tbody></Table>
           </div>
         </div>)}

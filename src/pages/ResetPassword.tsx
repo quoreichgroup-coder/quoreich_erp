@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +10,7 @@ import { Card, CardContent, CardHeader, CardDescription } from "@/components/ui/
 import { toast } from "sonner";
 
 export default function ResetPassword() {
+  const { t } = useTranslation("common");
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -34,11 +36,11 @@ export default function ResetPassword() {
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     if (password !== confirmPassword) {
-      toast.error("Les mots de passe ne correspondent pas");
+      toast.error(t("password.mismatch"));
       return;
     }
     if (password.length < 6) {
-      toast.error("Le mot de passe doit contenir au moins 6 caractères");
+      toast.error(t("password.too_short"));
       return;
     }
     setLoading(true);
@@ -47,7 +49,7 @@ export default function ResetPassword() {
     if (error) {
       toast.error(error.message);
     } else {
-      toast.success("Mot de passe mis à jour !");
+      toast.success(t("password.updated"));
       navigate("/");
     }
   };
@@ -56,11 +58,11 @@ export default function ResetPassword() {
     return (
       <AuthShell>
         <Card><CardHeader>
-          <h1 className="text-xl font-semibold">Lien de récupération indisponible</h1>
-          <CardDescription>Ce lien est invalide ou a expiré. Demandez un nouveau lien depuis la connexion.</CardDescription>
+          <h1 className="text-xl font-semibold">{t("password.link_unavailable")}</h1>
+          <CardDescription>{t("password.link_invalid")}</CardDescription>
         </CardHeader><CardContent>
           <Button variant="outline" onClick={() => navigate("/login")} className="h-auto min-h-11 w-full whitespace-normal py-2">
-            Retour à la connexion
+            {t("password.back_to_sign_in")}
           </Button>
         </CardContent></Card>
       </AuthShell>
@@ -70,22 +72,22 @@ export default function ResetPassword() {
   return (
     <AuthShell>
       <Card><CardHeader className="p-6 sm:p-8">
-        <h1 className="text-2xl font-semibold">Nouveau mot de passe</h1>
-        <CardDescription>Choisissez un mot de passe d’au moins 6 caractères.</CardDescription>
+        <h1 className="text-2xl font-semibold">{t("password.new")}</h1>
+        <CardDescription>{t("password.new_hint")}</CardDescription>
       </CardHeader><CardContent className="px-6 pb-6 sm:px-8 sm:pb-8">
-          <form onSubmit={handleReset} aria-label="Nouveau mot de passe" aria-busy={loading}>
+          <form onSubmit={handleReset} aria-label={t("password.new")} aria-busy={loading}>
             <fieldset disabled={loading} className="grid min-w-0 gap-5">
-              <legend className="sr-only">Nouveau mot de passe</legend>
+              <legend className="sr-only">{t("password.new")}</legend>
               <div className="grid gap-2">
-                <Label htmlFor="reset-password">Nouveau mot de passe</Label>
+                <Label htmlFor="reset-password">{t("password.new")}</Label>
                 <PasswordInput id="reset-password" name="password" autoComplete="new-password" minLength={6} value={password} onChange={e => setPassword(e.target.value)} required />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="reset-confirm">Confirmer le mot de passe</Label>
+                <Label htmlFor="reset-confirm">{t("password.confirm")}</Label>
                 <PasswordInput id="reset-confirm" name="confirm-password" autoComplete="new-password" minLength={6} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required />
               </div>
             <Button type="submit" className="h-auto min-h-12 w-full whitespace-normal py-3" disabled={loading}>
-              {loading ? "Mise à jour..." : "Mettre à jour le mot de passe"}
+              {loading ? t("password.updating") : t("password.update")}
             </Button>
             </fieldset>
           </form>

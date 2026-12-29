@@ -1,4 +1,9 @@
 {
+  "fiscal_year_status": {
+    "not_open": "Not open",
+    "open": "Open",
+    "closed": "Closed"
+  },
   "breadcrumb": "Breadcrumb",
   "inventoryCatalogue": {
     "categoryDefaultsTitle": "Category defaults",
@@ -367,7 +372,10 @@
     "retry": "Try again",
     "cancel": "Cancel",
     "save": "Save",
-    "done": "Done"
+    "done": "Done",
+    "more": "More",
+    "close_window": "Close window",
+    "loading_page": "Loading…"
   },
   "account": {
     "menu": "User account",
@@ -387,7 +395,8 @@
     "empty": "No results found.",
     "group_navigation": "Navigation",
     "group_finance": "Finance",
-    "group_general": "General"
+    "group_general": "General",
+    "dialog_description": "Search the modules and pages you have access to."
   },
   "palette": {
     "home": "CFO dashboard",
@@ -840,7 +849,12 @@
     "page": "Page {{page}}",
     "search": "Search…",
     "all": "All",
-    "clear": "Clear"
+    "clear": "Clear",
+    "previous": "Previous",
+    "next": "Next",
+    "other_pages": "More pages",
+    "previous_slide": "Previous slide",
+    "next_slide": "Next slide"
   },
   "bulk": {
     "selected": "{{n}} selected",
@@ -872,7 +886,8 @@
   },
   "side_panel": {
     "unsaved": "Some values are not saved. Close without saving?",
-    "close": "Close panel"
+    "close": "Close panel",
+    "invoice_detail": "Invoice details"
   },
   "ledger_grid": {
     "clear": "Clear filters and sorting",
@@ -883,6 +898,60 @@
   "analytic": {
     "required": "required",
     "none": "— None —",
-    "unusable": "unusable"
+    "unusable": "unusable",
+    "defaults_title": "Default analytics",
+    "defaults_hint": "Used on this customer's invoices when no section is selected on them.",
+    "defaults_readonly": "Only the administrator and the accountant can change the default analytics.",
+    "split_by_line": "Allocate analytic sections by line",
+    "split_by_line_hint": "(otherwise each line uses the sections of the header)",
+    "line_table": "Line Analytics Editor",
+    "line": "Line",
+    "axis_line": "{{name}} line {{i}}",
+    "same_as_header": "Same as header",
+    "default_saved": "Default section saved",
+    "default_removed": "Default section removed"
+  },
+  "sidebar": {
+    "title": "QERP navigation",
+    "description": "Go to your company's modules and settings."
+  },
+  "decision": {
+    "confirm_title": "Confirm action",
+    "confirm": "Confirm",
+    "information": "Information",
+    "complete_title": "Complete the action",
+    "close": "Close"
+  },
+  "password": {
+    "hide": "Hide password",
+    "show": "Show password",
+    "mismatch": "The passwords do not match",
+    "too_short": "The password must contain at least 6 characters",
+    "updated": "Password updated!",
+    "link_unavailable": "Recovery link unavailable",
+    "link_invalid": "This link is invalid or has expired. Request a new link from the sign-in page.",
+    "back_to_sign_in": "Back to sign-in",
+    "new": "New password",
+    "new_hint": "Choose a password of at least 6 characters.",
+    "confirm": "Confirm password",
+    "updating": "Updating...",
+    "update": "Update password"
+  },
+  "navigation": {
+    "transaction_tabs": "Transactions page documents"
+  },
+  "not_found": {
+    "title": "Page not found",
+    "back_home": "Back to home"
+  },
+  "document_archive": {
+    "no_edition": "The server returned no issued document.",
+    "not_ready": "The archived PDF is not ready.",
+    "missing_hash": "The archived PDF's checksum is missing.",
+    "missing_path": "The archived PDF's path is missing.",
+    "no_link": "The archived PDF's download link is unavailable.",
+    "unavailable": "The archived PDF is unavailable.",
+    "integrity_failed": "The archived PDF failed its integrity check.",
+    "too_large": "The archived PDF exceeds the 25 MiB limit."
   }
 }

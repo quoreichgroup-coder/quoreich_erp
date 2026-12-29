@@ -4,6 +4,8 @@ import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog, loadCatalog } from "@/lib/catalog-message";
 
 /*
  * Crédits clients (V49) : acomptes reçus (compte 4191) et surplus d'avoirs non imputés ; imputation
@@ -23,6 +25,11 @@ export interface CustomerCredit {
   available: number;
   label: string;
 }
+
+type CreditRow = Omit<CustomerCredit, "label"> & { detail: string };
+const creditLabel = (kind: CustomerCredit["kind"], detail: string) =>
+  kind === "credit_note" ? tr("receivables:messages.credit_note_open", { reason: detail })
+    : detail ? tr("receivables:messages.credit_advance_ref", { reference: detail }) : tr("receivables:messages.credit_advance");
 
 export function useAdvanceOrderOptions(customerId: string) {
   const { data: tenantId } = useTenantId();
@@ -58,7 +65,7 @@ export function useCustomerCredits(customerId?: string) {
   return useQuery({
     queryKey: ["customer-credits", tenantId, customerId ?? "all"],
     enabled: !!tenantId,
-    queryFn: async (): Promise<CustomerCredit[]> => {
+    queryFn: async (): Promise<CreditRow[]> => {
       let qa = sb.from("ar_customer_advances").select("id, advance_number, customer_id, received_date, amount, amount_applied, amount_refunded, reference, customer:customers(name)")
         .eq("tenant_id", tenantId).order("received_date");
       let qc = sb.from("ar_credit_notes").select("id, credit_note_number, customer_id, credit_date, total, amount_allocated, amount_refunded, reason, customer:customers(name)")
@@ -69,19 +76,22 @@ export function useCustomerCredits(customerId?: string) {
       const [{ data: adv, error: ea }, { data: cns, error: ec }] = isApiEnabled() ? await viaApi() : await Promise.all([qa, qc]);
       if (ea) throw ea;
       if (ec) throw ec;
-      const out: CustomerCredit[] = [];
+      await loadCatalog("receivables");
+      const out: CreditRow[] = [];
       for (const a of adv ?? []) {
         const available = Number(a.amount) - Number(a.amount_applied) - Number(a.amount_refunded);
         if (available > 0) out.push({ kind: "advance", id: a.id, number: a.advance_number, customer_id: a.customer_id, customer_name: a.customer?.name ?? "",
-          date: a.received_date, total: Number(a.amount), available, label: `Acompte${a.reference ? ` · ${a.reference}` : ""}` });
+          date: a.received_date, total: Number(a.amount), available, detail: a.reference ?? "" });
       }
       for (const c of cns ?? []) {
         const available = Number(c.total) - Number(c.amount_allocated) - Number(c.amount_refunded);
         if (available > 0) out.push({ kind: "credit_note", id: c.id, number: c.credit_note_number, customer_id: c.customer_id, customer_name: c.customer?.name ?? "",
-          date: c.credit_date, total: Number(c.total), available, label: `Avoir non imputé · ${c.reason}` });
+          date: c.credit_date, total: Number(c.total), available, detail: c.reason });
       }
       return out.sort((x, y) => x.date.localeCompare(y.date));
     },
+    // Libellé composé à la lecture : il suit la langue sans relire la base.
+    select: (rows): CustomerCredit[] => rows.map(({ detail, ...row }) => ({ ...row, label: creditLabel(row.kind, detail) })),
   });
 }
 
@@ -103,7 +113,7 @@ export function useARLetterings(paidKey = "") {
   });
 }
 
-function useCreditMutation<T>(fn: (i: T) => Promise<unknown>, success: string) {
+function useCreditMutation<T>(fn: (i: T) => Promise<unknown>, success: () => string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
@@ -112,7 +122,7 @@ function useCreditMutation<T>(fn: (i: T) => Promise<unknown>, success: string) {
         qc.invalidateQueries({ queryKey: [k] });
       }
       invalidateTreasury(qc);
-      toast.success(success);
+      withCatalog("receivables", () => toast.success(success()));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -129,15 +139,15 @@ export const useRecordAdvance = () => useCreditMutation(
   (i: { customerId: string; date: string; method: string; reference: string; amount: number; salesOrderId?: string | null; bankAccountId?: string | null }) =>
     rpc("record_customer_advance", { _customer_id: i.customerId, _received_date: i.date, _payment_method: i.method,
       _reference: i.reference || null, _amount: i.amount, _sales_order_id: i.salesOrderId || null, ...(i.bankAccountId ? { _bank_account_id: i.bankAccountId } : {}) }),
-  "Acompte enregistré et comptabilisé (trésorerie / avances clients)");
+  () => tr("receivables:messages.advance_saved"));
 
 export const useApplyCredit = () => useCreditMutation(
   (i: { invoiceId: string; kind: "advance" | "credit_note"; sourceId: string; amount: number; date: string }) =>
     rpc("apply_customer_credit", { _invoice_id: i.invoiceId, _source_type: i.kind, _source_id: i.sourceId, _amount: i.amount, _apply_date: i.date }),
-  "Crédit imputé sur la facture");
+  () => tr("receivables:messages.credit_applied"));
 
 export const useRefundCredit = () => useCreditMutation(
   (i: { kind: "advance" | "credit_note"; sourceId: string; amount: number; date: string; method: string; reference: string; bankAccountId?: string | null }) =>
     rpc("refund_customer_credit", { _source_type: i.kind, _source_id: i.sourceId, _amount: i.amount, _refund_date: i.date,
       _payment_method: i.method, _reference: i.reference || null, ...(i.bankAccountId ? { _bank_account_id: i.bankAccountId } : {}) }),
-  "Remboursement enregistré et comptabilisé");
+  () => tr("receivables:messages.refund_saved"));

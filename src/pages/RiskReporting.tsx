@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
@@ -10,6 +11,7 @@ import { netScore, RISK_LEVEL, RISK_STATUS, riskLevel, TREATMENT, type RiskLevel
 
 /* Risques → Rapports : registre complet exportable, répartition par catégorie et par criticité. */
 export default function RiskReporting() {
+  const { t } = useTranslation("grc");
   const perms = useGrcPerms();
   const { data: risks = [], isLoading } = useRisks();
   const { data: s } = useRiskSettings();
@@ -21,22 +23,22 @@ export default function RiskReporting() {
   const levels: RiskLevel[] = ["critical", "high", "medium", "low"];
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Gouvernance" }, { label: "Risques", href: "/risk" }, { label: "Rapports" }]} />
-      <GuidanceBanner title="Rapports des risques" description="Registre exportable et répartition des risques ouverts par catégorie et criticité (score retenu : résiduel s'il est évalué)." />
+      <Breadcrumb items={[{ label: t("shared.governance") }, { label: t("shared.risks"), href: "/risk" }, { label: t("shared.reports") }]} />
+      <GuidanceBanner title={t("risk_reports.guidance_title")} description={t("risk_reports.guidance")} />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">Risques — Rapports</span>} />
-        {perms.risksExport && <ExportButtons label="Exporter le registre" rows={rows} filename="registre-des-risques"
-          columns={[{ key: "code", header: "Code" }, { key: "intitule", header: "Intitulé" }, { key: "categorie", header: "Catégorie" }, { key: "responsable", header: "Responsable" },
-            { key: "probabilite", header: "Probabilité" }, { key: "impact", header: "Impact" }, { key: "inherent", header: "Score inhérent" }, { key: "residuel", header: "Score résiduel" },
-            { key: "criticite", header: "Criticité" }, { key: "statut", header: "Statut" }, { key: "traitement", header: "Traitement" }, { key: "revue", header: "Prochaine revue" },
-            { key: "plan", header: "Plan de traitement" }]} />}
+        <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2">{t("risk_reports.title")}</span>} />
+        {perms.risksExport && <ExportButtons label={t("risk_reports.export")} rows={rows} filename="registre-des-risques"
+          columns={[{ key: "code", header: t("shared.code") }, { key: "intitule", header: t("shared.title") }, { key: "categorie", header: t("shared.category") }, { key: "responsable", header: t("shared.owner") },
+            { key: "probabilite", header: t("shared.likelihood") }, { key: "impact", header: t("shared.impact") }, { key: "inherent", header: t("risk_reports.inherent_score") }, { key: "residuel", header: t("risk_reports.residual_score") },
+            { key: "criticite", header: t("risk_reports.severity") }, { key: "statut", header: t("shared.status") }, { key: "traitement", header: t("risk.treatment") }, { key: "revue", header: t("risk.next_review") },
+            { key: "plan", header: t("risk.plan") }]} />}
       </div>
       {isLoading || !s ? <div className="flex justify-center py-12"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
         <div className="card-elevated overflow-x-auto">
-          <Table aria-label="Répartition des risques par catégorie" className="w-full text-xs" data-testid="risk-report">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">Catégorie</th>{levels.map((l) => <th key={l} className="text-right">{RISK_LEVEL[l][1]}</th>)}<th className="text-right pr-3">Total</th></tr></thead>
+          <Table aria-label={t("risk_reports.breakdown")} className="w-full text-xs" data-testid="risk-report">
+            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{t("shared.category")}</th>{levels.map((l) => <th key={l} className="text-right">{RISK_LEVEL[l][1]}</th>)}<th className="text-right pr-3">{t("shared.total")}</th></tr></thead>
             <tbody>
-              {cats.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">Aucun risque ouvert.</td></tr>}
+              {cats.length === 0 && <tr><td colSpan={6} className="p-6 text-center text-muted-foreground">{t("risk_dashboard.none_open")}</td></tr>}
               {cats.map((c) => {
                 const mine = open.filter((r) => r.category === c);
                 return (

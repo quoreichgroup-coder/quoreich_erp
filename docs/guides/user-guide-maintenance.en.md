@@ -4,7 +4,7 @@ This guide follows the real work, in order: enable and configure the module, des
 
 > **Remember.** Nothing is pre-filled: references (symptoms, causes, reasons), calendars, task lists and accounts are entered by the company. Equipment is not created here: it comes from the register **Inventory → Master data → Equipment**. Maintenance describes it, maintains it and keeps its history.
 
-A summary of this guide is available in the application: **Documentation** page (`/docs`), section "13. Maintenance" (in French).
+A summary of this guide is available in the application: **Documentation** page (`/docs`), section "13. Maintenance", in French and in English.
 
 Choose the screen language in **Settings → Languages** (French or English). The whole Maintenance module is translated.
 
@@ -21,9 +21,9 @@ Sidebar menu **Inventory → Equipment maintenance**, laid out like every module
 | Master data | `/maintenance/master-data` | Equipment, Functional locations, Work centers, Calendars, Task lists, Classes, Crews, Warranties, Critical parts | Technical structure and preparation references. |
 | Reports | `/maintenance/reporting` | Costs, Work management, Reliability, Technicians, Warranties, Orders | A period, the indicators, then one subject per tab with its charts and tables. |
 | Control | `/maintenance/control` | Late orders, Unhandled notifications, Hour variances, Segregation of duties | One check per tab, with its number of cases. Every list can be sorted, filtered and exported. |
-| Settings | `/maintenance/settings` | Base data, Work orders, Execution and preventive, Posting, Planning and crews, Reliability and targets, Warranties | The company's rules, in the order you set them. |
+| Settings | `/maintenance/settings` | Base data, Work orders, Execution and preventive, Posting, Planning and crews, Work permits, Reliability and targets, Warranties | The company's rules, in the order you set them. |
 
-The module must be active for the company (**Administration → Modules**). Otherwise every screen says so and no operation is accepted.
+The module must be active for the company (**Administration → Module management**). Otherwise every screen says so and no operation is accepted.
 
 **All tables work the same way.** Each header's menu sorts, filters or hides the column. Headers can be moved and resized. Long lists have a search box and pages. On a phone, a row becomes a card.
 

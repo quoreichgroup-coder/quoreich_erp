@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
@@ -8,6 +9,7 @@ import { apiPost, isApiEnabled } from "@/api/client";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
+import { getFormatLocale } from "@/lib/locale-format";
 import {
   useAssignRole, useAuthorizationAudit, useAuthorizations, useCreateRole, useDeleteRole,
   useRevokeRole, useSetRolePermissions, useUpdateRole,
@@ -15,6 +17,10 @@ import {
 import { AUDIT_LABELS, MODULE_LABELS, catalogByModule, isLastAdmin, type Authorizations, type Role } from "@/lib/authorizations";
 import { useCreateInvitation, useInvitations, useRevokeInvitation } from "@/hooks/use-invitations";
 import { INVITATION_STATUS_LABELS, invitationStatus, sortInvitations } from "@/lib/invitations";
+
+const timestamp = (value: string) => new Intl.DateTimeFormat(getFormatLocale(), {
+  day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit",
+}).format(new Date(value));
 
 type Tab = "roles" | "users" | "invitations" | "audit";
 
@@ -25,52 +31,52 @@ type Tab = "roles" | "users" | "invitations" | "audit";
  * standard reste protégée. Seul l'administrateur de la société modifie.
  */
 export function AuthorizationsPanel({ permissionsOnly = false }: { permissionsOnly?: boolean } = {}) {
+  const { t } = useTranslation("platform");
   const query = useAuthorizations();
   const [selectedTab, setTab] = useState<Tab>("roles");
   const tab = permissionsOnly ? "roles" : selectedTab;
 
   if (query.isLoading) {
-    return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Chargement des autorisations…</p>;
+    return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> {t("authorizations.loading")}</p>;
   }
   if (query.isError || !query.data) {
     return (
       <div className="bg-card border border-destructive/40 rounded-lg p-4 space-y-2" role="alert">
-        <p className="text-sm text-destructive">Autorisations illisibles : {(query.error as Error)?.message ?? "erreur inconnue"}</p>
-        <Button size="sm" variant="outline" onClick={() => query.refetch()}>Réessayer</Button>
+        <p className="text-sm text-destructive">{t("authorizations.load_error", { message: (query.error as Error)?.message ?? t("common.unknown_error") })}</p>
+        <Button size="sm" variant="outline" onClick={() => query.refetch()}>{t("common:actions.retry")}</Button>
       </div>
     );
   }
   const view = query.data;
   const tabs: { id: Tab; label: string; icon: typeof KeyRound }[] = [
-    { id: "roles", label: "Rôles", icon: KeyRound },
-    ...(!permissionsOnly ? [{ id: "users" as Tab, label: "Utilisateurs", icon: Users }] : []),
+    { id: "roles", label: t("authorizations.roles"), icon: KeyRound },
+    ...(!permissionsOnly ? [{ id: "users" as Tab, label: t("authorizations.users"), icon: Users }] : []),
     ...(view.canManage && !permissionsOnly ? [
-      { id: "invitations" as Tab, label: "Invitations", icon: MailPlus },
-      { id: "audit" as Tab, label: "Journal", icon: History },
+      { id: "invitations" as Tab, label: t("authorizations.invitations"), icon: MailPlus },
+      { id: "audit" as Tab, label: t("authorizations.audit"), icon: History },
     ] : []),
   ];
 
   return (
     <div className="space-y-4" data-testid="authorizations-panel">
       <div className="bg-card border border-border rounded-lg p-5 space-y-2">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> Rôles et autorisations</h3>
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><ShieldCheck className="w-4 h-4" /> {t("authorizations.title")}</h3>
         <p className="text-xs text-muted-foreground max-w-3xl">
-          Un rôle est un ensemble de droits du catalogue. L'administrateur peut personnaliser les accès des rôles standard
-          et des rôles sur mesure de sa société. Le rôle Administrateur reste protégé. Chaque changement est journalisé.
+          {t("authorizations.description")}
         </p>
         {!view.canManage && (
           <p className="text-xs text-muted-foreground flex items-center gap-1.5" data-testid="authorizations-readonly">
-            <Lock className="w-3.5 h-3.5" /> Consultation seule : seul l'administrateur de la société modifie les rôles.
+            <Lock className="w-3.5 h-3.5" /> {t("authorizations.readonly")}
           </p>
         )}
       </div>
 
       <div className="flex gap-1 border-b border-border" role="tablist">
-        {tabs.map((t) => (
-          <Button variant="ghost" key={t.id} role="tab" aria-selected={tab === t.id} onClick={() => setTab(t.id)} data-testid={`authz-tab-${t.id}`}
+        {tabs.map((item) => (
+          <Button variant="ghost" key={item.id} role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} data-testid={`authz-tab-${item.id}`}
             className={cn("flex items-center gap-1.5 px-3 py-2 text-xs font-medium border-b-2 transition-colors",
-              tab === t.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-            <t.icon className="w-3.5 h-3.5" />{t.label}
+              tab === item.id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            <item.icon className="w-3.5 h-3.5" />{item.label}
           </Button>
         ))}
       </div>
@@ -84,6 +90,7 @@ export function AuthorizationsPanel({ permissionsOnly = false }: { permissionsOn
 }
 
 function RolesTab({ view }: { view: Authorizations }) {
+  const { t } = useTranslation("platform");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = view.roles.find((r) => r.id === selectedId) ?? view.roles.find((r) => !r.system) ?? view.roles[0];
   const custom = view.roles.filter((r) => !r.system);
@@ -92,9 +99,9 @@ function RolesTab({ view }: { view: Authorizations }) {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] gap-4">
       <div className="bg-card border border-border rounded-lg p-3 space-y-3 lg:max-h-[36rem] lg:overflow-y-auto" data-testid="roles-list">
-        <RoleGroup title="Rôles sur mesure" roles={custom} selectedId={selected?.id} onSelect={setSelectedId}
-          empty="Aucun rôle sur mesure." />
-        <RoleGroup title="Rôles standard" roles={system} selectedId={selected?.id} onSelect={setSelectedId} />
+        <RoleGroup title={t("authorizations.custom_roles")} roles={custom} selectedId={selected?.id} onSelect={setSelectedId}
+          empty={t("authorizations.no_custom_role")} />
+        <RoleGroup title={t("authorizations.standard_roles")} roles={system} selectedId={selected?.id} onSelect={setSelectedId} />
       </div>
       <div className="space-y-4 min-w-0">
         {selected && <RoleDetail key={selected.id} role={selected} view={view} onDeleted={() => setSelectedId(null)} />}
@@ -107,6 +114,7 @@ function RolesTab({ view }: { view: Authorizations }) {
 function RoleGroup({ title, roles, selectedId, onSelect, empty }: {
   title: string; roles: Role[]; selectedId?: string; onSelect: (id: string) => void; empty?: string;
 }) {
+  const { t } = useTranslation("platform");
   return (
     <div className="space-y-1">
       <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground px-1">{title}</p>
@@ -115,7 +123,7 @@ function RoleGroup({ title, roles, selectedId, onSelect, empty }: {
         <Button variant="ghost" key={r.id} onClick={() => onSelect(r.id)} data-testid={`role-item-${r.code ?? r.name}`}
           className={cn("w-full text-left px-2 py-1.5 rounded-md text-xs flex items-center justify-between gap-2 flex-wrap gap-3",
             r.id === selectedId ? "bg-primary/10 text-primary" : "hover:bg-muted text-foreground")}>
-          <span className="truncate">{r.name}{r.needsReview && <span className="ml-1 text-destructive">· à revoir</span>}</span>
+          <span className="truncate">{r.name}{r.needsReview && <span className="ml-1 text-destructive">{t("authorizations.needs_review_mark")}</span>}</span>
           <span className="text-muted-foreground tabular-nums shrink-0">{r.memberCount}</span>
         </Button>
       ))}
@@ -124,6 +132,7 @@ function RoleGroup({ title, roles, selectedId, onSelect, empty }: {
 }
 
 function RoleDetail({ role, view, onDeleted }: { role: Role; view: Authorizations; onDeleted: () => void }) {
+  const { t } = useTranslation("platform");
   const update = useUpdateRole();
   const setPerms = useSetRolePermissions();
   const remove = useDeleteRole();
@@ -135,7 +144,7 @@ function RoleDetail({ role, view, onDeleted }: { role: Role; view: Authorization
   const [checked, setChecked] = useState<Set<string>>(new Set(role.permissions));
   useEffect(() => setChecked(new Set(role.permissions)), [role.permissions]);
   const dirty = checked.size !== role.permissions.length || role.permissions.some((p) => !checked.has(p));
-  const groups = useMemo(() => catalogByModule(view.catalog), [view.catalog]);
+  const groups = useMemo(() => catalogByModule(view.catalog), [view.catalog, t]);
   const toggle = (code: string) => setChecked((c) => { const n = new Set(c); if (n.has(code)) n.delete(code); else n.add(code); return n; });
 
   return (
@@ -144,62 +153,60 @@ function RoleDetail({ role, view, onDeleted }: { role: Role; view: Authorization
         <div className="space-y-1 min-w-0">
           <h4 className="text-sm font-semibold text-foreground">{role.name}</h4>
           <div className="flex flex-wrap gap-1.5">
-            <StatusBadge status="info" label={role.system ? "Rôle standard" : "Rôle sur mesure"} />
-            {role.needsReview && <StatusBadge status="error" label="À revoir : sans effet" />}
-            <StatusBadge status="info" label={`${role.memberCount} utilisateur(s)`} />
+            <StatusBadge status="info" label={role.system ? t("authorizations.standard_role") : t("authorizations.custom_role")} />
+            {role.needsReview && <StatusBadge status="error" label={t("authorizations.needs_review_status")} />}
+            <StatusBadge status="info" label={t("authorizations.member_count", { memberCount: role.memberCount })} />
           </div>
           {role.description && <p className="text-xs text-muted-foreground">{role.description}</p>}
         </div>
         {editable && (
           <Button size="sm" variant="ghost" className="text-xs gap-1 text-destructive" data-testid="btn-delete-role"
             disabled={role.memberCount > 0 || remove.isPending}
-            title={role.memberCount > 0 ? "Retirez d'abord ce rôle à ses utilisateurs" : undefined}
+            title={role.memberCount > 0 ? t("authorizations.delete_blocked") : undefined}
             onClick={() => remove.mutate(role.id, { onSuccess: onDeleted })}>
-            <Trash2 className="w-3.5 h-3.5" /> Supprimer
+            <Trash2 className="w-3.5 h-3.5" /> {t("authorizations.delete")}
           </Button>
         )}
       </div>
 
       {role.needsReview && (
         <p className="text-xs text-destructive" role="status" data-testid="role-needs-review">
-          Rôle repris de l'ancienne matrice, dont les droits n'ont jamais rien protégé. Il ne donne aucun droit tant qu'il n'est pas
-          activé : vérifiez ses droits ci-dessous, puis activez-le.
+          {t("authorizations.needs_review_help")}
         </p>
       )}
 
       {editable && (
         <div className="flex flex-wrap items-end gap-2">
-          <label className="text-xs space-y-1"><span className="text-muted-foreground">Nom</span>
+          <label className="text-xs space-y-1"><span className="text-muted-foreground">{t("authorizations.name")}</span>
             <Input id="role-name" value={name} onChange={(e) => setName(e.target.value)} className="h-8 w-52 text-xs" /></label>
-          <label className="text-xs space-y-1"><span className="text-muted-foreground">Description</span>
+          <label className="text-xs space-y-1"><span className="text-muted-foreground">{t("authorizations.role_description")}</span>
             <Input id="role-description" value={description} onChange={(e) => setDescription(e.target.value)} className="h-8 w-64 text-xs" /></label>
           <Button size="sm" variant="outline" className="text-xs" disabled={!name.trim() || update.isPending}
-            onClick={() => update.mutate({ id: role.id, name, description, active: false })}>Enregistrer</Button>
+            onClick={() => update.mutate({ id: role.id, name, description, active: false })}>{t("common:actions.save")}</Button>
           {role.needsReview && (
             <Button size="sm" className="text-xs" data-testid="btn-activate-role" disabled={update.isPending}
-              onClick={() => update.mutate({ id: role.id, name, description, active: true })}>Activer le rôle</Button>
+              onClick={() => update.mutate({ id: role.id, name, description, active: true })}>{t("authorizations.activate_role")}</Button>
           )}
         </div>
       )}
 
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2 flex-wrap gap-3">
-          <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Droits ({checked.size})</h5>
+          <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("authorizations.rights_count", { n: checked.size })}</h5>
           {permissionsEditable && dirty && (
             <Button size="sm" className="text-xs" data-testid="btn-save-permissions" disabled={setPerms.isPending}
               onClick={() => setPerms.mutate({ id: role.id, permissions: [...checked], current: role.permissions })}>
-              Enregistrer les droits
+              {t("authorizations.save_rights")}
             </Button>
           )}
         </div>
         {protectedAdmin ? (
           <p className="text-xs text-muted-foreground flex items-center gap-1.5"><Lock className="w-3.5 h-3.5 shrink-0" />
-            Le rôle Administrateur est protégé : ses accès ne peuvent pas être modifiés.
+            {t("authorizations.admin_protected")}
           </p>
         ) : permissionsEditable && (
           <p className="text-xs text-muted-foreground">
-            Cochez ou décochez les accès, puis enregistrez. Les changements s'appliquent à tous les utilisateurs de ce rôle dans cette société.
-            Les droits accordés par leurs autres rôles restent cumulés.
+            {t("authorizations.rights_help")}
           </p>
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -222,6 +229,7 @@ function RoleDetail({ role, view, onDeleted }: { role: Role; view: Authorization
 }
 
 function NewRoleForm({ view, onCreated }: { view: Authorizations; onCreated: (id: string) => void }) {
+  const { t } = useTranslation("platform");
   const create = useCreateRole();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -236,19 +244,19 @@ function NewRoleForm({ view, onCreated }: { view: Authorizations; onCreated: (id
           onSuccess: (r: any) => { setName(""); setDescription(""); setCopyFrom(""); if (r?.id) onCreated(r.id); },
         });
       }}>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Nouveau rôle</span>
-        <Input id="new-role-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Caissier" className="h-8 w-44 text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Description</span>
+      <label className="text-xs space-y-1"><span className="text-muted-foreground">{t("authorizations.new_role")}</span>
+        <Input id="new-role-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("authorizations.new_role_placeholder")} className="h-8 w-44 text-xs" /></label>
+      <label className="text-xs space-y-1"><span className="text-muted-foreground">{t("authorizations.role_description")}</span>
         <Input id="new-role-description" value={description} onChange={(e) => setDescription(e.target.value)} className="h-8 w-56 text-xs" /></label>
-      <label className="text-xs space-y-1"><span className="text-muted-foreground">Copier les droits de</span>
+      <label className="text-xs space-y-1"><span className="text-muted-foreground">{t("authorizations.copy_rights_from")}</span>
         <select id="new-role-copy" value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)} className="h-8 w-56 rounded-md border border-input bg-background px-2 text-xs">
-          <option value="">— Aucun (rôle vide) —</option>
-          {view.roles.map((r) => <option key={r.id} value={r.id}>{r.name}{r.system && r.code ? ` (${MODULE_LABELS[moduleOfCode(r.code)] ?? "système"})` : ""}</option>)}
+          <option value="">{t("authorizations.no_copy")}</option>
+          {view.roles.map((r) => <option key={r.id} value={r.id}>{r.name}{r.system && r.code ? ` (${MODULE_LABELS[moduleOfCode(r.code)] ?? t("authorizations.system")})` : ""}</option>)}
         </select></label>
       <Button type="submit" size="sm" className="text-xs gap-1" disabled={!name.trim() || taken || create.isPending} data-testid="btn-create-role">
-        <Plus className="w-3.5 h-3.5" /> Créer le rôle
+        <Plus className="w-3.5 h-3.5" /> {t("authorizations.create_role")}
       </Button>
-      {taken && <p className="text-xs text-destructive w-full">Un rôle porte déjà ce nom.</p>}
+      {taken && <p className="text-xs text-destructive w-full">{t("authorizations.name_taken")}</p>}
     </form>
   );
 }
@@ -269,10 +277,11 @@ function moduleOfCode(code: string): string {
  * Le mot de passe n'est affiché qu'une fois ; les sessions du membre sont fermées. Refusé pour soi-même.
  */
 function TemporaryPassword({ userId, name }: { userId: string; name: string }) {
+  const { t } = useTranslation("platform");
   const [password, setPassword] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const run = async () => {
-    if (!await appConfirm(`Fixer un mot de passe provisoire pour ${name} ? Ses sessions ouvertes seront fermées.`)) return;
+    if (!await appConfirm(t("authorizations.temporary_password_confirm", { name }))) return;
     setPending(true);
     try {
       const r = await apiPost<{ password: string }>(`/api/v1/identity/members/${userId}/temporary-password`, {});
@@ -286,37 +295,38 @@ function TemporaryPassword({ userId, name }: { userId: string; name: string }) {
   if (password) {
     return (
       <div className="mt-2 rounded border border-border bg-muted/40 p-2 text-[11px]" data-testid={`temporary-password-${userId}`}>
-        <div className="text-muted-foreground">Mot de passe provisoire (affiché une seule fois) :</div>
+        <div className="text-muted-foreground">{t("authorizations.temporary_password_shown_once")}</div>
         <div className="flex items-center gap-2 mt-1">
           <code className="font-mono text-foreground">{password}</code>
-          <Button variant="ghost" aria-label="Copier le mot de passe provisoire" onClick={() => navigator.clipboard?.writeText(password)} className="hover:text-primary"><Copy className="w-3 h-3" /></Button>
+          <Button variant="ghost" aria-label={t("authorizations.copy_temporary_password")} onClick={() => navigator.clipboard?.writeText(password)} className="hover:text-primary"><Copy className="w-3 h-3" /></Button>
         </div>
       </div>
     );
   }
   return (
-    <Button variant="outline" size="sm" className="mt-2 h-7 text-[11px]" disabled={pending} onClick={run} aria-label={`Mot de passe provisoire pour ${name}`}>
-      <KeyRound className="w-3 h-3 mr-1" /> Mot de passe provisoire
+    <Button variant="outline" size="sm" className="mt-2 h-7 text-[11px]" disabled={pending} onClick={run} aria-label={t("authorizations.temporary_password_for", { name })}>
+      <KeyRound className="w-3 h-3 mr-1" /> {t("authorizations.temporary_password")}
     </Button>
   );
 }
 
 function UsersTab({ view }: { view: Authorizations }) {
+  const { t } = useTranslation("platform");
   const assign = useAssignRole();
   const revoke = useRevokeRole();
   const roleById = new Map(view.roles.map((r) => [r.id, r]));
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="users-tab">
-      <Table aria-label="Autorisations" className="w-full text-xs">
+      <Table aria-label={t("authorizations.users_table")} className="w-full text-xs">
         <thead>
           <tr className="border-b border-border text-left text-muted-foreground">
-            <th className="py-2 px-4 font-medium">Utilisateur</th>
-            <th className="py-2 px-4 font-medium">Rôles</th>
-            {view.canManage && <th className="py-2 px-4 font-medium">Affecter</th>}
+            <th className="py-2 px-4 font-medium">{t("authorizations.user")}</th>
+            <th className="py-2 px-4 font-medium">{t("authorizations.roles")}</th>
+            {view.canManage && <th className="py-2 px-4 font-medium">{t("authorizations.assign")}</th>}
           </tr>
         </thead>
         <tbody>
-          {view.users.length === 0 && <tr><td colSpan={3} className="py-4 px-4 text-muted-foreground">Aucun utilisateur dans la société.</td></tr>}
+          {view.users.length === 0 && <tr><td colSpan={3} className="py-4 px-4 text-muted-foreground">{t("authorizations.no_user")}</td></tr>}
           {view.users.map((u) => {
             const assignable = view.roles.filter((r) => !u.roleIds.includes(r.id) && !r.needsReview);
             return (
@@ -324,16 +334,16 @@ function UsersTab({ view }: { view: Authorizations }) {
                 <td className="py-2 px-4 text-foreground font-medium">{u.fullName}</td>
                 <td className="py-2 px-4">
                   <div className="flex flex-wrap gap-1">
-                    {u.roleIds.length === 0 && <span className="text-muted-foreground">Aucun rôle</span>}
+                    {u.roleIds.length === 0 && <span className="text-muted-foreground">{t("authorizations.no_role")}</span>}
                     {u.roleIds.map((rid) => {
                       const r = roleById.get(rid);
                       const last = isLastAdmin(view, u.id, rid);
                       return (
                         <span key={rid} className="inline-flex items-center gap-1 rounded bg-primary/10 text-primary px-1.5 py-0.5 text-[11px]">
-                          {r?.name ?? "Rôle inconnu"}
+                          {r?.name ?? t("authorizations.unknown_role")}
                           {view.canManage && (
-                            <Button variant="ghost" aria-label={`Retirer ${r?.name ?? "ce rôle"} à ${u.fullName}`} disabled={last || revoke.isPending}
-                              title={last ? "Dernier administrateur de la société : il ne peut pas être retiré" : undefined}
+                            <Button variant="ghost" aria-label={t("authorizations.revoke_role_from", { name: r?.name ?? t("authorizations.this_role"), fullName: u.fullName })} disabled={last || revoke.isPending}
+                              title={last ? t("authorizations.last_admin") : undefined}
                               onClick={() => revoke.mutate({ userId: u.id, roleId: rid })}
                               className="hover:text-destructive disabled:opacity-40">×</Button>
                           )}
@@ -344,10 +354,10 @@ function UsersTab({ view }: { view: Authorizations }) {
                 </td>
                 {view.canManage && (
                   <td className="py-2 px-4">
-                    <select aria-label={`Affecter un rôle à ${u.fullName}`} value="" disabled={assign.isPending}
+                    <select aria-label={t("authorizations.assign_role_to", { fullName: u.fullName })} value="" disabled={assign.isPending}
                       onChange={(e) => e.target.value && assign.mutate({ userId: u.id, roleId: e.target.value })}
                       className="h-8 w-56 rounded-md border border-input bg-background px-2 text-xs">
-                      <option value="">— Choisir un rôle —</option>
+                      <option value="">{t("authorizations.choose_role")}</option>
                       {assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
                     {isApiEnabled() && <TemporaryPassword userId={u.id} name={u.fullName} />}
@@ -363,25 +373,26 @@ function UsersTab({ view }: { view: Authorizations }) {
 }
 
 function AuditTab() {
+  const { t } = useTranslation("platform");
   const audit = useAuthorizationAudit(true);
-  if (audit.isLoading) return <p className="text-sm text-muted-foreground">Chargement du journal…</p>;
-  if (audit.isError) return <p className="text-sm text-destructive" role="alert">Journal illisible : {(audit.error as Error)?.message}</p>;
+  if (audit.isLoading) return <p className="text-sm text-muted-foreground">{t("authorizations.audit_loading")}</p>;
+  if (audit.isError) return <p className="text-sm text-destructive" role="alert">{t("authorizations.audit_error", { message: (audit.error as Error)?.message })}</p>;
   const rows = audit.data ?? [];
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="audit-tab">
-      <Table aria-label="Autorisations — 2" className="w-full text-xs">
+      <Table aria-label={t("authorizations.audit_table")} className="w-full text-xs">
         <thead>
           <tr className="border-b border-border text-left text-muted-foreground">
-            <th className="py-2 px-4 font-medium">Date</th><th className="py-2 px-4 font-medium">Par</th>
-            <th className="py-2 px-4 font-medium">Changement</th><th className="py-2 px-4 font-medium">Détail</th>
+            <th className="py-2 px-4 font-medium">{t("authorizations.date")}</th><th className="py-2 px-4 font-medium">{t("authorizations.by")}</th>
+            <th className="py-2 px-4 font-medium">{t("authorizations.change")}</th><th className="py-2 px-4 font-medium">{t("authorizations.detail")}</th>
           </tr>
         </thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={4} className="py-4 px-4 text-muted-foreground">Aucun changement enregistré.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={4} className="py-4 px-4 text-muted-foreground">{t("authorizations.no_change")}</td></tr>}
           {rows.map((r, i) => (
             <tr key={i} className="border-b border-border last:border-0">
-              <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{new Date(r.at).toLocaleString("fr-FR")}</td>
-              <td className="py-2 px-4 text-foreground">{r.actor ?? "Système"}</td>
+              <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{timestamp(r.at)}</td>
+              <td className="py-2 px-4 text-foreground">{r.actor ?? t("authorizations.system_actor")}</td>
               <td className="py-2 px-4">{AUDIT_LABELS[r.action] ?? r.action}</td>
               <td className="py-2 px-4 text-muted-foreground">
                 {[r.roleName, r.targetUser && `→ ${r.targetUser}`, r.permission].filter(Boolean).join(" ")}
@@ -399,6 +410,7 @@ function AuditTab() {
  * code à usage unique, daté, avec le rôle d'arrivée, et le transmet lui-même à la personne.
  */
 function InvitationsTab({ view }: { view: Authorizations }) {
+  const { t } = useTranslation("platform");
   const invitations = useInvitations(true);
   const create = useCreateInvitation();
   const revoke = useRevokeInvitation();
@@ -408,7 +420,7 @@ function InvitationsTab({ view }: { view: Authorizations }) {
   const [validDays, setValidDays] = useState(7);
   const [note, setNote] = useState("");
   const [lastCode, setLastCode] = useState<string | null>(null);
-  const roleName = (id: string) => view.roles.find((r) => r.id === id)?.name ?? "Rôle supprimé";
+  const roleName = (id: string) => view.roles.find((r) => r.id === id)?.name ?? t("authorizations.deleted_role");
   const effectiveRole = roleId || viewer?.id || "";
 
   const submit = () => create.mutate(
@@ -424,37 +436,35 @@ function InvitationsTab({ view }: { view: Authorizations }) {
     <div className="space-y-4" data-testid="invitations-tab">
       <div className="bg-card border border-border rounded-lg p-4 space-y-3">
         <p className="text-xs text-muted-foreground max-w-3xl">
-          Pour faire entrer quelqu'un dans la société, créez une invitation et transmettez-lui le code. Le code sert une seule
-          fois, expire à la date choisie et donne le rôle d'arrivée indiqué ; les autres rôles s'affectent ensuite dans l'onglet
-          « Utilisateurs ». Seule une personne qui n'appartient encore à aucune société peut l'utiliser.
+          {t("authorizations.invitations_help")}
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs space-y-1">
-            <span className="block text-muted-foreground">Rôle d'arrivée</span>
+            <span className="block text-muted-foreground">{t("authorizations.initial_role")}</span>
             <select className="h-9 rounded-md border border-input bg-background px-2 text-sm min-w-[220px]" value={effectiveRole}
               onChange={(e) => setRoleId(e.target.value)} data-testid="invitation-role">
               {assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>
           </label>
           <label className="text-xs space-y-1">
-            <span className="block text-muted-foreground">Validité (jours)</span>
+            <span className="block text-muted-foreground">{t("authorizations.validity_days")}</span>
             <Input type="number" min={1} max={30} value={validDays} className="h-9 w-24"
               onChange={(e) => setValidDays(Math.max(1, Math.min(30, Number(e.target.value) || 1)))} data-testid="invitation-days" />
           </label>
           <label className="text-xs space-y-1 flex-1 min-w-[200px]">
-            <span className="block text-muted-foreground">Note (facultatif)</span>
-            <Input value={note} maxLength={200} className="h-9" placeholder="Ex. : comptable, arrivée le 1er décembre"
+            <span className="block text-muted-foreground">{t("authorizations.note_optional")}</span>
+            <Input value={note} maxLength={200} className="h-9" placeholder={t("authorizations.note_placeholder")}
               onChange={(e) => setNote(e.target.value)} data-testid="invitation-note" />
           </label>
           <Button size="sm" onClick={submit} disabled={!effectiveRole || create.isPending} data-testid="invitation-create">
-            {create.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <MailPlus className="w-4 h-4" />} Créer l'invitation
+            {create.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <MailPlus className="w-4 h-4" />} {t("authorizations.create_invitation")}
           </Button>
         </div>
         {lastCode && (
           <div className="flex flex-wrap items-center gap-2 rounded-md border border-primary/40 bg-primary/5 px-3 py-2" data-testid="invitation-last-code">
-            <span className="text-xs text-muted-foreground">Code à transmettre :</span>
+            <span className="text-xs text-muted-foreground">{t("authorizations.code_to_send")}</span>
             <code className="font-mono text-sm font-semibold tracking-wider text-foreground">{lastCode}</code>
-            <Button size="sm" variant="ghost" className="h-7" onClick={() => copy(lastCode)} aria-label="Copier le code">
+            <Button size="sm" variant="ghost" className="h-7" onClick={() => copy(lastCode)} aria-label={t("authorizations.copy_code")}>
               <Copy className="w-3.5 h-3.5" />
             </Button>
           </div>
@@ -463,20 +473,20 @@ function InvitationsTab({ view }: { view: Authorizations }) {
 
       <div className="bg-card border border-border rounded-lg overflow-x-auto">
         {invitations.isLoading ? (
-          <p className="p-4 text-sm text-muted-foreground">Chargement des invitations…</p>
+          <p className="p-4 text-sm text-muted-foreground">{t("authorizations.invitations_loading")}</p>
         ) : invitations.isError ? (
-          <p className="p-4 text-sm text-destructive" role="alert">Invitations illisibles : {(invitations.error as Error)?.message}</p>
+          <p className="p-4 text-sm text-destructive" role="alert">{t("authorizations.invitations_error", { message: (invitations.error as Error)?.message })}</p>
         ) : (
-          <Table aria-label="Autorisations — 3" className="w-full text-xs">
+          <Table aria-label={t("authorizations.invitations_table")} className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-2 px-4 font-medium">Code</th><th className="py-2 px-4 font-medium">Rôle d'arrivée</th>
-                <th className="py-2 px-4 font-medium">Note</th><th className="py-2 px-4 font-medium">Expire le</th>
-                <th className="py-2 px-4 font-medium">Statut</th><th className="py-2 px-4 font-medium"><span className="sr-only">Action</span></th>
+                <th className="py-2 px-4 font-medium">{t("authorizations.code")}</th><th className="py-2 px-4 font-medium">{t("authorizations.initial_role")}</th>
+                <th className="py-2 px-4 font-medium">{t("authorizations.note")}</th><th className="py-2 px-4 font-medium">{t("authorizations.expires_on")}</th>
+                <th className="py-2 px-4 font-medium">{t("authorizations.status")}</th><th className="py-2 px-4 font-medium"><span className="sr-only">{t("authorizations.action")}</span></th>
               </tr>
             </thead>
             <tbody>
-              {rows.length === 0 && <tr><td colSpan={6} className="py-4 px-4 text-muted-foreground">Aucune invitation.</td></tr>}
+              {rows.length === 0 && <tr><td colSpan={6} className="py-4 px-4 text-muted-foreground">{t("authorizations.no_invitation")}</td></tr>}
               {rows.map((r) => {
                 const status = invitationStatus(r);
                 return (
@@ -484,12 +494,12 @@ function InvitationsTab({ view }: { view: Authorizations }) {
                     <td className="py-2 px-4 font-mono">{r.code}</td>
                     <td className="py-2 px-4">{roleName(r.role_id)}</td>
                     <td className="py-2 px-4 text-muted-foreground">{r.note ?? ""}</td>
-                    <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{new Date(r.expires_at).toLocaleString("fr-FR")}</td>
+                    <td className="py-2 px-4 tabular-nums text-muted-foreground whitespace-nowrap">{timestamp(r.expires_at)}</td>
                     <td className="py-2 px-4">{INVITATION_STATUS_LABELS[status]}</td>
                     <td className="py-2 px-4 text-right">
                       {status === "active" && (
                         <Button size="sm" variant="ghost" className="h-7 text-destructive" disabled={revoke.isPending}
-                          onClick={() => revoke.mutate(r.id)} data-testid={`invitation-revoke-${r.id}`}>Révoquer</Button>
+                          onClick={() => revoke.mutate(r.id)} data-testid={`invitation-revoke-${r.id}`}>{t("authorizations.revoke")}</Button>
                       )}
                     </td>
                   </tr>

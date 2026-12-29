@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import type { EntryLinePayload } from "@/lib/treasury-entry";
@@ -47,9 +48,9 @@ export function useSaveTreasuryAccount() {
       const q = id ? db.from("bank_accounts").update(row).eq("id", id) : db.from("bank_accounts").insert({ ...row, tenant_id: tenantId });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("treasury:common.refused_accounts"));
+      if (!data?.length) throw await catalogError("treasury", () => tr("treasury:common.refused_accounts"));
     },
-    onSuccess: (_d, v) => { invalidateTreasury(qc); toast.success(v.id ? tr("treasury:common.account_updated") : tr("treasury:common.account_created")); },
+    onSuccess: (_d, v) => { invalidateTreasury(qc); withCatalog("treasury", () => toast.success(v.id ? tr("treasury:common.account_updated") : tr("treasury:common.account_created"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -59,7 +60,7 @@ export async function setTreasuryAccountActive(id: string, active: boolean): Pro
   if (isApiEnabled()) { await apiPatch(`/api/v1/treasury/accounts/${id}`, { is_active: active }); return; }
   const { data, error } = await db.from("bank_accounts").update({ is_active: active }).eq("id", id).select("id");
   if (error) throw error;
-  if (!data?.length) throw new Error(tr("treasury:common.refused_accounts"));
+  if (!data?.length) throw await catalogError("treasury", () => tr("treasury:common.refused_accounts"));
 }
 
 const rpc = async (name: string, args: Record<string, unknown>) => {
@@ -70,7 +71,7 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 };
 function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: () => string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => { invalidateTreasury(qc); toast.success(ok()); }, onError: (e: Error) => toast.error(e.message) });
+  return useMutation({ mutationFn: fn, onSuccess: () => { invalidateTreasury(qc); withCatalog("treasury", () => toast.success(ok())); }, onError: (e: Error) => toast.error(e.message) });
 }
 
 /** Comptes attendus par type de compte de trésorerie, selon le référentiel comptable de la société (V424). */
@@ -101,7 +102,7 @@ export function useAdoptLedgerEntries() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (account: string) => Number(await rpc("adopt_ledger_entries", { _account: account })),
-    onSuccess: (n) => { invalidateTreasury(qc); if (n) toast.success(tr("gl:control.gap_adopt_done", { entries: n })); else toast.info(tr("gl:control.gap_adopt_none")); },
+    onSuccess: (n) => { invalidateTreasury(qc); if (n) withCatalog("gl", () => toast.success(tr("gl:control.gap_adopt_done", { entries: n }))); else withCatalog("gl", () => toast.info(tr("gl:control.gap_adopt_none"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -161,9 +162,9 @@ export function useTreasuryRequireAccount() {
       const { data, error } = await db.from("treasury_settings")
         .upsert({ tenant_id: tenantId, require_treasury_account: v, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("treasury:common.refused_settings"));
+      if (!data?.length) throw await catalogError("treasury", () => tr("treasury:common.refused_settings"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["treasury-settings-v70"] }); toast.success(tr("treasury:common.setting_saved")); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["treasury-settings-v70"] }); withCatalog("treasury", () => toast.success(tr("treasury:common.setting_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
   return { query, save };
@@ -189,12 +190,12 @@ export function useTreasurySettingsRow() {
       const { data, error } = await db.from("treasury_settings")
         .upsert({ tenant_id: tenantId, ...patch, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("treasury:common.refused_settings"));
+      if (!data?.length) throw await catalogError("treasury", () => tr("treasury:common.refused_settings"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["treasury-settings-row"] });
       qc.invalidateQueries({ queryKey: ["treasury-settings-v70"] });
-      toast.success(tr("treasury:common.settings_saved"));
+      withCatalog("treasury", () => toast.success(tr("treasury:common.settings_saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });

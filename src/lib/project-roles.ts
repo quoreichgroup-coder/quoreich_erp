@@ -1,3 +1,6 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 // Centralised RBAC mapping for Project Accounting actions —
 // mirrors budget-roles.ts / fixed-assets-roles.ts / treasury-roles.ts.
 
@@ -28,16 +31,16 @@ export const REQUIRED_ROLES: Record<ProjectAction, ProjectRole[]> = {
   view_sensitive:   ["project_planner", "project_accountant", "project_controller", "project_admin"],
 };
 
-export const ACTION_LABELS: Record<ProjectAction, string> = {
-  create_project:   "Créer un projet",
-  edit_project:     "Modifier un projet",
-  post_cost:        "Enregistrer un coût",
-  approve_cost:     "Approuver un coût",
-  close_project:    "Clôturer un projet",
-  manage_settings:  "Configurer les paramètres",
-  export:           "Exporter (CSV/PDF)",
-  view_sensitive:   "Voir les montants sensibles",
-};
+export const ACTION_LABELS = lazyValue((): Record<ProjectAction, string> => ({
+  create_project:   tr("grc:role_action.create_project"),
+  edit_project:     tr("grc:role_action.edit_project"),
+  post_cost:        tr("grc:role_action.post_cost"),
+  approve_cost:     tr("grc:role_action.approve_cost"),
+  close_project:    tr("grc:role_action.close_project"),
+  manage_settings:  tr("grc:role_action.manage_settings"),
+  export:           tr("grc:role_action.export"),
+  view_sensitive:   tr("grc:role_action.view_amounts"),
+}));
 
 export const ALL_PROJECT_ACTIONS: ProjectAction[] = [
   "create_project", "edit_project", "post_cost", "approve_cost",
@@ -48,12 +51,12 @@ export const ALL_PROJECT_ROLES: ProjectRole[] = [
   "project_planner", "project_accountant", "project_controller", "project_admin",
 ];
 
-export const ROLE_LABELS: Record<ProjectRole, string> = {
-  project_planner:    "Planificateur Projets",
-  project_accountant: "Comptable Projets",
-  project_controller: "Contrôleur Projets",
-  project_admin:      "Administrateur Projets",
-};
+export const ROLE_LABELS = lazyValue((): Record<ProjectRole, string> => ({
+  project_planner:    tr("grc:role.project_planner"),
+  project_accountant: tr("grc:role.project_accountant"),
+  project_controller: tr("grc:role.project_controller"),
+  project_admin:      tr("grc:role.project_admin"),
+}));
 
 export type ProjectPerms = {
   canCreate: boolean;
@@ -82,7 +85,7 @@ export function canDo(perms: ProjectPerms | undefined, action: ProjectAction): b
 
 export function missingRoleHint(action: ProjectAction): string {
   const roles = REQUIRED_ROLES[action].map((r) => ROLE_LABELS[r]).join(", ");
-  return `Action verrouillée — rôle requis : ${roles}.`;
+  return tr("grc:roles.locked", { roles });
 }
 
 export function actionTooltip(
@@ -95,7 +98,7 @@ export function actionTooltip(
 
 export function maskAmount(perms: ProjectPerms | undefined, value: number | string): string {
   if (canDo(perms, "view_sensitive")) {
-    return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
+    return typeof value === "number" ? formatNumber(Math.round(value)) : String(value);
   }
   return "•••••";
 }

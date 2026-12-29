@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import type { CloseCheck, CloseEvidence } from "@/lib/gl-close";
+import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 
 /*
  * V364 — cockpit de clôture mensuelle. Lectures : gl_close_checklist (SECURITY INVOKER) et gl_close_evidence
@@ -51,7 +53,7 @@ export function useJustifyGlClose() {
       if (error) throw error;
       return data as CloseEvidence;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gl-close"] }); toast.success("Justification enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gl-close"] }); withCatalog("gl", () => toast.success(tr("gl:messages.justification_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

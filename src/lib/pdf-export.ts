@@ -1,5 +1,7 @@
 import type { RowInput } from "jspdf-autotable";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
+import { formatDateTime, formatNumber } from "@/lib/locale-format";
 
 /**
  * Texte imprimable par les polices standard du PDF (jeu WinAnsi) : les espaces insécables que
@@ -52,15 +54,15 @@ export async function exportToPDF<T extends Record<string, unknown>>(
   } catch (e) {
     if (throwOnError) throw e;
     if (signal?.aborted) return false;
-    toast.error("Impossible de générer le PDF", {
-      description: e instanceof Error && e.message ? e.message : "Erreur inattendue — réessayez.",
+    toast.error(tr("documents:print.pdf_error"), {
+      description: e instanceof Error && e.message ? e.message : tr("documents:export.unexpected_error"),
     });
     return false;
   }
 }
 
 async function renderPdf<T extends Record<string, unknown>>(opts: PdfExportOptions<T>, signal?: AbortSignal): Promise<void> {
-  const stopIfAborted = () => { if (signal?.aborted) throw new Error("Export annulé"); };
+  const stopIfAborted = () => { if (signal?.aborted) throw new Error(tr("documents:export.cancelled")); };
   stopIfAborted();
   const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
@@ -76,8 +78,8 @@ async function renderPdf<T extends Record<string, unknown>>(opts: PdfExportOptio
 
   doc.setFontSize(9);
   doc.setTextColor(110);
-  const stamp = new Date().toLocaleString("fr-FR");
-  doc.text(`Généré le ${stamp}`, margin, margin + 14);
+  const stamp = formatDateTime(new Date(), undefined, undefined, true);
+  doc.text(pdfSafe(tr("documents:export.generated_on", { date: stamp })), margin, margin + 14);
   // Sous-titre replié à la largeur de la page (en-tête d'une pièce : plusieurs champs).
   const subtitleLines: string[] = opts.subtitle
     ? doc.splitTextToSize(pdfSafe(opts.subtitle), doc.internal.pageSize.getWidth() - 2 * margin)
@@ -90,7 +92,7 @@ async function renderPdf<T extends Record<string, unknown>>(opts: PdfExportOptio
       const v = c.format ? c.format(row) : (row[c.key as keyof T] as unknown);
       if (v === null || v === undefined) return "";
       return pdfSafe(typeof v === "number" && Number.isFinite(v)
-        ? v.toLocaleString("fr-FR", { maximumFractionDigits: 2 })
+        ? formatNumber(v, { maximumFractionDigits: 2 })
         : String(v));
     }),
   );

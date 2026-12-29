@@ -1,3 +1,7 @@
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatNumber } from "@/lib/locale-format";
 import { allPages } from "@/lib/all-pages";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -23,8 +27,8 @@ import { ConsolidationStock } from "@/components/ImportProcess";
  * par catégorie de fournisseur, commandes par mois, délai de livraison et ponctualité. Toutes les pages
  * de commandes et de réceptions sont lues ; rien n'est inventé (une période sans donnée reste vide).
  */
-const fmt = (n: number) => n.toLocaleString("fr-FR", { maximumFractionDigits: 1 });
-const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 1 });
+const MOIS = lazyValue(() => [tr("procurement:reporting.jan"), tr("procurement:reporting.feb"), tr("procurement:reporting.mar"), tr("procurement:reporting.apr"), tr("procurement:reporting.may"), tr("procurement:reporting.jun"), tr("procurement:reporting.jul"), tr("procurement:reporting.aug"), tr("procurement:reporting.sep"), tr("procurement:reporting.oct"), tr("procurement:reporting.nov"), tr("procurement:reporting.dec")]);
 const tip = { fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 };
 
 function useProcurementReportData() {
@@ -50,6 +54,7 @@ function useProcurementReportData() {
 }
 
 export default function ProcurementReporting() {
+  const { t } = useTranslation("procurement");
   const base = useBaseCurrency();
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const q = useProcurementReportData();
@@ -63,17 +68,17 @@ export default function ProcurementReporting() {
       byMonth: ordersByMonth(engaged, year).map((m) => ({ ...m, label: MOIS[Number(m.month.slice(5)) - 1] })),
       perf: deliveryPerformance(engaged, q.data.grs),
     };
-  }, [q.data, year]);
+  }, [q.data, year, t]);
   const total = r?.engaged.reduce((s, p) => s + p.total, 0) ?? 0;
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Achats et fournisseurs" }, { label: "Approvisionnement", href: "/procurement" }, { label: "Rapports" }]} />
-      <GuidanceBanner title="Rapports d'approvisionnement" description="Dépenses engagées par fournisseur et par catégorie, commandes par mois, délai de livraison et ponctualité, calculés sur les commandes et réceptions de la société." />
+      <Breadcrumb items={[{ label: t("shared.purchasing_and_suppliers") }, { label: t("shared.procurement"), href: "/procurement" }, { label: t("shared.reports") }]} />
+      <GuidanceBanner title={t("reporting.procurement_reports")} description={t("reporting.committed_spend_supplier_category_orders")} />
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <PageHeader title="Approvisionnement — Rapports" />
+        <PageHeader title={t("reporting.procurement_reports_2")} />
         <div className="flex items-center gap-2">
-          <label htmlFor="proc-year" className="text-xs text-muted-foreground">Exercice</label>
+          <label htmlFor="proc-year" className="text-xs text-muted-foreground">{t("reporting.fiscal_year")}</label>
           <Input id="proc-year" className="h-8 w-24 text-xs" inputMode="numeric" value={year} onChange={(e) => setYear(e.target.value.replace(/\D/g, "").slice(0, 4))} />
         </div>
       </div>
@@ -83,33 +88,33 @@ export default function ProcurementReporting() {
         : r && (
           <>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" data-testid="procurement-report-kpis">
-              {[["Dépenses engagées", `${fmt(total)} ${base}`], ["Commandes engagées", String(r.engaged.length)],
-                ["Délai moyen de livraison", r.perf.averageLead == null ? "—" : `${fmt(r.perf.averageLead)} j`],
-                ["Livrées à la date promise", r.perf.onTimeRate == null ? "—" : `${fmt(r.perf.onTimeRate)} %`]].map(([l, v]) => (
+              {[[t("reporting.committed_spend"), `${fmt(total)} ${base}`], [t("reporting.committed_orders"), String(r.engaged.length)],
+                [t("reporting.average_delivery_time"), r.perf.averageLead == null ? "—" : t("reporting.d", { average_lead: fmt(r.perf.averageLead) })],
+                [t("reporting.delivered_promised_date"), r.perf.onTimeRate == null ? "—" : `${fmt(r.perf.onTimeRate)} %`]].map(([l, v]) => (
                 <div key={l} className="bg-card border border-border rounded-lg p-3"><div className="text-[10px] uppercase tracking-wider text-muted-foreground">{l}</div><div className="text-lg font-semibold">{v}</div></div>
               ))}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <Card className="border-border">
-                <CardHeader className="p-4 pb-2 flex-row items-center justify-between space-y-0"><CardTitle className="text-sm">Commandes engagées par mois</CardTitle></CardHeader>
+                <CardHeader className="p-4 pb-2 flex-row items-center justify-between space-y-0"><CardTitle className="text-sm">{t("reporting.committed_orders_per_month")}</CardTitle></CardHeader>
                 <CardContent className="p-4 pt-0">
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={r.byMonth}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" /><YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={tip} /><Bar dataKey="amount" name="Montant" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
+                      <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={tip} /><Bar dataKey="amount" name={t("shared.amount")} fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </CardContent>
               </Card>
               <Card className="border-border">
-                <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">Délai moyen de livraison (jours, par mois de réception)</CardTitle></CardHeader>
+                <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("reporting.average_delivery_time_days_month")}</CardTitle></CardHeader>
                 <CardContent className="p-4 pt-0">
-                  {r.perf.byMonth.length === 0 ? <p className="text-xs text-muted-foreground py-10 text-center">Aucune réception validée pour les commandes de l'exercice.</p> : (
+                  {r.perf.byMonth.length === 0 ? <p className="text-xs text-muted-foreground py-10 text-center">{t("reporting.no_validated_receipts_orders_fiscal")}</p> : (
                     <ResponsiveContainer width="100%" height={240}>
                       <LineChart data={r.perf.byMonth}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                         <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" /><YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                        <Tooltip contentStyle={tip} /><Line type="monotone" dataKey="days" name="Délai (j)" stroke="hsl(var(--chart-2))" strokeWidth={2} />
+                        <Tooltip contentStyle={tip} /><Line type="monotone" dataKey="days" name={t("reporting.time_d")} stroke="hsl(var(--chart-2))" strokeWidth={2} />
                       </LineChart>
                     </ResponsiveContainer>
                   )}
@@ -117,19 +122,19 @@ export default function ProcurementReporting() {
               </Card>
             </div>
 
-            {([["Dépenses par fournisseur", "supplier", r.bySupplier, "Fournisseur"], ["Dépenses par catégorie de fournisseur", "category", r.byCategory, "Catégorie"]] as const).map(([title, key, rows, head]) => (
+            {([[t("reporting.spend_by_supplier"), "supplier", r.bySupplier, t("shared.supplier")], [t("reporting.spend_by_supplier_category"), "category", r.byCategory, t("reporting.category")]] as const).map(([title, key, rows, head]) => (
               <Card key={key} className="border-border">
                 <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap sm:items-center">
                   <CardTitle className="text-sm">{title}</CardTitle>
                   <ExportButtons label={title} rows={rows.map((x) => ({ libelle: x.label, commandes: x.orders, montant: x.amount, part: x.pct }))}
-                    columns={[{ key: "libelle", header: head }, { key: "commandes", header: "Commandes" }, { key: "montant", header: "Montant engagé" }, { key: "part", header: "Part (%)" }]}
+                    columns={[{ key: "libelle", header: head }, { key: "commandes", header: t("shared.orders") }, { key: "montant", header: t("reporting.committed_amount") }, { key: "part", header: t("reporting.share_pct") }]}
                     filename={`depenses-${key === "supplier" ? "fournisseurs" : "categories"}-${year}`} />
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table aria-label={title} className="w-full text-xs" data-testid={`procurement-spend-${key}`}>
-                    <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">{head}</th><th className="text-right">Commandes</th><th className="text-right">Montant engagé</th><th className="text-right pr-3">Part</th></tr></thead>
+                    <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">{head}</th><th className="text-right">{t("shared.orders")}</th><th className="text-right">{t("reporting.committed_amount")}</th><th className="text-right pr-3">{t("reporting.share")}</th></tr></thead>
                     <tbody>
-                      {rows.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">Aucune commande engagée sur l'exercice.</td></tr>}
+                      {rows.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{t("reporting.no_committed_orders_fiscal_year")}</td></tr>}
                       {rows.map((x) => <tr key={x.label} className="border-t border-border/50"><td className="px-3 py-1.5">{x.label}</td><td className="text-right tabular-nums">{x.orders}</td>
                         <td className="text-right tabular-nums">{fmt(x.amount)}</td><td className="text-right tabular-nums pr-3">{fmt(x.pct)} %</td></tr>)}
                     </tbody>
@@ -140,18 +145,18 @@ export default function ProcurementReporting() {
 
             <Card className="border-border">
               <CardHeader className="min-w-0 p-4 pb-2 items-start justify-between gap-3 space-y-0 sm:flex-row sm:flex-wrap sm:items-center">
-                <CardTitle className="text-sm">Performance de livraison par fournisseur</CardTitle>
-                <ExportButtons label="Performance fournisseurs" rows={r.perf.bySupplier.map((x) => ({ fournisseur: x.supplier, receptions: x.received, delai: x.averageLead, ponctualite: x.onTimeRate ?? "" }))}
-                  columns={[{ key: "fournisseur", header: "Fournisseur" }, { key: "receptions", header: "Commandes reçues" }, { key: "delai", header: "Délai moyen (j)" }, { key: "ponctualite", header: "À l'heure (%)" }]}
+                <CardTitle className="text-sm">{t("reporting.delivery_performance_by_supplier")}</CardTitle>
+                <ExportButtons label={t("reporting.supplier_performance")} rows={r.perf.bySupplier.map((x) => ({ fournisseur: x.supplier, receptions: x.received, delai: x.averageLead, ponctualite: x.onTimeRate ?? "" }))}
+                  columns={[{ key: "fournisseur", header: t("shared.supplier") }, { key: "receptions", header: t("reporting.orders_received") }, { key: "delai", header: t("reporting.average_time_d") }, { key: "ponctualite", header: t("reporting.on_time_pct") }]}
                   filename={`performance-fournisseurs-${year}`} />
               </CardHeader>
               <CardContent className="p-0">
-                <Table aria-label="Performances fournisseurs" className="w-full text-xs">
-                  <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">Fournisseur</th><th className="text-right">Commandes reçues</th><th className="text-right">Délai moyen</th><th className="text-right pr-3">À la date promise</th></tr></thead>
+                <Table aria-label={t("reporting.supplier_performance_2")} className="w-full text-xs">
+                  <thead><tr className="bg-muted/30 text-muted-foreground"><th className="px-3 py-2 text-left">{t("shared.supplier")}</th><th className="text-right">{t("reporting.orders_received")}</th><th className="text-right">{t("reporting.average_time")}</th><th className="text-right pr-3">{t("reporting.by_the_promised_date")}</th></tr></thead>
                   <tbody>
-                    {r.perf.bySupplier.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">Aucune réception validée.</td></tr>}
+                    {r.perf.bySupplier.length === 0 && <tr><td colSpan={4} className="p-6 text-center text-muted-foreground">{t("reporting.no_validated_receipts")}</td></tr>}
                     {r.perf.bySupplier.map((x) => <tr key={x.supplier} className="border-t border-border/50"><td className="px-3 py-1.5">{x.supplier}</td><td className="text-right tabular-nums">{x.received}</td>
-                      <td className="text-right tabular-nums">{fmt(x.averageLead)} j</td><td className="text-right tabular-nums pr-3">{x.onTimeRate == null ? "date non promise" : `${fmt(x.onTimeRate)} %`}</td></tr>)}
+                      <td className="text-right tabular-nums">{t("reporting.d", { average_lead: fmt(x.averageLead) })}</td><td className="text-right tabular-nums pr-3">{x.onTimeRate == null ? t("reporting.no_promised_date") : `${fmt(x.onTimeRate)} %`}</td></tr>)}
                   </tbody>
                 </Table>
               </CardContent>

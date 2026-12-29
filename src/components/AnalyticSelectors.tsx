@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useAnalyticsSetup, useCustomerAnalyticDefaults, useSetCustomerAnalyticDefault } from "@/hooks/use-analytics-setup";
 import { tr } from "@/i18n";
 import { usableValues } from "@/lib/analytics-setup";
@@ -55,6 +56,7 @@ export function AnalyticSelectors({
 
 /** Sections par défaut d'un client, enregistrées à chaque choix. Reprises sur ses factures. */
 export function CustomerAnalyticDefaults({ customerId }: { customerId: string }) {
+  const { t } = useTranslation("common");
   const setup = useAnalyticsSetup();
   const defaults = useCustomerAnalyticDefaults(customerId);
   const save = useSetCustomerAnalyticDefault();
@@ -64,8 +66,8 @@ export function CustomerAnalyticDefaults({ customerId }: { customerId: string })
   const today = new Date().toISOString().slice(0, 10);
   return (
     <div className="space-y-2 border-t border-border pt-3" data-testid="customer-analytic-defaults">
-      <p className="text-xs font-semibold text-foreground">Analytique par défaut</p>
-      <p className="text-xs text-muted-foreground">Reprise sur les factures de ce client quand aucune section n'y est choisie.</p>
+      <p className="text-xs font-semibold text-foreground">{t("analytic.defaults_title")}</p>
+      <p className="text-xs text-muted-foreground">{t("analytic.defaults_hint")}</p>
       <AnalyticSelectors
         date={today}
         value={value}
@@ -74,7 +76,7 @@ export function CustomerAnalyticDefaults({ customerId }: { customerId: string })
         onChange={(axisId, valueId) => save.mutate({ customerId, axisId, valueId: valueId || undefined })}
       />
       {!setup.data?.canManageValues && (
-        <p className="text-xs text-muted-foreground">Seuls l'administrateur et le comptable modifient l'analytique par défaut.</p>
+        <p className="text-xs text-muted-foreground">{t("analytic.defaults_readonly")}</p>
       )}
     </div>
   );

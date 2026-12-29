@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { tr } from "@/i18n";
+import { catalogError } from "@/lib/catalog-message";
 
 export type Asset = {
   id: string; tenant_id: string; asset_code: string; name: string; category_id: string | null;
@@ -32,11 +33,11 @@ async function assetRows<T>(config: AssetRead, tenantId: string, signal: AbortSi
     const { data, error, count } = await query.range(rows.length, rows.length + 499).abortSignal(signal).retry(false);
     if (error) throw error;
     if (!data?.length) {
-      if (typeof count === "number" && rows.length < count) throw new Error(tr("assets:hooks.read_incomplete"));
+      if (typeof count === "number" && rows.length < count) throw await catalogError("assets", () => tr("assets:hooks.read_incomplete"));
       break;
     }
     const page = JSON.stringify(data);
-    if (page === previousPage) throw new Error(tr("assets:hooks.pagination_stuck"));
+    if (page === previousPage) throw await catalogError("assets", () => tr("assets:hooks.pagination_stuck"));
     previousPage = page;
     rows.push(...data);
     if (typeof count === "number" && rows.length >= count) break;

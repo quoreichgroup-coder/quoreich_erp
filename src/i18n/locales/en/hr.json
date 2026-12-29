@@ -533,7 +533,15 @@
     "chargement": "Loading…",
     "excel": "Excel",
     "detail_des_rubriques_du_bulletin": "Payslip pay component detail",
-    "aucun_detail_de_paie_conserve_pour": "No payroll detail kept for this line."
+    "aucun_detail_de_paie_conserve_pour": "No payroll detail kept for this line.",
+    "base_salary": "Base salary",
+    "periodic_assignment": "Recurring assignment",
+    "contribution_rules": "Contribution (payroll rules)",
+    "approved_variable": "Approved variable",
+    "employee_identity": "Employee identity",
+    "employer_identity": "Employer identity",
+    "employee_run_total": "Employee run total",
+    "payment_planned_on": "Payment planned on {{date}}"
   },
   "payroll_declarations": {
     "organisme_non_renseigne": "Body not filled in",
@@ -644,6 +652,10 @@
     "un_solde_negatif_est_un_trop": "A negative balance is an overpayment to recover. Entries made before the per-employee split appear on the \"not split\" line."
   },
   "payroll_rule_versions_panel": {
+    "add_contribution": "Add a contribution",
+    "add_bracket": "Add a bracket",
+    "add_abatement": "Add an allowance",
+    "add_step": "Add a step",
     "cotisations_sociales": "Social contributions",
     "versions_des_regles_de_paie": "Payroll rule versions",
     "regles_legales_de_paie_versions_datees": "Statutory payroll rules — dated versions",
@@ -941,7 +953,10 @@
     "precontrole_reussi": "Pre-check passed",
     "precontrole_bloquant_n": "Blocking pre-check: {{count}} issue(s) to fix",
     "piece_comptable": "Ledger entry",
-    "precontrole_perime": "The run has changed since this pre-check: it will be run again on approval."
+    "precontrole_perime": "The run has changed since this pre-check: it will be run again on approval.",
+    "lines_sheet": "Payroll lines",
+    "employee_not_found": "Past employee not found",
+    "unknown_currency": "unknown"
   },
   "payroll_salary_advance_settings_card": {
     "recuperation_des_avances_sur_salaire": "Salary advance recovery",
@@ -1200,7 +1215,10 @@
     "label_value_absent_du_referentiel_de": "{{label}} \"{{value}}\" missing from the company reference data (HR settings → Reference data)",
     "contrat": "Contract",
     "service": "Department",
-    "poste": "Job title"
+    "poste": "Job title",
+    "too_long": "{{field}} too long",
+    "accepted_by_database": "Accepted by the database",
+    "refused_by_database": "Refused by the database"
   },
   "hr_error_message": {
     "v84_rubriques_de_paie": "V84 (pay components)",
@@ -1266,7 +1284,14 @@
     "ce_certificat_est_delivre_a_l": "This certificate is issued to the person concerned for all legal purposes. They are free of any commitment.",
     "l_employeur_nom_qualite_cachet": "The employer (name, position, stamp)",
     "anciennete_minimale_invalide": "Minimum length of service: more than 0 and at most 50 years, or empty.",
-    "seuil_et_decompte_sans_bareme": "Minimum length of service and counting of years: define the severance scale first."
+    "seuil_et_decompte_sans_bareme": "Minimum length of service and counting of years: define the severance scale first.",
+    "end_of_previous_band": "the end of the previous one",
+    "days_short": "{{n}} d",
+    "years_short": "{{n}} year(s)",
+    "manual_entry": "manual entry",
+    "the_company": "The company",
+    "hire_date_missing": "(hire date not filled in)",
+    "employed_until": "to {{date}}{{role}}."
   },
   "hr_periods": {
     "periode_invalide_aaaa_mm": "Invalid period (YYYY-MM).",
@@ -1280,6 +1305,9 @@
     "cumuls_toyear_v": "Totals {{toYear}} ({{v}})"
   },
   "payroll_component_history": {
+    "code": "Code",
+    "kind": "Type",
+    "calculation_method": "Calculation method",
     "libelle": "Label",
     "montant_taux": "Amount / rate",
     "plafond": "Ceiling",
@@ -1463,7 +1491,11 @@
     "suspendu": "Suspended",
     "sorti": "Left",
     "choisir": "— Choose —",
-    "aucune_valeur_parametres_rh_referentiels": "No value: HR settings → Reference data"
+    "aucune_valeur_parametres_rh_referentiels": "No value: HR settings → Reference data",
+    "generated_on_save": "Generated on save",
+    "status_from_settings": "From HR settings · Employee numbers",
+    "currency_not_set": "currency not configured",
+    "directory_sheet": "HR directory"
   },
   "hr_control": {
     "rh_paie": "HR / Payroll",
@@ -1751,7 +1783,8 @@
     "kpi_dont_charges": "of which employer contributions {{v}}",
     "cout_employeur": "Employer cost",
     "variation_net": "Net change",
-    "devise_non_enregistree": "Currency not recorded"
+    "devise_non_enregistree": "Currency not recorded",
+    "register_sheet": "Payroll register"
   },
   "hr_self_service": {
     "rh_et_paie": "HR and payroll",
@@ -1922,7 +1955,13 @@
     "types_et_parametrage": "Types and setup",
     "jours_feries": "Public holidays",
     "comptes_libre_service": "Self-service accounts",
-    "rechercher_matricule_nom_type": "Search (employee ID, name, type)…"
+    "rechercher_matricule_nom_type": "Search (employee ID, name, type)…",
+    "working_days": "working days",
+    "calendar_days": "calendar days",
+    "accrual_per_month": " · {{n}} / month",
+    "accrual_from": " · automatic from {{date}}{{prorata}}",
+    "prorata_suffix": " (pro rata)",
+    "negative_allowed": " · negative allowed"
   },
   "hr_transactions": {
     "brouillon": "Draft",
@@ -2057,5 +2096,8 @@
     "credit": "Credit",
     "accounts_note_piece": "Lines produced by the server with today's settings. Entry {{piece}} recorded in the ledger prevails.",
     "accounts_note": "Lines produced by the server with today's settings."
+  },
+  "roles": {
+    "locked": "Action locked — the matching right must be granted in Administration settings > Roles and authorisations."
   }
 }

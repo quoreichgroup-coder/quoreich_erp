@@ -1,4 +1,6 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { formatDate } from "@/lib/locale-format";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -65,10 +67,10 @@ export function useSaveExchangeRate() {
       if (isApiEnabled()) { await apiPost("/api/v1/exchange-rates", body); return; }
       const { data, error } = await db.from("exchange_rates").insert({ ...body, tenant_id: tenantId, base_currency: base }).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Saisir les cours de change de la société » requis.");
+      if (!data?.length) throw new Error(tr("platform:exchange_rates.right_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["exchange-rates"] }); toast.success("Cours enregistré"); },
-    onError: (e: Error) => toast.error(e.message.includes("exchange_rates_unique") ? "Un cours de cette devise existe déjà à cette date." : e.message),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["exchange-rates"] }); toast.success(tr("platform:exchange_rates.toast.saved")); },
+    onError: (e: Error) => toast.error(e.message.includes("exchange_rates_unique") ? tr("platform:exchange_rates.duplicate") : e.message),
   });
 }
 
@@ -79,9 +81,9 @@ export function useDeleteExchangeRate() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/exchange-rates/${id}`); return; }
       const { data, error } = await db.from("exchange_rates").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : seul un cours de la société se supprime, avec le droit « Saisir les cours de change ».");
+      if (!data?.length) throw new Error(tr("platform:exchange_rates.delete_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["exchange-rates"] }); toast.success("Cours supprimé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["exchange-rates"] }); toast.success(tr("platform:exchange_rates.toast.deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -106,9 +108,9 @@ export function useCurrencySettings() {
       if (isApiEnabled()) { await apiPut("/api/v1/currency-settings", v); return; }
       const { data, error } = await db.from("currency_settings").upsert({ ...v, tenant_id: tenantId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Saisir les cours de change de la société » requis.");
+      if (!data?.length) throw new Error(tr("platform:exchange_rates.right_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["currency-settings"] }); toast.success("Paramètre des cours enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["currency-settings"] }); toast.success(tr("platform:exchange_rates.toast.settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
   return { query, save };
@@ -126,7 +128,7 @@ export function useImportBceaoRates() {
     },
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["exchange-rates"] });
-      toast.success(`Cours BCEAO du ${new Date(r.published_date).toLocaleDateString("fr-FR")} repris (${r.imported} devises)`);
+      toast.success(tr("platform:exchange_rates.toast.bceao_imported", { published_date: formatDate(r.published_date), imported: r.imported }));
     },
     onError: (e: Error) => toast.error(e.message),
   });

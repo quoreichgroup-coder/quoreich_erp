@@ -1,5 +1,7 @@
 # Tutoriel : numérotation des comptes généraux
 
+English version: [tutorial-account-numbering.en.md](tutorial-account-numbering.en.md).
+
 Pour l'administrateur et le comptable. Parcours automatisé : `tests/e2e/tutoriel/numerotation-des-comptes.spec.ts`.
 
 Le numéro commence par la racine comptable (`2442`). Les zéros à droite laissent de la place aux subdivisions (`24420001`, `24420002`).
@@ -32,7 +34,7 @@ Les comptes de regroupement et les comptes désactivés gardent leur numéro.
 
 ## 3. Créer un sous-compte
 
-**Grand livre → Plan comptable** : ouvrir le compte, puis **Créer un sous-compte**. QERP propose le prochain numéro libre et reprend la nature du parent.
+**Grand livre → Données de base** : ouvrir le compte, puis **Créer un sous-compte**. QERP propose le prochain numéro libre et reprend la nature du parent.
 Les numéros terminés par 0 ne sont pas proposés : ils servent aux regroupements (`24420010`).
 
 ## 4. À savoir

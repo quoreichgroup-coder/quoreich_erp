@@ -5,6 +5,8 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import type { OpeningRow } from "@/lib/gl-opening";
 import { formatNumber } from "@/lib/locale-format";
+import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 
 /*
  * V362 — reprise des soldes d'ouverture. Préparer (accounting.import) ne comptabilise rien ;
@@ -71,8 +73,8 @@ export function usePrepareGlOpening() {
     },
     onSuccess: (run) => {
       refresh(qc);
-      if (run.blocking) toast.warning(`Reprise préparée, non validable : ${run.blocking}`);
-      else toast.success("Reprise préparée : une autre personne peut la valider");
+      if (run.blocking) withCatalog("gl", () => toast.warning(tr("gl:messages.opening_blocked", { reason: run.blocking })));
+      else withCatalog("gl", () => toast.success(tr("gl:messages.opening_ready")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -91,16 +93,17 @@ export function useDecideGlOpening() {
     onSuccess: (d: any, v) => {
       refresh(qc);
       // V369 / V543 : en mode avertissement, la validation passe mais signale l'écart avec les factures reprises.
-      const gaps = v.action !== "validate" ? [] : ([["ap_concordance", "le 401 repris ne concorde pas avec les dettes fournisseurs reprises"],
-        ["ar_concordance", "le 411 repris ne concorde pas avec les créances clients reprises"]] as const).flatMap(([key, text]) => {
+      const gaps = v.action !== "validate" ? [] : (["ap_concordance", "ar_concordance"] as const).flatMap((key) => {
         const c = d?.[key] as ApConcordance | undefined;
-        return c && !c.concordant ? [`${text} (écart ${formatNumber(Number(c.gap) || 0)})`] : [];
+        return c && !c.concordant ? [{ key, gap: formatNumber(Number(c.gap) || 0) }] : [];
       });
       if (gaps.length) {
-        toast.warning(`Soldes d'ouverture comptabilisés, mais ${gaps.join(" et ")}`);
+        withCatalog("gl", () => toast.warning(tr("gl:messages.opening_posted_gaps", {
+          gaps: gaps.map(({ key, gap }) => key === "ap_concordance" ? tr("gl:messages.opening_gap_ap", { gap }) : tr("gl:messages.opening_gap_ar", { gap })).join(tr("gl:messages.opening_gap_join")),
+        })));
         return;
       }
-      toast.success(v.action === "validate" ? "Soldes d'ouverture comptabilisés" : "Reprise annulée");
+      withCatalog("gl", () => toast.success(v.action === "validate" ? tr("gl:messages.opening_posted") : tr("gl:messages.opening_cancelled")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -170,7 +173,7 @@ export function useReverseGlOpening() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => { refresh(qc); qc.invalidateQueries({ queryKey: ["gl-opening-reference"] }); toast.success("Reprise contre-passée : une nouvelle reprise est possible"); },
+    onSuccess: () => { refresh(qc); qc.invalidateQueries({ queryKey: ["gl-opening-reference"] }); withCatalog("gl", () => toast.success(tr("gl:messages.opening_reversed"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import type { ReactNode, RefObject } from "react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 
@@ -12,6 +13,7 @@ export function DocumentDrawer({ title, description, status, children, footer, o
   onClose: () => void;
   returnFocusRef: RefObject<HTMLButtonElement | null>;
 }) {
+  const { t } = useTranslation("common");
   return <Sheet open onOpenChange={open => { if (!open) onClose(); }}>
     <SheetContent className={`flex h-dvh w-full flex-col gap-0 p-0 ${fullWidthOnMobile ? "max-w-none sm:max-w-none md:max-w-2xl" : "sm:max-w-2xl"}`}
       onCloseAutoFocus={event => {
@@ -22,7 +24,7 @@ export function DocumentDrawer({ title, description, status, children, footer, o
       <div className="flex min-w-0 shrink-0 flex-wrap items-start justify-between gap-3 border-b p-4 pr-16">
         <div className="min-w-0 flex-1 basis-48 break-words">
           <SheetTitle className="text-base">{title}</SheetTitle>
-          <SheetDescription className="mt-1 break-words text-xs">{description || "Détail de la facture"}</SheetDescription>
+          <SheetDescription className="mt-1 break-words text-xs">{description || t("side_panel.invoice_detail")}</SheetDescription>
         </div>
         {status}
       </div>
