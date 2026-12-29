@@ -86,7 +86,7 @@ test("maintenance : une pièce réservée ailleurs manque sur l'ordre de travail
   d = page.getByRole("dialog");
   await d.getByLabel("Quantité").fill("8");
   await d.getByLabel("Motif").fill("Révision du convoyeur");
-  await d.getByRole("button", { name: "Enregistrer" }).click();
+  await d.getByRole("button", { name: "Réserver", exact: true }).click();
   await expect(d).toBeHidden();
   const rouvrir = async () => {
     await page.goto("/maintenance/transactions?tab=orders");
@@ -110,7 +110,7 @@ test("maintenance : une pièce réservée ailleurs manque sur l'ordre de travail
   await page.getByTestId("reservation-row").filter({ hasText: piece }).getByRole("button", { name: "Annuler" }).click();
   d = page.getByRole("dialog");
   await d.getByLabel(/Motif/).fill("Révision reportée");
-  await d.getByRole("button", { name: /Annuler la réservation|Confirmer|Enregistrer/ }).last().click();
+  await d.getByRole("button", { name: "Annuler la réservation", exact: true }).click();
   await expect(d).toBeHidden();
   await rouvrir();
   await expect(page.getByTestId("eam-order-parts")).toContainText("En stock");
