@@ -62,6 +62,7 @@ export function GlEntryImport() {
       { key: "piece", header: tr("gl:entry_import.piece"), width: 14 }, { key: "date", header: tr("gl:entry_import.date"), width: 12 },
       { key: "compte", header: tr("gl:entry_import.compte"), width: 12 }, { key: "libelle", header: tr("gl:entry_import.libelle"), width: 36 },
       { key: "debit", header: tr("gl:entry_import.debit"), width: 14 }, { key: "credit", header: tr("gl:entry_import.credit"), width: 14 },
+      { key: "journal", header: tr("gl:entry_import.journal"), width: 10 }, { key: "section", header: tr("gl:entry_import.section"), width: 24 },
     ], "modele-import-ecritures.xlsx", tr("gl:entry_import.titre"));
   }
 
@@ -87,6 +88,7 @@ export function GlEntryImport() {
               {prepare.isPending ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}{tr("gl:entry_import.preparer")}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground">{tr("gl:entry_import.colonnes_facultatives")}</p>
           {!canPrepare && <p className="text-xs text-muted-foreground">{tr("gl:entry_import.droit_requis")}</p>}
           {fileError && <p className="text-xs text-destructive" role="alert">{fileError}</p>}
           {rows.length > 0 && <p className="text-xs text-muted-foreground">{tr("gl:entry_import.lignes_lues", { count: rows.length, file: fileName })}</p>}
@@ -135,6 +137,8 @@ export function GlEntryImport() {
                 day("date", tr("gl:entry_import.date"), (l) => l.entry_date),
                 { key: "account", label: tr("gl:entry_import.compte"), filter: "values", text: (l) => l.account_code, cell: (l) => l.account_code ?? "—" },
                 { key: "label", label: tr("gl:entry_import.libelle"), wide: true, text: (l) => l.label, cell: (l) => l.label ?? "" },
+                { key: "journal", label: tr("gl:entry_import.journal"), filter: "values", text: (l) => l.journal_code ?? "", cell: (l) => l.journal_code ?? "—" },
+                { key: "sections", label: tr("gl:entry_import.section"), filter: "values", text: (l) => l.sections ?? "", cell: (l) => l.sections ?? "—" },
                 amount("debit", tr("gl:entry_import.debit"), (l) => l.debit),
                 amount("credit", tr("gl:entry_import.credit"), (l) => l.credit),
                 { key: "check", label: tr("gl:entry_import.controle"), wide: true, text: (l) => l.message ?? "OK", cell: (l) => l.message ?? "OK" },

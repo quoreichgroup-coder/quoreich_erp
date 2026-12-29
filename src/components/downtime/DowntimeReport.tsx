@@ -1,20 +1,20 @@
 import { lazy, Suspense, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { DowntimeStopDialog } from "@/components/downtime/DowntimeStopDialog";
+import { DowntimeStopPanel } from "@/components/downtime/DowntimeStopPanel";
 import { ExportMenu } from "@/components/ExportMenu";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { useDowntimeContributions, useDowntimeReport } from "@/hooks/use-downtime-report";
 import { useDowntimeRegister } from "@/hooks/use-downtime-stops";
-import { lastSevenDays, paretoRows, type DowntimeCause, type DowntimeMeasures, type ReportFilter } from "@/lib/downtime-report";
-import { duration, showSiteTime } from "@/lib/downtime-stops";
-import { formatNumber } from "@/lib/locale-format";
+import { availabilityText, lastSevenDays, paretoRows, percentText, type DowntimeCause, type DowntimeMeasures, type ReportFilter } from "@/lib/downtime-report";
+import { duration, showSiteTime, type DowntimeRights } from "@/lib/downtime-stops";
+import { formatDate, formatDateTime } from "@/lib/locale-format";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
 const DowntimeTrend = lazy(() => import("@/components/downtime/DowntimeTrend"));
@@ -23,8 +23,8 @@ const EVERYTHING = { status: "", point_id: "", from: "", to: "", to_qualify: fal
 const MEASURES = ["required", "retained", "minor", "scheduled", "flow", "unknown"] as const;
 
 /** Indicateurs provisoires (V434) : les sept derniers jours au tableau de bord, période et filtres au rapport. */
-export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; view: "overview" | "reporting"; canDeclare: boolean }) {
-  const { t, i18n } = useTranslation("downtime");
+export function DowntimeReport({ tenant, view, rights }: { tenant: string; view: "overview" | "reporting"; rights: DowntimeRights }) {
+  const { t } = useTranslation("downtime");
   const [filter, setFilter] = useState(() => lastSevenDays());
   const [cause, setCause] = useState<DowntimeCause>();
   const [opened, setOpened] = useState<string>();
@@ -34,11 +34,10 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
   const contributions = useDowntimeContributions(tenant, filter, cause);
   const data = report.data;
 
-  const percent = (value: number | null) => value === null ? t("notCalculable") : `${formatNumber(value, { maximumFractionDigits: 2 })} %`;
-  const day = (value: string) => new Date(`${value}T00:00:00Z`).toLocaleDateString(i18n.language, { timeZone: "UTC", dateStyle: "short" });
+  const day = (value: string) => formatDate(value);
   const causeName = (one: DowntimeCause) => one.code ? `${one.code} · ${one.name}` : t("stops.toQualify");
   const why = (measures: DowntimeMeasures) => measures.status === "no_required" ? t("report.noRequired")
-    : measures.status === "unknown" ? t("report.missingProof", { coverage: percent(measures.coverage) }) : t("report.fullProof");
+    : measures.status === "unknown" ? t("report.missingProof", { coverage: percentText(measures.coverage ?? 0) }) : t("report.fullProof");
   // Changer de site ou de ligne retire les choix qui n'en dépendent plus.
   const narrow = (values: Partial<ReportFilter>) => setFilter({ ...filter, ...values });
   const lines = (master.data?.lines ?? []).filter((line) => !filter.site_id || line.site_id === filter.site_id);
@@ -68,10 +67,11 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
   const exportPoints = (format: ExportFormat) => {
     const row = (measures: DowntimeMeasures, site: string, line: string, point: string, stops: number) => ({ from: data.from, to: data.to, site, line, point, stops,
       required: measures.required, retained: measures.retained, minor: measures.minor, scheduled: measures.scheduled, flow: measures.flow, unknown: measures.unknown,
-      coverage: measures.coverage ?? "", availability: measures.availability ?? t("notCalculable"), figure: `${t("report.provisional")} · ${why(measures)}` });
+      coverage: measures.coverage ?? "", availability: measures.availability ?? t("notCalculable"),
+      availabilityLow: measures.availability_low ?? "", availabilityHigh: measures.availability_high ?? "", figure: `${t("report.provisional")} · ${why(measures)}` });
     const rows = [...data.points.map((point) => row(point, point.site_code, point.line_code, `${point.code} · ${point.name}`, point.stops)),
       row(data.totals, "", "", t("report.total"), data.counts.active)];
-    const keys = ["from", "to", "site", "line", "point", "stops", ...MEASURES, "coverage", "availability", "figure"] as const;
+    const keys = ["from", "to", "site", "line", "point", "stops", ...MEASURES, "coverage", "availability", "availabilityLow", "availabilityHigh", "figure"] as const;
     exportTable<(typeof rows)[number]>(format, rows, keys.map((key) => ({ key, header: t(`report.columns.${key}`) })), file("availability"), `${t("report.byPoint")} · ${period}`);
   };
   const exportCauses = (format: ExportFormat) => {
@@ -81,7 +81,7 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
     exportTable<(typeof rows)[number]>(format, rows, keys.map((key) => ({ key, header: t(`report.columns.${key}`) })), file("causes"), `${t("report.pareto")} · ${period}`);
   };
   const cards = [
-    ["availability", percent(data.totals.availability), why(data.totals)],
+    ["availability", availabilityText(data.totals, t), why(data.totals)],
     ["required", duration(data.totals.required), t(data.rules.exclude_scheduled ? "report.requiredHelp" : "report.requiredAllHelp")],
     ["retained", duration(data.totals.retained), t("report.minorHelp", { minutes: duration(data.totals.minor), limit: data.rules.minor_stop_minutes })],
     ["unknown", duration(data.totals.unknown), t("report.pointsComputable", { n: computable, total: data.points.length })],
@@ -95,7 +95,7 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
   return <section aria-label={t("report.title")} className="space-y-4">
     {filters}
     <p className="text-sm"><strong>{t("report.provisional")}</strong> · {t("report.scope", { from: day(data.from), to: day(data.to),
-      at: new Date(data.as_of).toLocaleString(i18n.language, { dateStyle: "short", timeStyle: "short" }) })}</p>
+      at: formatDateTime(data.as_of) })}</p>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{cards.map(([key, value, help]) => <Card key={key} data-testid={`dt-kpi-${key}`}>
       <CardHeader className="pb-1"><CardTitle className="text-sm">{t(`report.cards.${key}`)}</CardTitle></CardHeader>
       <CardContent><strong className="text-2xl">{value}</strong><p className="text-xs text-muted-foreground">{help}</p></CardContent></Card>)}</div>
@@ -110,22 +110,23 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
         { label: t("report.columns.coverage") }, ...MEASURES.map((key) => ({ label: t(`report.columns.${key}`) })), { label: t("report.columns.stops") }]}>
         <TableHeader><TableRow><TableHead>{t("report.columns.point")}</TableHead>{(["availability", "coverage", ...MEASURES, "stops"] as const)
           .map((key) => <TableHead key={key} className="text-right">{t(`report.columns.${key}`)}</TableHead>)}</TableRow></TableHeader>
-        <TableBody>{data.points.map((point) => <TableRow key={point.id}>
+        <TableBody>{data.points.map((point) => <TableRow key={`${point.id}:${point.line_code}`}>
           <TableCell><Link className="text-primary underline-offset-4 hover:underline" to={`/downtime/transactions?point=${point.id}`}>{point.line_code} · {point.code}</Link></TableCell>
-          <TableCell className={`font-medium ${right}`}>{percent(point.availability)}</TableCell><TableCell className={right}>{point.coverage === null ? "—" : percent(point.coverage)}</TableCell>
+          <TableCell className={`font-medium ${right}`}>{availabilityText(point, t)}</TableCell><TableCell className={right}>{point.coverage === null ? "—" : percentText(point.coverage)}</TableCell>
           {MEASURES.map((key) => <TableCell key={key} className={right}>{duration(point[key])}</TableCell>)}<TableCell className={right}>{point.stops}</TableCell>
         </TableRow>)}</TableBody></Table></CardContent></Card>
 
     {view === "reporting" && <>
       <Card><CardHeader><CardTitle className="text-base">{t("report.trend")}</CardTitle></CardHeader><CardContent className="space-y-3">
-        {data.days.some((one) => one.availability !== null)
-          ? <Suspense fallback={<div className="h-[260px]" />}><DowntimeTrend days={data.days} label={t("report.columns.availability")} showDay={day} /></Suspense>
+        {data.days.some((one) => one.availability_low !== null)
+          ? <Suspense fallback={<div className="h-[260px]" />}><DowntimeTrend days={data.days} label={t("report.columns.availability")} rangeLabel={t("report.rangeLabel")} showDay={day} /></Suspense>
           : <p className="text-sm">{t("report.noTrend")}</p>}
         <p className="text-xs text-muted-foreground">{t("report.trendHelp")}</p>
-        {data.days.length > 0 && <details><summary className="cursor-pointer text-sm">{t("report.dayTable")}</summary><Table aria-label={t("report.trend")}>
+        {data.days.length > 0 && <details><summary className="cursor-pointer text-sm">{t("report.dayTable")}</summary><Table aria-label={t("report.trend")} mobileColumns={[{ label: t("report.columns.day"), kind: "primary" },
+          ...(["availability", "required", "retained", "unknown"] as const).map((key) => ({ label: t(`report.columns.${key}`) }))]}>
           <TableHeader><TableRow><TableHead>{t("report.columns.day")}</TableHead>{(["availability", "required", "retained", "unknown"] as const)
             .map((key) => <TableHead key={key} className="text-right">{t(`report.columns.${key}`)}</TableHead>)}</TableRow></TableHeader>
-          <TableBody>{data.days.map((one) => <TableRow key={one.day}><TableCell>{day(one.day)}</TableCell><TableCell className={right}>{percent(one.availability)}</TableCell>
+          <TableBody>{data.days.map((one) => <TableRow key={one.day}><TableCell>{day(one.day)}</TableCell><TableCell className={right}>{availabilityText(one, t)}</TableCell>
             {(["required", "retained", "unknown"] as const).map((key) => <TableCell key={key} className={right}>{duration(one[key])}</TableCell>)}</TableRow>)}</TableBody></Table></details>}
       </CardContent></Card>
 
@@ -142,25 +143,26 @@ export function DowntimeReport({ tenant, view, canDeclare }: { tenant: string; v
               <TableCell>{t(`master.elements.${one.time_element}`)}</TableCell>
               <TableCell className="min-w-40"><span className="flex items-center gap-2 tabular-nums"><span aria-hidden className="hidden h-3 flex-1 md:block">
                 <span className="block h-3 min-w-px rounded-r bg-primary" style={{ width: `${one.width}%` }} /></span>{duration(one.minutes)}</span></TableCell>
-              <TableCell className={right}>{duration(one.minor_minutes)}</TableCell><TableCell className={right}>{percent(Number(one.share.toFixed(1)))}</TableCell>
-              <TableCell className={right}>{percent(Number(one.cumulative.toFixed(1)))}</TableCell><TableCell className={right}>{one.stops}</TableCell>
+              <TableCell className={right}>{duration(one.minor_minutes)}</TableCell><TableCell className={right}>{percentText(Number(one.share.toFixed(1)))}</TableCell>
+              <TableCell className={right}>{percentText(Number(one.cumulative.toFixed(1)))}</TableCell><TableCell className={right}>{one.stops}</TableCell>
             </TableRow>)}</TableBody></Table></>}</CardContent></Card>
     </>}
 
-    <Dialog open={Boolean(cause) && !opened} onOpenChange={(open) => { if (!open) setCause(undefined); }}>
-      <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{cause && causeName(cause)}</DialogTitle><DialogDescription>{t("report.contributionsHelp")}</DialogDescription></DialogHeader>
+    <Sheet open={Boolean(cause) && !opened} onOpenChange={(open) => { if (!open) setCause(undefined); }}>
+      <SheetContent className="w-full space-y-4 sm:max-w-3xl">
+        <SheetHeader><SheetTitle>{cause && causeName(cause)}</SheetTitle><SheetDescription>{t("report.contributionsHelp")}</SheetDescription></SheetHeader>
         {contributions.isPending && <p role="status">{t("loading")}</p>}
         {contributions.isError && <p role="alert" className="text-destructive">{contributions.error.message}</p>}
         {contributions.data && <><p className="text-sm font-medium">{t("report.contributionsTotal", { total: contributions.data.total, minutes: duration(contributions.data.minutes) })}</p>
-          <Table aria-label={t("report.contributions")}><TableHeader><TableRow>{(["number", "point", "start", "end", "minutes"] as const)
+          <Table aria-label={t("report.contributions")} mobileColumns={(["number", "point", "start", "end", "minutes"] as const)
+            .map((key, index) => ({ label: t(`stops.columns.${key}`), ...(index === 0 && { kind: "primary" as const }) }))}><TableHeader><TableRow>{(["number", "point", "start", "end", "minutes"] as const)
             .map((key) => <TableHead key={key}>{t(`stops.columns.${key}`)}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{contributions.data.stops.map((stop) => <TableRow key={stop.id}>
               <TableCell><Button variant="link" className="h-auto p-0" onClick={() => setOpened(stop.id)}>{stop.number}</Button></TableCell>
-              <TableCell>{stop.line_code} · {stop.point_code}</TableCell><TableCell>{showSiteTime(stop.started, i18n.language)}</TableCell>
-              <TableCell>{showSiteTime(stop.ended, i18n.language)}</TableCell><TableCell className="whitespace-nowrap tabular-nums">{duration(stop.minutes)}</TableCell></TableRow>)}</TableBody></Table>
+              <TableCell>{stop.line_code} · {stop.point_code}</TableCell><TableCell>{showSiteTime(stop.started)}</TableCell>
+              <TableCell>{showSiteTime(stop.ended)}</TableCell><TableCell className="whitespace-nowrap tabular-nums">{duration(stop.minutes)}</TableCell></TableRow>)}</TableBody></Table>
           {contributions.data.total > contributions.data.stops.length && <p className="text-sm">{t("report.contributionsLimit", { shown: contributions.data.stops.length })}</p>}</>}
-      </DialogContent></Dialog>
-    {opened && <DowntimeStopDialog key={opened} tenant={tenant} id={opened} canDeclare={canDeclare} reasons={master.data?.reasons ?? []} onClose={() => setOpened(undefined)} />}
+      </SheetContent></Sheet>
+    {opened && <DowntimeStopPanel key={opened} tenant={tenant} id={opened} rights={rights} reasons={master.data?.reasons ?? []} onClose={() => setOpened(undefined)} />}
   </section>;
 }

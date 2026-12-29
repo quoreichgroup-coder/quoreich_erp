@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { deleteNote, saveNote } from "@/hooks/use-smart-notes";
 import { tr } from "@/i18n";
-import { draftOf, EMPTY_DRAFT, isBlank, isConflict, type NoteDraft, type SmartNote } from "@/lib/smart-notes";
+import { newUuid } from "@/lib/uuid";
+import { draftOf, EMPTY_DRAFT, isBlank, isConflict, isMissing, type NoteDraft, type SmartNote } from "@/lib/smart-notes";
 
 export type SaveState = "idle" | "dirty" | "saving" | "saved" | "error" | "conflict";
 export const AUTOSAVE_MS = 800;
@@ -11,7 +12,8 @@ const HISTORY_MAX = 100;
 /**
  * Édition d'une note avec sauvegarde automatique : une seule requête à la fois, chacune sur la version confirmée par la
  * précédente. « Enregistré » ne s'affiche qu'après la réponse du serveur ; en cas d'échec ou de conflit, le texte reste à
- * l'écran et rien n'est écrasé. Monter un éditeur par note (`key`).
+ * l'écran et rien n'est écrasé. L'identifiant d'une note neuve et la marque de l'éditeur viennent d'ici (V572) : renvoyer
+ * une sauvegarde dont la réponse s'est perdue ne crée ni doublon ni faux conflit. Monter un éditeur par note (`key`).
  */
 export function useNoteEditor(note: SmartNote | null, module: string, ownerId: string, onSaved: () => void) {
   const [draft, setDraft] = useState<NoteDraft>(note ? draftOf(note) : EMPTY_DRAFT);
@@ -19,7 +21,7 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
   const [error, setError] = useState<unknown>(null);
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
 
-  const live = useRef({ draft, server: note as { id: string; version: number } | null, dirty: false, conflict: false, past: [] as NoteDraft[], future: [] as NoteDraft[], editedAt: 0 });
+  const live = useRef({ draft, server: note as { id: string; version: number } | null, newId: newUuid(), editor: newUuid(), seq: 0, dirty: false, conflict: false, past: [] as NoteDraft[], future: [] as NoteDraft[], editedAt: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const running = useRef<Promise<void> | null>(null);
   const context = useRef({ module, ownerId, onSaved });
@@ -36,13 +38,13 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
         setState("saving");
         setError(null);
         try {
-          const saved = await saveNote(context.current.module, context.current.ownerId, l.draft, l.server);
+          const saved = await saveNote(context.current.module, context.current.ownerId, l.draft, l.server, { newId: l.newId, editor: l.editor, seq: ++l.seq });
           l.server = { id: saved.id, version: saved.version };
           if (!l.dirty) setState("saved");
           context.current.onSaved();
         } catch (e) {
           l.dirty = true;
-          l.conflict = isConflict(e);
+          l.conflict = isConflict(e) || isMissing(e);
           setError(e);
           setState(l.conflict ? "conflict" : "error");
           return;
@@ -89,11 +91,14 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
   const saveAsNew = useCallback(() => {
     const l = live.current;
     l.server = null;
+    l.newId = newUuid();
     l.conflict = false;
     l.dirty = true;
     void flush();
   }, [flush]);
 
+  /** Texte pas encore confirmé par le serveur. */
+  const unsaved = useCallback(() => live.current.dirty || running.current !== null, []);
   const discard = useCallback(() => { clearTimeout(timer.current); live.current.dirty = false; }, []);
 
   const remove = useCallback(async () => {
@@ -117,7 +122,7 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
   }, [flush]);
 
   return {
-    draft, state, error, change, flush, saveAsNew, discard, remove,
+    draft, state, error, change, flush, saveAsNew, discard, unsaved, remove,
     undo: () => step("past", "future"), redo: () => step("future", "past"),
     canUndo: history.undo > 0, canRedo: history.redo > 0,
   };

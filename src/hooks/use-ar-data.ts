@@ -294,6 +294,8 @@ export interface ARGeneralSettings {
   grace_period_days: number;
   auto_lettering?: boolean;
   close_control?: string;
+  /** V543 : reprise des créances à la date des soldes du grand livre. */
+  opening_date_from_gl?: boolean;
   /** V158 : mentions imprimées sur les factures et avoirs (texte libre de la société, rien d'imposé). */
   print_invoice_terms?: string | null;
   print_credit_note_terms?: string | null;

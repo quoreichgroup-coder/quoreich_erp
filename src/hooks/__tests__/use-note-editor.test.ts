@@ -54,7 +54,7 @@ describe("éditeur de note : sauvegarde automatique", () => {
     expect(m.rpc).not.toHaveBeenCalled();
     act(() => result.current.change({ title: "Appel" }, true));
     await wait();
-    expect(sent(0)).not.toHaveProperty("id");
+    expect(sent(0)).not.toHaveProperty("expected_version");
     act(() => result.current.change({ title: "Appel Awa" }, true));
     await wait();
     expect(sent(1)).toMatchObject({ id: "neuve", expected_version: 1 });
@@ -71,8 +71,34 @@ describe("éditeur de note : sauvegarde automatique", () => {
     expect(m.rpc).toHaveBeenCalledTimes(1);
     await act(async () => { result.current.saveAsNew(); });
     expect(sent(1)).toMatchObject({ body: "le mien, suite" });
-    expect(sent(1)).not.toHaveProperty("id");
+    expect(sent(1)).not.toHaveProperty("expected_version");
+    expect(sent(1).id).not.toBe("n1");
     expect(result.current.state).toBe("saved");
+  });
+
+  it("note supprimée ailleurs : le texte peut devenir une nouvelle note", async () => {
+    m.rpc.mockResolvedValueOnce({ data: null, error: { code: "QG091", message: "Note introuvable" } }).mockResolvedValueOnce(ok(1, "copie"));
+    const { result } = open();
+    act(() => result.current.change({ body: "à garder" }, true));
+    await wait();
+    expect(result.current.state).toBe("conflict");
+    await act(async () => { result.current.saveAsNew(); });
+    expect(sent(1)).toMatchObject({ body: "à garder" });
+    expect(sent(1)).not.toHaveProperty("expected_version");
+    expect(result.current.state).toBe("saved");
+  });
+
+  it("création dont la réponse se perd : le renvoi porte le même identifiant et un rang supérieur", async () => {
+    m.rpc.mockResolvedValueOnce({ data: null, error: { message: "réseau" } }).mockResolvedValueOnce(ok(2));
+    const { result } = open(null);
+    act(() => result.current.change({ body: "a" }, true));
+    await wait();
+    expect(result.current.unsaved()).toBe(true);
+    act(() => result.current.change({ body: "ab" }, true));
+    await wait();
+    expect(sent(1)).toMatchObject({ id: sent(0).id, editor: sent(0).editor, editor_seq: 2, body: "ab" });
+    expect(sent(0).editor_seq).toBe(1);
+    expect(result.current.unsaved()).toBe(false);
   });
 
   it("échec : le texte reste, « Réessayer » l'envoie", async () => {

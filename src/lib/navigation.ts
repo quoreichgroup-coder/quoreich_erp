@@ -19,6 +19,11 @@ export interface NavItem {
  * menu reste allumée sur chacune.
  */
 export const TRANSACTION_TABS: Record<string, NavItem[]> = {
+  "/downtime": [
+    // Titre du menu ; l'onglet affiche « Arrêts », traduit par la page.
+    { title: "Transactions", url: "/downtime/transactions" },
+    { title: "Quarts", url: "/downtime/shifts" },
+  ],
   "/crm": [
     { title: "Opportunités", url: "/crm/opportunities" },
     { title: "Rappels et activités", url: "/crm/reminders" },
@@ -114,8 +119,8 @@ export const NAV_SECTIONS: NavSection[] = [
     id: "production", label: "Production",
     modules: [
       { title: "Production", icon: "Blocks", basePath: "/production", moduleKey: "Production", items: standard("/production") },
-      { title: "Downtime", icon: "Clock3", basePath: "/downtime", moduleKey: "Downtime",
-        items: standard("/downtime", [{ title: "Quarts", url: "/downtime/shifts" }, { title: "Import CSV", url: "/downtime/import" }]) },
+      { title: "Arrêts", icon: "Clock3", basePath: "/downtime", moduleKey: "Downtime",
+        items: standard("/downtime", [{ title: "Import CSV", url: "/downtime/import" }]) },
     ],
   },
   {

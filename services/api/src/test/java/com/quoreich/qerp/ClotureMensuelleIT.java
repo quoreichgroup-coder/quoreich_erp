@@ -77,6 +77,16 @@ class ClotureMensuelleIT {
         + expect("PERFORM set_period_status('2043-01','GL','closed')", "QG046", "old justification reused"));
   }
 
+  @Test void justificationOnlyCoversTheExceptionsItSaw() {
+    // Justifiée sans exception, puis une anomalie apparaît : la clôture redemande une justification (V539).
+    scenario("PERFORM pg_temp.subledgers('2043-06');"
+        + "PERFORM justify_gl_close_warnings('2043-06','Rien à signaler');"
+        + "PERFORM pg_temp.post('2043-06-15', true);"
+        + expect("PERFORM set_period_status('2043-06','GL','closed')", "QG046", "justification covered an unseen exception")
+        + "PERFORM justify_gl_close_warnings('2043-06','Société à comptable unique');"
+        + "PERFORM set_period_status('2043-06','GL','closed');");
+  }
+
   @Test void draftsAreReportedAsBlocking() {
     scenario("PERFORM pg_temp.post('2043-03-10', false); PERFORM pg_temp.subledgers('2043-03');"
         + "SELECT status INTO s FROM gl_close_checklist('2043-03') WHERE code='DRAFTS' AND blocking;"

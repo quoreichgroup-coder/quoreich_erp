@@ -97,3 +97,13 @@ La bascule réelle a exécuté **une seule migration, V166**. Les 164 fichiers d
 6. Relire les éditions avec les vraies mentions de l’entreprise ; vérifier les profils magasinier, responsable, contrôleur et Ventes seul.
 
 Le déploiement local est terminé et ses vérifications techniques sont vertes sur le périmètre de ce lot. Les écarts de [la revue complémentaire 39](39-stocks-catalogue-parcours-et-references.md) restent à corriger, puis la recette ci-dessus doit être complétée par les nouveaux parcours et réalisée avec les responsables métier du client. Le frontend Stocks de ce lot doit rester associé à une API compatible V166.
+
+## Mouvements antidatés (V553, 28/12/2026)
+
+- Défaut : coût moyen et couches suivent l'ordre de saisie, mais la clôture mensuelle rejouait l'ordre des dates. Un mouvement antidaté qui croisait un changement de coût bloquait la clôture.
+- `posting_seq` (`stock_movements`, `stock_revaluations`) et `import_files.allocation_seq` gardent le rang d'application, pris après le verrou de l'article. `inventory_month_end_replay` rejoue dans cet ordre.
+- La valeur d'une fin de mois est la somme des variations de valeur des faits datés jusqu'à elle. Sans antidatage, le résultat est inchangé.
+- Réglage `inventory_settings.backdated_movements` : `allow` (défaut) ou `block`.
+- Une sortie qui rend négative la quantité ou la valeur d'une fin de mois passée est refusée à la saisie (QG015).
+- Une sortie antidatée porte le coût du jour de la saisie dans le mois de sa date. En FIFO, la clôture retire la valeur des couches, alors que l'écriture reste au coût moyen, comme avant V553.
+- Preuves : `InventoryIntegrityIT`, `ProductionIT`, parcours `74-mouvements-antidates` puis `73-recette-cloture-stocks`. Guides : `guide-utilisateur-mouvements-antidates.md` et `user-guide-backdated-stock-movements.en.md`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, openingDateAllowed, openingGap } from "@/lib/ap-opening";
+import { AP_OPENING_MAX_ROWS, apOpeningDateOrder, apOpeningFileIssues, apOpeningRows, apOpeningSummary, detectAPOpeningColumns, missingAPOpeningColumns, arOpeningPayload, openingDateAllowed, openingGap, openingTemplateHeaders } from "@/lib/ap-opening";
 
 describe("reprise des dettes fournisseurs : lecture du fichier", () => {
   it("reconnaît les en-têtes du modèle, de Sage et de SAP, quel que soit l'ordre", () => {
@@ -85,5 +85,16 @@ describe("reprise des dettes fournisseurs : date imposée par la reprise GL (V39
   });
   it("sans reprise GL, toute date est admise", () => {
     expect(openingDateAllowed("2026-05-10", null)).toBe(true);
+  });
+
+  it("reprise des créances : colonne Client reconnue et lignes au format attendu par la base (V543)", () => {
+    const m = detectAPOpeningColumns(["Client", "IFU / NIF", "N° facture", "Date facture", "Échéance", "Reste dû"], "ar");
+    expect(m.supplier).toBe("Client");
+    expect(missingAPOpeningColumns(detectAPOpeningColumns(["Montant"], "ar"), "ar")[0]).toBe("Client (ou IFU / NIF)");
+    const rows = apOpeningRows([{ Client: "Sahel Distribution", "IFU / NIF": "00077120B", "N° facture": "VT-88", "Date facture": "15/10/2026", "Échéance": "14/11/2026", "Reste dû": "250000" }], m);
+    expect(arOpeningPayload(rows)).toEqual([{ line: 2, customer: "Sahel Distribution", customer_tax_id: "00077120B", invoice_number: "VT-88",
+      invoice_date: "2026-10-15", due_date: "2026-11-14", amount: 250000 }]);
+    expect(openingTemplateHeaders("ar")[0]).toBe("Client");
+    expect(openingTemplateHeaders("ap")[0]).toBe("Fournisseur");
   });
 });

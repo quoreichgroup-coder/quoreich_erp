@@ -11,7 +11,7 @@ import { useCapabilities, useCapabilityAction, type CapabilityAction, type Capab
 import { useLocaleFormat } from "@/hooks/use-locale-format";
 import { errorText } from "@/i18n/errors";
 
-/** Fonctionnalités par module (V562) : demande, décision par une autre personne, mise en service. La base contrôle tout. */
+/** Fonctionnalités par module (V570) : demande, décision par une autre personne, mise en service. La base contrôle tout. */
 export function CapabilitiesPanel() {
   const { t } = useTranslation(["settings", "common", "modules"]);
   const { dateTime } = useLocaleFormat();

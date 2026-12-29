@@ -364,7 +364,7 @@
     "save": "Enregistrer",
     "done": "Terminer"
   },
-  "smart_notes": { "open": "Mes notes" },
+  "smart_notes": { "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.", "open": "Mes notes" },
   "account": {
     "menu": "Compte utilisateur",
     "appearance": "Apparence",
@@ -740,6 +740,8 @@
       "ar_receipt": "Encaissement client",
       "ar_advance": "Acompte client",
       "ar_advance_application": "Imputation d'acompte client",
+      "ar_vat_exigibility": "TVA exigible à l'encaissement (ventes)",
+      "ap_vat_exigibility": "TVA exigible au règlement (achats)",
       "ar_refund": "Remboursement client",
       "ap_invoice": "Facture fournisseur",
       "ap_credit_note": "Avoir fournisseur",

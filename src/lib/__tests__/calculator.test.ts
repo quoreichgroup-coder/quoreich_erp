@@ -41,7 +41,7 @@ describe("calculatrice : exactitude", () => {
     for (const text of ["alert(1)", "constructor", "1;2", "1e5", "2(3)", "(1", "1)", "*2", "1+", "()", "5 %%", "`1`", "1=1", "=A1", "2**3"]) expect(code(() => run(text))).toBe("invalid");
     expect(code(() => run("  "))).toBe("empty");
     expect(code(() => run("1 / (2 − 2)"))).toBe("division_by_zero");
-    expect(code(() => run("1".repeat(201)))).toBe("too_long");
+    expect(code(() => run("1".repeat(501)))).toBe("too_long");
     expect(code(() => run("(".repeat(30) + "1" + ")".repeat(30)))).toBe("too_deep");
     expect(code(() => run("9".repeat(41)))).toBe("too_large");
   });
@@ -86,5 +86,28 @@ describe("calculatrice : modes guidés", () => {
     expect(expressionAt(text, 8, 8)).toEqual({ start: 6, end: 17, source: "12 × 3" });
     expect(expressionAt(text, 6, 12).source).toBe("12 × 3");
     expect(expressionAt("2+2", 0, 0).source).toBe("2+2");
+  });
+  it("dans une note : seuls le calcul et son ancien résultat sont remplacés", () => {
+    const replace = (text: string, from: number, to = from) => { const at = expressionAt(text, from, to); return `${text.slice(0, at.start)}[${at.source}]${text.slice(at.end)}`; };
+    expect(replace("  12 × 3 = 36 (voir contrat)", 4)).toBe("  [12 × 3] (voir contrat)");
+    expect(replace("3 × 500 = 1 500 FCFA", 2)).toBe("[3 × 500] FCFA");
+    expect(replace("2 ÷ 3 ≈ 0,6666666667, à revoir", 2)).toBe("[2 ÷ 3], à revoir");
+    expect(replace("1 − 5 = −4 kg", 2)).toBe("[1 − 5] kg");
+    expect(replace("12 × 3 = à vérifier", 2)).toBe("[12 × 3] à vérifier");
+    expect(replace("4 × 5\nfin", 0, 6)).toBe("[4 × 5]\nfin");
+    expect(code(() => expressionAt("12 × 3 = 36\n4 × 5\n", 0, 18))).toBe("invalid");
+  });
+  it("un pourcentage seul reste ambigu après un montant, même entre parenthèses", () => {
+    for (const text of ["10 % + 200 + 5 %", "200 + (10 %)", "200 − ((5 % + 5 %))", "200 + −10 %"]) expect(code(() => run(text))).toBe("ambiguous_percent");
+    expect(run("5 % + 5 %")).toBe("0.1");
+    expect(run("200 + (200 × 10 %)")).toBe("220");
+  });
+  it("deux nombres sur deux lignes ou deux cellules ne se collent pas", () => {
+    for (const text of ["12\t500", "12\n500", "8 × 24 \n 100"]) expect(code(() => run(text))).toBe("invalid");
+    expect(run("12 500 +\n1")).toBe("12501");
+  });
+  it("un long calcul de l'historique se reprend tel qu'il est affiché", () => {
+    const long = Array(250).fill("1").join("+");
+    expect(normalizeExpression(formatExpression(long, "fr-FR"), "fr-FR")).toBe(long);
   });
 });

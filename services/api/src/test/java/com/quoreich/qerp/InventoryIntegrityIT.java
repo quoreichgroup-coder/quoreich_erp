@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,9 +21,13 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
@@ -303,6 +308,155 @@ class InventoryIntegrityIT {
     asUser("SELECT close_inventory_period('2020-01')::text");
     assertThat(text("SELECT trim_scale(total_qty)||'/'||trim_scale(total_value) FROM inventory_period_closes WHERE tenant_id='"
         + tenant + "' AND period='2020-01'" )).isEqualTo("1/200");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"CMP,2250", "FIFO,2500"})
+  @DisplayName("V553 : une sortie saisie en retard, datée avant un changement de coût, ne bloque plus la clôture")
+  void lateIssueDatedBeforeACostChangeIsClosedAsItWasApplied(String method, String january) throws Exception {
+    String item = item(), warehouse = warehouse("standard");
+    method(method);
+    adjustment(item, warehouse, 10, 100, "2020-01-05");
+    adjustment(item, warehouse, 10, 200, "2020-01-20");
+    adjustment(item, warehouse, -5, 0, "2020-01-10");
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    assertThat(closedMonth("2020-01")).isEqualTo("15/" + january);
+    adjustment(item, warehouse, 1, 300, "2020-02-10");
+    adjustment(item, warehouse, -4, 0, "2020-02-01");
+    asUser("SELECT close_inventory_period('2020-02')::text");
+    assertThat(closedMonth("2020-02")).isEqualTo("12/" + text("SELECT trim_scale(round(" + stockValue(method, item) + ",2))"));
+    assertThat(closedMonth("2020-01")).as("le mois clôturé ne bouge pas").isEqualTo("15/" + january);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @CsvSource({"CMP,400,2400", "FIFO,600,2600"})
+  @DisplayName("V553 : une sortie saisie le mois suivant baisse le mois de sa date, de la valeur réellement retirée")
+  void lateIssueOfThePreviousMonthReducesThatMonth(String method, String january, String february) throws Exception {
+    String item = item(), warehouse = warehouse("standard");
+    method(method);
+    adjustment(item, warehouse, 10, 100, "2020-01-10");
+    adjustment(item, warehouse, 10, 200, "2020-02-05");
+    adjustment(item, warehouse, -4, 0, "2020-01-28");
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    asUser("SELECT close_inventory_period('2020-02')::text");
+    assertThat(closedMonth("2020-01")).isEqualTo("6/" + january);
+    assertThat(closedMonth("2020-02")).isEqualTo("16/" + february);
+    assertThatThrownBy(() -> adjustment(item, warehouse, -1, 0, "2020-01-29")).as("mois clôturé").isInstanceOf(SQLException.class)
+        .hasMessageContaining("clôturée");
+  }
+
+  @Test
+  @DisplayName("V553 : une fin de mois impossible est refusée à la saisie, sans effet partiel")
+  void impossibleMonthEndIsRefusedAtEntry() throws Exception {
+    String item = item(), costly = item(), warehouse = warehouse("standard");
+    adjustment(item, warehouse, 10, 100, "2020-02-05");
+    assertThatThrownBy(() -> adjustment(item, warehouse, -5, 0, "2020-01-28")).isInstanceOf(SQLException.class)
+        .hasMessageContaining("négatif au 31/01/2020").hasMessageContaining("Choisissez une date plus récente");
+    adjustment(costly, warehouse, 10, 10, "2020-01-10");
+    adjustment(costly, warehouse, 10, 100, "2020-02-05");
+    assertThatThrownBy(() -> adjustment(costly, warehouse, -5, 0, "2020-01-28")).isInstanceOf(SQLException.class)
+        .hasMessageContaining("Valeur du stock").hasMessageContaining("négative au 31/01/2020");
+    assertThat(text("SELECT string_agg(trim_scale(quantity_on_hand)::text,'/' ORDER BY average_cost DESC) FROM items WHERE tenant_id='" + tenant + "'")).isEqualTo("10/20");
+    assertThat(text("SELECT count(*) FROM stock_movements WHERE tenant_id='" + tenant + "'")).isEqualTo("3");
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    asUser("SELECT close_inventory_period('2020-02')::text");
+  }
+
+  @Test
+  @DisplayName("V553 : la société peut refuser les mouvements antidatés")
+  void companyCanRefuseBackdatedMovements() throws Exception {
+    String item = item(), warehouse = warehouse("standard"), other = warehouse("standard");
+    mvc.perform(put("/api/v1/inventory/settings").contentType(MediaType.APPLICATION_JSON).content("{\"backdated_movements\":\"block\"}")
+        .with(jwt().jwt(b -> b.subject(actor)))).andExpect(status().is2xxSuccessful());
+    adjustment(item, warehouse, 10, 100, "2020-01-10");
+    assertThatThrownBy(() -> adjustment(item, warehouse, 1, 100, "2020-01-09")).isInstanceOf(SQLException.class)
+        .hasMessageContaining("antidaté").hasMessageContaining("10/01/2020");
+    adjustment(item, warehouse, -1, 0, "2020-01-10");
+    asUser("SELECT transfer_stock('" + item + "','" + warehouse + "','" + other + "',2,NULL)::text");
+    assertThat(quantity(item, other)).isEqualTo("2");
+  }
+
+  @ParameterizedTest(name = "{0} {1}")
+  @CsvSource({"CMP,allow", "FIFO,allow", "CMP,block"})
+  @DisplayName("V553 : des frais d'approche datés après la sortie comptent aussi comme un changement de coût")
+  void landedCostsDatedLaterAreSeenByTheEntryGuard(String method, String policy) throws Exception {
+    String item = item(), warehouse = warehouse("standard");
+    method(method);
+    String file = receivedImportFile(item, warehouse, "2020-01-28");
+    asUser("SELECT allocate_import_costs('" + file + "','2020-02-03')::text");
+    owner("UPDATE inventory_settings SET backdated_movements='" + policy + "' WHERE tenant_id='" + tenant + "'");
+    assertThatThrownBy(() -> adjustment(item, warehouse, -8, 0, "2020-01-30")).isInstanceOf(SQLException.class)
+        .hasMessageContaining(policy.equals("block") ? "antidaté" : "négative au 31/01/2020");
+    owner("UPDATE inventory_settings SET backdated_movements='allow' WHERE tenant_id='" + tenant + "'");
+    adjustment(item, warehouse, -2, 0, "2020-01-30");
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    asUser("SELECT close_inventory_period('2020-02')::text");
+    assertThat(closedMonth("2020-01")).isEqualTo("8/600");
+    assertThat(closedMonth("2020-02")).isEqualTo("8/1600");
+  }
+
+  private String receivedImportFile(String item, String warehouse, String receiptDate) {
+    String supplier = UUID.randomUUID().toString(), po = UUID.randomUUID().toString(), gr = UUID.randomUUID().toString(), file = UUID.randomUUID().toString();
+    owner("INSERT INTO suppliers(id,tenant_id,name) VALUES ('" + supplier + "','" + tenant + "','Supplier');"
+        + "INSERT INTO purchase_orders(id,tenant_id,po_number,supplier_id,order_date,status,created_by) VALUES ('" + po + "','" + tenant
+        + "','PO','" + supplier + "','2020-01-01','approved','" + actor + "');"
+        + "INSERT INTO po_lines(po_id,item_id,description,quantity,unit_cost) VALUES ('" + po + "','" + item + "','Goods',10,100);"
+        + "INSERT INTO goods_receipts(id,tenant_id,gr_number,po_id,warehouse_id,receipt_date,received_by) VALUES ('" + gr + "','" + tenant
+        + "','GR','" + po + "','" + warehouse + "','" + receiptDate + "','" + actor + "');"
+        + "INSERT INTO gr_lines(gr_id,po_line_id,item_id,quantity_received) SELECT '" + gr + "',id,item_id,quantity FROM po_lines WHERE po_id='" + po + "';"
+        + "UPDATE goods_receipts SET status='completed' WHERE id='" + gr + "';"
+        + "INSERT INTO import_files(id,tenant_id,supplier_id,created_by) VALUES ('" + file + "','" + tenant + "','" + supplier + "','" + actor + "');"
+        + "INSERT INTO import_file_orders(import_file_id,po_id) VALUES ('" + file + "','" + po + "');"
+        + "INSERT INTO import_file_costs(import_file_id,cost_type_id,amount) SELECT '" + file + "',id,1000 FROM landed_cost_types WHERE tenant_id='" + tenant + "' AND code='FRET'");
+    return file;
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"CMP", "FIFO"})
+  @DisplayName("V553 : transfert puis frais d'approche, croisés par une sortie antidatée")
+  void lateIssueAcrossATransferAndLandedCosts(String method) throws Exception {
+    String item = item(), warehouse = warehouse("standard"), other = warehouse("standard");
+    method(method);
+    adjustment(item, warehouse, 5, 90, "2020-01-01");
+    String file = receivedImportFile(item, warehouse, "2020-01-10");
+    asUser("SELECT allocate_import_costs('" + file + "','2020-01-15')::text");
+    adjustment(item, warehouse, -3, 0, "2020-01-05");
+    asUser("SELECT transfer_stock('" + item + "','" + warehouse + "','" + other + "',4,NULL)::text");
+    adjustment(item, other, -1, 0, "2020-01-12");
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    // Le transfert est daté du jour : il ne change ni la quantité ni la valeur de janvier.
+    assertThat(closedMonth("2020-01")).isEqualTo("11/" + text("SELECT trim_scale(round(" + stockValue(method, item) + ",2))"));
+  }
+
+  @Test
+  @DisplayName("V553 : deux saisies simultanées sont rejouées dans l'ordre où elles ont été appliquées")
+  void concurrentEntriesReplayInTheOrderTheyWereApplied() throws Exception {
+    String item = item(), warehouse = warehouse("standard");
+    adjustment(item, warehouse, 10, 100, "2020-01-01");
+    try (Connection first = userConnection(); Connection second = userConnection()) {
+      // « second » commence avant « first » : son heure d'enregistrement est plus ancienne, mais il est appliqué après.
+      query(second, "SELECT now()::text");
+      query(first, adjustmentSql(item, warehouse, 10, 200, "2020-01-02"));
+      first.commit();
+      query(second, adjustmentSql(item, warehouse, -5, 0, "2020-01-02"));
+      second.commit();
+    }
+    asUser("SELECT close_inventory_period('2020-01')::text");
+    assertThat(closedMonth("2020-01")).as("sortie au coût moyen de 150, après l'entrée à 200").isEqualTo("15/2250");
+  }
+
+  private void method(String method) {
+    owner("UPDATE inventory_settings SET valuation_method='" + method + "' WHERE tenant_id='" + tenant + "';"
+        + "UPDATE items SET valuation_method='" + method + "' WHERE tenant_id='" + tenant + "'");
+  }
+
+  private String closedMonth(String period) {
+    return text("SELECT trim_scale(total_qty)||'/'||trim_scale(total_value) FROM inventory_period_closes WHERE tenant_id='" + tenant + "' AND period='" + period + "'");
+  }
+
+  private static String stockValue(String method, String item) {
+    return method.equals("FIFO") ? "(SELECT sum(qty_remaining*cost_in) FROM stock_valuation_layers WHERE item_id='" + item + "')"
+        : "(SELECT quantity_on_hand*average_cost FROM items WHERE id='" + item + "')";
   }
 
   @Test

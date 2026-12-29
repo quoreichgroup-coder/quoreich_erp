@@ -10,7 +10,8 @@ import { useNoteEditor } from "@/hooks/use-note-editor";
 import { errorText } from "@/i18n/errors";
 import { appConfirm } from "@/lib/app-dialogs";
 import { CalcError, evaluate, expressionAt, formatExpression, formatResult, normalizeExpression, type CalcErrorCode, type CalcValue } from "@/lib/calculator";
-import { BODY_MAX, CHECKLIST_MAX, ITEM_MAX, isBlank, moveItem, noteText, TITLE_MAX, type SmartNote } from "@/lib/smart-notes";
+import { setLeaveGuard } from "@/lib/smart-notes-leaving";
+import { BODY_MAX, CHECKLIST_MAX, ITEM_MAX, isBlank, isMissing, moveItem, noteText, TITLE_MAX, type SmartNote } from "@/lib/smart-notes";
 
 export function NoteEditor({ note, module, userId, onSaved, onBack }: {
   note: SmartNote | null; module: string; userId: string; onSaved: () => void; onBack: () => void;
@@ -28,17 +29,35 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
   const [calc, setCalc] = useState<{ body: string; start: number; end: number; expression: string; result?: CalcValue; error?: CalcErrorCode } | null>(null);
   const shown = calc?.body === draft.body ? calc : null;
   const calculate = () => {
-    const target = expressionAt(draft.body, body.current?.selectionStart ?? 0, body.current?.selectionEnd ?? 0);
-    const base = { body: draft.body, start: target.start, end: target.end };
+    const base = { body: draft.body, start: 0, end: 0 };
     try {
+      const target = expressionAt(draft.body, body.current?.selectionStart ?? 0, body.current?.selectionEnd ?? 0);
       const expression = normalizeExpression(target.source);
-      setCalc({ ...base, expression, result: evaluate(expression) });
+      setCalc({ ...base, start: target.start, end: target.end, expression, result: evaluate(expression) });
     } catch (error) {
       setCalc({ ...base, expression: "", error: error instanceof CalcError ? error.code : "invalid" });
     }
   };
   const equality = (c: { expression: string; result?: CalcValue }) =>
     c.result ? `${formatExpression(c.expression)} ${formatResult(c.result)}` : "";
+
+  // Fermer ou revenir à la liste n'efface jamais un texte non enregistré sans l'accord de la personne.
+  const leaving = useRef(false);
+  const leave = async (then: () => void) => {
+    if (!editor.unsaved()) { then(); return; }
+    if (leaving.current) return;
+    leaving.current = true;
+    try {
+      await editor.flush();
+      if (editor.unsaved()) {
+        if (!(await appConfirm(t("leave_confirm")))) return;
+        editor.discard();
+        onSaved();
+      }
+      then();
+    } finally { leaving.current = false; }
+  };
+  useEffect(() => setLeaveGuard((then) => { void leave(then); }));
 
   useEffect(() => { title.current?.focus(); }, []);
   useEffect(() => {
@@ -65,7 +84,7 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
     try { await editor.remove(); onBack(); } catch (error) { toast.error(errorText(error)); setRemoving(false); }
   };
   const abandon = async () => {
-    if (!(await appConfirm(t("abandon_confirm")))) return;
+    if (!(await appConfirm(t(isMissing(editor.error) ? "leave_confirm" : "abandon_confirm")))) return;
     editor.discard();
     onSaved();
     onBack();
@@ -77,7 +96,7 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
 
   return <div className="flex min-h-0 flex-1 flex-col">
     <div className="flex flex-wrap items-center border-b border-border px-1.5">
-      {tool(t("back"), ArrowLeft, onBack)}
+      {tool(t("back"), ArrowLeft, () => void leave(onBack))}
       <span role="status" data-testid="note-save-state" className="min-w-0 flex-1 truncate px-1 text-xs text-muted-foreground">{state === "idle" ? "" : t(`state.${state}`)}</span>
       {tool(t("undo"), Undo2, editor.undo, !editor.canUndo)}
       {tool(t("redo"), Redo2, editor.redo, !editor.canRedo)}
@@ -91,7 +110,7 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
       <Button type="button" size="sm" variant="outline" onClick={() => void editor.flush()}>{t("common:actions.retry")}</Button>
     </div>}
     {state === "conflict" && <div role="alert" className="space-y-2 border-b border-border bg-warning/10 p-3 text-sm">
-      <p>{t("conflict_hint")}</p>
+      <p>{t(isMissing(editor.error) ? "missing_hint" : "conflict_hint")}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={editor.saveAsNew}>{t("keep_as_new")}</Button>
         <Button type="button" size="sm" variant="outline" onClick={() => void abandon()}>{t("abandon")}</Button>

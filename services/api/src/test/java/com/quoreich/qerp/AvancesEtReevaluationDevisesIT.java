@@ -125,5 +125,12 @@ class AvancesEtReevaluationDevisesIT {
     String run2 = asUser("SELECT post_fx_revaluation('2032-12-31', 'Clôture 2032')::text");
     assertThat(lignes(texte("SELECT provision_reversal_entry_id::text FROM fx_revaluation_runs WHERE id = '" + run + "'"))).isEqualTo("194:25000/0 797:0/25000");
     assertThat(texte("SELECT gains::bigint || ' ' || losses::bigint FROM fx_revaluation_runs WHERE id = '" + run2 + "'")).isEqualTo("40000 20000");
+
+    // V539 : provision contre-passée au grand livre → la réévaluation suivante ne la reprend pas une seconde fois.
+    asUser("SELECT reverse_journal_entry((SELECT provision_entry_id FROM fx_revaluation_runs WHERE id = '" + run2 + "'), '2033-02-01', 'Provision passée par erreur')::text");
+    asUser("SELECT post_fx_revaluation('2033-12-31', 'Clôture 2033')::text");
+    assertThat(texte("SELECT coalesce(provision_reversal_entry_id::text, 'aucune') FROM fx_revaluation_runs WHERE id = '" + run2 + "'")).isEqualTo("aucune");
+    assertThat(texte("SELECT sum(l.credit - l.debit)::bigint::text FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id JOIN gl_accounts g ON g.id = l.account_id"
+        + " WHERE e.tenant_id = '" + T + "' AND g.code = '194' AND e.status IN ('posted', 'reversed')")).as("seule la provision 2033 reste").isEqualTo("20000");
   }
 }

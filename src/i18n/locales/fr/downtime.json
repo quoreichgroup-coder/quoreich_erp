@@ -1,105 +1,54 @@
 {
+  "module": "Arrêts",
   "views": {
     "overview": {
-      "title": "Downtime — Tableau de bord",
+      "title": "Arrêts — Tableau de bord",
       "description": "Disponibilité provisoire et arrêts des sept derniers jours."
     },
     "control": {
-      "title": "Downtime — Contrôle",
-      "description": "Constater la marche des points et déclarer leurs arrêts, sans déduction automatique d'état."
+      "title": "Arrêts — Contrôle",
+      "description": "Constater la marche des points et déclarer leurs arrêts. Aucun état n'est déduit."
     },
     "transactions": {
-      "title": "Downtime — Transactions",
+      "title": "Arrêts — Transactions",
       "description": "Déclarer, reprendre et qualifier les arrêts."
     },
     "master-data": {
-      "title": "Downtime — Données de base",
+      "title": "Arrêts — Données de base",
       "description": "Lignes, points d'arrêt, motifs et quarts de la société."
     },
     "reporting": {
-      "title": "Downtime — Rapports",
+      "title": "Arrêts — Rapports",
       "description": "Disponibilité, évolution et causes des arrêts ; chiffres provisoires."
     },
     "settings": {
-      "title": "Downtime — Paramètres",
-      "description": "Règles de calcul des arrêts et périmètre du pilote."
+      "title": "Arrêts — Paramètres",
+      "description": "Règles de calcul et de saisie de la société."
     },
     "shifts": {
-      "title": "Downtime — Quarts",
-      "description": "Relève Q1/Q2 et portions d’événements sur le quart sélectionné.",
-      "schedule": "Horaires du quart"
+      "title": "Arrêts — Quarts",
+      "description": "Soumettre un quart, en accuser réception, l'approuver."
     }
   },
-  "pilotNotice": "Pilote SYN-01 / SYN-A / SYN-L1 : données synthétiques uniquement. Aucun KPI officiel publié.",
   "importCsv": "Import CSV",
-  "loading": "Chargement de Downtime…",
+  "loading": "Chargement des arrêts…",
   "retry": "Réessayer",
-  "actionFailed": "Action Downtime impossible.",
-  "invalidStart": "Sélectionnez un point et une date de début valide.",
-  "emptyPilot": "Aucun point synthétique n'est encore initialisé pour cette société.",
-  "initialize": "Initialiser les points synthétiques",
-  "metrics": {
-    "openEvents": "Événements ouverts",
-    "closedStopMinutes": "Minutes d'arrêt clos",
-    "plannedEvents": "Événements planifiés",
-    "unknownPoints": "Points à l'état inconnu"
-  },
-  "availability": "Disponibilité opérationnelle",
+  "actionFailed": "Action impossible.",
   "notCalculable": "Non calculable",
-  "availabilityReason": "Le temps requis, les périodes à l'état inconnu et la qualification des pertes ne sont pas encore établis.",
-  "points": "Points opérationnels",
-  "observedAt": "Dernière observation",
-  "noObservation": "Aucune observation",
-  "observeTitle": "Enregistrer une observation explicite",
-  "point": "Point",
-  "state": "État",
-  "observation": "Observation",
-  "recordObservation": "Enregistrer l'observation",
-  "declareTitle": "Déclarer un événement",
-  "start": "Début",
-  "end": "Fin",
-  "planned": "Arrêt planifié",
-  "declare": "Déclarer l'événement",
-  "events": "Registre des événements",
-  "number": "Numéro",
   "actions": "Actions",
-  "confirmResumption": "Confirmer la reprise",
-  "noEvents": "Aucun événement pour cette société.",
   "previous": "Précédent",
   "next": "Suivant",
-  "pilotSettings": "Périmètre du pilote",
-  "pilotScope": "Quatre points fictifs sont créés à l'état inconnu. Répéter l'initialisation ne les duplique pas.",
-  "shiftDay": "Date du quart",
-  "shift": "Quart",
-  "shiftHandover": "Journal de relève",
-  "shiftEvents": "Événements présents sur ce quart",
-  "shiftMinutes": "Minutes d’arrêt sur ce quart",
-  "noShiftEvents": "Aucun événement ne chevauche ce quart.",
-  "shiftPortion": "Portion sur le quart",
-  "continuesFromPrevious": "commencé avant",
-  "continuesToNext": "continue après",
-  "openEvents": "Événements encore ouverts",
-  "tenantMismatch": "Réponse Downtime incohérente avec la société courante.",
-  "invalidEnd": "Saisissez une heure de reprise valide.",
-  "resumeTitle": "Confirmer la reprise — {{number}}",
-  "resumeHelp": "Arrêt commencé le {{start}}. Indiquez l'heure réelle de reprise : elle fixe la durée de l'arrêt.",
+  "tenantMismatch": "Réponse incohérente avec la société courante.",
   "resumedAt": "Heure de reprise",
   "cancel": "Annuler",
   "states": {
     "RUNNING": "En marche",
     "STOPPED": "À l'arrêt",
-    "DEGRADED": "Dégradé",
-    "IDLE": "Sans charge",
-    "STANDBY": "En réserve",
     "UNKNOWN": "Inconnu"
   },
-  "statuses": {
-    "OPEN": "Ouvert",
-    "CLOSED": "Clos"
-  },
   "import": {
-    "back": "Retour à Downtime",
-    "title": "Downtime — Import CSV",
+    "back": "Retour aux arrêts",
+    "title": "Arrêts — Import CSV",
     "description": "Charger un CSV, vérifier ses lignes et enregistrer un lot pour revue.",
     "pilot": "Phase pilote : seuls les fichiers synthétiques avec identifiants SYN sont acceptés. Aucun événement opérationnel ni indicateur n'est publié.",
     "scope": "Les rapprochements affichés utilisent un catalogue fictif : ils ne valident ni les références métier ni les habilitations. Une fin vide reste ouverte ; un état inconnu reste inconnu.",
@@ -113,11 +62,11 @@
     "stageHelp": "Mise en attente d'un lot synthétique : les lignes sont enregistrées pour revue, aucun événement opérationnel n'est créé.",
     "stage": "Enregistrer le lot pour revue",
     "staging": "Enregistrement…",
-    "stageDenied": "Enregistrement indisponible : module Downtime inactif ou droit d'import absent.",
+    "stageDenied": "Enregistrement indisponible : module Arrêts inactif ou droit d'import absent.",
     "stageBlocked": "Lignes refusées par le serveur : {{total}}. Corrigez le fichier, puis chargez-le de nouveau.",
     "stageFailed": "Enregistrement du lot impossible.",
     "staged": "Lot en attente de revue : {{batch}}",
-    "table": "Contrôle du fichier Downtime",
+    "table": "Contrôle du fichier d'arrêts",
     "line": "Ligne source",
     "identifier": "Identifiant / révision",
     "point": "Point / état",
@@ -221,26 +170,35 @@
       "start_time": "Début",
       "end_time": "Fin",
       "calendar_id": "Jours travaillés",
-      "breaks": "Pauses"
-    }
+      "breaks": "Pauses",
+      "line_from": "Sur la nouvelle ligne depuis le"
+    },
+    "pastWarning": "Date passée : depuis le {{day}}, les quarts sans constat compteront comme du temps sans preuve.",
+    "lineFromHelp": "Avant cette date, les arrêts et le temps restent sur l'ancienne ligne.",
+    "breaksExample": "12:00-12:30, 15:00-15:10"
   },
   "rules": {
-    "title": "Règles de calcul",
-    "help": "La saisie tardive et le motif obligatoire s'appliquent à la saisie. Les autres règles s'appliquent aux indicateurs ; la règle de ligne servira plus tard. Changer une règle recalcule aussi les périodes passées.",
     "minor_stop_minutes": "Micro-arrêt : jusqu'à (minutes)",
     "late_entry_hours": "Saisie tardive refusée après (heures)",
     "noLimit": "Pas de limite",
-    "line_rule": "La ligne est arrêtée quand",
-    "any_bottleneck": "un goulot est arrêté",
-    "all_bottlenecks": "tous les goulots sont arrêtés",
     "include_minor_stops": "Compter les micro-arrêts dans les arrêts",
     "reason_required": "Motif obligatoire pour clore un arrêt",
     "readOnly": "Lecture seule : il faut le droit de modifier les règles des arrêts.",
     "check_grace_minutes": "Tolérance de preuve en début de quart (minutes)",
     "graceHelp": "Un constat ou un arrêt saisi dans ce délai vaut depuis le début du quart. 0 : aucune tolérance.",
-    "exclude_scheduled": "Retirer les arrêts planifiés et le flux du temps requis"
+    "exclude_scheduled": "Retirer les arrêts planifiés et le flux du temps requis",
+    "tabs": {
+      "calculation": "Calcul",
+      "entry": "Saisie",
+      "approval": "Approbation"
+    },
+    "calculationHelp": "Changer une règle recalcule aussi les périodes passées.",
+    "entryHelp": "Ces règles s'appliquent aux nouvelles saisies et aux corrections.",
+    "approvalHelp": "Un quart approuvé garde ses chiffres et ses arrêts : il faut le faire rouvrir pour les changer.",
+    "approval_second_person": "Une autre personne que celle qui a soumis approuve le quart",
+    "approval_requires_proof": "Refuser l'approbation s'il reste du temps sans preuve",
+    "approval_requires_ack": "Refuser l'approbation sans accusé de l'équipe suivante"
   },
-  "pilotData": "Pilote synthétique",
   "stops": {
     "title": "Registre des arrêts",
     "pointsTitle": "État des points d'arrêt",
@@ -315,8 +273,16 @@
       "qualify": "Motifs modifiés",
       "cancel": "Annulé",
       "link_notice": "Avis lié ou délié",
-      "create_notice": "Avis créé"
-    }
+      "create_notice": "Avis créé",
+      "correct": "Heures corrigées"
+    },
+    "correct": "Corriger les heures",
+    "correctReason": "Motif de la correction",
+    "saveCorrection": "Enregistrer la correction",
+    "order": "Ordre {{number}}",
+    "breakdownNow": "panne en cours pendant l'arrêt",
+    "asBreakdown": "C'est une panne : l'avis part de l'heure de début",
+    "cannotNotify": "Pour créer un avis, il faut le droit de la Maintenance."
   },
   "report": {
     "title": "Indicateurs des arrêts",
@@ -340,7 +306,7 @@
       "mean": "Durée moyenne d'un arrêt"
     },
     "noRequired": "Aucun temps requis sur la période.",
-    "missingProof": "Preuve de marche ou d'arrêt sur {{coverage}} du temps requis.",
+    "missingProof": "Preuve sur {{coverage}} du temps requis. Le temps sans preuve est compté arrêté, puis en marche.",
     "fullProof": "Tout le temps requis est prouvé.",
     "requiredHelp": "Quarts moins pauses, arrêts planifiés et flux.",
     "requiredAllHelp": "Quarts moins pauses.",
@@ -357,8 +323,8 @@
     "exportPoints": "Exporter les points",
     "exportCauses": "Exporter les causes",
     "trend": "Disponibilité par jour",
-    "noTrend": "Aucun jour calculable sur la période : constatez la marche en début de quart.",
-    "trendHelp": "Un jour sans preuve complète reste vide. Un quart de nuit compte sur le jour où il commence.",
+    "noTrend": "Aucune preuve sur la période : constatez la marche en début de quart.",
+    "trendHelp": "La bande montre la fourchette d'un jour mal prouvé. Un jour sans aucune preuve reste vide. Un quart de nuit compte sur le jour où il commence.",
     "dayTable": "Voir le tableau par jour",
     "pareto": "Causes des arrêts",
     "noCause": "Aucune minute d'arrêt pendant les quarts de la période.",
@@ -389,7 +355,128 @@
       "timeElement": "Effet sur le temps",
       "minutes": "Durée",
       "share": "Part",
-      "cumulative": "Cumul"
-    }
+      "cumulative": "Cumul",
+      "availabilityLow": "Disponibilité basse",
+      "availabilityHigh": "Disponibilité haute"
+    },
+    "range": "entre {{low}} et {{high}}",
+    "rangeLabel": "Fourchette"
+  },
+  "noAccess": "Il faut le droit de consulter les arrêts.",
+  "shifts": {
+    "title": "Quarts",
+    "document": "Relevé de quart",
+    "noShift": "Aucun quart actif : créez-en un dans Données de base.",
+    "none": "Aucun quart sur cette période.",
+    "allLines": "Toutes",
+    "journal": "Arrêts du quart",
+    "empty": "Aucun arrêt pendant ce quart.",
+    "portion": "Durée dans le quart",
+    "before": "commencé avant",
+    "after": "continue après",
+    "cards": {
+      "availability": "Disponibilité",
+      "required": "Temps requis",
+      "stopped": "Temps d'arrêt",
+      "unknown": "Temps sans preuve"
+    },
+    "columns": {
+      "day": "Jour",
+      "shift": "Quart",
+      "line": "Ligne",
+      "status": "Statut",
+      "acknowledged": "Accusé de réception",
+      "stops": "Arrêts",
+      "todo": "À traiter"
+    },
+    "statuses": {
+      "OPEN": "En cours",
+      "SUBMITTED": "Soumis",
+      "APPROVED": "Approuvé",
+      "RETURNED": "Renvoyé"
+    },
+    "toSubmit": "À soumettre",
+    "notSubmitted": "Non soumis",
+    "openOf": "Ouvrir le quart {{shift}} du {{day}}, ligne {{line}}",
+    "ackDone": "Reçu",
+    "ackMissing": "En attente",
+    "todo": {
+      "open": "Arrêts ouverts : {{n}}",
+      "qualify": "À qualifier : {{n}}",
+      "unknown": "Sans preuve : {{time}}"
+    },
+    "provisional": "Chiffres provisoires, recalculés à chaque changement jusqu'à l'approbation.",
+    "frozen": "Révision {{n}}, approuvée par {{name}} le {{at}}. Ces chiffres ne changent plus. Le rapport général reste recalculé.",
+    "returnedFor": "À reprendre : {{reason}}",
+    "notes": "Consignes pour l'équipe suivante",
+    "notesHint": "Ce que l'équipe suivante doit savoir",
+    "noNotes": "Aucune consigne.",
+    "ackNote": "Remarque de l'équipe suivante : {{note}}",
+    "saveNotes": "Enregistrer les consignes",
+    "submit": "Soumettre le quart",
+    "submitAfter": "Le quart se soumet après {{at}}.",
+    "acknowledge": "Accuser réception",
+    "approve": "Approuver",
+    "return": "Renvoyer",
+    "reopen": "Rouvrir",
+    "remark": "Remarque (facultative)",
+    "help": {
+      "acknowledge": "Vous confirmez avoir lu les consignes et l'état des machines.",
+      "return": "Le quart revient à l'équipe, avec ce motif.",
+      "reopen": "Le quart redevient modifiable. La révision approuvée est conservée."
+    },
+    "beforeApproval": "Avant d'approuver",
+    "blockers": {
+      "no_shift": "Ce quart n'existe plus ce jour-là dans les données de base.",
+      "no_proof": "Il reste du temps sans preuve de marche ou d'arrêt : complétez les constats.",
+      "no_reason": "Des arrêts n'ont pas de motif.",
+      "no_ack": "L'équipe suivante n'a pas accusé réception.",
+      "same_person": "Vous avez soumis ce quart : une autre personne doit l'approuver."
+    },
+    "hours": "Horaire",
+    "breaks": "Pauses",
+    "submittedBy": "Soumis par",
+    "acknowledgedBy": "Reçu par",
+    "approvedBy": "Approuvé par",
+    "revision": "Révision {{n}}",
+    "shown": "Version affichée",
+    "current": "Version actuelle",
+    "actions": {
+      "save_notes": "Consignes enregistrées",
+      "submit": "Soumis",
+      "acknowledge": "Réception accusée",
+      "approve": "Approuvé",
+      "return": "Renvoyé",
+      "reopen": "Rouvert"
+    },
+    "maintenance": "Maintenance en ce moment",
+    "permits": {
+      "draft": "Permis à délivrer",
+      "issued": "Permis délivré"
+    },
+    "validTo": "valable jusqu'au {{at}}"
+  },
+  "checks": {
+    "title": "Constats de {{code}}",
+    "help": "Un constat prouve que la machine tournait à une heure donnée. Un constat retiré reste écrit.",
+    "open": "Constats",
+    "openOf": "Constats de {{code}}",
+    "late": "Constat oublié",
+    "observed": "Heure observée",
+    "reason": "Motif de la saisie tardive",
+    "add": "Ajouter le constat",
+    "list": "Derniers constats",
+    "empty": "Aucun constat.",
+    "recorded": "Saisi le {{at}}",
+    "withdraw": "Retirer",
+    "withdrawOf": "Retirer le constat du {{at}}",
+    "withdrawReason": "Motif du retrait",
+    "confirmWithdraw": "Confirmer le retrait",
+    "withdrawn": "Retiré le {{at}} : {{reason}}"
+  },
+  "tabs": {
+    "nav": "Pièces de la page Transactions",
+    "stops": "Arrêts",
+    "shifts": "Quarts"
   }
 }

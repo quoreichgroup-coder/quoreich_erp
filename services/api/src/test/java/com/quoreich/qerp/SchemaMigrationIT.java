@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "563";
+  private static final String DERNIERE_MIGRATION = "572";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -204,9 +204,11 @@ class SchemaMigrationIT {
           "downtime_import_batches", "downtime_import_rows", "downtime_pilot_points", "downtime_pilot_events", "downtime_pilot_event_history",
           // V432 — Downtime : données de base et règles.
           "downtime_settings", "downtime_lines", "downtime_points", "downtime_reasons", "downtime_reason_points", "downtime_shifts",
-          "downtime_master_history",
+          "downtime_master_history", "downtime_point_periods",
           // V433 — Downtime : arrêts réels.
           "downtime_stops", "downtime_stop_segments", "downtime_stop_history", "downtime_point_checks",
+          // V562 — Downtime : relevés de quart.
+          "downtime_shift_records", "downtime_shift_revisions", "downtime_shift_frozen", "downtime_shift_history",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -225,6 +227,7 @@ class SchemaMigrationIT {
           "production_item_policies", "production_orders", "production_order_components", "production_order_operations",
           "production_order_confirmations", "production_order_movements", "production_order_events", "production_order_requests",
           "production_wip_runs", // V382
+          "stock_revaluations", // V551
           // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
           "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -438,15 +441,17 @@ class SchemaMigrationIT {
           "bank_matches", "bank_transaction_lines", "cash_counts",
           // V531, V532 — numérotation des comptes généraux.
           "gl_account_code_settings", "gl_code_completions",
+          // V543 — reprise des créances clients ; V544 — TVA exigible à l'encaissement.
+          "ar_opening_batches", "gl_vat_exigibility",
           // V113 — conformité et risques.
           "risk_settings", "risk_categories", "risk_actions", "risk_control_links", "compliance_settings", "compliance_issues");
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
-          // V562 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
+          // V570 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
           "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
           "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",
-          // V563 — historique personnel de la calculatrice.
+          // V571 — historique personnel de la calculatrice.
           "smart_calculations_list", "smart_calculation_add", "smart_calculations_clear",
           // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
           "requisition_sourced_amount",
@@ -481,6 +486,9 @@ class SchemaMigrationIT {
           "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
           "check_availability_on_production_order", // V384
+          "revalue_receipt_layers", // V551
+          "assign_stock_posting_seq", "assign_import_allocation_seq", "guard_backdated_stock_movement", "inventory_month_end_replay", // V553
+          "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
           "production_bom", "production_bom_structure", "production_routing", "production_version", "production_resources", "production_forecast",
           "pp_copy_child_link", "pp_preserve_links", "pp_validate_children",
@@ -1005,7 +1013,7 @@ class SchemaMigrationIT {
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           // V430–V434 — Downtime.
-          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report",
+          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report", "downtime_shift",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date",
@@ -1036,7 +1044,15 @@ class SchemaMigrationIT {
           // V530 à V533 — numérotation des comptes généraux.
           "gl_account_prefix", "gl_account_groups", "gl_account_scope", "gl_account_ancestor_codes", "complete_gl_account_code", "resolve_gl_account",
           "gl_account_code_pattern", "gl_account_code_completes", "set_gl_account_code_settings", "simulate_gl_code_completion",
-          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references");
+          "apply_gl_code_completion", "cancel_gl_code_completion", "next_gl_sub_account_code", "gl_account_references",
+          // V535 — société portée par les lignes d'écriture.
+          "set_journal_line_tenant", "guard_journal_entry_tenant",
+          // V538 — verrou du brouillon dont une ligne change.
+          "lock_draft_entry_of_line",
+          // V541 à V544 — réouverture d'exercice, import avec journal et sections, reprise des créances, TVA à l'encaissement.
+          "reopen_fiscal_year", "usable_journal_code", "gl_import_sections", "guard_ar_opening_invoice", "guard_ar_opening_batch_gl_date",
+          "import_ar_opening_balances", "cancel_ar_opening_batch", "gl_opening_ar_concordance_for", "gl_opening_ar_concordance",
+          "set_gl_opening_ar_concordance", "guard_tax_code_exigibility", "on_vat_exigibility", "vat_deferred_items");
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
@@ -1046,7 +1062,8 @@ class SchemaMigrationIT {
           "inventory_campaign_bin_adjustments/Lecture société", "inventory_campaign_bin_counts/Lecture société", "item_units/Lecture société",
           "stock_availability_warnings/Lecture société", "stock_reservations/Lecture société",
           // V346 — types de stock.
-          "item_stock_types/Lecture société", "stock_type_postings/Lecture société",
+          "item_stock_types/Lecture société", "stock_type_postings/Lecture société", "stock_revaluations/Lecture société", // V551
+         
           // V344 — numéros de série.
           "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
           // V343 — lots et péremption.
@@ -1422,12 +1439,16 @@ class SchemaMigrationIT {
           // V515, V518, V519 — trésorerie.
           "bank_matches/Lecture société", "bank_transaction_lines/Lecture société", "cash_counts/Lecture société",
           // V531, V532 — numérotation des comptes généraux.
-          "gl_account_code_settings/Lecture société", "gl_code_completions/Lecture société");
+          "gl_account_code_settings/Lecture société", "gl_code_completions/Lecture société",
+          // V543, V544.
+          "ar_opening_batches/Lecture société", "gl_vat_exigibility/Lecture société");
 
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
-          // V562 — un module désactivé éteint ses fonctionnalités.
+          "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
+          "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
+          // V570 — un module désactivé éteint ses fonctionnalités.
           "tenant_modules/trg_capabilities_follow_module",
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
@@ -1746,7 +1767,13 @@ class SchemaMigrationIT {
           // V510 — date comptable des factures fournisseurs.
           "ap_invoices/trg_ap_invoice_posting_date",
           // V515 — comptes des paramètres de trésorerie, rapprochement d'un mouvement enregistré après le relevé.
-          "treasury_settings/trg_guard_treasury_setting_accounts", "bank_transactions/trg_auto_match_new_movement");
+          "treasury_settings/trg_guard_treasury_setting_accounts", "bank_transactions/trg_auto_match_new_movement",
+          // V535 — société portée par les lignes d'écriture.
+          "journal_lines/trg_aa_journal_line_tenant", "journal_entries/trg_guard_journal_entry_tenant",
+          "journal_lines/trg_ab_lock_draft_entry",
+          // V543, V544.
+          "ar_invoices/trg_guard_ar_opening_invoice", "ar_opening_batches/trg_ar_opening_batch_gl_date", "tax_codes/trg_guard_tax_code_exigibility",
+          "payments/trg_vat_exigibility", "ar_credit_notes/trg_vat_exigibility", "ap_credit_notes/trg_vat_exigibility");
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(

@@ -37,8 +37,11 @@ async function assurerComptes(page: Page) {
 
 test("immobilisations : catégorie, fiche, amortissement du mois, cession comptabilisée", async ({ page }, testInfo) => {
   const obs = surveiller(page);
-  const annee = 2100 + (Math.floor(Date.now() / 60000) % 800);
-  const mois = 1 + (Math.floor(Date.now() / 60000) % 11);
+  // Période toujours postérieure à celle des passages précédents : une cession ne s'annule pas quand des
+  // amortissements ont été calculés après elle (une année par heure, un mois par tranche de l'heure).
+  const minutes = Math.floor((Date.now() - Date.UTC(2026, 11, 28)) / 60000);
+  const annee = 2900 + Math.floor(minutes / 60);
+  const mois = 1 + Math.floor((minutes % 60) / 5.5);
   const periode = `${annee}-${String(mois).padStart(2, "0")}`;
   const suivant = `${annee}-${String(mois + 1).padStart(2, "0")}`;
   const code = `IMM-${RUN}`;

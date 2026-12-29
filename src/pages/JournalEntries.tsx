@@ -243,7 +243,7 @@ const JournalEntries = () => {
       // Même règle que la base (QG002), annoncée avant l'envoi. Un brouillon peut rester incomplet.
       const manque = lines.filter(l => l.account_id).flatMap(l =>
         activeAxes.filter(a => requirementFor(a, l.account_id) === "required" && !l.analytics[a.id])
-          .map(a => `${a.name} sur le compte ${glAccounts.find(g => g.id === l.account_id)?.code}`));
+          .map(a => tr("gl:journal_entries.axe_sur_compte", { axe: a.name, compte: glAccounts.find(g => g.id === l.account_id)?.code })));
       if (manque.length > 0) { toast.error(tr("gl:journal_entries.section_obligatoire_v0", { v0: [...new Set(manque)].join(" ; ") })); return; }
     }
     const values = {

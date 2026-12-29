@@ -194,8 +194,11 @@ export function useSubmitJournalEntry() {
   });
 }
 
-/** Listes et soldes à relire après une décision d'approbation. */
-export const AFTER_DECISION = ["journal-entries", "gl-transactions", "gl-trial-balance", "account-balances"];
+/** Listes et soldes à relire dès qu'une écriture entre au grand livre, en sort ou change. */
+export const AFTER_POSTING = ["journal-entries", "gl-transactions", "gl-trial-balance", "account-balances", "gl-balance", "gl-ledger", "gl-ledger-detail", "gl-sig",
+  "gl-periods", "gl-batches", "gl-close", "gl-open-items", "gl-lettering-proposals", "gl-findings", "gl-integrity", "gl-reconciliation"];
+/** Décision d'approbation : l'écriture approuvée est comptabilisée. */
+export const AFTER_DECISION = AFTER_POSTING;
 
 /** V361 : décision d'une écriture, partagée par le détail et l'approbation groupée. */
 export async function decideJournalEntry({ entryId, approve, comment }: { entryId: string; approve: boolean; comment?: string }) {

@@ -36,7 +36,7 @@ const SEVERITIES: [Severity, string][] = lazyValue(() => ([["error", tr("gl:fram
 
 export default function ChartFrameworks() {
   // Charge le catalogue du grand livre (suspend jusqu'au chargement) et rerend la page au changement de langue.
-  useTranslation("gl");
+  useTranslation(["gl", "maintenance"]);
   const [params, setParams] = useSearchParams();
   const tab = TABS.some(([v]) => v === params.get("tab")) ? params.get("tab")! : "frameworks";
   return (

@@ -17,6 +17,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { backToStatement, readPrefill } from "@/lib/treasury-entry";
 import { useQuery } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AROpeningBalances } from "@/components/AROpeningBalances";
 import { supabase } from "@/integrations/supabase/client";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -517,7 +518,7 @@ export default function ARTransactions() {
   const [newInvoiceBatch, setNewInvoiceBatch] = useState<string>();
   const [statementOpen, setStatementOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
-  const TABS = ["invoices", "batches", "receipts", "credit-notes", "credits", "posting"];
+  const TABS = ["invoices", "batches", "receipts", "credit-notes", "credits", "opening", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const requestedInvoiceId = searchParams.get("invoice");
   // Aucune lecture par identifiant : seuls les résultats déjà autorisés peuvent ouvrir une pièce.
@@ -629,6 +630,7 @@ export default function ARTransactions() {
           <TabsTrigger value="receipts">{tr("receivables:transactions.tab_receipts")}</TabsTrigger>
           <TabsTrigger value="credit-notes">{tr("receivables:transactions.tab_credit_notes")}</TabsTrigger>
           {<TabsTrigger value="credits">{tr("receivables:transactions.tab_credits")}</TabsTrigger>}
+          <TabsTrigger value="opening">{tr("receivables:transactions.tab_opening")}</TabsTrigger>
           <TabsTrigger value="posting">{tr("receivables:transactions.tab_posting")}</TabsTrigger>
         </TabsList>
 
@@ -715,6 +717,10 @@ export default function ARTransactions() {
           <div className="card-elevated min-w-0 p-4">
             <CustomerCreditsList canRefund={(access?.permissions ?? []).includes("ar.refund")} />
           </div>
+        </TabsContent>
+
+        <TabsContent value="opening">
+          <AROpeningBalances />
         </TabsContent>
 
         <TabsContent value="posting" className="space-y-4">

@@ -1,4 +1,4 @@
-/** Smart Notes (V562) : règles pures du bloc-notes personnel. Aucun contenu n'est écrit dans le navigateur ni dans un journal. */
+/** Smart Notes (V570) : règles pures du bloc-notes personnel. Aucun contenu n'est écrit dans le navigateur ni dans un journal. */
 import { modulesForPage, type ModuleName } from "@/lib/module-catalog";
 
 export interface ChecklistItem { text: string; done: boolean }
@@ -45,4 +45,6 @@ export function moveItem(items: ChecklistItem[], from: number, to: number): Chec
 
 /** La note a été modifiée ailleurs : le serveur refuse d'écraser (SQLSTATE 40001, HTTP 409 par l'API). */
 export const isConflict = (e: unknown) => (e as { code?: unknown } | null)?.code === "40001";
+/** La note a été supprimée ailleurs (V572) : son texte peut encore devenir une nouvelle note. */
+export const isMissing = (e: unknown) => (e as { code?: unknown } | null)?.code === "QG091";
 export const isRefused = (e: unknown) => (e as { code?: unknown } | null)?.code === "42501";

@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useRef, useState } from "react";
 import { Send } from "lucide-react";
 import { TransferDialog } from "@/components/GlTransferPanel";
@@ -21,6 +22,7 @@ type Props = {
  * simuler, lire les comptes débités et crédités, confirmer. Rien ne s'affiche sans le droit de transfert.
  */
 export function GlTransferSelection({ entries, batches, label, onDone, prominent, testId = "gl-transfer-selection" }: Props) {
+  useTranslation("gl");
   const { data: access } = useMyAccess();
   const { simulate, transfer } = useGlSelectionTransfer();
   const [preview, setPreview] = useState<SelectionPreview | null>(null);

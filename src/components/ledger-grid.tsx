@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Fragment, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { GridNoMatch, useGrid, type Grid, type GridColumn } from "@/components/maintenance/common/grid";
 import { PaginationBar } from "@/components/DataTableControls";
@@ -45,6 +46,8 @@ export function TotalBar({ testId, label, values, note }: { testId: string; labe
 
 /** Page affichée d'une liste ; un tri, un filtre ou une autre recherche (`scope`) ramène à la première page. */
 export function useLedgerPage<T>(grid: Grid<T>, scope = "", size = PAGE) {
+  // Les libellés de la grille commune vivent dans « maintenance » : chaque liste les charge, quel que soit l'écran.
+  useTranslation("maintenance");
   const [page, setPage] = useState(0);
   const key = `${grid.viewKey}|${scope}`;
   useEffect(() => { setPage(0); }, [key]);

@@ -66,7 +66,7 @@ record EntryScope(String period, UUID lot, String batch, UUID entry, String q, I
     if (limit == null) return new Query("WITH s AS MATERIALIZED (SELECT e.* FROM public.journal_entries e WHERE " + where + ")" + select, values.toArray());
     // Deux lectures sur les mêmes critères : les plus récentes, puis celles qui restent à traiter.
     List<Object> args = new ArrayList<>(values);
-    args.add(limit);
+    args.add(Math.min(limit, 20_000)); // au-delà, l'écran restreint par période, lot ou recherche
     args.addAll(values);
     return new Query("WITH s AS MATERIALIZED (SELECT x.* FROM public.journal_entries x WHERE x.id IN ("
         + "(SELECT e.id FROM public.journal_entries e WHERE " + where + " ORDER BY e.entry_date DESC, e.id LIMIT ?)"

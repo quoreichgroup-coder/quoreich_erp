@@ -52,10 +52,13 @@ async function sameSession(ownerId: string) {
   if (data.session?.user.id !== ownerId) throw new Error(tr("notes:session_changed"));
 }
 
-export async function saveNote(module: string, ownerId: string, draft: NoteDraft, server: { id: string; version: number } | null): Promise<SmartNote> {
+/** `newId` : identifiant d'une note à créer ; `editor` et `seq` : quel éditeur écrit, et sa combientième sauvegarde. */
+export interface SaveStamp { newId: string; editor: string; seq: number }
+export async function saveNote(module: string, ownerId: string, draft: NoteDraft, server: { id: string; version: number } | null, stamp: SaveStamp): Promise<SmartNote> {
   await sameSession(ownerId);
-  if (!isApiEnabled()) return rpc("smart_note_save", { _module: module, _note: server ? { ...draft, id: server.id, expected_version: server.version } : draft });
-  return server ? apiPut<SmartNote>(at(`/${server.id}`, module), { ...draft, expected_version: server.version }) : apiPost<SmartNote>(at("", module), draft);
+  const note = { ...draft, id: server?.id ?? stamp.newId, editor: stamp.editor, editor_seq: stamp.seq, ...(server && { expected_version: server.version }) };
+  if (!isApiEnabled()) return rpc("smart_note_save", { _module: module, _note: note });
+  return server ? apiPut<SmartNote>(at(`/${server.id}`, module), note) : apiPost<SmartNote>(at("", module), note);
 }
 
 export async function deleteNote(module: string, ownerId: string, server: { id: string; version: number }): Promise<void> {
@@ -67,7 +70,7 @@ export async function deleteNote(module: string, ownerId: string, server: { id: 
 export interface CalculationEntry extends CalcValue { mode: CalcMode; expression: string; unit: string | null }
 export interface SmartCalculation { id: string; mode: CalcMode; expression: string; result: string; rounded: boolean; unit: string | null; created_at: string }
 
-/** Historique personnel des calculs (V563), lu seulement quand l'onglet est ouvert. */
+/** Historique personnel des calculs (V571), lu seulement quand l'onglet est ouvert. */
 export function useSmartCalculations(module: string, enabled: boolean) {
   const { user } = useAuth();
   const { data: tenantId } = useTenantId();
