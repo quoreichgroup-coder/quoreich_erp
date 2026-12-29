@@ -431,7 +431,22 @@
     "load_error": "Impossible de charger les alertes.",
     "empty": "Aucune alerte active.",
     "resolve": "Résoudre",
-    "see_all": "Voir toutes les alertes →"
+    "see_all": "Voir toutes les alertes →",
+    "open": "Ouvrir",
+    "alerts": {
+      "downtime_stop_open": {
+        "title": "Arrêt toujours ouvert : {{number}}",
+        "message": "{{point}} ({{line}}) est à l'arrêt depuis le {{since}}. Saisissez la reprise ou complétez l'arrêt."
+      },
+      "downtime_shift_to_approve": {
+        "title": "Relevé de quart à approuver : {{line}} {{shift}}",
+        "message": "Le relevé du {{day}} attend une approbation."
+      },
+      "downtime_shift_not_received": {
+        "title": "Passation non reçue : {{line}} {{shift}}",
+        "message": "Le relevé du {{day}} n'a pas été reçu par l'équipe suivante."
+      }
+    }
   },
   "appearance": {
     "title": "Votre apparence",

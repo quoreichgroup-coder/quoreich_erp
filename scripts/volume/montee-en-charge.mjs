@@ -1,5 +1,5 @@
 // Montée en charge de l'API sur site : utilisateurs simultanés par paliers, lectures et écritures mêlées.
-//   node scripts/volume/montee-en-charge.mjs --api http://localhost:8198 --acces <fichier> [--paliers 1,5,10,25,50] [--duree 10] [--pause 0]
+//   node scripts/volume/montee-en-charge.mjs --api http://localhost:8198 --acces <fichier> [--paliers 1,5,10,25,50] [--duree 10] [--pause 0] [--modules tous]
 // Le fichier d'accès contient des lignes CLE=valeur : une adresse et un mot de passe (E2E_EMAIL, E2E_PASSWORD).
 // Écrit de vraies écritures : refusé hors du poste local et hors d'une société dont le nom commence par « E2E ».
 import fs from "node:fs";
@@ -47,6 +47,18 @@ const LECTURES = [
   ["comptes de trésorerie", "/api/v1/treasury/accounts"], ["clients", "/api/v1/customers"], ["factures clients", "/api/v1/ar/invoices"],
   ["tableau de bord", "/api/v1/pilotage/dashboard"],
 ];
+// --modules tous : lectures des autres modules. Une action (Maintenance, Production, Arrêts) est une lecture envoyée en POST.
+if (arg("modules", "") === "tous") {
+  const societe = (await lire("/api/v1/me")).tenant.id;
+  LECTURES.push(["articles", "/api/v1/inventory/items"], ["mouvements de stock", "/api/v1/inventory/movements"],
+    ["réapprovisionnement", "/api/v1/procurement/stock-projection"], ["commandes d'achat", "/api/v1/procurement/purchase-orders"],
+    ["réceptions", "/api/v1/procurement/goods-receipts"], ["fournisseurs", "/api/v1/ap/suppliers"], ["factures fournisseurs", "/api/v1/ap/invoices"],
+    ["balance âgée fourn.", "/api/v1/ap/aging"], ["commandes clients", "/api/v1/sales/orders"], ["devis", "/api/v1/sales/quotations"],
+    ["salariés", "/api/v1/hr/employees"], ["budgets", "/api/v1/budget/budgets"], ["projets", "/api/v1/projects"],
+    ["ordres de maintenance", "/api/v1/maintenance/actions/maintenance", { _action: "read_orders", _data: { expected_tenant_id: societe } }],
+    ["pilotage production", "/api/v1/production/orders/dashboard", { expected_tenant: societe }],
+    ["rapport des arrêts", "/api/v1/downtime/report/summary", { expected_tenant: societe, from: `${mois}-01`, to: jour }]);
+}
 const run = Date.now().toString(36);
 let numero = 0, acceptees = 0;
 const ecrire = async () => {
@@ -69,8 +81,8 @@ for (const utilisateurs of paliers) {
   await Promise.all(Array.from({ length: utilisateurs }, async (_, u) => {
     for (let i = u; performance.now() < fin; i++) {
       const ecriture = Math.random() < partEcritures;
-      const [libelle, chemin] = ecriture ? ["saisie d'une écriture"] : LECTURES[i % LECTURES.length];
-      const r = ecriture ? await ecrire() : await appel(chemin);
+      const [libelle, chemin, corps] = ecriture ? ["saisie d'une écriture"] : LECTURES[i % LECTURES.length];
+      const r = ecriture ? await ecrire() : await appel(chemin, corps);
       mesures.push({ libelle, ...r, texte: r.ok ? "" : r.texte.slice(0, 160) });
       if (pause) await new Promise((f) => setTimeout(f, pause * (0.5 + Math.random())));
     }

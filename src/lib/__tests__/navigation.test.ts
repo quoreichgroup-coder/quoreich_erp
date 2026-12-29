@@ -71,7 +71,8 @@ describe("navigation principale", () => {
 
   it("affiche le module Downtime seulement avec activation et droit de lecture", () => {
     const module = NAV_SECTIONS.find((section) => section.id === "production")?.modules?.find((item) => item.basePath === "/downtime");
-    expect(module?.items.some((item) => item.url === "/downtime/import")).toBe(true);
+    // L'import n'accepte que des données d'essai : hors du menu jusqu'à l'import réel.
+    expect(module?.items.some((item) => item.url === "/downtime/import")).toBe(false);
     expect(visibleModules([module!], [])).toHaveLength(0);
     expect(visibleModules([module!], ["Downtime"])).toHaveLength(1);
     const reader = { roles: [], permissions: ["downtime.read"] };

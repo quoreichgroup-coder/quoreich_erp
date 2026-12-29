@@ -67,7 +67,15 @@ class PilotageAdminApiIT {
   @DisplayName("tableaux de bord de la société, échéanciers, consolidation par la liste fermée")
   void pilotage() throws Exception {
     long facturesA = Long.parseLong(PostgresFixture.textAsAdmin(DATABASE, "SELECT count(*)::text FROM ar_invoices WHERE tenant_id = '" + A + "'"));
-    mvc.perform(get("/api/v1/pilotage/dashboard").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.ar.length()").value((int) facturesA));
+    JsonNode tableau = json.readTree(mvc.perform(get("/api/v1/pilotage/dashboard").with(as(ADMIN))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    long factures = 0;
+    java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+    for (JsonNode l : tableau.get("ar")) {
+      factures += l.get("count").asLong();
+      total = total.add(l.get("total").decimalValue());
+    }
+    assertThat(factures).isEqualTo(facturesA);
+    assertThat(total).isEqualByComparingTo(PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(sum(total),0)::text FROM ar_invoices WHERE tenant_id = '" + A + "'"));
     mvc.perform(get("/api/v1/pilotage/cfo").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.banks").isArray())
         .andExpect(jsonPath("$.draftReconciliations").isNumber());
     mvc.perform(get("/api/v1/pilotage/overdue/ar").param("ascending", "false").with(as(ADMIN))).andExpect(status().isOk());

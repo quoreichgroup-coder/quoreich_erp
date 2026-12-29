@@ -120,7 +120,7 @@ export const NAV_SECTIONS: NavSection[] = [
     modules: [
       { title: "Production", icon: "Blocks", basePath: "/production", moduleKey: "Production", items: standard("/production") },
       { title: "Arrêts", icon: "Clock3", basePath: "/downtime", moduleKey: "Downtime",
-        items: standard("/downtime", [{ title: "Import CSV", url: "/downtime/import" }]) },
+        items: standard("/downtime") },
     ],
   },
   {

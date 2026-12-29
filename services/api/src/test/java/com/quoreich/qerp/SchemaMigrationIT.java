@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "577";
+  private static final String DERNIERE_MIGRATION = "601";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -457,6 +457,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
+          "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
           "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
           "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",

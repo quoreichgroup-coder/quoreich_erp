@@ -154,6 +154,20 @@ A stop still open at the end of the shift is restarted as usual: only its part i
 
 Provisional indicators are recalculated, even for an approved shift.
 
+## Be told by the bell
+
+The bell, at the top of the screen, announces three delays:
+
+| Alert | When | Closes when |
+|---|---|---|
+| Stop still open | 8 hours after the start, except a scheduled stop | the restart is recorded |
+| Shift record to approve | 4 hours after submission | the shift is approved or returned |
+| Handover not received | 4 hours after submission | the next team acknowledges, or the shift is approved |
+
+"Open" leads to the stop or the shift. The check runs every ten minutes. "Resolve" removes the alert for the whole company without handling the delay: it does not come back for the same case.
+
+**Settings → Alerts** changes both delays. An empty delay switches the alert off.
+
 ## Publish an official report
 
 **Downtime → Reports → Official reports.** The report adds up the approved shifts of a site, or of a single line.

@@ -154,6 +154,20 @@ Un arrêt encore ouvert à la fin du quart se reprend normalement : seule sa par
 
 Les indicateurs provisoires sont recalculés, même pour un quart approuvé.
 
+## Être prévenu dans la cloche
+
+La cloche, en haut de l'écran, annonce trois retards :
+
+| Alerte | Quand | Se ferme quand |
+|---|---|---|
+| Arrêt toujours ouvert | 8 heures après le début, sauf arrêt planifié | la reprise est saisie |
+| Relevé de quart à approuver | 4 heures après la soumission | le quart est approuvé ou renvoyé |
+| Passation non reçue | 4 heures après la soumission | l'équipe suivante accuse réception, ou le quart est approuvé |
+
+« Ouvrir » mène à l'arrêt ou au quart. Le contrôle passe toutes les dix minutes. « Résoudre » retire l'alerte pour toute la société, sans traiter le retard : elle ne revient pas pour ce fait.
+
+**Paramètres → Alertes** change les deux délais. Un délai vide éteint l'alerte.
+
 ## Publier un rapport officiel
 
 **Arrêts → Rapports → Rapports officiels.** Le rapport additionne les quarts approuvés d'un site, ou d'une seule ligne.

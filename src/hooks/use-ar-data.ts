@@ -929,12 +929,7 @@ export function useCustomers() {
         const setOf = new Map(sets.map((r) => [r.id, r.account_set_id]));
         return rows.map((c) => ({ ...customerFromApi(c), account_set_id: setOf.get(c.id) ?? null }));
       }
-      const { data, error } = await supabase
-        .from("customers")
-        .select("*")
-        .order("name");
-      if (error) throw error;
-      return (data || []) as Customer[];
+      return allPages<Customer>((from, to) => supabase.from("customers").select("*").order("name").order("id").range(from, to));
     },
   });
 }

@@ -13,6 +13,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { allPages } from "@/lib/all-pages";
 import { useTranslation } from "react-i18next";
 import { useLocaleFormat } from "@/hooks/use-locale-format";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -29,9 +30,9 @@ export default function Sales() {
     queryKey: ["ar-invoices-for-sales-dash", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/ar-invoices-summary"), error: null } : await supabase.from("ar_invoices").select("total, amount_paid, status, invoice_date, customer:customers(name)").eq("tenant_id", tenantId!).order("invoice_date", { ascending: false });
-      if (error) throw error;
-      return data || [];
+      if (isApiEnabled()) return apiGet<any[]>("/api/v1/sales/ar-invoices-summary");
+      return allPages<any>((from, to) => supabase.from("ar_invoices").select("total, amount_paid, status, invoice_date, customer:customers(name)").eq("tenant_id", tenantId!)
+        .order("invoice_date", { ascending: false }).order("id").range(from, to));
     },
   });
   const isLoading = lq || lo || li;

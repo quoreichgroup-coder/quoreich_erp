@@ -107,7 +107,7 @@ describe("écrans Clients", () => {
     await english();
     show(<ARTransactions />);
     expect(await screen.findByText(/^3 invoices · Outstanding: 600\.5\sGNF$/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New customer invoice" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "New customer invoice" })).toBeInTheDocument();
   });
 
   it("nouvelle facture : un client au comptant (0 jour) est dû le jour même", async () => {

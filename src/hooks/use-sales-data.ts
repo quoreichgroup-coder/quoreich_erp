@@ -7,6 +7,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { allPages } from "@/lib/all-pages";
 import { isIssuedInvoice, remainingToDeliver, revenueEntries, type BacklogLine, type ReportCreditNote, type ReportInvoice } from "@/lib/sales-reporting";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
 
@@ -87,13 +88,12 @@ export function useQuotations() {
     queryKey: ["quotations", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/quotations"), error: null } : await supabase
+      if (isApiEnabled()) return apiGet<Quotation[]>("/api/v1/sales/quotations");
+      return allPages<Quotation>((from, to) => supabase
         .from("quotations")
         .select("*, customer:customers(name, address, tax_id)")
         .eq("tenant_id", tenantId!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as Quotation[];
+        .order("created_at", { ascending: false }).order("id").range(from, to));
     },
   });
 }
@@ -104,13 +104,12 @@ export function useSalesOrders() {
     queryKey: ["sales-orders", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/orders"), error: null } : await supabase
+      if (isApiEnabled()) return apiGet<SalesOrder[]>("/api/v1/sales/orders");
+      return allPages<SalesOrder>((from, to) => supabase
         .from("sales_orders")
         .select("*, customer:customers(name, address, tax_id), quotation:quotations(quote_number)")
         .eq("tenant_id", tenantId!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as SalesOrder[];
+        .order("created_at", { ascending: false }).order("id").range(from, to));
     },
   });
 }
@@ -203,13 +202,12 @@ export function useDeliveryNotes() {
     queryKey: ["delivery-notes", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/deliveries"), error: null } : await supabase
+      if (isApiEnabled()) return apiGet<DeliveryNote[]>("/api/v1/sales/deliveries");
+      return allPages<DeliveryNote>((from, to) => supabase
         .from("delivery_notes")
         .select("*, customer:customers(name, address, tax_id), sales_order:sales_orders(so_number)")
         .eq("tenant_id", tenantId!)
-        .order("created_at", { ascending: false });
-      if (error) throw error;
-      return (data || []) as DeliveryNote[];
+        .order("created_at", { ascending: false }).order("id").range(from, to));
     },
   });
 }
@@ -739,6 +737,8 @@ export function useAssignSalesRole() {
 }
 
 // ===== Reporting aggregation =====
+type CogsMovement = { movement_date: string; total_value: number | null; movement_type: string; reference_type: string | null };
+
 export function useSalesReportingData(opts?: { from?: string; to?: string }) {
   const { from, to } = opts ?? {};
   const { data: quotations = [], isLoading: loadingQ } = useQuotations();
@@ -746,21 +746,19 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
   const { data: arInvoices = [], isLoading: loadingI } = useQuery({
     queryKey: ["ar-invoices-for-sales"],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: (await apiGet<any>(`/api/v1/sales/reporting`)).invoices, error: null } : await supabase
+      if (isApiEnabled()) return ((await apiGet<any>(`/api/v1/sales/reporting`)).invoices ?? []) as (ReportInvoice & { total: number })[];
+      return allPages<ReportInvoice & { total: number }>((from, to) => supabase
         .from("ar_invoices")
         .select("subtotal, total, amount_paid, status, invoice_date, customer:customers(name)")
-        .order("invoice_date", { ascending: false });
-      if (error) throw error;
-      return (data || []) as (ReportInvoice & { total: number })[];
+        .order("invoice_date", { ascending: false }).order("id").range(from, to));
     },
   });
   const { data: creditNotes = [], isLoading: loadingN } = useQuery({
     queryKey: ["ar-credit-notes-for-sales"],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: (await apiGet<any>(`/api/v1/sales/reporting`)).credit_notes ?? [], error: null }
-        : await (supabase as any).from("ar_credit_notes").select("subtotal, credit_date, customer:customers(name)");
-      if (error) throw error;
-      return (data || []) as ReportCreditNote[];
+      if (isApiEnabled()) return ((await apiGet<any>(`/api/v1/sales/reporting`)).credit_notes ?? []) as ReportCreditNote[];
+      return allPages<ReportCreditNote>((from, to) => (supabase as any).from("ar_credit_notes").select("subtotal, credit_date, customer:customers(name)")
+        .order("id").range(from, to));
     },
   });
   const openOrderIds = orders.filter((o) => ["confirmed", "partially_delivered"].includes(o.status)).map((o) => o.id).sort();
@@ -771,10 +769,8 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
       if (isApiEnabled()) return ((await apiGet<any>(`/api/v1/sales/reporting`)).backlog_lines ?? []) as BacklogLine[];
       const rows: BacklogLine[] = [];
       for (let i = 0; i < openOrderIds.length; i += 100) {
-        const { data, error } = await (supabase as any).from("so_lines").select("so_id, quantity, quantity_delivered, unit_price, discount_pct")
-          .in("so_id", openOrderIds.slice(i, i + 100));
-        if (error) throw error;
-        rows.push(...((data || []) as BacklogLine[]));
+        rows.push(...await allPages<BacklogLine>((from, to) => (supabase as any).from("so_lines").select("so_id, quantity, quantity_delivered, unit_price, discount_pct")
+          .in("so_id", openOrderIds.slice(i, i + 100)).order("id").range(from, to)));
       }
       return rows;
     },
@@ -782,12 +778,11 @@ export function useSalesReportingData(opts?: { from?: string; to?: string }) {
   const { data: cogsMovements = [], isLoading: loadingC } = useQuery({
     queryKey: ["sales-cogs-movements"],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: (await apiGet<any>(`/api/v1/sales/reporting`)).cogs, error: null } : await supabase
+      if (isApiEnabled()) return ((await apiGet<any>(`/api/v1/sales/reporting`)).cogs ?? []) as CogsMovement[];
+      return allPages<CogsMovement>((from, to) => supabase
         .from("stock_movements")
         .select("movement_date, total_value, movement_type, reference_type")
-        .or("movement_type.in.(delivery,sale,issue,customer_return),reference_type.eq.delivery_note");
-      if (error) throw error;
-      return data || [];
+        .or("movement_type.in.(delivery,sale,issue,customer_return),reference_type.eq.delivery_note").order("id").range(from, to));
     },
   });
   const isLoading = loadingQ || loadingO || loadingI || loadingC || loadingN || loadingB;
