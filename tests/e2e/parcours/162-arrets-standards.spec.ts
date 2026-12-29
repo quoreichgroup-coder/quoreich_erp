@@ -4,13 +4,13 @@ import { identifiants, surveiller } from "./outils";
 
 /*
  * Arrêts, standards communs : chaque écran et chaque panneau en français puis en anglais, sans violation WCAG A / AA, à
- * 1 280 et à 390 px. Lecture seule : il s'appuie sur les arrêts et les quarts laissés par les parcours 160 et 161.
+ * 1 280 et à 390 px. Lecture seule : il s'appuie sur les arrêts et les quarts laissés par les parcours 160, 161 et 163.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ECRANS = ["/downtime", "/downtime/transactions", "/downtime/shifts", "/downtime/control?tab=points", "/downtime/control?tab=stops", "/downtime/control?tab=shifts",
   ...["lines", "points", "reasons", "shifts"].map((tab) => `/downtime/master-data?tab=${tab}`),
-  ...["availability", "causes", "trend"].map((tab) => `/downtime/reporting?tab=${tab}`), "/downtime/settings", "/downtime/settings?tab=entry", "/downtime/settings?tab=approval"];
+  ...["availability", "causes", "trend", "official"].map((tab) => `/downtime/reporting?tab=${tab}`), "/downtime/settings", "/downtime/settings?tab=entry", "/downtime/settings?tab=approval"];
 
 async function verifier(page: Page, chemin: string, trouves: string[]) {
   for (const width of [1280, 390]) {
@@ -42,19 +42,29 @@ test("arrêts : écrans et panneaux accessibles, sur téléphone et en anglais",
   for (const chemin of ECRANS) { obs.etape(chemin); await lu(page, chemin); await verifier(page, chemin, trouves); await page.setViewportSize({ width: 1280, height: 844 }); }
 
   obs.etape("un arrêt et un quart en panneau : le lien rouvre la pièce, Retour la ferme");
-  for (const [chemin, liste] of [["/downtime/transactions", "Registre des arrêts"], ["/downtime/shifts", "Quarts"]]) {
+  for (const [chemin, liste] of [["/downtime/transactions", "Registre des arrêts"], ["/downtime/shifts", "Quarts"], ["/downtime/reporting?tab=official", "Rapports officiels"]]) {
     await lu(page, chemin);
     await page.getByRole("table", { name: liste }).locator("tbody tr").first().getByRole("button").click();
     const panneau = page.getByRole("dialog");
-    await expect(panneau.getByRole("tab", { name: /Historique/ })).toBeVisible();
+    await expect(panneau.getByRole("tab", { name: /Historique|^Quarts/ })).toBeVisible();
     await verifier(page, `${chemin} (panneau)`, trouves);
     await page.reload();
-    await expect(panneau.getByRole("tab", { name: /Historique/ })).toBeVisible();
+    await expect(panneau.getByRole("tab", { name: /Historique|^Quarts/ })).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 844 });
     await page.goBack();
     await expect(panneau).toBeHidden();
-    await expect(page).toHaveURL(new RegExp(`${chemin}$`));
+    await expect(page).toHaveURL(new RegExp(`${chemin.replace("?", "\\?")}$`));
   }
+
+  obs.etape("un rapport en préparation, avec ce qui le bloque");
+  await lu(page, "/downtime/reporting?tab=official");
+  await page.getByRole("button", { name: "Préparer un rapport" }).click();
+  await page.getByRole("combobox", { name: "Site", exact: true }).selectOption({ index: 1 });
+  await expect(page.getByRole("region", { name: "À régler avant de publier" })).toBeVisible();
+  await verifier(page, "préparation d'un rapport", trouves);
+  await page.setViewportSize({ width: 1280, height: 844 });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   obs.etape("anglais");
   await langue("en");

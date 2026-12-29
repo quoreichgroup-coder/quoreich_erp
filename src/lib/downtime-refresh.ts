@@ -5,7 +5,7 @@ import { LIST_DELAY_MS, LIST_JITTER_MS, REPORT_DELAY_MS } from "@/lib/maintenanc
  * Un collègue a changé un arrêt, un constat ou un quart. Même regroupement que la Maintenance : une relecture des listes pour
  * les gestes rapprochés, décalée par poste ; le calcul du rapport au plus une fois par minute.
  */
-const REPORTS = new Set<unknown>(["report", "contributions"]);
+const REPORTS = new Set<unknown>(["report", "contributions", "official-preview"]);
 const waiting = new WeakMap<QueryClient, { lists?: ReturnType<typeof setTimeout>; reports?: ReturnType<typeof setTimeout> }>();
 
 export function refreshDowntime(client: QueryClient) {

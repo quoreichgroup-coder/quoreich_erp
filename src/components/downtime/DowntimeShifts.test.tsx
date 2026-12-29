@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 const open = async (rights: object = {}) => {
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, export: true, ...rights }} /></MemoryRouter></QueryClientProvider>);
+    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, publish: false, export: true, ...rights }} /></MemoryRouter></QueryClientProvider>);
   const row = await screen.findByRole("row", { name: /À soumettre/ });
   expect(row).toHaveTextContent("À qualifier : 1 · Sans preuve : 1 h 00");
   fireEvent.click(within(row).getByRole("button", { name: /ouvrir le quart/ }));
@@ -75,7 +75,7 @@ it("dit ce qui empêche l'approbation", async () => {
 it("soumet la sélection avec la version relue, sans toucher aux consignes", async () => {
   record = { status: "RETURNED", version: 5, notes: "À garder", acknowledged_at: null };
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, export: false }} /></MemoryRouter></QueryClientProvider>);
+    <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, publish: false, export: false }} /></MemoryRouter></QueryClientProvider>);
   fireEvent.click(await screen.findByRole("checkbox", { name: "Sélectionner la page" }));
   fireEvent.click(screen.getByRole("button", { name: "Soumettre le quart (1)" }));
   await waitFor(() => expect(sent("submit")).toEqual({ ...key, version: 5 }));

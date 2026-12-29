@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "564";
+  private static final String DERNIERE_MIGRATION = "566";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -211,6 +211,8 @@ class SchemaMigrationIT {
           "downtime_shift_records", "downtime_shift_revisions", "downtime_shift_frozen", "downtime_shift_history",
           // V564 — Downtime : signal de changement, une ligne par société.
           "downtime_signals",
+          // V565 et V566 — Downtime : durées acceptées et rapports officiels.
+          "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -1011,7 +1013,7 @@ class SchemaMigrationIT {
           // V369 — concordance des reprises fournisseurs.
           "gl_import_date", "prepare_gl_entry_import", "gl_entry_import_claim", "gl_entry_import_finish", "validate_gl_entry_import", "cancel_gl_entry_import",
           // V430–V434 — Downtime.
-          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report", "downtime_shift",
+          "downtime_import", "downtime_pilot", "downtime_master", "downtime_stop", "downtime_report", "downtime_shift", "downtime_official",
           "set_gl_opening_settings", "gl_opening_ap_concordance_for", "gl_opening_ap_concordance", "gl_opening_reference", "reverse_gl_opening_import",
           // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
           "guard_ap_opening_batch_gl_date",
@@ -1732,7 +1734,7 @@ class SchemaMigrationIT {
           "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify", "eam_permits/trg_zz_realtime_notify",
           "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify",
           // V564 — Downtime : signal de changement en temps réel.
-          "downtime_stops/trg_dt_signal", "downtime_point_checks/trg_dt_signal", "downtime_shift_records/trg_dt_signal", "downtime_signals/trg_zz_realtime_notify",
+          "downtime_stops/trg_dt_signal", "downtime_point_checks/trg_dt_signal", "downtime_shift_records/trg_dt_signal", "downtime_reports/trg_dt_signal", "downtime_signals/trg_zz_realtime_notify",
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.

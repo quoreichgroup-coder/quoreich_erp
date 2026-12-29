@@ -17,7 +17,7 @@ import { downtimeStopsKey, useDowntimeStop } from "@/hooks/use-downtime-stops";
 import type { DowntimeReason } from "@/lib/downtime-master";
 import { duration, partDrafts, partsPayload, reasonsFor, showSiteTime, siteNow, splitLast, stopDocument, type DowntimeRights, type DowntimeStop, type DowntimeStopDetail, type PartDraft } from "@/lib/downtime-stops";
 
-type StopAction = "resume" | "qualify" | "correct" | "cancel" | "link_notice" | "create_notice";
+type StopAction = "resume" | "qualify" | "correct" | "cancel" | "link_notice" | "create_notice" | "accept_duration";
 type Send = (action: StopAction, payload?: Record<string, unknown>) => Promise<boolean>;
 type WorkProps = { tenant: string; stop: DowntimeStop; editable: boolean; busy: boolean; send: Send };
 
@@ -26,7 +26,7 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
   const { t } = useTranslation("downtime");
   const detail = useDowntimeStop(tenant, id);
   const { busy, run } = useDowntimeAction(tenant);
-  const [asked, setAsked] = useState<"correct" | "cancel">();
+  const [asked, setAsked] = useState<"correct" | "cancel" | "accept">();
   const data = detail.data, stop = data?.stop;
   const send: Send = async (action, payload = {}) => {
     if (!stop) return false;
@@ -44,6 +44,9 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
         {live && rights.correct && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("correct")}>{t("stops.correct")}</Button>}
         {work.editable && <Button size="sm" variant="outline" className="text-destructive" disabled={busy} onClick={() => setAsked("cancel")}>{t("stops.cancelStop")}</Button>}
         <div className="ml-auto"><DocumentPrintButtons testId="dt-arret-print" build={() => stopDocument(data, t)} /></div></div>
+      {work.stop.to_review && <div role="note" className="space-y-2 rounded-md border border-warning bg-warning/10 p-3"><p>{t("stops.longDuration", { duration: duration(work.stop.minutes) })}</p>
+        {rights.approve && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("accept")}>{t("stops.acceptDuration")}</Button>}</div>}
+      {work.stop.review && <p>{t("stops.durationAccepted", { name: work.stop.review.actor ?? "—", at: showSiteTime(work.stop.review.at), reason: work.stop.review.reason })}</p>}
       {work.stop.observation && <p>{work.stop.observation}</p>}
       {work.stop.cancel_reason && <p>{t("stops.cancelledFor", { reason: work.stop.cancel_reason })}</p>}
       {work.editable && work.stop.status === "OPEN" && <div><UnsavedZone version={work.stop.version}><Resume {...work} /></UnsavedZone></div>}
@@ -56,6 +59,7 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
         { key: "history", label: t("stops.history"), count: data.history.length, content: <HistoryFacts detail={data} /> }]} />
     </div>}
     {stop && asked === "correct" && <Correction stop={stop} busy={busy} send={send} onClose={() => setAsked(undefined)} />}
+    {stop && asked === "accept" && <ReasonWindow title={t("stops.acceptDuration")} help={t("stops.acceptHelp")} busy={busy} onClose={() => setAsked(undefined)} onSend={(reason) => void send("accept_duration", { reason })} />}
     {stop && asked === "cancel" && <ReasonWindow title={t("stops.cancelStop")} help={t("stops.cancelHelp")} busy={busy} onClose={() => setAsked(undefined)} onSend={(reason) => void send("cancel", { reason })} />}
   </DowntimeSheet>;
 }

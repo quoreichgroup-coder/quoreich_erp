@@ -12,13 +12,15 @@ export type DowntimeStop = {
   id: string; number: string; status: "OPEN" | "CLOSED" | "CANCELLED"; version: number; point_id: string; point_code: string; point_name: string; line_code: string;
   timezone: string; equipment_code: string | null; started: string; ended: string | null; minutes: number; observation: string | null; cancel_reason: string | null;
   notice_number: string | null; notice_status: string | null; order_id: string | null; order_number: string | null; segments: DowntimePart[];
+  /** Durée au-delà du seuil de la société, que personne n'a acceptée ; `review` dit qui l'a fait. */
+  to_review: boolean; review: { reason: string; actor: string | null; at: string } | null;
 };
 export type DowntimePointState = {
   id: string; code: string; name: string; line_code: string; timezone: string; equipment_code: string | null;
   state: "RUNNING" | "STOPPED" | "UNKNOWN"; state_since: string | null; open_stop: string | null;
 };
 export type DowntimeRegister = {
-  tenant_id: string; total: number; open: number; to_qualify: number; limit: number; offset: number; stops: DowntimeStop[]; points: DowntimePointState[];
+  tenant_id: string; total: number; open: number; to_qualify: number; to_review: number; lines_without_shift: { id: string; code: string; name: string }[]; limit: number; offset: number; stops: DowntimeStop[]; points: DowntimePointState[];
 };
 export type DowntimeStopDetail = {
   tenant_id: string; stop: DowntimeStop; off_shift_minutes: number;
@@ -31,7 +33,7 @@ export type DowntimeCheck = {
   withdrawn: string | null; withdrawn_by: string | null; withdraw_reason: string | null;
 };
 /** Droits de la personne connectée ; la base refuse de toute façon ce qui n'est pas permis. */
-export type DowntimeRights = { observe: boolean; declare: boolean; correct: boolean; notify: boolean; export: boolean };
+export type DowntimeRights = { observe: boolean; declare: boolean; correct: boolean; notify: boolean; approve: boolean; export: boolean };
 /** Part en cours de saisie ; la fin de la dernière est toujours celle de l'arrêt. */
 export type PartDraft = { until: string; reason_id: string; note: string };
 

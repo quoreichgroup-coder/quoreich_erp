@@ -16,7 +16,7 @@ class DowntimeQuartIT {
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String B = PostgresFixture.BETA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
-  private static final String CHEF = "eeeeeeee-0000-0000-0000-000000000562";
+  static final String CHEF = "eeeeeeee-0000-0000-0000-000000000562";
   private static final String S1 = "aaaa0433-0000-0000-0000-000000000001";
 
   @DynamicPropertySource static void properties(DynamicPropertyRegistry r) { PostgresFixture.configureContext(DB, r); }
@@ -27,7 +27,7 @@ class DowntimeQuartIT {
   }
 
   /** c devient le quart ; pg_temp.q(action, plus) agit sur le relevé affiché, comme l'écran : version et empreinte relues avant le geste. */
-  private static final String OUTILS = "INSERT INTO auth.users(id) VALUES ('" + CHEF + "'); INSERT INTO profiles(id,tenant_id,full_name) VALUES ('" + CHEF + "','" + A + "','Awa Chef');"
+  static final String OUTILS = "INSERT INTO auth.users(id) VALUES ('" + CHEF + "'); INSERT INTO profiles(id,tenant_id,full_name) VALUES ('" + CHEF + "','" + A + "','Awa Chef');"
       + "SELECT test_support.grant_role('" + CHEF + "','downtime_manager','" + A + "');"
       + "CREATE FUNCTION pg_temp.voir(_plus jsonb DEFAULT '{}') RETURNS jsonb LANGUAGE sql AS $f$ SELECT downtime_shift('detail',jsonb_build_object('expected_tenant','" + A + "',"
       + "'line_id',current_setting('t.ligne'),'shift_id',current_setting('t.quart'),'day','2026-03-02')||_plus) $f$;"
@@ -39,21 +39,21 @@ class DowntimeQuartIT {
     PostgresFixture.execute(PostgresFixture.urlOf(DB), DowntimeArretsReelsIT.script(
         quart("J", "08:00", "18:00", "") + "PERFORM set_config('t.ligne',l::text,true),set_config('t.quart',c::text,true);" + body).replace("SET LOCAL ROLE authenticated;DO", OUTILS + "DO"));
   }
-  private static String quart(String code, String debut, String fin, String plus) {
+  static String quart(String code, String debut, String fin, String plus) {
     return "c:=pg_temp.m('save_shift',jsonb_build_object('code','" + code + "','name','Quart " + code + "','site_id','" + S1 + "','start_time','" + debut + "','end_time','" + fin + "','valid_from','2026-01-01'" + plus + "));";
   }
-  private static String devenir(String qui) { return "PERFORM set_config('request.jwt.claim.sub','" + qui + "',true);"; }
-  private static String arret(String point, String de, String a, String motif) {
+  static String devenir(String qui) { return "PERFORM set_config('request.jwt.claim.sub','" + qui + "',true);"; }
+  static String arret(String point, String de, String a, String motif) {
     return "pg_temp.arret(" + point + ",'2026-03-02T" + de + "','2026-03-02T" + a + "',jsonb_build_object('reason_id'," + motif + "))";
   }
-  private static String constat(String point, String heure) { return "pg_temp.a('confirm_running',jsonb_build_object('point_id'," + point + ",'observed','2026-03-02T" + heure + "','reason','Ronde'))"; }
-  private static String regles(String version, String plus) {
+  static String constat(String point, String heure) { return "pg_temp.a('confirm_running',jsonb_build_object('point_id'," + point + ",'observed','2026-03-02T" + heure + "','reason','Ronde'))"; }
+  static String regles(String version, String plus) {
     return "PERFORM pg_temp.m('save_settings',jsonb_build_object('version'," + version + ",'minor_stop_minutes',10,'include_minor_stops',false,'line_rule','any_bottleneck','reason_required',false" + plus + "));";
   }
   /** Un quart prouvé de bout en bout, un arrêt de 60 minutes sur p, soumis par l'administrateur. */
-  private static final String PREUVES = "PERFORM " + constat("p", "08:00") + ",pg_temp.a('confirm_running',jsonb_build_object('point_id',q,'observed','2026-03-02T08:00','reason','Ronde'));";
+  static final String PREUVES = "PERFORM " + constat("p", "08:00") + ",pg_temp.a('confirm_running',jsonb_build_object('point_id',q,'observed','2026-03-02T08:00','reason','Ronde'));";
   private static final String SOUMIS = PREUVES + "s:=" + arret("p", "10:00", "11:00", "m1") + ";PERFORM pg_temp.q('submit','{\"notes\":\"Surveiller le concasseur\"}');";
-  private static final String APPROUVE = SOUMIS + devenir(CHEF) + "PERFORM pg_temp.q('approve');" + devenir(ADMIN);
+  static final String APPROUVE = SOUMIS + devenir(CHEF) + "PERFORM pg_temp.q('approve');" + devenir(ADMIN);
 
   @Test void aShiftIsSubmittedAcknowledgedAndApprovedBySomeoneElse() {
     scenario("r:=pg_temp.voir();" + check("r->'record'='null' AND r->'sheet'->>'from'='2026-03-02T08:00' AND r->'sheet'->>'until'='2026-03-02T18:00' AND r->'sheet'->'totals'->>'required'='1200'", "avant tout geste", "r")

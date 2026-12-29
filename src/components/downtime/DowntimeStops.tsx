@@ -21,7 +21,7 @@ import { duration, exportRows, reasonsFor, showSiteTime, type DowntimeRights, ty
 import { notifyRefused } from "@/lib/maintenance-feedback";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
-const SITUATIONS = { "": {}, open: { status: "OPEN" }, qualify: { to_qualify: true }, closed: { status: "CLOSED" }, cancelled: { status: "CANCELLED" } } satisfies Record<string, Partial<StopFilter>>;
+const SITUATIONS = { "": {}, open: { status: "OPEN" }, qualify: { to_qualify: true }, review: { to_review: true }, closed: { status: "CLOSED" }, cancelled: { status: "CANCELLED" } } satisfies Record<string, Partial<StopFilter>>;
 type Situation = keyof typeof SITUATIONS;
 const idOf = (stop: DowntimeStop) => stop.id;
 /** Un arrêt d'une seule part, encore sans motif : le seul qu'un motif commun ne risque pas d'écraser. */
@@ -73,7 +73,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
   return <section aria-label={t("stops.title")} className="space-y-4">
     <div className="flex flex-wrap items-center gap-3">
       <Situations value={situation} onPick={(key) => narrow({ situation: key })} options={[{ key: "", label: t("stops.all") }, { key: "open", label: t("list.open"), count: data?.open },
-        { key: "qualify", label: t("list.qualify"), count: data?.to_qualify }, { key: "closed", label: t("list.closed") }, { key: "cancelled", label: t("list.cancelled") }]} />
+        { key: "qualify", label: t("list.qualify"), count: data?.to_qualify }, { key: "review", label: t("list.review"), count: data?.to_review }, { key: "closed", label: t("list.closed") }, { key: "cancelled", label: t("list.cancelled") }]} />
       {rights.declare && <Button className="ml-auto" disabled={points.length === 0} onClick={() => setDeclaring(true)}>{t("stops.declare")}</Button>}
     </div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
