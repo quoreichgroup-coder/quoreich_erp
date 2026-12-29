@@ -89,3 +89,4 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [46 — Frontières entre Stocks, Maintenance, Production et Arrêts](46-frontieres-stock-eam-production-arrets.md) : répartition SAP des fonctions, état de QERP (Production de Codex comprise), propriétaire de chaque objet (décisions en attente).
 - [66 — Lots de saisie : livres auxiliaires et grand livre](66-lots-de-saisie-auxiliaires-et-grand-livre.md) : plan soumis au propriétaire (modèle Sage 300, sans statut), Comptes clients d'abord.
 - [70 — Numérotation des comptes généraux](70-numerotation-des-comptes-generaux.md) : longueur par société, zéros automatiques, complément contrôlé d'un plan existant (V530 à V533).
+- [75 — Vitesse et montée en charge](75-vitesse-et-montee-en-charge.md) : règles d'accès lues une fois par requête, index, essai jusqu'à 200 utilisateurs (V580).

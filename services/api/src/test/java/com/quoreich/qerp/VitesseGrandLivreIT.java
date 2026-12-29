@@ -91,6 +91,25 @@ class VitesseGrandLivreIT {
         + " ~ '(get_user_tenant_id|has_permission|is_tenant_admin)\\('")).isEmpty();
   }
 
+  @Test @DisplayName("V580 : dans tous les modules, société, droit et rôle ne sont lus qu'une fois par requête")
+  void everyModulePolicyIsEvaluatedOnce() {
+    // Seules exceptions : un droit choisi selon une colonne de la ligne (CASE), donc impossible à lire une seule fois.
+    assertThat(text("SELECT coalesce(string_agg(tablename||'/'||policyname, ', ' ORDER BY tablename), '') FROM pg_policies WHERE schemaname='public'"
+        + " AND regexp_replace(coalesce(qual,'')||coalesce(with_check,''), '\\( SELECT (get_user_tenant_id|has_[a-z_]+|is_tenant_admin|tenant_has_any_role)\\(', '', 'g')"
+        + " ~ '(get_user_tenant_id|has_[a-z_]+|is_tenant_admin|tenant_has_any_role)\\('"))
+        .isEqualTo("document_template_versions/Lecture société, document_templates/Lecture société, issued_documents/Lecture société");
+  }
+
+  @Test @DisplayName("V580 : les règlements d'une facture et les lignes d'une pièce se lisent par index")
+  void documentLinksAreIndexed() {
+    for (String link : new String[] {"payments.ar_invoice_id", "payments.ap_invoice_id", "po_lines.po_id", "gr_lines.gr_id", "so_lines.so_id",
+        "dn_lines.dn_id", "expense_lines.report_id", "ar_invoices.customer_id", "purchase_orders.supplier_id"}) {
+      String[] p = link.split("\\.");
+      assertThat(text("SELECT (count(*) > 0)::text FROM pg_index i JOIN pg_attribute a ON a.attrelid=i.indrelid AND a.attnum=i.indkey[0]"
+          + " WHERE i.indrelid='public." + p[0] + "'::regclass AND a.attname='" + p[1] + "'")).as(link).isEqualTo("true");
+    }
+  }
+
   @Test @DisplayName("la synthèse des lots égale la somme des lignes")
   void batchSummaryMatchesLines() {
     draft("origin");
