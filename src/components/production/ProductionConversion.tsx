@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TableCell } from "@/components/ui/table";
+import { day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { BulkBar, BulkButton, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { productionKeys, productionOrderRequest as rpc } from "@/api/production";
 import { productionOrderWrite } from "@/api/production-order-write";
@@ -71,6 +72,7 @@ export function ProductionConversion({ tenant }: { tenant: string }) {
       invalidate: ["production"] }, { onSettled: () => sel.clear() });
   }
 
+  const open = (d: ProductionDemand) => Number(d.remaining_quantity) > 0;
   if (demands.isError) return <p role="alert">{demands.error.message}</p>;
   if (!demands.data || !context.data) return <p role="status">{t("conversion.loading")}</p>;
   const can = demands.data.can_convert;
@@ -96,41 +98,28 @@ export function ProductionConversion({ tenant }: { tenant: string }) {
         <BulkButton count={sel.chosen.length} label={t("conversion.convertSelection")} disabled={bulk.isPending} onClick={convertSelection} />
       </BulkBar>}
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-      {rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("conversion.empty")}</p>
-        : <div className="overflow-x-auto"><Table aria-label={t("conversion.table")}>
-          <TableHeader><TableRow>
-            {can && <TableHead className="w-8"><span className="sr-only">{t("conversion.select")}</span></TableHead>}
-            <TableHead>{t("conversion.needDate")}</TableHead><TableHead>{t("orders.item")}</TableHead><TableHead>{t("conversion.site")}</TableHead>
-            <TableHead className="text-right">{t("conversion.demand")}</TableHead><TableHead className="text-right">{t("conversion.converted")}</TableHead>
-            <TableHead className="text-right">{t("conversion.remaining")}</TableHead><TableHead>{t("conversion.orders")}</TableHead>
-            {can && <><TableHead>{t("orders.version")}</TableHead><TableHead>{t("orders.quantity")}</TableHead><TableHead /></>}
-          </TableRow></TableHeader>
-          <TableBody>{rows.map(d => {
-            const open = Number(d.remaining_quantity) > 0;
-            return <TableRow key={d.id}>
-              {can && <TableCell className="w-8">{open && <input type="checkbox" className="rounded border-input" checked={sel.has(d.id)}
-                aria-label={t("conversion.selectRow", { item: d.item_code })} onChange={() => sel.toggle(d.id)} />}</TableCell>}
-              <TableCell>{d.need_date}</TableCell>
-              <TableCell>{d.item_code} · {d.item_name ?? "—"}</TableCell>
-              <TableCell>{d.site_name ?? d.site_code}</TableCell>
-              <TableCell className="text-right">{fmt(d.demand_quantity)} {d.unit_name ?? ""}</TableCell>
-              <TableCell className="text-right">{fmt(d.converted_quantity)}</TableCell>
-              <TableCell className="text-right">{fmt(d.remaining_quantity)}</TableCell>
-              <TableCell>{d.orders.length ? d.orders.map(o => o.number).join(", ") : "—"}</TableCell>
-              {can && <>
-                <TableCell>{open && (d.versions.length ? <select className={selectClass} value={versionOf(d)}
-                    aria-label={t("conversion.versionFor", { item: d.item_code })} onChange={e => edit(d.id, { version: e.target.value })}>
-                    <option value="">{t("orders.choose")}</option>
-                    {d.versions.map(v => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}</select>
-                  : <span className="text-sm text-muted-foreground">{t("conversion.noVersionShort")}</span>)}</TableCell>
-                <TableCell>{open && <Input className="w-28" inputMode="decimal" value={quantityOf(d)}
-                  aria-label={t("conversion.quantityFor", { item: d.item_code })} onChange={e => edit(d.id, { quantity: e.target.value })} />}</TableCell>
-                <TableCell>{open && <Button size="sm" disabled={pending !== null || bulk.isPending || !versionOf(d) || !quantityOf(d).trim()}
-                  onClick={() => convertOne(d)}>{t("conversion.convert")}</Button>}</TableCell>
-              </>}
-            </TableRow>;
-          })}</TableBody>
-        </Table></div>}
+      <LedgerList<ProductionDemand> id="prod-conversion" rows={rows} rowKey={d => d.id} scope={String(openOnly)} onFilter={sel.clear} label={t("conversion.table")} empty={t("conversion.empty")} columns={[
+        ...(can ? [{ key: "select", label: t("conversion.select"), kind: "selection" as const, pin: "start" as const, render: (d: ProductionDemand) => <TableCell className="w-8">
+          {open(d) && <input type="checkbox" className="rounded border-input" checked={sel.has(d.id)} aria-label={t("conversion.selectRow", { item: d.item_code })} onChange={() => sel.toggle(d.id)} />}</TableCell> }] : []),
+        text("item", t("orders.item"), d => `${d.item_code} · ${d.item_name ?? "—"}`, { kind: "primary" }),
+        day("date", t("conversion.needDate"), d => d.need_date),
+        text("site", t("conversion.site"), d => d.site_name ?? d.site_code),
+        { key: "demand", label: t("conversion.demand"), ...RIGHT, text: d => `${fmt(d.demand_quantity)} ${d.unit_name ?? ""}`, sort: d => Number(d.demand_quantity) },
+        { key: "converted", label: t("conversion.converted"), ...RIGHT, text: d => fmt(d.converted_quantity), sort: d => Number(d.converted_quantity) },
+        { key: "remaining", label: t("conversion.remaining"), ...RIGHT, text: d => fmt(d.remaining_quantity), sort: d => Number(d.remaining_quantity) },
+        text("orders", t("conversion.orders"), d => d.orders.map(o => o.number).join(", ")),
+        ...(can ? [
+          { key: "version", label: t("orders.version"), wide: true, cell: (d: ProductionDemand) => open(d) && (d.versions.length ? <select className={selectClass} value={versionOf(d)}
+              aria-label={t("conversion.versionFor", { item: d.item_code })} onChange={e => edit(d.id, { version: e.target.value })}>
+              <option value="">{t("orders.choose")}</option>
+              {d.versions.map(v => <option key={v.id} value={v.id}>{v.code} · {v.name}</option>)}</select>
+            : <span className="text-sm text-muted-foreground">{t("conversion.noVersionShort")}</span>) },
+          { key: "quantity", label: t("orders.quantity"), cell: (d: ProductionDemand) => open(d) && <Input className="w-28" inputMode="decimal" value={quantityOf(d)}
+            aria-label={t("conversion.quantityFor", { item: d.item_code })} onChange={e => edit(d.id, { quantity: e.target.value })} /> },
+          { key: "actions", label: t("list.actions"), kind: "actions" as const, pin: "end" as const, cell: (d: ProductionDemand) => open(d) && <Button size="sm" className="max-md:min-h-11"
+            disabled={pending !== null || bulk.isPending || !versionOf(d) || !quantityOf(d).trim()} onClick={() => convertOne(d)}>{t("conversion.convert")}</Button> },
+        ] : []),
+      ]} />
     </CardContent>
   </Card>;
 }

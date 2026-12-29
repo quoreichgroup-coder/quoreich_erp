@@ -188,6 +188,14 @@ const tocData: TocItem[] = [
       { id: "module-dependencies", title: "Dépendances modules", level: 2 },
     ]
   },
+  {
+    id: "production", title: "Production", level: 1, children: [
+      { id: "prod-roles", title: "Rôles", level: 2 },
+      { id: "prod-preparer", title: "Préparer la fabrication", level: 2 },
+      { id: "prod-ordres", title: "Exécuter un ordre", level: 2 },
+      { id: "prod-cloture", title: "Fin de mois et comptabilisation", level: 2 },
+    ]
+  },
   { id: "faq", title: "FAQ", level: 1, children: [] },
 ];
 
@@ -1071,7 +1079,38 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
     )
   },
   {
-    id: "faq", title: "20. FAQ",
+    id: "production", title: "20. Production",
+    content: (
+      <div className="space-y-6">
+        <SubPageTable routes={[
+          { path: "/production", name: "Tableau de bord", desc: "Ordres à traiter, retards, composants manquants, en-cours et fiches à valider ; chaque chiffre ouvre la liste des mêmes lignes" },
+          { path: "/production/transactions", name: "Transactions", desc: "Ordres, Planification (prévisions, programme directeur, conversion), Approbations, Comptabilisation" },
+          { path: "/production/master-data", name: "Données de base", desc: "Nomenclatures, sites, postes, gammes et versions" },
+          { path: "/production/reporting", name: "Rapports", desc: "Besoins composants, temps des gammes, traçabilité des lots" },
+          { path: "/production/control", name: "Contrôle", desc: "Historique des révisions et des décisions" },
+          { path: "/production/settings", name: "Paramètres", desc: "Règles de gestion, comptabilisation, autorisations" },
+        ]} />
+        <DocSub id="prod-roles" title={"20.1 Rôles"}>
+          <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li><strong>Opérateur de production</strong> : consulte les ordres et déclare la production.</li>
+            <li><strong>Planificateur de production</strong> : prépare les fiches, crée et lance les ordres, publie le plan.</li>
+            <li><strong>Responsable de production</strong> : tout le cycle, dont l'approbation et la clôture. Le paramétrage reste à l'administrateur.</li>
+          </ul>
+        </DocSub>
+        <DocSub id="prod-preparer" title={"20.2 Préparer la fabrication"}>
+          <p className="text-muted-foreground">Une nomenclature et une gamme approuvées forment une version productive. Par défaut, une autre personne que le préparateur approuve. Un ordre se crée depuis une version, ou depuis un besoin du programme directeur.</p>
+        </DocSub>
+        <DocSub id="prod-ordres" title={"20.3 Exécuter un ordre"}>
+          <p className="text-muted-foreground">Deux gestes suffisent pour un ordre simple : Lancer, puis Déclarer la production. Les composants, les temps et l'entrée en stock sont proposés et enregistrés ensemble. Une erreur se contre-passe avec un motif.</p>
+        </DocSub>
+        <DocSub id="prod-cloture" title={"20.4 Fin de mois et comptabilisation"}>
+          <p className="text-muted-foreground">Clôturez les ordres terminés, puis comptabilisez l'en-cours du mois dans Transactions, Comptabilisation. L'écriture est contre-passée le lendemain. Les comptes se choisissent dans Paramètres, Comptabilisation.</p>
+        </DocSub>
+      </div>
+    )
+  },
+  {
+    id: "faq", title: "21. FAQ",
     content: (
       <div className="space-y-4">
         {[

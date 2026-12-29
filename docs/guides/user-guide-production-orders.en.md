@@ -10,12 +10,32 @@ French version: [guide-utilisateur-ordres-de-fabrication.md](guide-utilisateur-o
 | Create, edit, convert, release, cancel | `production.order` |
 | Report production, issue, return, confirm, receive, cancel a receipt | `production.execute` |
 | Technical completion and its cancellation, closing, work in progress | `production.close` |
+| Export lists | `production.export` |
 
-Only the administrator has these permissions by default. For other users, create a role in **Settings → Roles and permissions**.
+Three standard roles exist. Assign them in **Settings → Roles and permissions**.
+
+| Role | Can | Cannot |
+|---|---|---|
+| Production operator (« Opérateur de production ») | view, report production | create, close, export |
+| Production planner (« Planificateur de production ») | prepare technical records, create and release orders, publish the plan, export | approve, report, close |
+| Production manager (« Responsable de production ») | the full cycle, including approval and closing | change the settings |
+
+Settings stay with the administrator.
+
+## The dashboard
+
+- Each figure opens the list of the same rows: to release, in progress, late, missing components, to close, records to approve.
+- **Work in progress to date** also tells whether the last finished month is posted.
+- **Late orders** gives the delay in days and opens each order.
+- The chart compares orders finished on time and late over six months. An order without a required date is not judged.
+
+## The Transactions tabs
+
+**Orders**, **Planning** (forecasts, master schedule, conversion), **Approvals** and **Posting** (work in progress and transfer to the general ledger).
 
 ## Finish a simple order in two steps
 
-1. Open the order in **Production → Transactions → Production orders**, then **Release**.
+1. Open the order in **Production → Transactions → Orders**, then **Release**.
 2. **Report production.** The remaining quantity, planned minutes, component issue and product receipt are proposed. Change what differs, then **Save production**.
 
 Everything is saved together. If one part is refused, nothing is saved. The button stays blocked when a component is missing, and the screen names that component.
@@ -32,7 +52,7 @@ For a partial production, reduce the yield. A report finishes every operation. T
 
 ## Full cycle
 
-1. **Create.** Use **Production → Transactions → Production orders → New order**, or the **Master schedule conversion** tab to convert one or more requirements.
+1. **Create.** Use **Production → Transactions → Orders → New order**, or **Planning → Master schedule conversion** to convert one or more requirements.
 2. **Release.** Hourly rates and the planned cost are frozen. Components not yet issued are reserved for the order.
    Before the release, **Edit** changes the quantity, dates and warehouses.
 3. **Issue all** takes the rest of each component. **Issue components** lets you correct the quantities and choose a batch.
@@ -60,17 +80,21 @@ A component never received with a price counts as 0. The order shows it before t
 
 ## Entry checks
 
+- **Working hours.** Tick **Enter start and end times** to place the work in time, in site time. Minutes are calculated, and you can take out a break. Only the minutes count in the cost.
+  **Production → Settings → Require start and end times** makes them mandatory. It is off by default. A confirmation saved without hours cannot be completed: reverse it, then enter it again.
 - **Date.** A future date is refused. A month whose Inventory is closed is refused, even for minutes only.
 - **Quantity.** An operation cannot process more than the good parts of the previous one. The last one cannot exceed the order and its tolerance.
 - **Reversal.** Start with the last operation. It also cancels the components issued and the product received by that confirmation.
 - **Automatic receipt.** **Production → Settings → Automatic receipt of the finished product** pre-selects the receipt at the final confirmation. It is off by default.
+
+**Production → Settings** groups the rules in cards. Each card asks for a reason and saves on its own. Leaving the page with unsaved input asks for confirmation.
 
 **Production → Settings** lets you accept future dates and turn off the quantity check.
 
 ## Month end
 
 1. Close the completed orders.
-2. In the **Month-end work in progress** tab, choose the month, then post it. The entry is dated on the last day and reversed the next day.
+2. In the **Posting** tab, choose the month, then post it. The entry is dated on the last day and reversed the next day.
 3. If "To redo" appears, facts of the month have changed. **Cancel** with a reason, then post again.
 4. Close Inventory, then the general ledger.
 

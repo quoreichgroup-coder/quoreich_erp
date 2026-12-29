@@ -107,7 +107,6 @@
   "saving": "Working…",
   "staleHint": "Another change was saved. Reload the current version before continuing.",
   "refresh": "Refresh",
-  "moreBoms": "Show more bills of material",
   "listCount_one": "{{count}} bill of material of {{total}}",
   "listCount_other": "{{count}} bills of material of {{total}}",
   "noEligibleProducts": "Add an active stocked item with manufactured or mixed procurement and an active unit to the catalogue.",
@@ -234,16 +233,16 @@
     "orders": "Production orders",
     "conversion": "Master schedule conversion",
     "genealogy": "Batch traceability",
-    "wip": "Month-end work in progress"
+    "posting": "Posting"
   },
   "view": {
     "dashboard": {
       "title": "Production",
-      "description": "Track preparation and approval of your company’s bills of material."
+      "description": "Orders to process, late orders, missing components, work in progress and pending approvals."
     },
     "transactions": {
       "title": "Production transactions",
-      "description": "Submit, approve or reject bills of material and routings according to your permissions."
+      "description": "Manufacture, plan, approve technical records and post work in progress."
     },
     "master-data": {
       "title": "Production master data",
@@ -272,7 +271,11 @@
     "sites": "Manage sites",
     "resources": "Bind work centers",
     "publish": "Plan and master schedule publication",
-    "settings": "Production configuration"
+    "settings": "Production configuration",
+    "order": "Create and release orders",
+    "execute": "Shop floor execution: issues, times, receipts",
+    "close": "Close orders and month-end work in progress",
+    "export": "Export lists"
   },
   "allowed": "Allowed",
   "notAllowed": "Not allowed",
@@ -280,16 +283,6 @@
   "manageRoles": "Manage roles",
   "manageModules": "Manage activations",
   "replacementPolicy": "Approved revisions retain their structure. Approval of a successor closes its source period with an audit history, subject to parent dependencies.",
-  "dashboard": {
-    "draft": "Drafts",
-    "submitted": "Awaiting review",
-    "approved": "Approved",
-    "rejected": "Rejected"
-  },
-  "dashboardScope": "Counts cover all bills of material and revisions in the current company.",
-  "openMasterData": "Open master data",
-  "openReviews": "Open reviews",
-  "openRequirements": "Calculate component requirements",
   "routingReview": {
     "title": "Review {{code}} · Revision {{revision}} · {{state}}",
     "source": "Source routing: {{code}} · Revision {{revision}}",
@@ -326,7 +319,6 @@
       "reject": "Routing {{code}} rejected.",
       "reopen": "Routing {{code}} reopened as a draft."
     },
-    "more": "Show more routings",
     "source": "Approved source BOM",
     "chooseSource": "Choose an approved BOM",
     "defaultName": "Manufacture {{product}}",
@@ -527,7 +519,9 @@
       "allow_future_dates": "Accept future dates on the shop floor",
       "close_control": "Production in the general ledger close",
       "missing_cost_control": "Component without average cost at release",
-      "auto_receipt": "Automatic receipt of the finished product"
+      "auto_receipt": "Automatic receipt of the finished product",
+      "request_retention_days": "Retention of replayable responses (days)",
+      "confirmation_times_required": "Require start and end times"
     },
     "help": {
       "backflush_default": "Default for new orders; an item may have its own setting. On: components of both yield and scrap are issued at the last operation. Off: every issue is entered.",
@@ -538,7 +532,9 @@
       "allow_future_dates": "Off: an issue, a confirmation, a receipt or a close dated tomorrow is refused.",
       "close_control": "Completed orders to close, work in progress of the month to post or to redo.",
       "missing_cost_control": "A component without average cost counts as 0: the product enters stock undervalued.",
-      "auto_receipt": "On: the final confirmation of the last operation proposes to receive the good parts into stock. Off: the receipt is chosen each time."
+      "auto_receipt": "On: the final confirmation of the last operation proposes to receive the good parts into stock. Off: the receipt is chosen each time.",
+      "request_retention_days": "Prevents a double entry after a network failure. From 30 to 3650 days; older responses are deleted.",
+      "confirmation_times_required": "On: a confirmation with a quantity or time needs its hours. Off: they stay optional, and the Downtime calculation flags confirmations without hours."
     },
     "itemPolicyForm": "Set an item",
     "itemPolicyItem": "Stocked item",
@@ -556,7 +552,16 @@
       "info": "Inform",
       "warning": "Warn",
       "block": "Block the close"
-    }
+    },
+    "card": {
+      "approval": "Approval",
+      "shop": "Shop floor reporting",
+      "stock": "Automatic issues and receipts",
+      "costs": "Costs at release",
+      "close": "Ledger close",
+      "technical": "Technical retention"
+    },
+    "noItemPolicy": "No item has its own setting."
   },
   "orders": {
     "missingCostCreated": "No average cost: {{items}}. The planned cost will count them as 0. Receive them into stock with their price before releasing the order.",
@@ -638,7 +643,6 @@
       "alreadyPosted": "already posted for this month",
       "value": "In progress",
       "history": "Postings",
-      "runLine": "{{date}} · {{total}} · {{orders}} order(s) · entry {{entry}}, reversal {{reversal}} · {{actor}}",
       "monthNotOver": "The month is not over: preview only.",
       "stale": "To redo: some facts have changed",
       "cancel": "Cancel",
@@ -646,7 +650,16 @@
       "cancelReason": "Reason for cancelling",
       "cancelConfirm": "Cancel the work in progress",
       "cancelBack": "Keep",
-      "cancelled": "Cancelled by {{actor}} · {{reason}}"
+      "cancelled": "Cancelled by {{actor}} · {{reason}}",
+      "col": {
+        "date": "Month end",
+        "orders": "Orders",
+        "entry": "Entry",
+        "reversal": "Reversal",
+        "actor": "By"
+      },
+      "postedState": "Posted",
+      "cancelledState": "Cancelled"
     },
     "batchFor": "Batch for {{item}}",
     "batchAuto": "Automatic batch",
@@ -778,7 +791,15 @@
     "noMatch": "No order matches this filter.",
     "search": "Search (number, item)",
     "allStatuses": "All statuses",
-    "truncated": "{{shown}} orders shown out of {{total}}. Refine the search."
+    "truncated": "{{shown}} orders shown out of {{total}}. Refine the search.",
+    "hours": "Working hours",
+    "hoursOf": "Working hours, {{operation}}",
+    "started_at": "Work started",
+    "ended_at": "Work ended",
+    "withTimes": "Enter start and end times",
+    "timesHelp": "Optional, in site time. Minutes are calculated, and you can take out a break.",
+    "timesRequired": "Required by the Production settings, in site time. Minutes are calculated, and you can take out a break.",
+    "timesOrder": "The end must follow the start."
   },
   "conversion": {
     "title": "Master schedule to convert",
@@ -827,5 +848,63 @@
       "up": "Quantity produced"
     },
     "expiry": "Expiry"
+  },
+  "group": {
+    "orders": "Orders",
+    "planning": "Planning",
+    "reviews": "Approvals",
+    "posting": "Posting"
+  },
+  "pilot": {
+    "tile": {
+      "created": "Orders to release",
+      "released": "Orders in progress",
+      "late": "Late orders",
+      "missing": "Missing components",
+      "completed": "Orders to close",
+      "boms": "Bills of material to approve",
+      "routings": "Routings to approve",
+      "versions": "Versions to approve"
+    },
+    "wip": "Work in progress to date",
+    "wipState": {
+      "none": "No work in progress to post at {{date}}.",
+      "to_post": "To post at {{date}}: {{total}}.",
+      "posted": "Posted at {{date}}: {{total}}.",
+      "stale": "Cancel and redo at {{date}}: facts have changed."
+    },
+    "openWip": "Open posting",
+    "lateTitle": "Late orders",
+    "lateHelp": "Created or released, required date passed.",
+    "lateEmpty": "No late order.",
+    "remaining": "Still to make",
+    "delay": "Delay",
+    "delayDays": "Delay (days)",
+    "days_one": "{{count}} day",
+    "days_other": "{{count}} days",
+    "export": "Export late orders",
+    "trend": "On-time completion",
+    "trendHelp": "Orders finished per month. The finish date is that of the last confirmation.",
+    "trendEmpty": "No dated order was finished in the last six months.",
+    "trendTable": "Show figures",
+    "month": "Month",
+    "onTime": "On time",
+    "lateDone": "Late",
+    "noDue": "No required date",
+    "undated_one": "{{count}} order finished without a required date: it cannot be measured.",
+    "undated_other": "{{count}} orders finished without a required date: they cannot be measured.",
+    "partial": "* Current month, incomplete.",
+    "postingRight": "Account settings require an accounting right."
+  },
+  "inDevelopment": "In development",
+  "list": {
+    "code": "Reference",
+    "actions": "Actions",
+    "check": "Consistency",
+    "use": "Use",
+    "sources": "Sources",
+    "period": "Validity",
+    "lots": "Allowed quantities",
+    "version": "Validated version"
   }
 }

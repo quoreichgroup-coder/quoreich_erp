@@ -4,9 +4,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { productionKeys, productionOrderRequest as rpc } from "@/api/production";
 import { productionOrderWrite } from "@/api/production-order-write";
+import { AccountingAccess } from "@/components/AccountingAccess";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { PaginationBar } from "@/components/DataTableControls";
 import { ExportMenu } from "@/components/ExportMenu";
+import { GlTransferAction } from "@/components/GlTransferPanel";
 import { ClearGrid } from "@/components/ledger-grid";
 import { FieldSelect, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { GridNoMatch, useGrid } from "@/components/maintenance/common/grid";
@@ -53,21 +55,24 @@ export function ProductionOrders({ tenant }: { tenant: string }) {
   </div>;
 }
 
-/** En-cours de fin de mois : un onglet à part, il ne concerne pas l'atelier. */
+/** Comptabilisation : l'en-cours de fin de mois, puis le transfert au grand livre des écritures de la Production. */
 export function ProductionWipTab({ tenant }: { tenant: string }) {
   const { t } = useTranslation("production");
   const context = useOrderContext(tenant);
   if (context.isError) return <LoadError query={context} />;
   if (!context.data) return <p role="status">{t("orders.loading")}</p>;
-  return <ProductionWip tenant={tenant} canPost={context.data.can_close} />;
+  return <div className="min-w-0 space-y-4"><ProductionWip tenant={tenant} canPost={context.data.can_close} />
+    <AccountingAccess><GlTransferAction module="PRODUCTION" /></AccountingAccess></div>;
 }
 
 function OrderList({ tenant, context, selected, onSelect }: { tenant: string; context: OrderContext; selected: string | null; onSelect: (id: string | null) => void }) {
   const { t } = useTranslation("production");
   useTranslation("maintenance"); // libellés de la grille commune
   const [filter, filterState] = useListFilter();
-  const [late, setLate] = useState(false);
-  const [missing, setMissing] = useState(false);
+  // Le tableau de bord ouvre la liste déjà filtrée (?late=1, ?missing=1).
+  const [params] = useSearchParams();
+  const [late, setLate] = useState(params.get("late") === "1");
+  const [missing, setMissing] = useState(params.get("missing") === "1");
   const wanted = { ...(filter.search ? { search: filter.search } : {}), ...(filter.status ? { status: filter.status } : {}), ...(late ? { late } : {}), ...(missing ? { missing } : {}) };
   const list = useQuery({ queryKey: [...productionKeys.scope(tenant), "orders", "list", wanted],
     queryFn: () => rpc<{ total?: number; rows: ProductionOrder[] }>(tenant, "list", wanted), retry: false, placeholderData: keepPreviousData });
@@ -127,7 +132,7 @@ function OrderList({ tenant, context, selected, onSelect }: { tenant: string; co
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
       <CardTitle>{t("orders.title")}</CardTitle>
       <div className="flex flex-wrap items-center gap-2 max-md:w-full">
-        <ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0} onPick={exportRows}>{t("orders.export", { count: sel.chosen.length || grid.rows.length })}</ExportMenu>
+        {context.can_export && <ExportMenu size="sm" variant="outline" disabled={grid.rows.length === 0} onPick={exportRows}>{t("orders.export", { count: sel.chosen.length || grid.rows.length })}</ExportMenu>}
         {context.can_order && <Button size="sm" className="max-md:min-h-11" onClick={() => setCreating(true)}>{t("orders.newOrder")}</Button>}
       </div>
     </CardHeader>

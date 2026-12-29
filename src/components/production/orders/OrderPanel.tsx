@@ -18,7 +18,7 @@ import { formatDate, formatDateTime, localIsoDate } from "@/lib/locale-format";
 import { cn } from "@/lib/utils";
 import {
   num, orderCommands, productionOrderDocument, quantity, toReceive,
-  type Num, type OrderCommand, type OrderContext, type OrderStatus, type ProductionOrder,
+  type Num, type OrderCommand, type OrderContext, type OrderStatus, type ProductionOrder, workHours,
 } from "@/lib/production-orders";
 import { ConfirmForm, DecisionDialog, MoveForm, OrderForm, ProduceForm, ReceiveForm } from "./OrderForms";
 import { useOrderRun } from "./use-order-run";
@@ -131,9 +131,9 @@ export function OrderPanel({ tenant, id, context, onClose }: { tenant: string; i
           {!!o.confirmations?.length && <>
             <h3 className="text-sm font-semibold">{t("orders.confirmations")}</h3>
             <LinesTable label={t("orders.confirmations")} empty={t("orders.noLine")} columns={[{ label: t("orders.date"), primary: true, whole: true }, { label: t("orders.operation") },
-              { label: t("orders.yield"), numeric: true }, { label: t("orders.scrap"), numeric: true }, { label: t("orders.minutes"), numeric: true }, { label: t("orders.activity"), numeric: true },
+              { label: t("orders.yield"), numeric: true }, { label: t("orders.scrap"), numeric: true }, { label: t("orders.hours") }, { label: t("orders.minutes"), numeric: true }, { label: t("orders.activity"), numeric: true },
               { label: t("orders.by") }, { label: t("orders.action") }]}
-              rows={o.confirmations.map(cf => ({ key: cf.id, cells: [formatDate(cf.confirmation_date), operationName(cf.operation_id), quantity(cf.yield_quantity), quantity(cf.scrap_quantity),
+              rows={o.confirmations.map(cf => ({ key: cf.id, cells: [formatDate(cf.confirmation_date), operationName(cf.operation_id), quantity(cf.yield_quantity), quantity(cf.scrap_quantity), workHours(cf),
                 quantity(cf.minutes), quantity(cf.activity_value, 2), `${cf.actor_name ?? "—"}${cf.reason ? ` · ${cf.reason}` : ""}`,
                 cf.reversal_of ? t("orders.reversal") : cf.reversed ? t("orders.reversed") : exec ? <Button key="reverse" size="sm" variant="outline" className="max-md:min-h-11" disabled={pending}
                   onClick={() => setReversing({ action: "reverse_confirmation", confirmation_id: cf.id })}>{t("orders.reverse")}</Button> : null] }))} /></>}</> },
@@ -153,9 +153,9 @@ export function OrderPanel({ tenant, id, context, onClose }: { tenant: string; i
       ]} />
     </CardContent>
     {dialog === "edit" && <OrderForm context={context} order={o} busy={pending} onClose={close} onSubmit={data => act("update", { ...versioned, ...data })} />}
-    {dialog === "produce" && <ProduceForm {...form} />}
+    {dialog === "produce" && <ProduceForm {...form} timesRequired={context.settings?.confirmation_times_required === true} />}
     {(dialog === "issue" || dialog === "return") && <MoveForm {...form} action={dialog} />}
-    {dialog === "confirm" && <ConfirmForm {...form} autoReceipt={context.settings?.auto_receipt === true} />}
+    {dialog === "confirm" && <ConfirmForm {...form} autoReceipt={context.settings?.auto_receipt === true} timesRequired={context.settings?.confirmation_times_required === true} />}
     {dialog === "receive" && <ReceiveForm {...form} />}
     {dialog === "cancel" && <DecisionDialog title={t("orders.cancelTitle", { number: o.number })} reason confirm={t("orders.command.cancel")} busy={pending} onClose={close}
       onSubmit={data => act("cancel", { ...versioned, ...data })} />}

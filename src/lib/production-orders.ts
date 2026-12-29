@@ -1,6 +1,6 @@
 import { tr } from "@/i18n";
 import { dateFr, type DocumentPdf } from "@/lib/document-pdf";
-import { formatNumber } from "@/lib/locale-format";
+import { formatDate, formatNumber } from "@/lib/locale-format";
 
 /** Ordre de fabrication (V381 à V555) : types de la réponse, étape suivante et fiche imprimable. Aucun accès aux données ici. */
 export type Num = number | string;
@@ -12,7 +12,8 @@ export interface OrderComponent { id: string; position: number; item_code: strin
 export interface OrderOperation { id: string; position: number; name: string; work_center_code: string; planned_minutes: Num; confirmed_minutes: Num;
   hourly_rate: Num | null; yield_quantity: Num; scrap_quantity: Num; final: boolean }
 export interface OrderConfirmation { id: string; operation_id: string; confirmation_date: string; yield_quantity: Num; scrap_quantity: Num; minutes: Num;
-  activity_value: Num; final: boolean; reversed: boolean; reversal_of: string | null; reason: string | null; actor_name: string | null }
+  activity_value: Num; final: boolean; reversed: boolean; reversal_of: string | null; reason: string | null; actor_name: string | null;
+  /** Heures de travail à l'heure du site, « AAAA-MM-JJTHH:MM » (V557). */ started_local?: string | null; ended_local?: string | null }
 export interface OrderMovement { id: string; kind: "issue" | "return" | "receipt" | "receipt_return"; item_code: string; quantity: Num; unit_cost: Num;
   value: Num; movement_date: string; reversal_of?: string | null }
 export interface OrderEvent { seq: number; action: string; actor_name: string | null; created_at: string; data?: Record<string, unknown> }
@@ -26,9 +27,19 @@ export interface ProductionOrder {
   components?: OrderComponent[]; operations?: OrderOperation[]; confirmations?: OrderConfirmation[]; movements?: OrderMovement[]; events?: OrderEvent[];
 }
 export interface OrderContext {
-  tenant_id: string; can_order: boolean; can_execute: boolean; can_close: boolean; settings?: { auto_receipt?: boolean };
+  tenant_id: string; can_order: boolean; can_execute: boolean; can_close: boolean; can_export?: boolean; settings?: { auto_receipt?: boolean; confirmation_times_required?: boolean };
   versions: { id: string; code: string; name: string; item_code: string; item_name: string; site_name: string; unit_name: string }[];
   warehouses: { id: string; code: string; name: string }[];
+}
+
+export interface ProductionMonth { month: string; partial: boolean; on_time: number; late: number; no_due: number }
+/** Tableau de bord (V556). `wip` et `reviews` : absents sans droit de lecture, de préparation ou de clôture. */
+export interface ProductionDashboardData {
+  tenant_id: string; today: string;
+  orders: { created: number; released: number; completed: number; late: number; missing: number };
+  wip: { value: Num; month_end: string; month_total: Num; month_state: "none" | "to_post" | "posted" | "stale" } | null;
+  reviews: { boms: number; routings: number; versions: number } | null;
+  months: ProductionMonth[];
 }
 
 export const num = (value: Num | null | undefined) => Number(value ?? 0) || 0;
@@ -38,6 +49,20 @@ export const quantity = (value: Num | null | undefined, digits = 4) =>
   value === null || value === undefined || value === "" ? "—" : formatNumber(Number(value), { maximumFractionDigits: digits });
 /** Valeur proposée dans un champ, sans zéros ni erreur d'arrondi binaire. */
 export const proposal = (value: number) => String(Number(Math.max(value, 0).toFixed(9)));
+
+/** Minutes entre deux heures saisies ; null si l'une manque ou si la fin ne suit pas le début. */
+export function minutesBetween(start: string, end: string): number | null {
+  if (!start || !end) return null; // « :00Z » seul se lit comme une date sous Chromium.
+  const minutes = (Date.parse(`${end}:00Z`) - Date.parse(`${start}:00Z`)) / 60000;
+  return minutes > 0 ? minutes : null;
+}
+/** « 08:00 – 10:30 », ou les deux dates quand le travail passe minuit ou n'est pas daté du jour de la confirmation. */
+export function workHours(c: Pick<OrderConfirmation, "confirmation_date" | "started_local" | "ended_local">): string {
+  if (!c.started_local || !c.ended_local) return "—";
+  const [from, start] = c.started_local.split("T"), [to, end] = c.ended_local.split("T");
+  if (from === to && to === c.confirmation_date) return `${start} – ${end}`;
+  return `${formatDate(from)} ${start} – ${from === to ? "" : `${formatDate(to)} `}${end}`;
+}
 
 export const netIssued = (c: OrderComponent) => num(c.issued_quantity) - num(c.returned_quantity);
 export const remaining = (c: OrderComponent) => c.remaining !== undefined ? num(c.remaining) : Math.max(num(c.planned_quantity) - netIssued(c), 0);

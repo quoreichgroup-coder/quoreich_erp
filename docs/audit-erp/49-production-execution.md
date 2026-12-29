@@ -238,3 +238,28 @@ L'écran suit les standards Maintenance : `useGrid`, fiche latérale, une action
 Pièces jointes : type `production_order`, droit `production.order` ou `production.execute`, verrouillées à la clôture et à l'annulation.
 Les revues de nomenclature, de gamme et de version s'ouvrent aussi en panneau latéral. L'en-cours a son propre onglet.
 Tests : `production-workshop.sql`, `production-orders.test.ts`, `ProductionOrders.test.tsx`, parcours 136.
+
+## Rôles et pilotage (lot 4 après MVP, V556, 29/12/2026)
+
+| Défaut | Correction |
+|---|---|
+| D7, aucun rôle Production | `production_operator`, `production_planner`, `production_manager`, pour toutes les sociétés, sans `production.settings` ; droit `production.export` |
+| D20, menu | Transactions en quatre groupes ; prévisions et programme directeur quittent les Rapports, les anciennes adresses redirigent |
+| D25, réponses rejouables sans fin | `request_retention_days` (90, de 30 à 3650) ; chaque écriture efface au plus 20 réponses périmées de sa société |
+| D26, tableau de bord | `production_order('dashboard')` : chaque compteur suit le filtre de la liste qu'il ouvre |
+| D27, comptes rangés dans les Stocks | rôles `PRODUCTION_*` sous `PRD` ; Production → Paramètres → Comptabilisation, et transfert dans l'onglet Transactions |
+| D28, écrans figés | `production_signals`, une ligne par société, écrite à la validation ; relecture groupée (`production-refresh.ts`) |
+
+Les montants d'en-cours et les fiches à valider demandent `production.read`, `manage` ou `close`, comme leurs écrans.
+Un ordre est fini à la date de sa dernière confirmation. Sans date de besoin, son respect ne se mesure pas.
+Les rôles créés par une société qui lisaient déjà la Production reçoivent `production.export` : personne ne perd l'export.
+Tests : `production-pilotage.sql`, `ProductionDashboard.test.tsx`, `production-refresh.test.ts`, parcours 136.
+
+## Écrans au standard commun (lot séparé, 29/12/2026, sans migration)
+
+- **Listes** (`LedgerList`) : nomenclatures, gammes, versions, postes, besoins à convertir, en-cours et comptabilisations. Tri, filtres et ordre des colonnes dans les en-têtes, 15 lignes par page, fiche la plus récente d'abord.
+- **Paramètres** : une carte par sujet, chacune avec son motif et son enregistrement. Une saisie en cours demande confirmation avant de changer d'onglet ou de page.
+- **Cadre** : bandeau d'aide et badge « En développement ».
+- **Restent en tableau simple** : l'arbre de traçabilité, dont l'ordre porte le sens, et le programme directeur, lu page par page dans la base (un filtre d'écran ne verrait que les pages chargées).
+
+Tests : `ProductionSettingsCard.test.tsx`, `ProductionEngineering.test.tsx`, parcours 136 (accessibilité et anglais).
