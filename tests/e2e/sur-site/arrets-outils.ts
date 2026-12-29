@@ -20,8 +20,8 @@ export async function enregistrer(page: Page) {
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
 }
-/** Site « Site S » et poste « WS » rattaché à ce site. */
-export async function siteEtPoste(page: Page, S: string) {
+/** Site « Site S » et poste « WS » rattaché à ce site. Un ordre de fabrication ne se lance qu'avec un taux horaire. */
+export async function siteEtPoste(page: Page, S: string, taux?: string) {
   const d = page.getByRole("dialog");
   for (const module of ["Maintenance", "Production", "Downtime"]) await activer(page, module);
   await page.goto("/production/master-data?tab=sites");
@@ -32,6 +32,7 @@ export async function siteEtPoste(page: Page, S: string) {
   await page.getByRole("button", { name: "Nouveau poste" }).click();
   await d.getByLabel("Code (automatique si vide)").fill(`W${S}`);
   await d.getByLabel("Nom *").fill(`Concassage ${S}`);
+  if (taux) await d.getByLabel("Taux horaire (XOF)").fill(taux);
   await enregistrer(page);
   await page.goto("/production/master-data?tab=resources");
   await choisir(page, "Poste Maintenance", `W${S}`);

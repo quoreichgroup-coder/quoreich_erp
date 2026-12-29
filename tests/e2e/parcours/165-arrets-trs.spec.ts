@@ -83,7 +83,7 @@ test("TRS d'une presse à pavés, de la confirmation au rapport", async ({ page,
   await assurerRoleApprobateur(browser, info.project.use.baseURL, page, "Responsable de production");
 
   obs.etape("site, poste, dépôt et articles");
-  await siteEtPoste(page, S);
+  await siteEtPoste(page, S, "6000");
   await activer(page, "Gestion des stocks");
   await page.goto("/inventory/master-data?tab=warehouses");
   await page.getByRole("button", { name: "Nouveau dépôt" }).click();
