@@ -193,6 +193,35 @@ class SmartNotesApiIT {
   }
 
   @Test
+  @DisplayName("changement de société : la fonction étant en service des deux côtés, notes et calculs restent dans leur société")
+  void changementDeSociete() throws Exception {
+    allumer("GL");
+    String chemin = NOTES + "/" + poster(NOTES + "?module=GL", ADMIN, "{\"title\":\"Société A\"}", 200).get("id").asString();
+    String calculs = NOTES + "/calculations?module=GL";
+    poster(calculs, ADMIN, "{\"mode\":\"standard\",\"expression\":\"12*14500\",\"result\":\"174000\"}", 200);
+    PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", B, SECOND, "admin", B);
+    base("INSERT INTO tenant_modules(tenant_id, module_name, status) VALUES ('" + B + "', 'GL', 'active') ON CONFLICT DO NOTHING");
+    try {
+      rattacher(B);
+      allumer("GL");
+      for (String u : new String[] {ADMIN, ADMIN_B}) {
+        assertThat(notes(u, "GL", 200).get("total").asInt()).isZero();
+        assertThat(appeler(get(calculs), u, 200).size()).isZero();
+        appeler(put(chemin).param("module", "GL").content("{\"expected_version\":1,\"body\":\"x\"}"), u, 422);
+        appeler(delete(chemin).param("module", "GL").param("expectedVersion", "1"), u, 403);
+      }
+    } finally {
+      rattacher(A);
+    }
+    assertThat(notes(ADMIN, "GL", 200).get("rows").get(0).get("title").asString()).isEqualTo("Société A");
+    assertThat(appeler(get(calculs), ADMIN, 200).size()).isEqualTo(1);
+  }
+
+  private static void rattacher(String societe) {
+    base("UPDATE profiles SET tenant_id = '" + societe + "' WHERE id IN ('" + ADMIN + "', '" + SECOND + "')");
+  }
+
+  @Test
   @DisplayName("calculs : historique de l'auteur seul, contenu borné, 100 au plus, effaçable un par un ou en entier")
   void historiqueDesCalculs() throws Exception {
     String calculs = NOTES + "/calculations?module=GL";

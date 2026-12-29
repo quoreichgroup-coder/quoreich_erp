@@ -24,6 +24,9 @@ export const INSERT_TARGETS = {
   "procurement.requisition.unit_price": { module: "Procurement", unit: null, decimals: 2, max: 1_000_000_000_000, zero: true },
   // Ajustement de stock pas encore enregistré : la base refuse seulement zéro ; négatif = manquant.
   "inventory.adjustment.quantity": { module: "Inventory", unit: null, decimals: 2, max: 1_000_000_000, zero: false, signed: true },
+  // Écriture manuelle encore en saisie (V5 : numeric(18,2)). Un montant négatif se porte de l'autre côté, un zéro ne sert à rien.
+  "gl.entry.debit": { module: "GL", unit: null, decimals: 2, max: 1_000_000_000_000, zero: false },
+  "gl.entry.credit": { module: "GL", unit: null, decimals: 2, max: 1_000_000_000_000, zero: false },
 } as const satisfies Record<string, InsertTarget>;
 export type InsertField = keyof typeof INSERT_TARGETS;
 
