@@ -11,6 +11,8 @@ export interface InsertTarget {
   decimals: number;
   max: number;
   zero: boolean;
+  /** Le signe a un sens dans ce champ (excédent ou manquant) ; `max` borne alors la valeur sans son signe. */
+  signed?: boolean;
 }
 
 /** Bornes de la base (V265) : planned_hours numeric(10,2) de 0 à 10 000 ; planned_quantity numeric(18,2) supérieure à 0. */
@@ -20,10 +22,12 @@ export const INSERT_TARGETS = {
   // Demande d'achat en brouillon : la base n'y limite rien ; l'article peut imposer sa propre précision de quantité.
   "procurement.requisition.quantity": { module: "Procurement", unit: null, decimals: 2, max: 1_000_000_000, zero: false },
   "procurement.requisition.unit_price": { module: "Procurement", unit: null, decimals: 2, max: 1_000_000_000_000, zero: true },
+  // Ajustement de stock pas encore enregistré : la base refuse seulement zéro ; négatif = manquant.
+  "inventory.adjustment.quantity": { module: "Inventory", unit: null, decimals: 2, max: 1_000_000_000, zero: false, signed: true },
 } as const satisfies Record<string, InsertTarget>;
 export type InsertField = keyof typeof INSERT_TARGETS;
 
-/** Arrondi exact au plus proche, demi vers le haut : le texte décimal ne passe jamais par un nombre flottant. */
+/** Arrondi exact au plus proche, une moitié s'éloigne de zéro : le texte décimal ne passe jamais par un nombre flottant. */
 export function roundText(value: string, decimals: number): string {
   const [, sign, whole, fraction = ""] = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value) ?? [];
   if (whole === undefined) return value;
@@ -40,10 +44,10 @@ export type Fit = { value: string; rounded: boolean } | { refusal: InsertRefusal
 /** Le résultat tel que le champ le recevra, ou la raison du refus. */
 export function fitResult(result: { value: string; unit: string | null }, target: InsertTarget): Fit {
   if (result.unit !== null && result.unit !== target.unit) return { refusal: "unit" };
-  if (result.value.startsWith("-")) return { refusal: "negative" };
+  if (result.value.startsWith("-") && !target.signed) return { refusal: "negative" };
   const value = roundText(result.value, target.decimals);
   if (value === "0" && (!target.zero || result.value !== "0")) return { refusal: "zero" };
-  if (Number(value) > target.max) return { refusal: "too_large" };
+  if (Math.abs(Number(value)) > target.max) return { refusal: "too_large" };
   return { value, rounded: value !== result.value };
 }
 

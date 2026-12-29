@@ -43,4 +43,12 @@ describe("insertion d'un résultat", () => {
     expect("value" in fit && decimalPrice(fit.value.replace(".", ","))).toBe("1234567.89");
     expect(fitResult(of("0"), INSERT_TARGETS["procurement.requisition.unit_price"])).toEqual({ value: "0", rounded: false });
   });
+  it("ajustement de stock : un manquant est négatif, zéro et l'excès sont refusés dans les deux sens", () => {
+    const target = INSERT_TARGETS["inventory.adjustment.quantity"];
+    expect(fitResult(of("-2"), target)).toEqual({ value: "-2", rounded: false });
+    expect(fitResult(of("-2.5"), { ...target, decimals: 0 })).toEqual({ value: "-3", rounded: true });
+    expect(fitResult(of("-0.4"), { ...target, decimals: 0 })).toEqual({ refusal: "zero" });
+    expect(fitResult(of("-1000000001"), target)).toEqual({ refusal: "too_large" });
+    expect(fitResult(of("-2", "kg"), target)).toEqual({ refusal: "unit" });
+  });
 });
