@@ -68,7 +68,7 @@ test("structures de codification : postes techniques guidés et équipement num�
   await page.getByRole("option", { name: "Parc administratif" }).click();
   await e.getByRole("button", { name: "Enregistrer" }).click();
   await expect(e).toBeHidden();
-  await page.locator("#eam-equipment-search").fill(equipement);
+  await page.getByRole("searchbox", { name: "Rechercher un équipement" }).fill(equipement);
   await expect(page.getByRole("row").filter({ hasText: equipement }).first()).toContainText(/EQ-\d{6}/);
 
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
