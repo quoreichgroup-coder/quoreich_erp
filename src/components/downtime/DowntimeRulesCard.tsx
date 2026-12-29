@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeMasterRequest } from "@/api/downtime";
+import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
+import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downtimeMasterKey, useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { downtimeStopsKey } from "@/hooks/use-downtime-stops";
+import { notifyDone } from "@/lib/maintenance-feedback";
 import type { DowntimeRules } from "@/lib/downtime-master";
 
 const TABS = ["calculation", "entry", "approval"] as const;
@@ -19,17 +22,17 @@ export function DowntimeRulesCard({ tenant, canEdit }: { tenant: string; canEdit
   const { t } = useTranslation("downtime");
   const master = useDowntimeMaster(tenant);
   if (master.isPending) return <p role="status">{t("loading")}</p>;
-  if (master.isError) return <div role="alert" className="space-y-2"><p>{master.error.message}</p>
-    <Button variant="outline" onClick={() => void master.refetch()}>{t("retry")}</Button></div>;
-  return <Card><CardContent className="pt-6"><RulesForm key={master.data.settings.version} tenant={tenant} canEdit={canEdit} rules={master.data.settings} /></CardContent></Card>;
+  if (!master.data) return <LoadError query={master} />;
+  return <Card><CardContent className="pt-6"><UnsavedZone version={master.data.settings.version}><RulesForm tenant={tenant} canEdit={canEdit} rules={master.data.settings} /></UnsavedZone></CardContent></Card>;
 }
 
 function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolean; rules: DowntimeRules }) {
   const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
+  const { saved } = useUnsavedZone();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((value) => value === params.get("tab")) ?? "calculation";
-  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? "") });
+  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? ""), long_stop_hours: String(rules.long_stop_hours ?? "") });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -39,11 +42,13 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
     try {
       await downtimeMasterRequest(tenant, "save_settings", form);
       await Promise.all([downtimeMasterKey(tenant), downtimeStopsKey(tenant)].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+      saved();
+      notifyDone(t("done.rules"));
     } catch (refusal) {
       setError(refusal instanceof Error ? refusal.message : t("actionFailed"));
     } finally { setBusy(false); }
   }
-  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack") => <label className="flex min-h-10 items-center gap-2 text-sm">
+  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack" | "publication_second_person") => <label className="flex min-h-10 items-center gap-2 text-sm">
     <input type="checkbox" checked={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />{t(`rules.${name}`)}</label>;
 
   return <form onSubmit={(event) => void save(event)}><fieldset disabled={!canEdit || busy} className="min-w-0 space-y-4">
@@ -68,6 +73,11 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
       <TabsContent value="approval" className="space-y-2">
         <p className="text-sm text-muted-foreground">{t("rules.approvalHelp")}</p>
         {check("approval_second_person")}{check("approval_requires_proof")}{check("approval_requires_ack")}
+        <h3 className="pt-3 text-sm font-semibold">{t("official.title")}</h3>
+        <p className="text-sm text-muted-foreground">{t("rules.publicationHelp")}</p>
+        <div className="max-w-sm"><Label htmlFor="dt-r-long">{t("rules.long_stop_hours")}</Label>
+          <Input id="dt-r-long" type="number" min={1} max={8760} placeholder={t("rules.noCheck")} value={form.long_stop_hours} onChange={(event) => setForm({ ...form, long_stop_hours: event.target.value })} /></div>
+        {check("publication_second_person")}
       </TabsContent>
     </Tabs>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

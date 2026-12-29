@@ -3,12 +3,15 @@ import { downtimeStopRequest } from "@/api/downtime";
 import type { DowntimeRegister, DowntimeStop, DowntimeStopDetail } from "@/lib/downtime-stops";
 
 export const downtimeStopsKey = (tenant: string) => ["downtime-stops", tenant];
-export type StopFilter = { status: string; point_id: string; from: string; to: string; to_qualify: boolean };
+/** `todo` : encore ouvert, sans motif, ou de durée à vérifier. */
+export type StopFilter = { status: string; point_id: string; from: string; to: string; to_qualify: boolean; search: string; todo?: boolean; to_review?: boolean };
+export const NO_FILTER: StopFilter = { status: "", point_id: "", from: "", to: "", to_qualify: false, search: "" };
 
-export function useDowntimeRegister(tenant: string, filter: StopFilter, offset: number) {
+/** Les 500 arrêts les plus récents du filtre ; `total` dit s'il en existe d'autres. */
+export function useDowntimeRegister(tenant: string, filter: StopFilter, limit = 500) {
   return useQuery({
-    queryKey: [...downtimeStopsKey(tenant), "register", filter, offset], retry: false, placeholderData: keepPreviousData,
-    queryFn: () => downtimeStopRequest<DowntimeRegister>(tenant, "snapshot", { ...filter, limit: 25, offset }),
+    queryKey: [...downtimeStopsKey(tenant), "register", filter, limit], retry: false, placeholderData: keepPreviousData,
+    queryFn: () => downtimeStopRequest<DowntimeRegister>(tenant, "snapshot", { ...filter, limit, offset: 0 }),
   });
 }
 
@@ -19,12 +22,12 @@ export function useDowntimeStop(tenant: string, id: string) {
   });
 }
 
-/** Toutes les pages du filtre : un export ne doit jamais s'arrêter à la page affichée. */
+/** Toutes les pages du filtre : un export ne doit jamais s'arrêter aux lignes chargées. */
 export async function allStops(tenant: string, filter: StopFilter): Promise<DowntimeStop[]> {
   const stops = new Map<string, DowntimeStop>();
-  for (let offset = 0; ; offset += 100) {
-    const page = await downtimeStopRequest<DowntimeRegister>(tenant, "snapshot", { ...filter, limit: 100, offset });
+  for (let offset = 0; ; offset += 2000) {
+    const page = await downtimeStopRequest<DowntimeRegister>(tenant, "snapshot", { ...filter, limit: 2000, offset });
     page.stops.forEach((stop) => stops.set(stop.id, stop));
-    if (page.stops.length < 100 || offset + 100 >= page.total) return [...stops.values()];
+    if (page.stops.length < 2000 || offset + 2000 >= page.total) return [...stops.values()];
   }
 }

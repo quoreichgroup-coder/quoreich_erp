@@ -137,3 +137,34 @@ Décisions du propriétaire : renvoi avec motif sans circuit de contestation (D3
 - **Limite jusqu'au lot C** : le rapport général reste recalculé, même pour un quart approuvé. L'écran le dit.
 
 Preuves : `DowntimeQuartIT`, `DowntimeConcurrenceIT`, `DowntimeShifts.test.tsx`, `downtime-shifts.test.ts`, parcours 161.
+
+## V564 : standards communs (29 décembre 2026)
+
+Décision du propriétaire : appliquer à tout le module les standards de la Maintenance. Ni publié, ni déployé.
+
+- **Listes** : `LedgerList` (tri, filtres, 15 lignes par page, téléphone). La base borne la lecture : 500 lignes, 2 000 au plus ; `total` dit s'il en reste et l'écran l'annonce.
+- **Recherche** : `search` et `todo` (ouvert ou sans motif) dans `downtime_stop('snapshot')`.
+- **Adresse** : `?stop=`, `?record=jour_ligne_quart`, `?situation=`, `?tab=`.
+- **Actions groupées** : un appel contrôlé par pièce. Le motif commun ne touche qu'un arrêt d'une part sans motif. L'approbation groupée n'existe pas : `approve` exige l'empreinte affichée.
+- **Saisie protégée** : `DowntimeSheet`, `FormDialog` et `UnsavedZone`.
+- **Temps réel** : `downtime_signals`, une ligne par société, sans aucun détail. Les tables d'arrêts restent fermées. Relecture regroupée dans `downtime-refresh.ts`.
+- **Droit** : `downtime.export`, donné à tout rôle qui avait `downtime.read`.
+
+Preuves : `DowntimeArretsReelsIT`, tests des écrans, parcours 136, 137, 138, 160, 161 et 162.
+
+## V565 et V566 : rapport officiel, durées à vérifier (lot C, 29 décembre 2026)
+
+Décisions du propriétaire : un seul avis par arrêt (D4), une durée anormale bloque le rapport officiel sauf correction ou acceptation motivée (D7, 24 h réglables), l'approbateur d'un quart peut publier (D10, réglable). Ni publié, ni déployé.
+
+- **Source unique** : `qerp_module_internal.dt_official` additionne les photographies des quarts approuvés. Il ne relit jamais un arrêt pour mesurer. L'aperçu et la publication lisent la même fonction.
+- **Règles différentes** : chaque quart garde la règle de son approbation. On additionne ses minutes requises et retenues ; on ne recalcule pas.
+- **Temps sans preuve** : disponibilité vide, aucune fourchette.
+- **Arrêt sur deux quarts** : compté une fois, grâce aux `stop_ids` gardés avec les causes de la photographie (V565). Un quart approuvé avant V565 n'en a pas : il faut le rouvrir et l'approuver de nouveau.
+- **Bloqueurs** : quart non approuvé, ligne suivie sans quart, quart approuvé puis remplacé, photographie sans causes, durée à vérifier, même personne (si réglé).
+- **Versions** : `downtime_reports` (numéro `RAR-`), `downtime_report_versions` (contenu figé), `downtime_report_shifts` (quart et révision lus). « À réviser » se déduit de ces révisions, sans rien écrire.
+- **Concurrence** : publications en file par société, quarts verrouillés en partage, empreinte `seen` et version attendue (40001).
+- **Durée acceptée** : `downtime_stop_reviews`, valable pour les heures acceptées seulement.
+- **Droit** : `downtime.publish` (administrateur, Responsable des arrêts).
+- **Mesure** : un an, dix lignes, trois quarts, soit 10 950 quarts : 2 à 3 secondes sur le poste.
+
+Preuves : `DowntimeOfficielIT`, `DowntimeConcurrenceIT`, `DowntimeOfficial.test.tsx`, parcours 163.
