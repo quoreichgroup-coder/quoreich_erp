@@ -369,7 +369,7 @@
     "save": "Enregistrer",
     "done": "Terminer"
   },
-  "smart_notes": { "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.", "open": "Mes notes" },
+  "smart_notes": { "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.", "open": "Mes notes", "short": "Notes" },
   "account": {
     "menu": "Compte utilisateur",
     "appearance": "Apparence",
