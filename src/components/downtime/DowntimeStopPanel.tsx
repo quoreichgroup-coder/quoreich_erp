@@ -18,13 +18,13 @@ type WorkProps = { tenant: string; stop: DowntimeStop; editable: boolean; busy: 
 
 /** Un arrêt en panneau : reprise, heures corrigées, parts de motif, avis de maintenance, découpe par quart, pièces et historique. */
 export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { tenant: string; id: string; rights: DowntimeRights; reasons: DowntimeReason[]; onClose: () => void }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
   const detail = useDowntimeStop(tenant, id);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const stop = detail.data?.stop;
-  const when = (value: string | null) => showSiteTime(value, i18n.language);
+  const when = (value: string | null) => showSiteTime(value);
   const send: Send = async (action, payload = {}) => {
     if (!stop || busy) return;
     setBusy(true);
@@ -61,7 +61,7 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
 }
 
 function Qualification({ stop, reasons, editable, busy, send }: WorkProps & { reasons: DowntimeReason[] }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const [parts, setParts] = useState<PartDraft[]>(() => partDrafts(stop));
   const [ended, setEnded] = useState(() => siteNow(stop.timezone));
   const choices = reasonsFor(reasons, stop.point_id, stop.segments.map((part) => part.reason_id));
@@ -72,7 +72,7 @@ function Qualification({ stop, reasons, editable, busy, send }: WorkProps & { re
       <Button type="submit" disabled={busy}>{t("stops.resume")}</Button></form>}
     <section aria-label={t("stops.parts")} className="space-y-2"><h3 className="font-semibold">{t("stops.parts")}</h3>
       {!editable ? <ul className="space-y-1">{stop.segments.map((part) => <li key={part.from}>
-        {showSiteTime(part.from, i18n.language)} → {showSiteTime(part.until, i18n.language)} · {duration(part.minutes)} · {part.reason_name ?? t("stops.toQualify")}
+        {showSiteTime(part.from)} → {showSiteTime(part.until)} · {duration(part.minutes)} · {part.reason_name ?? t("stops.toQualify")}
         {` (${t(`master.elements.${part.time_element}`)})`}{part.note && ` · ${part.note}`}</li>)}</ul>
         : <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); void send("qualify", { segments: partsPayload(parts) }); }}>
           {parts.map((part, index) => {

@@ -24,7 +24,7 @@ const MEASURES = ["required", "retained", "minor", "scheduled", "flow", "unknown
 
 /** Indicateurs provisoires (V434) : les sept derniers jours au tableau de bord, période et filtres au rapport. */
 export function DowntimeReport({ tenant, view, rights }: { tenant: string; view: "overview" | "reporting"; rights: DowntimeRights }) {
-  const { t, i18n } = useTranslation("downtime");
+  const { t } = useTranslation("downtime");
   const [filter, setFilter] = useState(() => lastSevenDays());
   const [cause, setCause] = useState<DowntimeCause>();
   const [opened, setOpened] = useState<string>();
@@ -159,8 +159,8 @@ export function DowntimeReport({ tenant, view, rights }: { tenant: string; view:
             .map((key) => <TableHead key={key}>{t(`stops.columns.${key}`)}</TableHead>)}</TableRow></TableHeader>
             <TableBody>{contributions.data.stops.map((stop) => <TableRow key={stop.id}>
               <TableCell><Button variant="link" className="h-auto p-0" onClick={() => setOpened(stop.id)}>{stop.number}</Button></TableCell>
-              <TableCell>{stop.line_code} · {stop.point_code}</TableCell><TableCell>{showSiteTime(stop.started, i18n.language)}</TableCell>
-              <TableCell>{showSiteTime(stop.ended, i18n.language)}</TableCell><TableCell className="whitespace-nowrap tabular-nums">{duration(stop.minutes)}</TableCell></TableRow>)}</TableBody></Table>
+              <TableCell>{stop.line_code} · {stop.point_code}</TableCell><TableCell>{showSiteTime(stop.started)}</TableCell>
+              <TableCell>{showSiteTime(stop.ended)}</TableCell><TableCell className="whitespace-nowrap tabular-nums">{duration(stop.minutes)}</TableCell></TableRow>)}</TableBody></Table>
           {contributions.data.total > contributions.data.stops.length && <p className="text-sm">{t("report.contributionsLimit", { shown: contributions.data.stops.length })}</p>}</>}
       </SheetContent></Sheet>
     {opened && <DowntimeStopPanel key={opened} tenant={tenant} id={opened} rights={rights} reasons={master.data?.reasons ?? []} onClose={() => setOpened(undefined)} />}

@@ -27,7 +27,7 @@
     },
     "shifts": {
       "title": "Arrêts — Quarts",
-      "description": "Relève : les arrêts et la disponibilité d'un quart."
+      "description": "Soumettre un quart, en accuser réception, l'approuver."
     }
   },
   "importCsv": "Import CSV",
@@ -189,10 +189,15 @@
     "exclude_scheduled": "Retirer les arrêts planifiés et le flux du temps requis",
     "tabs": {
       "calculation": "Calcul",
-      "entry": "Saisie"
+      "entry": "Saisie",
+      "approval": "Approbation"
     },
     "calculationHelp": "Changer une règle recalcule aussi les périodes passées.",
-    "entryHelp": "Ces règles s'appliquent aux nouvelles saisies et aux corrections."
+    "entryHelp": "Ces règles s'appliquent aux nouvelles saisies et aux corrections.",
+    "approvalHelp": "Un quart approuvé garde ses chiffres et ses arrêts : il faut le faire rouvrir pour les changer.",
+    "approval_second_person": "Une autre personne que celle qui a soumis approuve le quart",
+    "approval_requires_proof": "Refuser l'approbation s'il reste du temps sans preuve",
+    "approval_requires_ack": "Refuser l'approbation sans accusé de l'équipe suivante"
   },
   "stops": {
     "title": "Registre des arrêts",
@@ -359,9 +364,11 @@
   },
   "noAccess": "Il faut le droit de consulter les arrêts.",
   "shifts": {
-    "title": "Relève du quart",
-    "day": "Jour de production",
+    "title": "Quarts",
+    "document": "Relevé de quart",
     "noShift": "Aucun quart actif : créez-en un dans Données de base.",
+    "none": "Aucun quart sur cette période.",
+    "allLines": "Toutes",
     "journal": "Arrêts du quart",
     "empty": "Aucun arrêt pendant ce quart.",
     "portion": "Durée dans le quart",
@@ -372,7 +379,82 @@
       "required": "Temps requis",
       "stopped": "Temps d'arrêt",
       "unknown": "Temps sans preuve"
-    }
+    },
+    "columns": {
+      "day": "Jour",
+      "shift": "Quart",
+      "line": "Ligne",
+      "status": "Statut",
+      "acknowledged": "Accusé de réception",
+      "stops": "Arrêts",
+      "todo": "À traiter"
+    },
+    "statuses": {
+      "OPEN": "En cours",
+      "SUBMITTED": "Soumis",
+      "APPROVED": "Approuvé",
+      "RETURNED": "Renvoyé"
+    },
+    "toSubmit": "À soumettre",
+    "notSubmitted": "Non soumis",
+    "openOf": "Ouvrir le quart {{shift}} du {{day}}, ligne {{line}}",
+    "ackDone": "Reçu",
+    "ackMissing": "En attente",
+    "todo": {
+      "open": "Arrêts ouverts : {{n}}",
+      "qualify": "À qualifier : {{n}}",
+      "unknown": "Sans preuve : {{time}}"
+    },
+    "provisional": "Chiffres provisoires, recalculés à chaque changement jusqu'à l'approbation.",
+    "frozen": "Révision {{n}}, approuvée par {{name}} le {{at}}. Ces chiffres ne changent plus. Le rapport général reste recalculé.",
+    "returnedFor": "À reprendre : {{reason}}",
+    "notes": "Consignes pour l'équipe suivante",
+    "notesHint": "Ce que l'équipe suivante doit savoir",
+    "noNotes": "Aucune consigne.",
+    "ackNote": "Remarque de l'équipe suivante : {{note}}",
+    "saveNotes": "Enregistrer les consignes",
+    "submit": "Soumettre le quart",
+    "submitAfter": "Le quart se soumet après {{at}}.",
+    "acknowledge": "Accuser réception",
+    "approve": "Approuver",
+    "return": "Renvoyer",
+    "reopen": "Rouvrir",
+    "remark": "Remarque (facultative)",
+    "help": {
+      "acknowledge": "Vous confirmez avoir lu les consignes et l'état des machines.",
+      "return": "Le quart revient à l'équipe, avec ce motif.",
+      "reopen": "Le quart redevient modifiable. La révision approuvée est conservée."
+    },
+    "beforeApproval": "Avant d'approuver",
+    "blockers": {
+      "no_shift": "Ce quart n'existe plus ce jour-là dans les données de base.",
+      "no_proof": "Il reste du temps sans preuve de marche ou d'arrêt : complétez les constats.",
+      "no_reason": "Des arrêts n'ont pas de motif.",
+      "no_ack": "L'équipe suivante n'a pas accusé réception.",
+      "same_person": "Vous avez soumis ce quart : une autre personne doit l'approuver."
+    },
+    "hours": "Horaire",
+    "breaks": "Pauses",
+    "submittedBy": "Soumis par",
+    "acknowledgedBy": "Reçu par",
+    "approvedBy": "Approuvé par",
+    "revision": "Révision {{n}}",
+    "shown": "Version affichée",
+    "current": "Version actuelle",
+    "actions": {
+      "save_notes": "Consignes enregistrées",
+      "submit": "Soumis",
+      "acknowledge": "Réception accusée",
+      "approve": "Approuvé",
+      "return": "Renvoyé",
+      "reopen": "Rouvert"
+    },
+    "maintenance": "Maintenance en ce moment",
+    "permits": {
+      "draft": "Permis à délivrer",
+      "issued": "Permis délivré"
+    },
+    "validTo": "valable jusqu'au {{at}}"
   },
   "checks": {
     "title": "Constats de {{code}}",
@@ -391,5 +473,10 @@
     "withdrawReason": "Motif du retrait",
     "confirmWithdraw": "Confirmer le retrait",
     "withdrawn": "Retiré le {{at}} : {{reason}}"
+  },
+  "tabs": {
+    "nav": "Pièces de la page Transactions",
+    "stops": "Arrêts",
+    "shifts": "Quarts"
   }
 }

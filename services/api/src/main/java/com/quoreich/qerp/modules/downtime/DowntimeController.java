@@ -64,4 +64,13 @@ public class DowntimeController {
     }
     return sql.call("downtime_report", Map.of("_action", action, "_data", body));
   }
+
+  @PostMapping("/shift/{action}")
+  @Operation(operationId = "downtimeShift", summary = "Relevé d'un quart : consignes, soumission, accusé de réception, approbation et réouverture")
+  public JsonNode shift(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("list", "detail", "save_notes", "submit", "acknowledge", "approve", "return", "reopen").contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_shift", Map.of("_action", action, "_data", body));
+  }
 }
