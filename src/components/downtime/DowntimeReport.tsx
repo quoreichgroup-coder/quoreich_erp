@@ -12,6 +12,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
+import { useOfficialReports } from "@/hooks/use-downtime-official";
 import { useDowntimeContributions, useDowntimeReport } from "@/hooks/use-downtime-report";
 import { useDowntimeShifts } from "@/hooks/use-downtime-shifts";
 import { NO_FILTER, useDowntimeRegister } from "@/hooks/use-downtime-stops";
@@ -144,7 +145,7 @@ export function DowntimeReport({ tenant, view, rights }: { tenant: string; view:
       <CardContent>{to ? <Link to={to} aria-label={`${t(`report.cards.${key}`)} : ${value}`} className="text-2xl font-bold underline-offset-4 hover:underline">{value}</Link> : <strong className="text-2xl">{value}</strong>}
         <p className="text-xs text-muted-foreground">{help}</p></CardContent></Card>)}</div>
     {view === "overview" ? <>
-      <Todo tenant={tenant} filter={filter} open={register.data?.open} toQualify={register.data?.to_qualify} unknown={register.data && count("UNKNOWN")} />
+      <Todo tenant={tenant} filter={filter} open={register.data?.open} toQualify={register.data?.to_qualify} review={register.data?.to_review} noShift={register.data?.lines_without_shift.length} unknown={register.data && count("UNKNOWN")} />
       <div className="flex flex-wrap items-center gap-3 text-sm">
         {register.data && <span>{t("report.states", { running: count("RUNNING"), stopped: count("STOPPED"), unknown: count("UNKNOWN") })}</span>}
         <Button size="sm" variant="outline" asChild><Link to="/downtime/control">{t("report.toControl")}</Link></Button>
@@ -170,12 +171,15 @@ export function DowntimeReport({ tenant, view, rights }: { tenant: string; view:
 }
 
 /** Ce qui attend quelqu'un, en un regard ; chaque ligne ouvre la liste filtrée. */
-function Todo({ tenant, filter, open, toQualify, unknown }: { tenant: string; filter: ReportFilter; open?: number; toQualify?: number; unknown?: number }) {
+function Todo({ tenant, filter, open, toQualify, review, noShift, unknown }: { tenant: string; filter: ReportFilter; open?: number; toQualify?: number; review?: number; noShift?: number; unknown?: number }) {
   const { t } = useTranslation("downtime");
   const shifts = useDowntimeShifts(tenant, { from: filter.from, to: filter.to, line_id: "", status: "" }).data;
+  const revise = useOfficialReports(tenant, "", 1).data?.to_revise;
   const ended = shifts?.shifts.filter((row) => row.status === "OPEN" && row.ended).length;
-  const items = [["open", open, "/downtime/transactions?situation=open"], ["qualify", toQualify, "/downtime/transactions?situation=qualify"], ["unknown", unknown, "/downtime/control?tab=points"],
-    ["submit", ended, "/downtime/control?tab=shifts"], ["returned", shifts?.counts.RETURNED, "/downtime/shifts?status=RETURNED"], ["approve", shifts?.counts.SUBMITTED, "/downtime/shifts?status=SUBMITTED"]] as const;
+  const items = [["open", open, "/downtime/transactions?situation=open"], ["qualify", toQualify, "/downtime/transactions?situation=qualify"], ["review", review, "/downtime/transactions?situation=review"], ["unknown", unknown, "/downtime/control?tab=points"],
+    ["noShift", noShift, "/downtime/control?tab=points"],
+    ["submit", ended, "/downtime/control?tab=shifts"], ["returned", shifts?.counts.RETURNED, "/downtime/shifts?status=RETURNED"], ["approve", shifts?.counts.SUBMITTED, "/downtime/shifts?status=SUBMITTED"],
+    ["revise", revise, "/downtime/reporting?tab=official&status=TO_REVISE"]] as const;
   const waiting = items.filter(([, count]) => count);
   return <Card><CardHeader className="pb-2"><CardTitle className="text-base">{t("todo.title")}</CardTitle></CardHeader><CardContent>
     {items.every(([, count]) => count !== undefined) && waiting.length === 0 ? <p className="text-sm">{t("todo.none")}</p>

@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/locale-format";
 /** Relevés de quart (V563). Un quart sans relevé est simplement « en cours » : rien n'existe en base avant le premier geste. */
 export const SHIFT_STATUSES = ["OPEN", "SUBMITTED", "RETURNED", "APPROVED"] as const;
 export type ShiftStatus = (typeof SHIFT_STATUSES)[number];
-export type ShiftRights = DowntimeRights & { approve: boolean; reopen: boolean };
+export type ShiftRights = DowntimeRights & { reopen: boolean; publish: boolean };
 export type ShiftKey = { line_id: string; day: string; shift_id: string };
 export type ShiftFilter = { from: string; to: string; line_id: string; status: string };
 export type ShiftRow = ShiftKey & {

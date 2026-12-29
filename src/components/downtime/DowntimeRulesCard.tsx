@@ -32,7 +32,7 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
   const { saved } = useUnsavedZone();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((value) => value === params.get("tab")) ?? "calculation";
-  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? "") });
+  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? ""), long_stop_hours: String(rules.long_stop_hours ?? "") });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -48,7 +48,7 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
       setError(refusal instanceof Error ? refusal.message : t("actionFailed"));
     } finally { setBusy(false); }
   }
-  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack") => <label className="flex min-h-10 items-center gap-2 text-sm">
+  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack" | "publication_second_person") => <label className="flex min-h-10 items-center gap-2 text-sm">
     <input type="checkbox" checked={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />{t(`rules.${name}`)}</label>;
 
   return <form onSubmit={(event) => void save(event)}><fieldset disabled={!canEdit || busy} className="min-w-0 space-y-4">
@@ -73,6 +73,11 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
       <TabsContent value="approval" className="space-y-2">
         <p className="text-sm text-muted-foreground">{t("rules.approvalHelp")}</p>
         {check("approval_second_person")}{check("approval_requires_proof")}{check("approval_requires_ack")}
+        <h3 className="pt-3 text-sm font-semibold">{t("official.title")}</h3>
+        <p className="text-sm text-muted-foreground">{t("rules.publicationHelp")}</p>
+        <div className="max-w-sm"><Label htmlFor="dt-r-long">{t("rules.long_stop_hours")}</Label>
+          <Input id="dt-r-long" type="number" min={1} max={8760} placeholder={t("rules.noCheck")} value={form.long_stop_hours} onChange={(event) => setForm({ ...form, long_stop_hours: event.target.value })} /></div>
+        {check("publication_second_person")}
       </TabsContent>
     </Tabs>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

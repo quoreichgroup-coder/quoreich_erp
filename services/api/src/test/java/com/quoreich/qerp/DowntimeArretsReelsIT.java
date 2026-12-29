@@ -13,7 +13,7 @@ class DowntimeArretsReelsIT {
   private static final String A = PostgresFixture.ALPHA_TENANT;
   private static final String B = PostgresFixture.BETA_TENANT;
   private static final String ADMIN = PostgresFixture.ALPHA_USER;
-  private static final String VIEWER = "eeeeeeee-0000-0000-0000-000000000433";
+  static final String VIEWER = "eeeeeeee-0000-0000-0000-000000000433";
   private static final String S1 = "aaaa0433-0000-0000-0000-000000000001";
   private static final String W1 = "aaaa0433-0000-0000-0000-000000000011";
   private static final String W2 = "aaaa0433-0000-0000-0000-000000000012";

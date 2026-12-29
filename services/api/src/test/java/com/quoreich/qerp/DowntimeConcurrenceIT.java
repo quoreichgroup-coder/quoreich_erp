@@ -57,6 +57,12 @@ class DowntimeConcurrenceIT {
     PostgresFixture.execute(url, "BEGIN;" + String.format(qui, "true") + "SELECT downtime_shift('reopen'," + releve("2", "NULL") + "||'{\"reason\":\"Essai\"}');SELECT downtime_shift('submit'," + releve("3", "NULL") + "); COMMIT;");
     seconde(url, qui, approuver.replace("'version',1", "'version',4"), String.format(action, "declare", "2026-03-02T16:00", "'2026-03-02T17:00'"), "faites-le rouvrir");
     assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM downtime_shift_revisions")).isEqualTo(2);
+    // V566 : deux publications, puis une réouverture suivie d'une publication. La seconde lit toujours ce que la première a enregistré.
+    String portee = "jsonb_build_object('expected_tenant','" + A + "','site_id','" + S1 + "','from','2026-03-02','to','2026-03-02')";
+    String publier = "SELECT downtime_official('publish'," + portee + "||jsonb_build_object('version',%s,'reason','Essai','seen',downtime_official('preview'," + portee + ")->'seen'))";
+    seconde(url, qui, String.format(publier, "0"), String.format(publier, "0"), "publié entre-temps");
+    seconde(url, qui, "SELECT downtime_shift('reopen'," + releve("5", "NULL") + "||'{\"reason\":\"Essai\"}')", String.format(publier, "1"), "ne sont pas approuvés");
+    assertThat(PostgresFixture.countAsAdmin(DB, "SELECT count(*) FROM downtime_report_versions")).isEqualTo(1);
   }
 
   private static String releve(String version, String vu) {

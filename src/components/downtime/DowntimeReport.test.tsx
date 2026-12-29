@@ -6,8 +6,9 @@ import { lastSevenDays, paretoRows, type DowntimeCause, type DowntimeMeasures, t
 import { DowntimeReport } from "./DowntimeReport";
 
 const request = vi.hoisted(() => vi.fn());
+const official = vi.hoisted(() => vi.fn(async () => ({ tenant_id: "t-1", total: 0, to_revise: 2, reports: [] })));
 const exported = vi.hoisted(() => vi.fn());
-vi.mock("@/api/downtime", () => ({ downtimeReportRequest: request, downtimeStopRequest: request, downtimeShiftRequest: request }));
+vi.mock("@/api/downtime", () => ({ downtimeReportRequest: request, downtimeStopRequest: request, downtimeShiftRequest: request, downtimeOfficialRequest: official }));
 vi.mock("@/lib/table-export", async (original) => ({ ...(await original<object>()), exportTable: exported }));
 vi.mock("@/components/downtime/DowntimeTrend", () => ({ default: () => <p>courbe</p> }));
 vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data: {
@@ -25,7 +26,7 @@ const cause = (over: Partial<DowntimeCause> = {}): DowntimeCause => ({
 let summary: DowntimeReportData;
 const sent = (action: string) => request.mock.calls.filter(([, name]) => name === action).map(([, , data]) => data as Record<string, unknown>);
 const show = (view: "overview" | "reporting" = "reporting", tab = "availability") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/downtime/reporting?tab=${tab}`]}>
-  <DowntimeReport tenant="t-1" view={view} rights={{ observe: true, declare: true, correct: true, notify: true, export: true }} /></MemoryRouter></QueryClientProvider>);
+  <DowntimeReport tenant="t-1" view={view} rights={{ observe: true, declare: true, correct: true, notify: true, approve: true, export: true }} /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {
   summary = {
@@ -43,7 +44,7 @@ beforeEach(() => {
   request.mockImplementation(async (_tenant: string, action: string) => action === "summary" ? summary
     : action === "contributions" ? { tenant_id: "t-1", total: 1, minutes: 25, stops: [{ id: "s1", number: "ARR-2026-00001", status: "CLOSED", point_code: "P1", line_code: "L1", started: "2026-03-02T08:00", ended: "2026-03-02T08:25", minutes: 25 }] }
       : action === "list" ? { total: 3, counts: { OPEN: 1, SUBMITTED: 2, APPROVED: 0, RETURNED: 0 }, shifts: [{ status: "OPEN", ended: true }, { status: "SUBMITTED", ended: true }, { status: "SUBMITTED", ended: true }] }
-      : { tenant_id: "t-1", total: 0, open: 4, to_qualify: 0, stops: [], points: [{ id: "p1", state: "RUNNING" }, { id: "p2", state: "UNKNOWN" }] });
+      : { tenant_id: "t-1", total: 0, open: 4, to_qualify: 0, to_review: 1, lines_without_shift: [], stops: [], points: [{ id: "p1", state: "RUNNING" }, { id: "p2", state: "UNKNOWN" }] });
 });
 
 describe("Indicateurs provisoires", () => {
@@ -99,6 +100,8 @@ describe("Indicateurs provisoires", () => {
     show("overview");
     expect(await screen.findByText("En ce moment : 1 en marche, 0 à l'arrêt, 1 sans constat.")).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: /Quarts à approuver\s*2/ })).toHaveAttribute("href", "/downtime/shifts?status=SUBMITTED");
+    expect(screen.getByRole("link", { name: /Rapports officiels à réviser\s*2/ })).toHaveAttribute("href", "/downtime/reporting?tab=official&status=TO_REVISE");
+    expect(screen.getByRole("link", { name: /Durées à vérifier\s*1/ })).toHaveAttribute("href", "/downtime/transactions?situation=review");
     expect(screen.getByRole("link", { name: /Arrêts ouverts\s*4/ })).toHaveAttribute("href", "/downtime/transactions?situation=open");
     expect(screen.queryByText("Quarts renvoyés")).toBeNull();
     expect(screen.queryByLabelText("Site")).not.toBeInTheDocument();

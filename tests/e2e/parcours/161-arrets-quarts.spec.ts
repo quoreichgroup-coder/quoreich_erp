@@ -163,7 +163,7 @@ test("quart : soumettre, accuser réception, approuver, rouvrir et approuver de 
   obs.etape("liste, panneau et réglages tiennent sur un téléphone");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/downtime/settings?tab=approval");
-  await expect(page.getByRole("checkbox", { name: /Une autre personne/ })).toBeChecked();
+  await expect(page.getByRole("checkbox", { name: /Une autre personne que celle qui a soumis/ })).toBeChecked();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await ouvrir(page, "Approuvé");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
