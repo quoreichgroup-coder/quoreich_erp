@@ -4,8 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import type { FiscalModule, FiscalPeriod, FiscalYear, PeriodLock } from "@/lib/fiscal-calendar";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
-import { i18n, tr } from "@/i18n";
-import { withCatalog, catalogError, loadCatalog } from "@/lib/catalog-message";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /*
  * Calendrier fiscal central (V33). Lecture : fiscal_years, fiscal_periods, fiscal_modules et le
@@ -36,7 +36,6 @@ export function useFiscalCalendar() {
     retry: false,
     queryFn: async (): Promise<FiscalCalendar> => {
       // La barre latérale affiche le statut sur toutes les pages : en français, le libellé de repli suffit.
-      if (!i18n.language?.startsWith("fr")) await loadCatalog("gl").catch(() => undefined);
       if (isApiEnabled()) return apiGet<FiscalCalendar>("/api/v1/fiscal-calendar");
       const [years, periods, modules, locks] = await Promise.all([
         check<FiscalYear[]>(db.from("fiscal_years").select("id, code, start_date, end_date, status, result_amount").order("start_date")),

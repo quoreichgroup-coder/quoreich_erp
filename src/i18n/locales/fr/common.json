@@ -377,6 +377,7 @@
     "close_window": "Fermer la fenêtre",
     "loading_page": "Chargement…"
   },
+  "smart_notes": { "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.", "open": "Mes notes" },
   "account": {
     "menu": "Compte utilisateur",
     "appearance": "Apparence",

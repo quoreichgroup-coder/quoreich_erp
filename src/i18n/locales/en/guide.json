@@ -189,6 +189,20 @@
               "text": "A posted entry is never deleted. An error is corrected with a reversal, a credit note, or a cancellation with a reason."
             }
           ]
+        },
+        {
+          "id": "smart-notes",
+          "title": "Smart Notes and calculator",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Private notes, visible to you only, with a checklist and search.",
+                "Calculator: standard, commercial, percentage, time and conversion. The history keeps your calculations.",
+                "Off by default. Settings → “Features by module”: one person requests, another approves, then activation is a separate step."
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1475,6 +1489,7 @@
             {
               "type": "list",
               "items": [
+                "Part availability: the warehouse stock, less blocked or inspection stock, sales, released production orders, Inventory reservations and other work orders.",
                 "Inventory: part issues, returns and reservations.",
                 "Purchasing: requisitions, delivery dates and receipts.",
                 "General ledger: cost of parts and, if the setting is on, of labour.",

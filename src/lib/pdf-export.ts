@@ -5,7 +5,7 @@ import { formatDateTime, formatNumber } from "@/lib/locale-format";
 
 /**
  * Texte imprimable par les polices standard du PDF (jeu WinAnsi) : les espaces insécables que
- * produit `toLocaleString("fr-FR")` (U+202F, U+00A0) s'imprimaient « 125/000 », et quelques signes
+ * produit le format français (U+202F, U+00A0) s'imprimaient « 125/000 », et quelques signes
  * (flèche, moins typographique, ≤ ≥) n'existent pas dans la police.
  */
 export function pdfSafe(s: string): string {

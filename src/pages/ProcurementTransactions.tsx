@@ -267,7 +267,7 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
               <Input id="pr-date" type="date" value={reqDate} onChange={e => setReqDate(e.target.value)} /></div>
           </div>
           <ProcurementPlanningFields prefix="pr" warehouseId={warehouseId} requiredDate={requiredDate} onWarehouse={setWarehouseId} onDate={setRequiredDate} />
-          <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} priceLabel={t("transactions.estimated_cost")} />
+          <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} priceLabel={t("transactions.estimated_cost")} smartNotes />
           <AnalyticSelectors date={reqDate} value={analytics} idPrefix="pr"
             onChange={(axis, value) => setAnalytics((a) => ({ ...a, [axis]: value }))} />
           <LineAnalyticsEditor lines={lines as LineWithAnalytics[]} onChange={(ls) => setLines(ls)} date={reqDate} idPrefix="pr" />

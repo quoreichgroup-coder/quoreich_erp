@@ -160,7 +160,9 @@
       "reports": "Rapports",
       "workflow": "Circuits de validation",
       "numbering": "Numérotation des pièces",
-      "backups": "Sauvegardes"
+      "backups": "Sauvegardes",
+      "capabilities": "Fonctionnalités par module",
+      "notes": "Smart Notes"
     },
     "unnamed_user": "Sans nom",
     "change_type": {

@@ -189,6 +189,20 @@
               "text": "Une écriture passée ne se supprime pas. Une erreur se corrige par une contre-passation, un avoir ou une annulation avec motif."
             }
           ]
+        },
+        {
+          "id": "smart-notes",
+          "title": "Smart Notes et calculatrice",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Notes privées, visibles par vous seul, avec liste à cocher et recherche.",
+                "Calculatrice : standard, commerciale, pourcentage, temps et conversion. L'historique garde vos calculs.",
+                "Éteintes par défaut. Paramètres → « Fonctionnalités par module » : une personne demande, une autre approuve, puis la mise en service se fait à part."
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1475,6 +1489,7 @@
             {
               "type": "list",
               "items": [
+                "Disponibilité d'une pièce : le stock du dépôt, moins le stock bloqué ou en contrôle, les ventes, les ordres de fabrication lancés, les réservations de Stocks et les autres ordres de travail.",
                 "Stocks : sorties, retours et réservations de pièces.",
                 "Achats : demandes d'achat, dates de livraison et réceptions.",
                 "Grand livre : coût des pièces et, si le réglage est actif, de la main-d'œuvre.",

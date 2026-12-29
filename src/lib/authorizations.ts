@@ -41,6 +41,8 @@ export const MODULE_LABELS: Record<string, string> = lazyValue(() => ({
   workflow: tr("platform:authorizations.module.workflow"),
   numbering: tr("platform:authorizations.module.numbering"),
   backups: tr("platform:authorizations.module.backups"),
+  capabilities: tr("platform:authorizations.module.capabilities"),
+  notes: tr("platform:authorizations.module.notes"),
 }));
 
 export function buildAuthorizations(input: {

@@ -1,4 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { InsertResult } from "@/components/notes/InsertResult";
+import { NotesGate } from "@/components/notes/NotesGate";
+import { useInventoryCatalogue } from "@/hooks/use-inventory-catalog";
 import { useItemUnits } from "@/hooks/use-item-units";
 import { StockReservationsPanel } from "@/components/StockReservationsPanel";
 import { factorLabel, toBaseQuantity, unitFactor } from "@/lib/item-units";
@@ -196,6 +199,15 @@ function EntryUnitSelect({ id, item, entry }: { id: string; item: any; entry: Re
   </div>;
 }
 
+/** Smart Notes à côté de la quantité : la précision est celle de l'unité de saisie, ou de l'unité de base de l'article. */
+function AdjustmentResult({ item, entry, current, onInsert }: { item: any; entry: ReturnType<typeof useEntryUnit>; current: string; onInsert: (value: string) => void }) {
+  const catalogue = useInventoryCatalogue();
+  if (catalogue.isPending) return null;
+  const precision = entry.chosen ? entry.chosen.unit?.precision : catalogue.data?.units.find((u) => u.id === item.unit_id)?.precision;
+  return <InsertResult field="inventory.adjustment.quantity" label={tr("inventory:transactions.qty_pm")} current={current}
+    decimals={item.tracking_mode === "serial" ? 0 : precision ?? undefined} suffix={entry.chosen?.unit?.code ?? item.unit ?? undefined} onInsert={onInsert} />;
+}
+
 function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; onClose: () => void; returnFocusRef: React.RefObject<HTMLButtonElement | null> }) {
   const itemsQuery = useItems();
   const { data: items = [] } = itemsQuery;
@@ -263,7 +275,8 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="adj-qty">{tr("inventory:transactions.qty_pm")}</Label>
-              <Input id="adj-qty" className="h-11 sm:h-8 text-base sm:text-xs text-right" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+              <div className="flex items-center"><Input id="adj-qty" className="h-11 sm:h-8 text-base sm:text-xs text-right" inputMode="decimal" value={qty} onChange={(e) => setQty(e.target.value)} />
+                {item && <NotesGate module="Inventory">{() => <AdjustmentResult item={item} entry={entry} current={qty} onInsert={setQty} />}</NotesGate>}</div>
             </div>
             <EntryUnitSelect id="adj-unit" item={item} entry={entry} />
             <div className="space-y-1.5">

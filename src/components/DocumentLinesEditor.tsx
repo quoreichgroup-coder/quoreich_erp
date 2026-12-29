@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { useRef } from "react";
 import { manualPrice, type PriceContext } from "@/lib/document-item-price";
+import { InsertResult } from "@/components/notes/InsertResult";
+import { useDocumentItems } from "@/hooks/use-document-item-price";
 import { DocumentArticlePicker } from "./DocumentArticlePicker";
 import { Table } from "@/components/ui/table";
 import { Plus, Trash2 } from "lucide-react";
@@ -12,16 +14,26 @@ import { formatDecimalText } from "@/lib/locale-format";
 
 const fmt = (value: string) => formatDecimalText(value);
 
+/** Smart Notes à côté de la quantité : la précision est celle de l'article choisi. */
+function QuantityResult({ line, label, onInsert }: { line: DraftDocLine; label: string; onInsert: (value: string) => void }) {
+  const { query } = useDocumentItems("procurement");
+  const precision = query.data?.find((item) => item.id === line.item_id)?.unit_precision;
+  return <InsertResult field="procurement.requisition.quantity" label={label} current={line.quantity}
+    decimals={precision ?? undefined} suffix={line.price_unit ?? undefined} onInsert={onInsert} />;
+}
+
 /**
  * Zone « lignes » et « pied » d'une pièce d'achat : grille libellé / quantité / prix / montant,
  * puis pied calculé (nombre de lignes, quantité, total) en lecture seule.
  */
-export function DocumentLinesEditor({ lines, onChange, priceLabel = tr("procurement:shared.unit_price"), items, priceContext, foreign = false }: {
+export function DocumentLinesEditor({ lines, onChange, priceLabel = tr("procurement:shared.unit_price"), items, priceContext, foreign = false, smartNotes = false }: {
   lines: DraftDocLine[];
   onChange: (lines: DraftDocLine[]) => void;
   priceLabel?: string;
   priceContext?: PriceContext;
   foreign?: boolean;
+  /** Résultat de Smart Notes proposé à côté de la quantité et du prix : demande d'achat seulement. */
+  smartNotes?: boolean;
   items?: { id: string; code: string; name: string; item_type?: string }[];
 }) {
   const { t } = useTranslation("procurement");
@@ -38,7 +50,7 @@ export function DocumentLinesEditor({ lines, onChange, priceLabel = tr("procurem
       <Table scrollContainer={false} aria-label={t("lines.document_lines")} className="w-full min-w-[36rem] text-sm">
         <thead className="bg-muted/30 text-muted-foreground">
           <tr>
-            <th className="text-left p-2">{t("shared.description")}</th>
+            <th className={`text-left p-2${smartNotes ? " min-w-44" : ""}`}>{t("shared.description")}</th>
             <th className="text-right p-2 w-20">{t("shared.quantity")}</th>
             <th className="text-right p-2 w-32">{priceLabel}</th>
             <th className="text-right p-2 w-32">{t("shared.amount")}</th>
@@ -59,10 +71,13 @@ export function DocumentLinesEditor({ lines, onChange, priceLabel = tr("procurem
                 {items.map((item) => <option key={item.id} value={item.id}>{item.code} — {item.name}{item.item_type === "service" ? t("lines.service") : item.item_type === "non_stock" ? t("lines.non_stock") : ""}</option>)}
               </select>}<Input aria-label={t("lines.description_line", { line: i + 1 })} className="h-8 text-xs" value={l.description}
                 onChange={(e) => set(i, { description: e.target.value })} /></td>
-              <td className="p-1.5"><Input aria-label={t("shared.quantity_line", { line: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right"
-                value={l.quantity} onChange={(e) => set(i, { quantity: e.target.value })} /></td>
-              <td className="p-1.5"><Input aria-label={t("lines.line", { price_label: priceLabel, line: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right"
-                value={l.unitPrice} onChange={(e) => set(i, manualPrice(e.target.value, priceContext?.currency))} /></td>
+              <td className="p-1.5"><div className="flex items-center has-[button]:min-w-32"><Input aria-label={t("shared.quantity_line", { line: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right"
+                value={l.quantity} onChange={(e) => set(i, { quantity: e.target.value })} />
+                {smartNotes && <QuantityResult line={l} label={t("shared.quantity_line", { line: i + 1 })} onInsert={(quantity) => set(i, { quantity })} />}</div></td>
+              <td className="p-1.5"><div className="flex items-center has-[button]:min-w-40"><Input aria-label={t("lines.line", { price_label: priceLabel, line: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right"
+                value={l.unitPrice} onChange={(e) => set(i, manualPrice(e.target.value, priceContext?.currency))} />
+                {smartNotes && <InsertResult field="procurement.requisition.unit_price" label={t("lines.line", { price_label: priceLabel, line: i + 1 })} current={l.unitPrice}
+                  suffix={priceContext?.currency} onInsert={(value) => set(i, manualPrice(value, priceContext?.currency))} />}</div></td>
               <td className="p-2 text-right tabular-nums">{fmt(lineAmountText(l, foreign))}</td>
               <td className="p-1">
                 <Button type="button" variant="ghost" size="sm" className="h-7 px-2" aria-label={t("lines.remove_line", { line: i + 1 })}

@@ -377,6 +377,7 @@
     "close_window": "Close window",
     "loading_page": "Loading…"
   },
+  "smart_notes": { "failed": "Notes could not be opened. Save your work, then reload the page.", "open": "My notes" },
   "account": {
     "menu": "User account",
     "appearance": "Appearance",

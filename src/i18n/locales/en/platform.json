@@ -160,7 +160,9 @@
       "reports": "Reports",
       "workflow": "Approval workflows",
       "numbering": "Document numbering",
-      "backups": "Backups"
+      "backups": "Backups",
+      "capabilities": "Features by module",
+      "notes": "Smart Notes"
     },
     "unnamed_user": "Unnamed",
     "change_type": {
