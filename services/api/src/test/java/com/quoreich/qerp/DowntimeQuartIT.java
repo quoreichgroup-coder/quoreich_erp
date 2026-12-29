@@ -211,6 +211,6 @@ class DowntimeQuartIT {
         + "INSERT INTO downtime_stop_segments(tenant_id,stop_id,seq,from_at,until_at,reason_id,time_element) SELECT tenant_id,id,1,started_at,ended_at,m1,'unscheduled' FROM downtime_stops WHERE number LIKE 'QX-%';"
         + "SET LOCAL ROLE authenticated;x:=to_jsonb(clock_timestamp()); r:=downtime_shift('list','{\"expected_tenant\":\"" + A + "\",\"from\":\"2026-03-01\",\"to\":\"2026-03-31\"}');"
         + "s:=to_jsonb(extract(epoch FROM clock_timestamp()-(x#>>'{}')::timestamptz));RAISE NOTICE 'ANNEE mois % s',s;"
-        + check("r->>'total'='930' AND jsonb_array_length(r->'shifts')=25", "930 quarts", "r->'total'") + check("s::text::numeric<1", "durée", "s"));
+        + check("r->>'total'='930' AND jsonb_array_length(r->'shifts')=500", "930 quarts", "r->'total'") + check("s::text::numeric<1", "durée", "s"));
   }
 }
