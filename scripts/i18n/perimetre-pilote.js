@@ -213,7 +213,10 @@ export const FICHIERS_PILOTES = [
   // Module Arrêts (28 déc. 2026)
   "src/pages/DowntimeWorkspace.tsx",
   "src/pages/DowntimePreview.tsx",
+  "src/components/downtime/common.tsx",
   "src/components/downtime/DowntimeChecks.tsx",
+  "src/components/downtime/DowntimeControl.tsx",
+  "src/components/downtime/DowntimeDeclaration.tsx",
   "src/components/downtime/DowntimeMasterData.tsx",
   "src/components/downtime/DowntimeReport.tsx",
   "src/components/downtime/DowntimeRulesCard.tsx",

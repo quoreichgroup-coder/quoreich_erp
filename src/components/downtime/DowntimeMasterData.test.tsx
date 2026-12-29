@@ -22,7 +22,7 @@ const master = {
   shifts: [],
 };
 const show = (tab: string, canManage = true) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/downtime/master-data?tab=${tab}`]}>
-  <DowntimeMasterData tenant="t-1" canManage={canManage} /></MemoryRouter></QueryClientProvider>);
+  <DowntimeMasterData tenant="t-1" canManage={canManage} canExport /></MemoryRouter></QueryClientProvider>);
 const saved = (action: string) => request.mock.calls.find(([, name]) => name === action)?.[2];
 let refusal: Error | undefined;
 beforeEach(() => {
@@ -34,6 +34,9 @@ beforeEach(() => {
     return { tenant_id: "t-1" };
   });
 });
+
+const ask = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/app-dialogs", async (original) => ({ ...(await original<object>()), appConfirm: ask }));
 
 describe("Données de base Downtime", () => {
   it("n'offre que les centres de travail du site de la ligne et renvoie la version lue", async () => {
@@ -88,6 +91,14 @@ describe("Données de base Downtime", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("chevauche le quart JOUR"));
     expect(saved("save_shift")).toMatchObject({ breaks: [{ start: "12:00", end: "12:30" }] });
+  });
+
+  it("désactive la sélection avec la fiche complète", async () => {
+    show("points");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Sélectionner P1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Désactiver (1)" }));
+    await waitFor(() => expect(saved("save_point")).toMatchObject({ id: "p1", version: 3, active: false, line_id: "l1", work_center_id: "w1", equipment_code: "EQ-1", bottleneck: true, valid_from: "2026-01-01" }));
+    expect(ask).toHaveBeenCalledWith("Désactiver 1 fiche ?");
   });
 
   it("reste en lecture seule sans le droit", async () => {
