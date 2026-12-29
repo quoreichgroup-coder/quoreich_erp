@@ -16,7 +16,7 @@ function show() {
 }
 beforeEach(() => {
   settings = { tenant_id: "tenant", approval_second_person: true, backflush_default: false, require_activity_rate: true,
-    release_requires_availability: false, request_retention_days: 90, over_receipt_pct: 0, check_confirmed_quantity: true, auto_receipt: false, allow_future_dates: false, close_control: "warning", missing_cost_control: "warning", updated_at: null, can_edit: true, events: [] };
+    release_requires_availability: false, request_retention_days: 90, confirmation_times_required: false, over_receipt_pct: 0, check_confirmed_quantity: true, auto_receipt: false, allow_future_dates: false, close_control: "warning", missing_cost_control: "warning", updated_at: null, can_edit: true, events: [] };
   backend.request.mockReset();
   backend.request.mockImplementation(async (_tenant, action, data) => {
     if (action === "item_policy") settings = { ...settings, item_policies: [{ item_id: data.item_id, item_code: "C-1", item_name: "Flour", backflush: data.backflush }] };

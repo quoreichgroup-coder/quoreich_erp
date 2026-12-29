@@ -80,6 +80,8 @@ A component never received with a price counts as 0. The order shows it before t
 
 ## Entry checks
 
+- **Working hours.** Tick **Enter start and end times** to place the work in time, in site time. Minutes are calculated, and you can take out a break. Only the minutes count in the cost.
+  **Production → Settings → Require start and end times** makes them mandatory. It is off by default. A confirmation saved without hours cannot be completed: reverse it, then enter it again.
 - **Date.** A future date is refused. A month whose Inventory is closed is refused, even for minutes only.
 - **Quantity.** An operation cannot process more than the good parts of the previous one. The last one cannot exceed the order and its tolerance.
 - **Reversal.** Start with the last operation. It also cancels the components issued and the product received by that confirmation.

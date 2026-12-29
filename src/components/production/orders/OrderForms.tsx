@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { localIsoDate as today } from "@/lib/locale-format";
 import {
-  componentNeeds, lastOperation, netIssued, num, operationRemaining, proposal, quantity, remaining, toReceive, typed,
+  componentNeeds, lastOperation, minutesBetween, netIssued, num, operationRemaining, proposal, quantity, remaining, toReceive, typed,
   type Num, type OrderContext, type ProductionOrder,
 } from "@/lib/production-orders";
 
@@ -28,6 +28,23 @@ function Check({ checked, onChange, disabled, help, children }: { checked: boole
 function DateField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { t } = useTranslation("production");
   return <label className="grid gap-1 text-sm">{t("orders.date")}<Input type="date" className={fieldClass} value={value} onChange={e => onChange(e.target.value)} /></label>;
+}
+
+interface Times { started_at: string; ended_at: string }
+const NO_TIMES: Times = { started_at: "", ended_at: "" };
+const complete = (x: Times) => minutesBetween(x.started_at, x.ended_at) !== null;
+/** Rien, ou début et fin. Le réglage de la société peut les exiger. */
+const acceptable = (x: Times, required: boolean) => complete(x) || (!required && !x.started_at && !x.ended_at);
+
+/** Début et fin du travail, à l'heure du site. Jamais proposées : une heure inventée fausserait les Arrêts. */
+function TimesFields({ value, onChange, label }: { value: Times; onChange: (value: Times) => void; label: string }) {
+  const { t } = useTranslation("production");
+  const wrong = Boolean(value.started_at && value.ended_at) && !complete(value);
+  return <div role="group" aria-label={label} className="grid gap-3 sm:grid-cols-2">
+    {(["started_at", "ended_at"] as const).map(key => <label key={key} className="grid min-w-0 gap-1 text-sm">{t(`orders.${key}`)}
+      <Input type="datetime-local" className={`${fieldClass} min-w-0`} value={value[key]} aria-invalid={wrong || undefined} onChange={e => onChange({ ...value, [key]: e.target.value })} /></label>)}
+    {wrong && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("orders.timesOrder")}</p>}
+  </div>;
 }
 
 /** Création, ou modification d'un ordre créé (V555) : la version ne change pas, elle définit l'ordre. */
@@ -67,20 +84,25 @@ export function OrderForm({ context, order, busy, onClose, onSubmit }: {
 }
 
 /** « Déclarer la production » (SAP CO15) : toutes les opérations, les composants et l'entrée en un seul envoi. Tout est proposé. */
-export function ProduceForm({ order: o, busy, onClose, onSubmit }: OrderFormProps) {
+export function ProduceForm({ order: o, timesRequired, busy, onClose, onSubmit }: OrderFormProps & { timesRequired: boolean }) {
   const { t } = useTranslation("production");
   const last = lastOperation(o);
   const operations = o.operations ?? [];
   const [form, setForm] = useState({ day: today(), good: proposal(num(o.quantity) - num(last?.yield_quantity) - num(last?.scrap_quantity)), scrap: "0" });
   const [minutes, setMinutes] = useState<Record<string, string>>(() => Object.fromEntries(operations.map(op => [op.id, proposal(num(op.planned_minutes) - num(op.confirmed_minutes))])));
+  const [withTimes, setWithTimes] = useState(timesRequired);
+  const [times, setTimes] = useState<Record<string, Times>>({});
+  const open = operations.filter(op => !op.final);
+  const timesReady = !withTimes || open.every(op => acceptable(times[op.id] ?? NO_TIMES, timesRequired));
   const [issue, setIssue] = useState(true);
   const [receive, setReceive] = useState(true);
   const good = num(typed(form.good)), scrap = num(typed(form.scrap));
   const needs = componentNeeds(o, good + scrap, issue);
   const short = needs.filter(n => n.short);
   return <SidePanel busy={busy} onClose={onClose} title={t("orders.produceTitle", { number: o.number })} testId="production-produce"
-    footer={<Button disabled={busy || good + scrap <= 0 || short.length > 0} onClick={() => onSubmit("finish", { row_version: o.row_version, date: form.day,
+    footer={<Button disabled={busy || good + scrap <= 0 || short.length > 0 || !timesReady} onClick={() => onSubmit("finish", { row_version: o.row_version, date: form.day,
       yield_quantity: typed(form.good) || "0", scrap_quantity: typed(form.scrap) || "0", issue_remaining: issue, receive,
+      ...(withTimes ? { times: Object.fromEntries(Object.entries(times).filter(([, x]) => complete(x))) } : {}),
       minutes: Object.fromEntries(Object.entries(minutes).filter(([, v]) => v.trim()).map(([id, v]) => [id, typed(v)])) })}>{t("orders.produceSubmit")}</Button>}>
     <p className="text-sm text-muted-foreground">{t("orders.produceHelp")}</p>
     <DateField value={form.day} onChange={day => setForm(f => ({ ...f, day }))} />
@@ -89,9 +111,15 @@ export function ProduceForm({ order: o, busy, onClose, onSubmit }: OrderFormProp
       <label className="grid gap-1 text-sm">{t("orders.scrap")}<Input id="production-produce-scrap" className={fieldClass} inputMode="decimal" value={form.scrap} onChange={e => setForm(f => ({ ...f, scrap: e.target.value }))} /></label>
     </div>
     <fieldset className="space-y-2"><legend className="text-sm font-medium">{t("orders.minutesByOperation")}</legend>
-      {operations.filter(op => !op.final).map(op => <label key={op.id} className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 text-sm">
+      {open.map(op => <div key={op.id} className="space-y-2"><label className="grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 text-sm">
         <span className="break-words">{op.position} · {op.name} <span className="text-muted-foreground">{op.work_center_code}</span></span>
-        <Input className={fieldClass} inputMode="decimal" value={minutes[op.id] ?? ""} onChange={e => setMinutes(m => ({ ...m, [op.id]: e.target.value }))} /></label>)}
+        <Input className={fieldClass} inputMode="decimal" value={minutes[op.id] ?? ""} onChange={e => setMinutes(m => ({ ...m, [op.id]: e.target.value }))} /></label>
+        {withTimes && <TimesFields label={t("orders.hoursOf", { operation: `${op.position} · ${op.name}` })} value={times[op.id] ?? NO_TIMES} onChange={x => {
+          setTimes(all => ({ ...all, [op.id]: x }));
+          const spent = minutesBetween(x.started_at, x.ended_at);
+          if (spent !== null) setMinutes(m => ({ ...m, [op.id]: proposal(spent) }));
+        }} />}</div>)}
+      <Check checked={withTimes} disabled={timesRequired} onChange={setWithTimes} help={t(timesRequired ? "orders.timesRequired" : "orders.timesHelp")}>{t("orders.withTimes")}</Check>
     </fieldset>
     <Check checked={issue} onChange={setIssue}>{t("orders.issueRemaining")}</Check>
     <Check checked={receive} onChange={setReceive} help={t("orders.receiveHelp")}>{t("orders.receiveNow", { warehouse: o.receipt_warehouse_name })}</Check>
@@ -147,7 +175,7 @@ export function MoveForm({ tenant, order: o, action, busy, onClose, onSubmit }: 
 }
 
 /** Confirmation d'une opération, avec ce qui reste à faire proposé. À la dernière, elle peut aussi sortir le reste et entrer le produit. */
-export function ConfirmForm({ order: o, autoReceipt, busy, onClose, onSubmit }: OrderFormProps & { autoReceipt: boolean }) {
+export function ConfirmForm({ order: o, autoReceipt, timesRequired, busy, onClose, onSubmit }: OrderFormProps & { autoReceipt: boolean; timesRequired: boolean }) {
   const { t } = useTranslation("production");
   const operations = (o.operations ?? []).filter(op => !op.final);
   const lastId = lastOperation(o)?.id;
@@ -157,6 +185,8 @@ export function ConfirmForm({ order: o, autoReceipt, busy, onClose, onSubmit }: 
   };
   const [day, setDay] = useState(today());
   const [form, setForm] = useState(() => propose(operations[0]?.id ?? ""));
+  const [withTimes, setWithTimes] = useState(timesRequired);
+  const [times, setTimes] = useState(NO_TIMES);
   // Finale dès que tout le reste est déclaré, sauf si l'opérateur en décide autrement.
   const [forced, setForced] = useState<boolean | null>(null);
   const [issue, setIssue] = useState(false);
@@ -165,13 +195,15 @@ export function ConfirmForm({ order: o, autoReceipt, busy, onClose, onSubmit }: 
   const made = num(typed(form.good)) + num(typed(form.scrap));
   const final = forced ?? (op !== undefined && made > 0 && made >= operationRemaining(o, op));
   const last = form.operation_id === lastId;
+  // Une confirmation finale sans quantité ni temps n'a rien à situer.
+  const mustTime = timesRequired && made + num(typed(form.minutes)) > 0;
   const receiving = receive ?? (autoReceipt && final);
   return <SidePanel busy={busy} onClose={onClose} title={t("orders.confirmTitle", { number: o.number })}
-    footer={<Button disabled={busy || !op} onClick={() => onSubmit("confirm", { operation_id: form.operation_id, date: day, final,
+    footer={<Button disabled={busy || !op || (withTimes && !acceptable(times, mustTime))} onClick={() => onSubmit("confirm", { operation_id: form.operation_id, date: day, final,
       ...(form.good.trim() ? { yield_quantity: typed(form.good) } : {}), ...(form.scrap.trim() ? { scrap_quantity: typed(form.scrap) } : {}),
-      ...(form.minutes.trim() ? { minutes: typed(form.minutes) } : {}), ...(last ? { issue_remaining: issue, receive: receiving } : {}) })}>{t("orders.confirm")}</Button>}>
+      ...(form.minutes.trim() ? { minutes: typed(form.minutes) } : {}), ...(withTimes && complete(times) ? times : {}), ...(last ? { issue_remaining: issue, receive: receiving } : {}) })}>{t("orders.confirm")}</Button>}>
     <label className="grid gap-1 text-sm">{t("orders.operation")}
-      <select id="production-confirm-operation" className={selectClass} value={form.operation_id} onChange={e => { setForm(propose(e.target.value)); setForced(null); }}>
+      <select id="production-confirm-operation" className={selectClass} value={form.operation_id} onChange={e => { setForm(propose(e.target.value)); setForced(null); setTimes(NO_TIMES); }}>
         <option value="">{t("orders.choose")}</option>
         {operations.map(x => <option key={x.id} value={x.id}>{x.position} · {x.name}</option>)}
       </select></label>
@@ -179,6 +211,12 @@ export function ConfirmForm({ order: o, autoReceipt, busy, onClose, onSubmit }: 
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">{(["good", "scrap", "minutes"] as const).map(key => <label key={key} className="grid gap-1 text-sm">
       {t(key === "good" ? "orders.yield" : `orders.${key}`)}
       <Input inputMode="decimal" className={fieldClass} value={form[key]} onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))} /></label>)}</div>
+    <Check checked={withTimes} disabled={timesRequired} onChange={setWithTimes} help={t(timesRequired ? "orders.timesRequired" : "orders.timesHelp")}>{t("orders.withTimes")}</Check>
+    {withTimes && <TimesFields label={t("orders.hours")} value={times} onChange={x => {
+      setTimes(x);
+      const spent = minutesBetween(x.started_at, x.ended_at);
+      if (spent !== null) setForm(f => ({ ...f, minutes: proposal(spent) }));
+    }} />}
     <Check checked={final} onChange={setForced} help={t("orders.finalHelp")}>{t("orders.final")}</Check>
     {last && <>
       <Check checked={issue} onChange={setIssue}>{t("orders.issueRemaining")}</Check>

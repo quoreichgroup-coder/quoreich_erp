@@ -12,7 +12,7 @@ vi.mock("@/hooks/use-attachments", () => ({ useAttachments: () => ({ data: [] })
 vi.mock("@/components/Attachments", () => ({ Attachments: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-const context = { tenant_id: "tenant", can_order: true, can_execute: true, can_close: true,
+const context = { tenant_id: "tenant", can_order: true, can_execute: true, can_close: true, settings: {} as Record<string, boolean>,
   versions: [{ id: "v1", code: "VER-1", name: "Standard", item_code: "P-1", item_name: "Bread", site_name: "Plant", unit_name: "pc" }],
   warehouses: [{ id: "w1", code: "MAIN", name: "Main" }] };
 let order: ProductionOrder;
@@ -171,4 +171,42 @@ it("names the components without average cost before the release, and those issu
   await open();
   expect(await screen.findByText(/Sorti à un coût de 0 : C-1 · Flour/)).toBeInTheDocument();
   expect(screen.queryByText(/Coût moyen absent/)).not.toBeInTheDocument();
+});
+
+it("computes the minutes from the working hours, and sends both only when complete (V557)", async () => {
+  order = { ...order, status: "released", row_version: 2 };
+  show(); await open();
+  await menu("Confirmer une opération");
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.queryByLabelText("Début du travail")).toBeNull();
+  fireEvent.click(dialog.getByLabelText(/Saisir les heures/));
+  fireEvent.change(dialog.getByLabelText("Début du travail"), { target: { value: "2027-03-01T22:00" } });
+  const send = dialog.getByRole("button", { name: "Confirmer" });
+  expect(send).toBeDisabled();
+  fireEvent.change(dialog.getByLabelText("Fin du travail"), { target: { value: "2027-03-01T21:00" } });
+  expect(dialog.getByRole("alert")).toHaveTextContent("La fin doit suivre le début.");
+  fireEvent.change(dialog.getByLabelText("Fin du travail"), { target: { value: "2027-03-02T00:30" } });
+  expect(dialog.getByLabelText("Minutes")).toHaveValue("150");
+  fireEvent.change(dialog.getByLabelText("Minutes"), { target: { value: "120" } });
+  fireEvent.click(send);
+  await waitFor(() => expect(calls("confirm")[0]).toMatchObject({ minutes: "120", started_at: "2027-03-01T22:00", ended_at: "2027-03-02T00:30" }));
+});
+
+it("asks the working hours of every operation when the company requires them (V557)", async () => {
+  order = { ...order, status: "released", row_version: 2 };
+  const settings = context.settings;
+  context.settings = { confirmation_times_required: true };
+  try {
+    show(); await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Déclarer la production" }));
+    const dialog = within(await screen.findByRole("dialog"));
+    const send = dialog.getByRole("button", { name: "Enregistrer la production" });
+    expect(send).toBeDisabled();
+    expect(dialog.getByLabelText(/Saisir les heures/)).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText("Début du travail"), { target: { value: "2027-03-01T08:00" } });
+    fireEvent.change(dialog.getByLabelText("Fin du travail"), { target: { value: "2027-03-01T08:20" } });
+    fireEvent.click(send);
+    await waitFor(() => expect(calls("finish")[0]).toMatchObject({ minutes: { op1: "20" },
+      times: { op1: { started_at: "2027-03-01T08:00", ended_at: "2027-03-01T08:20" } } }));
+  } finally { context.settings = settings; }
 });
