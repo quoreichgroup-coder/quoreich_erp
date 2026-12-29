@@ -31,6 +31,7 @@ import {
 } from "@/hooks/use-inventory-data";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
+import { useMemberName } from "@/hooks/use-member-name";
 import { actionTooltip, canDo } from "@/lib/inventory-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
@@ -111,6 +112,7 @@ function InventoryReportingContent() {
   const canExport = canDo(perms, "export");
   const { user } = useAuth();
   const { data: tenantId } = useTenantId();
+  const memberName = useMemberName();
   const company = useTenantInfo();
   const currency = company.data?.currency ?? tr("inventory:reporting.currency_unavailable");
 
@@ -206,6 +208,8 @@ function InventoryReportingContent() {
     const s = closeStatus.get(c.period);
     return {
       ...c,
+      // Le nom, pas l'identifiant : liste, recherche, détail, impression et exports lisent cette ligne.
+      closed_by: memberName(c.closed_by),
       currency: inventoryClosePrintSnapshot(c.snapshot).currency ?? tr("inventory:reporting.currency_not_frozen"),
       basis: inventoryClosePrintSnapshot(c.snapshot).basis ?? tr("inventory:reporting.basis_unverified"),
       as_of: inventoryClosePrintSnapshot(c.snapshot).asOf ?? "",
@@ -215,7 +219,7 @@ function InventoryReportingContent() {
       closed_at_fmt: formatDateTime(c.closed_at),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [closeStatus, language]);
+  }), [closeStatus, language, memberName]);
 
   const filteredHistory = useMemo(() => sortCloseHistory(filterCloseHistory(augment(serverRows), filters), filters.sortKey, filters.sortDir), [serverRows, augment, filters]);
   const serverTotal = filteredHistory.length;
@@ -880,7 +884,7 @@ function InventoryReportingContent() {
                   text("action", tr("inventory:reporting.c_action"), (a) => (CLOSE_ACTION_LABEL[a.action]?.label ?? a.action), { filter: "values",
                     cell: (a) => <Badge variant="outline" className={`text-[10px] ${CLOSE_ACTION_LABEL[a.action]?.cls ?? NEUTRAL_BADGE}`}>{CLOSE_ACTION_LABEL[a.action]?.label ?? a.action}</Badge> }),
                   text("period", tr("inventory:reporting.c_period"), (a) => a.comment, { kind: "primary", cellClassName: "font-mono" }),
-                  text("by", tr("inventory:reporting.c_by"), (a) => a.performed_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                  text("by", tr("inventory:reporting.c_by"), (a) => memberName(a.performed_by), { cellClassName: "text-muted-foreground" }),
                 ]} />
               )}
             </div>
@@ -896,7 +900,7 @@ function InventoryReportingContent() {
                 <LedgerList<(typeof periodLocks)[number]> id="stock-locks" rows={periodLocks} rowKey={(l) => l.id} label={tr("inventory:reporting.locks_table")} empty={tr("inventory:reporting.no_lock")} columns={[
                   text("period", tr("inventory:reporting.c_period"), (l) => l.period, { kind: "primary", cellClassName: "font-mono font-medium" }),
                   { key: "locked_at", label: tr("inventory:reporting.c_locked_at"), text: (l) => formatDateTime(l.locked_at), sort: (l) => l.locked_at, cellClassName: "text-muted-foreground" },
-                  text("by", tr("inventory:reporting.c_by"), (l) => l.locked_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                  text("by", tr("inventory:reporting.c_by"), (l) => memberName(l.locked_by), { cellClassName: "text-muted-foreground" }),
                   text("status", tr("inventory:reporting.c_status"), () => tr("inventory:reporting.locked"), {
                     cell: () => <Badge variant="outline" className="bg-warning/15 text-warning text-[10px] gap-1"><Lock className="w-2.5 h-2.5" />{tr("inventory:reporting.locked")}</Badge> }),
                 ]} />
@@ -929,7 +933,7 @@ function InventoryReportingContent() {
             <LedgerList<(typeof exportAudit)[number]> id="stock-exports" testId="export-history-table" rows={exportAudit} rowKey={(r) => r.id} rowTestId={(r) => `export-audit-${r.id}`}
               label={tr("inventory:reporting.tab_exports")} empty={tr("inventory:reporting.no_export")} columns={[
                 { key: "when", label: tr("inventory:reporting.c_when"), text: (r) => formatDateTime(r.created_at), sort: (r) => r.created_at, cellClassName: "text-muted-foreground" },
-                text("user", tr("inventory:reporting.c_user"), (r) => r.performed_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                text("user", tr("inventory:reporting.c_user"), (r) => memberName(r.performed_by), { cellClassName: "text-muted-foreground" }),
                 text("type", tr("inventory:reporting.c_type"), (r) => r.kind?.toUpperCase(), { kind: "primary", filter: "values", cellClassName: "font-mono" }),
                 { key: "rows", label: tr("inventory:reporting.c_rows"), ...RIGHT, text: (r) => count(r.rows), sort: (r) => r.rows },
                 text("status", tr("inventory:reporting.c_status"), (r) => dataLabel(r.status_label), { filter: "values", cell: (r) => <>

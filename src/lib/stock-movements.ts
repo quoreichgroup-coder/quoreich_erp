@@ -23,6 +23,20 @@ export const MOVEMENT_LABELS: Record<string, string> = {
   sale: "Vente",
 };
 
+/**
+ * Motif affiché d'un mouvement. La base écrit « Écart de campagne d'inventaire <référence> » ; sans numérotation
+ * des campagnes, cette référence est l'identifiant technique : il ne se montre pas.
+ */
+export function movementReason(reason: string | null | undefined, referenceType?: string | null): string {
+  const texte = reason ?? "";
+  if (referenceType !== INVENTORY_CAMPAIGN_REFERENCE) return texte;
+  const reference = /^Écart de campagne d[’']inventaire (.+)$/.exec(texte)?.[1];
+  if (!reference) return texte;
+  return IDENTIFIANT.test(reference) ? label("campaign_variance", "Écart de campagne d'inventaire")
+    : label("campaign_variance_ref", `Écart de campagne d'inventaire ${reference}`, { reference });
+}
+const IDENTIFIANT = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export type MovementTab = "movements" | "transfers" | "adjustments";
 export const INVENTORY_CAMPAIGN_REFERENCE = "inventory_count_campaign";
 

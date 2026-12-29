@@ -38,7 +38,7 @@ import { InventoryCampaignPanel } from "@/components/InventoryCampaignPanel";
 import { InventoryCampaignControl } from "@/components/InventoryCampaignControl";
 import { InventoryCampaignCatalog } from "@/components/InventoryCampaignCatalog";
 import { InventoryCyclePlanner } from "@/components/InventoryCyclePlanner";
-import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementsOfTab, reasonsFor, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
+import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementReason, movementsOfTab, reasonsFor, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
 import { exportToCSV } from "@/lib/csv-export";
 import { campaignTabTarget } from "@/lib/inventory-campaign";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
@@ -422,7 +422,7 @@ function InventoryTransactionsContent() {
     article: m.item?.name ?? "", code: m.item?.code ?? "", depot: m.warehouse ? `${m.warehouse.code} — ${m.warehouse.name}` : "",
     quantite: Number(m.quantity), cout: Number(m.unit_cost ?? 0), valeur: Number(m.total_value ?? 0) * (Number(m.quantity) < 0 ? -1 : 1),
     unit: m.item?.unit ?? null, itemId: m.item_id, warehouseId: m.warehouse_id, referenceType: m.reference_type, referenceId: m.reference_id, journalEntryId: m.journal_entry_id,
-    piece: m.entry?.piece_number ?? "", motif: m.reason ?? "", numero: m.document_number ?? "",
+    piece: m.entry?.piece_number ?? "", motif: movementReason(m.reason, m.reference_type), numero: m.document_number ?? "",
     recordedAt: m.created_at ?? null,
     storedQuantity: storedDecimal(m.quantity_exact, m.quantity),
     storedCost: storedDecimal(m.unit_cost_exact, m.unit_cost),

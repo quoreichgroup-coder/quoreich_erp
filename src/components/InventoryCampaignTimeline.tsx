@@ -25,7 +25,7 @@ export function InventoryCampaignTimeline({ tenantId, campaignId, reference }: {
     <DialogTrigger asChild><Button size="sm" variant="ghost" aria-label={tr("inventory:campaign.history_of", { reference })}>{tr("inventory:campaign.history")}</Button></DialogTrigger>
     <DialogContent>
       <DialogHeader><DialogTitle>{tr("inventory:campaign.campaign_history")}</DialogTitle>
-        <DialogDescription className="font-mono">{reference}</DialogDescription>
+        <DialogDescription>{reference}</DialogDescription>
       </DialogHeader>
       {history.isPending && <p role="status">{tr("inventory:campaign.loading_decisions")}</p>}
       {history.isError && <div role="alert">{history.error.message}{" "}

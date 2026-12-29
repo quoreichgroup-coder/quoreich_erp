@@ -5,6 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useMemberName } from "@/hooks/use-member-name";
 import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
 import { amount, day, LedgerList, quantity, text, TotalBar } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
@@ -58,6 +59,7 @@ function InventoryControlContent() {
   const { data: variances = [], isLoading: vLoading } = varianceQuery;
   const closesQuery = useInventoryPeriodCloses();
   const { data: closes = [], isLoading: cLoading } = closesQuery;
+  const memberName = useMemberName();
   const closeMut = useCloseInventoryPeriod();
 
   const [period, setPeriod] = useState(currentPeriod());
@@ -150,7 +152,7 @@ function InventoryControlContent() {
               <LedgerList<(typeof closes)[number]> id="stock-closes" rows={closes} rowKey={(c) => c.id} label={tr("inventory:control.history_table")} empty={tr("inventory:control.no_close")} columns={[
                 text("period", tr("inventory:control.h_period"), (c) => c.period, { kind: "primary", cellClassName: "font-mono font-medium" }),
                 { key: "closed_at", label: tr("inventory:control.h_closed_at"), text: (c) => formatDateTime(c.closed_at), sort: (c) => c.closed_at },
-                text("by", tr("inventory:control.h_by"), (c) => c.closed_by?.slice(0, 8), { cellClassName: "font-mono text-muted-foreground" }),
+                text("by", tr("inventory:control.h_by"), (c) => memberName(c.closed_by), { cellClassName: "text-muted-foreground" }),
                 text("status", tr("inventory:control.h_status"), () => tr("inventory:control.done"), {
                   cell: () => <Badge variant="outline" className="bg-success/15 text-success text-[10px]">{tr("inventory:control.done")}</Badge> }),
                 amount("items", tr("inventory:control.h_items"), (c) => c.items_count),
