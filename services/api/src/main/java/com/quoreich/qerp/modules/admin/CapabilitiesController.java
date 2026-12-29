@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Fonctionnalités activables par société et par module (V570), éteintes par défaut : demande, décision par une autre
+ * Fonctionnalités activables par société et par module (V575), éteintes par défaut : demande, décision par une autre
  * personne, mise en service. Les droits, la société et la séparation des personnes sont contrôlés par la base.
  */
 @RestController

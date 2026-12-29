@@ -57,7 +57,7 @@ export function NoteEditor({ note, module, userId, onSaved, onBack }: {
       then();
     } finally { leaving.current = false; }
   };
-  useEffect(() => setLeaveGuard((then) => { void leave(then); }));
+  useEffect(() => setLeaveGuard((then) => { void leave(then); }, editor));
 
   useEffect(() => { title.current?.focus(); }, []);
   useEffect(() => {

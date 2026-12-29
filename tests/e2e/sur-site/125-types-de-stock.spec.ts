@@ -50,8 +50,8 @@ test("types de stock : blocage, sortie du libre seulement, mise au rebut", async
   await d.getByLabel("Motif").fill(`Sacs humides ${RUN}`);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  await expect(ligne.locator("td").nth(2)).toHaveText("2");
-  await expect(ligne.locator("td").nth(4)).toHaveText("3");
+  await expect(ligne.locator("td").nth(2)).toHaveText(/^\D*2$/);
+  await expect(ligne.locator("td").nth(4)).toHaveText(/^\D*3$/);
   await expect(page.getByTestId("stock-type-posting").filter({ hasText: `Sacs humides ${RUN}` })).toContainText(/CS-\d{4}-\d{5}/);
 
   obs.etape("sortie de 4 unités refusée : 2 seulement sont libres");
@@ -78,8 +78,8 @@ test("types de stock : blocage, sortie du libre seulement, mise au rebut", async
   await d.getByLabel("Motif").fill(`Rebut ${RUN}`);
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
-  await expect(ligne.locator("td").nth(2)).toHaveText("2");
-  await expect(ligne.locator("td").nth(4)).toHaveText("0");
+  await expect(ligne.locator("td").nth(2)).toHaveText(/^\D*2$/);
+  await expect(ligne.locator("td").nth(4)).toHaveText(/^\D*0$/);
 
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
 });

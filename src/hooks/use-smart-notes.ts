@@ -70,7 +70,7 @@ export async function deleteNote(module: string, ownerId: string, server: { id: 
 export interface CalculationEntry extends CalcValue { mode: CalcMode; expression: string; unit: string | null }
 export interface SmartCalculation { id: string; mode: CalcMode; expression: string; result: string; rounded: boolean; unit: string | null; created_at: string }
 
-/** Historique personnel des calculs (V571), lu seulement quand l'onglet est ouvert. */
+/** Historique personnel des calculs (V576), lu seulement quand l'onglet est ouvert. */
 export function useSmartCalculations(module: string, enabled: boolean) {
   const { user } = useAuth();
   const { data: tenantId } = useTenantId();

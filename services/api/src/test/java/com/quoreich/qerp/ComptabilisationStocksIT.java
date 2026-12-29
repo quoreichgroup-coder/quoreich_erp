@@ -79,8 +79,9 @@ class ComptabilisationStocksIT {
             + " ON e.id = m.journal_entry_id WHERE m.id = '" + reception + "'"))
         .isEqualTo("OD posted");
 
+    // V570 : une sortie vaut toujours le coût moyen (62 000 / 14), sinon le compte 311 s'écarte de la valeur du stock.
     String manquant = mouvement(A, ADMIN, art, "adjustment", -1, 5000);
-    assertThat(ecriture(manquant)).isEqualTo("6031 D 5000.00 | 311 C 5000.00");
+    assertThat(ecriture(manquant)).isEqualTo("6031 D 4428.57 | 311 C 4428.57");
 
     assertThat(ecriture(mouvement(A, ADMIN, art, "transfer_out", -2, 5000))).as("transfert : même compte de stock").isNull();
 

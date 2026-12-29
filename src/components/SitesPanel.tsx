@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { amount, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useSaveSite, useSites, useStockBySite, type Site } from "@/hooks/use-sites";
@@ -69,34 +69,18 @@ export function SitesPanel() {
         <Button size="sm" variant="outline" onClick={() => setForm(null)}>{t("cancel")}</Button>
       </div>
     </section>}
-    <div className="overflow-x-auto">
-      <Table aria-label={t("title")}>
-        <TableHeader><TableRow className="bg-muted/30">
-          <TableHead>{t("code")}</TableHead><TableHead>{t("name")}</TableHead><TableHead>{t("place")}</TableHead>
-          <TableHead className="text-right">{t("depots")}</TableHead><TableHead className="text-right">{t("items")}</TableHead>
-          <TableHead className="text-right">{t("value")}</TableHead><TableHead>{t("status")}</TableHead>
-        </TableRow></TableHeader>
-        <TableBody>
-          {sites.isSuccess && sites.data.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-muted-foreground">{t("none")}</TableCell></TableRow>}
-          {(sites.data ?? []).map((site) => { const s = summary(site.id); return <TableRow key={site.id} data-testid="site-row">
-            <TableCell>{canEdit ? <Button variant="link" size="sm" className="h-auto p-0" aria-label={t("open", { code: site.code })}
-              onClick={() => edit(site)}>{site.code}</Button> : site.code}</TableCell>
-            <TableCell className="font-medium">{site.name}</TableCell>
-            <TableCell>{[site.city, site.country].filter(Boolean).join(", ") || "—"}</TableCell>
-            <TableCell className="text-right tabular-nums">{s.depots}</TableCell>
-            <TableCell className="text-right tabular-nums">{s.items}</TableCell>
-            <TableCell className="text-right tabular-nums">{fmt(s.value)}</TableCell>
-            <TableCell><Badge variant={site.active ? "default" : "secondary"}>{site.active ? t("active") : t("inactive")}</Badge></TableCell>
-          </TableRow>; })}
-          {(unassigned.depots > 0 || unassigned.items > 0) && (sites.data ?? []).length > 0 && <TableRow className="text-muted-foreground">
-            <TableCell colSpan={3}>{t("unassigned")}</TableCell>
-            <TableCell className="text-right tabular-nums">{unassigned.depots}</TableCell>
-            <TableCell className="text-right tabular-nums">{unassigned.items}</TableCell>
-            <TableCell className="text-right tabular-nums">{fmt(unassigned.value)}</TableCell><TableCell />
-          </TableRow>}
-        </TableBody>
-      </Table>
-    </div>
+    {sites.isSuccess && <LedgerList<Site & ReturnType<typeof summary>> id="stock-sites" rows={sites.data.map((site) => ({ ...site, ...summary(site.id) }))} rowKey={(site) => site.id} rowTestId="site-row"
+      label={t("title")} empty={t("none")} columns={[
+        { key: "code", label: t("code"), kind: "primary", text: (site) => site.code, cell: (site) => (canEdit ? <Button variant="link" size="sm" className="h-auto p-0" aria-label={t("open", { code: site.code })}
+          onClick={() => edit(site)}>{site.code}</Button> : site.code) },
+        text("name", t("name"), (site) => site.name, { wide: true, cellClassName: "font-medium" }),
+        text("place", t("place"), (site) => [site.city, site.country].filter(Boolean).join(", ")),
+        amount("depots", t("depots"), (site) => site.depots), amount("items", t("items"), (site) => site.items), amount("value", t("value"), (site) => site.value),
+        text("status", t("status"), (site) => t(site.active ? "active" : "inactive"), { filter: "values",
+          cell: (site) => <Badge variant={site.active ? "default" : "secondary"}>{t(site.active ? "active" : "inactive")}</Badge> }),
+      ]} />}
+    {(unassigned.depots > 0 || unassigned.items > 0) && (sites.data ?? []).length > 0 && <TotalBar testId="sites-unassigned" label={t("unassigned")}
+      values={[[t("depots"), fmt(unassigned.depots)], [t("items"), fmt(unassigned.items)], [t("value"), fmt(unassigned.value)]]} />}
     {(sites.error || stock.error) && <p role="alert" className="text-sm text-destructive">{String((sites.error ?? stock.error as Error)?.message ?? "")}</p>}
   </div>;
 }

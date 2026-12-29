@@ -50,6 +50,25 @@ export function useAPInvoiceLines(invoiceId: string | null) {
   });
 }
 
+/** V574 : écart de prix d'une facture, par réception. */
+export type APPriceVariance = { id: string; credit_note_id: string | null; variance: number; to_stock: number; effective_date: string; note: "period" | "stock" | null;
+  receipt?: { gr_number: string } | null; item?: { code: string; name: string } | null; entry?: { piece_number: string } | null };
+
+export function useAPPriceVariances(invoiceId: string) {
+  const { data: tenant } = useTenantId();
+  return useQuery({
+    queryKey: ["ap-invoice-lines", "price-variances", invoiceId, tenant],
+    enabled: !!tenant,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<APPriceVariance[]>(`/api/v1/ap/invoices/${invoiceId}/price-variances`);
+      const { data, error } = await db.from("ap_price_variances").select("*, receipt:goods_receipts(gr_number), item:items(code, name), entry:journal_entries(piece_number)")
+        .eq("invoice_id", invoiceId).order("created_at").order("id");
+      if (error) throw error;
+      return (data ?? []) as APPriceVariance[];
+    },
+  });
+}
+
 export function usePOLinesToInvoice(poId: string | null, exceptInvoice?: string | null) {
   const { data: tenant } = useTenantId();
   return useQuery({

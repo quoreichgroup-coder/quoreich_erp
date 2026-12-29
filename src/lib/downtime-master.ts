@@ -19,10 +19,12 @@ export type DowntimeRules = {
   late_entry_hours: number | null; reason_required: boolean; check_grace_minutes: number; exclude_scheduled: boolean;
   approval_second_person: boolean; approval_requires_proof: boolean; approval_requires_ack: boolean;
   /** Au-delà, la durée d'un arrêt est à vérifier avant un rapport officiel ; null : contrôle éteint. */
-  long_stop_hours: number | null; publication_second_person: boolean; version: number;
+  long_stop_hours: number | null; publication_second_person: boolean;
+  /** Performance, Qualité et TRS (V569), arrêtés au départ. */
+  oee_enabled: boolean; version: number;
 };
 export type DowntimeMaster = {
-  tenant_id: string; settings: DowntimeRules; sites: DowntimeSite[];
+  tenant_id: string; settings: DowntimeRules; oee_source?: { production: boolean; times_required: boolean }; sites: DowntimeSite[];
   work_centers: { id: string; code: string; name: string; site_id: string; active: boolean }[];
   calendars: { id: string; code: string; name: string; active: boolean }[];
   lines: DowntimeLine[]; points: DowntimeStopPoint[]; reasons: DowntimeReason[]; shifts: DowntimeShift[];

@@ -85,7 +85,7 @@ test("le détail de clôture restitue son initiateur malgré le focus initial su
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(trigger).toBeFocused();
-  const row = page.getByTestId("close-row-close-focus");
+  const row = page.getByTestId("close-row-close-focus").getByRole("button", { name: /Ouvrir le détail/ });
   await row.focus();
   await page.keyboard.press("Enter");
   dialog = page.getByRole("dialog");

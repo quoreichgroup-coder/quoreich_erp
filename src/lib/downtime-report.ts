@@ -7,12 +7,27 @@ export type DowntimeMeasures = {
   opening: number; scheduled: number; flow: number; minor: number; unscheduled: number; unknown: number; required: number; retained: number;
   coverage: number | null; availability: number | null; availability_low: number | null; availability_high: number | null; status: "ok" | "unknown" | "no_required";
 };
-export type DowntimeReportPoint = DowntimeMeasures & { id: string; code: string; name: string; line_code: string; site_code: string; stops: number };
+export type DowntimeReportPoint = DowntimeMeasures & { id: string; line_id: string; code: string; name: string; line_code: string; site_code: string; stops: number };
 /** Mesure d'une ligne par ses goulots (V567). `undesignated` : minutes sans aucun goulot désigné, comptées sans preuve. */
 export type DowntimeLineMeasure = DowntimeMeasures & { id: string; code: string; name: string; undesignated: number; bottlenecks: string[] };
 export type DowntimeCause = {
   reason_id: string | null; code: string | null; name: string | null; category: string | null; time_element: "scheduled" | "unscheduled" | "flow";
   minutes: number; minor_minutes: number; stops: number;
+};
+/** Performance, Qualité et TRS (V569), calculés en base. Sans taux, `status` dit pourquoi. */
+export const OEE_RATES = ["performance", "quality", "oee"] as const;
+export type DowntimeOee = Record<(typeof OEE_RATES)[number], number | null> & {
+  status: "ok" | "no_required" | "unproven" | "without_times" | "no_rate" | "no_confirmation" | "no_net_time" | "shared" | "no_bottleneck" | "several_bottlenecks";
+  required: number; net: number; planned: number; good: number; without_times: number; no_rate: number;
+};
+export type DowntimeOeeIssue = {
+  kind: "without_times" | "shared" | "no_rate" | "off_shift" | "over_100"; point_id: string; point_code: string; line_code: string; count: number | null; minutes: number | null;
+  confirmation_id: string | null; started: string | null; ended: string | null; order_id?: string; order_number?: string;
+};
+export type DowntimeOeeReport = {
+  basis: "lines" | "point"; totals: DowntimeOee & { computable: number; parts: number };
+  points: (DowntimeOee & { id: string; line_id: string })[]; lines: (DowntimeOee & { id: string })[];
+  days: (DowntimeOee & { day: string })[]; issues_total: number; issues: DowntimeOeeIssue[];
 };
 export type DowntimeReportData = {
   tenant_id: string; from: string; to: string; as_of: string; provisional: true;
@@ -20,6 +35,8 @@ export type DowntimeReportData = {
   /** `line_totals` est nul quand un point est choisi : un point seul ne dit rien de sa ligne. */
   line_totals: DowntimeMeasures | null; lines: (DowntimeLineMeasure & { site_code: string })[];
   totals: DowntimeMeasures; points: DowntimeReportPoint[]; days: (DowntimeMeasures & { day: string })[]; pareto: DowntimeCause[];
+  /** Absent tant que la société n'a pas activé le TRS, ou sans module Production. */
+  oee?: DowntimeOeeReport;
   counts: { started: number; active: number; ended: number; open: number; to_qualify: number; mean_minutes: number | null };
 };
 export type DowntimeContributions = {
@@ -35,6 +52,14 @@ export function availabilityText(measures: DowntimeMeasures, t: TFunction<"downt
   if (measures.availability_low === null || measures.availability_high === null) return t("notCalculable");
   return t("report.range", { low: percentText(measures.availability_low), high: percentText(measures.availability_high) });
 }
+
+/** Le taux tel que la base le rend, même au-delà de 100 % ; sinon la raison de son absence. */
+export function oeeText(oee: DowntimeOee | undefined, rate: (typeof OEE_RATES)[number], t: TFunction<"downtime">): string {
+  const value = oee?.[rate] ?? null;
+  return value === null ? t("notCalculable") : percentText(value);
+}
+export const oeeWhy = (oee: DowntimeOee, t: TFunction<"downtime">): string =>
+  oee.status === "ok" && (oee.performance ?? 0) > 100 ? t("oee.over") : t(`oee.status.${oee.status}`, { count: oee.without_times });
 
 /** Les goulots employés dans le calcul, ou ce qui manque pour calculer. */
 export function bottleneckText(line: Pick<DowntimeLineMeasure, "bottlenecks" | "undesignated">, t: TFunction<"downtime">): string {

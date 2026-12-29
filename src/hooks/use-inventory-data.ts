@@ -1,4 +1,5 @@
-﻿import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatInventoryNumber, inventoryClosePrintSnapshot } from "@/lib/inventory-print";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
@@ -6,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
+import { tr } from "@/i18n";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import type { Tables } from "@/integrations/supabase/types";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -53,7 +55,7 @@ export function useInventoryItemCatalog() {
         if (error) throw error;
         if (!data?.length) break;
         const next = (data[data.length - 1] as unknown as InventoryCatalogueItem).id;
-        if (next === cursor) throw new Error("La pagination des articles n’a pas avancé. Rechargez le catalogue.");
+        if (next === cursor) throw new Error(tr("inventory:messages.item_paging_did_not_advance_reload"));
         rows.push(...data as unknown as InventoryCatalogueItem[]);
         cursor = next;
       }
@@ -75,7 +77,7 @@ export function useCreateItem() {
       const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: input });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article créé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success(tr("inventory:messages.item_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -87,7 +89,7 @@ export function useUpdateItem() {
       const { error } = await invRpc("inventory_catalog", { _action: "save_item", _data: { ...updates, id } });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success("Article mis à jour"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["items"] }); toast.success(tr("inventory:messages.item_updated")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -115,14 +117,14 @@ export function useCreateWarehouse() {
   const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async (input: WarehouseWrite & { code: string; name: string }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected"));
       if (isApiEnabled()) { await apiPost("/api/v1/inventory/warehouses", input); return; }
       const { error } = await supabase.from("warehouses" as never).insert({ ...input, tenant_id: tenantId! } as never);
       if (error) throw error;
     },
     onSuccess: () => {
       for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Entrepôt créé");
+      toast.success(tr("inventory:messages.warehouse_created"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -133,15 +135,15 @@ export function useUpdateWarehouse() {
   const { data: tenantId } = useTenantId();
   return useMutation({
     mutationFn: async ({ id, ...updates }: WarehouseWrite & { id: string }) => {
-      if (!tenantId) throw new Error("Aucune société sélectionnée.");
+      if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected"));
       if (isApiEnabled()) { await apiPatch(`/api/v1/inventory/warehouses/${id}`, updates); return; }
       const { data, error } = await (supabase as any).from("warehouses").update(updates).eq("tenant_id", tenantId).eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « Mouvements de stock » requis.");
+      if (!data?.length) throw new Error(tr("inventory:messages.change_refused_the_stock_movements_right"));
     },
     onSuccess: () => {
       for (const key of WAREHOUSE_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Dépôt mis à jour");
+      toast.success(tr("inventory:messages.warehouse_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -205,23 +207,52 @@ const STOCK_KEYS = [...INVENTORY_QUERY_KEYS, "journal-entries", "gl-batches"];
 export function useCreateStockAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string }) => {
+    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string; reason_id?: string; analytic_values?: string[] }) => {
+      const extra = { ...(input.reason_id ? { _reason_id: input.reason_id } : {}), ...(input.analytic_values?.length ? { _analytic_values: input.analytic_values } : {}) };
       // Saisie dans une unité alternative (V348) : la base convertit et fige l'unité saisie sur le mouvement.
       const { error } = input.unit_id
         ? await invRpc("create_stock_adjustment_in_unit", {
           _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_id: input.unit_id,
-          _unit_cost: input.unit_cost, _movement_date: input.date, _reason: input.reason,
+          _unit_cost: input.unit_cost, _movement_date: input.date, _reason: input.reason, ...extra,
         })
         : await invRpc("create_stock_adjustment", {
           _item_id: input.item_id, _warehouse_id: input.warehouse_id, _quantity: input.quantity, _unit_cost: input.unit_cost,
-          _movement_date: input.date, _reason: input.reason,
+          _movement_date: input.date, _reason: input.reason, ...extra,
         });
       if (error) throw error;
     },
     onSuccess: () => {
       for (const k of STOCK_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Ajustement enregistré");
+      toast.success(tr("inventory:messages.adjustment_saved"));
     },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+/** V574 : motif d'ajustement de la société ; sans compte, la variation de stock est utilisée. */
+export type AdjustmentReasonInput = { code: string; label: string; direction: "in" | "out" | "both"; account_id: string | null; analytic_value_id: string | null; is_active: boolean };
+export type AdjustmentReason = AdjustmentReasonInput & { id: string; account?: { code: string; name: string } | null; section?: { code: string; name: string; axis_id: string } | null };
+
+export function useAdjustmentReasons() {
+  return useInventoryRows<AdjustmentReason>({ key: "stock-adjustment-reasons", table: "stock_adjustment_reasons", endpoint: "/api/v1/inventory/adjustment-reasons",
+    select: "*, account:gl_accounts(code, name), section:analytic_values(code, name, axis_id)", order: [["code"], ["id"]] });
+}
+
+export function useSaveAdjustmentReason() {
+  const qc = useQueryClient();
+  const { data: tenantId } = useTenantId();
+  return useMutation({
+    mutationFn: async ({ id, ...reason }: AdjustmentReasonInput & { id?: string }) => {
+      if (isApiEnabled()) {
+        if (id) await apiPatch(`/api/v1/inventory/adjustment-reasons/${id}`, reason); else await apiPost("/api/v1/inventory/adjustment-reasons", reason);
+        return;
+      }
+      const table = (supabase as any).from("stock_adjustment_reasons");
+      const { data, error } = await (id ? table.update(reason).eq("id", id) : table.insert({ ...reason, tenant_id: tenantId })).select("id");
+      if (error) throw error;
+      if (!data?.length) throw new Error(tr("inventory:reasons.denied"));
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["stock-adjustment-reasons"] }); toast.success(tr("inventory:reasons.saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -241,7 +272,7 @@ export function useTransferStock() {
     },
     onSuccess: () => {
       for (const k of STOCK_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Transfert effectué");
+      toast.success(tr("inventory:messages.transfer_done"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -275,7 +306,7 @@ export function useCreateInventoryCount() {
       } as never);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inventory-counts"] }); toast.success("Inventaire créé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inventory-counts"] }); toast.success(tr("inventory:messages.inventory_count_created")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -292,7 +323,7 @@ export function usePostInventoryCount() {
       qc.invalidateQueries({ queryKey: ["items"] });
       qc.invalidateQueries({ queryKey: ["stock-movements"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Inventaire validé");
+      toast.success(tr("inventory:messages.inventory_count_validated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -407,8 +438,8 @@ export async function fetchAllInventoryCloses(
   p: Omit<PagedClosesParams, "page" | "pageSize">,
   opts: FetchAllOpts = {},
 ): Promise<InventoryPeriodClose[]> {
-  if (!opts.tenantId) throw new Error("Aucune société sélectionnée pour cet export.");
-  const stopIfAborted = () => { if (opts.signal?.aborted) throw new Error("Export annulé"); };
+  if (!opts.tenantId) throw new Error(tr("inventory:messages.no_company_selected_for_this_export"));
+  const stopIfAborted = () => { if (opts.signal?.aborted) throw new Error(tr("inventory:messages.export_cancelled")); };
   stopIfAborted();
   const chunkSize = Math.max(100, Math.min(1000, opts.chunkSize ?? 500));
   if (isApiEnabled()) {
@@ -452,11 +483,11 @@ export async function fetchAllInventoryCloses(
     if (next.error) throw next.error;
     const rows = (next.data as unknown as InventoryPeriodClose[]) ?? [];
     if (rows.length === 0) {
-      if (typeof total === "number" && all.length < total) throw new Error("Historique incomplet. Relancez l’export.");
+      if (typeof total === "number" && all.length < total) throw new Error(tr("inventory:messages.incomplete_history_run_the_export_again"));
       break;
     }
     const page = JSON.stringify(rows);
-    if (page === previousPage) throw new Error("La pagination des clôtures n’a pas avancé.");
+    if (page === previousPage) throw new Error(tr("inventory:messages.closing_paging_did_not_advance"));
     previousPage = page;
     all.push(...rows);
     opts.onProgress?.(all.length, total ?? all.length);
@@ -516,7 +547,7 @@ export function useCloseInventoryPeriod() {
       return data as unknown as InventoryPeriodClose | null;
     },
     onMutate: async (period: string) => {
-      const toastId = toast.loading(`Clôture de la période ${period} en cours…`);
+      const toastId = toast.loading(tr("inventory:messages.closing", { period }));
       // Best-effort audit trail: record the launch attempt (RLS-checked).
       if (tenantId && user?.id) {
         await invAudit({
@@ -536,12 +567,12 @@ export function useCloseInventoryPeriod() {
       qc.invalidateQueries({ queryKey: ["inventory-period-locks"] });
       qc.invalidateQueries({ queryKey: ["inventory-close-audit"] });
       const msg = row
-        ? `Période ${period} clôturée — ${row.items_count} article(s), ${formatInventoryNumber(Number(row.total_value))} ${inventoryClosePrintSnapshot(row.snapshot).currency ?? "(devise non figée)"}`
-        : `Période ${period} clôturée`;
+        ? tr("inventory:messages.closed_detail", { period, n: row.items_count, value: formatInventoryNumber(Number(row.total_value)), currency: inventoryClosePrintSnapshot(row.snapshot).currency ?? tr("inventory:messages.currency_not_frozen") })
+        : tr("inventory:messages.closed", { period });
       toast.success(msg, { id: ctx?.toastId });
     },
     onError: async (e: Error, period, ctx) => {
-      toast.error(`Échec clôture ${period} — ${e.message}`, { id: ctx?.toastId });
+      toast.error(tr("inventory:messages.close_failed", { period, reason: e.message }), { id: ctx?.toastId });
       if (tenantId && user?.id) {
         await invAudit({
           tenant_id: tenantId,
@@ -627,19 +658,118 @@ export function useUpdateInventorySettings() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["inventory-settings"] });
       qc.invalidateQueries({ queryKey: ["inventory-campaign-preview", tenantId] });
-      toast.success("Paramètres mis à jour");
+      toast.success(tr("inventory:messages.settings_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
+async function invData<T>(name: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await invRpc(name, args);
+  if (error) throw error;
+  return data as T;
+}
+
+/** V570 : valeur du stock et solde du grand livre, compte par compte, à une date. */
+export type StockAccountRow = { account_id: string; code: string; name: string; stock_value: number; ledger: number; pending: number; difference: number; other_entries: number; other_amount: number };
+
+export function useStockAccountReconciliation(asOf: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-account-reconciliation", tenantId, isApiEnabled() ? "api" : "supabase", asOf],
+    enabled: Boolean(tenantId && asOf), retry: false,
+    queryFn: async ({ signal }) => isApiEnabled()
+      ? apiGet<StockAccountRow[]>(`/api/v1/inventory/accounting/reconciliation?${new URLSearchParams({ asOf })}`, { signal })
+      : await invData<StockAccountRow[]>("stock_account_reconciliation", { _as_of: asOf }),
+  });
+}
+
+export type StockModePreview = {
+  permanent: boolean; date: string; total: number; variation_account: string | null;
+  lines: { account_id: string; code: string; name: string; stock_value: number; ledger: number; amount: number }[];
+};
+
+/** Aperçu de l'écriture de régularisation : la base calcule, rien n'est enregistré. */
+export function useStockModePreview(permanent: boolean, date: string, enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-mode-preview", tenantId, isApiEnabled() ? "api" : "supabase", permanent, date],
+    enabled: Boolean(enabled && tenantId && date), retry: false, staleTime: 0, gcTime: 0,
+    queryFn: async ({ signal }) => isApiEnabled()
+      ? (await apiGet<{ preview: StockModePreview }>(`/api/v1/inventory/accounting/mode-preview?${new URLSearchParams({ permanent: String(permanent), date })}`, { signal })).preview
+      : await invData<StockModePreview>("preview_stock_accounting_mode", { _permanent: permanent, _date: date }),
+  });
+}
+
+export function useSetStockAccountingMode() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { permanent: boolean; date: string; reason: string }) =>
+      invData("set_stock_accounting_mode", { _permanent: v.permanent, _date: v.date, _reason: v.reason }),
+    onSuccess: () => {
+      for (const key of ["inventory-settings", "stock-account-reconciliation", "gl-reconciliation"]) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success(tr("inventory:settings.mode_done"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+// ─── Écritures de clôture du stock (V573) ───
+
+export type StockClosingPreview = {
+  period: string; date: string; opening: number; closing: number; variation: number; frozen: number; up_to_date: boolean;
+  lines: { account_id: string; code: string; name: string; opening: number; closing: number; variation: string }[];
+};
+export type StockWritedownRow = {
+  item_id: string; code: string; name: string; unit: string | null; quantity: number; book_value: number; unit_value: number | null;
+  basis: "manual" | "selling_price" | null; reason: string | null; previous: number; required: number;
+};
+export type StockWritedownPreview = {
+  period: string; date: string; basis: string; required: number; increase: number; decrease: number; up_to_date: boolean; unexplained: number;
+  missing_accounts: string[]; lines: StockWritedownRow[];
+};
+
+function useClosingPreview<T>(kind: "closing" | "writedown", period: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["stock-closing-entries", tenantId, isApiEnabled() ? "api" : "supabase", kind, period],
+    enabled: Boolean(tenantId && period), retry: false,
+    queryFn: async ({ signal }) => isApiEnabled()
+      ? (await apiGet<{ preview: T }>(`/api/v1/inventory/accounting/${kind}-preview?${new URLSearchParams({ period })}`, { signal })).preview
+      : await invData<T>(kind === "closing" ? "preview_stock_closing_entry" : "preview_stock_writedown", { _period: period }),
+  });
+}
+export const useStockClosingPreview = (period: string) => useClosingPreview<StockClosingPreview>("closing", period);
+export const useStockWritedownPreview = (period: string) => useClosingPreview<StockWritedownPreview>("writedown", period);
+
+/** Passe l'écriture montrée par l'aperçu ; la base recalcule tout. */
+export function usePostStockClosing(action: "post_stock_closing_entry" | "post_stock_writedown") {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (period: string) => invData(action, { _period: period }),
+    onSuccess: () => {
+      for (const key of ["stock-closing-entries", "stock-account-reconciliation", "gl-reconciliation", "fiscal-close-preview", "journal-entries"]) void qc.invalidateQueries({ queryKey: [key] });
+      toast.success(tr("inventory:closing.posted"));
+    },
+  });
+}
+
+export function useSaveRealisableValues() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { rows: { item_id: string; unit_value: string | null }[]; date: string; reason: string }) =>
+      invData("save_item_realisable_values", { _rows: v.rows, _date: v.date, _reason: v.reason }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ["stock-closing-entries"] }); toast.success(tr("inventory:closing.values_saved")); },
+  });
+}
+
 export type InventoryRole = "inventory_clerk" | "inventory_manager" | "inventory_controller";
 
-export const INVENTORY_ROLE_LABELS: Array<{ value: InventoryRole; label: string }> = [
-  { value: "inventory_clerk",      label: "Magasinier — saisie mouvements, comptages" },
-  { value: "inventory_manager",    label: "Responsable Stock — ajustements, validation comptages" },
-  { value: "inventory_controller", label: "Contrôleur Stock — supervision, export, audit" },
-];
+export const INVENTORY_ROLE_LABELS: Array<{ value: InventoryRole; label: string }> = lazyValue(() => [
+  { value: "inventory_clerk",      label: tr("inventory:messages.storekeeper_enters_movements_and_counts") },
+  { value: "inventory_manager",    label: tr("inventory:messages.inventory_manager_adjustments_count_validation") },
+  { value: "inventory_controller", label: tr("inventory:messages.inventory_controller_supervision_export_audit") },
+]);
 
 const INV_ROLES: InventoryRole[] = ["inventory_clerk", "inventory_manager", "inventory_controller"];
 
@@ -692,7 +822,7 @@ export function useAssignInventoryRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success("Rôle mis à jour");
+      toast.success(tr("inventory:messages.role_updated"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

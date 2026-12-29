@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Notes et historique de calculs personnels (Smart Notes, V570 et V571). La base ne sert que les notes de l'appelant, dans sa société, et seulement si
+ * Notes et historique de calculs personnels (Smart Notes, V575 et V576). La base ne sert que les notes de l'appelant, dans sa société, et seulement si
  * la fonctionnalité est en service pour le module d'où il l'ouvre ({@code module}). Aucun contenu n'est journalisé.
  */
 @RestController

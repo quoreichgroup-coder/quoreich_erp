@@ -1,4 +1,4 @@
--- V572 : Smart Notes — renvoyer une sauvegarde dont la réponse s'est perdue ne crée ni doublon ni faux conflit.
+-- V577 : Smart Notes — renvoyer une sauvegarde dont la réponse s'est perdue ne crée ni doublon ni faux conflit.
 --
 -- Le navigateur choisit l'identifiant d'une note neuve (`id` sans `expected_version`) et signe chaque sauvegarde : `editor`,
 -- tiré au sort à l'ouverture de l'éditeur, et `editor_seq`, croissant. Une version dépassée reste refusée (40001), sauf si la

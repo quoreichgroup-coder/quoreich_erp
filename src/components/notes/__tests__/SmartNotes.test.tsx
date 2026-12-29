@@ -60,6 +60,31 @@ describe("Smart Notes : bouton et panneau", () => {
     expect(screen.getByRole("button", { name: "Mes notes" })).toHaveFocus();
   });
 
+  it("page où les notes sont éteintes : un texte non enregistré est gardé, puis le panneau s'efface une fois enregistré", async () => {
+    let save: () => Promise<unknown> = async () => ({ data: null, error: { code: "40001", message: "modifiée ailleurs" } });
+    const read = m.rpc.getMockImplementation()!;
+    m.rpc.mockImplementation((fn: string) => (fn === "smart_note_save" ? save() : read(fn)));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Mes notes" }));
+    fireEvent.click(await screen.findByText("Relancer Awa", {}, { timeout: 5000 }));
+    fireEvent.change(screen.getByLabelText("Votre note"), { target: { value: "à ne pas perdre" } });
+    fireEvent.click(screen.getByText("vers /inventory"));
+    await waitFor(() => expect(called("smart_note_save")).toHaveLength(1));
+    expect(screen.getByTestId("smart-notes-panel").closest(".hidden")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "Mes notes" })).toBeNull();
+    fireEvent.click(screen.getByText("vers /journal"));
+    expect(screen.getByLabelText("Votre note")).toHaveValue("à ne pas perdre");
+    expect(screen.getByTestId("smart-notes-panel").closest(".hidden")).toBeNull();
+
+    save = async () => ({ data: { ...note, id: "n2" }, error: null });
+    fireEvent.click(screen.getByRole("button", { name: "Garder mon texte dans une nouvelle note" }));
+    await waitFor(() => expect(screen.getByTestId("note-save-state")).toHaveTextContent("Enregistré"));
+    fireEvent.change(screen.getByLabelText("Votre note"), { target: { value: "suite" } });
+    fireEvent.click(screen.getByText("vers /inventory"));
+    await waitFor(() => expect(screen.queryByTestId("smart-notes-panel")).toBeNull());
+    expect(called("smart_note_save")).toHaveLength(3);
+  });
+
   it("déconnexion : le panneau et son contenu disparaissent", async () => {
     const view = show();
     fireEvent.click(await screen.findByRole("button", { name: "Mes notes" }));
@@ -78,7 +103,7 @@ describe("Smart Notes : bouton et panneau", () => {
     const tab = await screen.findByRole("tab", { name: "Calculatrice" }, { timeout: 5000 });
     expect(called("smart_calculations_list")).toHaveLength(0);
     fireEvent.mouseDown(tab, { button: 0 });
-    await screen.findByRole("button", { name: /^Reprendre/ });
+    await screen.findByRole("button", { name: /^Reprendre/ }, { timeout: 5000 });
   };
   const type = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const compute = () => fireEvent.click(screen.getByRole("button", { name: "Calculer" }));

@@ -48,6 +48,7 @@
   "abandon_confirm": "Discard your changes and keep the saved version?",
   "leave_confirm": "Your latest changes are not saved. Leave the note and lose them?",
   "not_saved_on_leave": "Your latest changes could not be saved.",
+  "kept_hidden": "Your note is not saved yet. It is kept and will reappear on a screen where notes are in service: do not close this tab.",
   "session_changed": "The session changed: the note was not saved.",
   "tab_notes": "Notes",
   "tab_calculator": "Calculator",

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LedgerList, quantity, text } from "@/components/ledger-grid";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -27,43 +28,25 @@ export function StockTypesPanel() {
       <p className="text-sm text-muted-foreground">{t("intro")}</p>
       {rows.isError ? <p className="text-sm text-destructive" role="alert">{(rows.error as Error).message}</p>
         : rows.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        : (rows.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("title")}>
-          <thead className="text-left text-xs text-muted-foreground"><tr>
-            <th className="px-3 py-2">{t("item")}</th><th className="px-3 py-2">{t("warehouse")}</th>
-            <th className="px-3 py-2 text-right">{t("type.unrestricted")}</th><th className="px-3 py-2 text-right">{t("type.quality")}</th>
-            <th className="px-3 py-2 text-right">{t("type.blocked")}</th><th className="px-3 py-2" />
-          </tr></thead>
-          <tbody>{(rows.data ?? []).map((r) => (
-            <tr key={`${r.item_id}|${r.warehouse_id}`} className="border-t border-border/60" data-testid="stock-type-row">
-              <td className="px-3 py-2">{r.item ? `${r.item.code} — ${r.item.name}` : r.item_id}</td>
-              <td className="px-3 py-2">{r.warehouse ? `${r.warehouse.code} — ${r.warehouse.name}` : r.warehouse_id}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(r.unrestricted_qty)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(r.quality_qty)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(r.blocked_qty)}</td>
-              <td className="px-3 py-2 text-right">{canChange && <Button size="sm" variant="outline" onClick={() => setTarget(r)}>{t("change")}</Button>}</td>
-            </tr>))}</tbody>
-        </table></div>}
+        : <LedgerList<StockTypeRow> id="stock-types" rows={rows.data ?? []} rowKey={(r) => `${r.item_id}|${r.warehouse_id}`} rowTestId="stock-type-row" label={t("title")} empty={t("empty")} columns={[
+          text("item", t("item"), (r) => (r.item ? `${r.item.code} — ${r.item.name}` : r.item_id), { kind: "primary", wide: true }),
+          text("warehouse", t("warehouse"), (r) => (r.warehouse ? `${r.warehouse.code} — ${r.warehouse.name}` : r.warehouse_id), { filter: "values" }),
+          quantity("unrestricted", t("type.unrestricted"), (r) => r.unrestricted_qty), quantity("quality", t("type.quality"), (r) => r.quality_qty),
+          quantity("blocked", t("type.blocked"), (r) => r.blocked_qty),
+          ...(canChange ? [{ key: "actions", label: t("actions"), kind: "actions" as const, pin: "end" as const, headClassName: "text-right", cellClassName: "text-right",
+            cell: (r: StockTypeRow) => <Button size="sm" variant="outline" onClick={() => setTarget(r)}>{t("change")}</Button> }] : []),
+        ]} />}
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">{t("journal")}</h3>
-        {(postings.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("journalEmpty")}</p>
-          : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("journal")}>
-            <thead className="text-left text-xs text-muted-foreground"><tr>
-              <th className="px-3 py-2">{t("number")}</th><th className="px-3 py-2">{t("item")}</th><th className="px-3 py-2">{t("warehouse")}</th>
-              <th className="px-3 py-2 text-right">{t("quantity")}</th><th className="px-3 py-2">{t("from")}</th><th className="px-3 py-2">{t("to")}</th>
-              <th className="px-3 py-2">{t("reason")}</th>
-            </tr></thead>
-            <tbody>{(postings.data ?? []).map((p) => (
-              <tr key={p.id} className="border-t border-border/60" data-testid="stock-type-posting">
-                <td className="px-3 py-2 font-mono">{p.document_number}</td>
-                <td className="px-3 py-2">{p.item ? `${p.item.code} — ${p.item.name}` : p.item_id}</td>
-                <td className="px-3 py-2">{p.warehouse?.code ?? ""}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{Number(p.quantity)}</td>
-                <td className="px-3 py-2">{t(`type.${p.from_type}`)}</td><td className="px-3 py-2">{t(`type.${p.to_type}`)}</td>
-                <td className="px-3 py-2">{p.reason}</td>
-              </tr>))}</tbody>
-          </table></div>}
+        <LedgerList<NonNullable<typeof postings.data>[number]> id="stock-type-postings" rows={postings.data ?? []} rowKey={(p) => p.id} rowTestId="stock-type-posting" label={t("journal")} empty={t("journalEmpty")} columns={[
+          text("number", t("number"), (p) => p.document_number, { cellClassName: "font-mono" }),
+          text("item", t("item"), (p) => (p.item ? `${p.item.code} — ${p.item.name}` : p.item_id), { kind: "primary", wide: true }),
+          text("warehouse", t("warehouse"), (p) => p.warehouse?.code, { filter: "values" }),
+          quantity("quantity", t("quantity"), (p) => p.quantity),
+          text("from", t("from"), (p) => t(`type.${p.from_type}`), { filter: "values" }), text("to", t("to"), (p) => t(`type.${p.to_type}`), { filter: "values" }),
+          text("reason", t("reason"), (p) => p.reason, { wide: true }),
+        ]} />
       </div>
       {target && <ChangeDialog row={target} onClose={() => setTarget(null)} />}
     </div>

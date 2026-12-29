@@ -7,7 +7,7 @@ import type { DowntimeCause, DowntimeContributions, DowntimeReportData, ReportFi
 export function useDowntimeReport(tenant: string, filter: ReportFilter) {
   return useQuery({
     queryKey: [...downtimeStopsKey(tenant), "report", filter], retry: false, placeholderData: keepPreviousData,
-    queryFn: () => downtimeReportRequest<DowntimeReportData>(tenant, "summary", filter),
+    queryFn: () => downtimeReportRequest<DowntimeReportData>(tenant, "summary", { ...filter, with_oee: true }),
   });
 }
 

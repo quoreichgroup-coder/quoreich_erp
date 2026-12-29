@@ -16,7 +16,7 @@ export class CalcError extends Error {
 
 /** Texte saisi : assez pour relire l'affichage (espaces compris) de toute forme normalisée admise. */
 export const EXPRESSION_MAX = 1000;
-/** Forme normalisée : même limite que la base (V571). */
+/** Forme normalisée : même limite que la base (V576). */
 const CANONICAL_MAX = 500;
 const DEPTH_MAX = 20;
 const INTEGER_DIGITS_MAX = 40;

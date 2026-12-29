@@ -46,7 +46,7 @@ describe("place du panneau", () => {
   it("le bouton et le raccourci passent par l'accord de la note ouverte", () => {
     const isOpen = () => renderHook(() => usePanelState()).result.current.open;
     setNotesOpen(true);
-    const release = setLeaveGuard(() => {});
+    const release = setLeaveGuard(() => {}, { unsaved: () => true, flush: async () => {} });
     toggleNotes();
     expect(isOpen()).toBe(true);
     release();

@@ -183,3 +183,16 @@ Décisions du propriétaire : la ligne se mesure par ses goulots (D11), elle ent
 - **Mesure** : un an, onze lignes, trois quarts, deux goulots par ligne : 1,7 à 3,2 secondes sur le poste.
 
 Preuves : `DowntimeLigneIT`, `DowntimePrevuIT`, `DowntimeOfficielIT`, tests des écrans, parcours 164.
+
+## V569 : TRS (lot E, 29 décembre 2026)
+
+Décisions du propriétaire : le TRS seul (D14), provisoire et hors du rapport officiel (D15), réglage par société arrêté au départ (D16). Ni publié, ni déployé.
+
+- **Réglage** : `downtime_settings.oee_enabled`. L'écran demande `with_oee` à `downtime_report('summary')` ; le bloc `oee` n'existe que si le réglage est actif et le module Production aussi. Le relevé de quart et le rapport officiel n'envoient pas `with_oee`.
+- **Source** : `pp_confirmation_facts` (V557). Les confirmations sans heures sont comptées par jour en une seule lecture des tables Production, avec la définition de `pp_confirmations_without_times` ; `DowntimeTrsIT` compare les deux. Le temps requis vient des mêmes minutes que la Disponibilité affichée.
+- **Calcul** : `dt_oee` additionne des minutes prévues (`run_minutes × pièces / quantité de l'ordre`), jamais des pourcentages. Une confirmation à cheval est partagée au prorata de sa durée entre les quarts.
+- **Total** : celui des lignes, chacune lue par son seul goulot, ou celui du point choisi. Il n'est donné que si chaque part est calculable.
+- **Droits** : `downtime.read` lit les taux ; le numéro d'ordre demande aussi `production.read`.
+- **Limite connue** : le poste d'un point n'est pas daté. Changer le poste d'un point change aussi le TRS du passé.
+- **Mesure** : un an, dix lignes, trois quarts, une confirmation par quart : 1,8 s seul, 4,1 s avec trois autres suites en parallèle (base native locale).
+- **Tests** : `DowntimeTrsIT`, `DowntimeOeeControl.test.tsx`, parcours `165-arrets-trs`.

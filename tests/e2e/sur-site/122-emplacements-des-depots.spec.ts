@@ -59,7 +59,7 @@ test("emplacements : passage du dépôt, entrée en emplacement fixe, transfert 
   await page.getByLabel("Zone de réception").selectOption({ label: "R01" });
   await page.getByLabel("Géré par emplacement").click();
   await expect(page.getByText("Ce dépôt est géré par emplacement.")).toBeVisible();
-  await expect(page.getByTestId("bin-stock-row").filter({ hasText: /^R01/ })).toContainText("5");
+  await expect(page.getByTestId("bin-stock-row").filter({ hasText: /^\D*R01/ })).toContainText("5");
 
   obs.etape("emplacement fixe A01-1, puis entrée sans emplacement : dans l'emplacement fixe (R1)");
   const article = await page.getByTestId("bin-stock-row").first().locator("td").nth(1).innerText();
@@ -70,7 +70,7 @@ test("emplacements : passage du dépôt, entrée en emplacement fixe, transfert 
   await ajuster(page, depotLabel, "3");
   await page.goto("/inventory/master-data?tab=bins");
   await page.getByLabel("Dépôt", { exact: true }).selectOption({ label: depotLabel });
-  await expect(page.getByTestId("bin-stock-row").filter({ hasText: /^A01-1/ })).toContainText("3");
+  await expect(page.getByTestId("bin-stock-row").filter({ hasText: /^\D*A01-1/ })).toContainText("3");
 
   obs.etape("transfert R01 → A02-1, numéroté TE-");
   const zone = page.getByText("Transfert entre emplacements").locator("..");
@@ -81,7 +81,7 @@ test("emplacements : passage du dépôt, entrée en emplacement fixe, transfert 
   await zone.getByLabel("Motif").fill("Rangement");
   await zone.getByRole("button", { name: "Transférer" }).click();
   await expect(page.locator("[data-sonner-toast]").filter({ hasText: /Transfert TE-\d{4}-\d{5} enregistré/ })).toBeVisible();
-  await expect(page.getByTestId("bin-stock-row").filter({ hasText: /^A02-1/ })).toContainText("2");
+  await expect(page.getByTestId("bin-stock-row").filter({ hasText: /^\D*A02-1/ })).toContainText("2");
 
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
 });

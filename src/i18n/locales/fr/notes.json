@@ -48,6 +48,7 @@
   "abandon_confirm": "Abandonner vos modifications et garder la version déjà enregistrée ?",
   "leave_confirm": "Vos dernières modifications ne sont pas enregistrées. Quitter la note et les perdre ?",
   "not_saved_on_leave": "Vos dernières modifications n'ont pas pu être enregistrées.",
+  "kept_hidden": "Votre note n'est pas encore enregistrée. Elle est gardée et réapparaîtra sur un écran où les notes sont en service : ne fermez pas cet onglet.",
   "session_changed": "La session a changé : la note n'a pas été enregistrée.",
   "tab_notes": "Notes",
   "tab_calculator": "Calculatrice",

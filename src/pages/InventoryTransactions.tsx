@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { InsertResult } from "@/components/notes/InsertResult";
 import { NotesGate } from "@/components/notes/NotesGate";
 import { useInventoryCatalogue } from "@/hooks/use-inventory-catalog";
@@ -23,22 +23,25 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslation } from "react-i18next";
+import { StockOpening } from "@/components/StockOpening";
 import { StockTypesPanel } from "@/components/StockTypesPanel";
 import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
-import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeftRight, BookOpen, ClipboardEdit, Download, Loader2 } from "lucide-react";
-import { useTableFeatures } from "@/hooks/use-table-features";
-import { SortableHead, FilterBar, PaginationBar } from "@/components/DataTableControls";
+import { FilterBar } from "@/components/DataTableControls";
+import { ClearGrid, day, LedgerTable, RIGHT, text, TotalBar, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid, type GridColumn } from "@/components/maintenance/common/grid";
+import { dateFr } from "@/lib/document-pdf";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
-import { useAllStockMovements, useCreateStockAdjustment, useInventorySettings, useItemLocations, useItems, useTransferStock, useWarehouses } from "@/hooks/use-inventory-data";
+import { useAllStockMovements, useAdjustmentReasons, useCreateStockAdjustment, useInventorySettings, useItemLocations, useItems, useTransferStock, useWarehouses } from "@/hooks/use-inventory-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantId } from "@/hooks/use-tenant";
 import { InventoryCampaignPanel } from "@/components/InventoryCampaignPanel";
 import { InventoryCampaignControl } from "@/components/InventoryCampaignControl";
 import { InventoryCampaignCatalog } from "@/components/InventoryCampaignCatalog";
 import { InventoryCyclePlanner } from "@/components/InventoryCyclePlanner";
-import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementsOfTab, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
+import { INVENTORY_CAMPAIGN_REFERENCE, movementLabel, movementsOfTab, reasonsFor, validateAdjustment, type MovementTab } from "@/lib/stock-movements";
 import { exportToCSV } from "@/lib/csv-export";
 import { campaignTabTarget } from "@/lib/inventory-campaign";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
@@ -46,7 +49,6 @@ import { stockMovementDocument, formatInventoryNumber } from "@/lib/inventory-pr
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
-import { lazyValue } from "@/i18n/lazy-value";
 
 /*
  * Stocks → Transactions : mouvements réels de la société (réceptions, livraisons, retours,
@@ -66,19 +68,6 @@ type Row = {
 };
 
 const rowId = (r: Row) => r.id;
-
-const movementColumns = lazyValue((): MobileTableColumn[] => [
-  { label: tr("inventory:transactions.c_selection"), kind: "selection" },
-  { label: tr("inventory:transactions.c_date"), sortable: true },
-  { label: tr("inventory:transactions.c_type"), sortable: true },
-  { label: tr("inventory:transactions.c_item"), kind: "primary", sortable: true },
-  { label: tr("inventory:transactions.c_depot"), wide: true, sortable: true },
-  { label: tr("inventory:transactions.c_qty"), sortable: true },
-  { label: tr("inventory:transactions.c_unit_cost"), sortable: true },
-  { label: tr("inventory:transactions.c_value"), sortable: true },
-  { label: tr("inventory:transactions.c_journal_piece"), wide: true, sortable: true },
-  { label: tr("inventory:transactions.c_reason"), wide: true, sortable: true },
-]);
 
 /** Colonnes d'export des mouvements (sélection ou onglet). */
 const exportColumns = (withCampaign: boolean): { key: (keyof Row & string) | "currency"; header: string }[] => [
@@ -103,74 +92,72 @@ function MovementsTable({ rows, empty, canReview, canExport, currency, pending, 
   pending: boolean; error?: unknown; retry: () => void;
 }) {
   const { t: i18n } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
-  const [detailId, setDetailId] = useState<string | null>(null);
+  // La fiche ouverte est dans l'adresse : le lien se partage et le retour à la liste garde l'onglet.
+  const [params, setParams] = useSearchParams();
+  const detailId = params.get("movement");
+  const setDetailId = (id: string | null) => setParams((sp) => { if (id) sp.set("movement", id); else sp.delete("movement"); return sp; }, { replace: true });
   const trigger = useRef<HTMLButtonElement>(null);
   const detail = rows.find((row) => row.id === detailId);
-  const t = useTableFeatures({
-    data: rows, pageSize: 15, searchableKeys: ["article", "code", "depot", "piece", "motif", "libelle", "campaignId"],
-    filterConfigs: [{ key: "libelle", label: tr("inventory:transactions.c_type"), options: Array.from(new Set(rows.map((r) => r.libelle))).sort() }],
-  });
-  const sel = useSelection<Row>(t.processedData, rowId);
+  const [search, setSearch] = useState("");
+  const found = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? rows.filter((r) => [r.article, r.code, r.depot, r.piece, r.motif, r.libelle, r.numero, r.campaignId].some((v) => v.toLowerCase().includes(q))) : rows;
+  }, [rows, search]);
+  const sel = useSelection<Row>(found, rowId);
+  const money = (key: string, label: string, of: (r: Row) => number): GridColumn<Row> => ({ key, label, ...RIGHT, text: (r) => fmt(of(r)), sort: of,
+    cell: (r) => `${fmt(of(r))} ${currency ?? ""}` });
+  const grid = useGrid<Row>("stock-movements", [
+    { key: "select", label: tr("inventory:transactions.c_selection"), kind: "selection", pin: "start",
+      render: (r) => <SelectCell sel={sel} id={r.id} label={tr("inventory:transactions.select_row", { date: dateFr(r.date), item: r.article })} /> },
+    day("date", tr("inventory:transactions.c_date"), (r) => r.date),
+    text("type", tr("inventory:transactions.c_type"), (r) => r.libelle, { filter: "values" }),
+    text("number", tr("inventory:transactions.c_doc_number"), (r) => r.numero, {
+      cell: (r) => (r.numero ? <span className="font-mono" data-testid="stock-document-number">{r.numero}</span> : "—") }),
+    { key: "item", label: tr("inventory:transactions.c_item"), kind: "primary", text: (r) => [r.code, r.article].filter(Boolean).join(" · "),
+      cell: (r) => <Button variant="link" size="sm" data-movement-opener={r.id}
+        className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:min-w-40 md:max-w-64"
+        aria-label={`${[r.code, r.article].filter(Boolean).join(" · ") || r.libelle}, ${i18n("openMovement", { code: r.code || r.id, date: dateFr(r.date) })}`} onClick={(event) => {
+          event.stopPropagation(); trigger.current = event.currentTarget; setDetailId(r.id);
+        }}>{[r.code, r.article].filter(Boolean).join(" · ") || r.libelle}</Button> },
+    text("depot", tr("inventory:transactions.c_depot"), (r) => r.depot, { wide: true, cellClassName: "[overflow-wrap:anywhere] md:min-w-32" }),
+    { key: "quantity", label: tr("inventory:transactions.c_qty"), ...RIGHT, text: (r) => fmt(r.quantite), sort: (r) => r.quantite,
+      cell: (r) => <span className={cn(r.quantite < 0 && "text-destructive")}>{fmt(r.quantite)} {r.unit ?? ""}</span> },
+    money("cost", tr("inventory:transactions.c_unit_cost"), (r) => r.cout),
+    money("value", tr("inventory:transactions.c_value"), (r) => r.valeur),
+    text("piece", tr("inventory:transactions.c_journal_piece"), (r) => r.piece, { wide: true, cell: (r) => <>
+      <span className="font-mono">{r.piece || "—"}</span>
+      {r.campaignId && canReview && <Link className="block text-primary underline" onClick={(event) => event.stopPropagation()}
+        to={`?tab=campaign-control&campaign=${encodeURIComponent(r.campaignId)}`}>{tr("inventory:transactions.see_campaign")}</Link>}
+    </> }),
+    text("reason", tr("inventory:transactions.c_reason"), (r) => r.motif, { wide: true, cellClassName: "[overflow-wrap:anywhere]" }),
+  ], found);
+  const page = useLedgerPage(grid, search);
+  // Un mouvement masqué par la recherche ou un filtre ne reste pas dans une action groupée.
+  const { clear } = sel, view = `${grid.filterKey}|${search}`;
+  useEffect(() => { clear(); }, [view, clear]);
   return (
     <Card className="border-border"><CardContent className="p-0">
-      <FilterBar search={t.search} onSearch={(value) => { sel.clear(); t.setSearch(value); t.setPage(0); }}
-        filters={t.filters} onFilter={(key, value) => { sel.clear(); t.setFilter(key, value); }}
-        onClear={() => { sel.clear(); t.clearFilters(); }}
-        filterConfigs={t.filterConfigs} activeCount={t.activeFilterCount} searchPlaceholder={tr("inventory:transactions.search")} />
+      <FilterBar search={search} onSearch={setSearch} filters={{}} onFilter={() => undefined} onClear={() => setSearch("")}
+        filterConfigs={[]} activeCount={0} searchPlaceholder={tr("inventory:transactions.search")} />
       <CatalogueReadState pending={pending} error={error} onRetry={retry} />
       <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="bulk-bar-stock">
         {canExport && currency && <DocumentPrintButtons testId="stock-slip-print" build={() => movementSlip(sel.chosen, currency)} />}
         {canExport && currency && <ExportMenu size="sm" variant="outline" onPick={(f) => exportTable(f, sel.chosen.map((r) => ({ ...r, currency })), exportColumns(false),
           "mouvements-selection", tr("inventory:transactions.title_movements"))}>{tr("inventory:transactions.export_lines")}</ExportMenu>}
       </BulkBar>
-      {!pending && !error && <Table mobileColumns={movementColumns} aria-label={tr("inventory:transactions.title_movements")}><TableHeader><TableRow className="bg-muted/30">
-          <SelectAllHead sel={sel} pageIds={t.pagedData.map((r) => r.id)} label={tr("inventory:transactions.select_page")} />
-          <SortableHead label={tr("inventory:transactions.c_date")} sortKey="date" sort={t.sort} onSort={t.toggleSort} />
-          <SortableHead label={tr("inventory:transactions.c_type")} sortKey="libelle" sort={t.sort} onSort={t.toggleSort} />
-          <SortableHead label={tr("inventory:transactions.c_item")} sortKey="article" sort={t.sort} onSort={t.toggleSort} />
-          <SortableHead label={tr("inventory:transactions.c_depot")} sortKey="depot" sort={t.sort} onSort={t.toggleSort} />
-          <SortableHead label={tr("inventory:transactions.c_qty")} sortKey="quantite" sort={t.sort} onSort={t.toggleSort} className="text-right" />
-          <SortableHead label={tr("inventory:transactions.c_unit_cost")} sortKey="cout" sort={t.sort} onSort={t.toggleSort} className="text-right" />
-          <SortableHead label={tr("inventory:transactions.c_value")} sortKey="valeur" sort={t.sort} onSort={t.toggleSort} className="text-right" />
-          <SortableHead label={tr("inventory:transactions.c_journal_piece")} sortKey="piece" sort={t.sort} onSort={t.toggleSort} />
-          <SortableHead label={tr("inventory:transactions.c_reason")} sortKey="motif" sort={t.sort} onSort={t.toggleSort} />
-        </TableRow></TableHeader>
-        <TableBody>
-          {t.pagedData.length === 0 ? (
-            <TableRow><TableCell colSpan={10} className="text-center text-xs text-muted-foreground py-8">{empty}</TableCell></TableRow>
-          ) : t.pagedData.map((r) => (
-            <TableRow key={r.id} className="cursor-pointer text-xs" data-testid="stock-movement-row" onClick={(event) => {
-              if ((event.target as Element).closest("button, input, label, a")) return;
-              trigger.current = event.currentTarget.querySelector("[data-movement-opener]");
-              setDetailId(r.id);
-            }}>
-              <SelectCell sel={sel} id={r.id} label={tr("inventory:transactions.select_row", { date: r.date, item: r.article })} />
-              <TableCell className="tabular-nums md:whitespace-nowrap">{r.date}</TableCell>
-              <TableCell className="md:whitespace-nowrap">{r.libelle}{r.numero && <span className="block font-mono text-muted-foreground" data-testid="stock-document-number">{r.numero}</span>}</TableCell>
-              <TableCell><Button variant="link" size="sm" data-movement-opener
-                className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left [overflow-wrap:anywhere] md:min-h-9 md:max-w-64"
-                aria-label={i18n("openMovement", { code: r.code || r.id, date: r.date })} onClick={(event) => {
-                  event.stopPropagation(); trigger.current = event.currentTarget; setDetailId(r.id);
-                }}>{[r.code, r.article].filter(Boolean).join(" · ") || r.libelle}</Button></TableCell>
-              <TableCell><span className="block md:max-w-48 md:truncate" title={r.depot || undefined}>{r.depot || "—"}</span></TableCell>
-              <TableCell className={cn("text-right tabular-nums", r.quantite < 0 && "text-destructive")}>{fmt(r.quantite)} {r.unit ?? ""}</TableCell>
-              <TableCell className="text-right tabular-nums">{fmt(r.cout)} {currency ?? ""}</TableCell>
-              <TableCell className="text-right tabular-nums">{fmt(r.valeur)} {currency ?? ""}</TableCell>
-              <TableCell>
-                <span className="font-mono">{r.piece || "—"}</span>
-                {r.campaignId && canReview && <Link className="block text-primary underline"
-                  to={`?tab=campaign-control&campaign=${encodeURIComponent(r.campaignId)}`}>{tr("inventory:transactions.see_campaign")}</Link>}
-              </TableCell>
-              <TableCell className="truncate max-w-[14rem]" title={r.motif || undefined}>{r.motif || "—"}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody></Table>}
-      <PaginationBar page={t.page} totalPages={t.totalPages} totalItems={t.totalItems} pageSize={t.pageSize} onPageChange={t.setPage} />
+      {!pending && !error && <>
+        <div className="flex justify-end px-4 empty:hidden"><ClearGrid grid={grid} /></div>
+        <LedgerTable grid={grid} page={page} label={tr("inventory:transactions.title_movements")} rowKey={rowId} rowTestId="stock-movement-row" empty={empty}
+          onRow={(r) => { trigger.current = document.querySelector<HTMLButtonElement>(`[data-movement-opener="${CSS.escape(r.id)}"]`); setDetailId(r.id); }}
+          heads={{ select: <SelectAllHead sel={sel} pageIds={page.rows.map(rowId)} label={tr("inventory:transactions.select_page")} /> }} />
+        {grid.rows.length > 0 && currency && <TotalBar testId="stock-movements-total" label={tr("inventory:transactions.total_movements", { count: grid.rows.length })}
+          values={[[tr("inventory:transactions.total_value"), `${fmt(Math.round(grid.rows.reduce((sum, r) => sum + r.valeur, 0) * 100) / 100)} ${currency}`]]} />}
+      </>}
       {detailId && <DocumentDrawer fullWidthOnMobile title={detail?.article || i18n("movementDetail")} description={i18n("movementDetail")}
         returnFocusRef={trigger} onClose={() => setDetailId(null)}>
         <CatalogueReadState pending={pending} error={error} onRetry={retry} />
         {!pending && !error && (detail ? <CatalogueFacts facts={[
-          [i18n("movementDate"), detail.date], [i18n("type"), detail.libelle],
+          [i18n("movementDate"), dateFr(detail.date)], [i18n("type"), detail.libelle],
           [i18n("items"), detail.itemId && detail.code ? <Link className="inline-flex min-h-11 items-center text-primary underline"
             to={`/inventory/master-data?item=${encodeURIComponent(detail.itemId)}`}>{detail.code} · {detail.article}</Link> : detail.article || "—"],
           [i18n("depot"), detail.warehouseId && detail.depot ? <Link className="inline-flex min-h-11 items-center text-primary underline"
@@ -235,19 +222,25 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
   const [cost, setCost] = useState("");
   const [date, setDate] = useState(today());
   const [reason, setReason] = useState("");
+  const [reasonId, setReasonId] = useState("");
+  const [sections, setSections] = useState<Record<string, string>>({});
+  const reasonsQuery = useAdjustmentReasons();
   const item: any = items.find((i: any) => i.id === itemId);
   const locations = useItemLocations(itemId);
   const entered = num(qty);
   const entry = useEntryUnit(item, entered);
   const q = entry.base ?? NaN;
+  const reasons = reasonsFor(reasonsQuery.data ?? [], q);
+  // Un motif qui ne convient plus au sens de la quantité est oublié.
+  const chosenReason = reasons.find((r) => r.id === reasonId);
   const available = warehouseId ? Number(locations.data?.find((l) => l.warehouse_id === warehouseId)?.quantity_on_hand ?? 0)
     : Number(item?.quantity_on_hand ?? 0) - (locations.data ?? []).reduce((sum, l) => sum + Number(l.quantity_on_hand ?? 0), 0);
   const error = (entry.chosen && qty && entry.base === null ? tr("inventory:transactions.err_convert") : null)
-    || validateAdjustment({ itemId, quantity: q, reason }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed))
+    || validateAdjustment({ itemId, quantity: q, reason, reasonId: chosenReason?.id }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed), Boolean(stockSettings?.adjustment_reason_from_list))
     || (cost && (!Number.isFinite(num(cost)) || num(cost) < 0) ? tr("inventory:transactions.err_cost") : null)
     || (!date ? tr("inventory:transactions.err_date") : null)
     || (itemId && !locations.isSuccess ? tr("inventory:transactions.err_loc_adj") : null);
-  const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); onClose(); };
+  const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); setReasonId(""); setSections({}); onClose(); };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg">
@@ -292,8 +285,19 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
                 placeholder={item ? tr("inventory:transactions.avg_cost", { cost: fmt(Number(item.average_cost ?? 0)) }) : ""} onChange={(e) => setCost(e.target.value)} />
             </div>
           </div>
+          {reasonsQuery.isError && <p role="alert" className="text-xs text-destructive">{reasonsQuery.error.message}</p>}
+          {(reasonsQuery.data ?? []).some((r) => r.is_active) && <div className="space-y-1.5">
+            <Label className="text-xs" htmlFor="adj-reason-list">{tr("inventory:transactions.c_reason")}</Label>
+            <select id="adj-reason-list" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={chosenReason?.id ?? ""} onChange={(e) => setReasonId(e.target.value)}>
+              <option value="">{tr("inventory:reasons.choose")}</option>
+              {reasons.map((r) => <option key={r.id} value={r.id}>{r.code} {r.label}</option>)}
+            </select>
+            {chosenReason && <p className="text-xs text-muted-foreground">{[tr("inventory:reasons.used_account", { account: chosenReason.account ? `${chosenReason.account.code} ${chosenReason.account.name}` : tr("inventory:reasons.default_account") }),
+              chosenReason.section && !sections[chosenReason.section.axis_id] ? tr("inventory:reasons.used_section", { section: `${chosenReason.section.code} ${chosenReason.section.name}` }) : ""].filter(Boolean).join(" · ")}</p>}
+          </div>}
+          <AnalyticSelectors idPrefix="adj" date={date} value={sections} onChange={(axis, v) => setSections((s) => ({ ...s, [axis]: v }))} />
           <div className="space-y-1.5">
-            <Label className="text-xs" htmlFor="adj-reason">{reasonRequired ? tr("inventory:transactions.reason_required") : tr("inventory:transactions.c_reason")}</Label>
+            <Label className="text-xs" htmlFor="adj-reason">{chosenReason ? tr("inventory:reasons.detail") : reasonRequired ? tr("inventory:transactions.reason_required") : tr("inventory:transactions.c_reason")}</Label>
             <Input id="adj-reason" className="h-11 sm:h-8 text-base sm:text-xs" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={tr("inventory:transactions.reason_ph")} />
           </div>
           {itemId && <p className="text-xs text-muted-foreground">{tr("inventory:transactions.available_scope", { qty: fmt(available), unit: item?.unit ?? "" })}</p>}
@@ -306,7 +310,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
           <Button variant="outline" size="sm" onClick={close}>{tr("inventory:transactions.cancel")}</Button>
           <Button size="sm" disabled={!!error || create.isPending || itemsQuery.isError || warehousesQuery.isError}
             onClick={() => create.mutate({ item_id: itemId, warehouse_id: warehouseId || null, quantity: entry.chosen ? entered : q, unit_cost: num(cost) || 0, date,
-              reason: reason.trim(), ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
+              reason: reason.trim(), reason_id: chosenReason?.id, analytic_values: Object.values(sections).filter(Boolean), ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
               { onSuccess: close })}>
             {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}{tr("inventory:transactions.save_adj")}
           </Button>
@@ -401,7 +405,7 @@ export default function InventoryTransactions() {
 
 function InventoryTransactionsContent() {
   const { t } = useTranslation("common");
-  useTranslation("inventory");
+  useTranslation(["inventory", "maintenance"]);
   const adjustmentTrigger = useRef<HTMLButtonElement | null>(null);
   const transferTrigger = useRef<HTMLButtonElement | null>(null);
   const movementsQuery = useAllStockMovements();
@@ -418,7 +422,7 @@ function InventoryTransactionsContent() {
   const canReview = Boolean(tenantId) && perms.has("inventory.post_count");
   const canExport = perms.has("inventory.export");
   const canCatalog = Boolean(tenantId) && (canCount || canReview || canExport);
-  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", "reservations", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
+  const TABS = ["movements", "transfers", "adjustments", "posting", "equipment", "stock-types", "reservations", "opening", ...(canCount ? ["campaigns", "inventory-cycle"] : []),
     ...(canReview ? ["campaign-control"] : []), ...(canCatalog ? ["campaign-catalog"] : [])];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "movements";
   const campaignId = searchParams.get("campaign") ?? undefined;
@@ -449,25 +453,26 @@ function InventoryTransactionsContent() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("inventory:control.bc_stocks") }, { label: tr("inventory:control.bc_module"), href: "/inventory" }, { label: tr("inventory:transactions.bc_tx") }]} />
-      {!["equipment", "stock-types", "reservations"].includes(tab) && <GuidanceBanner title={tr("inventory:transactions.title_movements")}
+      {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && <GuidanceBanner title={tr("inventory:transactions.title_movements")}
         description={tr("inventory:transactions.banner")} />}
 
       <PageHeader className="mb-4" title={tr("inventory:transactions.title")} actions={<>
-          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.adjust") && (
+          {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && perms.has("inventory.adjust") && (
             <Button size="sm" className="gap-1.5" ref={adjustmentTrigger} onClick={() => setAdjOpen(true)}><ClipboardEdit className="w-3.5 h-3.5" />{tr("inventory:transactions.adjustment")}</Button>
           )}
-          {!["equipment", "stock-types", "reservations"].includes(tab) && perms.has("inventory.transfer") && (
+          {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && perms.has("inventory.transfer") && (
             <Button size="sm" variant="outline" className="gap-1.5" ref={transferTrigger} onClick={() => setTrOpen(true)}><ArrowLeftRight className="w-3.5 h-3.5" />{tr("inventory:transactions.transfer_btn")}</Button>
           )}
           {canExport && currency && !movementsQuery.isError && ["movements", "transfers", "adjustments", "posting"].includes(tab) &&
             <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exporter(f)}><Download className="w-3.5 h-3.5" />{tr("inventory:transactions.export")}</ExportMenu>}
         </>} />
 
-      {!["equipment", "stock-types", "reservations"].includes(tab) && !currency && <Alert><AlertDescription>{tr("inventory:transactions.currency_needed")}<Button variant="outline" onClick={() => void currencyQuery.refetch()}>{tr("inventory:transactions.reload_currency")}</Button></AlertDescription></Alert>}
+      {!["equipment", "stock-types", "reservations", "opening"].includes(tab) && !currency && <Alert><AlertDescription>{tr("inventory:transactions.currency_needed")}<Button variant="outline" onClick={() => void currencyQuery.refetch()}>{tr("inventory:transactions.reload_currency")}</Button></AlertDescription></Alert>}
       <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => {
         sp.set("tab", v);
         sp.delete("campaign");
         sp.delete("depot");
+        sp.delete("movement");
         return sp;
       }, { replace: true })}>
         <TabsList className="h-auto flex-wrap justify-start mb-4">
@@ -481,6 +486,7 @@ function InventoryTransactionsContent() {
           <TabsTrigger value="stock-types">{t("inventoryStockTypes.title")}</TabsTrigger>
           <TabsTrigger value="reservations">{t("inventoryReservations.title")}</TabsTrigger>
           <TabsTrigger value="equipment">{t("equipment.title")}</TabsTrigger>
+          <TabsTrigger value="opening">{tr("inventory:transactions.tab_opening")}</TabsTrigger>
           <TabsTrigger value="posting">{tr("inventory:transactions.tab_posting")}</TabsTrigger>
         </TabsList>
         {(["movements", "transfers", "adjustments"] as MovementTab[]).map((t) => (
@@ -505,6 +511,7 @@ function InventoryTransactionsContent() {
         {canCount && tenantId && <TabsContent value="inventory-cycle">
           <InventoryCyclePlanner key={tenantId} tenantId={tenantId} defaultWarehouseId={defaultWarehouseId} />
         </TabsContent>}
+        <TabsContent value="opening"><StockOpening /></TabsContent>
         <TabsContent value="reservations"><StockReservationsPanel /></TabsContent>
         <TabsContent value="stock-types"><Card><CardContent className="p-4"><StockTypesPanel /></CardContent></Card></TabsContent>
         <TabsContent value="equipment">

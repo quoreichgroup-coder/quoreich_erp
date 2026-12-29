@@ -1,6 +1,6 @@
 import { ALL_PERMISSIONS, expect, test, type Page } from "./fixtures/test";
 
-/* Smart Notes (V570) : panneau de notes et page d'activation, au téléphone et sur ordinateur. */
+/* Smart Notes (V575) : panneau de notes et page d'activation, au téléphone et sur ordinateur. */
 type Note = { id: string; version: number; title: string; body: string; checklist: { text: string; done: boolean }[]; pinned: boolean; created_at: string; updated_at: string };
 const at = "2026-12-28T08:00:00Z";
 

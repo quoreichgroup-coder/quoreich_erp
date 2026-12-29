@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LedgerList, quantity, text } from "@/components/ledger-grid";
+import { dateFr } from "@/lib/document-pdf";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useInventoryItemCatalog } from "@/hooks/use-inventory-data";
 import { useSaveBatch, useStockBatches } from "@/hooks/use-stock-batches";
@@ -26,6 +28,8 @@ export function StockBatchesPanel() {
   const [editing, setEditing] = useState<{ id: string; expiry_date: string } | null>(null);
   const today = new Date().toISOString().slice(0, 10);
   const rows = (batches.data ?? []).filter((b) => !filter || b.item_id === filter);
+
+  const expired = (b: { expiry_date?: string | null }) => Boolean(b.expiry_date && b.expiry_date < today);
 
   return (
     <div className="space-y-4">
@@ -66,32 +70,20 @@ export function StockBatchesPanel() {
 
       {batches.isError ? <p className="text-sm text-destructive" role="alert">{(batches.error as Error).message}</p>
         : batches.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        : rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("title")}>
-          <thead className="text-left text-xs text-muted-foreground"><tr>
-            <th className="px-3 py-2">{t("number")}</th><th className="px-3 py-2">{t("item")}</th>
-            <th className="px-3 py-2">{t("expiry")}</th><th className="px-3 py-2 text-right">{t("quantity")}</th><th className="px-3 py-2" />
-          </tr></thead>
-          <tbody>{rows.map((b) => {
-            const expired = Boolean(b.expiry_date && b.expiry_date < today);
-            return <tr key={b.id} className="border-t border-border/60" data-testid="batch-row">
-              <td className="px-3 py-2 font-mono">{b.batch_number}</td>
-              <td className="px-3 py-2">{b.item ? `${b.item.code} — ${b.item.name}` : b.item_id}</td>
-              <td className="px-3 py-2">
-                {editing?.id === b.id
-                  ? <Input aria-label={t("expiry")} type="date" value={editing.expiry_date} onChange={(e) => setEditing({ id: b.id, expiry_date: e.target.value })} />
-                  : <span className={expired ? "text-destructive" : undefined}>{b.expiry_date ?? t("noExpiry")}{expired ? ` · ${t("expired")}` : ""}</span>}
-              </td>
-              <td className="px-3 py-2 text-right tabular-nums">{b.quantity}</td>
-              <td className="px-3 py-2 text-right">
-                {canEdit && (editing?.id === b.id
-                  ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: b.id, expiry_date: editing.expiry_date || null },
-                      { onSuccess: () => setEditing(null) })}>{t("save")}</Button>
-                  : <Button size="sm" variant="outline" onClick={() => setEditing({ id: b.id, expiry_date: b.expiry_date ?? "" })}>{t("editExpiry")}</Button>)}
-              </td>
-            </tr>;
-          })}</tbody>
-        </table></div>}
+        : <LedgerList<(typeof rows)[number]> id="stock-batches" rows={rows} scope={filter} rowKey={(b) => b.id} rowTestId="batch-row" label={t("title")} empty={t("empty")} columns={[
+          text("number", t("number"), (b) => b.batch_number, { kind: "primary", cellClassName: "font-mono" }),
+          text("item", t("item"), (b) => (b.item ? `${b.item.code} — ${b.item.name}` : b.item_id), { wide: true }),
+          { key: "expiry", label: t("expiry"), text: (b) => `${b.expiry_date ? dateFr(b.expiry_date) : t("noExpiry")}${expired(b) ? ` · ${t("expired")}` : ""}`, sort: (b) => b.expiry_date,
+            cell: (b) => (editing?.id === b.id
+              ? <Input aria-label={t("expiry")} type="date" value={editing.expiry_date} onChange={(e) => setEditing({ id: b.id, expiry_date: e.target.value })} />
+              : <span className={expired(b) ? "text-destructive" : undefined}>{b.expiry_date ? dateFr(b.expiry_date) : t("noExpiry")}{expired(b) ? ` · ${t("expired")}` : ""}</span>) },
+          quantity("quantity", t("quantity"), (b) => b.quantity ?? 0),
+          ...(canEdit ? [{ key: "actions", label: t("actions"), kind: "actions" as const, pin: "end" as const, headClassName: "text-right", cellClassName: "text-right",
+            cell: (b: (typeof rows)[number]) => (editing?.id === b.id
+              ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ id: b.id, expiry_date: editing.expiry_date || null },
+                  { onSuccess: () => setEditing(null) })}>{t("save")}</Button>
+              : <Button size="sm" variant="outline" onClick={() => setEditing({ id: b.id, expiry_date: b.expiry_date ?? "" })}>{t("editExpiry")}</Button>) }] : []),
+        ]} />}
     </div>
   );
 }

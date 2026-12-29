@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "572";
+  private static final String DERNIERE_MIGRATION = "577";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -233,6 +233,10 @@ class SchemaMigrationIT {
           "production_wip_runs", // V382
           "production_signals", // V556
           "stock_revaluations", // V551
+          "stock_regularisations", // V570
+          "stock_opening_batches", // V571
+          "item_realisable_values", "stock_writedown_runs", "stock_writedown_lines", // V573
+          "ap_price_variances", "stock_adjustment_reasons", // V574
           // V271–V308 — production (PP) : sites communs, nomenclatures, gammes, versions, ressources, prévisions, PDP ; module Production (V328).
           "core_sites", "core_site_events", "production_boms", "production_bom_lines", "production_bom_events", "production_bom_requests", "production_routings", "production_routing_operations", "production_routing_events", "production_routing_requests", "production_versions", "production_version_events", "production_version_requests", "production_resource_events", "production_resource_requests", "production_work_center_bindings", "production_forecasts", "production_forecast_lines", "production_demand_plans", "production_mps_releases", "production_mps_release_buckets",
           // V265 (ex-V230) — maintenance (EAM) : socle et maintenance corrective.
@@ -453,10 +457,10 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
-          // V570 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
+          // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
           "request_capability_activation", "decide_capability_request", "withdraw_capability_request", "set_capability_state",
           "capability_overview", "my_capabilities", "smart_notes_list", "smart_note_save", "smart_note_delete",
-          // V571 — historique personnel de la calculatrice.
+          // V576 — historique personnel de la calculatrice.
           "smart_calculations_list", "smart_calculation_add", "smart_calculations_clear",
           // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
           "requisition_sourced_amount",
@@ -492,6 +496,13 @@ class SchemaMigrationIT {
           "production_order", // V381
           "check_availability_on_production_order", // V384
           "revalue_receipt_layers", // V551
+          "stock_account_values", "stock_permanent_at", "stock_account_reconciliation", "guard_stock_accounting_mode",
+          "preview_stock_accounting_mode", "set_stock_accounting_mode", // V570
+          "guard_stock_opening_account", "preview_stock_opening", "import_stock_opening", "cancel_stock_opening_batch", // V571
+          "guard_item_valuation_method", "apply_company_valuation_method", // V572
+          "guard_item_transit_value", "stock_closing_entry_missing", "preview_stock_closing_entry", "post_stock_closing_entry", // V573
+          "preview_stock_writedown", "post_stock_writedown", "save_item_realisable_values", // V573
+          "guard_stock_adjustment_reason", "guard_default_stock_reasons", "default_stock_movement_reason", // V574
           "assign_stock_posting_seq", "assign_import_allocation_seq", "guard_backdated_stock_movement", "inventory_month_end_replay", // V553
           "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
@@ -1069,6 +1080,10 @@ class SchemaMigrationIT {
           "stock_availability_warnings/Lecture société", "stock_reservations/Lecture société",
           // V346 — types de stock.
           "item_stock_types/Lecture société", "stock_type_postings/Lecture société", "stock_revaluations/Lecture société", // V551
+          "stock_regularisations/Lecture société", // V570
+          "stock_opening_batches/Lecture société", // V571
+          "item_realisable_values/Lecture société", "stock_writedown_runs/Lecture société", "stock_writedown_lines/Lecture société", // V573
+          "ap_price_variances/Lecture société", "stock_adjustment_reasons/Lecture société", "stock_adjustment_reasons/Écriture habilitée", // V574
          
           // V344 — numéros de série.
           "stock_movement_serials/Lecture société", "stock_serials/Lecture société",
@@ -1455,8 +1470,15 @@ class SchemaMigrationIT {
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
+          "inventory_settings/trg_guard_stock_accounting_mode", // V570
+          "inventory_settings/trg_guard_stock_opening_account", // V571
+          "items/trg_guard_item_valuation_method", "inventory_settings/trg_company_valuation_method_insert",
+          "inventory_settings/trg_company_valuation_method_update", // V572
+          "items/trg_guard_item_transit_value", // V573
+          "stock_adjustment_reasons/trg_guard_stock_adjustment_reason", "inventory_settings/trg_guard_default_stock_reasons",
+          "stock_movements/trg_default_stock_movement_reason", // V574
           "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
-          // V570 — un module désactivé éteint ses fonctionnalités.
+          // V575 — un module désactivé éteint ses fonctionnalités.
           "tenant_modules/trg_capabilities_follow_module",
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
@@ -1795,7 +1817,7 @@ class SchemaMigrationIT {
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
-      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view", "purchase_received_not_invoiced_view",
+      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "stock_warehouse_layers", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view", "purchase_received_not_invoiced_view",
       "company_journals", "gl_journal_source_map",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",

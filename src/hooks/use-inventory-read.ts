@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
@@ -10,9 +11,12 @@ export type InventoryRead = {
   filters?: readonly Filter[]; order: readonly Order[]; enabled?: boolean; scopeColumn?: string;
 };
 
+/*
+ * Ces lectures servent aussi hors du module Stocks, sur des pages qui ne chargent pas ses libellés : le français sert de repli.
+ */
 /** Exhaust rows even when the server applies a smaller page limit; never reuse another company's cache. */
 export async function inventoryRows<T>(config: InventoryRead, tenantId: string, signal?: AbortSignal): Promise<T[]> {
-  if (!tenantId) throw new Error("Aucune société sélectionnée.");
+  if (!tenantId) throw new Error(tr("inventory:messages.no_company_selected", { defaultValue: "Aucune société sélectionnée." }));
   if (isApiEnabled()) return apiGet<T[]>(config.endpoint, { signal });
   const rows: T[] = [];
   let previousPage: string | undefined;
@@ -25,11 +29,11 @@ export async function inventoryRows<T>(config: InventoryRead, tenantId: string, 
     const { data, error, count } = await query.range(rows.length, rows.length + 499).abortSignal(signal ?? new AbortController().signal).retry(false);
     if (error) throw error;
     if (!data?.length) {
-      if (typeof count === "number" && rows.length < count) throw new Error("Lecture des stocks incomplète. Rechargez les données.");
+      if (typeof count === "number" && rows.length < count) throw new Error(tr("inventory:messages.stock_data_incomplete_reload_the_data", { defaultValue: "Lecture des stocks incomplète. Rechargez les données." }));
       break;
     }
     const page = JSON.stringify(data);
-    if (page === previousPage) throw new Error("La pagination des stocks n’a pas avancé. Rechargez les données.");
+    if (page === previousPage) throw new Error(tr("inventory:messages.stock_paging_did_not_advance_reload", { defaultValue: "La pagination des stocks n’a pas avancé. Rechargez les données." }));
     previousPage = page;
     rows.push(...data);
     if (typeof count === "number" && rows.length >= count) break;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { day, LedgerList, quantity, text } from "@/components/ledger-grid";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -38,48 +39,32 @@ export function StockReservationsPanel() {
       </div>
       {reservations.isError ? <p className="text-sm text-destructive" role="alert">{(reservations.error as Error).message}</p>
         : reservations.isPending ? <p className="text-sm text-muted-foreground">{t("loading")}</p>
-        : (reservations.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("empty")}</p>
-        : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("title")}>
-          <thead className="text-left text-xs text-muted-foreground"><tr>
-            <th className="px-3 py-2">{t("number")}</th><th className="px-3 py-2">{t("item")}</th><th className="px-3 py-2">{t("warehouse")}</th>
-            <th className="px-3 py-2 text-right">{t("quantity")}</th><th className="px-3 py-2 text-right">{t("issued")}</th>
-            <th className="px-3 py-2">{t("neededDate")}</th><th className="px-3 py-2">{t("reason")}</th><th className="px-3 py-2">{t("status")}</th><th className="px-3 py-2" />
-          </tr></thead>
-          <tbody>{(reservations.data ?? []).map((r) => (
-            <tr key={r.id} className="border-t border-border/60" data-testid="reservation-row">
-              <td className="px-3 py-2 font-mono">{r.document_number}</td>
-              <td className="px-3 py-2">{itemLabel(r.item_id)}</td><td className="px-3 py-2">{whLabel(r.warehouse_id)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(r.quantity)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{Number(r.issued_quantity)}</td>
-              <td className="px-3 py-2">{r.needed_date}</td><td className="px-3 py-2">{r.reason}</td>
-              <td className="px-3 py-2">{t(`statusValue.${r.status}`)}</td>
-              <td className="px-3 py-2 text-right whitespace-nowrap">{r.status === "open" && <>
-                {canIssue && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "issue", row: r })}>{t("issue")}</Button>}{" "}
-                {canReserve && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "cancel", row: r })}>{t("cancel")}</Button>}
-              </>}</td>
-            </tr>))}</tbody>
-        </table></div>}
+        : <LedgerList<StockReservation> id="stock-reservations" rows={reservations.data ?? []} rowKey={(r) => r.id} rowTestId="reservation-row" label={t("title")} empty={t("empty")} columns={[
+          text("number", t("number"), (r) => r.document_number, { kind: "primary", cellClassName: "font-mono" }),
+          text("item", t("item"), (r) => itemLabel(r.item_id), { wide: true }),
+          text("warehouse", t("warehouse"), (r) => whLabel(r.warehouse_id), { filter: "values" }),
+          quantity("quantity", t("quantity"), (r) => r.quantity), quantity("issued", t("issued"), (r) => r.issued_quantity),
+          day("needed", t("neededDate"), (r) => r.needed_date),
+          text("reason", t("reason"), (r) => r.reason, { wide: true }),
+          text("status", t("status"), (r) => t(`statusValue.${r.status}`), { filter: "values" }),
+          ...(canIssue || canReserve ? [{ key: "actions", label: t("actions"), kind: "actions" as const, pin: "end" as const, headClassName: "text-right", cellClassName: "text-right md:whitespace-nowrap",
+            cell: (r: StockReservation) => r.status === "open" && <>
+              {canIssue && <Button size="sm" variant="outline" onClick={() => setDialog({ kind: "issue", row: r })}>{t("issue")}</Button>}{" "}
+              {canReserve && <Button size="sm" variant="ghost" onClick={() => setDialog({ kind: "cancel", row: r })}>{t("cancel")}</Button>}
+            </> }] : []),
+        ]} />}
 
       <div className="space-y-2">
         <h3 className="text-sm font-semibold">{t("warnings")}</h3>
         <p className="text-xs text-muted-foreground">{t("warningsIntro")}</p>
-        {(warnings.data ?? []).length === 0 ? <p className="text-sm text-muted-foreground">{t("warningsEmpty")}</p>
-          : <div className="overflow-x-auto"><table className="w-full text-sm" aria-label={t("warnings")}>
-            <thead className="text-left text-xs text-muted-foreground"><tr>
-              <th className="px-3 py-2">{t("date")}</th><th className="px-3 py-2">{t("source")}</th><th className="px-3 py-2">{t("item")}</th>
-              <th className="px-3 py-2">{t("warehouse")}</th><th className="px-3 py-2 text-right">{t("free")}</th>
-              <th className="px-3 py-2 text-right">{t("reserved")}</th><th className="px-3 py-2 text-right">{t("shortfall")}</th>
-            </tr></thead>
-            <tbody>{(warnings.data ?? []).map((w) => (
-              <tr key={w.id} className="border-t border-border/60" data-testid="availability-warning">
-                <td className="px-3 py-2">{w.created_at.slice(0, 10)}</td>
-                <td className="px-3 py-2">{t(`sourceValue.${w.source_kind}`)} {w.source_number ?? ""}</td>
-                <td className="px-3 py-2">{itemLabel(w.item_id)}</td><td className="px-3 py-2">{whLabel(w.warehouse_id)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{Number(w.free_quantity)}</td>
-                <td className="px-3 py-2 text-right tabular-nums">{Number(w.reserved_quantity)}</td>
-                <td className="px-3 py-2 text-right tabular-nums text-destructive">{Number(w.shortfall)}</td>
-              </tr>))}</tbody>
-          </table></div>}
+        <LedgerList<NonNullable<typeof warnings.data>[number]> id="stock-availability-warnings" rows={warnings.data ?? []} rowKey={(w) => w.id} rowTestId="availability-warning" label={t("warnings")} empty={t("warningsEmpty")} columns={[
+          day("date", t("date"), (w) => w.created_at.slice(0, 10)),
+          text("source", t("source"), (w) => `${t(`sourceValue.${w.source_kind}`)} ${w.source_number ?? ""}`.trim()),
+          text("item", t("item"), (w) => itemLabel(w.item_id), { kind: "primary", wide: true }),
+          text("warehouse", t("warehouse"), (w) => whLabel(w.warehouse_id), { filter: "values" }),
+          quantity("free", t("free"), (w) => w.free_quantity), quantity("reserved", t("reserved"), (w) => w.reserved_quantity),
+          quantity("shortfall", t("shortfall"), (w) => w.shortfall, { cellClassName: "text-right tabular-nums text-destructive" }),
+        ]} />
       </div>
 
       {dialog?.kind === "create" && <CreateDialog onClose={() => setDialog(null)} items={items} warehouses={warehouses} />}

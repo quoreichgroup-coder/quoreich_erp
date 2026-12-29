@@ -101,6 +101,55 @@ describe("éditeur de note : sauvegarde automatique", () => {
     expect(result.current.unsaved()).toBe(false);
   });
 
+  const lost = { data: null, error: { message: "réseau", code: "" } };
+  it("supprimer une note neuve dont la réponse s'est perdue : elle est retrouvée puis supprimée", async () => {
+    m.rpc.mockResolvedValueOnce(lost).mockResolvedValueOnce(ok(2, "neuve")).mockResolvedValueOnce({ data: null, error: null });
+    const { result, unmount } = open(null);
+    act(() => result.current.change({ body: "a" }, true));
+    await wait();
+    await act(async () => { await result.current.remove(); });
+    expect(sent(1).id).toBe(sent(0).id);
+    expect(m.rpc.mock.calls[2]).toEqual(["smart_note_delete", { _module: "GL", _note_id: "neuve", _expected_version: 2 }]);
+    await act(async () => { unmount(); });
+    expect(m.rpc).toHaveBeenCalledTimes(3);
+  });
+
+  it("supprimer sans réseau : refusé, jamais annoncé comme fait", async () => {
+    m.rpc.mockResolvedValue(lost);
+    const { result } = open(null);
+    act(() => result.current.change({ body: "a" }, true));
+    await wait();
+    await act(async () => { await expect(result.current.remove()).rejects.toMatchObject({ message: "réseau" }); });
+    expect(result.current.unsaved()).toBe(true);
+  });
+
+  it("supprimer une note existante dont la réponse s'est perdue : sur la version retrouvée ; déjà supprimée ailleurs, c'est fait", async () => {
+    m.rpc.mockResolvedValueOnce(lost).mockResolvedValueOnce(ok(5)).mockResolvedValueOnce({ data: null, error: null });
+    const a = open();
+    act(() => a.result.current.change({ body: "x" }, true));
+    await wait();
+    await act(async () => { await a.result.current.remove(); });
+    expect(m.rpc.mock.calls[2][1]).toMatchObject({ _expected_version: 5 });
+    m.rpc.mockReset();
+    m.rpc.mockResolvedValueOnce(lost).mockResolvedValueOnce({ data: null, error: { code: "QG091", message: "Note introuvable" } });
+    const b = open();
+    act(() => b.result.current.change({ body: "x" }, true));
+    await wait();
+    await act(async () => { await b.result.current.remove(); });
+    expect(m.rpc).toHaveBeenCalledTimes(2);
+    expect(b.result.current.unsaved()).toBe(false);
+  });
+
+  it("vider une note neuve dont la réponse s'est perdue : l'ancien texte ne reste pas sur le serveur", async () => {
+    m.rpc.mockResolvedValueOnce(lost).mockResolvedValueOnce(ok(2));
+    const { result } = open(null);
+    act(() => result.current.change({ body: "a" }, true));
+    await wait();
+    act(() => result.current.change({ body: "" }, true));
+    await wait();
+    expect(sent(1)).toMatchObject({ id: sent(0).id, body: "" });
+  });
+
   it("échec : le texte reste, « Réessayer » l'envoie", async () => {
     m.rpc.mockResolvedValueOnce({ data: null, error: { message: "réseau" } }).mockResolvedValueOnce(ok(4));
     const { result } = open();

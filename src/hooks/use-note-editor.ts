@@ -12,7 +12,7 @@ const HISTORY_MAX = 100;
 /**
  * Édition d'une note avec sauvegarde automatique : une seule requête à la fois, chacune sur la version confirmée par la
  * précédente. « Enregistré » ne s'affiche qu'après la réponse du serveur ; en cas d'échec ou de conflit, le texte reste à
- * l'écran et rien n'est écrasé. L'identifiant d'une note neuve et la marque de l'éditeur viennent d'ici (V572) : renvoyer
+ * l'écran et rien n'est écrasé. L'identifiant d'une note neuve et la marque de l'éditeur viennent d'ici (V577) : renvoyer
  * une sauvegarde dont la réponse s'est perdue ne crée ni doublon ni faux conflit. Monter un éditeur par note (`key`).
  */
 export function useNoteEditor(note: SmartNote | null, module: string, ownerId: string, onSaved: () => void) {
@@ -21,8 +21,9 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
   const [error, setError] = useState<unknown>(null);
   const [history, setHistory] = useState({ undo: 0, redo: 0 });
 
-  const live = useRef({ draft, server: note as { id: string; version: number } | null, newId: newUuid(), editor: newUuid(), seq: 0, dirty: false, conflict: false, past: [] as NoteDraft[], future: [] as NoteDraft[], editedAt: 0 });
+  const live = useRef({ draft, server: note as { id: string; version: number } | null, newId: newUuid(), editor: newUuid(), seq: 0, unsure: false, dirty: false, conflict: false, past: [] as NoteDraft[], future: [] as NoteDraft[], editedAt: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const failure = useRef<unknown>(null);
   const running = useRef<Promise<void> | null>(null);
   const context = useRef({ module, ownerId, onSaved });
   useEffect(() => { context.current = { module, ownerId, onSaved }; });
@@ -33,18 +34,23 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
     const l = live.current;
     const run = async () => {
       while (l.dirty && !l.conflict) {
-        if (!l.server && isBlank(l.draft)) { l.dirty = false; setState("idle"); return; }
+        if (!l.server && !l.unsure && isBlank(l.draft)) { l.dirty = false; setState("idle"); return; }
         l.dirty = false;
         setState("saving");
+        failure.current = null;
         setError(null);
         try {
           const saved = await saveNote(context.current.module, context.current.ownerId, l.draft, l.server, { newId: l.newId, editor: l.editor, seq: ++l.seq });
           l.server = { id: saved.id, version: saved.version };
+          l.unsure = false;
           if (!l.dirty) setState("saved");
           context.current.onSaved();
         } catch (e) {
           l.dirty = true;
+          // Sans code de refus (réseau coupé), le serveur a peut-être enregistré : la réponse seule manque.
+          if (!(e as { code?: unknown } | null)?.code) l.unsure = true;
           l.conflict = isConflict(e) || isMissing(e);
+          failure.current = e;
           setError(e);
           setState(l.conflict ? "conflict" : "error");
           return;
@@ -92,6 +98,7 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
     const l = live.current;
     l.server = null;
     l.newId = newUuid();
+    l.unsure = false;
     l.conflict = false;
     l.dirty = true;
     void flush();
@@ -105,10 +112,17 @@ export function useNoteEditor(note: SmartNote | null, module: string, ownerId: s
     const l = live.current;
     clearTimeout(timer.current);
     await running.current;
+    // Réponse perdue : renvoyer la sauvegarde dit si la note existe et à quelle version, avant de la supprimer.
+    if (l.unsure && !l.conflict) {
+      l.dirty = true;
+      await flush();
+      if (l.dirty && !isMissing(failure.current)) throw failure.current;
+    }
+    if (isMissing(failure.current)) l.server = null; // déjà supprimée ailleurs
     if (l.server) await deleteNote(context.current.module, context.current.ownerId, l.server);
     l.dirty = false;
     context.current.onSaved();
-  }, []);
+  }, [flush]);
 
   // Fermeture du panneau, autre note ou autre écran : ce qui reste à enregistrer part aussitôt.
   useEffect(() => {

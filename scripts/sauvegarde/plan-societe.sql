@@ -25,7 +25,7 @@ DECLARE
     'gl_transfer_modules','gl_transfer_sources','languages','numbering_document_types','posting_role_set_kinds',
     'posting_roles','report_layouts','report_line_rules','report_lines','shipment_event_codes','supported_locales',
     'syscohada_keyword_hints','syscohada_reference_accounts','eam_handlers','catalog','catalog_modules'];
-  -- Schémas portant des données de société. qerp_capabilities et qerp_notes (V570) : schémas fermés, données de la société.
+  -- Schémas portant des données de société. qerp_capabilities et qerp_notes (V575) : schémas fermés, données de la société.
   _schemas text[] := ARRAY['public','qerp_module_internal','qerp_capabilities','qerp_notes'];
 BEGIN
   INSERT INTO _plan(oid, tbl, niveau, cond)

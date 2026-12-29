@@ -1,4 +1,4 @@
--- V570 : Smart Notes, socle (lots WP02 et WP07) — fonctionnalités activables par société et par module, notes privées.
+-- V575 : Smart Notes, socle (lots WP02 et WP07) — fonctionnalités activables par société et par module, notes privées.
 --
 -- 1. Fonctionnalités activables (schéma fermé qerp_capabilities, porté par l'Administration, réutilisable par une autre
 --    fonctionnalité) : catalogue, demande, décision par une AUTRE personne, mise en service, journal. Tout est ÉTEINT par

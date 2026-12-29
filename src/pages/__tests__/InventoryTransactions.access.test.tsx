@@ -9,7 +9,7 @@ Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: t
 
 const mocks = vi.hoisted(() => ({ tenant: "tenant-a", rpc: vi.fn(), pdf: vi.fn() }));
 vi.mock("@/lib/inventory-api", () => ({ invRpc: mocks.rpc }));
-vi.mock("@/lib/document-pdf", () => ({ printDocumentPDF: mocks.pdf }));
+vi.mock("@/lib/document-pdf", async (original) => ({ ...await original<typeof import("@/lib/document-pdf")>(), printDocumentPDF: mocks.pdf }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/PageHeader", () => ({ PageHeader: ({ title, actions }: { title: string; actions: React.ReactNode }) => <><h1>{title}</h1>{actions}</> }));
 vi.mock("@/components/GuidanceBanner", () => ({ GuidanceBanner: () => null }));
@@ -17,6 +17,7 @@ vi.mock("@/components/ExportMenu", () => ({ ExportMenu: () => <button>Exporter</
 vi.mock("@/components/DocumentDetail", () => ({ DocumentPrintButtons: () => <button>Imprimer le bon</button> }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: mocks.tenant }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["inventory.view"] } }) }));
+vi.mock("@/hooks/use-analytics-setup", () => ({ useAnalyticsSetup: () => ({ data: { axes: [], rules: [] } }) }));
 vi.mock("@/hooks/use-tenant-currency", () => ({ useTenantInfo: () => ({ data: { currency: "EUR" }, isSuccess: true }) }));
 const noItemUnits = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isSuccess: true, error: null }));
 vi.mock("@/hooks/use-item-units", () => ({
@@ -30,6 +31,7 @@ vi.mock("@/hooks/use-inventory-data", () => ({
     item: { code: "ADJ", name: "Farine inventoriée", unit: "kg" }, reason: "Motif complet de comptage " + "sans troncature ".repeat(15)}] }),
   useItems: () => ({ data: [], isSuccess: true }), useWarehouses: () => ({ data: [], isSuccess: true }),
   useInventorySettings: () => ({ data: {}, isSuccess: true }), useItemLocations: () => ({ data: [], isSuccess: true }),
+  useAdjustmentReasons: () => ({ data: [], isError: false }),
   useCreateStockAdjustment: () => ({ mutate: vi.fn(), isPending: false }), useTransferStock: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 

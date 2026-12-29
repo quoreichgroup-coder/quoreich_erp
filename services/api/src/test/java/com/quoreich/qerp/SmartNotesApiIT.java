@@ -25,7 +25,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * V570 : Smart Notes est éteint par défaut, s'allume par module après décision d'une autre personne, et une note n'est
+ * V575 : Smart Notes est éteint par défaut, s'allume par module après décision d'une autre personne, et une note n'est
  * accessible qu'à son auteur, dans sa société, tant que la fonctionnalité est en service.
  */
 @SpringBootTest
