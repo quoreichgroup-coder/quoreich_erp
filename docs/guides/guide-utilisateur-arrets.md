@@ -17,7 +17,7 @@ Ces rôles se donnent dans Paramètres → Rôles et autorisations. Pour créer 
 Dans **Arrêts → Données de base**, dans cet ordre :
 
 1. **Lignes** : par exemple « Concassage primaire », sur un site.
-2. **Points d'arrêt** : la machine suivie, son poste et son équipement.
+2. **Points d'arrêt** : la machine suivie, son poste et son équipement. Cochez « Goulot de la ligne » si son arrêt arrête la ligne.
 3. **Motifs** : cliquez « Proposer une liste de départ », puis adaptez.
 4. **Quarts** : heures du site et pauses.
 
@@ -70,7 +70,37 @@ La Maintenance enregistre elle-même la fin de la panne. Si un avis existe déj�
 
 Exemple : quart de 600 min, 60 min d'arrêt, 60 min sans preuve. Au pire 480 / 600 = 80 %, au mieux 540 / 600 = 90 %.
 
-**Arrêts → Rapports** a trois onglets : par point, causes, par jour. Cliquez un chiffre pour voir les lignes. Exports Excel, CSV et PDF.
+**Arrêts → Rapports** a quatre onglets : par point, par ligne, causes, par jour. Cliquez un chiffre pour voir les lignes. Exports Excel, CSV et PDF.
+
+## Disponibilité de la ligne
+
+La ligne se mesure par ses **goulots**. Deux goulots arrêtés en même temps comptent une seule fois.
+
+Exemple : quart de 600 min. Le crible s'arrête de 14:00 à 15:00, le concasseur de 14:30 à 15:30. La ligne s'arrête 90 min, pas 120 : 510 / 600 = 85 %.
+
+**Paramètres → Calcul → Arrêt d'une ligne à plusieurs goulots** :
+
+- « Un goulot arrêté arrête la ligne » (au départ) : machines en série.
+- « La ligne s'arrête quand tous ses goulots sont arrêtés » : machines en parallèle. Dans l'exemple, 30 min.
+
+**Une ligne sans goulot est « Non calculable ».** Le contrôle et le tableau de bord la nomment. Cochez un goulot dans Données de base → Points d'arrêt.
+
+Le quart approuvé et le rapport officiel gardent la mesure de ligne de leur jour.
+
+## Arrêts prévus par la Maintenance
+
+La Maintenance planifie un arrêt et y regroupe des ordres. Si un ordre porte sur l'équipement d'un point, l'arrêt apparaît dans **Transactions → Arrêts prévus**.
+
+Rien n'est déclaré d'office. Cliquez « Confirmer l'arrêt », puis saisissez l'heure réelle.
+
+| Situation | Sens |
+|---|---|
+| À venir | Le jour prévu n'est pas passé |
+| À confirmer | Le jour est passé, aucun arrêt n'est déclaré |
+| Autre arrêt ces jours-là | Un arrêt existe déjà : ouvrez-le avant de confirmer |
+| Confirmé | L'arrêt réel est lié au plan |
+
+Un arrêt prévu et non fait se règle chez la Maintenance : elle annule son plan. Il faut un accès à la Maintenance pour voir cette liste.
 
 ## Passer le quart et l'approuver
 
@@ -107,9 +137,9 @@ La période doit être terminée, un an au plus. Il faut que tous les quarts soi
 
 **Paramètres → Approbation et publication** règle la durée à vérifier (24 h au départ, vide : aucun contrôle) et peut exiger qu'une autre personne que l'approbateur des quarts publie.
 
-## Changer une machine de ligne
+## Changer une machine de ligne, ou un goulot
 
-Modifiez le point, choisissez la ligne et la date « Sur la nouvelle ligne depuis le ». Avant cette date, rien ne bouge.
+Modifiez le point, puis la date « Changement valable depuis le ». Avant cette date, rien ne bouge.
 
 ## Une ligne sans quart
 

@@ -90,6 +90,28 @@ class DowntimeOfficielIT {
         + check("(SELECT sum((e->>'required')::int)=2580 FROM jsonb_array_elements(r->'content'->'points') e) AND (SELECT sum((e->>'retained')::int)=150 FROM jsonb_array_elements(r->'content'->'days') e)", "points et jours", "r->'content'"));
   }
 
+  /** V567 : la mesure de ligne est figée avec le quart ; ni la règle ni le goulot changés ensuite ne la touchent. */
+  @Test void theLineFigureIsFrozenWithTheShift() {
+    String decocher = "PERFORM pg_temp.m('save_point',jsonb_build_object('id',p,'version',1,'code','P1','name','Concasseur','line_id',l,'work_center_id',(SELECT (e->>'work_center_id')::uuid"
+        + " FROM jsonb_array_elements(downtime_master('snapshot','{\"expected_tenant\":\"" + A + "\"}')->'points') e WHERE e->>'id'=p::text),'equipment_code','DT-E1','bottleneck',false,'valid_from','2026-01-01','line_from','2026-03-01'));";
+    scenario(PREUVES + "PERFORM " + arret("p", "10:00", "11:00", "m1") + "," + arret("q", "10:30", "11:30", "m1") + ";" + SOUMETTRE_APPROUVER + "r:=pg_temp.voir();"
+        + check("r->'sheet'->'line'->>'retained'='90' AND r->'sheet'->'line'->>'required'='600' AND r->'sheet'->'totals'->>'retained'='120' AND r->'sheet'->'line'->'bottlenecks'='[\"P1\",\"P2\"]'", "relevé", "r->'sheet'")
+        + regles("0", "").replace("any_bottleneck", "all_bottlenecks") + decocher + "s:=pg_temp.publier();"
+        + check("s->'content'->'lines'->0->>'availability'='85.00' AND s->'content'->'line_totals'->>'retained'='90' AND s->'content'->'rules'->0->>'line_rule'='any_bottleneck' AND s->'content'->'lines'->0->'bottlenecks'='[\"P1\",\"P2\"]'", "publié", "s->'content'->'lines'")
+        + "r:=pg_temp.o('list');" + check("r->'reports'->0->'line_totals'->>'availability'='85.00' AND r->>'to_revise'='0'", "liste", "r")
+        // Changer un goulot entre la lecture et l'approbation oblige à relire.
+        + "PERFORM pg_temp.q('reopen','{\"reason\":\"Contrôle\"}');PERFORM pg_temp.q('submit');r:=pg_temp.voir();"
+        + "PERFORM pg_temp.m('save_settings',jsonb_build_object('version',1,'minor_stop_minutes',10,'include_minor_stops',false,'line_rule','any_bottleneck','reason_required',false));"
+        + devenir(CHEF) + refused("pg_temp.q('approve',jsonb_build_object('seen',r->'sheet'->'seen'))", "40001", ""));
+  }
+
+  /** Un quart approuvé avant V567 n'a pas de ligne : le rapport se publie, ses points restent chiffrés, la ligne ne l'est pas. */
+  @Test void aShiftApprovedBeforeLinesWereMeasuredBlocksNothing() {
+    scenario(APPROUVE + "RESET ROLE;UPDATE downtime_shift_revisions SET snapshot=snapshot-'line' WHERE tenant_id='" + A + "';SET LOCAL ROLE authenticated;r:=pg_temp.publier();"
+        + check("r->'content'->'totals'->>'availability'='95.00' AND r->'content'->'lines'->0->>'unmeasured'='1' AND r->'content'->'lines'->0->'availability'='null' AND r->'content'->'lines'->0->>'status'='unknown'"
+            + " AND r->'content'->'line_totals'->'availability'='null'", "ligne non calculable", "r->'content'->'lines'"));
+  }
+
   @Test void missingProofGivesNoOfficialFigure() {
     scenario(regles("0", ",'approval_requires_proof',false") + SOUMETTRE_APPROUVER + "r:=pg_temp.publier();"
         + check("r->'content'->'totals'->>'unknown'='1200' AND r->'content'->'totals'->>'availability' IS NULL AND r->'content'->'totals'->>'availability_low' IS NULL AND r->'content'->'totals'->>'status'='unknown'", "sans preuve", "r->'content'"));

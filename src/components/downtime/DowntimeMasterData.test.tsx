@@ -49,15 +49,29 @@ describe("Données de base Downtime", () => {
     expect(saved("save_point")).toMatchObject({ id: "p1", version: 3, line_id: "l1", work_center_id: "w1", equipment_code: "EQ-1", bottleneck: true });
   });
 
+  it("date aussi un changement de goulot, et règle l'arrêt de la ligne", async () => {
+    const first = show("points");
+    fireEvent.click(await screen.findByRole("button", { name: "Modifier P1" }));
+    fireEvent.click(screen.getByLabelText("Goulot de la ligne"));
+    fireEvent.change(screen.getByLabelText("Changement valable depuis le"), { target: { value: "2026-03-05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(saved("save_point")).toMatchObject({ line_id: "l1", bottleneck: false, line_from: "2026-03-05" }));
+    first.unmount();
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DowntimeRulesCard tenant="t-1" canEdit /></MemoryRouter></QueryClientProvider>);
+    fireEvent.change(await screen.findByLabelText("Arrêt d'une ligne à plusieurs goulots"), { target: { value: "all_bottlenecks" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(saved("save_settings")).toMatchObject({ line_rule: "all_bottlenecks" }));
+  });
+
   it("date un changement de ligne et avertit d'une date passée", async () => {
     show("points");
     fireEvent.click(await screen.findByRole("button", { name: "Modifier P1" }));
     // La date déjà enregistrée n'est pas une nouveauté : aucun avertissement.
     expect(screen.queryByRole("note")).toBeNull();
-    expect(screen.queryByLabelText("Sur la nouvelle ligne depuis le")).toBeNull();
+    expect(screen.queryByLabelText("Changement valable depuis le")).toBeNull();
     fireEvent.change(screen.getByLabelText("Ligne"), { target: { value: "l2" } });
     fireEvent.change(screen.getByLabelText("Poste de production"), { target: { value: "w1" } });
-    fireEvent.change(screen.getByLabelText("Sur la nouvelle ligne depuis le"), { target: { value: "2026-03-05" } });
+    fireEvent.change(screen.getByLabelText("Changement valable depuis le"), { target: { value: "2026-03-05" } });
     fireEvent.change(screen.getByLabelText("Valable du"), { target: { value: "2025-12-01" } });
     expect(screen.getByRole("note")).toHaveTextContent("depuis le 01/12/2025, les quarts sans constat");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));

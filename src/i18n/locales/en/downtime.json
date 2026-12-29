@@ -168,10 +168,10 @@
       "end_time": "End",
       "calendar_id": "Working days",
       "breaks": "Breaks",
-      "line_from": "On the new line since"
+      "line_from": "Change valid from"
     },
     "pastWarning": "Past date: since {{day}}, shifts without a check will count as time without proof.",
-    "lineFromHelp": "Before this date, stops and time stay on the old line.",
+    "lineFromHelp": "Before this date, the point keeps its former line and bottleneck setting.",
     "breaksExample": "12:00-12:30, 15:00-15:10",
     "enable": "Reactivate",
     "disable": "Deactivate",
@@ -204,7 +204,9 @@
     "long_stop_hours": "Stop duration to check beyond (hours)",
     "noCheck": "No check",
     "publication_second_person": "Someone other than the shift approver publishes the report",
-    "publicationHelp": "A duration to check blocks the official report, never the shift approval."
+    "publicationHelp": "A duration to check blocks the official report, never the shift approval.",
+    "line_rule": "Stop of a line with several bottlenecks",
+    "lineRuleHelp": "An approved shift and a published report keep the rule of their day."
   },
   "stops": {
     "title": "Stop register",
@@ -310,14 +312,15 @@
       "shift_id": "Shift"
     },
     "cards": {
-      "availability": "Availability",
+      "availability": "Availability of points",
       "required": "Required time",
       "retained": "Retained stops",
       "unknown": "Time without proof",
       "started": "New stops",
       "open": "Open stops",
       "to_qualify": "Stops to qualify",
-      "mean": "Average stop duration"
+      "mean": "Average stop duration",
+      "line": "Availability of lines"
     },
     "noRequired": "No required time in this period.",
     "missingProof": "Proof covers {{coverage}} of the required time. Time without proof counts as stopped, then as running.",
@@ -389,7 +392,7 @@
     "before": "started before",
     "after": "continues after",
     "cards": {
-      "availability": "Availability",
+      "availability": "Availability of points",
       "required": "Required time",
       "stopped": "Stopped time",
       "unknown": "Time without proof"
@@ -559,7 +562,10 @@
     "noShift_one": "Line {{lines}} is tracked but has had no shift for seven days: no availability is calculated.",
     "noShift_other": "Lines {{lines}} are tracked but have had no shift for seven days: no availability is calculated.",
     "toShifts": "View shifts",
-    "toReview": "Duration to check"
+    "toReview": "Duration to check",
+    "noBottleneck_one": "Line {{lines}} has no bottleneck: its availability cannot be calculated.",
+    "noBottleneck_other": "Lines {{lines}} have no bottleneck: their availability cannot be calculated.",
+    "toPoints": "See stop points"
   },
   "todo": {
     "title": "To do",
@@ -572,7 +578,9 @@
     "approve": "Shifts to approve",
     "review": "Durations to check",
     "noShift": "Lines without shifts",
-    "revise": "Official reports to revise"
+    "revise": "Official reports to revise",
+    "noBottleneck": "Lines without a bottleneck",
+    "planned": "Planned stops to confirm"
   },
   "previous": "Previous",
   "next": "Next",
@@ -628,7 +636,7 @@
       "from": "From",
       "to": "To",
       "version": "Version",
-      "availability": "Availability",
+      "availability": "Availability of points",
       "published": "Published by",
       "status": "Status"
     },
@@ -640,6 +648,45 @@
       "scheduledIn": "scheduled stops and flow counted",
       "shifts_one": "{{count}} shift",
       "shifts_other": "{{count}} shifts"
+    }
+  },
+  "lines": {
+    "title": "Availability by line",
+    "one": "Line availability",
+    "total": "Availability of lines",
+    "bottlenecks": "Bottlenecks",
+    "export": "Export lines",
+    "help": "A line is measured by its bottlenecks. A line without a bottleneck cannot be calculated.",
+    "pointChosen": "Choose “All” points: one point alone says nothing about its line.",
+    "undesignated": "no bottleneck set for {{time}}",
+    "unmeasured_one": "{{count}} shift approved before lines were measured",
+    "unmeasured_other": "{{count}} shifts approved before lines were measured",
+    "rules": {
+      "any_bottleneck": "One stopped bottleneck stops the line",
+      "all_bottlenecks": "The line stops when all its bottlenecks are stopped"
+    }
+  },
+  "planned": {
+    "title": "Planned stops",
+    "label": "Planned shutdown",
+    "help": "Shutdowns planned by Maintenance on your points. Nothing is recorded automatically: confirm with the actual time.",
+    "none": "No planned stop in this period.",
+    "unavailable": "Planned stops need access to the Maintenance module.",
+    "confirm": "Confirm the stop",
+    "confirmOf": "Confirm shutdown {{plan}} of {{point}}",
+    "from": "{{plan}}: planned from {{from}} to {{to}}. Enter the actual time.",
+    "confirms": "Confirms planned shutdown {{plan}}.",
+    "columns": {
+      "plan": "Planned shutdown",
+      "days": "Planned",
+      "orders": "Orders",
+      "stop": "Actual stop"
+    },
+    "situations": {
+      "TODO": "Upcoming",
+      "LATE": "To confirm",
+      "OTHER": "Another stop on these days",
+      "DONE": "Confirmed"
     }
   }
 }

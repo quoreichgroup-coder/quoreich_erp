@@ -17,7 +17,7 @@ Assign these roles in Settings → Roles and permissions. To create a maintenanc
 In **Downtime → Master data**, in this order:
 
 1. **Lines**: for example "Primary crushing", on one site.
-2. **Stop points**: the machine you follow, its work center and its equipment.
+2. **Stop points**: the machine you follow, its work center and its equipment. Tick the bottleneck box if stopping it stops the line.
 3. **Reasons**: click "Suggest a starting list", then adapt it.
 4. **Shifts**: site hours and breaks.
 
@@ -70,7 +70,37 @@ Maintenance records the end of the breakdown. If a notification already exists, 
 
 Example: a 600 min shift, 60 min stopped, 60 min without proof. At worst 480 / 600 = 80 %, at best 540 / 600 = 90 %.
 
-**Downtime → Reports** has three tabs: by point, causes, by day. Click a figure to see its rows. Exports: Excel, CSV and PDF.
+**Downtime → Reports** has four tabs: by point, by line, causes, by day. Click a figure to see its rows. Exports: Excel, CSV and PDF.
+
+## Line availability
+
+A line is measured by its **bottlenecks**. Two bottlenecks stopped at the same time count once.
+
+Example: a 600 min shift. The screen stops from 14:00 to 15:00, the crusher from 14:30 to 15:30. The line stops 90 min, not 120: 510 / 600 = 85 %.
+
+**Settings → Calculation → Stop of a line with several bottlenecks**:
+
+- "One stopped bottleneck stops the line" (default): machines in series.
+- "The line stops when all its bottlenecks are stopped": machines in parallel. In the example, 30 min.
+
+**A line without a bottleneck is "Not calculable".** Control and the dashboard name it. Tick a bottleneck in Master data → Stop points.
+
+The approved shift and the official report keep the line figure of their day.
+
+## Stops planned by Maintenance
+
+Maintenance plans a shutdown and groups orders in it. If an order is on the equipment of a point, the shutdown appears in **Transactions → Planned stops**.
+
+Nothing is recorded automatically. Click "Confirm the stop", then enter the actual time.
+
+| Status | Meaning |
+|---|---|
+| Upcoming | The planned day is not over |
+| To confirm | The day is over and no stop was reported |
+| Another stop on these days | A stop already exists: open it before you confirm |
+| Confirmed | The actual stop is linked to the plan |
+
+A planned stop that did not happen is settled in Maintenance: they cancel their plan. You need access to Maintenance to see this list.
 
 ## Hand over and approve the shift
 
@@ -107,9 +137,9 @@ The period must be over, one year at most. All shifts must be approved and no du
 
 **Settings → Approval and publication** sets the duration to check (24 h by default, empty: no check) and can require someone other than the shift approver to publish.
 
-## Move a machine to another line
+## Move a machine to another line, or change a bottleneck
 
-Edit the point, pick the line and the date "On the new line since". Nothing changes before that date.
+Edit the point, then the date "Change valid from". Nothing changes before that date.
 
 ## A line without shifts
 

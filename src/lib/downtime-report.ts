@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { duration } from "@/lib/downtime-stops";
 import { formatNumber } from "@/lib/locale-format";
 
 /** Indicateurs provisoires des arrêts (V434). Les minutes viennent de la base ; l'écran ne recalcule aucune disponibilité. */
@@ -7,13 +8,17 @@ export type DowntimeMeasures = {
   coverage: number | null; availability: number | null; availability_low: number | null; availability_high: number | null; status: "ok" | "unknown" | "no_required";
 };
 export type DowntimeReportPoint = DowntimeMeasures & { id: string; code: string; name: string; line_code: string; site_code: string; stops: number };
+/** Mesure d'une ligne par ses goulots (V567). `undesignated` : minutes sans aucun goulot désigné, comptées sans preuve. */
+export type DowntimeLineMeasure = DowntimeMeasures & { id: string; code: string; name: string; undesignated: number; bottlenecks: string[] };
 export type DowntimeCause = {
   reason_id: string | null; code: string | null; name: string | null; category: string | null; time_element: "scheduled" | "unscheduled" | "flow";
   minutes: number; minor_minutes: number; stops: number;
 };
 export type DowntimeReportData = {
   tenant_id: string; from: string; to: string; as_of: string; provisional: true;
-  rules: { minor_stop_minutes: number; include_minor_stops: boolean; check_grace_minutes: number; exclude_scheduled: boolean };
+  rules: { minor_stop_minutes: number; include_minor_stops: boolean; check_grace_minutes: number; exclude_scheduled: boolean; line_rule: "any_bottleneck" | "all_bottlenecks" };
+  /** `line_totals` est nul quand un point est choisi : un point seul ne dit rien de sa ligne. */
+  line_totals: DowntimeMeasures | null; lines: (DowntimeLineMeasure & { site_code: string })[];
   totals: DowntimeMeasures; points: DowntimeReportPoint[]; days: (DowntimeMeasures & { day: string })[]; pareto: DowntimeCause[];
   counts: { started: number; active: number; ended: number; open: number; to_qualify: number; mean_minutes: number | null };
 };
@@ -29,6 +34,11 @@ export function availabilityText(measures: DowntimeMeasures, t: TFunction<"downt
   if (measures.availability !== null) return percentText(measures.availability);
   if (measures.availability_low === null || measures.availability_high === null) return t("notCalculable");
   return t("report.range", { low: percentText(measures.availability_low), high: percentText(measures.availability_high) });
+}
+
+/** Les goulots employés dans le calcul, ou ce qui manque pour calculer. */
+export function bottleneckText(line: Pick<DowntimeLineMeasure, "bottlenecks" | "undesignated">, t: TFunction<"downtime">): string {
+  return [line.bottlenecks.join(", "), line.undesignated > 0 && t("lines.undesignated", { time: duration(line.undesignated) })].filter(Boolean).join(" · ") || "—";
 }
 
 /** Les sept derniers jours, aujourd'hui compris. */

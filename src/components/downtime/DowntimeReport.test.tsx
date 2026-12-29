@@ -31,7 +31,10 @@ const show = (view: "overview" | "reporting" = "reporting", tab = "availability"
 beforeEach(() => {
   summary = {
     tenant_id: "t-1", from: "2026-03-02", to: "2026-03-08", as_of: "2026-03-08T10:00:00Z", provisional: true,
-    rules: { minor_stop_minutes: 10, include_minor_stops: false, check_grace_minutes: 15, exclude_scheduled: true },
+    rules: { minor_stop_minutes: 10, include_minor_stops: false, check_grace_minutes: 15, exclude_scheduled: true, line_rule: "any_bottleneck" },
+    line_totals: measures({ retained: 90, unscheduled: 90, availability: 85, availability_low: 85, availability_high: 85 }),
+    lines: [{ ...measures({ retained: 90, availability: 85, availability_low: 85, availability_high: 85 }), id: "l1", code: "L1", name: "Ligne", site_code: "S1", undesignated: 0, bottlenecks: ["P1", "P2"] },
+      { ...measures({ unknown: 600, availability: null, availability_low: null, availability_high: null, status: "unknown" }), id: "l3", code: "L3", name: "Emballage", site_code: "S1", undesignated: 600, bottlenecks: [] }],
     totals: measures(partial),
     points: [{ ...measures(), id: "p1", code: "P1", name: "Concasseur", line_code: "L1", site_code: "S1", stops: 2 },
       { ...measures(partial), id: "p2", code: "P2", name: "Broyeur", line_code: "L1", site_code: "S1", stops: 0 }],
@@ -43,8 +46,9 @@ beforeEach(() => {
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string) => action === "summary" ? summary
     : action === "contributions" ? { tenant_id: "t-1", total: 1, minutes: 25, stops: [{ id: "s1", number: "ARR-2026-00001", status: "CLOSED", point_code: "P1", line_code: "L1", started: "2026-03-02T08:00", ended: "2026-03-02T08:25", minutes: 25 }] }
+      : action === "planned" ? { tenant_id: "t-1", available: true, total: 1, late: 1, plans: [] }
       : action === "list" ? { total: 3, counts: { OPEN: 1, SUBMITTED: 2, APPROVED: 0, RETURNED: 0 }, shifts: [{ status: "OPEN", ended: true }, { status: "SUBMITTED", ended: true }, { status: "SUBMITTED", ended: true }] }
-      : { tenant_id: "t-1", total: 0, open: 4, to_qualify: 0, to_review: 1, lines_without_shift: [], stops: [], points: [{ id: "p1", state: "RUNNING" }, { id: "p2", state: "UNKNOWN" }] });
+      : { tenant_id: "t-1", total: 0, open: 4, to_qualify: 0, to_review: 1, lines_without_shift: [], lines_without_bottleneck: [{ id: "l3", code: "L3", name: "Emballage" }], stops: [], points: [{ id: "p1", state: "RUNNING" }, { id: "p2", state: "UNKNOWN" }] });
 });
 
 describe("Indicateurs provisoires", () => {
@@ -61,6 +65,26 @@ describe("Indicateurs provisoires", () => {
     expect(within(rows[1]).getByRole("link")).toHaveAttribute("href", "/downtime/transactions?point=p1&from=2026-03-02&to=2026-03-08");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Disponibilité par jour" }), { button: 0 });
     expect(within(await screen.findByRole("table", { name: "Disponibilité par jour" })).getAllByRole("row")[2]).toHaveTextContent("Non calculable");
+  });
+
+  it("mesure la ligne par ses goulots, nomme celle qui n'en a pas et l'exporte", async () => {
+    show("reporting", "lines");
+    expect(await screen.findByTestId("dt-kpi-line")).toHaveTextContent("85 %");
+    expect(screen.getByTestId("dt-kpi-line")).toHaveTextContent("Un goulot arrêté arrête la ligne.");
+    const rows = within(screen.getByRole("table", { name: "Disponibilité par ligne" })).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("P1, P2");
+    expect(rows[2]).toHaveTextContent("Non calculable");
+    expect(within(rows[2]).getByRole("link", { name: "aucun goulot désigné pendant 10 h 00" })).toHaveAttribute("href", "/downtime/master-data?tab=points");
+    fireEvent.click(screen.getByTestId("dt-export-lines-xlsx"));
+    expect(exported.mock.calls[0][1].map((row: Record<string, unknown>) => [row.line, row.bottlenecks, row.availability])).toEqual([
+      ["L1 · Ligne", "P1, P2", 85], ["L3 · Emballage", "aucun goulot désigné pendant 10 h 00", "Non calculable"], ["Total", "", 85]]);
+  });
+
+  it("ne donne aucune mesure de ligne quand un point est choisi", async () => {
+    summary = { ...summary, lines: [], line_totals: null };
+    show("reporting", "lines");
+    expect(await screen.findByText(/un point seul ne dit rien de sa ligne/)).toBeInTheDocument();
+    expect(screen.queryByTestId("dt-kpi-line")).toBeNull();
   });
 
   it("propose les lignes et points du site choisi et retire les choix devenus faux", async () => {
@@ -103,6 +127,8 @@ describe("Indicateurs provisoires", () => {
     expect(screen.getByRole("link", { name: /Rapports officiels à réviser\s*2/ })).toHaveAttribute("href", "/downtime/reporting?tab=official&status=TO_REVISE");
     expect(screen.getByRole("link", { name: /Durées à vérifier\s*1/ })).toHaveAttribute("href", "/downtime/transactions?situation=review");
     expect(screen.getByRole("link", { name: /Arrêts ouverts\s*4/ })).toHaveAttribute("href", "/downtime/transactions?situation=open");
+    expect(screen.getByRole("link", { name: /Lignes sans goulot\s*1/ })).toHaveAttribute("href", "/downtime/master-data?tab=points");
+    expect(screen.getByRole("link", { name: /Arrêts prévus à confirmer\s*1/ })).toHaveAttribute("href", "/downtime/transactions?situation=planned");
     expect(screen.queryByText("Quarts renvoyés")).toBeNull();
     expect(screen.queryByLabelText("Site")).not.toBeInTheDocument();
     expect(screen.queryByText("Causes des arrêts")).not.toBeInTheDocument();

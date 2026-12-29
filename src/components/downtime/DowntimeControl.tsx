@@ -5,6 +5,7 @@ import { downtimeStopRequest } from "@/api/downtime";
 import { NOTE_LINK, PointStatus, Refreshing, ShiftStatusBadge, StopStatus, Truncated, useDowntimeAction } from "@/components/downtime/common";
 import { DowntimeChecks } from "@/components/downtime/DowntimeChecks";
 import { DowntimeDeclaration } from "@/components/downtime/DowntimeDeclaration";
+import { DowntimePlanned } from "@/components/downtime/DowntimePlanned";
 import { LedgerList, text } from "@/components/ledger-grid";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { PartTabs } from "@/components/maintenance/orders/LineTabs";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { useDowntimeShifts } from "@/hooks/use-downtime-shifts";
-import { NO_FILTER, useDowntimeRegister } from "@/hooks/use-downtime-stops";
+import { NO_FILTER, plannedPeriod, useDowntimePlans, useDowntimeRegister } from "@/hooks/use-downtime-stops";
 import { lastSevenDays } from "@/lib/downtime-report";
 import { awaits, shiftAddress, statusText, todoText, type ShiftRow } from "@/lib/downtime-shifts";
 import { duration, showSiteTime, type DowntimePointState, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
@@ -32,6 +33,7 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
   const [checked, setChecked] = useState<string>();
   const register = useDowntimeRegister(tenant, TODO);
   const shifts = useDowntimeShifts(tenant, week);
+  const plans = useDowntimePlans(tenant, plannedPeriod());
   const master = useDowntimeMaster(tenant);
   const { busy, run } = useDowntimeAction(tenant);
   const points = register.data?.points ?? [], stops = register.data?.stops ?? [], waiting = shifts.data?.shifts.filter(awaits) ?? [];
@@ -53,10 +55,13 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
     <LoadError query={register} />
     {register.isPending && <p role="status">{t("loading")}</p>}
     {register.data && <PartTabs label={t("control.nav")} value={params.get("tab") ?? "points"} onValueChange={(tab) => setParams({ tab }, { replace: true })} tabs={[
-      { key: "points", label: t("control.points"), count: points.filter((point) => point.state === "UNKNOWN").length + register.data.lines_without_shift.length, content: <>
+      { key: "points", label: t("control.points"), count: points.filter((point) => point.state === "UNKNOWN").length + register.data.lines_without_shift.length + register.data.lines_without_bottleneck.length, content: <>
         {register.data.lines_without_shift.length > 0 && <div role="note" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">
           {t("control.noShift", { count: register.data.lines_without_shift.length, lines: register.data.lines_without_shift.map((line) => line.code).join(", ") })}{" "}
           <Link className={NOTE_LINK} to="/downtime/master-data?tab=shifts">{t("control.toShifts")}</Link></div>}
+        {register.data.lines_without_bottleneck.length > 0 && <div role="note" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">
+          {t("control.noBottleneck", { count: register.data.lines_without_bottleneck.length, lines: register.data.lines_without_bottleneck.map((line) => line.code).join(", ") })}{" "}
+          <Link className={NOTE_LINK} to="/downtime/master-data?tab=points">{t("control.toPoints")}</Link></div>}
         <p className="text-sm text-muted-foreground">{t("control.pointsHelp")}</p>
         {points.length === 0 ? <p>{t("stops.noPoint")}</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{points.map(state)}</div>}</> },
       { key: "stops", label: t("control.stops"), count: register.data.total, content: <>
@@ -79,7 +84,8 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
             cell: (row) => <Link className={LINK} to={`/downtime/shifts?record=${shiftAddress(row)}`}>{formatDate(row.day)} · {row.shift_code}</Link> },
           text("line", t("shifts.columns.line"), (row) => `${row.line_code} · ${row.line_name}`),
           { key: "status", label: t("shifts.columns.status"), filter: "values", text: (row) => statusText(row, t), cell: (row) => <ShiftStatusBadge row={row} /> },
-          text("todo", t("shifts.columns.todo"), (row) => todoText(row, t), { wide: true })]} /></Refreshing>}</> }]} />}
+          text("todo", t("shifts.columns.todo"), (row) => todoText(row, t), { wide: true })]} /></Refreshing>}</> },
+      ...(plans.data?.available ? [{ key: "planned", label: t("planned.title"), count: plans.data.late, content: <DowntimePlanned tenant={tenant} points={points} reasons={master.data?.reasons ?? []} canDeclare={rights.declare} /> }] : [])]} />}
     {declared && <DowntimeDeclaration tenant={tenant} points={points} reasons={master.data?.reasons ?? []} pointId={declared} onClose={() => setDeclared(undefined)} />}
     {points.filter((point) => point.id === checked).map((point) => <DowntimeChecks key={point.id} tenant={tenant} point={point} rights={rights} onClose={() => setChecked(undefined)} />)}
   </section>;

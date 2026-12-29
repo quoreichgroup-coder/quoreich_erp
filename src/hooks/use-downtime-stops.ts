@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { downtimeStopRequest } from "@/api/downtime";
-import type { DowntimeRegister, DowntimeStop, DowntimeStopDetail } from "@/lib/downtime-stops";
+import type { DowntimePlans, DowntimeRegister, DowntimeStop, DowntimeStopDetail } from "@/lib/downtime-stops";
 
 export const downtimeStopsKey = (tenant: string) => ["downtime-stops", tenant];
 /** `todo` : encore ouvert, sans motif, ou de durée à vérifier. */
@@ -30,4 +30,16 @@ export async function allStops(tenant: string, filter: StopFilter): Promise<Down
     page.stops.forEach((stop) => stops.set(stop.id, stop));
     if (page.stops.length < 2000 || offset + 2000 >= page.total) return [...stops.values()];
   }
+}
+
+/** Arrêts planifiés par la Maintenance de J-7 à J+30 : les retards récents et ce qui vient. */
+export function plannedPeriod(today = new Date()) {
+  const day = (shift: number) => new Date(today.getTime() - today.getTimezoneOffset() * 60_000 + shift * 86_400_000).toISOString().slice(0, 10);
+  return { from: day(-7), to: day(30) };
+}
+export function useDowntimePlans(tenant: string, period: { from: string; to: string }) {
+  return useQuery({
+    queryKey: [...downtimeStopsKey(tenant), "planned", period], retry: false, placeholderData: keepPreviousData,
+    queryFn: () => downtimeStopRequest<DowntimePlans>(tenant, "planned", period),
+  });
 }

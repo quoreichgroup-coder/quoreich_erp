@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeMasterRequest } from "@/api/downtime";
+import { FIELD } from "@/components/downtime/common";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import type { DowntimeRules } from "@/lib/downtime-master";
 
 const TABS = ["calculation", "entry", "approval"] as const;
 
-/** Règles de la société : calcul des indicateurs et saisie des arrêts. La règle de ligne attend le calcul de ligne. */
+/** Règles de la société : calcul des indicateurs et saisie des arrêts. */
 export function DowntimeRulesCard({ tenant, canEdit }: { tenant: string; canEdit: boolean }) {
   const { t } = useTranslation("downtime");
   const master = useDowntimeMaster(tenant);
@@ -62,6 +63,10 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
         <div><Label htmlFor="dt-r-grace">{t("rules.check_grace_minutes")}</Label>
           <Input id="dt-r-grace" type="number" min={0} max={240} required value={form.check_grace_minutes} onChange={(event) => setForm({ ...form, check_grace_minutes: event.target.value })} />
           <p className="text-xs text-muted-foreground">{t("rules.graceHelp")}</p></div>
+        <div className="sm:col-span-2"><Label htmlFor="dt-r-line">{t("rules.line_rule")}</Label>
+          <select id="dt-r-line" className={FIELD} value={form.line_rule} onChange={(event) => setForm({ ...form, line_rule: event.target.value as DowntimeRules["line_rule"] })}>
+            {(["any_bottleneck", "all_bottlenecks"] as const).map((rule) => <option key={rule} value={rule}>{t(`lines.rules.${rule}`)}</option>)}</select>
+          <p className="text-xs text-muted-foreground">{t("rules.lineRuleHelp")}</p></div>
         <div className="sm:col-span-2">{check("include_minor_stops")}{check("exclude_scheduled")}</div>
       </TabsContent>
       <TabsContent value="entry" className="grid gap-4 sm:grid-cols-2">

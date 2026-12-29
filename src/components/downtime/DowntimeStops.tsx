@@ -5,6 +5,7 @@ import { downtimeStopRequest } from "@/api/downtime";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
 import { DowntimeReason, FIELD, Refreshing, Situations, StopStatus, Truncated } from "@/components/downtime/common";
 import { DowntimeDeclaration } from "@/components/downtime/DowntimeDeclaration";
+import { DowntimePlanned } from "@/components/downtime/DowntimePlanned";
 import { DowntimeStopPanel } from "@/components/downtime/DowntimeStopPanel";
 import { ExportMenu } from "@/components/ExportMenu";
 import { LedgerList, text } from "@/components/ledger-grid";
@@ -15,13 +16,13 @@ import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTit
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
-import { allStops, useDowntimeRegister, type StopFilter } from "@/hooks/use-downtime-stops";
+import { allStops, plannedPeriod, useDowntimePlans, useDowntimeRegister, type StopFilter } from "@/hooks/use-downtime-stops";
 import type { DowntimeReason as Reason } from "@/lib/downtime-master";
 import { duration, exportRows, reasonsFor, showSiteTime, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
 import { notifyRefused } from "@/lib/maintenance-feedback";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
-const SITUATIONS = { "": {}, open: { status: "OPEN" }, qualify: { to_qualify: true }, review: { to_review: true }, closed: { status: "CLOSED" }, cancelled: { status: "CANCELLED" } } satisfies Record<string, Partial<StopFilter>>;
+const SITUATIONS = { "": {}, open: { status: "OPEN" }, qualify: { to_qualify: true }, review: { to_review: true }, closed: { status: "CLOSED" }, cancelled: { status: "CANCELLED" }, planned: {} } satisfies Record<string, Partial<StopFilter>>;
 type Situation = keyof typeof SITUATIONS;
 const idOf = (stop: DowntimeStop) => stop.id;
 /** Un arrêt d'une seule part, encore sans motif : le seul qu'un motif commun ne risque pas d'écraser. */
@@ -35,6 +36,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
   const situation: Situation = asked in SITUATIONS ? asked as Situation : "";
   const filter: StopFilter = { status: "", to_qualify: false, point_id: params.get("point") ?? "", from: params.get("from") ?? "", to: params.get("to") ?? "", search: params.get("search") ?? "", ...SITUATIONS[situation] };
   const register = useDowntimeRegister(tenant, filter);
+  const plans = useDowntimePlans(tenant, plannedPeriod());
   const master = useDowntimeMaster(tenant);
   const [query, setQuery] = useState(filter.search);
   const [declaring, setDeclaring] = useState(false);
@@ -73,9 +75,11 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
   return <section aria-label={t("stops.title")} className="space-y-4">
     <div className="flex flex-wrap items-center gap-3">
       <Situations value={situation} onPick={(key) => narrow({ situation: key })} options={[{ key: "", label: t("stops.all") }, { key: "open", label: t("list.open"), count: data?.open },
-        { key: "qualify", label: t("list.qualify"), count: data?.to_qualify }, { key: "review", label: t("list.review"), count: data?.to_review }, { key: "closed", label: t("list.closed") }, { key: "cancelled", label: t("list.cancelled") }]} />
+        { key: "qualify", label: t("list.qualify"), count: data?.to_qualify }, { key: "review", label: t("list.review"), count: data?.to_review }, { key: "closed", label: t("list.closed") }, { key: "cancelled", label: t("list.cancelled") },
+        ...(plans.data?.available || situation === "planned" ? [{ key: "planned" as const, label: t("planned.title"), count: plans.data?.late }] : [])]} />
       {rights.declare && <Button className="ml-auto" disabled={points.length === 0} onClick={() => setDeclaring(true)}>{t("stops.declare")}</Button>}
     </div>
+    {situation === "planned" ? <DowntimePlanned tenant={tenant} points={points} reasons={reasons} canDeclare={rights.declare} /> : <>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div><Label htmlFor="dt-f-search">{t("list.search")}</Label><Input id="dt-f-search" type="search" maxLength={100} placeholder={t("list.searchHint")} value={query} onChange={(event) => {
         const value = event.target.value;
@@ -108,7 +112,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
         { key: "duration", label: t("stops.columns.duration"), cellClassName: "whitespace-nowrap tabular-nums", text: (stop) => duration(stop.minutes), sort: (stop) => stop.minutes },
         { key: "reason", label: t("stops.columns.reason"), wide: true, text: reasonsOf },
         { key: "status", label: t("stops.columns.status"), filter: "values", text: (stop) => t(`stops.statuses.${stop.status}`), cell: (stop) => <StopStatus status={stop.status} /> },
-      ]} /></Refreshing>}
+      ]} /></Refreshing>}</>}
 
     {declaring && <DowntimeDeclaration tenant={tenant} points={points} reasons={reasons} pointId={filter.point_id || (points.length === 1 ? points[0].id : "")} onClose={() => setDeclaring(false)} />}
     {asking === "qualify" && <CommonReason stops={qualifiable} reasons={reasons} busy={bulk.isPending} onClose={() => setAsking(undefined)}

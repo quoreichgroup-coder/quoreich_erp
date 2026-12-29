@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useDowntimeShift } from "@/hooks/use-downtime-shifts";
 import type { DowntimeReason } from "@/lib/downtime-master";
-import { availabilityText } from "@/lib/downtime-report";
+import { availabilityText, bottleneckText } from "@/lib/downtime-report";
 import { carriedText, reasonsText, shiftDocument, type ShiftDetail, type ShiftKey, type ShiftRights, type ShiftSheet } from "@/lib/downtime-shifts";
 import { duration, showSiteTime } from "@/lib/downtime-stops";
 import { formatDate } from "@/lib/locale-format";
@@ -67,7 +67,8 @@ export function DowntimeShiftPanel({ tenant, shift, rights, reasons, onClose }: 
         {data.revisions.length > 0 && <div className="max-w-sm"><Label htmlFor="dt-q-rev">{t("shifts.shown")}</Label>
           <select id="dt-q-rev" className={FIELD} value={revision} onChange={(event) => setRevision(event.target.value)}><option value="">{t("shifts.current")}</option>
             {data.revisions.map((one) => <option key={one.revision} value={one.revision}>{t("shifts.revision", { n: one.revision })} · {when(one.approved_at)} · {one.approved_name}</option>)}</select></div>}
-        {sheet && <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{([["availability", availabilityText(sheet.totals, t)], ["required", duration(sheet.totals.required)], ["stopped", duration(sheet.stopped)], ["unknown", duration(sheet.totals.unknown)]] as const)
+        {sheet && <dl className={`grid grid-cols-2 gap-3 ${sheet.line ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>{sheet.line && <div data-testid="dt-quart-line" className="rounded-md border p-3 max-sm:col-span-2"><dt className="text-muted-foreground">{t("lines.one")}</dt>
+          <dd><span className="text-lg font-semibold">{availabilityText(sheet.line, t)}</span><p className="text-xs text-muted-foreground">{t("lines.bottlenecks")} : {bottleneckText(sheet.line, t)}</p></dd></div>}{([["availability", availabilityText(sheet.totals, t)], ["required", duration(sheet.totals.required)], ["stopped", duration(sheet.stopped)], ["unknown", duration(sheet.totals.unknown)]] as const)
           .map(([key, value]) => <div key={key} data-testid={`dt-quart-${key}`} className="rounded-md border p-3"><dt className="text-muted-foreground">{t(`shifts.cards.${key}`)}</dt><dd className="text-lg font-semibold">{value}</dd></div>)}</dl>}
         <PartTabs label={t("stops.details")} tabs={[
           ...(sheet ? [{ key: "stops", label: t("shifts.journal"), count: sheet.stops_total, content: <Journal sheet={sheet} onOpen={setStop} /> },

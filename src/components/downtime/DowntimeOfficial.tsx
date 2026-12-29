@@ -14,8 +14,8 @@ import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { useOfficialPreview, useOfficialReport, useOfficialReports } from "@/hooks/use-downtime-official";
 import {
-  causeText, lastMonth, longText, OFFICIAL_SITUATIONS, officialDocument, officialStatus, periodText, ruleText, scopeText, shiftLink, validPeriod,
-  type OfficialBlockers, type OfficialContent, type OfficialDetail, type OfficialRow, type OfficialScope, type OfficialShift,
+  causeText, lastMonth, longText, OFFICIAL_SITUATIONS, officialBottlenecks, officialDocument, officialStatus, periodText, ruleText, scopeText, shiftLink, validPeriod,
+  type OfficialBlockers, type OfficialContent, type OfficialDetail, type OfficialLine, type OfficialRow, type OfficialScope, type OfficialShift,
 } from "@/lib/downtime-official";
 import { availabilityText, type DowntimeMeasures } from "@/lib/downtime-report";
 import type { ShiftRights } from "@/lib/downtime-shifts";
@@ -36,8 +36,8 @@ export function DowntimeOfficial({ tenant, rights }: { tenant: string; rights: S
   const go = (key: string, value: string | null, replace: boolean) => setParams((current) => { const next = new URLSearchParams(current); if (value) next.set(key, value); else next.delete(key); return next; }, { replace });
   const open = (id: string | null) => go("official", id, !id);
   const download = (format: ExportFormat, shown: OfficialRow[]) => exportTable(format, shown.map((row) => ({ number: row.number, scope: scopeText(row, t), from: row.from_day, to: row.to_day, version: row.version,
-    status: t(`official.statuses.${officialStatus(row)}`), availability: row.totals.availability ?? t("notCalculable"), published: `${row.published_name ?? "—"} · ${showSiteTime(row.published_at)}` })),
-  (["number", "scope", "from", "to", "version", "status", "availability", "published"] as const).map((key) => ({ key, header: t(`official.columns.${key}`) })), "downtime-official-reports", t("official.title"));
+    status: t(`official.statuses.${officialStatus(row)}`), line: row.line_totals ? row.line_totals.availability ?? t("notCalculable") : "", availability: row.totals.availability ?? t("notCalculable"), published: `${row.published_name ?? "—"} · ${showSiteTime(row.published_at)}` })),
+  (["number", "scope", "from", "to", "version", "status", "line", "availability", "published"] as const).map((key) => ({ key, header: key === "line" ? t("lines.total") : t(`official.columns.${key}`) })), "downtime-official-reports", t("official.title"));
 
   return <section aria-label={t("official.title")} className="space-y-4">
     <div className="flex flex-wrap items-center gap-3">
@@ -53,6 +53,7 @@ export function DowntimeOfficial({ tenant, rights }: { tenant: string; rights: S
         text("scope", t("official.columns.scope"), (row) => scopeText(row, t)),
         { key: "period", label: t("official.columns.period"), text: (row) => periodText(row.from_day, row.to_day), sort: (row) => row.to_day },
         { key: "version", label: t("official.columns.version"), headClassName: "text-right", cellClassName: "tabular-nums md:text-right", text: (row) => String(row.version), sort: (row) => row.version },
+        { key: "line", label: t("lines.total"), headClassName: "text-right", cellClassName: "font-medium tabular-nums md:text-right", text: (row) => row.line_totals ? availabilityText(row.line_totals, t) : "—", sort: (row) => row.line_totals?.availability ?? null },
         { key: "availability", label: t("official.columns.availability"), headClassName: "text-right", cellClassName: "font-medium tabular-nums md:text-right", text: (row) => availabilityText(row.totals, t), sort: (row) => row.totals.availability },
         text("published", t("official.columns.published"), (row) => [row.published_name, showSiteTime(row.published_at)].filter(Boolean).join(" · ")),
         { key: "status", label: t("official.columns.status"), filter: "values", text: (row) => t(`official.statuses.${officialStatus(row)}`), cell: (row) => <OfficialStatus status={officialStatus(row)} /> }]} /></Refreshing>}
@@ -156,10 +157,12 @@ function Content({ content, shifts }: { content: OfficialContent; shifts?: Offic
   const count = <R extends { stops: number }>() => ({ key: "stops", label: t("report.columns.stops"), ...right, text: (row: R) => String(row.stops), sort: (row: R) => row.stops });
   type Shift = OfficialDetail["shifts"][number];
   return <>
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">{([["availability", availabilityText(totals, t)], ["required", duration(totals.required)], ["retained", duration(totals.retained)], ["unknown", duration(totals.unknown)]] as const)
-      .map(([key, value]) => <div key={key} data-testid={`dt-official-${key}`} className="rounded-md border p-3"><dt className="text-muted-foreground">{t(`report.columns.${key}`)}</dt><dd className="text-lg font-semibold">{value}</dd></div>)}</dl>
+    <dl className={`grid grid-cols-2 gap-3 ${content.line_totals ? "sm:grid-cols-5" : "sm:grid-cols-4"}`}>{content.line_totals && <div data-testid="dt-official-line" className="rounded-md border p-3 max-sm:col-span-2"><dt className="text-muted-foreground">{t("lines.total")}</dt><dd className="text-lg font-semibold">{availabilityText(content.line_totals, t)}</dd></div>}{([["availability", availabilityText(totals, t)], ["required", duration(totals.required)], ["retained", duration(totals.retained)], ["unknown", duration(totals.unknown)]] as const)
+      .map(([key, value]) => <div key={key} data-testid={`dt-official-${key}`} className="rounded-md border p-3"><dt className="text-muted-foreground">{t(key === "availability" && content.line_totals ? "report.cards.availability" : `report.columns.${key}`)}</dt><dd className="text-lg font-semibold">{value}</dd></div>)}</dl>
     {totals.status === "unknown" && <p>{t("official.noProof")}</p>}
     <PartTabs label={t("stops.details")} tabs={[
+      ...(content.lines ? [{ key: "lines", label: t("lines.title"), count: content.lines.length, content: <LedgerList<OfficialLine> id="downtime-official-lines" label={t("lines.title")} empty={t("stops.noPoint")} rows={content.lines} rowKey={(row) => row.id}
+        columns={[{ key: "line", label: t("report.columns.line"), kind: "primary", text: (row) => `${row.code} · ${row.name}` }, ...times<OfficialLine>(), text("bottlenecks", t("lines.bottlenecks"), (row) => officialBottlenecks(row, t), { wide: true })]} /> }] : []),
       { key: "points", label: t("report.byPoint"), count: content.points.length, content: <LedgerList<OfficialContent["points"][number]> id="downtime-official-points" label={t("report.byPoint")} empty={t("stops.noPoint")} rows={content.points} rowKey={(row) => `${row.id}:${row.line_id}`}
         columns={[{ key: "point", label: t("report.columns.point"), kind: "primary", text: (row) => `${row.line_code} · ${row.code} · ${row.name}` }, ...times<OfficialContent["points"][number]>(), count()]} /> },
       { key: "days", label: t("report.trend"), count: content.days.length, content: <LedgerList<OfficialContent["days"][number]> id="downtime-official-days" label={t("report.trend")} empty={t("report.noTrend")} rows={content.days} rowKey={(row) => row.day}

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import type { DowntimePart, DowntimeStop } from "@/lib/downtime-stops";
+import type { DowntimePart, DowntimePlan, DowntimePlans, DowntimeStop } from "@/lib/downtime-stops";
 import { DowntimeControl } from "./DowntimeControl";
 import { DowntimeStops } from "./DowntimeStops";
 
@@ -18,18 +18,20 @@ vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data
   { id: "m1", code: "M1", name: "Panne", level: 3, active: true, point_ids: [] },
   { id: "m2", code: "M2", name: "Boulets", level: 3, active: true, point_ids: ["p2"] },
   { id: "m3", code: "M3", name: "Ancien", level: 3, active: false, point_ids: [] },
+  { id: "m4", code: "M4", name: "Révision", level: 3, active: true, point_ids: ["p3"], time_element: "scheduled" },
 ] } }) }));
 
 const part = (over: Partial<DowntimePart> = {}): DowntimePart => ({ from: "2026-03-02T08:00", until: null, minutes: 240, reason_id: null, reason_code: null, reason_name: null, time_element: "unscheduled", note: null, ...over });
 const stop = (over: Partial<DowntimeStop> = {}): DowntimeStop => ({
   id: "s1", number: "ARR-2026-00001", status: "OPEN", version: 4, point_id: "p1", point_code: "P1", point_name: "Concasseur", line_code: "L1", timezone: "UTC", equipment_code: "EQ-1",
-  started: "2026-03-02T08:00", ended: null, minutes: 240, observation: null, cancel_reason: null, notice_number: null, notice_status: null, order_id: null, order_number: null, to_review: false, review: null, segments: [part()], ...over,
+  started: "2026-03-02T08:00", ended: null, minutes: 240, observation: null, cancel_reason: null, notice_number: null, notice_status: null, order_id: null, order_number: null, to_review: false, review: null, shutdown: null, segments: [part()], ...over,
 });
 const points = [
   { id: "p1", code: "P1", name: "Concasseur", line_code: "L1", timezone: "Asia/Tokyo", equipment_code: "EQ-1", state: "UNKNOWN", state_since: null, open_stop: null },
   { id: "p2", code: "P2", name: "Broyeur", line_code: "L1", timezone: "UTC", equipment_code: null, state: "STOPPED", state_since: "2026-03-02T08:00", open_stop: "ARR-2026-00001" },
 ];
 let stops: DowntimeStop[];
+let plans: DowntimePlans;
 let refusal: Error | undefined;
 let notices: { number: string; title: string; status: string; breakdown: boolean }[];
 type Data = Record<string, unknown> & { limit: number; offset: number };
@@ -42,20 +44,50 @@ const show = (view: "control" | "transactions" = "transactions", canWrite = true
 beforeEach(() => {
   stops = [stop()];
   refusal = undefined;
+  plans = { tenant_id: "t-1", available: false, total: 0, late: 0, plans: [] };
   notices = [{ number: "AVM-1", title: "Bruit", status: "new", breakdown: false }];
   exported.mockReset();
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string, data: Data) => {
-    if (action === "snapshot") return { tenant_id: "t-1", total: stops.length, open: 1, to_qualify: 1, to_review: 1, lines_without_shift: [{ id: "l9", code: "L9", name: "Emballage" }], limit: data.limit, offset: data.offset, stops: stops.slice(data.offset, data.offset + data.limit), points };
+    if (action === "snapshot") return { tenant_id: "t-1", total: stops.length, open: 1, to_qualify: 1, to_review: 1, lines_without_shift: [{ id: "l9", code: "L9", name: "Emballage" }], lines_without_bottleneck: [{ id: "l8", code: "L8", name: "Tri" }], limit: data.limit, offset: data.offset, stops: stops.slice(data.offset, data.offset + data.limit), points };
     if (action === "list") return { total: 0, counts: { OPEN: 0, SUBMITTED: 0, APPROVED: 0, RETURNED: 0 }, shifts: [] };
     if (action === "detail") return { tenant_id: "t-1", stop: stops[0], off_shift_minutes: 60, history: [{ version: 1, action: "declare", actor: "Awa", at: "2026-03-02T08:05", reason: null, started: "2026-03-02T08:00", ended: "2026-03-02T12:00" },
         { version: 2, action: "correct", actor: "Issa", at: "2026-03-02T13:00", reason: "Heure du cahier", started: "2026-03-02T08:30", ended: "2026-03-02T12:00" }],
       shifts: [{ code: "JOUR", name: "Jour", day: "2026-03-02", from: "2026-03-02T09:00", until: "2026-03-02T12:00", minutes: 180 }] };
+    if (action === "planned") return plans;
     if (action === "search_notices") return { notices };
     if (action === "checks") return { tenant_id: "t-1", checks: [{ id: "k1", observed: "2026-03-02T08:05", recorded: "2026-03-02T17:00", actor: "Awa", reason: "Oubli", withdrawn: null, withdrawn_by: null, withdraw_reason: null },
       { id: "k2", observed: "2026-03-01T08:00", recorded: "2026-03-01T08:00", actor: "Awa", reason: null, withdrawn: "2026-03-01T09:00", withdrawn_by: "Issa", withdraw_reason: "Mauvaise machine" }] };
     if (refusal) throw refusal;
     return { tenant_id: "t-1", stop: stops[0] };
+  });
+});
+
+const plan = (over: Partial<DowntimePlan> = {}): DowntimePlan => ({ shutdown_id: "d1", code: "ARR-MARS", name: "Révision", start_date: "2026-03-10", end_date: "2026-03-11", orders: ["OT-1", "OT-2"], point_id: "p1",
+  point_code: "P1", point_name: "Concasseur", line_code: "L1", equipment_code: "EQ-1", stop_id: null, stop_number: null, near_number: null, situation: "LATE", ...over });
+
+describe("Arrêts prévus par la Maintenance", () => {
+  it("se confirment avec l'heure réelle, que l'écran n'invente pas", async () => {
+    plans = { tenant_id: "t-1", available: true, total: 3, late: 1, plans: [plan(), plan({ shutdown_id: "d2", code: "ARR-FUTUR", start_date: "2999-01-01", end_date: "2999-01-02", situation: "TODO" }),
+      plan({ shutdown_id: "d3", code: "ARR-FAIT", situation: "DONE", stop_id: "s1", stop_number: "ARR-2026-00001" })] };
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Arrêts prévus (1)" }));
+    expect(await screen.findByRole("link", { name: "ARR-2026-00001" })).toHaveAttribute("href", "/downtime/transactions?stop=s1");
+    expect(screen.getAllByRole("button", { name: /^Confirmer l'arrêt/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer l'arrêt ARR-MARS de P1" }));
+    const form = within(screen.getByRole("dialog", { name: "Confirmer l'arrêt" }));
+    expect(form.getByText(/ARR-MARS · Révision : prévu du/)).toBeInTheDocument();
+    expect(form.getByLabelText("Point d'arrêt")).toBeDisabled();
+    expect(form.getByLabelText("Début de l'arrêt")).toHaveValue("");
+    fireEvent.change(form.getByLabelText("Début de l'arrêt"), { target: { value: "2026-03-10T07:30" } });
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(sent("declare")[0]).toMatchObject({ point_id: "p1", shutdown_id: "d1", started: "2026-03-10T07:30" }));
+  });
+
+  it("restent absents de l'écran sans accès à la Maintenance", async () => {
+    show("control");
+    expect(await screen.findByText(/La ligne L8 n'a aucun goulot désigné/)).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /Arrêts prévus/ })).toBeNull();
   });
 });
 
