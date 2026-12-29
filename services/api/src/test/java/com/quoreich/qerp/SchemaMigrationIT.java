@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "563";
+  private static final String DERNIERE_MIGRATION = "564";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -209,6 +209,8 @@ class SchemaMigrationIT {
           "downtime_stops", "downtime_stop_segments", "downtime_stop_history", "downtime_point_checks",
           // V562 — Downtime : relevés de quart.
           "downtime_shift_records", "downtime_shift_revisions", "downtime_shift_frozen", "downtime_shift_history",
+          // V564 — Downtime : signal de changement, une ligne par société.
+          "downtime_signals",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
           "numbering_document_types",
           // V362 — reprise des soldes d'ouverture du grand livre.
@@ -1091,6 +1093,8 @@ class SchemaMigrationIT {
           "eam_notification_types/Lecture société", "eam_priority_delays/Lecture société",
           // V467 — Maintenance WM-2 : contrôles avant libération.
           "eam_release_checks/Lecture société",
+          // V564 — Downtime : signal de changement.
+          "downtime_signals/Lecture société",
           // V481 — Maintenance lot C : dispositions nommées des listes.
           "eam_list_layouts/Lecture société", "eam_list_layout_choices/Lecture société",
           // V485 — Maintenance : pièces d'un emplacement et composants d'un ensemble.
@@ -1727,6 +1731,8 @@ class SchemaMigrationIT {
           // V402 — section de l'ordre sur la demande d'achat ; avis, ordres et alertes en temps réel.
           "eam_order_requisitions/trg_eam_requisition_line_section", "eam_work_orders/trg_eam_default_order_section", "eam_notifications/trg_zz_realtime_notify", "eam_permits/trg_zz_realtime_notify",
           "eam_work_orders/trg_zz_realtime_notify", "eam_alerts/trg_zz_realtime_notify",
+          // V564 — Downtime : signal de changement en temps réel.
+          "downtime_stops/trg_dt_signal", "downtime_point_checks/trg_dt_signal", "downtime_shift_records/trg_dt_signal", "downtime_signals/trg_zz_realtime_notify",
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.

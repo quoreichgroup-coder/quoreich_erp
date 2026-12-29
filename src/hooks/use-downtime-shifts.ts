@@ -4,10 +4,10 @@ import { downtimeStopsKey } from "@/hooks/use-downtime-stops";
 import type { ShiftDetail, ShiftFilter, ShiftKey, ShiftList, ShiftRow } from "@/lib/downtime-shifts";
 
 /** Sous la clé des arrêts : un arrêt corrigé change le relevé de son quart. */
-export function useDowntimeShifts(tenant: string, filter: ShiftFilter, offset: number) {
+export function useDowntimeShifts(tenant: string, filter: ShiftFilter) {
   return useQuery({
-    queryKey: [...downtimeStopsKey(tenant), "shifts", filter, offset], retry: false, placeholderData: keepPreviousData,
-    queryFn: () => downtimeShiftRequest<ShiftList>(tenant, "list", { ...filter, limit: 25, offset }),
+    queryKey: [...downtimeStopsKey(tenant), "shifts", filter], retry: false, placeholderData: keepPreviousData,
+    queryFn: () => downtimeShiftRequest<ShiftList>(tenant, "list", { ...filter, limit: 500, offset: 0 }),
   });
 }
 
@@ -22,8 +22,8 @@ export function useDowntimeShift(tenant: string, shift: ShiftKey, revision: stri
 export async function allShifts(tenant: string, filter: ShiftFilter): Promise<ShiftRow[]> {
   const rows: ShiftRow[] = [];
   for (;;) {
-    const page = await downtimeShiftRequest<ShiftList>(tenant, "list", { ...filter, limit: 200, offset: rows.length });
+    const page = await downtimeShiftRequest<ShiftList>(tenant, "list", { ...filter, limit: 2000, offset: rows.length });
     rows.push(...page.shifts);
-    if (page.shifts.length < 200 || rows.length >= page.total) return rows;
+    if (page.shifts.length < 2000 || rows.length >= page.total) return rows;
   }
 }

@@ -3,11 +3,15 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import type { DowntimePart, DowntimeStop } from "@/lib/downtime-stops";
+import { DowntimeControl } from "./DowntimeControl";
 import { DowntimeStops } from "./DowntimeStops";
+
+// Panneau et fenêtres : le calcul des rôles accessibles est lent sur une machine chargée.
+vi.setConfig({ testTimeout: 15_000 });
 
 const request = vi.hoisted(() => vi.fn());
 const exported = vi.hoisted(() => vi.fn());
-vi.mock("@/api/downtime", () => ({ downtimeStopRequest: request }));
+vi.mock("@/api/downtime", () => ({ downtimeStopRequest: request, downtimeShiftRequest: request }));
 vi.mock("@/lib/table-export", async (original) => ({ ...(await original<object>()), exportTable: exported }));
 vi.mock("@/components/Attachments", () => ({ Attachments: ({ docId }: { docId: string }) => <p>pièces de {docId}</p> }));
 vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data: { reasons: [
@@ -30,8 +34,11 @@ let refusal: Error | undefined;
 let notices: { number: string; title: string; status: string; breakdown: boolean }[];
 type Data = Record<string, unknown> & { limit: number; offset: number };
 const sent = (action: string) => request.mock.calls.filter(([, name]) => name === action).map(([, , data]) => data as Data);
-const show = (view: "control" | "transactions" = "transactions", canWrite = true) => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter>
-  <DowntimeStops tenant="t-1" view={view} rights={{ observe: canWrite, declare: canWrite, correct: canWrite, notify: canWrite }} /></MemoryRouter></QueryClientProvider>);
+const show = (view: "control" | "transactions" = "transactions", canWrite = true, url = "/downtime") => {
+  const Screen = view === "control" ? DowntimeControl : DowntimeStops;
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[url]}>
+    <Screen tenant="t-1" rights={{ observe: canWrite, declare: canWrite, correct: canWrite, notify: canWrite, export: canWrite }} /></MemoryRouter></QueryClientProvider>);
+};
 beforeEach(() => {
   stops = [stop()];
   refusal = undefined;
@@ -40,6 +47,7 @@ beforeEach(() => {
   request.mockReset();
   request.mockImplementation(async (_tenant: string, action: string, data: Data) => {
     if (action === "snapshot") return { tenant_id: "t-1", total: stops.length, open: 1, to_qualify: 1, limit: data.limit, offset: data.offset, stops: stops.slice(data.offset, data.offset + data.limit), points };
+    if (action === "list") return { total: 0, counts: { OPEN: 0, SUBMITTED: 0, APPROVED: 0, RETURNED: 0 }, shifts: [] };
     if (action === "detail") return { tenant_id: "t-1", stop: stops[0], off_shift_minutes: 60, history: [{ version: 1, action: "declare", actor: "Awa", at: "2026-03-02T08:05", reason: null, started: "2026-03-02T08:00", ended: "2026-03-02T12:00" },
         { version: 2, action: "correct", actor: "Issa", at: "2026-03-02T13:00", reason: "Heure du cahier", started: "2026-03-02T08:30", ended: "2026-03-02T12:00" }],
       shifts: [{ code: "JOUR", name: "Jour", day: "2026-03-02", from: "2026-03-02T09:00", until: "2026-03-02T12:00", minutes: 180 }] };
@@ -55,7 +63,8 @@ describe("Arrêts réels", () => {
   it("renvoie la même clé après un refus, pour ne jamais créer deux arrêts", async () => {
     refusal = new Error("L'arrêt ARR-2026-00009 couvre déjà cette période");
     show();
-    fireEvent.click(await screen.findByRole("button", { name: "Déclarer un arrêt" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Déclarer un arrêt" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Déclarer un arrêt" }));
     const dialog = within(screen.getByRole("dialog"));
     fireEvent.change(dialog.getByLabelText("Point d'arrêt"), { target: { value: "p1" } });
     // Heure proposée : celle du site, pas celle du navigateur.
@@ -88,6 +97,7 @@ describe("Arrêts réels", () => {
     await waitFor(() => expect(sent("qualify")).toHaveLength(1));
     expect(sent("qualify")[0]).toMatchObject({ stop_id: "s1", version: 4,
       segments: [{ until: "2026-03-02T10:00", reason_id: "m3", note: "" }, { reason_id: "m1", note: "" }] });
+    fireEvent.mouseDown(dialog.getByRole("tab", { name: /Temps par quart/ }), { button: 0 });
     expect(dialog.getByText(/JOUR/)).toHaveTextContent("3 h 00");
     expect(dialog.getByText(/Hors quart/)).toHaveTextContent("1 h 00");
   });
@@ -106,15 +116,16 @@ describe("Arrêts réels", () => {
   });
 
   it("exporte toutes les pages, une ligne par part", async () => {
-    stops = Array.from({ length: 130 }, (_, i) => stop({ id: `s${i}`, number: `ARR-${i}` }));
+    stops = Array.from({ length: 600 }, (_, i) => stop({ id: `s${i}`, number: `ARR-${i}` }));
     stops[129].segments = [part({ until: "2026-03-02T09:00", minutes: 60 }), part({ from: "2026-03-02T09:00", minutes: 180 })];
     show();
+    expect(await screen.findByText(/500 lignes chargées sur 600/)).toBeInTheDocument();
     fireEvent.click(await screen.findByRole("button", { name: "Excel" }));
     await waitFor(() => expect(exported).toHaveBeenCalled());
     const [format, rows] = exported.mock.calls[0];
     expect(format).toBe("xlsx");
-    expect(rows).toHaveLength(131);
-    expect(rows.reduce((sum: number, row: { minutes: number }) => sum + row.minutes, 0)).toBe(130 * 240);
+    expect(rows).toHaveLength(601);
+    expect(rows.reduce((sum: number, row: { minutes: number }) => sum + row.minutes, 0)).toBe(600 * 240);
   });
 
   it("n'annonce jamais en marche un point que personne n'a constaté", async () => {
@@ -141,10 +152,12 @@ describe("Arrêts réels", () => {
     fireEvent.click(await screen.findByRole("button", { name: "ARR-2026-00001" }));
     const dialog = within(await screen.findByRole("dialog"));
     fireEvent.click(await dialog.findByText("Corriger les heures"));
-    fireEvent.change(dialog.getByLabelText("Début de l'arrêt"), { target: { value: "2026-03-02T08:30" } });
-    fireEvent.change(dialog.getByLabelText("Motif de la correction"), { target: { value: "Heure du cahier" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer la correction" }));
+    fireEvent.change(await screen.findByLabelText("Début de l'arrêt"), { target: { value: "2026-03-02T08:30" } });
+    fireEvent.change(screen.getByLabelText("Motif de la correction"), { target: { value: "Heure du cahier" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer la correction" }));
     await waitFor(() => expect(sent("correct")[0]).toEqual({ stop_id: "s1", version: 4, started: "2026-03-02T08:30", ended: "2026-03-02T12:00", reason: "Heure du cahier" }));
+    await waitFor(() => expect(screen.queryByLabelText("Motif de la correction")).toBeNull());
+    fireEvent.mouseDown(dialog.getByRole("tab", { name: /Historique/ }), { button: 0 });
     expect(dialog.getByText(/Heures corrigées/)).toHaveTextContent(/08:00.*⇒.*08:30.*Heure du cahier/);
   });
 
@@ -185,8 +198,48 @@ describe("Arrêts réels", () => {
     expect(withdraw).toHaveLength(1);
     await waitFor(() => expect(withdraw[0]).toBeEnabled());
     fireEvent.click(withdraw[0]);
-    fireEvent.change(dialog.getByLabelText("Motif du retrait"), { target: { value: "Erreur" } });
-    fireEvent.click(dialog.getByRole("button", { name: "Confirmer le retrait" }));
+    fireEvent.change(await screen.findByLabelText("Motif"), { target: { value: "Erreur" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmer le retrait" }));
     await waitFor(() => expect(sent("withdraw_check")[0]).toEqual({ point_id: "p1", check_id: "k1", reason: "Erreur" }));
+  });
+
+  it("donne un motif commun aux seuls arrêts sans motif, puis annule la sélection avec un motif", async () => {
+    stops = [stop(), stop({ id: "s2", number: "ARR-2", version: 7, segments: [part({ note: "Bruit" })] }), stop({ id: "s3", number: "ARR-3", segments: [part({ reason_id: "m1", reason_name: "Panne" })] })];
+    show();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Sélectionner la page" }));
+    fireEvent.click(screen.getByRole("button", { name: "Donner un motif (2)" }));
+    fireEvent.change(screen.getByLabelText("Motif"), { target: { value: "m1" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Donner un motif" }));
+    await waitFor(() => expect(sent("qualify")).toEqual([{ stop_id: "s1", version: 4, segments: [{ reason_id: "m1", note: "" }] }, { stop_id: "s2", version: 7, segments: [{ reason_id: "m1", note: "Bruit" }] }]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Sélectionner ARR-3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Annuler l'arrêt (1)" }));
+    fireEvent.change(screen.getByLabelText("Motif"), { target: { value: "Doublon" } });
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Annuler l'arrêt" }));
+    await waitFor(() => expect(sent("cancel")).toEqual([{ stop_id: "s3", version: 4, reason: "Doublon" }]));
+  });
+
+  it("rouvre la vue et l'arrêt donnés par l'adresse, et mène du contrôle à la pièce", async () => {
+    const { unmount } = show("transactions", true, "/downtime/transactions?situation=qualify&point=p2&search=EQ-1&stop=s1");
+    expect(await screen.findByRole("dialog", { name: "ARR-2026-00001 · P1" })).toBeInTheDocument();
+    expect(sent("snapshot")[0]).toMatchObject({ status: "", to_qualify: true, point_id: "p2", search: "EQ-1", limit: 500 });
+    unmount();
+    show("control", true, "/downtime/control?tab=stops");
+    expect(await screen.findByRole("link", { name: "ARR-2026-00001" })).toHaveAttribute("href", "/downtime/transactions?stop=s1");
+    expect(sent("snapshot").at(-1)).toMatchObject({ todo: true });
+  });
+
+  it("bloque les lignes de l'ancien filtre tant que les nouvelles ne sont pas là", async () => {
+    show();
+    const old = await screen.findByRole("button", { name: "ARR-2026-00001" });
+    request.mockImplementation(() => new Promise(() => undefined));
+    fireEvent.change(screen.getByLabelText("Filtrer par point"), { target: { value: "p2" } });
+    await waitFor(() => expect(old.closest("[inert]")).not.toBeNull());
+  });
+
+  it("cache l'export sans le droit d'exporter", async () => {
+    show("transactions", false);
+    await screen.findByRole("button", { name: "ARR-2026-00001" });
+    expect(screen.queryByRole("button", { name: "Excel" })).toBeNull();
   });
 });

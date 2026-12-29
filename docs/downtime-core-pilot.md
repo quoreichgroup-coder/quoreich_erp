@@ -137,3 +137,17 @@ Décisions du propriétaire : renvoi avec motif sans circuit de contestation (D3
 - **Limite jusqu'au lot C** : le rapport général reste recalculé, même pour un quart approuvé. L'écran le dit.
 
 Preuves : `DowntimeQuartIT`, `DowntimeConcurrenceIT`, `DowntimeShifts.test.tsx`, `downtime-shifts.test.ts`, parcours 161.
+
+## V564 : standards communs (29 décembre 2026)
+
+Décision du propriétaire : appliquer à tout le module les standards de la Maintenance. Ni publié, ni déployé.
+
+- **Listes** : `LedgerList` (tri, filtres, 15 lignes par page, téléphone). La base borne la lecture : 500 lignes, 2 000 au plus ; `total` dit s'il en reste et l'écran l'annonce.
+- **Recherche** : `search` et `todo` (ouvert ou sans motif) dans `downtime_stop('snapshot')`.
+- **Adresse** : `?stop=`, `?record=jour_ligne_quart`, `?situation=`, `?tab=`.
+- **Actions groupées** : un appel contrôlé par pièce. Le motif commun ne touche qu'un arrêt d'une part sans motif. L'approbation groupée n'existe pas : `approve` exige l'empreinte affichée.
+- **Saisie protégée** : `DowntimeSheet`, `FormDialog` et `UnsavedZone`.
+- **Temps réel** : `downtime_signals`, une ligne par société, sans aucun détail. Les tables d'arrêts restent fermées. Relecture regroupée dans `downtime-refresh.ts`.
+- **Droit** : `downtime.export`, donné à tout rôle qui avait `downtime.read`.
+
+Preuves : `DowntimeArretsReelsIT`, tests des écrans, parcours 136, 137, 138, 160, 161 et 162.

@@ -31,6 +31,17 @@ In **Downtime → Master data**, in this order:
 
 **Forgotten check?** Click "Checks", enter the observed time and the reason. **Wrong check?** The shift lead withdraws it with a reason.
 
+## Find and handle stops
+
+- The **dashboard** shows "To do": open stops, stops without a reason, shifts to submit or approve. Each line opens the right list.
+- In **Transactions**, click Open, To qualify, Closed or Cancelled. Search covers the number, line, point, equipment, notification and remark.
+- Click a column title to sort or filter.
+- **Several stops at once**: tick them, then set a reason, cancel or export. A stop that already has a reason is never overwritten.
+- The page address keeps the view and the open stop: copy it to share it with a colleague.
+- Started entries are protected: the screen asks before losing them.
+
+Exporting needs the "export downtime" right. Every reader can print a document.
+
 ## Correct a stop
 
 Open the stop, then "Correct the times". A reason is required. The old times stay in the history.
@@ -50,7 +61,7 @@ Maintenance records the end of the breakdown. If a notification already exists, 
 
 Example: a 600 min shift, 60 min stopped, 60 min without proof. At worst 480 / 600 = 80 %, at best 540 / 600 = 90 %.
 
-**Downtime → Reports** shows a period, the causes, and Excel, CSV and PDF exports.
+**Downtime → Reports** has three tabs: by point, causes, by day. Click a figure to see its rows. Exports: Excel, CSV and PDF.
 
 ## Hand over and approve the shift
 
@@ -59,6 +70,8 @@ Example: a 600 min shift, 60 min stopped, 60 min without proof. At worst 480 / 6
 1. **At the end of the shift**, open it, write the notes, click "Submit the shift". Before the end, "Save the notes" is enough.
 2. **The next team** opens the shift and clicks "Acknowledge".
 3. **The shift lead** clicks "Approve", or "Return" with a reason.
+
+Tick several shifts to submit or acknowledge them together. Approval is done one shift at a time: it must have been read.
 
 An approved shift keeps its figures and stops. To change them, the downtime manager clicks "Reopen" with a reason. Each approval stays readable under "Version shown".
 

@@ -39,3 +39,25 @@ export async function siteEtPoste(page: Page, S: string) {
   await page.getByRole("button", { name: "Rattacher le poste" }).click();
   await expect(page.getByText("Rattachement validé et historisé.")).toBeVisible();
 }
+/** Filtre une colonne d'une liste du module : la ligne cherchée peut être sur une autre page. */
+export async function filtrer(page: Page, liste: string, colonne: string, texte: string) {
+  await page.getByTestId(`grid-head-${liste}-${colonne}`).click();
+  await page.locator(`#grid-filter-${liste}-${colonne}`).fill(texte);
+  await page.keyboard.press("Escape");
+}
+/** Onglet Motifs, avec la liste de départ si la société n'a pas encore de motif. */
+export async function motifs(page: Page) {
+  await page.getByRole("tab", { name: "Motifs" }).click();
+  const lignes = page.getByRole("table", { name: "Motifs" }).locator("tbody tr");
+  const proposer = page.getByRole("button", { name: "Proposer une liste de départ" });
+  await expect(proposer.or(lignes.filter({ hasText: "Actif" }).first()).first()).toBeVisible();
+  if (await proposer.isVisible()) await proposer.click();
+  await filtrer(page, "downtime-reasons", "code", "PANNE-MECA");
+  await expect(lignes).toHaveCount(1);
+}
+/** Ferme un formulaire commencé : la saisie est protégée, l'abandon se confirme. */
+export async function abandonner(page: Page) {
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button").last().click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+}

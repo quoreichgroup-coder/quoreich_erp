@@ -1,0 +1,78 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { downtimeStopRequest } from "@/api/downtime";
+import { PointStatus, ShiftStatusBadge, StopStatus, Truncated, useDowntimeAction } from "@/components/downtime/common";
+import { DowntimeChecks } from "@/components/downtime/DowntimeChecks";
+import { DowntimeDeclaration } from "@/components/downtime/DowntimeDeclaration";
+import { LedgerList, text } from "@/components/ledger-grid";
+import { LoadError } from "@/components/maintenance/MaintenanceCommon";
+import { PartTabs } from "@/components/maintenance/orders/LineTabs";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useDowntimeMaster } from "@/hooks/use-downtime-master";
+import { useDowntimeShifts } from "@/hooks/use-downtime-shifts";
+import { NO_FILTER, useDowntimeRegister } from "@/hooks/use-downtime-stops";
+import { lastSevenDays } from "@/lib/downtime-report";
+import { awaits, shiftAddress, statusText, todoText, type ShiftRow } from "@/lib/downtime-shifts";
+import { duration, showSiteTime, type DowntimePointState, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
+import { formatDate } from "@/lib/locale-format";
+
+const TODO = { ...NO_FILTER, todo: true };
+const LINK = "text-primary underline-offset-4 hover:underline";
+
+/** Contrôle : l'état des points, puis ce qui bloque les chiffres. Chaque ligne mène à la pièce. */
+export function DowntimeControl({ tenant, rights }: { tenant: string; rights: DowntimeRights }) {
+  const { t } = useTranslation("downtime");
+  const [params, setParams] = useSearchParams();
+  const [week] = useState(() => { const { from, to } = lastSevenDays(); return { from, to, line_id: "", status: "" }; });
+  const [declared, setDeclared] = useState<string>();
+  const [checked, setChecked] = useState<string>();
+  const register = useDowntimeRegister(tenant, TODO);
+  const shifts = useDowntimeShifts(tenant, week);
+  const master = useDowntimeMaster(tenant);
+  const { busy, run } = useDowntimeAction(tenant);
+  const points = register.data?.points ?? [], stops = register.data?.stops ?? [], waiting = shifts.data?.shifts.filter(awaits) ?? [];
+
+  const state = (point: DowntimePointState) => <Card key={point.id} data-testid={`dt-state-${point.code}`}>
+    <CardHeader className="pb-2"><CardTitle className="text-base">{point.code} · {point.name}</CardTitle></CardHeader>
+    <CardContent className="space-y-2 text-sm">
+      <p className="flex flex-wrap items-center gap-2 font-semibold"><PointStatus state={point.state} />{point.open_stop}</p>
+      <p className="text-muted-foreground">{point.state === "UNKNOWN" ? t("stops.unknownHelp") : t("stops.since", { at: showSiteTime(point.state_since) })}</p>
+      <div className="flex flex-wrap gap-2 max-md:[&>button]:min-h-11">
+        {rights.observe && point.state !== "STOPPED" && <Button size="sm" variant="outline" disabled={busy} aria-label={t("stops.confirmRunningOf", { code: point.code })}
+          onClick={() => void run(() => downtimeStopRequest(tenant, "confirm_running", { point_id: point.id }), t("done.confirm_running"), point.code)}>{t("stops.confirmRunning")}</Button>}
+        {rights.declare && point.state !== "STOPPED" && <Button size="sm" disabled={busy} aria-label={t("stops.declareOf", { code: point.code })} onClick={() => setDeclared(point.id)}>{t("stops.declare")}</Button>}
+        <Button size="sm" variant="ghost" aria-label={t("checks.openOf", { code: point.code })} onClick={() => setChecked(point.id)}>{t("checks.open")}</Button>
+      </div>
+    </CardContent></Card>;
+
+  return <section aria-label={t("stops.pointsTitle")} className="space-y-4">
+    <LoadError query={register} />
+    {register.isPending && <p role="status">{t("loading")}</p>}
+    {register.data && <PartTabs label={t("control.nav")} value={params.get("tab") ?? "points"} onValueChange={(tab) => setParams({ tab }, { replace: true })} tabs={[
+      { key: "points", label: t("control.points"), count: points.filter((point) => point.state === "UNKNOWN").length, content: <>
+        <p className="text-sm text-muted-foreground">{t("control.pointsHelp")}</p>
+        {points.length === 0 ? <p>{t("stops.noPoint")}</p> : <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{points.map(state)}</div>}</> },
+      { key: "stops", label: t("control.stops"), count: register.data.total, content: <>
+        <p className="text-sm text-muted-foreground">{t("control.stopsHelp")}</p><Truncated shown={stops.length} total={register.data.total} />
+        <LedgerList<DowntimeStop> id="downtime-control-stops" label={t("control.stops")} empty={t("control.stopsDone")} rows={stops} rowKey={(stop) => stop.id} columns={[
+          { key: "number", label: t("stops.columns.number"), kind: "primary", text: (stop) => stop.number, cell: (stop) => <Link className={LINK} to={`/downtime/transactions?stop=${stop.id}`}>{stop.number}</Link> },
+          text("point", t("stops.columns.point"), (stop) => `${stop.line_code} · ${stop.point_code}`),
+          { key: "start", label: t("stops.columns.start"), text: (stop) => showSiteTime(stop.started), sort: (stop) => stop.started },
+          { key: "duration", label: t("stops.columns.duration"), cellClassName: "whitespace-nowrap tabular-nums", text: (stop) => duration(stop.minutes), sort: (stop) => stop.minutes },
+          { key: "todo", label: t("shifts.columns.todo"), filter: "values", text: (stop) => [stop.status === "OPEN" && t("control.toResume"), stop.segments.some((part) => !part.reason_id) && t("stops.toQualify")].filter(Boolean).join(" · ") },
+          { key: "status", label: t("stops.columns.status"), filter: "values", text: (stop) => t(`stops.statuses.${stop.status}`), cell: (stop) => <StopStatus status={stop.status} /> }]} /></> },
+      { key: "shifts", label: t("control.shifts"), count: shifts.data ? waiting.length : undefined, content: <>
+        <p className="text-sm text-muted-foreground">{t("control.shiftsHelp")}</p><LoadError query={shifts} />
+        {shifts.isPending && <p role="status">{t("loading")}</p>}
+        {shifts.data && <><Truncated shown={shifts.data.shifts.length} total={shifts.data.total} /><LedgerList<ShiftRow> id="downtime-control-shifts" label={t("control.shifts")} empty={t("control.shiftsDone")} rows={waiting} rowKey={shiftAddress} columns={[
+          { key: "shift", label: t("shifts.columns.shift"), kind: "primary", text: (row) => `${formatDate(row.day)} · ${row.shift_code}`, sort: (row) => `${row.day} ${row.shift_code}`,
+            cell: (row) => <Link className={LINK} to={`/downtime/shifts?record=${shiftAddress(row)}`}>{formatDate(row.day)} · {row.shift_code}</Link> },
+          text("line", t("shifts.columns.line"), (row) => `${row.line_code} · ${row.line_name}`),
+          { key: "status", label: t("shifts.columns.status"), filter: "values", text: (row) => statusText(row, t), cell: (row) => <ShiftStatusBadge row={row} /> },
+          text("todo", t("shifts.columns.todo"), (row) => todoText(row, t), { wide: true })]} /></>}</> }]} />}
+    {declared && <DowntimeDeclaration tenant={tenant} points={points} reasons={master.data?.reasons ?? []} pointId={declared} onClose={() => setDeclared(undefined)} />}
+    {points.filter((point) => point.id === checked).map((point) => <DowntimeChecks key={point.id} tenant={tenant} point={point} rights={rights} onClose={() => setChecked(undefined)} />)}
+  </section>;
+}
