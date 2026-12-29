@@ -169,10 +169,10 @@ $n$          coalesce(sum(x.value) FILTER (WHERE public.warehouse_stock_role(x.w
 INSERT INTO public.erp_permission_catalog(code,module,action,label) VALUES
   ('inventory.valuation_close','inventory','valuation_close','Passer les écritures de clôture du stock (variation, dépréciation)');
 INSERT INTO public.erp_system_role_permissions(role_code,permission_code)
-  SELECT r,'inventory.valuation_close' FROM unnest(ARRAY['admin','accountant']) r ON CONFLICT DO NOTHING;
+  SELECT r,'inventory.valuation_close' FROM unnest(ARRAY['admin']) r ON CONFLICT DO NOTHING;
 SELECT set_config('qerp.system_roles_seed','on',true);
 INSERT INTO public.erp_role_permissions(role_id,permission_code)
-  SELECT r.id,'inventory.valuation_close' FROM public.erp_roles r WHERE r.is_system AND r.code IN ('admin','accountant') ON CONFLICT DO NOTHING;
+  SELECT r.id,'inventory.valuation_close' FROM public.erp_roles r WHERE r.is_system AND r.code = 'admin' ON CONFLICT DO NOTHING;
 SELECT set_config('qerp.system_roles_seed','off',true);
 
 ALTER TABLE public.inventory_settings

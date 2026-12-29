@@ -2,7 +2,7 @@
 
 Ces écritures partent d'un mois de stock déjà clôturé. Rien n'est enregistré avant votre confirmation.
 Écran : Stocks → Contrôle → « Écritures de clôture du stock ». Droit requis : « Passer les écritures de clôture du stock »
-(administrateur et comptable au départ).
+(administrateur seulement au départ). Pour le confier au comptable, créez un rôle personnalisé avec ce droit : il ouvre aussi la lecture du module Stocks.
 
 ## Avant de commencer
 

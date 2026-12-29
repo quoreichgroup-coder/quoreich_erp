@@ -152,7 +152,7 @@ Décision S1. Stocks → Transactions → « Stock de départ ». Mode d'emploi 
 - Le rejeu d'un fichier ne crée rien. Un article qui a déjà du stock ou des mouvements est refusé.
 - L'annulation demande un motif. Elle passe des mouvements inverses au même jour et annule l'écriture. Elle est refusée si un article
   du lot a bougé depuis.
-- Droit `inventory.opening_import` : administrateur, comptable, responsable des stocks.
+- Droit `inventory.opening_import` : administrateur, responsable des stocks.
 - 2 000 lignes par fichier. Mesure sur une base d'essai : contrôle 1,4 s, reprise 2,7 s, rejeu 1,2 s.
 - **Limite** : les messages de contrôle de la base restent en français dans l'écran anglais, comme dans les autres modules.
 
@@ -327,3 +327,10 @@ Mode d'emploi : `docs/guides/guide-utilisateur-listes-des-stocks.md`.
   ne s'exécute que sur demande (`E2E_CLOTURE_STOCK`). Six parcours adaptés au nouveau tableau.
 - La fiche partageable et les corrections d'accessibilité sont arrivées après ces parcours : elles sont contrôlées par les écrans simulés.
 - Client : 2 154 tests unitaires. Aucun changement Java ni SQL.
+
+### Droits du comptable (décision du propriétaire, 29/12/2026)
+
+- `inventory.opening_import` et `inventory.valuation_close` ne sont plus donnés au rôle Comptable. Un seul droit `inventory.` ouvre la lecture de
+  tout le module Stocks : mouvements, valeurs et alertes. La CI l'a signalé (`ModuleAccessIT`).
+- Reprise du stock de départ : administrateur et responsable des stocks. Écritures de clôture du stock : administrateur.
+- Une société peut donner ces droits par un rôle personnalisé.

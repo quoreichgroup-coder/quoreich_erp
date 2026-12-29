@@ -1,8 +1,8 @@
 # Post the stock closing entries
 
 These entries start from a stock month that is already closed. Nothing is recorded until you confirm.
-Screen: Inventory → Control → “Stock closing entries”. Required permission: “Post stock closing entries” (administrator and accountant
-by default).
+Screen: Inventory → Control → “Stock closing entries”. Required permission: “Post stock closing entries” (administrator only by default).
+To give it to the accountant, create a custom role with this permission: it also opens read access to the Inventory module.
 
 ## Before you start
 

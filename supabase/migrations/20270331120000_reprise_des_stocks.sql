@@ -12,10 +12,10 @@
 INSERT INTO public.erp_permission_catalog(code,module,action,label) VALUES
   ('inventory.opening_import','inventory','opening_import','Reprendre le stock de départ par fichier');
 INSERT INTO public.erp_system_role_permissions(role_code,permission_code)
-  SELECT r,'inventory.opening_import' FROM unnest(ARRAY['admin','accountant','inventory_manager']) r ON CONFLICT DO NOTHING;
+  SELECT r,'inventory.opening_import' FROM unnest(ARRAY['admin','inventory_manager']) r ON CONFLICT DO NOTHING;
 SELECT set_config('qerp.system_roles_seed','on',true);
 INSERT INTO public.erp_role_permissions(role_id,permission_code)
-  SELECT r.id,'inventory.opening_import' FROM public.erp_roles r WHERE r.is_system AND r.code IN ('admin','accountant','inventory_manager')
+  SELECT r.id,'inventory.opening_import' FROM public.erp_roles r WHERE r.is_system AND r.code IN ('admin','inventory_manager')
   ON CONFLICT DO NOTHING;
 SELECT set_config('qerp.system_roles_seed','off',true);
 
