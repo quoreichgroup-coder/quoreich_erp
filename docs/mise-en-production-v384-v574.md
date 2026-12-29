@@ -1,7 +1,7 @@
-# Mise en production V384 à V574 (préparée, non appliquée)
+# Mise en production V384 à V574 (APPLIQUÉE le 29/12/2026, accord du propriétaire « Oui, appliquer »)
 
-Préparée le 29/12/2026 en lecture seule. Cible : projet Supabase de production. Source : `main` au commit `07fb34d1`, CI verte.
-Registre de production : 357 migrations. En attente : 80. Aucune empreinte différente.
+Cible : projet Supabase de production. Source : `main` au commit `07fb34d1`, CI verte.
+Avant : 357 migrations au registre, 80 en attente, aucune empreinte différente. Après : 437.
 
 ## Pourquoi 80 et pas 10
 
@@ -67,3 +67,12 @@ Pour toutes les sociétés : 17 droits et 6 rôles système de plus.
 - Une migration qui échoue est annulée entière et le script s'arrête. Les précédentes restent.
 - Un défaut trouvé après se corrige par une nouvelle migration.
 - Restaurer la sauvegarde est le dernier recours : ce qui a été saisi depuis est perdu.
+
+## Résultat
+
+- 80 sur 80 appliquées par `deploy-supabase.sh` depuis `07fb34d1`, de 15:47 à 16:07, `supabase-platform.sql` compris.
+- Sauvegarde d'avant : `QERP-backups\supabase-prod-avant-v384-v574-20261229-1533.dump`, relue en entier, empreinte à côté.
+- 39 tables comparées sur leurs colonnes d'avant : 37 identiques. Les deux autres sont celles annoncées par la répétition : liens d'annulation de mouvements de banque et deux coûts de couche de stock.
+- Contrôles d'intégrité et concordances : aucun résultat dégradé, une ligne « avances fournisseurs » conforme de plus par société.
+- Droits : conformes à la référence, 2 481 objets.
+- Temps réel : les trois tables nouvelles sont publiées. Aucun verrou en attente.
