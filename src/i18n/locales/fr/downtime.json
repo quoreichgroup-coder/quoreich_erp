@@ -206,7 +206,12 @@
     "publication_second_person": "Une autre personne que l'approbateur des quarts publie le rapport",
     "publicationHelp": "Une durée à vérifier bloque le rapport officiel, jamais l'approbation du quart.",
     "line_rule": "Arrêt d'une ligne à plusieurs goulots",
-    "lineRuleHelp": "Un quart déjà approuvé et un rapport publié gardent la règle de leur jour."
+    "lineRuleHelp": "Un quart déjà approuvé et un rapport publié gardent la règle de leur jour.",
+    "oee_enabled": "Calculer le TRS",
+    "oeeHelp": "Performance, Qualité et TRS viennent des confirmations de Production. Ils restent provisoires : ni le quart approuvé ni le rapport officiel ne les contiennent.",
+    "oeeTimes": "Production n'exige pas les heures de début et de fin : une confirmation sans heures rend le TRS incomplet.",
+    "oeeProduction": "Le module Production est inactif : le TRS ne peut pas être calculé.",
+    "toProduction": "Ouvrir les réglages de Production"
   },
   "stops": {
     "title": "Registre des arrêts",
@@ -320,7 +325,10 @@
       "open": "Arrêts ouverts",
       "to_qualify": "Arrêts à qualifier",
       "mean": "Durée moyenne d'un arrêt",
-      "line": "Disponibilité des lignes"
+      "line": "Disponibilité des lignes",
+      "performance": "Performance",
+      "quality": "Qualité",
+      "oee": "TRS"
     },
     "noRequired": "Aucun temps requis sur la période.",
     "missingProof": "Preuve sur {{coverage}} du temps requis. Le temps sans preuve est compté arrêté, puis en marche.",
@@ -373,7 +381,11 @@
       "share": "Part",
       "cumulative": "Cumul",
       "availabilityLow": "Disponibilité basse",
-      "availabilityHigh": "Disponibilité haute"
+      "availabilityHigh": "Disponibilité haute",
+      "performance": "Performance",
+      "quality": "Qualité",
+      "oee": "TRS",
+      "oeeFigure": "Nature du TRS"
     },
     "range": "entre {{low}} et {{high}}",
     "rangeLabel": "Fourchette",
@@ -580,7 +592,8 @@
     "noShift": "Lignes sans quart",
     "revise": "Rapports officiels à réviser",
     "noBottleneck": "Lignes sans goulot",
-    "planned": "Arrêts prévus à confirmer"
+    "planned": "Arrêts prévus à confirmer",
+    "oee": "Points à corriger pour le TRS"
   },
   "previous": "Précédent",
   "next": "Suivant",
@@ -688,5 +701,42 @@
       "OTHER": "Autre arrêt ces jours-là",
       "DONE": "Confirmé"
     }
+  },
+  "oee": {
+    "title": "TRS",
+    "performanceHelp": "Temps prévu des pièces faites, sur le temps de marche.",
+    "qualityHelp": "Part des bonnes pièces, en temps prévu.",
+    "computable": "Lignes calculables : {{n}} sur {{total}}.",
+    "over": "Performance au-delà de 100 % : cadence prévue à vérifier.",
+    "status": {
+      "ok": "Temps prévu des bonnes pièces, sur le temps requis.",
+      "no_required": "Aucun temps requis.",
+      "unproven": "Temps sans preuve.",
+      "without_times_one": "Incomplet : {{count}} confirmation sans heures.",
+      "without_times_other": "Incomplet : {{count}} confirmations sans heures.",
+      "no_rate": "Cadence prévue absente.",
+      "no_confirmation": "Aucune pièce confirmée.",
+      "no_net_time": "Pièces confirmées, mais aucun temps de marche.",
+      "shared": "Poste partagé par plusieurs points.",
+      "no_bottleneck": "Goulot non désigné sur toute la période.",
+      "several_bottlenecks": "Plusieurs goulots : lisez le TRS par point."
+    },
+    "issues": {
+      "without_times_one": "{{count}} confirmation sans heures",
+      "without_times_other": "{{count}} confirmations sans heures",
+      "shared": "Poste partagé par plusieurs points",
+      "no_rate": "Cadence prévue absente de la gamme",
+      "off_shift": "{{time}} de travail hors quart, non comptées",
+      "over_100": "Performance au-delà de 100 % : cadence prévue à vérifier"
+    },
+    "columns": {
+      "issue": "À corriger",
+      "when": "Travail",
+      "fix": "Où"
+    },
+    "controlHelp": "Ce qui empêche ou fausse le TRS de la période. Corrigez une confirmation dans son ordre de fabrication.",
+    "noIssue": "Rien à corriger pour le TRS.",
+    "toOrders": "Voir les ordres",
+    "daysHelp": "Le TRS du jour est celui des lignes, ou du point choisi."
   }
 }

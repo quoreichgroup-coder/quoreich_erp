@@ -32,3 +32,12 @@ it("requires procurement settings permission to change the rule", () => {
   expect(screen.getByRole("switch", { name: "Service fait attesté par une autre personne" })).toBeDisabled();
   expect(screen.queryByRole("button", { name: "Enregistrer" })).not.toBeInTheDocument();
 });
+
+it("counts released production orders by default, and lets the company turn it off (V558)", () => {
+  render(<ProcurementControlSettings />);
+  const control = screen.getByRole("switch", { name: "Stock prévisionnel : compter les ordres de fabrication lancés" });
+  expect(control).toBeChecked();
+  fireEvent.click(control);
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ replenishment_include_production: false }));
+});

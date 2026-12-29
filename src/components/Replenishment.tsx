@@ -316,7 +316,7 @@ export function ReplenishmentRulesPanel() {
                     <TableCell className="tabular-nums md:text-right">{fmt(r.reorder_point)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(r.safety_stock)}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{fmt(r.method === "min_max" ? r.max_qty : r.order_qty)}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{p ? fmt(p.available_on_hand) : "—"}</TableCell><TableCell className="tabular-nums md:text-right">
-                      {p ? fmt(p.on_order) : "—"}{p && Number(p.overdue_on_order) > 0 && <p className="text-xs text-destructive">{tr("inventory:replenishment.overdue", { qty: fmt(p.overdue_on_order) })}</p>}
+                      {p ? fmt(p.on_order) : "—"}{p && Number(p.on_order_production) > 0 && <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.in_production", { qty: fmt(p.on_order_production) })}</p>}{p && Number(p.overdue_on_order) > 0 && <p className="text-xs text-destructive">{tr("inventory:replenishment.overdue", { qty: fmt(p.overdue_on_order) })}</p>}
                     </TableCell>
                     <TableCell className="tabular-nums md:text-right">{p ? fmt(p.reserved) : "—"}</TableCell><TableCell className="tabular-nums md:text-right font-medium">{p ? fmt(p.projected) : "—"}</TableCell>
                     <TableCell className="pl-3"><StatusBadge status={status[0]} label={status[1]} />

@@ -69,6 +69,18 @@ Cancelling requires a reason. It is refused once a component has been issued or 
 
 The check follows **Inventory → Settings → Processing → Availability check**: off, warn or block.
 
+## Replenishment
+
+A released order counts in projected stock. An order that is only created does not.
+
+- Components still to issue are reserved in the issue warehouse.
+- The quantity still to receive is expected in the receipt warehouse, less confirmed scrap. It is late once the end date has passed.
+- **Inventory → Master data → Replenishment** shows how much of the expected quantity is in production.
+- **Technical completion** or cancellation removes the order from the calculation.
+- Do not reserve the components of a released order by hand: they would count twice.
+
+**Procurement → Settings → Controls and follow-up** can turn this calculation off. It is on by default. QERP does not propose production orders yet.
+
 ## Component without average cost
 
 A component never received with a price counts as 0. The order shows it before the release. Receive it into stock with its price, then release.

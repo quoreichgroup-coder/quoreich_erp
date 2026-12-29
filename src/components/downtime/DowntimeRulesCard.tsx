@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeMasterRequest } from "@/api/downtime";
-import { FIELD } from "@/components/downtime/common";
+import { FIELD, NOTE_LINK } from "@/components/downtime/common";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { downtimeMasterKey, useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { downtimeStopsKey } from "@/hooks/use-downtime-stops";
 import { notifyDone } from "@/lib/maintenance-feedback";
-import type { DowntimeRules } from "@/lib/downtime-master";
+import type { DowntimeMaster, DowntimeRules } from "@/lib/downtime-master";
 
 const TABS = ["calculation", "entry", "approval"] as const;
 
@@ -24,10 +24,10 @@ export function DowntimeRulesCard({ tenant, canEdit }: { tenant: string; canEdit
   const master = useDowntimeMaster(tenant);
   if (master.isPending) return <p role="status">{t("loading")}</p>;
   if (!master.data) return <LoadError query={master} />;
-  return <Card><CardContent className="pt-6"><UnsavedZone version={master.data.settings.version}><RulesForm tenant={tenant} canEdit={canEdit} rules={master.data.settings} /></UnsavedZone></CardContent></Card>;
+  return <Card><CardContent className="pt-6"><UnsavedZone version={master.data.settings.version}><RulesForm tenant={tenant} canEdit={canEdit} rules={master.data.settings} source={master.data.oee_source} /></UnsavedZone></CardContent></Card>;
 }
 
-function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolean; rules: DowntimeRules }) {
+function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit: boolean; rules: DowntimeRules; source: DowntimeMaster["oee_source"] }) {
   const { t } = useTranslation("downtime");
   const queryClient = useQueryClient();
   const { saved } = useUnsavedZone();
@@ -49,7 +49,7 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
       setError(refusal instanceof Error ? refusal.message : t("actionFailed"));
     } finally { setBusy(false); }
   }
-  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack" | "publication_second_person") => <label className="flex min-h-10 items-center gap-2 text-sm">
+  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack" | "publication_second_person" | "oee_enabled") => <label className="flex min-h-10 items-center gap-2 text-sm">
     <input type="checkbox" checked={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />{t(`rules.${name}`)}</label>;
 
   return <form onSubmit={(event) => void save(event)}><fieldset disabled={!canEdit || busy} className="min-w-0 space-y-4">
@@ -68,6 +68,10 @@ function RulesForm({ tenant, canEdit, rules }: { tenant: string; canEdit: boolea
             {(["any_bottleneck", "all_bottlenecks"] as const).map((rule) => <option key={rule} value={rule}>{t(`lines.rules.${rule}`)}</option>)}</select>
           <p className="text-xs text-muted-foreground">{t("rules.lineRuleHelp")}</p></div>
         <div className="sm:col-span-2">{check("include_minor_stops")}{check("exclude_scheduled")}</div>
+        <div className="space-y-2 sm:col-span-2"><h3 className="text-sm font-semibold">{t("oee.title")}</h3>
+          {check("oee_enabled")}<p className="text-xs text-muted-foreground">{t("rules.oeeHelp")}</p>
+          {form.oee_enabled && source && !(source.production && source.times_required) && <p role="note" className="rounded-md border border-warning bg-warning/10 p-3 text-sm">{t(source.production ? "rules.oeeTimes" : "rules.oeeProduction")}
+            {source.production && <> <Link className={NOTE_LINK} to="/production/settings">{t("rules.toProduction")}</Link></>}</p>}</div>
       </TabsContent>
       <TabsContent value="entry" className="grid gap-4 sm:grid-cols-2">
         <p className="text-sm text-muted-foreground sm:col-span-2">{t("rules.entryHelp")}</p>
