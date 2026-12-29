@@ -1,5 +1,6 @@
 {
   "control": {
+    "member": "Company member",
     "h_period": "Period",
     "h_closed_at": "Closed on",
     "h_by": "By",
@@ -417,6 +418,8 @@
     "retry_action": "Retry"
   },
   "movements": {
+    "campaign_variance": "Inventory campaign variance",
+    "campaign_variance_ref": "Inventory campaign variance {{reference}}",
     "type_receipt": "Supplier receipt",
     "type_delivery": "Customer delivery",
     "type_customer_return": "Customer return",
@@ -685,6 +688,8 @@
     "variance_stock_help": "The cost of items still in stock follows the invoice. The share already issued stays in expense."
   },
   "campaign": {
+    "campaign_of": "Campaign of {{date}}",
+    "campaign_without_number": "Campaign without a number",
     "policy_line": "Campaign thresholds: {{percent}} · {{value}}.",
     "percent_value": "{{value}}%",
     "value_value": "{{value}} in accounting currency",

@@ -1,7 +1,7 @@
 import { tr } from "@/i18n";
 import type { DocumentPdf } from "@/lib/document-pdf";
 import { formatDateTime, formatNumber } from "@/lib/locale-format";
-import type { CampaignStage, InventoryCampaignItem } from "@/lib/inventory-campaign";
+import { campaignName, type CampaignStage, type InventoryCampaignItem } from "@/lib/inventory-campaign";
 
 export type StockMovementPrintRow = {
   id: string; date: string; type: string; label: string;
@@ -150,8 +150,8 @@ export function inventoryCountSheetDocument({ campaignId, reference, stage, item
   return {
     title: stage === "first" ? tr("inventory:print.count_sheet") : tr("inventory:print.recount_sheet"),
     fileName: `feuille-${stage === "first" ? "comptage" : "recomptage"}-${reference ?? campaignId}`,
-    amountInWords: false, subtitle: tr("inventory:print.sheet_subtitle", { ref: reference ?? campaignId }),
-    header: [[tr("inventory:print.campaign"), reference ?? campaignId], [tr("inventory:print.warehouse"), warehouseLabel?.trim() || tr("inventory:print.not_specified_2")],
+    amountInWords: false, subtitle: tr("inventory:print.sheet_subtitle", { ref: campaignName(reference) }),
+    header: [[tr("inventory:print.campaign"), campaignName(reference)], [tr("inventory:print.warehouse"), warehouseLabel?.trim() || tr("inventory:print.not_specified_2")],
       [tr("inventory:print.pass"), stage === "first" ? tr("inventory:print.first_count") : tr("inventory:print.recount")], [tr("inventory:print.items"), String(items.length)], [tr("inventory:print.count_date"), "____ / ____ / ________"]],
     columns: [{ label: tr("inventory:print.code") }, { label: tr("inventory:print.name") }, { label: tr("inventory:print.unit") }, { label: tr("inventory:print.counted_quantity"), align: "right" }, { label: tr("inventory:print.remarks") }],
     rows: items.map((item) => [item.code, item.name, item.unit ?? "", "", ""]), footer: [],

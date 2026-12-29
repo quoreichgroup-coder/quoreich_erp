@@ -3,7 +3,7 @@ import { i18n, tr } from "@/i18n";
 import { formatDateTime } from "@/lib/locale-format";
 import type { XlsxColumn } from "@/lib/xlsx";
 import { readWorkbook } from "@/lib/xlsx-read";
-import { CAMPAIGN_SCOPE_LABEL, CAMPAIGN_STATUS_LABEL, parseInventoryCount, type CampaignCatalogCursor, type CampaignCatalogFilters,
+import { CAMPAIGN_SCOPE_LABEL, CAMPAIGN_STATUS_LABEL, campaignName, parseInventoryCount, type CampaignCatalogCursor, type CampaignCatalogFilters,
   type CampaignCatalogPage, type CampaignCatalogRow, type CampaignCountEntry, type CampaignStage,
   type InventoryCampaignItem } from "@/lib/inventory-campaign";
 
@@ -103,7 +103,7 @@ export const formatCatalogDate = (date: string) => formatDateTime(date);
 
 export function catalogueWorkbookRows(rows: CampaignCatalogRow[]) {
   return rows.map((row) => ({
-    reference: row.reference ?? row.id, warehouse: row.warehouse_code, warehouseName: row.warehouse_name,
+    reference: campaignName(row.reference, row.opened_at), warehouse: row.warehouse_code, warehouseName: row.warehouse_name,
     state: CAMPAIGN_STATUS_LABEL[row.state], scope: CAMPAIGN_SCOPE_LABEL[row.item_scope],
     opened: formatCatalogDate(row.opened_at), updated: formatCatalogDate(row.updated_at),
     submitted: row.submitted_at ? formatCatalogDate(row.submitted_at) : "",
