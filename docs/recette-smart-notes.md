@@ -40,7 +40,7 @@ serveur imitées).
 | AT22 | Réduire et rouvrir : la saisie reste | Réussi | réel |
 | AT23 | De 22 h à 6 h = 8 h | Réussi | réel |
 | AT24 | Aucune IA, aucun appel hors du poste | Réussi | réel |
-| AT25 | Le reste de QERP n'a pas régressé | **À constater** sur l'intégration continue de la demande de fusion | — |
+| AT25 | Le reste de QERP n'a pas régressé | Réussi pour les tests automatiques | intégration continue de la demande de fusion 184 (`4f947b01`) : écrans, parcours simulés et API Java verts ; aucun essai manuel des autres modules |
 
 AT18 : dans le navigateur, l'autre société n'a pas la fonction en service, donc le refus ne prouve pas le cloisonnement. La preuve est
 `SmartNotesApiIT.changementDeSociete` : la même personne passe dans une seconde société où la fonction est en service, n'y voit ni ses notes ni ses
