@@ -7,20 +7,39 @@ Version anglaise : [user-guide-production-orders.en.md](user-guide-production-or
 | Action | Droit |
 |---|---|
 | Consulter les ordres | un droit Production |
-| Créer, convertir, lancer, annuler | `production.order` |
-| Sortir, retourner, confirmer, entrer | `production.execute` |
-| Fin technique, clôture, en-cours | `production.close` |
+| Créer, modifier, convertir, lancer, annuler | `production.order` |
+| Déclarer la production, sortir, retourner, confirmer, entrer, annuler une entrée | `production.execute` |
+| Fin technique et son annulation, clôture, en-cours | `production.close` |
 
 Seul l'administrateur reçoit ces droits d'office. Pour les autres, créez un rôle dans **Paramètres → Rôles et autorisations**.
 
-## Le cycle d'un ordre
+## Terminer un ordre simple en deux gestes
+
+1. Ouvrez l'ordre dans **Production → Transactions → Ordres de fabrication**, puis **Lancer**.
+2. **Déclarer la production.** La quantité restante, les minutes prévues, la sortie des composants et l'entrée du produit sont proposées. Corrigez ce qui diffère, puis **Enregistrer la production**.
+
+Tout est enregistré ensemble. Si une partie est refusée, rien n'est enregistré. Le bouton reste bloqué quand un composant manque, et l'écran nomme ce composant.
+
+Pour une production partielle, réduisez la quantité bonne. Une déclaration termine toutes les opérations. Pour déclarer en plusieurs fois, utilisez **Confirmer une opération**.
+
+## La liste et la fiche
+
+- Les boutons **À faire**, **À clôturer**, **En retard** et **Composants manquants** filtrent la liste. La recherche porte sur le numéro et l'article.
+- Cochez plusieurs ordres créés pour les **Lancer** ensemble. L'export prend les ordres cochés, sinon toute la liste filtrée.
+- Un clic ouvre la fiche à côté de la liste. L'étape suivante est le premier bouton. Les autres actions sont dans **Plus d'actions**. Au téléphone, ces boutons restent en bas de l'écran.
+- **Aperçu PDF** et **Exporter** donnent la fiche d'atelier, avec des cases vides pour ce qui n'est pas saisi.
+- L'onglet **Pièces jointes** reçoit les plans et photos. Un ordre clôturé ou annulé n'accepte plus de suppression libre.
+
+## Le cycle complet
 
 1. **Créer.** **Production → Transactions → Ordres de fabrication → Nouvel ordre**, ou l'onglet **Programme directeur à convertir** pour convertir un ou plusieurs besoins.
 2. **Lancer.** Les taux horaires et le coût prévu sont figés. Les composants non sortis sont réservés pour l'ordre.
-3. **Sortir** les composants. Saisissez la quantité de chaque ligne.
-4. **Confirmer** les minutes, la quantité bonne et le rebut de chaque opération. Avec la consommation automatique, la dernière opération sort les composants des pièces bonnes et du rebut. Exemple : 90 bonnes et 10 au rebut sortent les composants de 100 pièces.
+   Avant le lancement, **Modifier** change la quantité, les dates et les dépôts.
+3. **Tout sortir** prend le reste de chaque composant. **Sortir des composants** permet de corriger les quantités et de choisir un lot.
+4. **Confirmer une opération** : les minutes, la quantité bonne et le rebut de chaque opération. Avec la consommation automatique, la dernière opération sort les composants des pièces bonnes et du rebut. Exemple : 90 bonnes et 10 au rebut sortent les composants de 100 pièces.
 5. **Entrer en stock** le produit fini, en une ou plusieurs fois, au coût prévu unitaire.
-6. **Fin technique**, puis **Clôturer**. L'écart entre le coût réel et la valeur entrée va au stock pour les pièces de cet ordre encore présentes, dans tous les dépôts. Le reste demeure en charges.
+   **Annuler l'entrée**, dans l'onglet Mouvements, ressort le produit avec un motif.
+6. **Fin technique**, puis **Clôturer**. Avant la clôture, **Annuler la fin technique** relance l'ordre, avec un motif. L'écart entre le coût réel et la valeur entrée va au stock pour les pièces de cet ordre encore présentes, dans tous les dépôts. Le reste demeure en charges.
 
 La date de clôture ne précède ni le dernier fait de l'ordre, ni le dernier mouvement de stock du produit.
 
@@ -43,14 +62,15 @@ Un composant jamais entré en stock avec un prix compte pour 0. L'ordre l'affich
 
 - **Date.** Une date future est refusée. Un mois dont les Stocks sont clôturés est refusé, même pour des minutes seules.
 - **Quantité.** Une opération ne traite pas plus que les pièces bonnes de l'opération précédente. La dernière ne dépasse pas l'ordre et sa tolérance.
-- **Contre-passation.** Commencez par la dernière opération.
+- **Contre-passation.** Commencez par la dernière opération. Elle annule aussi les composants sortis et le produit entré par cette confirmation.
+- **Entrée automatique.** **Production → Paramètres → Entrée automatique du produit fini** coche l'entrée d'avance à la confirmation finale. Ce réglage est arrêté par défaut.
 
 **Production → Paramètres** permet d'accepter les dates futures et d'arrêter le contrôle des quantités.
 
 ## Fin de mois
 
 1. Clôturez les ordres terminés.
-2. Sous **Ordres de fabrication**, choisissez le mois dans **En-cours de fabrication**, puis **Comptabiliser l'en-cours**. L'écriture est datée du dernier jour et contre-passée le lendemain.
+2. Dans l'onglet **En-cours de fin de mois**, choisissez le mois, puis **Comptabiliser l'en-cours**. L'écriture est datée du dernier jour et contre-passée le lendemain.
 3. Si « À refaire » s'affiche, des faits du mois ont changé. **Annuler** avec un motif, puis comptabilisez de nouveau.
 4. Clôturez les Stocks, puis le grand livre.
 
@@ -72,5 +92,5 @@ Si une action échoue par coupure réseau, refaites la même saisie. QERP reconn
 
 ## Limites connues
 
-- Un ordre créé ne se modifie pas. Annulez-le et recréez-le.
-- La liste montre les 200 ordres les plus récents.
+- Un ordre lancé ne se modifie pas.
+- La liste montre les 500 ordres les plus récents et l'annonce. Utilisez la recherche pour trouver un ordre plus ancien.

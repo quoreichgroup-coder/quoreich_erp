@@ -220,3 +220,21 @@ Mesure sur 10 000 ordres et 40 000 mouvements, résultats identiques (PostgreSQL
 
 Une écriture d'écart ou d'en-cours ne se contre-passe plus seule depuis le grand livre. D14 (décision du propriétaire, 28/12/2026) :
 la consommation automatique compte aussi le rebut, calcul inchangé, règle 5 corrigée. Tests : `production-closing.sql`, `production-controls.sql`, `production-missing-cost.sql`, parcours 136.
+
+## Atelier simple (lot 3 après MVP, V555, 29/12/2026)
+
+| Besoin | SAP | QERP |
+|---|---|---|
+| Déclarer l'ordre entier | CO15 | Action `finish` : opérations, reste des composants et entrée, dans une seule transaction |
+| Tout sortir | Liste de prélèvement (CO27) | `issue` avec `all:true`, hors composants en consommation automatique |
+| Entrée automatique (D19) | Clé de commande avec entrée automatique | `production_settings.auto_receipt`, faux par défaut ; `confirm` accepte `receive` et `issue_remaining` sur la dernière opération |
+| Modifier (D8) | CO02 | `update`, ordre créé seulement, droit `production.order` |
+| Annuler un TECO (D9) | CO02, annuler la clôture technique | `reopen`, ordre terminé non clôturé, motif et droit `production.close` |
+| Annuler une entrée (D12) | Mouvement 102 | `reverse_receipt`, mouvement `production_receipt_return` au coût moyen du jour, dans le même lot |
+| Manquants (D22) | CO24 | `missing_count` et `missing` par composant, filtre `missing` |
+
+La liste est filtrée par la base (`status`, `search`, `late`, `missing`, `from`, `to`, `limit` 500 au plus 2 000) et rend `total`.
+L'écran suit les standards Maintenance : `useGrid`, fiche latérale, une action principale, saisie en panneau, décision courte en fenêtre.
+Pièces jointes : type `production_order`, droit `production.order` ou `production.execute`, verrouillées à la clôture et à l'annulation.
+Les revues de nomenclature, de gamme et de version s'ouvrent aussi en panneau latéral. L'en-cours a son propre onglet.
+Tests : `production-workshop.sql`, `production-orders.test.ts`, `ProductionOrders.test.tsx`, parcours 136.

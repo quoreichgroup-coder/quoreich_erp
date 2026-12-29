@@ -49,7 +49,7 @@ public class DowntimeController {
   @PostMapping("/stop/{action}")
   @Operation(operationId = "downtimeStop", summary = "Arrêts réels : registre, reprise, parts de motif et avis de maintenance")
   public JsonNode stop(@PathVariable String action, @RequestBody ExactJsonPayload body) {
-    if (!java.util.Set.of("snapshot", "detail", "declare", "resume", "qualify", "cancel", "correct", "confirm_running", "checks", "withdraw_check", "search_notices", "link_notice",
+    if (!java.util.Set.of("snapshot", "detail", "declare", "resume", "qualify", "cancel", "correct", "accept_duration", "confirm_running", "checks", "withdraw_check", "search_notices", "link_notice",
         "create_notice").contains(action)) {
       throw new ApiRefusal(404, "Action Downtime inconnue");
     }
@@ -72,5 +72,14 @@ public class DowntimeController {
       throw new ApiRefusal(404, "Action Downtime inconnue");
     }
     return sql.call("downtime_shift", Map.of("_action", action, "_data", body));
+  }
+
+  @PostMapping("/official/{action}")
+  @Operation(operationId = "downtimeOfficial", summary = "Rapport officiel des arrêts : aperçu, publication, versions et retrait")
+  public JsonNode official(@PathVariable String action, @RequestBody ExactJsonPayload body) {
+    if (!java.util.Set.of("list", "preview", "detail", "publish", "withdraw").contains(action)) {
+      throw new ApiRefusal(404, "Action Downtime inconnue");
+    }
+    return sql.call("downtime_official", Map.of("_action", action, "_data", body));
   }
 }

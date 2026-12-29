@@ -12,7 +12,9 @@ export type AttachmentDocType =
   // V266 : documents techniques de maintenance (lecture et dépôt réservés au module Maintenance et à ses droits).
   | "eam_equipment" | "eam_notification" | "eam_work_order" | "eam_task_list"
   // V433 : arrêt réel (dépôt réservé à qui déclare les arrêts).
-  | "downtime_stop";
+  | "downtime_stop"
+  // V555 : ordre de fabrication (dépôt réservé à qui prépare ou exécute les ordres).
+  | "production_order";
 
 export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   purchase_requisition: "Demande d'achat", purchase_order: "Commande fournisseur", goods_receipt: "Réception", ap_invoice: "Facture fournisseur",
@@ -22,20 +24,21 @@ export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
   journal_entry: "Écriture comptable", asset: "Immobilisation", project: "Projet",
   employee: "Dossier salarié", employee_movement: "Mouvement RH",
   eam_equipment: "Équipement (maintenance)", eam_notification: "Notification de maintenance", eam_work_order: "Ordre de travail",
-  eam_task_list: "Gamme de maintenance", downtime_stop: "Arrêt de production",
+  eam_task_list: "Gamme de maintenance", downtime_stop: "Arrêt de production", production_order: "Ordre de fabrication",
 };
 
 /**
  * V174 — droit métier exigé en plus de documents.attach pour déposer ou retirer (dossier du personnel : données
- * personnelles). Miroir de register_attachment / delete_attachment.
+ * personnelles) ; dans une liste, un seul droit suffit. Miroir de register_attachment / delete_attachment.
  */
-export const EXTRA_ATTACH_RIGHT: Partial<Record<AttachmentDocType, string>> = {
+export const EXTRA_ATTACH_RIGHT: Partial<Record<AttachmentDocType, string | string[]>> = {
   employee: "hr.manage_employees", employee_movement: "hr.create_employee_movement", downtime_stop: "downtime.declare",
+  production_order: ["production.order", "production.execute"],
 };
 
 export function canAttachTo(permissions: readonly string[], docType: AttachmentDocType): boolean {
   const extra = EXTRA_ATTACH_RIGHT[docType];
-  return permissions.includes("documents.attach") && (!extra || permissions.includes(extra));
+  return permissions.includes("documents.attach") && (!extra || [extra].flat().some((right) => permissions.includes(right)));
 }
 
 /** Pièces dont la soumission (ou le dédouanement) peut exiger une pièce jointe. */

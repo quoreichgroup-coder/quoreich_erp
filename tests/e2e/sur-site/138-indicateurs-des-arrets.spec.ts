@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { RUN, surveiller } from "../parcours/outils";
-import { choisir, enregistrer, siteEtPoste } from "./arrets-outils";
+import { choisir, enregistrer, filtrer, motifs, siteEtPoste } from "./arrets-outils";
 
 /*
  * V434 sur site : disponibilité provisoire d'un point, de la saisie au rapport. Quart d'hier de 08:00 à 19:00 avec une
@@ -38,12 +38,7 @@ test("indicateurs : disponibilité prouvée, causes, exports et règles", async 
   await choisir(page, "Poste de production", `W${S}`);
   await d.getByLabel("Valable du").fill("2026-01-01");
   await enregistrer(page);
-  await page.getByRole("tab", { name: "Motifs" }).click();
-  const proposer = page.getByRole("button", { name: "Proposer une liste de départ" });
-  const panne = page.getByRole("table").locator("tbody tr").filter({ hasText: "PANNE-MECA" });
-  await expect(proposer.or(panne)).toBeVisible();
-  if (await proposer.isVisible()) await proposer.click();
-  await expect(panne).toBeVisible();
+  await motifs(page);
   await page.getByRole("tab", { name: "Quarts" }).click();
   await page.getByRole("button", { name: "Ajouter un quart" }).click();
   await d.getByLabel("Code", { exact: true }).fill(`J${S}`);
@@ -77,7 +72,9 @@ test("indicateurs : disponibilité prouvée, causes, exports et règles", async 
   await expect(carte(page, "required")).toContainText("10 h 00");
   await expect(carte(page, "retained")).toContainText("45 min");
   await expect(page.getByText("Provisoire, non officiel")).toBeVisible();
+  await page.getByRole("tab", { name: "Disponibilité par jour" }).click();
   await expect(page.locator(".recharts-line-dots circle, .recharts-line-dot").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Causes des arrêts" }).click();
   const causes = page.getByRole("table", { name: "Causes des arrêts" }).locator("tbody tr");
   await expect(causes).toHaveCount(1);
   await causes.getByRole("button", { name: /PANNE-MECA/ }).click();
@@ -90,7 +87,8 @@ test("indicateurs : disponibilité prouvée, causes, exports et règles", async 
   await page.screenshot({ path: test.info().outputPath("rapport.png"), fullPage: true });
 
   obs.etape("exports de la période affichée");
-  for (const [bouton, nom] of [["dt-export-points-xlsx", `downtime-availability-${jour(1)}-${jour(1)}.xlsx`], ["dt-export-causes-pdf", `downtime-causes-${jour(1)}-${jour(1)}.pdf`]]) {
+  for (const [onglet, bouton, nom] of [["Disponibilité par point", "dt-export-points-xlsx", `downtime-availability-${jour(1)}-${jour(1)}.xlsx`], ["Causes des arrêts", "dt-export-causes-pdf", `downtime-causes-${jour(1)}-${jour(1)}.pdf`]]) {
+    await page.getByRole("tab", { name: onglet }).click();
     const fichier = page.waitForEvent("download");
     await page.getByTestId(bouton).click();
     expect((await fichier).suggestedFilename()).toBe(nom);
@@ -117,6 +115,7 @@ test("indicateurs : disponibilité prouvée, causes, exports et règles", async 
 
   obs.etape("tableau de bord, puis registre filtré sur le point");
   await page.goto("/downtime");
+  await filtrer(page, "downtime-report-points", "point", `P${S}`);
   const point = page.getByRole("table", { name: "Disponibilité par point" }).getByRole("link", { name: `L${S} · P${S}` });
   await point.click();
   await expect(page.getByRole("table", { name: "Registre des arrêts" }).locator("tbody tr")).toHaveCount(1);

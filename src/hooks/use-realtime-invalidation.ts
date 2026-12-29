@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { refreshDowntime } from "@/lib/downtime-refresh";
 import { refreshMaintenance } from "@/lib/maintenance-refresh";
 import { supabase } from "@/integrations/supabase/client";
 import { isApiEnabled } from "@/api/client";
@@ -33,12 +34,15 @@ export const REALTIME_TABLES: Record<string, string[]> = {
   eam_work_orders: ["maintenance"],
   eam_alerts: ["maintenance"],
   eam_permits: ["maintenance"],
+  // Arrêts (V564) : les tables restent fermées, une ligne par société signale tout changement.
+  downtime_signals: ["downtime"],
 };
 
 /** Invalide les caches d'une table modifiée. */
 export function invalidateForTable(queryClient: ReturnType<typeof useQueryClient>, table: string) {
   for (const key of REALTIME_TABLES[table] ?? []) {
     if (key === "maintenance") refreshMaintenance(queryClient);
+    else if (key === "downtime") refreshDowntime(queryClient);
     else queryClient.invalidateQueries({ queryKey: [key] });
   }
 }

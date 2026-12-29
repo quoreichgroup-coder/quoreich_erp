@@ -23,9 +23,46 @@ async function choisir(select: Locator, texte: string) {
   await select.selectOption((await option.getAttribute("value"))!);
 }
 
-/** Valeur d'une ligne du résumé de l'ordre (les espaces des montants français sont insécables). */
-const resume = (page: Page, libelle: string) =>
-  page.locator("dl > div").filter({ has: page.getByText(libelle, { exact: true }) }).locator("dd");
+const onglet = (page: Page, nom: string) => page.getByTestId("production-order-sections").getByRole("tab", { name: new RegExp(`^${nom}`) }).click();
+
+/** Montant de l'onglet Coûts (les espaces des montants français sont insécables). */
+async function cout(page: Page, libelle: string, valeur: string | RegExp) {
+  await onglet(page, "Coûts");
+  await expect(page.locator("dl > div").filter({ has: page.getByText(libelle, { exact: true }) }).locator("dd")).toHaveText(valeur);
+}
+
+/** Action de la fiche : le bouton s'il est à vue, sinon le menu « Plus d'actions ». */
+async function agir(page: Page, nom: string) {
+  const barre = page.getByTestId("production-order-actions");
+  await expect(barre).toBeVisible();
+  const direct = barre.getByRole("button", { name: nom, exact: true });
+  if (await direct.isVisible()) { await direct.click(); return; }
+  await barre.getByRole("button", { name: "Plus d'actions" }).click();
+  await page.getByRole("menuitem", { name: nom, exact: true }).click();
+}
+
+/** Remplit et envoie le panneau ou la fenêtre ouverte, puis attend sa fermeture. */
+async function valider(page: Page, bouton: string, remplir?: (d: Locator) => Promise<void>) {
+  const d = page.getByRole("dialog");
+  await expect(d).toBeVisible();
+  await remplir?.(d);
+  await d.getByRole("button", { name: bouton, exact: true }).click();
+  await expect(d).toBeHidden();
+}
+
+/** Crée un ordre dans le dépôt d'essai et attend sa fiche. */
+async function creerOrdre(page: Page, quantite: string) {
+  await page.getByRole("button", { name: "Nouvel ordre" }).click();
+  await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
+  await page.locator("#production-order-quantity").fill(quantite);
+  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
+  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
+  await page.getByRole("button", { name: "Créer l'ordre" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  const fiche = page.getByTestId("production-order-panel");
+  await expect(fiche).toBeVisible();
+  return fiche;
+}
 
 async function activerModules(page: Page) {
   for (const module of ["Gestion des stocks", "Maintenance", "Production"]) {
@@ -229,12 +266,7 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   obs.etape("ordre de 6 créé puis lancé au coût prévu");
   await page.goto("/production/transactions?tab=orders");
   await verifierSocieteE2E(page);
-  await page.getByRole("button", { name: "Nouvel ordre" }).click();
-  await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
-  await page.locator("#production-order-quantity").fill("6");
-  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
-  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
-  await page.getByRole("button", { name: "Créer l'ordre" }).click();
+  await creerOrdre(page, "6");
   const ligne = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit });
   await expect(ligne).toContainText("Créé");
   await expect(ligne).toContainText(/OF-/);
@@ -243,7 +275,7 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   const manque = page.getByRole("status").filter({ hasText: "Coût moyen absent" });
   const ouvrir = async () => {
     await page.goto("/production/transactions?tab=orders");
-    await ligne.getByRole("button", { name: /^OF-/ }).click();
+    await ligne.getByRole("link", { name: /^OF-/ }).click();
     await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
   };
   await expect(manque).toContainText(composant);
@@ -263,44 +295,51 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await expect(manque).toHaveCount(0);
   await page.getByRole("button", { name: "Lancer", exact: true }).click();
   await expect(ligne).toContainText("Lancé");
-  await expect(resume(page, "Coût prévu")).toHaveText(/^2\s100$/);
-  await expect(resume(page, "Coût prévu unitaire")).toHaveText("350");
+  await cout(page, "Coût prévu", /^2\s100$/);
+  await cout(page, "Coût prévu unitaire", "350");
 
   obs.etape("sortie au-delà du stock refusée");
   obs.refusAttendu(/QG015/);
-  const composants = page.getByRole("region", { name: "Composants" }).getByRole("row").filter({ hasText: composant });
-  await expect(composants.getByRole("cell").nth(1), "14 composants prévus").toHaveText(/^14\s/);
-  const quantite = page.getByLabel(/^Quantité à mouvementer/);
+  const composants = page.getByRole("table", { name: "Composants" }).getByRole("row").filter({ hasText: composant });
+  await onglet(page, "Composants");
+  await expect(composants.getByRole("cell").nth(1), "14 composants prévus").toHaveText(/14\s/);
+  await agir(page, "Sortir des composants");
+  const d = page.getByRole("dialog");
+  const quantite = d.getByLabel(/^Quantité à mouvementer/);
+  await expect(quantite, "le reste à sortir est proposé").toHaveValue("14");
   await quantite.fill("1000");
-  await page.getByRole("button", { name: "Sortir", exact: true }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /stock/i })).toBeVisible();
+  await d.getByRole("button", { name: "Sortir", exact: true }).click();
+  await expect(d.getByRole("alert").filter({ hasText: /stock/i }), "le refus reste dans le panneau").toBeVisible();
 
   obs.etape("10 sortis, 2 retournés");
-  await quantite.fill("10");
-  await page.getByRole("button", { name: "Sortir", exact: true }).click();
-  await expect(resume(page, "Composants sortis")).toHaveText("500");
-  await expect(quantite).toHaveValue("");
-  await quantite.fill("2");
-  await page.getByRole("button", { name: "Retourner", exact: true }).click();
-  await expect(resume(page, "Composants retournés")).toHaveText("100");
-  await expect(composants.getByRole("cell").nth(4), "disponible au dépôt").toHaveText("92");
+  await valider(page, "Sortir", async () => { await quantite.fill("10"); });
+  await cout(page, "Composants sortis", "500");
+  await agir(page, "Retourner des composants");
+  await valider(page, "Retourner", async (x) => { await x.getByLabel(/^Quantité à mouvementer/).fill("2"); });
+  await cout(page, "Composants retournés", "100");
+  await onglet(page, "Composants");
+  await expect(composants.getByRole("cell").nth(4), "disponible au dépôt").toHaveText(/92$/);
 
   obs.etape("confirmation de 15 minutes, contre-passée puis ressaisie");
   const confirmer = async () => {
-    await choisir(page.locator("#production-confirm-operation"), "Assemblage");
-    await page.getByLabel("Quantité bonne", { exact: true }).fill("6");
-    await page.getByLabel("Minutes", { exact: true }).fill("15");
-    await page.getByLabel("Confirmation finale").check();
-    await page.getByRole("button", { name: "Confirmer", exact: true }).click();
-    await expect(resume(page, "Activité")).toHaveText(/^1\s500$/);
+    await agir(page, "Confirmer une opération");
+    await valider(page, "Confirmer", async (x) => {
+      await expect(x.getByLabel("Quantité bonne", { exact: true }), "tout le reste est proposé").toHaveValue("6");
+      await expect(x.getByLabel("Confirmation finale")).toBeChecked();
+      await x.getByLabel("Minutes", { exact: true }).fill("15");
+    });
+    await cout(page, "Activité", /^1\s500$/);
   };
   await confirmer();
-  await page.getByLabel("Motif (annulation, contre-passation)").fill("Mauvais temps saisi");
+  await onglet(page, "Opérations");
   await page.getByRole("button", { name: "Contre-passer", exact: true }).click();
-  await expect(resume(page, "Activité")).toHaveText("0");
+  await valider(page, "Contre-passer", async (x) => { await x.getByLabel("Motif").fill("Mauvais temps saisi"); });
+  await cout(page, "Activité", "0");
   await confirmer();
 
   obs.etape("en-cours du jour : 500 − 100 + 1 500 = 1 900");
+  const fiche = page.url();
+  await page.getByRole("tab", { name: "En-cours de fin de mois" }).click();
   await page.locator("#production-wip-month").fill(new Date().toISOString().slice(0, 7));
   const enCours = page.getByRole("table", { name: "En-cours de fabrication en fin de période" }).getByRole("row").filter({ hasText: produit });
   await expect(enCours.getByRole("cell").last()).toHaveText(/^1\s900$/);
@@ -318,23 +357,43 @@ test("production : ordre lancé, consommé, confirmé, en-cours, entré en stock
   await expect(calcul).toBeVisible();
 
   obs.etape("entrée de 6 produits au coût prévu");
-  await page.locator("#production-receive-quantity").fill("6");
-  await page.getByRole("button", { name: "Entrer en stock" }).click();
-  await expect(resume(page, "Entré")).toHaveText(/^2\s100$/);
+  await page.goto(fiche);
+  const entrer = async () => {
+    await agir(page, "Entrer en stock");
+    await valider(page, "Entrer en stock", async (x) => { await expect(x.locator("#production-receive-quantity")).toHaveValue("6"); });
+    await cout(page, "Entré", /^2\s100$/);
+  };
+  await entrer();
+
+  obs.etape("entrée annulée avec motif, puis refaite");
+  await onglet(page, "Mouvements");
+  await page.getByRole("button", { name: "Annuler l'entrée", exact: true }).click();
+  await valider(page, "Annuler l'entrée", async (x) => { await x.getByLabel("Motif").fill("Mauvais dépôt"); });
+  await cout(page, "Entré", "0");
+  await entrer();
+  await onglet(page, "Mouvements");
+  await expect(page.getByRole("table", { name: "Mouvements de stock" }).getByRole("row"), "sortie, retour, entrée, annulation, entrée").toHaveCount(6);
 
   obs.etape("en-cours à refaire après cette entrée, annulé avec motif");
+  await page.goto("/production/transactions?tab=wip");
   await expect(calcul).toContainText("À refaire");
   await annulerCalcul("Produit entré après le calcul");
   await expect(calcul).toContainText(/Annulé par .* · Produit entré après le calcul/);
-  await expect(page.getByRole("region", { name: "Mouvements de stock" }).getByRole("row")).toHaveCount(4);
 
   obs.etape("fin technique puis clôture : coût réel 1 900, écart −200");
-  await page.getByRole("button", { name: "Fin technique" }).click();
+  await page.goto(fiche);
+  await agir(page, "Fin technique");
   await expect(ligne).toContainText("Terminé");
-  await page.getByRole("button", { name: "Clôturer", exact: true }).click();
+  await agir(page, "Annuler la fin technique");
+  await valider(page, "Annuler la fin technique", async (x) => { await x.getByLabel("Motif").fill("Terminé trop tôt"); });
+  await expect(ligne).toContainText("Lancé");
+  await agir(page, "Fin technique");
+  await expect(ligne).toContainText("Terminé");
+  await agir(page, "Clôturer");
+  await valider(page, "Clôturer");
   await expect(ligne).toContainText("Clôturé");
-  await expect(resume(page, "Coût réel")).toHaveText(/^1\s900$/);
-  await expect(resume(page, "Écart")).toHaveText(/^[-−]200$/);
+  await cout(page, "Coût réel", /^1\s900$/);
+  await cout(page, "Écart", /^[-−]200$/);
 
   obs.etape("mouvements comptabilisés dans les stocks");
   await page.goto("/inventory/transactions");
@@ -417,7 +476,13 @@ async function controleDisponibilite(page: Page, valeur: "Arrêté" | "Avertir" 
   await expect(champ).toBeEnabled();
   await champ.selectOption({ label: valeur });
   const enregistrer = page.getByRole("button", { name: "Enregistrer le traitement" });
-  if (await enregistrer.isEnabled()) { await enregistrer.click(); await expect(enregistrer).toBeDisabled(); }
+  if (await enregistrer.isEnabled()) {
+    // Le bouton se grise dès l'envoi : seule la réponse prouve que le réglage est enregistré.
+    const reponse = page.waitForResponse((r) => /inventory[/_]settings/.test(r.url()) && !["GET", "OPTIONS"].includes(r.request().method()));
+    await enregistrer.click();
+    expect((await reponse).ok()).toBe(true);
+    await expect(enregistrer).toBeDisabled();
+  }
   await expect(champ).toHaveValue({ Arrêté: "off", Avertir: "warn", Bloquer: "block" }[valeur]);
 }
 
@@ -430,12 +495,7 @@ test("production : lancement contrôlé par la disponibilité des Stocks et comp
     obs.etape("ordre trop grand pour le stock libre");
     await page.goto("/production/transactions?tab=orders");
     await verifierSocieteE2E(page);
-    await page.getByRole("button", { name: "Nouvel ordre" }).click();
-    await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
-    await page.locator("#production-order-quantity").fill("100000");
-    await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
-    await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
-    await page.getByRole("button", { name: "Créer l'ordre" }).click();
+    await creerOrdre(page, "100000");
     const lignes = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit });
     await expect(page.getByRole("button", { name: "Lancer", exact: true })).toBeVisible();
 
@@ -455,8 +515,8 @@ test("production : lancement contrôlé par la disponibilité des Stocks et comp
       .filter({ hasText: "Ordre de fabrication" }).filter({ hasText: /OF-/ }).first()).toBeVisible();
 
     obs.etape("ordre annulé : la réservation tombe");
-    await page.getByLabel("Motif (annulation, contre-passation)").fill("Essai de disponibilité");
-    await page.getByRole("button", { name: "Annuler l'ordre" }).click();
+    await agir(page, "Annuler l'ordre");
+    await valider(page, "Annuler l'ordre", async (x) => { await x.getByLabel("Motif").fill("Essai de disponibilité"); });
     await expect(lignes.filter({ hasText: "Lancé" })).toHaveCount(0);
   } finally {
     await controleDisponibilite(reglages, "Arrêté");
@@ -473,12 +533,7 @@ test("production : lot choisi à la sortie, lot saisi à l'entrée, généalogie
   obs.etape("ordre de 1 lancé");
   await page.goto("/production/transactions?tab=orders");
   await verifierSocieteE2E(page);
-  await page.getByRole("button", { name: "Nouvel ordre" }).click();
-  await choisir(page.getByRole("combobox", { name: "Version de fabrication", exact: true }), produit);
-  await page.locator("#production-order-quantity").fill("1");
-  await choisir(page.getByRole("combobox", { name: "Dépôt de sortie", exact: true }), depot);
-  await choisir(page.getByRole("combobox", { name: "Dépôt d'entrée", exact: true }), depot);
-  await page.getByRole("button", { name: "Créer l'ordre" }).click();
+  await creerOrdre(page, "1");
   await page.getByRole("button", { name: "Lancer", exact: true }).click();
   const lance = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("row").filter({ hasText: produit }).filter({ hasText: "Lancé" });
   await expect(lance).toHaveCount(1);
@@ -486,20 +541,23 @@ test("production : lot choisi à la sortie, lot saisi à l'entrée, généalogie
   expect(numero).toMatch(/^OF-/);
 
   obs.etape("sortie de 3 dans le second lot en stock (le FEFO aurait pris le premier)");
-  const lot = page.getByLabel(/^Lot pour /);
-  await expect(lot.locator("option")).toHaveCount(3);
-  const second = (await lot.locator("option").nth(2).textContent())?.split(" · ")[0] ?? "";
-  await lot.selectOption({ index: 2 });
-  await page.getByLabel(/^Quantité à mouvementer/).fill("3");
-  await page.getByRole("button", { name: "Sortir", exact: true }).click();
-  await expect(page.getByLabel(/^Quantité à mouvementer/)).toHaveValue("");
+  await agir(page, "Sortir des composants");
+  let second = "";
+  await valider(page, "Sortir", async (d) => {
+    const lot = d.getByLabel(/^Lot pour /);
+    await expect(lot.locator("option")).toHaveCount(3);
+    second = (await lot.locator("option").nth(2).textContent())?.split(" · ")[0] ?? "";
+    await lot.selectOption({ index: 2 });
+    await d.getByLabel(/^Quantité à mouvementer/).fill("3");
+  });
 
   obs.etape("entrée de 1 dans le lot saisi");
-  await page.locator("#production-receive-quantity").fill("1");
-  await page.locator("#production-receive-batch").fill(lotProduit);
-  await page.getByRole("button", { name: "Entrer en stock", exact: true }).click();
-  await expect(page.locator("#production-receive-quantity")).toHaveValue("");
-  await page.getByRole("button", { name: "Fin technique", exact: true }).click();
+  await agir(page, "Entrer en stock");
+  await valider(page, "Entrer en stock", async (d) => {
+    await d.locator("#production-receive-quantity").fill("1");
+    await d.locator("#production-receive-batch").fill(lotProduit);
+  });
+  await agir(page, "Fin technique");
   await expect(lance).toHaveCount(0);
 
   obs.etape("généalogie : le lot produit vient du second lot, et inversement");
@@ -518,9 +576,63 @@ test("production : lot choisi à la sortie, lot saisi à l'entrée, généalogie
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
 });
 
+test("production : ordre simple terminé en deux gestes au téléphone, modifié, imprimé, avec une pièce jointe (V555)", async ({ page }, testInfo) => {
+  test.setTimeout(240_000);
+  const obs = surveiller(page);
+  await page.setViewportSize({ width: LARGEUR, height: 844 });
+  await page.goto("/production/transactions?tab=orders");
+  await verifierSocieteE2E(page);
+
+  obs.etape("ordre de 9 créé, ramené à 3 avant le lancement");
+  const fiche = await creerOrdre(page, "9");
+  const numero = (await fiche.textContent())?.match(/OF-\d{4}-\d+/)?.[0] ?? "";
+  await agir(page, "Modifier");
+  await valider(page, "Enregistrer", async (d) => { await d.locator("#production-order-quantity").fill("3"); });
+  await onglet(page, "Composants");
+  await expect(fiche.getByRole("row").filter({ hasText: composant }), "7 composants pour une base de 3").toContainText(/7\s/);
+
+  obs.etape("deux gestes : lancer, puis déclarer la production proposée");
+  await page.getByRole("button", { name: "Lancer", exact: true }).click();
+  await page.getByRole("button", { name: "Déclarer la production", exact: true }).click();
+  await expect(page.getByTestId("production-produce").locator("#production-produce-good")).toHaveValue("3");
+  await testInfo.attach("declarer-telephone.png", { body: await page.screenshot({ path: testInfo.outputPath("declarer-telephone.png") }), contentType: "image/png" });
+  await valider(page, "Enregistrer la production");
+  await expect(fiche).toContainText("3 en stock");
+  await testInfo.attach("ordre-termine-telephone.png", { body: await page.screenshot({ path: testInfo.outputPath("ordre-termine-telephone.png") }), contentType: "image/png" });
+
+  obs.etape("fiche imprimée et pièce jointe");
+  await page.getByTestId("production-order-print").getByRole("button").last().click();
+  const telechargement = page.waitForEvent("download");
+  await page.getByTestId("btn-document-pdf-download").click();
+  const pdf = await telechargement;
+  expect(pdf.suggestedFilename()).toContain(numero);
+  await testInfo.attach("ordre.pdf", { path: await pdf.path(), contentType: "application/pdf" });
+  await onglet(page, "Pièces jointes");
+  await fiche.getByTestId("attachment-file").setInputFiles({ name: `plan-${RUN}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n%essai\n") });
+  await fiche.getByTestId("attachment-upload").click();
+  await expect(fiche.getByText(`plan-${RUN}.pdf`)).toBeVisible();
+
+  obs.etape("recherche et situation : la base filtre la liste");
+  await fiche.getByRole("button", { name: "Fermer", exact: true }).click();
+  await page.locator("#production-orders-search").fill(numero);
+  const lignes = page.getByRole("table", { name: "Ordres de fabrication" }).getByRole("link", { name: /^OF-/ });
+  await expect(lignes).toHaveCount(1);
+  await expect(lignes).toHaveText(numero);
+
+  obs.etape("fin technique et clôture");
+  await lignes.click();
+  await agir(page, "Fin technique");
+  await expect(fiche).toContainText("Terminé");
+  await agir(page, "Clôturer");
+  await valider(page, "Clôturer");
+  await expect(fiche).toContainText("Clôturé");
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 2)).toEqual([]);
+});
+
 const PAGES = [
   "/production",
-  ...["orders", "conversion", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
+  ...["orders", "conversion", "wip", "reviews", "routing-reviews", "version-reviews"].map((t) => `/production/transactions?tab=${t}`),
   ...["boms", "sites", "resources", "routings", "versions"].map((t) => `/production/master-data?tab=${t}`),
   ...["requirements", "routing-times", "version-requirements", "forecast-preview", "demand-plans", "genealogy"].map((t) => `/production/reporting?tab=${t}`),
   ...["history", "routing-history", "resource-history", "version-history"].map((t) => `/production/control?tab=${t}`),
@@ -556,10 +668,9 @@ test("production : toutes les pages et le détail d'un ordre à la largeur d'un 
   obs.etape("détail d'un ordre");
   await page.goto("/production/transactions?tab=orders");
   // N'importe quel ordre clôturé convient : ce test se rejoue seul, sur les données d'une exécution précédente.
-  await page.getByRole("row").filter({ hasText: "Clôturé" }).first().getByRole("button", { name: /^OF-/ }).click();
-  await expect(resume(page, "Coût réel")).toBeVisible();
+  await page.getByRole("row").filter({ hasText: "Clôturé" }).first().getByRole("link", { name: /^OF-/ }).click();
+  await cout(page, "Coût réel", /\d/);
   await mesurer("détail d'un ordre");
-  await resume(page, "Coût réel").scrollIntoViewIfNeeded();
   await testInfo.attach("ordre-telephone.png", { body: await page.screenshot(), contentType: "image/png" });
   expect(debordements, debordements.join("\n")).toEqual([]);
   await obs.joindre(testInfo);
