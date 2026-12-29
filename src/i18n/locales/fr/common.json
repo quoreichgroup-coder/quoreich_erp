@@ -29,6 +29,8 @@
     "average": "Coût moyen",
     "value": "Valeur",
     "valuationMethod": "Méthode de valorisation",
+    "valuationValue": { "CMP": "Coût moyen pondéré (CMP)", "FIFO": "Premier entré, premier sorti (FIFO)" },
+    "valuationCompany": "Méthode de la société",
     "abc": "Classe ABC",
     "reorder_level": "Seuil de réapprovisionnement",
     "safety_stock": "Stock de sécurité",

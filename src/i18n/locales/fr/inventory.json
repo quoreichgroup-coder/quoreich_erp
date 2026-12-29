@@ -132,7 +132,7 @@
     "permanent": "Inventaire permanent",
     "permanent_on": "Écriture à chaque mouvement valorisé",
     "periodic": "Inventaire intermittent",
-    "accounting_help": "Les sorties comptables utilisent le coût moyen de l’article et les comptes configurés par rôle. La valorisation FIFO concerne les états et les clôtures de stock. Le passage au Grand livre suit le réglage ci-dessous.",
+    "accounting_help": "Chaque sortie passe au Grand livre au coût donné par la méthode de l’article, avec les comptes configurés par rôle. Le passage au Grand livre suit le réglage ci-dessous.",
     "bc_settings": "Paramètres",
     "title": "Paramètres Stock",
     "banner": "Configurez par société les règles de traitement, les inventaires, les références de campagne, les comptes et les droits.",
@@ -571,5 +571,15 @@
     "set_block": "Refuser la reprise",
     "set_save": "Enregistrer",
     "open": "Reprendre le stock de départ"
+  },
+  "valuation": {
+    "title": "Méthode de valorisation des articles",
+    "CMP": "Coût moyen pondéré (CMP)",
+    "FIFO": "Premier entré, premier sorti (FIFO)",
+    "CMP_help": "Une sortie vaut le coût moyen de l’article.",
+    "FIFO_help": "Une sortie vaut le coût des entrées les plus anciennes encore en stock. Le grand livre et les coûts des ordres le suivent.",
+    "scope": "S’applique aux nouveaux articles et à ceux qui n’ont jamais bougé. La méthode d’un article ne change plus après son premier mouvement.",
+    "count": "Articles en CMP : {{cmp}}. Articles en FIFO : {{fifo}}.",
+    "save": "Enregistrer la méthode"
   }
 }

@@ -132,7 +132,7 @@
     "permanent": "Perpetual inventory",
     "permanent_on": "Entry for every valued movement",
     "periodic": "Periodic inventory",
-    "accounting_help": "Issues are posted at the item’s average cost with the accounts set per role. FIFO valuation applies to inventory reports and closings. Transfer to the general ledger follows the setting below.",
+    "accounting_help": "Each issue is posted at the cost given by the item’s costing method, with the accounts set per role. Transfer to the general ledger follows the setting below.",
     "bc_settings": "Settings",
     "title": "Inventory settings",
     "banner": "Configure per company the processing rules, stock counts, campaign references, accounts and rights.",
@@ -571,5 +571,15 @@
     "set_block": "Refuse the take-over",
     "set_save": "Save",
     "open": "Take over the opening stock"
+  },
+  "valuation": {
+    "title": "Item costing method",
+    "CMP": "Weighted average cost",
+    "FIFO": "First in, first out (FIFO)",
+    "CMP_help": "An issue is valued at the item’s average cost.",
+    "FIFO_help": "An issue is valued at the cost of the oldest receipts still in stock. The general ledger and order costs follow it.",
+    "scope": "Applies to new items and to items that have never moved. An item’s method cannot change after its first movement.",
+    "count": "Items at average cost: {{cmp}}. Items in FIFO: {{fifo}}.",
+    "save": "Save method"
   }
 }

@@ -29,6 +29,8 @@
     "average": "Average cost",
     "value": "Value",
     "valuationMethod": "Valuation method",
+    "valuationValue": { "CMP": "Weighted average cost", "FIFO": "First in, first out (FIFO)" },
+    "valuationCompany": "Company method",
     "abc": "ABC class",
     "reorder_level": "Reorder point",
     "safety_stock": "Safety stock",

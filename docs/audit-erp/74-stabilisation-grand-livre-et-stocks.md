@@ -108,7 +108,7 @@ Ordre conseillé : A, B, C, D, E, F. **Aucun historique n'est modifié** : une r
   « non comparable » taisait avant. Cet avertissement ne bloque pas la clôture.
 - Une sortie est toujours comptabilisée au coût moyen du jour. Un écart d'inventaire validé après un changement de coût
   peut donc différer de quelques francs du montant affiché par la campagne.
-- En méthode FIFO, l'écart T1 demeure jusqu'au lot C.
+- En méthode FIFO, l'écart T1 est corrigé par le lot C (section 12).
 
 ## 9. Standards d'écran (lot F)
 
@@ -164,3 +164,52 @@ Décision S1. Stocks → Transactions → « Stock de départ ». Mode d'emploi 
   puis au téléphone rejeu sans effet, annulation motivée, reprise définitive (2 490 000 XOF). Concordance à chaque étape.
 - Écrans simulés à 1440, 768 et 390 px, en français et en anglais.
 - Défaut trouvé par le parcours et corrigé : la contre-passation d'un lot annulé comptait parmi les « écritures hors Stocks ».
+
+## 12. Lot C : FIFO au grand livre (V572)
+
+Décision S2. Stocks → Paramètres → Comptabilité → « Méthode de valorisation des articles ».
+Mode d'emploi : `docs/guides/guide-utilisateur-methode-de-valorisation.md`.
+
+- Avant V572, le réglage de la société n'avait aucun effet, et aucun écran ne permettait de choisir FIFO pour un article.
+- La société choisit CMP (par défaut) ou FIFO. Le choix vaut pour les nouveaux articles et pour ceux qui n'ont jamais bougé.
+- La fiche d'un article peut porter une autre méthode. Elle est figée au premier mouvement, sur tous les chemins.
+- En FIFO, une sortie vaut le coût des couches consommées, les plus anciennes d'abord, dans le dépôt de la sortie. Cela couvre
+  livraisons, ajustements, inventaires, transferts, pièces de maintenance, composants de production et retours fournisseurs.
+- Un retour client rentre au coût de sa livraison. Une quantité sortie sans stock vaut le dernier coût connu ; l'entrée suivante régularise.
+- `items.stock_value` égale la somme des couches : stock, clôture mensuelle et grand livre donnent le même montant.
+- En CMP, rien ne change.
+
+Limites :
+
+- **Aucun historique n'est réécrit.** Un article FIFO qui a bougé avant V572 rejoint la valeur de ses couches à son prochain mouvement ;
+  l'écart passe dans l'écriture de ce mouvement. Il faut compter ces articles avant une mise en production.
+- Un retour fournisseur prend les couches les plus anciennes, pas celles de la réception retournée.
+- L'annulation d'une reprise de départ prend aussi les plus anciennes. Elle vide l'article, sauf s'il figure dans un autre lot.
+- Pour Maintenance et Production, signalé par leurs sessions, lu dans le code, non essayé : le retour de pièces et l'annulation d'une
+  confirmation gardent un coût à 4 décimales, contre 6 pour la sortie. L'écart possible est de 0,00005 × quantité, en FIFO seulement.
+
+### Contrôles du lot C (29/12/2026)
+
+- Tests Java : 78 séries Stocks, Achats, Ventes, Maintenance, Production et Grand livre, 419 tests, aucun échec. Une partie a tourné avant la
+  dernière retouche de V572, qui ne touche que la reprise de départ ; les séries concernées ont été rejouées.
+- 240 opérations au hasard, trois quarts en FIFO : couches, stock et grand livre égaux au centime, clôture mensuelle rejouée.
+- Parcours sur site `148-stocks-fifo` (société neuve « Dépôt de ciment du Kadiogo … », données conservées dans la base d'essai) : FIFO choisi
+  à l'écran, article créé, deux achats, livraison de 50 sacs à 264 000 XOF, retour de 5 sacs, compte 311 à 194 400 XOF, concordant
+  aujourd'hui et à une date passée, au téléphone. Parcours 146 et 147 rejoués.
+- Écrans simulés à 1440, 768 et 390 px, en français et en anglais.
+
+### Constat nouveau, T19 : faux écart entre 311 et 381 (non corrigé)
+
+Mesuré le 29/12/2026 sur une base d'essai, en coût moyen. Un article reçoit 10 à 100 au dépôt de regroupement, puis 10 à 200 dans
+chacun de deux magasins.
+
+| Compte | Valeur montrée côté stock | Écritures |
+|---|---|---|
+| 381 | 1 666,67 | 1 000,00 |
+| 311 | 3 333,33 | 4 000,00 |
+
+- Le total est juste (5 000). Les écritures aussi. Seule la répartition montrée par la concordance est fausse : elle applique
+  un coût moyen unique aux deux dépôts, alors que chaque entrée a été passée à son propre coût.
+- Seuls les articles présents à la fois en magasin et en regroupement ou transit sont concernés. Ce constat existait avant le lot C.
+- En FIFO, chaque dépôt garde ses couches : il ne reste que des centimes d'arrondi.
+- Proposition : suivre la valeur par nature de dépôt, au début du lot D.

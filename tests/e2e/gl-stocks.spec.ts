@@ -215,3 +215,39 @@ for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const)
     await info.attach(`reprise-stock-reglages-${langue}-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
+
+// Audit 74, lot C (V572) : méthode de valorisation de la société, et refus lisible.
+for (const [width, langue] of [[1440, "fr"], [768, "en"], [390, "fr"]] as const) {
+  test(`méthode de valorisation, ${langue}, ${width}px`, async ({ page }, info) => {
+    const en = langue === "en";
+    await page.setViewportSize({ width, height: 900 });
+    if (en) await enAnglais(page);
+    await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: ["admin"], permissions: [...ALL_PERMISSIONS, "inventory.settings"] } }));
+    await page.route("**/rest/v1/tenants?*", (r) => r.fulfill({ json: { id: "t-1", name: "Demo company", currency: "XOF" } }));
+    let methode = "CMP";
+    const envois: unknown[] = [];
+    await page.route("**/rest/v1/inventory_settings?*", (r) => {
+      if (r.request().method() === "GET") return r.fulfill({ json: { auto_je_on_movement: true, valuation_method: methode } });
+      const corps = r.request().postDataJSON(); envois.push(corps); methode = corps.valuation_method ?? corps[0]?.valuation_method;
+      return r.fulfill({ json: [{ tenant_id: "t-1" }] });
+    });
+    await page.route("**/rest/v1/items?*", (r) => list(r, [{ id: "i1", code: "CIM", name: "Ciment", item_type: "stock", valuation_method: "CMP" },
+      { id: "i2", code: "FER", name: "Fer", item_type: "stock", valuation_method: "FIFO" }, { id: "i3", code: "SRV", name: "Pose", item_type: "service", valuation_method: "CMP" }]));
+    await page.goto("/inventory/settings?tab=comptabilite", { waitUntil: "networkidle" });
+    const choix = page.locator("#stock-valuation-method");
+    await expect(choix).toHaveValue("CMP");
+    await expect(page.getByTestId("valuation-method-count")).toContainText(en ? "average cost: 1. Items in FIFO: 1" : "CMP : 1. Articles en FIFO : 1");
+    const enregistrer = page.getByRole("button", { name: en ? "Save method" : "Enregistrer la méthode" });
+    await expect(enregistrer).toBeDisabled();
+    await choix.selectOption("FIFO");
+    await expect(page.getByText(en ? "oldest receipts" : "entrées les plus anciennes")).toBeVisible();
+    await contained(page);
+    await choix.scrollIntoViewIfNeeded();
+    await info.attach(`methode-${langue}-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+    await enregistrer.click();
+    await expect.poll(() => envois.length).toBe(1);
+    expect(JSON.stringify(envois[0])).toContain('"valuation_method":"FIFO"');
+    await expect(enregistrer).toBeDisabled();
+    await expect(page.locator("main")).not.toContainText(/\binventory[.:]valuation/);
+  });
+}

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "571";
+  private static final String DERNIERE_MIGRATION = "572";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -487,6 +487,7 @@ class SchemaMigrationIT {
           "stock_account_values", "stock_permanent_at", "stock_account_reconciliation", "guard_stock_accounting_mode",
           "preview_stock_accounting_mode", "set_stock_accounting_mode", // V570
           "guard_stock_opening_account", "preview_stock_opening", "import_stock_opening", "cancel_stock_opening_batch", // V571
+          "guard_item_valuation_method", "apply_company_valuation_method", // V572
           "assign_stock_posting_seq", "assign_import_allocation_seq", "guard_backdated_stock_movement", "inventory_month_end_replay", // V553
           "production_close_issues", "production_close_mode", // V552
           // V271–V308 — points d'entrée de la production (PP) et déclencheurs de copie des liens.
@@ -1451,6 +1452,8 @@ class SchemaMigrationIT {
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
           "inventory_settings/trg_guard_stock_accounting_mode", // V570
           "inventory_settings/trg_guard_stock_opening_account", // V571
+          "items/trg_guard_item_valuation_method", "inventory_settings/trg_company_valuation_method_insert",
+          "inventory_settings/trg_company_valuation_method_update", // V572
           "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
@@ -1783,7 +1786,7 @@ class SchemaMigrationIT {
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.
       "numbering_registry",
-      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view", "purchase_received_not_invoiced_view",
+      "stock_projection_by_warehouse_view", "replenishment_rule_scope_view", "journal_batch_summary", "shipment_tracking_status", "consolidation_stock", "stock_warehouse_layers", "import_file_cost_comparison", "import_file_cost_report", "rfq_comparison", "stock_projection_view", "purchase_order_followup_view", "purchase_received_not_invoiced_view",
       "company_journals", "gl_journal_source_map",
       // V107 — limites et piste d'audit de la trésorerie.
       "treasury_limit_status", "treasury_audit_trail",

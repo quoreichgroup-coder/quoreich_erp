@@ -1,4 +1,5 @@
 import { StockOpeningSettings } from "@/components/StockOpeningSettings";
+import { StockValuationMethod } from "@/components/StockValuationMethod";
 import { StockAccountingModeDialog } from "@/components/StockAccountingModeDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
@@ -186,6 +187,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
           <p className="text-sm text-muted-foreground">{tr("inventory:settings.accounting_help")}</p>
           {readOnly}
           <StockAccountingModeDialog permanent={autoGl} disabled={formsDisabled} />
+          <StockValuationMethod disabled={formsDisabled} />
         </CardContent>
       </Card>
       <StockOpeningSettings disabled={formsDisabled} />
