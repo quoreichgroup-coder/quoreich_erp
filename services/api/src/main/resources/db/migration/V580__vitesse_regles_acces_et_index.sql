@@ -54,3 +54,21 @@ CREATE INDEX IF NOT EXISTS idx_customers_tenant ON public.customers (tenant_id);
 CREATE INDEX IF NOT EXISTS idx_po_lines_item ON public.po_lines (item_id);
 CREATE INDEX IF NOT EXISTS idx_so_lines_item ON public.so_lines (item_id);
 CREATE INDEX IF NOT EXISTS idx_stock_valuation_layers_item ON public.stock_valuation_layers (item_id, warehouse_id);
+
+-- Totaux du tableau de bord et du cockpit : additionnés par la base, sur toutes les pièces que l'appelant peut lire.
+-- Le navigateur les additionnait lui-même, et Supabase coupe une lecture à 1 000 lignes sans erreur.
+CREATE OR REPLACE FUNCTION public.pilotage_totals() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path = public AS $$
+  SELECT jsonb_build_object(
+    'ar', (SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]') FROM (
+      SELECT status, CASE WHEN status <> 'paid' THEN due_date END AS due_date, sum(total) AS total, sum(amount_paid) AS amount_paid, count(*) AS count
+      FROM ar_invoices GROUP BY 1, 2 ORDER BY 1, 2) x),
+    'ap', (SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]') FROM (
+      SELECT status, CASE WHEN status <> 'paid' THEN due_date END AS due_date, sum(total) AS total, sum(amount_paid) AS amount_paid, count(*) AS count
+      FROM ap_invoices GROUP BY 1, 2 ORDER BY 1, 2) x),
+    'payments', (SELECT coalesce(jsonb_agg(to_jsonb(x)), '[]') FROM (
+      SELECT payment_type, date_trunc('month', payment_date)::date AS payment_date, sum(amount) AS amount
+      FROM payments GROUP BY 1, 2 ORDER BY 2, 1) x));
+$$;
+REVOKE EXECUTE ON FUNCTION public.pilotage_totals() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.pilotage_totals() TO authenticated;

@@ -3,8 +3,7 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from "recharts";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { apiGet, isApiEnabled } from "@/api/client";
+import { fetchPaymentTotals } from "@/lib/pilotage-totals";
 import { Loader2 } from "lucide-react";
 
 const gridStroke = "hsl(220, 14%, 88%)";
@@ -14,15 +13,7 @@ const fmt = (n: number) => n.toLocaleString("fr-FR");
 export function RevenueChart() {
   const { data: payments = [], isLoading } = useQuery({
     queryKey: ["monthly-payment-trends"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>("/api/v1/pilotage/payments");
-      const { data, error } = await supabase
-        .from("payments")
-        .select("amount, payment_date, payment_type")
-        .order("payment_date", { ascending: true });
-      if (error) throw error;
-      return data || [];
-    },
+    queryFn: fetchPaymentTotals,
   });
 
   const monthlyData = useMemo(() => {

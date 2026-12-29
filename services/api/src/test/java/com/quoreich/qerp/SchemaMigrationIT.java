@@ -457,6 +457,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V580 — totaux du tableau de bord et du cockpit, additionnés par la base.
+          "pilotage_totals",
           // V333 — part d'une ligne de demande reprise par des commandes (pré-engagement sans double compte).
           "requisition_sourced_amount",
           // V347 — inventaire par emplacement.
