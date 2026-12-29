@@ -85,6 +85,8 @@ A component never received with a price counts as 0. The order shows it before t
 - **Reversal.** Start with the last operation. It also cancels the components issued and the product received by that confirmation.
 - **Automatic receipt.** **Production → Settings → Automatic receipt of the finished product** pre-selects the receipt at the final confirmation. It is off by default.
 
+**Production → Settings** groups the rules in cards. Each card asks for a reason and saves on its own. Leaving the page with unsaved input asks for confirmation.
+
 **Production → Settings** lets you accept future dates and turn off the quantity check.
 
 ## Month end

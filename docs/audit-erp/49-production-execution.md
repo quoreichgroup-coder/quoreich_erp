@@ -254,3 +254,12 @@ Les montants d'en-cours et les fiches à valider demandent `production.read`, `m
 Un ordre est fini à la date de sa dernière confirmation. Sans date de besoin, son respect ne se mesure pas.
 Les rôles créés par une société qui lisaient déjà la Production reçoivent `production.export` : personne ne perd l'export.
 Tests : `production-pilotage.sql`, `ProductionDashboard.test.tsx`, `production-refresh.test.ts`, parcours 136.
+
+## Écrans au standard commun (lot séparé, 29/12/2026, sans migration)
+
+- **Listes** (`LedgerList`) : nomenclatures, gammes, versions, postes, besoins à convertir, en-cours et comptabilisations. Tri, filtres et ordre des colonnes dans les en-têtes, 15 lignes par page, fiche la plus récente d'abord.
+- **Paramètres** : une carte par sujet, chacune avec son motif et son enregistrement. Une saisie en cours demande confirmation avant de changer d'onglet ou de page.
+- **Cadre** : bandeau d'aide et badge « En développement ».
+- **Restent en tableau simple** : l'arbre de traçabilité, dont l'ordre porte le sens, et le programme directeur, lu page par page dans la base (un filtre d'écran ne verrait que les pages chargées).
+
+Tests : `ProductionSettingsCard.test.tsx`, `ProductionEngineering.test.tsx`, parcours 136 (accessibilité et anglais).

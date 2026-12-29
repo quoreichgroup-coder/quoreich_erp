@@ -85,6 +85,8 @@ Un composant jamais entré en stock avec un prix compte pour 0. L'ordre l'affich
 - **Contre-passation.** Commencez par la dernière opération. Elle annule aussi les composants sortis et le produit entré par cette confirmation.
 - **Entrée automatique.** **Production → Paramètres → Entrée automatique du produit fini** coche l'entrée d'avance à la confirmation finale. Ce réglage est arrêté par défaut.
 
+**Production → Paramètres** range les règles par carte. Chaque carte demande un motif et s'enregistre seule. Quitter la page avec une saisie en cours demande confirmation.
+
 **Production → Paramètres** permet d'accepter les dates futures et d'arrêter le contrôle des quantités.
 
 ## Fin de mois

@@ -5,7 +5,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { day as dayColumn, LedgerList, RIGHT, text } from "@/components/ledger-grid";
+import type { GridColumn } from "@/components/maintenance/common/grid";
 import { productionKeys, productionOrderRequest as rpc } from "@/api/production";
 import { productionOrderWrite } from "@/api/production-order-write";
 
@@ -46,6 +47,8 @@ export function ProductionWip({ tenant, canPost }: { tenant: string; canPost: bo
     finally { setPending(false); }
   }
   const p = preview.data;
+  const moneyColumn = <T,>(key: string, label: string, of: (row: T) => Num): GridColumn<T> => ({ key, label, ...RIGHT, text: r => money(of(r)), sort: r => Number(of(r)) });
+  const stateOf = (r: WipRun) => t(r.cancelled_at ? "orders.wip.cancelledState" : r.stale ? "orders.wip.stale" : "orders.wip.postedState");
   return <Card>
     <CardHeader><CardTitle>{t("orders.wip.title")}</CardTitle>
       <p className="text-sm text-muted-foreground">{t("orders.wip.help")}</p></CardHeader>
@@ -59,34 +62,34 @@ export function ProductionWip({ tenant, canPost }: { tenant: string; canPost: bo
       {preview.isError ? <p role="alert">{preview.error.message}</p> : !p ? <p role="status">{t("orders.loading")}</p> : <>
         <p className="text-sm">{t("orders.wip.total", { total: money(p.total) })}{p.posted && ` · ${t("orders.wip.alreadyPosted")}`}</p>
         {canPost && !p.month_over && <p className="text-sm text-muted-foreground">{t("orders.wip.monthNotOver")}</p>}
-        {p.rows.length > 0 && <div className="overflow-x-auto"><Table aria-label={t("orders.wip.title")}>
-          <TableHeader><TableRow><TableHead>{t("orders.number")}</TableHead><TableHead>{t("orders.item")}</TableHead>
-            <TableHead className="text-right">{t("orders.issued")}</TableHead><TableHead className="text-right">{t("orders.returned")}</TableHead>
-            <TableHead className="text-right">{t("orders.activity")}</TableHead><TableHead className="text-right">{t("orders.received")}</TableHead>
-            <TableHead className="text-right">{t("orders.wip.value")}</TableHead></TableRow></TableHeader>
-          <TableBody>{p.rows.map(r => <TableRow key={r.order_id}>
-            <TableCell>{r.number}</TableCell><TableCell>{r.item_code} · {r.item_name}</TableCell>
-            <TableCell className="text-right">{money(r.issued)}</TableCell><TableCell className="text-right">{money(r.returned)}</TableCell>
-            <TableCell className="text-right">{money(r.activity)}</TableCell><TableCell className="text-right">{money(r.received)}</TableCell>
-            <TableCell className="text-right font-medium">{money(r.value)}</TableCell>
-          </TableRow>)}</TableBody>
-        </Table></div>}
+        {p.rows.length > 0 && <LedgerList<WipRow> id="prod-wip" rows={p.rows} rowKey={r => r.order_id} scope={day} label={t("orders.wip.title")} empty="—" columns={[
+          text("number", t("orders.number"), r => r.number, { kind: "primary" }),
+          text("item", t("orders.item"), r => `${r.item_code} · ${r.item_name}`, { wide: true }),
+          moneyColumn("issued", t("orders.issued"), r => r.issued), moneyColumn("returned", t("orders.returned"), r => r.returned),
+          moneyColumn("activity", t("orders.activity"), r => r.activity), moneyColumn("received", t("orders.received"), r => r.received),
+          moneyColumn("value", t("orders.wip.value"), r => r.value),
+        ]} />}
       </>}
       {!!runs.data?.rows.length && <section className="space-y-1">
         <h3 className="font-semibold">{t("orders.wip.history")}</h3>
-        <ul className="space-y-2 text-sm text-muted-foreground">{runs.data.rows.map(r => <li key={r.id} className="space-y-1"><div className="flex flex-wrap items-center gap-2"><span>
-          {t("orders.wip.runLine", { date: r.wip_date, total: money(r.total), orders: r.orders,
-            entry: r.entry_piece ?? "—", reversal: r.reversal_piece ?? "—", actor: r.actor_name ?? "—" })}</span>
-          {r.stale && <span className="font-medium text-destructive">{t("orders.wip.stale")}</span>}
-          {canPost && !r.cancelled_at && cancelling !== r.id && <Button size="sm" variant="outline" disabled={pending}
-            aria-label={t("orders.wip.cancelRun", { date: r.wip_date })} onClick={() => { setCancelling(r.id); setReason(""); }}>{t("orders.wip.cancel")}</Button>}</div>
-          {r.cancelled_at && <p>{t("orders.wip.cancelled", { actor: r.cancelled_by_name ?? "—", reason: r.cancel_reason })}</p>}
-          {cancelling === r.id && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void write("wip_cancel", { id: r.id, reason: reason.trim() }); }}>
-            <label className="grid gap-1">{t("orders.wip.cancelReason")}
-              <Input id="production-wip-cancel-reason" maxLength={300} value={reason} disabled={pending} onChange={e => setReason(e.target.value)} /></label>
-            <Button disabled={pending || !reason.trim()}>{t("orders.wip.cancelConfirm")}</Button>
-            <Button type="button" variant="outline" disabled={pending} onClick={() => setCancelling(null)}>{t("orders.wip.cancelBack")}</Button>
-          </form>}</li>)}</ul>
+        <LedgerList<WipRun> id="prod-wip-runs" rows={runs.data.rows} rowKey={r => r.id} label={t("orders.wip.history")} empty="—" rowClass={() => "align-top"} columns={[
+          dayColumn("date", t("orders.wip.col.date"), r => r.wip_date),
+          moneyColumn("total", t("orders.wip.value"), r => r.total),
+          { key: "orders", label: t("orders.wip.col.orders"), ...RIGHT, text: r => String(r.orders), sort: r => r.orders },
+          text("entry", t("orders.wip.col.entry"), r => r.entry_piece),
+          text("reversal", t("orders.wip.col.reversal"), r => r.reversal_piece),
+          text("actor", t("orders.wip.col.actor"), r => r.actor_name),
+          { key: "state", label: t("status"), filter: "values", wide: true, text: stateOf, cell: r => r.cancelled_at
+            ? t("orders.wip.cancelled", { actor: r.cancelled_by_name ?? "—", reason: r.cancel_reason })
+            : <span className={r.stale ? "font-medium text-destructive" : undefined}>{stateOf(r)}</span> },
+          ...(canPost ? [{ key: "actions", label: t("list.actions"), kind: "actions" as const, pin: "end" as const, cell: (r: WipRun) => !r.cancelled_at && cancelling !== r.id && <Button size="sm" variant="outline"
+            className="max-md:min-h-11" disabled={pending} aria-label={t("orders.wip.cancelRun", { date: r.wip_date })} onClick={() => { setCancelling(r.id); setReason(""); }}>{t("orders.wip.cancel")}</Button> }] : []),
+        ]} detail={r => cancelling === r.id && <form className="flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void write("wip_cancel", { id: r.id, reason: reason.trim() }); }}>
+          <label className="grid gap-1">{t("orders.wip.cancelReason")}
+            <Input id="production-wip-cancel-reason" maxLength={300} value={reason} disabled={pending} onChange={e => setReason(e.target.value)} /></label>
+          <Button disabled={pending || !reason.trim()}>{t("orders.wip.cancelConfirm")}</Button>
+          <Button type="button" variant="outline" disabled={pending} onClick={() => setCancelling(null)}>{t("orders.wip.cancelBack")}</Button>
+        </form>} />
       </section>}
     </CardContent>
   </Card>;

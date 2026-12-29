@@ -8,7 +8,7 @@ import { bom, context } from "@/components/production/__tests__/fixtures";
 
 const backend = vi.hoisted(() => ({ request: vi.fn(), structure: vi.fn(), resources: vi.fn(), routings: vi.fn(), forecasts: vi.fn() }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "tenant", isError: false }) }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "author" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "author" } }), useOptionalAuth: () => ({ user: { id: "author" } }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { roles: ["admin"], permissions: [] }, isSuccess: true }) }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/api/production", async original => ({ ...await original<typeof import("@/api/production")>(),
@@ -170,9 +170,11 @@ it("loads every ordered server page rather than reporting only the first hundred
   show("master-data", "/production/master-data");
   await waitFor(() => expect(screen.getByText("101 nomenclatures sur 101")).toBeInTheDocument());
   expect(backend.request).toHaveBeenCalledWith("tenant", "list", { after: { code: "BOM-000099", revision: 2, id: "99" } });
-  expect(screen.queryByRole("button", { name: /BOM-LAST/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Afficher les nomenclatures suivantes" }));
+  // La plus récente d'abord ; la plus ancienne reste accessible à la dernière page.
   expect(screen.getByRole("button", { name: /BOM-LAST/ })).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /BOM-000000/ })).not.toBeInTheDocument();
+  for (let page = 1; page < 7; page++) fireEvent.click(screen.getByRole("button", { name: "Page suivante" }));
+  expect(screen.getByRole("button", { name: /BOM-000000/ })).toBeInTheDocument();
 });
 
 it("groups Transactions and keeps every former tab address", async () => {

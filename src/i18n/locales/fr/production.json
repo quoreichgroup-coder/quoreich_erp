@@ -107,7 +107,6 @@
   "saving": "Opération en cours…",
   "staleHint": "Une autre modification a été enregistrée. Rechargez la version courante avant de continuer.",
   "refresh": "Actualiser",
-  "moreBoms": "Afficher les nomenclatures suivantes",
   "listCount_one": "{{count}} nomenclature sur {{total}}",
   "listCount_other": "{{count}} nomenclatures sur {{total}}",
   "noEligibleProducts": "Ajoutez au catalogue un article stocké actif, fabriqué ou mixte, avec une unité active.",
@@ -320,7 +319,6 @@
       "reject": "Gamme {{code}} rejetée.",
       "reopen": "Gamme {{code}} rouverte en brouillon."
     },
-    "more": "Afficher les gammes suivantes",
     "source": "Nomenclature source approuvée",
     "chooseSource": "Sélectionner une nomenclature approuvée",
     "defaultName": "Fabrication de {{product}}",
@@ -552,7 +550,16 @@
       "info": "Informer",
       "warning": "Avertir",
       "block": "Bloquer la clôture"
-    }
+    },
+    "card": {
+      "approval": "Approbation",
+      "shop": "Déclarations de l’atelier",
+      "stock": "Sorties et entrées automatiques",
+      "costs": "Coûts au lancement",
+      "close": "Clôture comptable",
+      "technical": "Conservation technique"
+    },
+    "noItemPolicy": "Aucun article n’a de réglage propre."
   },
   "orders": {
     "missingCostCreated": "Coût moyen absent : {{items}}. Le coût prévu les comptera pour 0. Entrez-les en stock avec leur prix avant de lancer l'ordre.",
@@ -634,7 +641,6 @@
       "alreadyPosted": "déjà comptabilisé pour ce mois",
       "value": "En-cours",
       "history": "Comptabilisations",
-      "runLine": "{{date}} · {{total}} · {{orders}} ordre(s) · pièce {{entry}}, contre-passation {{reversal}} · {{actor}}",
       "monthNotOver": "Mois non terminé : aperçu seulement.",
       "stale": "À refaire : des faits ont changé",
       "cancel": "Annuler",
@@ -642,7 +648,16 @@
       "cancelReason": "Motif de l'annulation",
       "cancelConfirm": "Annuler l'en-cours",
       "cancelBack": "Garder",
-      "cancelled": "Annulé par {{actor}} · {{reason}}"
+      "cancelled": "Annulé par {{actor}} · {{reason}}",
+      "col": {
+        "date": "Fin de mois",
+        "orders": "Ordres",
+        "entry": "Pièce",
+        "reversal": "Contre-passation",
+        "actor": "Par"
+      },
+      "postedState": "Comptabilisé",
+      "cancelledState": "Annulé"
     },
     "batchFor": "Lot pour {{item}}",
     "batchAuto": "Lot automatique",
@@ -870,5 +885,16 @@
     "undated_other": "{{count}} ordres finis sans date de besoin : leur respect ne se mesure pas.",
     "partial": "* Mois en cours, incomplet.",
     "postingRight": "Le paramétrage des comptes demande un droit de comptabilité."
+  },
+  "inDevelopment": "En développement",
+  "list": {
+    "code": "Référence",
+    "actions": "Actions",
+    "check": "Cohérence",
+    "use": "Utilisation",
+    "sources": "Sources",
+    "period": "Validité",
+    "lots": "Quantités admises",
+    "version": "Version validée"
   }
 }

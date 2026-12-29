@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useSearchParams } from "react-router-dom";
+import { LedgerList, text } from "@/components/ledger-grid";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -37,7 +38,6 @@ export function ProductionRoutings({ tenant, mode = "prepare" }: { tenant: strin
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
-  const [limit, setLimit] = useState(100);
   const [review, setReview] = useState<ProductionRouting | null>(null);
   const [dirty, setDirty] = useState(false);
   const [calculating, setCalculating] = useState(false);
@@ -87,7 +87,8 @@ export function ProductionRoutings({ tenant, mode = "prepare" }: { tenant: strin
   const c = mode === "prepare" ? context.data : { ...context.data, can_manage: false };
   const reviewEnabled = (mode === "prepare" || mode === "review") && typeof context.data.can_approve === "boolean";
   const stateFilter = ["draft", "submitted", "approved", "rejected"].includes(filter) ? filter : "";
-  const rows = listing.data.filter(row => !stateFilter || row.state === stateFilter);
+  // La fiche la plus récente d'abord : c'est celle que l'on vient de préparer.
+  const rows = listing.data.filter(row => !stateFilter || row.state === stateFilter).reverse();
   return <section className="min-w-0 space-y-4" aria-label={t(mode === "prepare" ? "routings.title" : `routings.${mode}Title`)}>
     <p className="text-sm text-muted-foreground">{t(mode === "prepare" ? "routings.intro" : `routings.${mode}Intro`)}</p>
     {error && !review && <div role="alert"><p>{error}</p>{selected && selected !== "new" &&
@@ -118,15 +119,17 @@ export function ProductionRoutings({ tenant, mode = "prepare" }: { tenant: strin
         <Button asChild variant="outline"><Link to="/production/master-data?tab=resources">{t("resources.title")}</Link></Button></div>
       {mode === "prepare" && !c.sources.length && <p role="note">{t("routings.noSources")}</p>}
       {mode === "prepare" && !c.bindings.some(b => b.usable) && <p role="note">{t("routings.noResources")}</p>}
-      {!listing.data.length && <p>{t("routings.empty")}</p>}
-      <label className="block min-w-0 max-w-xs">{t("status")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={stateFilter} onChange={event => { setFilter(event.target.value); setLimit(100); }}>
+      <label className="block min-w-0 max-w-xs">{t("status")}<select className="block w-full min-w-0 rounded border bg-background p-2" value={stateFilter} onChange={event => { setFilter(event.target.value); }}>
         <option value="">{t("allStates")}</option>{["draft", "submitted", "approved", "rejected"].map(state => <option key={state} value={state}>{t(`state.${state}`)}</option>)}</select></label>
-      {!!listing.data.length && !rows.length && <p>{t("routings.noFiltered")}</p>}
-      <ul className="space-y-2">{rows.slice(0, limit).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded border p-3">
-        <Button variant="link" disabled={pending} onClick={() => void open(row.id)}>{row.code} · {t("revision", { number: row.revision })} · {row.name}</Button><span>{t(`state.${row.state}`)}</span>
-        {reviewEnabled && <Button variant="outline" disabled={pending} onClick={event => void loadReview(row.id, event.currentTarget)}>{t("validate")}</Button>}
-      </li>)}</ul>
-      {limit < rows.length && <Button variant="outline" onClick={() => setLimit(limit + 100)}>{t("routings.more")}</Button>}
+      <LedgerList<ProductionRoutingSummary> id="prod-routings" rows={rows} rowKey={row => row.id} scope={stateFilter} label={t("routings.title")}
+        empty={t(listing.data.length ? "routings.noFiltered" : "routings.empty")} columns={[
+          { key: "code", label: t("list.code"), kind: "primary", text: row => `${row.code} · ${t("revision", { number: row.revision })}`,
+            cell: row => <Button variant="link" className="h-auto whitespace-normal p-0 text-left max-md:min-h-11" disabled={pending} onClick={() => void open(row.id)}>{row.code} · {t("revision", { number: row.revision })}</Button> },
+          text("name", t("routings.name"), row => row.name, { wide: true }),
+          { key: "state", label: t("status"), text: row => t(`state.${row.state}`), external: { value: stateFilter, set: setFilter, options: ["draft", "submitted", "approved", "rejected"].map(value => ({ value, label: t(`state.${value}`) })) } },
+          ...(reviewEnabled ? [{ key: "actions", label: t("list.actions"), kind: "actions" as const, pin: "end" as const,
+            cell: (row: ProductionRoutingSummary) => <Button size="sm" variant="outline" className="max-md:min-h-11" disabled={pending} onClick={event => void loadReview(row.id, event.currentTarget)}>{t("validate")}</Button> }] : []),
+        ]} />
     </>}
   </section>;
 }
