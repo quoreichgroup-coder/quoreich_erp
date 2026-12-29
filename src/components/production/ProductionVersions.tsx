@@ -6,7 +6,7 @@ import { ProductionVersionSources } from "./ProductionVersionSources";
 import { ProductionMaterialPaths } from "./ProductionMaterialPaths";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ProductionReviewPanel } from "./ProductionReviewPanel";
 import { productionKeys, productionVersionRequest as rpc } from "@/api/production";
 import { formatDate, formatDateTime, formatDecimalText } from "@/lib/locale-format";
 import { formatProductionFraction, normalizeProductionQuantity, versionMatchesDemand,
@@ -214,9 +214,14 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
     {dirty && <p role="note">{t("versions.unsaved")}</p>}
     {selected && selected !== "new" && ["prepare", "review"].includes(mode) && <Button variant="outline" disabled={pending || dirty}
       onClick={event => void open(selected.id, event.currentTarget)}>{t("validate")}</Button>}
-    {review && <Dialog open onOpenChange={value => { if (!value && !pending) { setReview(null); setError(""); } }}>
-      <DialogContent className="sm:max-w-2xl" returnFocusRef={trigger} onEscapeKeyDown={e => { if (pending) e.preventDefault(); }} onPointerDownOutside={e => { if (pending) e.preventDefault(); }}>
-        <DialogHeader><DialogTitle>{t("versions.review", { code: review.code, state: t(`state.${review.state}`) })}</DialogTitle><DialogDescription>{t("independentReviewHint")}</DialogDescription></DialogHeader>
+    {review && <ProductionReviewPanel title={t("versions.review", { code: review.code, state: t(`state.${review.state}`) })} description={t("independentReviewHint")}
+      pending={pending} returnFocusRef={trigger} onClose={() => { setReview(null); setError(""); }} footer={<><Button variant="outline" disabled={pending} onClick={() => { setReview(null); setError(""); }}>{t("close")}</Button>
+          {review.state === "draft" && c.can_manage && <Button disabled={pending || !review.check.consistent} onClick={() => void perform("submit", { id: review.id, row_version: review.row_version })}>{t("submit")}</Button>}
+          {review.state === "submitted" && c.can_approve && <>
+            <Button variant="outline" disabled={pending || !!contributor || !reason.trim()} onClick={() => void perform("reject", { id: review.id, row_version: review.row_version, reason: reason.trim() })}>{t("reject")}</Button>
+            <Button disabled={pending || !!contributor || !review.check.consistent} onClick={() => void perform("approve", { id: review.id, row_version: review.row_version })}>{t("approve")}</Button></>}
+          {review.state === "rejected" && c.can_manage && <Button disabled={pending || !reason.trim()} onClick={() => void perform("reopen", { id: review.id, row_version: review.row_version, reason: reason.trim() })}>{t("reopen")}</Button>}
+          {review.state === "approved" && review.active && c.can_approve && <Button variant="destructive" disabled={pending || !reason.trim()} onClick={() => void perform("deactivate", { id: review.id, row_version: review.row_version, reason: reason.trim() })}>{t("versions.deactivate")}</Button>}</>}>
         {error && <div role="alert"><p>{error}</p><Button variant="outline" disabled={pending} onClick={() => void open(review.id, trigger.current ?? undefined)}>{t("retry")}</Button></div>}
         <div className="space-y-1">
           <h3 className="font-medium">{review.name}</h3>
@@ -230,16 +235,7 @@ export function ProductionVersions({ tenant, mode = "prepare" }: { tenant: strin
         <VersionCheck version={review} />
         {contributor && review.state === "submitted" && <p>{t("routingReview.contributor")}</p>}
         {["submitted", "rejected", "approved"].includes(review.state) && <label>{t("reason")}<Input maxLength={1000} disabled={pending} value={reason} onChange={e => setReason(e.target.value)} /></label>}
-        <DialogFooter className="flex-wrap gap-2"><Button variant="outline" disabled={pending} onClick={() => { setReview(null); setError(""); }}>{t("close")}</Button>
-          {review.state === "draft" && c.can_manage && <Button disabled={pending || !review.check.consistent} onClick={() => void perform("submit", { id: review.id, row_version: review.row_version })}>{t("submit")}</Button>}
-          {review.state === "submitted" && c.can_approve && <>
-            <Button variant="outline" disabled={pending || !!contributor || !reason.trim()} onClick={() => void perform("reject", { id: review.id, row_version: review.row_version, reason: reason.trim() })}>{t("reject")}</Button>
-            <Button disabled={pending || !!contributor || !review.check.consistent} onClick={() => void perform("approve", { id: review.id, row_version: review.row_version })}>{t("approve")}</Button></>}
-          {review.state === "rejected" && c.can_manage && <Button disabled={pending || !reason.trim()} onClick={() => void perform("reopen", { id: review.id, row_version: review.row_version, reason: reason.trim() })}>{t("reopen")}</Button>}
-          {review.state === "approved" && review.active && c.can_approve && <Button variant="destructive" disabled={pending || !reason.trim()} onClick={() => void perform("deactivate", { id: review.id, row_version: review.row_version, reason: reason.trim() })}>{t("versions.deactivate")}</Button>}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>}
+  </ProductionReviewPanel>}
   </section>;
 }
 

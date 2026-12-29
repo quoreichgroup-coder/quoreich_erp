@@ -2,7 +2,7 @@ import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ProductionReviewPanel } from "./ProductionReviewPanel";
 import { formatDate } from "@/lib/locale-format";
 import { productionSiteToday, type ProductionBom, type ProductionContext } from "@/lib/production";
 
@@ -35,13 +35,18 @@ export function ProductionBomReview({ bom, context, userId, pending, error, retu
   const act = (action: "submit" | "approve" | "reject" | "reopen", values: Record<string, unknown> = {}) => {
     if (!pending) onAction(action, { id: bom.id, row_version: bom.row_version, ...values });
   };
-  return <Dialog open onOpenChange={open => { if (!open && !pending) onClose(); }}>
-    <DialogContent returnFocusRef={returnFocusRef} onEscapeKeyDown={event => { if (pending) event.preventDefault(); }}
-      onPointerDownOutside={event => { if (pending) event.preventDefault(); }}>
-      <DialogHeader>
-        <DialogTitle>{t("reviewTitle", { code: bom.code, revision: bom.revision, state: t(`state.${bom.state}`) })}</DialogTitle>
-        <DialogDescription>{t("independentReviewHint")}</DialogDescription>
-      </DialogHeader>
+  return <ProductionReviewPanel title={t("reviewTitle", { code: bom.code, revision: bom.revision, state: t(`state.${bom.state}`) })} description={t("independentReviewHint")}
+    pending={pending} returnFocusRef={returnFocusRef} onClose={onClose} footer={<>
+        <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{t("close")}</Button>
+        {bom.state === "draft" && context.can_manage && <Button type="button" disabled={pending || !validFrom || dateError || outsideChildren || bom.is_latest === false}
+          onClick={() => act("submit", { valid_from: validFrom, valid_until: validUntil || null })}>{t("submit")}</Button>}
+        {bom.state === "submitted" && context.can_approve && <>
+          <Button type="button" variant="outline" disabled={pending || contributed || !reason.trim()}
+            onClick={() => act("reject", { reason: reason.trim() })}>{t("reject")}</Button>
+          <Button type="button" disabled={pending || contributed} onClick={() => act("approve")}>{t("approve")}</Button>
+        </>}
+        {bom.state === "rejected" && context.can_manage && <Button type="button" disabled={pending || !reason.trim()}
+          onClick={() => act("reopen", { reason: reason.trim() })}>{t("reopen")}</Button>}</>}>
       {error && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{error}</p>
         <Button type="button" variant="outline" disabled={pending} onClick={onRefresh}>{t("reloadBom")}</Button>
       </div>}
@@ -66,18 +71,5 @@ export function ProductionBomReview({ bom, context, userId, pending, error, retu
       {["submitted", "rejected"].includes(bom.state) && <label className="block">{t("reason")}
         <Input value={reason} disabled={pending} onChange={event => setReason(event.target.value)} />
       </label>}
-      <DialogFooter>
-        <Button type="button" variant="outline" disabled={pending} onClick={onClose}>{t("close")}</Button>
-        {bom.state === "draft" && context.can_manage && <Button type="button" disabled={pending || !validFrom || dateError || outsideChildren || bom.is_latest === false}
-          onClick={() => act("submit", { valid_from: validFrom, valid_until: validUntil || null })}>{t("submit")}</Button>}
-        {bom.state === "submitted" && context.can_approve && <>
-          <Button type="button" variant="outline" disabled={pending || contributed || !reason.trim()}
-            onClick={() => act("reject", { reason: reason.trim() })}>{t("reject")}</Button>
-          <Button type="button" disabled={pending || contributed} onClick={() => act("approve")}>{t("approve")}</Button>
-        </>}
-        {bom.state === "rejected" && context.can_manage && <Button type="button" disabled={pending || !reason.trim()}
-          onClick={() => act("reopen", { reason: reason.trim() })}>{t("reopen")}</Button>}
-      </DialogFooter>
-    </DialogContent>
-  </Dialog>;
+  </ProductionReviewPanel>;
 }
