@@ -1160,6 +1160,7 @@
     "toutes_les_periodes_titre": "All periods"
   },
   "journal_entries": {
+    "montant_de_la_ligne": "{{field}}, line {{n}}",
     "nouvelle_ecriture": "New entry",
     "saisir_une_ecriture_equilibree_debit_credit": "Record a balanced entry (debit = credit)",
     "date": "Date",

@@ -198,6 +198,8 @@
               "type": "list",
               "items": [
                 "Private notes, visible to you only, with a checklist and search.",
+                "“My notes” button in the top bar, in General ledger, Maintenance, Procurement and Inventory.",
+                "A result inserted in a field saves nothing: you validate the document yourself.",
                 "Calculator: standard, commercial, percentage, time and conversion. The history keeps your calculations.",
                 "Off by default. Settings → “Features by module”: one person requests, another approves, then activation is a separate step."
               ]

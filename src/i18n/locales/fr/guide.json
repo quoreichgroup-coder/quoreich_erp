@@ -198,6 +198,8 @@
               "type": "list",
               "items": [
                 "Notes privées, visibles par vous seul, avec liste à cocher et recherche.",
+                "Bouton « Mes notes » de la barre du haut, dans le Grand livre, la Maintenance, l'Approvisionnement et les Stocks.",
+                "Un résultat inséré dans un champ n'enregistre rien : vous validez le document vous-même.",
                 "Calculatrice : standard, commerciale, pourcentage, temps et conversion. L'historique garde vos calculs.",
                 "Éteintes par défaut. Paramètres → « Fonctionnalités par module » : une personne demande, une autre approuve, puis la mise en service se fait à part."
               ]

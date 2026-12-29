@@ -1160,6 +1160,7 @@
     "toutes_les_periodes_titre": "Toutes périodes"
   },
   "journal_entries": {
+    "montant_de_la_ligne": "{{field}}, ligne {{n}}",
     "nouvelle_ecriture": "Nouvelle écriture",
     "saisir_une_ecriture_equilibree_debit_credit": "Saisir une écriture équilibrée (débit = crédit)",
     "date": "Date",
