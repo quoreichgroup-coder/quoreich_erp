@@ -402,7 +402,7 @@
     },
     "toSubmit": "To submit",
     "notSubmitted": "Not submitted",
-    "openOf": "Open shift {{shift}} of {{day}}, line {{line}}",
+    "openOf": "{{day}} · {{shift}}, open the shift of line {{line}}",
     "ackDone": "Received",
     "ackMissing": "Awaited",
     "todo": {

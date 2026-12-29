@@ -62,7 +62,8 @@ test("arrêts : écrans et panneaux accessibles, sur téléphone et en anglais",
     for (const chemin of ECRANS) {
       await lu(page, chemin);
       await expect(page.getByTestId("untranslated-notice")).toHaveCount(0);
-      const texte = await page.locator("main").innerText();
+      // Les motifs sont des données de la société : ils restent dans sa langue.
+      const texte = await page.locator("main").evaluate((zone, motifs) => { const copie = zone.cloneNode(true) as HTMLElement; if (motifs) copie.querySelectorAll("tbody").forEach((lignes) => lignes.remove()); return copie.innerText; }, chemin.endsWith("tab=reasons"));
       for (const reste of texte.match(/Arrêt|Quart |Motif|Aucun|À (qualifier|traiter|soumettre)|Enregistrer|maintenance:|[a-z]+\.[a-z]+_[a-z]+/g) ?? []) trouves.push(`${chemin} en anglais : « ${reste} »`);
       await page.screenshot({ path: info.outputPath(`en${chemin.replace(/\W/g, "_")}.png`), fullPage: true });
     }

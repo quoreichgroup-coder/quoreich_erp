@@ -32,7 +32,7 @@ const open = async (rights: object = {}) => {
     <DowntimeShifts tenant="t-1" rights={{ observe: true, declare: true, correct: false, notify: false, approve: false, reopen: false, export: true, ...rights }} /></MemoryRouter></QueryClientProvider>);
   const row = await screen.findByRole("row", { name: /À soumettre/ });
   expect(row).toHaveTextContent("À qualifier : 1 · Sans preuve : 1 h 00");
-  fireEvent.click(within(row).getByRole("button", { name: /^Ouvrir/ }));
+  fireEvent.click(within(row).getByRole("button", { name: /ouvrir le quart/ }));
   await screen.findByTestId("dt-quart-availability");
 };
 const sent = (action: string) => request.mock.calls.find((call) => call[1] === action)?.[2];

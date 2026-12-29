@@ -97,7 +97,7 @@ function Notes({ notes, ended, until, busy, send }: { notes: string; ended: bool
 
 function Journal({ sheet, onOpen }: { sheet: ShiftSheet; onOpen: (id: string) => void }) {
   const { t } = useTranslation("downtime");
-  return <><LedgerList id="downtime-shift-stops" label={t("shifts.journal")} empty={t("shifts.empty")} rows={sheet.stops} rowKey={(stop) => stop.id} onRow={(stop) => onOpen(stop.id)} columns={[
+  return <><LedgerList<ShiftSheet["stops"][number]> id="downtime-shift-stops" label={t("shifts.journal")} empty={t("shifts.empty")} rows={sheet.stops} rowKey={(stop) => stop.id} onRow={(stop) => onOpen(stop.id)} columns={[
     { key: "number", label: t("stops.columns.number"), kind: "primary", text: (stop) => stop.number, cell: (stop) => <Button variant="link" className="h-auto p-0" onClick={(event) => { event.stopPropagation(); onOpen(stop.id); }}>{stop.number}</Button> },
     text("point", t("stops.columns.point"), (stop) => stop.point_code),
     { key: "start", label: t("stops.columns.start"), text: (stop) => showSiteTime(stop.started), sort: (stop) => stop.started },
@@ -110,7 +110,7 @@ function Journal({ sheet, onOpen }: { sheet: ShiftSheet; onOpen: (id: string) =>
 function Points({ sheet }: { sheet: ShiftSheet }) {
   const { t } = useTranslation("downtime");
   const time = (key: "required" | "retained" | "unknown") => ({ key, label: t(`report.columns.${key}`), cellClassName: "whitespace-nowrap tabular-nums", text: (point: ShiftSheet["points"][number]) => duration(point[key]), sort: (point: ShiftSheet["points"][number]) => point[key] });
-  return <LedgerList id="downtime-shift-points" label={t("report.byPoint")} empty={t("stops.noPoint")} rows={sheet.points} rowKey={(point) => point.id} columns={[
+  return <LedgerList<ShiftSheet["points"][number]> id="downtime-shift-points" label={t("report.byPoint")} empty={t("stops.noPoint")} rows={sheet.points} rowKey={(point) => point.id} columns={[
     { key: "point", label: t("report.columns.point"), kind: "primary", text: (point) => `${point.code} · ${point.name}` }, time("required"), time("retained"), time("unknown"),
     { key: "availability", label: t("report.columns.availability"), text: (point) => availabilityText(point, t), sort: (point) => point.availability_low }]} />;
 }

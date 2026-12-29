@@ -229,6 +229,14 @@ describe("Arrêts réels", () => {
     expect(sent("snapshot").at(-1)).toMatchObject({ todo: true });
   });
 
+  it("bloque les lignes de l'ancien filtre tant que les nouvelles ne sont pas là", async () => {
+    show();
+    const old = await screen.findByRole("button", { name: "ARR-2026-00001" });
+    request.mockImplementation(() => new Promise(() => undefined));
+    fireEvent.change(screen.getByLabelText("Filtrer par point"), { target: { value: "p2" } });
+    await waitFor(() => expect(old.closest("[inert]")).not.toBeNull());
+  });
+
   it("cache l'export sans le droit d'exporter", async () => {
     show("transactions", false);
     await screen.findByRole("button", { name: "ARR-2026-00001" });

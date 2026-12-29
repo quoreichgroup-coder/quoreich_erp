@@ -55,6 +55,8 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
     await choisir(page, "Site", `Site ${S}`);
     await d.getByLabel("Début", { exact: true }).fill(debut);
     await d.getByLabel("Fin", { exact: true }).fill(fin);
+    // Avant aujourd'hui : le parcours joué la nuit porte sur le quart commencé la veille.
+    await d.getByLabel("Valable du").fill("2026-01-01");
     await enregistrer(page);
   }
 

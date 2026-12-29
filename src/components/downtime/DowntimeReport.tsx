@@ -104,7 +104,7 @@ export function DowntimeReport({ tenant, view, rights }: { tenant: string; view:
     <CardContent><LedgerList<DowntimeReportPoint> id="downtime-report-points" label={t("report.byPoint")} empty={t("stops.noPoint")} rows={data.points} rowKey={(point) => `${point.id}:${point.line_code}`}
       tools={(shown) => view === "reporting" && rights.export && <ExportMenu variant="outline" size="sm" disabled={shown.length === 0} data-testid="dt-export-points" onPick={(format) => exportPoints(format, shown)}>{t("report.exportPoints")}</ExportMenu>}
       columns={[
-        { key: "point", label: t("report.columns.point"), kind: "primary", text: (point) => `${point.line_code} · ${point.code}`,
+        { key: "point", label: t("report.columns.point"), kind: "primary", cellClassName: "md:whitespace-nowrap", text: (point) => `${point.line_code} · ${point.code}`,
           cell: (point) => <Link className="text-primary underline-offset-4 hover:underline" to={`/downtime/transactions?point=${point.id}&from=${data.from}&to=${data.to}`}>{point.line_code} · {point.code}</Link> },
         availability(), { key: "coverage", label: t("report.columns.coverage"), headClassName: "text-right", cellClassName: right, text: (point) => point.coverage === null ? "—" : percentText(point.coverage), sort: (point) => point.coverage },
         ...MEASURES.map((key) => measure<DowntimeReportPoint>(key)),

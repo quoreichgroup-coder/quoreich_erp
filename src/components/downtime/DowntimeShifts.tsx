@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeShiftRequest } from "@/api/downtime";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
-import { FIELD, ShiftStatusBadge, Situations, Truncated } from "@/components/downtime/common";
+import { FIELD, Refreshing, ShiftStatusBadge, Situations, Truncated } from "@/components/downtime/common";
 import { DowntimeShiftPanel } from "@/components/downtime/DowntimeShiftPanel";
 import { ExportMenu } from "@/components/ExportMenu";
 import { LedgerList, text } from "@/components/ledger-grid";
@@ -30,7 +30,7 @@ export function DowntimeShifts({ tenant, rights }: { tenant: string; rights: Shi
   const master = useDowntimeMaster(tenant);
   const list = useDowntimeShifts(tenant, filter);
   const data = list.data, rows = data?.shifts ?? [];
-  const sel = useSelection(rows, shiftAddress);
+  const sel = useSelection<ShiftRow>(rows, shiftAddress);
   const bulk = useBulkRun();
   const opened = shiftFromAddress(params.get("record"));
   const narrow = (values: Record<string, string>) => {
@@ -77,7 +77,7 @@ export function DowntimeShifts({ tenant, rights }: { tenant: string; rights: Shi
       {rights.declare && <><BulkButton count={submittable.length} label={t("shifts.submit")} disabled={bulk.isPending} onClick={() => void act(submittable, "submit", t("list.submitAsk", { count: submittable.length }), t("done.bulkSubmit"))} />
         <BulkButton count={receivable.length} label={t("shifts.acknowledge")} disabled={bulk.isPending} onClick={() => void act(receivable, "acknowledge", t("list.acknowledgeAsk", { count: receivable.length }), t("done.bulkAcknowledge"))} /></>}
     </BulkBar>
-    {data && <LedgerList<ShiftRow> id="downtime-shift-records" label={t("shifts.title")} empty={t(master.data?.shifts.some((shift) => shift.active) === false ? "shifts.noShift" : "shifts.none")} rows={rows} rowKey={shiftAddress}
+    {data && <Refreshing stale={list.isPlaceholderData}><LedgerList<ShiftRow> id="downtime-shift-records" label={t("shifts.title")} empty={t(master.data?.shifts.some((shift) => shift.active) === false ? "shifts.noShift" : "shifts.none")} rows={rows} rowKey={shiftAddress}
       scope={JSON.stringify(filter)} onFilter={sel.clear} onRow={(row) => open(shiftAddress(row))}
       heads={(_, page) => ({ select: <SelectAllHead sel={sel} pageIds={page.map(shiftAddress)} label={t("list.selectAll")} /> })}
       tools={(shown) => rights.export && <ExportMenu variant="outline" size="sm" disabled={exporting || shown.length === 0} onPick={(format) => void download(format, shown)}>{t("master.export")}</ExportMenu>}
@@ -91,7 +91,7 @@ export function DowntimeShifts({ tenant, rights }: { tenant: string; rights: Shi
         { key: "acknowledged", label: t("shifts.columns.acknowledged"), filter: "values", text: acknowledged },
         { key: "stops", label: t("shifts.columns.stops"), headClassName: "text-right", cellClassName: "tabular-nums md:text-right", text: (row) => String(row.stops ?? "—"), sort: (row) => row.stops },
         text("todo", t("shifts.columns.todo"), (row) => todoText(row, t), { wide: true }),
-      ]} />}
+      ]} /></Refreshing>}
     {opened && <DowntimeShiftPanel key={shiftAddress(opened)} tenant={tenant} shift={opened} rights={rights} reasons={master.data?.reasons ?? []} onClose={() => open(null)} />}
   </section>;
 }

@@ -402,7 +402,7 @@
     },
     "toSubmit": "À soumettre",
     "notSubmitted": "Non soumis",
-    "openOf": "Ouvrir le quart {{shift}} du {{day}}, ligne {{line}}",
+    "openOf": "{{day}} · {{shift}}, ouvrir le quart de la ligne {{line}}",
     "ackDone": "Reçu",
     "ackMissing": "En attente",
     "todo": {

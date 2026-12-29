@@ -46,9 +46,9 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
         <div className="ml-auto"><DocumentPrintButtons testId="dt-arret-print" build={() => stopDocument(data, t)} /></div></div>
       {work.stop.observation && <p>{work.stop.observation}</p>}
       {work.stop.cancel_reason && <p>{t("stops.cancelledFor", { reason: work.stop.cancel_reason })}</p>}
-      {work.editable && work.stop.status === "OPEN" && <UnsavedZone version={work.stop.version}><Resume {...work} /></UnsavedZone>}
+      {work.editable && work.stop.status === "OPEN" && <div><UnsavedZone version={work.stop.version}><Resume {...work} /></UnsavedZone></div>}
       {/* Une correction faite ailleurs ne remplace jamais une saisie en cours. */}
-      <UnsavedZone version={work.stop.version}><Qualification {...work} reasons={reasons} /></UnsavedZone>
+      <div><UnsavedZone version={work.stop.version}><Qualification {...work} reasons={reasons} /></UnsavedZone></div>
       <PartTabs label={t("stops.details")} tabs={[
         { key: "notice", label: t("stops.notice"), count: work.stop.notice_number ? 1 : 0, content: <MaintenanceNotice {...work} canCreate={rights.notify} /> },
         { key: "shifts", label: t("stops.shifts"), count: data.shifts.length, content: <ShiftFacts detail={data} /> },

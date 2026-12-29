@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { downtimeStopRequest } from "@/api/downtime";
 import { BulkBar, BulkButton, SelectAllHead, SelectCell, useBulkRun, useSelection } from "@/components/BulkSelection";
-import { DowntimeReason, FIELD, Situations, StopStatus, Truncated } from "@/components/downtime/common";
+import { DowntimeReason, FIELD, Refreshing, Situations, StopStatus, Truncated } from "@/components/downtime/common";
 import { DowntimeDeclaration } from "@/components/downtime/DowntimeDeclaration";
 import { DowntimeStopPanel } from "@/components/downtime/DowntimeStopPanel";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -40,7 +40,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
   const [declaring, setDeclaring] = useState(false);
   const [asking, setAsking] = useState<"qualify" | "cancel">();
   const [exporting, setExporting] = useState(false);
-  const typing = useRef<ReturnType<typeof setTimeout>>();
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(typing.current), []);
   const data = register.data, stops = data?.stops ?? [], points = data?.points ?? [], reasons = master.data?.reasons ?? [];
   const sel = useSelection(stops, idOf);
@@ -95,7 +95,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
       {rights.declare && <><BulkButton count={qualifiable.length} label={t("list.qualifyAction")} disabled={bulk.isPending} onClick={() => setAsking("qualify")} />
         <BulkButton danger count={cancellable.length} label={t("stops.cancelStop")} disabled={bulk.isPending} onClick={() => setAsking("cancel")} /></>}
     </BulkBar>
-    {data && <LedgerList<DowntimeStop> id="downtime-stops" label={t("stops.title")} empty={t("stops.empty")} rows={stops} rowKey={idOf} scope={JSON.stringify(filter)} onFilter={sel.clear} onRow={(stop) => open(stop.id)}
+    {data && <Refreshing stale={register.isPlaceholderData}><LedgerList<DowntimeStop> id="downtime-stops" label={t("stops.title")} empty={t("stops.empty")} rows={stops} rowKey={idOf} scope={JSON.stringify(filter)} onFilter={sel.clear} onRow={(stop) => open(stop.id)}
       heads={(_, page) => ({ select: <SelectAllHead sel={sel} pageIds={page.map(idOf)} label={t("list.selectAll")} /> })}
       tools={(shown) => rights.export && <ExportMenu variant="outline" size="sm" disabled={exporting || shown.length === 0} onPick={(format) => void download(format, shown)}>{t("master.export")}</ExportMenu>}
       columns={[
@@ -108,7 +108,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
         { key: "duration", label: t("stops.columns.duration"), cellClassName: "whitespace-nowrap tabular-nums", text: (stop) => duration(stop.minutes), sort: (stop) => stop.minutes },
         { key: "reason", label: t("stops.columns.reason"), wide: true, text: reasonsOf },
         { key: "status", label: t("stops.columns.status"), filter: "values", text: (stop) => t(`stops.statuses.${stop.status}`), cell: (stop) => <StopStatus status={stop.status} /> },
-      ]} />}
+      ]} /></Refreshing>}
 
     {declaring && <DowntimeDeclaration tenant={tenant} points={points} reasons={reasons} pointId={filter.point_id || (points.length === 1 ? points[0].id : "")} onClose={() => setDeclaring(false)} />}
     {asking === "qualify" && <CommonReason stops={qualifiable} reasons={reasons} busy={bulk.isPending} onClose={() => setAsking(undefined)}

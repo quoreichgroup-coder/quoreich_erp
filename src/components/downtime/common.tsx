@@ -87,6 +87,11 @@ export function Situations<K extends string>({ value, options, onPick }: { value
       onClick={() => onPick(one.key)}>{one.label}{one.count !== undefined && ` (${one.count})`}</Button>)}</div>;
 }
 
+/** Le filtre a changé : les lignes d'avant restent lisibles mais ne s'ouvrent plus, sinon on agit sur la pièce d'un autre filtre. */
+export function Refreshing({ stale, children }: { stale: boolean; children: ReactNode }) {
+  return <div inert={stale} aria-busy={stale} className={stale ? "space-y-4 opacity-60" : "space-y-4"}>{children}</div>;
+}
+
 /** Une liste bornée par la base le dit : le tri et les filtres des colonnes ne voient que les lignes chargées. */
 export function Truncated({ shown, total }: { shown: number; total: number }) {
   const { t } = useTranslation("downtime");
