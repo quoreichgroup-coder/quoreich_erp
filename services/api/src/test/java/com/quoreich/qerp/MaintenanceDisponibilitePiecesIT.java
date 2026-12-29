@@ -178,6 +178,67 @@ class MaintenanceDisponibilitePiecesIT {
     assertRefusal("22023", () -> rpc(planner, "read_orders", scope().put("parts_short", "oui")));
   }
 
+  @Test
+  @DisplayName("V524 : la fabrication lancée, la réservation de stock et le stock bloqué ne sont plus promis à l'ordre de travail")
+  void piecesReserveesAilleurs() throws Exception {
+    stock(depot, 10);
+    String id = order("Remplacer le joint du broyeur", 4).path("id").asString();
+    assertPart(read(planner, id), "stock", null);
+
+    // Ordre de fabrication : 7 prévus, 2 sortis, 1 rendu, il en faut encore 6. Seul un ordre lancé réserve.
+    String made = uuid();
+    replica("INSERT INTO production_order_components(tenant_id,order_id,position,item_id,unit_id,planned_quantity,backflush,issued_quantity,returned_quantity)"
+        + " VALUES ('" + tenant + "','" + made + "',10,'" + item + "','" + uuid() + "',7,false,2,1)");
+    productionOrder(made, tenant, depot, "created");
+    assertReserved(id, 0, 0, "stock");
+    replica("UPDATE production_orders SET status='released' WHERE id='" + made + "'");
+    assertReserved(id, 6, 0, "stock");
+
+    // Réservation manuelle : 3 demandés, 1 sorti. Il reste 10 - 6 - 2 = 2 pour l'ordre, il en manque 2.
+    String booking = uuid();
+    replica("INSERT INTO stock_reservations(id,tenant_id,document_number,item_id,warehouse_id,quantity,issued_quantity,needed_date,reason,created_by) VALUES ('"
+        + booking + "','" + tenant + "','RES-1','" + item + "','" + depot + "',3,1,CURRENT_DATE,'Entretien du convoyeur','" + planner + "')");
+    assertReserved(id, 8, 2, "missing");
+    assertThat(shortages()).isEqualTo(1);
+    assertThat(issueStock().path("reserved").asInt()).isEqualTo(8);
+
+    // Libéré, l'ordre réserve aussi pour lui-même dans la sortie directe, jamais contre lui dans sa propre fiche.
+    rpc(approver, "release_order", versioned(read(approver, id)));
+    assertReserved(id, 8, 2, "missing");
+    assertThat(issueStock().path("reserved").asInt()).isEqualTo(12);
+
+    // Bloqué ou en contrôle : présent au dépôt, mais la sortie le refuse. Il n'est donc pas disponible.
+    replica("INSERT INTO item_stock_types(tenant_id,item_id,warehouse_id,quality_qty,blocked_qty) VALUES ('" + tenant + "','" + item + "','" + depot + "',1,1)");
+    assertReserved(id, 8, 4, "missing");
+    assertThat(part(read(planner, id)).path("on_hand").asInt()).isEqualTo(10);
+    assertThat(part(read(planner, id)).path("not_free").asInt()).isEqualTo(2);
+
+    // Un autre dépôt et une autre société ne comptent pas ; un ordre terminé et une réservation annulée se libèrent.
+    replica("DELETE FROM item_stock_types WHERE tenant_id='" + tenant + "'; UPDATE stock_reservations SET status='cancelled',cancel_reason='Report' WHERE id='" + booking + "';"
+        + "UPDATE production_orders SET issue_warehouse_id='" + annex + "' WHERE id='" + made + "'");
+    assertReserved(id, 0, 0, "stock");
+    replica("UPDATE production_orders SET issue_warehouse_id='" + depot + "',tenant_id='" + other + "' WHERE id='" + made + "';"
+        + "UPDATE production_order_components SET tenant_id='" + other + "' WHERE order_id='" + made + "'");
+    assertReserved(id, 0, 0, "stock");
+  }
+
+  private void assertReserved(String id, int reserved, int shortage, String status) throws Exception {
+    JsonNode part = part(read(planner, id));
+    assertThat(part.path("reserved_by_others").asInt()).isEqualTo(reserved);
+    assertThat(part.path("shortage").asInt()).isEqualTo(shortage);
+    assertPart(read(planner, id), status, null);
+  }
+
+  private JsonNode issueStock() throws Exception {
+    return rpc(planner, "read_issue_stock", scope().put("warehouse_id", depot)).path("items").get(0);
+  }
+
+  /** Ordre de fabrication réduit aux faits lus par la disponibilité. */
+  private void productionOrder(String id, String company, String warehouse, String status) {
+    replica("INSERT INTO production_orders(id,tenant_id,number,status,version_id,version_snapshot,site_id,item_id,unit_id,quantity,start_date,issue_warehouse_id,receipt_warehouse_id,created_by) VALUES ('"
+        + id + "','" + company + "','OF-1','" + status + "','" + uuid() + "','{}','" + uuid() + "','" + item + "','" + uuid() + "',5,CURRENT_DATE,'" + warehouse + "','" + warehouse + "','" + planner + "')");
+  }
+
   private JsonNode order(String title, int quantity) throws Exception {
     JsonNode created = rpc(planner, "create_direct_order", request().put("equipment_id", equipment(planner, tenant, "Pompe à pulpe P-101")).put("title", title)).path("order");
     ObjectNode prepared = versioned(created).put("planned_start", start.toString());

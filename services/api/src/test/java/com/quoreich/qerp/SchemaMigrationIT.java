@@ -1475,6 +1475,8 @@ class SchemaMigrationIT {
           "stock_adjustment_reasons/trg_guard_stock_adjustment_reason", "inventory_settings/trg_guard_default_stock_reasons",
           "stock_movements/trg_default_stock_movement_reason", // V574
           "stock_revaluations/trg_stock_reval_posting_seq", "import_files/trg_import_file_allocation_seq", // V553
+          // V575 — un module désactivé éteint ses fonctionnalités.
+          "tenant_modules/trg_capabilities_follow_module",
           // V347 — inventaire par emplacement.
           "inventory_campaigns/trg_campaign_bin_counts", "stock_movements/trg_stock_mov_entry_unit",
           "sales_orders/trg_so_availability_check", "eam_work_orders/trg_wo_availability_check",

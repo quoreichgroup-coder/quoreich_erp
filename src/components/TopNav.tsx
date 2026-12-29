@@ -14,6 +14,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { CommandPalette } from "@/components/CommandPalette";
 import { NotificationBell } from "@/components/NotificationBell";
+import { SmartNotesLauncher } from "@/components/notes/SmartNotesLauncher";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
@@ -77,6 +78,7 @@ export function TopNav() {
           </Badge>
         )}
         <AccountLanguageSwitch className="hidden sm:inline-flex" />
+        <SmartNotesLauncher />
         <NotificationBell />
 
         <DropdownMenu>

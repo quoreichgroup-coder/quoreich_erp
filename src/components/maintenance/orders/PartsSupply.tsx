@@ -2,7 +2,7 @@ import { formatDate, formatQuantity } from "@/components/maintenance/Maintenance
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
 import { Button } from "@/components/ui/button";
-import { partStatusLabel, partsReadyOn, type PartAvailability, type PartPurchase } from "@/lib/maintenance-parts";
+import { partStatusLabel, partsReadyOn, shortageReason, type PartAvailability, type PartPurchase } from "@/lib/maintenance-parts";
 import { tr } from "@/i18n";
 
 const t = (key: string, vars?: Record<string, unknown>) => tr(`maintenance:supply.${key}`, vars);
@@ -25,7 +25,8 @@ export function PartsSupply({ availability, plannedStart, today, waiting, onWait
       columns={[{ label: tr("maintenance:ui.part"), primary: true }, { label: t("short"), numeric: true }, { label: t("expected"), whole: true }, { label: t("purchase"), wide: true }, { label: t("elsewhere"), wide: true }]}
       rows={short.map((a) => ({ key: a.material_id, cells: [
         <>{a.item_code}{a.item_name && <span className="block text-xs font-normal text-muted-foreground">{a.item_name}</span>}</>,
-        <>{formatQuantity(a.shortage)}{Number(a.residual) > 0 && Number(a.residual) < Number(a.shortage) && <span className="block text-xs text-muted-foreground">{t("to_request", { n: formatQuantity(a.residual) })}</span>}</>,
+        <>{formatQuantity(a.shortage)}{Number(a.residual) > 0 && Number(a.residual) < Number(a.shortage) && <span className="block text-xs text-muted-foreground">{t("to_request", { n: formatQuantity(a.residual) })}</span>}
+          {shortageReason(a) && <span className="block text-xs text-muted-foreground">{shortageReason(a)}</span>}</>,
         a.expected_on ? <>{formatDate(a.expected_on)}{a.overdue && <span className="block text-xs font-medium text-destructive dark:text-foreground">{t("overdue")}</span>}</> : "—",
         a.purchases?.length ? <ul className="space-y-0.5">{a.purchases.map((p) => <li key={`${p.kind}${p.id}`} className="break-words">{purchaseText(p)}</li>)}</ul> : t("none"),
         a.elsewhere?.length ? <ul className="space-y-0.5">{a.elsewhere.map((w) => <li key={w.warehouse_name}>{w.warehouse_name} : {formatQuantity(w.on_hand)}</li>)}</ul> : "—"] }))} />

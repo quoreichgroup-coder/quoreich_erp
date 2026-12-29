@@ -19,6 +19,8 @@ import { crewOf } from "@/lib/maintenance-job-card";
 import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { PartTabs, orderLineTabs } from "@/components/maintenance/orders/LineTabs";
 import { PRIORITIES } from "@/components/maintenance/common/lists";
+import { InsertNote } from "@/components/notes/InsertNote";
+import { InsertResult } from "@/components/notes/InsertResult";
 import { useAuth } from "@/contexts/AuthContext";
 import { WorkTimeFields } from "@/components/maintenance/orders/WorkSpan";
 import { EMPTY_SPAN, liveCloseFindings, releaseVerdict, readTime, type ReleaseChecksData, type WorkTime } from "@/lib/maintenance-release";
@@ -106,7 +108,8 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
         })}>{tr("maintenance:transactions.enregistrer")}</Button>}>
     <div className="space-y-1"><Label htmlFor="eam-order-title">{tr("maintenance:transactions.objet")}</Label>
       <Input id="eam-order-title" value={title} maxLength={200} onChange={(e) => setTitle(e.target.value)} /></div>
-    <div className="space-y-1"><Label htmlFor="eam-order-description">{tr("maintenance:notice_types.field_description")}</Label>
+    <div className="space-y-1"><div className="flex items-center justify-between gap-2"><Label htmlFor="eam-order-description">{tr("maintenance:notice_types.field_description")}</Label>
+      <InsertNote field="eam.order.description" label={tr("maintenance:notice_types.field_description")} current={description} onInsert={setDescription} /></div>
       <Textarea id="eam-order-description" rows={2} value={description} maxLength={4000} onChange={(e) => setDescription(e.target.value)} /></div>
     {!fromPlan && <div className="grid gap-3 sm:grid-cols-2">
       {freeEquipment && <FieldSelect id="eam-order-equipment" label={tr("maintenance:notice_types.field_equipment")} value={equipment} onChange={setEquipment}
@@ -124,11 +127,15 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
     </div>
     <PartTabs label={tr("maintenance:order_sections.label")} testId="eam-prepare-tabs" tabs={[
       { key: "operations", label: tr("maintenance:transactions.operations"), count: operations.length, content: <>
-        {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_7rem_6rem_auto]">
+        {operations.map((op, i) => <div key={i} className="space-y-2 border-b pb-3"><div className="grid gap-2 sm:grid-cols-[1fr_auto_6rem_auto]">
           <Input aria-label={tr("maintenance:tpl.operation_n", { n: i + 1 })} value={op.description} maxLength={500}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
-          <Input aria-label={tr("maintenance:tpl.planned_hours_n", { n: i + 1 })} inputMode="decimal" value={op.hours}
-            onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} />
+          <div className="flex items-center gap-1 sm:w-28 sm:has-[button]:w-36">
+            <Input aria-label={tr("maintenance:tpl.planned_hours_n", { n: i + 1 })} inputMode="decimal" value={op.hours}
+              onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, hours: e.target.value } : x)))} />
+            <InsertResult field="eam.order.planned_hours" label={tr("maintenance:tpl.planned_hours_n", { n: i + 1 })} current={op.hours}
+              onInsert={(text) => setOperations((all) => all.map((x, j) => (j === i ? { ...x, hours: text } : x)))} />
+          </div>
           <Input aria-label={`${tr("maintenance:job_card.crew_size")} ${i + 1}`} title={tr("maintenance:job_card.crew_size_hint")}
             placeholder={tr("maintenance:job_card.crew_size")} inputMode="numeric" value={op.crew} aria-invalid={crewOf(op.crew) === undefined}
             onChange={(e) => setOperations(operations.map((x, j) => (j === i ? { ...x, crew: e.target.value } : x)))} />
@@ -152,7 +159,7 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
           {tr("maintenance:transactions.retirer_une_operation_supprime_aussi_ses")}</p>}
       </> },
       { key: "components", label: tr("maintenance:order_sections.components"), count: materials.length, content: <>
-        {materials.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_6rem_auto]">
+        {materials.map((m, i) => <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]">
           <FieldSelect id={`eam-mat-item-${i}`} label={tr("maintenance:tpl.item_n", { n: i + 1 })} value={m.item} placeholder={tr("maintenance:transactions.choisir")}
             onChange={(v) => setMaterials(materials.map((x, j) => (j === i ? { ...x, item: v } : x)))}
             options={setup.items.map((it) => ({ value: it.id, label: `${it.code} — ${it.name}` }))} />
@@ -160,8 +167,12 @@ export function PrepareDialog({ tenantId, setup, order, busy, onClose, onSubmit 
             onChange={(v) => setMaterials(materials.map((x, j) => (j === i ? { ...x, warehouse: v } : x)))}
             options={setup.warehouses.map((w) => ({ value: w.id, label: w.name }))} />
           <div className="space-y-1"><Label htmlFor={`eam-mat-qty-${i}`}>{tr("maintenance:transactions.quantite")}</Label>
-            <Input id={`eam-mat-qty-${i}`} inputMode="decimal" value={m.quantity}
-              onChange={(e) => setMaterials(materials.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))} /></div>
+            <div className="flex items-center gap-1 sm:w-24 sm:has-[button]:w-36">
+              <Input id={`eam-mat-qty-${i}`} inputMode="decimal" value={m.quantity}
+                onChange={(e) => setMaterials(materials.map((x, j) => (j === i ? { ...x, quantity: e.target.value } : x)))} />
+              <InsertResult field="eam.order.planned_quantity" label={`${tr("maintenance:transactions.quantite")} ${i + 1}`} current={m.quantity}
+                onInsert={(text) => setMaterials((all) => all.map((x, j) => (j === i ? { ...x, quantity: text } : x)))} />
+            </div></div>
           <Button className="self-end" variant="ghost" size="sm" onClick={() => setMaterials(materials.filter((_, j) => j !== i))}>{tr("maintenance:transactions.retirer")}</Button>
         </div>)}
         <Button variant="outline" size="sm" onClick={() => setMaterials([...materials, { item: "", warehouse: "", quantity: "" }])}>{tr("maintenance:transactions.ajouter_une_piece")}</Button>

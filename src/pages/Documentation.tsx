@@ -838,6 +838,7 @@ const sections: { id: string; title: string; content: React.ReactNode }[] = [
         </DocSub>
         <DocSub id="maint-echanges" title={"13.7 Échanges avec les autres modules"}>
           <ul className="list-disc list-inside text-muted-foreground space-y-1 ml-2">
+            <li>Disponibilité d'une pièce : le stock du dépôt, moins le stock bloqué ou en contrôle, les ventes, les ordres de fabrication lancés, les réservations de Stocks et les autres ordres de travail.</li>
             <li>Stocks : sorties, retours et réservations de pièces. Achats : demandes d'achat, dates de livraison et réceptions.</li>
             <li>Fournisseurs : une prestation facturée et approuvée passe de l'engagé au réel. La clôture financière attend un engagé à zéro.</li>
             <li>Grand livre : pièces et, si activé, main-d'œuvre, avec la section analytique. RH : matricules, équipes, congés et jours fériés.</li>

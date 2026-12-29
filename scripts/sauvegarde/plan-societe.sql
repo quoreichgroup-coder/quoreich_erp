@@ -24,7 +24,9 @@ DECLARE
     'framework_quality_rules','framework_reference_accounts','framework_role_expectations','framework_versions',
     'gl_transfer_modules','gl_transfer_sources','languages','numbering_document_types','posting_role_set_kinds',
     'posting_roles','report_layouts','report_line_rules','report_lines','shipment_event_codes','supported_locales',
-    'syscohada_keyword_hints','syscohada_reference_accounts','eam_handlers'];
+    'syscohada_keyword_hints','syscohada_reference_accounts','eam_handlers','catalog','catalog_modules'];
+  -- Schémas portant des données de société. qerp_capabilities et qerp_notes (V575) : schémas fermés, données de la société.
+  _schemas text[] := ARRAY['public','qerp_module_internal','qerp_capabilities','qerp_notes'];
 BEGIN
   INSERT INTO _plan(oid, tbl, niveau, cond)
   SELECT 'public.tenants'::regclass, 'public.tenants', 0, format('%%A%%.id = %L', _s);
@@ -32,7 +34,7 @@ BEGIN
   SELECT c.oid, format('%I.%I', n.nspname, c.relname), 0, format('%%A%%.tenant_id = %L', _s)
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
-   WHERE c.relkind = 'r' AND n.nspname IN ('public', 'qerp_module_internal');
+   WHERE c.relkind = 'r' AND n.nspname = ANY (_schemas);
 
   -- Anciennes lignes sans société (tenant_id facultatif) : rattachées par leur pièce parente.
   FOR _r IN
@@ -58,7 +60,7 @@ BEGIN
       JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1] AND a.attnotnull
       JOIN pg_attribute pa ON pa.attrelid = k.confrelid AND pa.attnum = k.confkey[1]
      WHERE k.contype = 'f' AND cardinality(k.conkey) = 1 AND c.relkind = 'r'
-       AND n.nspname IN ('public', 'qerp_module_internal') AND c.relname <> ALL (_globales)
+       AND n.nspname = ANY (_schemas) AND c.relname <> ALL (_globales)
        AND NOT EXISTS (SELECT 1 FROM _plan d WHERE d.oid = k.conrelid)
      ORDER BY (k.confdeltype = 'c') DESC, c.relname, a.attname LIMIT 1;
     EXIT WHEN NOT FOUND;
@@ -80,7 +82,7 @@ BEGIN
 
   SELECT string_agg(format('%I.%I', n.nspname, c.relname), ', ') INTO _reste
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-   WHERE c.relkind IN ('r', 'p') AND n.nspname IN ('public', 'qerp_module_internal') AND c.relname <> ALL (_globales)
+   WHERE c.relkind IN ('r', 'p') AND n.nspname = ANY (_schemas) AND c.relname <> ALL (_globales)
      AND NOT EXISTS (SELECT 1 FROM _plan p WHERE p.oid = c.oid);
   IF _reste IS NOT NULL THEN
     RAISE EXCEPTION 'Tables non classées : %. Les rattacher à une société ou les déclarer globales dans plan-societe.sql.', _reste;
