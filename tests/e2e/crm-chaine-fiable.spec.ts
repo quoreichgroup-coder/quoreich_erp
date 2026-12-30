@@ -94,7 +94,10 @@ test("perte avec motif, affaire close verrouillée puis rouverte avec motif", as
   await dialog.getByLabel("Précision (facultative)").fill("10 % trop cher");
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => calls.at(-1)?.args).toEqual({ _data: { id: "o-usd", stage: "lost", probability: 0, lost_reason_code: "price", lost_reason: "10 % trop cher" } });
+  // Enregistré : plus rien à perdre, la fiche se ferme sans question.
+  await expect(dialog.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 
   dialog = await open(page, "Affaire perdue");
   await expect(dialog.getByTestId("crm-closed-notice")).toContainText("Motif : Prix — Trop élevé");

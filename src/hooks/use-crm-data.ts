@@ -177,13 +177,15 @@ export type CustomerProposal = {
   matches: CrmCustomer[];
 };
 export type CustomerProposals = { defaults: { credit_limit: number; payment_terms: number; currency: string | null }; proposals: CustomerProposal[] };
+const NO_PROPOSALS: CustomerProposals = { defaults: { credit_limit: 0, payment_terms: 30, currency: null }, proposals: [] };
 
 export function useCustomerProposals() {
   const { data: tenantId } = useTenantId();
   return useQuery({
     queryKey: ["crm-customer-proposals", tenantId],
     enabled: Boolean(tenantId),
-    queryFn: () => crmCall<CustomerProposals>("crm_customer_proposals_read"),
+    // Une réponse vide vaut « aucune proposition » : la page Contacts doit rester utilisable.
+    queryFn: async () => (await crmCall<CustomerProposals | null>("crm_customer_proposals_read")) ?? NO_PROPOSALS,
   });
 }
 
