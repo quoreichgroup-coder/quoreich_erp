@@ -774,7 +774,8 @@
     "three_way_matching_tolerance": "Tolérance du rapprochement à trois",
     "three_way_matching_tolerances_approval": "Tolérances du rapprochement à trois, niveaux d'approbation des demandes et commandes, catégories de dépenses.",
     "tolerance_applied_max_minimum_total": "La tolérance appliquée = max(plancher, total × %).",
-    "tolerance_pct": "Tolérance (%)"
+    "tolerance_pct": "Tolérance (%)",
+    "email_tab": "Courriel"
   },
   "shared": {
     "actions": "Actions",
@@ -1106,7 +1107,8 @@
     "warehouse": "Dépôt",
     "warehouse_stated_order": "Dépôt indiqué sur la commande",
     "yes": "oui",
-    "posting": "Comptabilisation"
+    "posting": "Comptabilisation",
+    "unit_line": "Unité reçue ligne {{line}}"
   },
   "lists": {
     "search_requisition": "Rechercher une demande (numéro, objet)",
@@ -1146,5 +1148,52 @@
     "gap_basis_weight": "{{detail}} : réparti au poids, mais un article au moins n'a pas de poids.",
     "gap_basis_volume": "{{detail}} : réparti au volume, mais un article au moins n'a pas de volume.",
     "gap_no_incoterm": "Incoterm absent : tous les frais sont comptés."
+  },
+  "order_email": {
+    "title": "Envoi au fournisseur",
+    "off": "L’envoi des commandes par courriel est coupé.",
+    "open_settings": "L’activer dans les paramètres",
+    "prepare": "Préparer l’envoi",
+    "not_configured": "Le serveur de courriel n’est pas encore réglé sur cette installation.",
+    "document_failed": "Le document n’a pas pu être créé. Relancez-le dans les éditions ci-dessus.",
+    "document_waiting": "Création du document à joindre…",
+    "history": "Envois de cette commande",
+    "copy_of": "copie à {{copy}}",
+    "recipient": "Destinataire",
+    "copy": "Copie (facultatif)",
+    "language": "Langue du message",
+    "subject": "Objet",
+    "message": "Message",
+    "no_supplier_email": "La fiche du fournisseur n’a pas d’adresse de courriel.",
+    "attached": "Pièce jointe : {{reference}} (PDF).",
+    "replies": "Les réponses arriveront à {{address}}.",
+    "no_reply_address": "Indiquez l’adresse de réponse de votre société dans les paramètres.",
+    "outdated": "La commande ou la fiche du fournisseur a changé depuis ce document. Relisez-le, ou remplacez-le avant l’envoi.",
+    "again": "Ce document est déjà parti, ou son envoi est incertain. L’envoyer de nouveau.",
+    "send": "Envoyer",
+    "sending": "Envoi en cours…",
+    "result": {
+      "sent": "Commande envoyée à {{recipient}}.",
+      "uncertain": "Envoi incertain : vérifiez avec {{recipient}} avant de renvoyer.",
+      "failed": "Le message n’est pas parti."
+    },
+    "status": {
+      "pending": "En attente",
+      "sending": "En cours",
+      "sent": "Envoyé",
+      "uncertain": "Incertain",
+      "failed": "Échec"
+    },
+    "settings_title": "Commandes par courriel",
+    "settings_help": "L’acheteur relit le message et l’envoie lui-même depuis la fiche de la commande. Rien ne part tout seul à l’approbation.",
+    "enabled": "Permettre l’envoi des bons de commande par courriel",
+    "reply_to": "Adresse qui reçoit les réponses",
+    "reply_to_help": "Vide : le courriel de l’identité de la société.",
+    "default_copy": "Copie proposée (facultatif)",
+    "default_language": "Langue proposée",
+    "words_help": "Ces mots sont remplacés dans chaque message : {{words}}. Un texte vidé revient au texte d’origine.",
+    "invalid_settings": "Vérifiez les adresses. Une adresse de réponse est obligatoire pour activer l’envoi.",
+    "template_hint": "Le bon doit avoir un modèle publié.",
+    "open_templates": "Ouvrir les modèles de documents"
   }
 }

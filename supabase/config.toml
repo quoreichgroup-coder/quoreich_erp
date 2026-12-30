@@ -13,6 +13,10 @@ verify_jwt = false
 # The handler verifies the end-user token through Auth before touching a document.
 verify_jwt = false
 
+[functions.purchase-email]
+# The handler verifies the end-user token before service-role-only sending RPCs.
+verify_jwt = false
+
 [functions.ar-dunning]
 # The handler verifies the end-user token before service-role-only actor RPCs.
 verify_jwt = false

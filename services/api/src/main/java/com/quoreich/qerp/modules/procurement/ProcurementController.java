@@ -47,7 +47,7 @@ public class ProcurementController {
       "import_file_signatures",
       // V624 — alertes d'achat.
       "alert_late_orders", "alert_late_shipments", "alert_missing_document_days");
-  static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "currency", "lead_time_days",
+  static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "unit_id", "currency", "lead_time_days",
       "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
   static final Set<String> RULE = Set.of("item_id", "warehouse_id", "method", "reorder_point", "safety_stock", "order_qty", "max_qty", "active",
       "updated_at");
@@ -604,7 +604,8 @@ public class ProcurementController {
   @GetMapping("/supplier-items")
   @Operation(operationId = "listSupplierItems", summary = "Catalogue fournisseurs (prix, délais, minimum, multiple)")
   public JsonNode supplierItems() {
-    return sql.list("SELECT s.*, s.unit_price::text AS unit_price_text, s.min_order_qty::text AS min_order_qty_text, s.order_multiple::text AS order_multiple_text, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = s.supplier_id) x) AS supplier,"
+    return sql.list("SELECT s.*, s.unit_price::text AS unit_price_text, s.min_order_qty::text AS min_order_qty_text, s.order_multiple::text AS order_multiple_text,"
+        + " (SELECT jsonb_build_object('code', u.code) FROM public.inventory_units u WHERE u.id = s.unit_id) AS purchase_unit, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = s.supplier_id) x) AS supplier,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = s.item_id) x) AS item FROM public.supplier_items s ORDER BY s.created_at, s.id");
   }
 

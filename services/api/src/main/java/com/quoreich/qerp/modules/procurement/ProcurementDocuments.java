@@ -18,7 +18,8 @@ public class ProcurementDocuments {
 
   // Le numéro est attribué par la base (V370), jamais par le client.
   static final Set<String> GR = Set.of("po_id", "receipt_date", "warehouse_id");
-  static final Set<String> GR_LINE = Set.of("gr_id", "po_line_id", "item_id", "quantity_received", "quantity_rejected", "bin_id");
+  static final Set<String> GR_LINE = Set.of("gr_id", "po_line_id", "item_id", "quantity_received", "quantity_rejected", "bin_id",
+      "entry_unit_id", "entry_quantity");
 
   private final Sql sql;
   private final DocumentDrafts drafts;

@@ -51,7 +51,7 @@ import { usePurchaseOrders } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useAPInvoiceLines, usePOLinesToInvoice, useSaveAPInvoiceWithLines, type POLineToInvoice } from "@/hooks/use-ap-invoice-lines";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
-import { decimalPrice, decimalWireValue, documentPricesReady, invoicePriceFromOrder, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
+import { decimalPrice, decimalWireValue, documentPricesReady, inEntryUnit, invoicePriceFromOrder, measureLabel, orderLineToInvoice, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { apDueDate, isPristineAPLines, apTermsDate, resolveTermsDateBasis, TERMS_DATE_BASIS_LABELS, apEffectiveStatus, apInvoiceDaysOverdue, isTermsDateBasis } from "@/lib/ap-invoice-defaults";
 import { useTenantId } from "@/hooks/use-tenant";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
@@ -95,7 +95,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10);
 // Facture à lignes (V72) : lignes libres ou reprises de la commande (reçu non facturé, au prix commandé),
 // pied calculé, montant TTC de contrôle (celui de la facture papier) vérifié à la soumission.
 type APDraftLine = DraftLine & { poLineId: string | null; analytics?: LineAnalytics; accountId?: string | null };
-const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraftLine[] => rows.filter(line => line.remaining > 0).map(line => ({
+const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraftLine[] => rows.filter(line => line.remaining > 0).map(orderLineToInvoice).map(line => ({
   ...invoicePriceFromOrder(line, context), description: line.description, quantity: String(line.remaining),
   discountPct: "", taxCodeId: "", poLineId: line.po_line_id,
 }));
@@ -170,7 +170,7 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
   }, [savedLineAnalytics, loaded]);
   useEffect(() => {
     if (!edit || loaded || !linesLoaded) return;
-    setLines(editLines.length ? editLines.map((l) => {
+    setLines(editLines.length ? editLines.map(inEntryUnit).map((l) => {
       const quantity = storedDocumentQuantity(l);
       return { ...restorePriceSnapshot(l, { module: "ap", date: edit.invoice_date, supplierId: edit.supplier_id,
         currency: edit.currency || "" }, quantity), description: l.description, quantity,
@@ -444,8 +444,8 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               ? [{ label: tr("payables:transactions.line_label") }, { label: tr("payables:transactions.quantity"), align: "right" }, { label: tr("payables:transactions.unit_price_cur", { currency: (inv as any).currency }), align: "right" }, { label: tr("payables:transactions.net_cur", { currency: (inv as any).currency }), align: "right" }, { label: tr("payables:transactions.net_cur", { currency: base }), align: "right" }, { label: tr("payables:transactions.vat_cur", { currency: base }), align: "right" }]
               : [{ label: tr("payables:transactions.line_label") }, { label: tr("payables:transactions.quantity"), align: "right" }, { label: tr("payables:transactions.unit_price"), align: "right" }, { label: tr("payables:transactions.net"), align: "right" }, { label: tr("payables:transactions.vat"), align: "right" }]}
             rows={panelLines.map((l) => (inv as any).currency
-              ? [l.description, fmt(Number(l.quantity)), fmt(Number((l as any).fx_unit_price)), fmt(Number((l as any).fx_net_amount)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))]
-              : [l.description, fmt(Number(l.quantity)), fmt(Number(l.unit_price)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))])}
+              ? [l.description, measureLabel(l, fmt), fmt(Number((l as any).entry_unit_price ?? (l as any).fx_unit_price)), fmt(Number((l as any).fx_net_amount)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))]
+              : [l.description, measureLabel(l, fmt), fmt(Number((l as any).entry_unit_price ?? l.unit_price)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))])}
             emptyLines={tr("payables:transactions.header_only")}
             footer={[
               [tr("payables:transactions.total_net"), fmtCurrency(inv.subtotal)], [tr("payables:transactions.vat_deductible"), fmtCurrency(inv.tax_amount)],

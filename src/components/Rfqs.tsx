@@ -25,6 +25,7 @@ import { useRfqAction, useRfqDetail, useRfqs } from "@/hooks/use-rfq";
 import { exportTable } from "@/lib/table-export";
 import { DocumentPrintButtons, documentFileName, exportDocument } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
+import { measureLabel } from "@/lib/document-item-price";
 import { awardIssues, defaultChoices, needsReason, RFQ_STATUS, type RfqChoice, type RfqOffer } from "@/lib/rfq";
 
 const fmt = (n: unknown) => formatNumber(Number(n ?? 0));
@@ -38,7 +39,7 @@ function rfqLetter(rfq: any, supplierName: string, lines: any[], settings: Recor
     header: [[tr("procurement:rfq.recipient"), supplierName], [tr("procurement:shared.subject"), rfq.title || "—"], [tr("procurement:rfq.date_sent"), rfq.sent_at ? dateFr(String(rfq.sent_at).slice(0, 10)) : "—"],
       [tr("procurement:rfq.reply_before"), rfq.response_due ? dateFr(rfq.response_due) : "—"]] as [string, string][],
     columns: [{ label: tr("procurement:shared.line") }, { label: tr("procurement:rfq.description") }, { label: tr("procurement:shared.quantity"), align: "right" as const }, { label: tr("procurement:rfq.proposed_unit_price_excl_vat"), align: "right" as const }, { label: tr("procurement:rfq.lead_time_days"), align: "right" as const }],
-    rows: lines.map((l) => [String(l.line_no), String(l.description ?? ""), fmt(l.quantity), "", ""]),
+    rows: lines.map((l) => [String(l.line_no), String(l.description ?? ""), measureLabel(l, fmt), "", ""]),
     footer: [[tr("procurement:rfq.lines_requested"), String(lines.length)]] as [string, string][],
     amountInWords: false, bankDetails: false, draft: rfq.status === "draft" || rfq.status === "cancelled",
     notes: printNotes(settings, "rfq", rfq.notes,
@@ -298,7 +299,7 @@ function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, return
       <p id="rfq-quote-scroll-hint" className="text-xs text-muted-foreground sm:hidden">{t("rfq.scroll_table_horizontally_enter_prices")}</p>
       <div role="region" aria-label={t("rfq.quotation_prices_lead_times")} aria-describedby="rfq-quote-scroll-hint" tabIndex={0} className="relative max-w-full overflow-x-auto rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <Table scrollContainer={false} aria-label={t("rfq.supplier_quotation_prices")} className="w-full min-w-[36rem] text-sm"><thead className="bg-muted/30 text-muted-foreground"><tr><th className="p-3 text-left">{t("shared.line")}</th><th className="p-3 text-right">{t("rfq.qty")}</th><th className="p-3 text-right">{t("shared.unit_price")}</th><th className="p-3 text-right">{t("rfq.lead_time_days")}</th></tr></thead><tbody>{lines.map(l => <tr key={l.id} className="border-t">
-          <td className="p-3">{l.line_no}. {l.description}</td><td className="p-3 text-right tabular-nums">{fmt(l.quantity)}</td>
+          <td className="p-3">{l.line_no}. {l.description}</td><td className="p-3 text-right tabular-nums">{measureLabel(l, fmt)}</td>
           <td className="p-3"><Input aria-label={t("rfq.unit_price_line", { line_no: l.line_no })} className={`${fieldClass} ml-auto w-28 text-right`} inputMode="decimal" value={priceFor(l.id).price} onChange={e => setPrices({ ...prices, [l.id]: { ...priceFor(l.id), price: e.target.value } })} /></td>
           <td className="p-3"><Input aria-label={t("rfq.lead_time_line", { line_no: l.line_no })} className={`${fieldClass} ml-auto w-24 text-right`} inputMode="numeric" value={priceFor(l.id).lead} onChange={e => setPrices({ ...prices, [l.id]: { ...priceFor(l.id), lead: e.target.value } })} /></td>
         </tr>)}</tbody></Table>
