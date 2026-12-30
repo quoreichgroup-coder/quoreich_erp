@@ -482,6 +482,14 @@
       "ap_invoice_overdue": {
         "title": "Overdue invoice: {{number}}",
         "message": "{{supplier}}, overdue since {{day}}."
+      },
+      "purchase_contract_ending": {
+        "title": "Contract ending soon: {{number}}",
+        "message": "{{supplier}}, ends on {{day}}. Prepare an amendment or a new contract."
+      },
+      "purchase_contract_used": {
+        "title": "Contract almost used up: {{number}}",
+        "message": "{{supplier}}, {{pct}}% used."
       }
     }
   },

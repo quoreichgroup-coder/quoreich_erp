@@ -16,7 +16,9 @@ export type AttachmentDocType =
   // V433 : arrêt réel (dépôt réservé à qui déclare les arrêts).
   | "downtime_stop"
   // V555 : ordre de fabrication (dépôt réservé à qui prépare ou exécute les ordres).
-  | "production_order";
+  | "production_order"
+  // V654 : contrat-cadre fournisseur.
+  | "purchase_contract";
 
 export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = lazyValue(() => ({
   purchase_requisition: tr("platform:attachments.doc_type.purchase_requisition"), purchase_order: tr("platform:attachments.doc_type.purchase_order"), goods_receipt: tr("platform:attachments.doc_type.goods_receipt"), ap_invoice: tr("platform:attachments.doc_type.ap_invoice"),
@@ -27,6 +29,7 @@ export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = lazyValue(() =
   employee: tr("platform:attachments.doc_type.employee"), employee_movement: tr("platform:attachments.doc_type.employee_movement"),
   eam_equipment: tr("platform:attachments.doc_type.eam_equipment"), eam_notification: tr("platform:attachments.doc_type.eam_notification"), eam_work_order: tr("platform:attachments.doc_type.eam_work_order"),
   eam_task_list: tr("platform:attachments.doc_type.eam_task_list"), downtime_stop: tr("platform:attachments.doc_type.downtime_stop"), production_order: tr("platform:attachments.doc_type.production_order"),
+  purchase_contract: tr("platform:attachments.doc_type.purchase_contract"),
 }));
 
 /**

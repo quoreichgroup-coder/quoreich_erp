@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "652";
+  private static final String DERNIERE_MIGRATION = "655";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -187,6 +187,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "purchase_contracts", "purchase_contract_lines", "purchase_contract_events", "purchase_supplier_opinions",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
           "import_file_line_customs", "purchase_email_settings", "purchase_order_emails",
           // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
@@ -466,6 +468,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "purchase_contract_save", "purchase_contract_submit", "purchase_contract_decide", "purchase_contract_close", "purchase_contract_delete", "purchase_supplier_opinion_add", "purchase_supplier_scores",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
           "customs_duty_rate", "import_file_customs_lines", "import_file_customs", "set_import_line_customs", "estimate_import_duties", "is_email_address", "purchase_email_settings_read", "purchase_email_settings_save", "purchase_order_email_draft", "purchase_order_email_prepare", "purchase_order_email_claim", "purchase_order_email_finish",
           // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
@@ -1095,6 +1099,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "purchase_contracts/Lecture acheteurs", "purchase_contract_lines/Lecture acheteurs", "purchase_contract_events/Lecture acheteurs", "purchase_supplier_opinions/Lecture acheteurs", "document_attachments/Pièces jointes des contrats fournisseurs : module et droit",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
           "import_file_line_customs/Lecture société", "import_file_line_customs/Saisie habilitée", "purchase_email_settings/Lecture société", "purchase_order_emails/Lecture acheteurs",
           // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
@@ -1499,6 +1505,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "po_lines/trg_ab_po_line_contract",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
           "import_file_line_customs/trg_guard_import_file_line_customs", "requisition_lines/trg_a0_entry_unit", "po_lines/trg_a0_entry_unit", "gr_lines/trg_a0_entry_unit", "ap_invoice_lines/trg_a0_entry_unit", "rfq_lines/trg_a0_entry_unit", "supplier_items/trg_supplier_item_unit",
           // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
@@ -1857,6 +1865,8 @@ class SchemaMigrationIT {
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
+      // V653 à V655 — contrats fournisseurs et évaluation.
+      "purchase_contract_orders", "purchase_contract_line_usage", "purchase_contract_usage", "purchase_order_delivery",
           // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
           "ap_installment_status",
       // V372 — stock par site.

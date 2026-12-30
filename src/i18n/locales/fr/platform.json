@@ -502,7 +502,8 @@
       "eam_work_order": "Ordre de travail",
       "eam_task_list": "Gamme de maintenance",
       "downtime_stop": "Arrêt de production",
-      "production_order": "Ordre de fabrication"
+      "production_order": "Ordre de fabrication",
+      "purchase_contract": "Contrat fournisseur"
     },
     "category_refused": "Catégorie non enregistrée (droit « Paramétrer les pièces jointes » requis)",
     "toast": {

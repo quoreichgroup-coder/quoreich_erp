@@ -171,3 +171,21 @@ Réglages : **Approvisionnement → Paramètres → Contrôles et suivi**, et **
 3. Relisez le destinataire et le texte, puis cliquez sur **Envoyer**.
 
 L'historique reste sous la commande. Un envoi « incertain » est peut-être parti : demandez au fournisseur avant de recommencer.
+
+## 16. Signer un contrat avec un fournisseur
+
+1. **Approvisionnement → Transactions → Contrats**, puis **Nouveau contrat**.
+2. Choisissez le fournisseur, la période et les lignes avec leur prix. La quantité prévue et le montant plafond sont facultatifs.
+3. **Soumettre**. Une autre personne approuve.
+4. Dans une commande, le prix du contrat est repris. Au-delà du contrat, la commande l'indique.
+5. Pour changer un prix ou une quantité : **Préparer un avenant**, avec un motif. Il est approuvé à son tour.
+
+La fiche du contrat montre ce qui est commandé et ce qui reste.
+
+## 17. Lire la note d'un fournisseur
+
+1. **Comptes fournisseurs → Données de base** : ouvrez le fournisseur, onglet **Évaluation**.
+2. Chaque critère dit d'où vient son chiffre. Aucune note n'est donnée sous trois réceptions.
+3. Donnez votre avis de 1 à 5 si vous le souhaitez.
+
+Un retour demande maintenant sa cause. Seuls un défaut et une erreur de livraison baissent la note.

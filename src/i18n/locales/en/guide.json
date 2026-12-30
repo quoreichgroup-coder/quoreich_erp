@@ -1070,7 +1070,7 @@
             {
               "path": "/procurement/transactions",
               "name": "Transactions",
-              "desc": "Purchase requisitions, requests for quotation, purchase orders, receipts, returns, replenishment, delivery follow-up, import files, approval workflow"
+              "desc": "Purchase requisitions, requests for quotation, purchase orders, contracts, receipts, returns, replenishment, delivery follow-up, import files, approval workflow"
             },
             {
               "path": "/procurement/master-data",
@@ -1136,6 +1136,14 @@
             {
               "type": "p",
               "text": "For an import, “Estimate landed cost” adds freight, insurance, customs and other costs to the price, before saving. A missing element is named and the estimate stays incomplete."
+            },
+            {
+              "type": "p",
+              "text": "“Contracts” holds a price, quantity and limit for a period. The order picks up that price and flags an excess. A change goes through an approved amendment."
+            },
+            {
+              "type": "p",
+              "text": "The supplier sheet carries a score out of 100: delivery time, quantity, quality, price. A return asks for its cause. The score blocks no order."
             }
           ]
         },

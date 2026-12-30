@@ -8,7 +8,11 @@ import { tr } from "@/i18n";
 import { multiplyDecimalText, sumDecimalText } from "./decimal-text";
 import { decimalPrice, decimalWireValue, priceSnapshot, type DocumentPriceLine } from "./document-item-price";
 
-export type DraftDocLine = DocumentPriceLine & { requisition_line_id?: string | null };
+export type DraftDocLine = DocumentPriceLine & {
+  requisition_line_id?: string | null;
+  /** Ligne sans article reprise d'un contrat fournisseur (V654) ; pour un article, la base retrouve le contrat seule. */
+  contract_line_id?: string | null;
+};
 
 export const emptyDocLine = (): DraftDocLine => ({ description: "", quantity: "1", unitPrice: "" });
 
@@ -60,5 +64,5 @@ export function toLines(lines: DraftDocLine[]) {
   return lines
     .filter((l) => l.description.trim() !== "")
     .map((l) => ({ description: l.description.trim(), quantity: decimalWireValue(l.quantity), unitPrice: decimalPrice(l.unitPrice),
-      ...priceSnapshot(l), requisition_line_id: l.requisition_line_id }));
+      ...priceSnapshot(l), requisition_line_id: l.requisition_line_id, ...(l.contract_line_id && !l.item_id ? { contract_line_id: l.contract_line_id } : {}) }));
 }

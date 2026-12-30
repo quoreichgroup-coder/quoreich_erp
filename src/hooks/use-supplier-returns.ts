@@ -17,7 +17,7 @@ export type SupplierReturnLine = {
   quantity: number; unit_cost: number; replacement_expected: boolean;
 };
 export type SupplierReturn = {
-  id: string; return_number: string; gr_id: string; po_id: string; supplier_id: string; return_date: string; reason: string;
+  id: string; return_number: string; gr_id: string; po_id: string; supplier_id: string; return_date: string; reason: string; cause: string | null;
   replacement_expected: boolean; total_value: number; credit_note_id: string | null;
   supplier_name: string; gr_number: string; po_number: string; credit_note_number: string | null;
   lines: SupplierReturnLine[];
@@ -56,20 +56,20 @@ export function useCreateSupplierReturn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (p: {
-      grId: string; reason: string; date: string; lines: { gr_line_id: string; quantity: number }[];
+      grId: string; reason: string; cause: string; date: string; lines: { gr_line_id: string; quantity: number }[];
       replacement: boolean; invoiceId: string | null; supplierReference: string;
     }) => {
-      if (isApiEnabled()) return apiPost<string>("/api/v1/procurement/supplier-returns", { gr_id: p.grId, reason: p.reason, return_date: p.date, lines: p.lines,
+      if (isApiEnabled()) return apiPost<string>("/api/v1/procurement/supplier-returns", { gr_id: p.grId, reason: p.reason, cause: p.cause, return_date: p.date, lines: p.lines,
         replacement_expected: p.replacement, ap_invoice_id: p.invoiceId, supplier_reference: p.supplierReference || null });
       const { data, error } = await (supabase as any).rpc("create_supplier_return", {
         _gr_id: p.grId, _reason: p.reason, _return_date: p.date, _lines: p.lines, _replacement_expected: p.replacement,
-        _ap_invoice_id: p.invoiceId, _supplier_reference: p.supplierReference || null,
+        _ap_invoice_id: p.invoiceId, _supplier_reference: p.supplierReference || null, _cause: p.cause,
       });
       if (error) throw error;
       return data as string;
     },
     onSuccess: (_d, p) => {
-      for (const k of INVALIDER) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of [...INVALIDER, "supplier-scores", "purchase-contracts"]) qc.invalidateQueries({ queryKey: [k] });
       toast.success(p.invoiceId ? tr("payables:returns.saved_credited") : tr("payables:returns.saved"));
     },
     onError: (e: Error) => toast.error(e.message),

@@ -5,12 +5,13 @@ import { decimalPrice, decimalWireValue, documentPricesReady, inEntryUnit, measu
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
+import { PurchaseContractsPanel, SupplierContractLines } from "@/components/PurchaseContracts";
 import { ApprovalDelegations } from "@/components/ApprovalDelegations";
 import { ImportFiles } from "@/components/ImportFiles";
 import { LandedCostEstimate, OrderLandedCost } from "@/components/LandedCostEstimate";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { ExportMenu } from "@/components/ExportMenu";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 import { PageShell } from "@/components/PageShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -71,6 +72,7 @@ import { countsAsPurchase, purchaseStatus } from "@/lib/purchase-status";
 import { INCOTERMS } from "@/lib/supplier";
 import { useSupplierReturns } from "@/hooks/use-supplier-returns";
 import { useMyAccess } from "@/hooks/use-my-access";
+import type { DraftContract } from "@/lib/purchase-contracts";
 import { documentFooter, emptyDocLine, toLines, validateDocLines, type DraftDocLine } from "@/lib/document-lines";
 import { apiGet, isApiEnabled } from "@/api/client";
 
@@ -101,7 +103,7 @@ const toDraftLines = (rows: any[] | undefined, price: string, original: PriceCon
       const quantity = storedDocumentQuantity(l);
       return { id: l.id, description: l.description ?? "", quantity,
         unitPrice: String(l.price_amount ?? l.currency_price_text ?? l.base_price_text ?? l[price] ?? ""),
-        ...restorePriceSnapshot(l, original, quantity), requisition_line_id: l.requisition_line_id };
+        ...restorePriceSnapshot(l, original, quantity), requisition_line_id: l.requisition_line_id, contract_line_id: l.contract_line_id };
     })
     : [emptyDocLine()];
 
@@ -280,7 +282,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
       total: decimalWireValue(documentFooter(lines, foreign).totalText),
       tenant_id: tenantId,
       created_by: user.id,
-      lines: withAnalytics(lines).map((l) => ({ ...priceSnapshot(l), description: l.description, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics })),
+      lines: withAnalytics(lines).map((l) => ({ ...priceSnapshot(l), description: l.description, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics, contract_line_id: l.contract_line_id })),
       analytics,
     }, { onSuccess: () => { onOpenChange(false); reset(); } });
   };
@@ -335,6 +337,13 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
                 ? <p className="text-[10px] text-muted-foreground mt-0.5">{t("transactions.import_file_opened_approval_depending")}</p> : null}</div>
           </div>
           <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} foreign={foreign} />
+          {/* V654 : le prix du contrat est proposé sur chaque article ; ici, les lignes du contrat se reprennent d'un clic. */}
+          <SupplierContractLines supplierId={supplierId} date={orderDate} currency={currency || baseCurrency} onAdd={(line, contract) => {
+            const price = String(line.unit_price);
+            const added: DraftDocLine = { description: line.description, quantity: "1", unitPrice: price, item_id: line.item_id, entry_unit_id: line.item_id ? line.unit_id : null, price_unit: line.unit_code,
+              price_currency: contract.currency, price_amount: price, price_source: line.item_id ? "contract" : "manual", contract_line_id: line.id };
+            setLines((current) => [...current.filter((l) => l.description.trim() || l.unitPrice), added]);
+          }} />
           <LandedCostEstimate chosenType={supplyType} input={{ supplier_id: supplierId, date: orderDate, incoterm: incoterm || null, currency: fx.currency, exchange_rate: rateN && rateN > 0 ? fx.exchange_rate : null,
             lines: lines.map((l) => ({ item_id: l.item_id ?? null, description: l.description.trim(), ...toBaseLine(l, catalogue.data) })) }} />
           <AnalyticSelectors date={orderDate} value={analytics} idPrefix="po"
@@ -559,7 +568,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
 
 // ── Lecture d'une pièce d'achat : en-tête, lignes, pied ───────────────
 const DOC_KINDS = ["pr", "po", "gr"] as const;
-const TABS = ["requisitions", "rfq", "po", "gr", "returns", "replenishment", "followup", "imports", "workflow", "posting"];
+const TABS = ["requisitions", "rfq", "contracts", "po", "gr", "returns", "replenishment", "followup", "imports", "workflow", "posting"];
 type DocView = { kind: "pr" | "po" | "gr"; doc: any } | null;
 
 function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers = [], warehouses = [], canIssuePO = false, base = "XOF", guide, returnFocusRef, printSettings = null }: {
@@ -612,8 +621,12 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     footer = foreign
       ? [[t("transactions.total_excl_vat", { currency }), `${fmt(Math.round(fxTotal * 100) / 100)} ${currency}`, true], [t("transactions.equivalent_excl_vat"), `${fmt(Math.round(total))} ${base}`]]
       : [[t("transactions.total_excl_vat_2"), `${fmt(total)} ${base}`, true]];
-    // Suivi interne de la réception : affiché à l'écran, jamais imprimé sur la pièce envoyée au fournisseur.
-    progress = (
+    const contracts = [...new Map(lines.flatMap((l: any) => l.contract_line?.contract ? [[l.contract_line.contract.id, l.contract_line.contract.contract_number] as const] : [])).entries()];
+    // Suivi interne de la réception et du contrat : affiché à l'écran, jamais imprimé sur la pièce envoyée au fournisseur.
+    progress = (<>
+      {contracts.length > 0 && <p className="text-xs text-muted-foreground" data-testid="po-contracts-cited">{t("contracts.cited")} {contracts.map(([id, number]) =>
+        <Link key={id} className="mr-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0" to={`/procurement/transactions?tab=contracts&contract=${id}`}>{number}</Link>)}</p>}
+      {doc.contract_warning && <p role="note" className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs" data-testid="po-contract-warning">{doc.contract_warning}</p>}
       <p className="text-xs text-muted-foreground" data-testid="po-reception-progress">
         {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(lines.reduce((s, l) => s + l.remaining * Number(l.unit_cost), 0)), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
         {lines.some((l) => Number(l.quantity_closed ?? 0) > 0) && <span className="block" data-testid="po-closed-remainder">
@@ -623,7 +636,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
           {t(c.event === "closed" ? "remainder.history_closed" : "remainder.history_reopened", { date: d(String(c.created_at).slice(0, 10)), reason: c.reason })}
         </span>)}
       </p>
-    );
+    </>);
   } else {
     const po = pos.find((p) => p.id === doc.po_id);
     const poLines = new Map((po?.lines ?? []).map((l: any) => [l.id, l]));
@@ -703,6 +716,8 @@ export default function ProcurementTransactions() {
     setReceiptPoId(po.id);
     setShowCreateGR(true);
   };
+  const [contractStart, setContractStart] = useState<Partial<DraftContract> | null>(null);
+  const contractStarted = useCallback(() => setContractStart(null), []);
   const [convertPR, setConvertPR] = useState<any | null>(null);
   const { data: suppliers } = useSuppliers();
   const { data: docWarehouses = [] } = useWarehouses();
@@ -792,10 +807,11 @@ export default function ProcurementTransactions() {
 
       {openKind && <MissingDocument requested={address.get(openKind)} found={!!linked} reading={readingLinked} />}
 
-      <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next, pr: null, po: null, gr: null, file: null, rfq: null, return: null, view: null, section: null })}>
+      <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next, pr: null, po: null, gr: null, file: null, rfq: null, contract: null, return: null, view: null, section: null })}>
         <TabsList className="mb-4">
           <TabsTrigger value="requisitions" className="gap-1.5"><ShoppingCart className="w-3.5 h-3.5" />{t("shared.purchase_requisitions_2", { count: prs.length })}</TabsTrigger>
           <TabsTrigger value="rfq">{t("shared.requests_for_quotation")}</TabsTrigger>
+          <TabsTrigger value="contracts">{t("contracts.tab")}</TabsTrigger>
           <TabsTrigger value="po" className="gap-1.5"><Package className="w-3.5 h-3.5" />{t("shared.purchase_orders_2", { count: pos.length })}</TabsTrigger>
           <TabsTrigger value="gr" className="gap-1.5"><Truck className="w-3.5 h-3.5" />{t("transactions.receipts", { count: grs.length })}</TabsTrigger>
           <TabsTrigger value="returns" className="gap-1.5"><Undo2 className="w-3.5 h-3.5" />{t("transactions.returns", { count: supplierReturns.length })}</TabsTrigger>
@@ -831,7 +847,12 @@ export default function ProcurementTransactions() {
         {/* Réapprovisionnement (V54) */}
         {/* Demandes de prix et comparatif fournisseurs (V139) */}
         <TabsContent value="rfq">
-          <RfqPanel suppliers={(suppliers ?? []) as any[]} requisitions={prs as any[]} />
+          <RfqPanel suppliers={(suppliers ?? []) as any[]} requisitions={prs as any[]} onContract={(draft) => { setContractStart(draft); setAddress({ tab: "contracts", rfq: null, contract: null }); }} />
+        </TabsContent>
+
+        {/* Contrats-cadres fournisseurs (V653) */}
+        <TabsContent value="contracts">
+          <PurchaseContractsPanel suppliers={(suppliers ?? []) as any[]} start={contractStart} onStarted={contractStarted} />
         </TabsContent>
 
         <TabsContent value="replenishment">

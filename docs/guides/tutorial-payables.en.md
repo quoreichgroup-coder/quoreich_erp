@@ -171,3 +171,21 @@ Settings: **Procurement → Settings → Controls and follow-up**, and **Payable
 3. Check the recipient and the text, then send.
 
 The history stays under the order. An "uncertain" email may have left: ask the supplier before sending again.
+
+## 16. Sign a contract with a supplier
+
+1. **Procurement → Transactions → Contracts**, then **New contract**.
+2. Choose the supplier, the period and the lines with their price. The planned quantity and the amount limit are optional.
+3. **Submit**. Someone else approves it.
+4. An order picks up the contract price. Beyond the contract, the order says so.
+5. To change a price or quantity: **Prepare an amendment**, with a reason. It is approved in turn.
+
+The contract sheet shows what is ordered and what is left.
+
+## 17. Read a supplier's score
+
+1. **Accounts payable → Master data**: open the supplier, **Evaluation** tab.
+2. Each criterion says where its figure comes from. No score is given under three receipts.
+3. Give your opinion from 1 to 5 if you wish.
+
+A return now asks for its cause. Only a defect or a delivery error lowers the score.
