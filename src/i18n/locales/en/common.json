@@ -458,6 +458,30 @@
       "downtime_shift_not_received": {
         "title": "Handover not received: {{line}} {{shift}}",
         "message": "The record of {{day}} has not been received by the next team."
+      },
+      "purchase_order_late": {
+        "title": "Late order: {{number}}",
+        "message": "{{supplier}} was due to deliver on {{day}}. Contact the supplier or reschedule the delivery."
+      },
+      "purchase_shipment_late": {
+        "title": "Late shipment: {{number}}",
+        "message": "Arrival was expected on {{day}} and has not been recorded."
+      },
+      "purchase_shipment_delayed": {
+        "title": "Arrival postponed: {{number}}",
+        "message": "New expected arrival: {{day}}."
+      },
+      "purchase_document_missing": {
+        "title": "Missing document: {{number}}",
+        "message": "Required before customs clearance: {{documents}}."
+      },
+      "ap_invoice_due": {
+        "title": "Invoice to pay: {{number}}",
+        "message": "{{supplier}}, due on {{day}}."
+      },
+      "ap_invoice_overdue": {
+        "title": "Overdue invoice: {{number}}",
+        "message": "{{supplier}}, overdue since {{day}}."
       }
     }
   },

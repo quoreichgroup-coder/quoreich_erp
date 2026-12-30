@@ -1,7 +1,10 @@
 import { PageHeader } from "@/components/PageHeader";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Attachments } from "@/components/Attachments";
+import { SupplierSheet } from "@/components/SupplierSheet";
+import { MissingDocument } from "@/components/ListSearch";
+import { rowButton, useAddress } from "@/hooks/use-address";
 import { SupplierAccountField } from "@/components/SupplierAccountField";
 import { AccountSetSelect } from "@/components/AccountSets";
 import { WithholdingSelect } from "@/components/Withholding";
@@ -92,9 +95,14 @@ function ChangeLog({ supplierId }: { supplierId: string }) {
 }
 
 const Suppliers = () => {
-  useTranslation(["payables", "procurement", "maintenance"]);
+  useTranslation(["payables", "procurement", "maintenance", "platform", "inventory"]);
   const base = useBaseCurrency();
-  const { data: suppliers = [], isLoading } = useSuppliers();
+  const { data: suppliers = [], isLoading, isFetching } = useSuppliers();
+  // La fiche ouverte et son onglet sont dans l'adresse : un lien ou un rechargement les retrouve.
+  const [address, setAddress] = useAddress();
+  const sheetTrigger = useRef<HTMLButtonElement | null>(null);
+  const openSheet = (s: Supplier, trigger: HTMLButtonElement | null) => { sheetTrigger.current = trigger; setAddress({ supplier: s.id, section: null }); };
+  const viewed = suppliers.find((s) => s.id === address.get("supplier"));
   const createSupplier = useCreateSupplier();
   const updateSupplier = useUpdateSupplier();
   const deleteSupplier = useDeleteSupplier();
@@ -173,10 +181,12 @@ const Suppliers = () => {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <LedgerList<Supplier> id="suppliers" rows={filtered} scope={search} rowKey={(s) => s.id} rowTestId="supplier-row" label={tr("payables:suppliers.directory")}
+          <LedgerList<Supplier> id="suppliers" rows={filtered} scope={search} rowKey={(s) => s.id} rowTestId="supplier-row" onRow={(s) => openSheet(s, rowButton(s.name))} label={tr("payables:suppliers.directory")}
             empty={isLoading ? <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" /> : tr("payables:suppliers.empty")}
             columns={[
-              text("name", tr("payables:suppliers.col_name"), (s) => s.name, { kind: "primary", cellClassName: "font-medium" }),
+              text("name", tr("payables:suppliers.col_name"), (s) => s.name, { kind: "primary", cellClassName: "font-medium",
+                cell: (s) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-medium md:min-h-0"
+                  onClick={(event) => { event.stopPropagation(); openSheet(s, event.currentTarget); }}>{s.name}</Button> }),
               text("contact", tr("payables:suppliers.col_contact"), (s) => s.contact_name || s.email || s.phone, { wide: true, cellClassName: "text-muted-foreground [overflow-wrap:anywhere]" }),
               text("tax", tr("payables:suppliers.col_tax"), (s) => s.tax_id, { cellClassName: "font-mono text-muted-foreground" }),
               text("city", tr("payables:suppliers.col_city"), (s) => [s.city, s.country].filter(Boolean).join(", ")),
@@ -187,7 +197,7 @@ const Suppliers = () => {
               { key: "status", label: tr("payables:suppliers.col_status"), filter: "values", text: statusLabel,
                 cell: (s) => <StatusBadge status={s.status === "active" ? "success" : "neutral"} label={statusLabel(s)} /> },
               { key: "actions", label: tr("payables:suppliers.col_actions"), kind: "actions", pin: "end", headClassName: "text-right", cell: (s) => (
-                <div className="flex flex-wrap items-center justify-end gap-1">
+                <div className="flex flex-wrap items-center justify-end gap-1" onClick={(event) => event.stopPropagation()}>
                   {canManage && <Button variant="ghost" size="icon" className="md:h-8 md:w-8" aria-label={tr("payables:suppliers.edit", { name: s.name })} onClick={() => openEdit(s)}><Pencil className="w-4 h-4 text-muted-foreground" /></Button>}
                   {canDelete && <Button variant="ghost" size="icon" className="md:h-8 md:w-8" aria-label={tr("payables:suppliers.delete", { name: s.name })} onClick={() => setDeleting(s)}><Trash2 className="w-4 h-4 text-destructive" /></Button>}
                 </div>) },
@@ -195,8 +205,12 @@ const Suppliers = () => {
         </CardContent>
       </Card>
 
+      <MissingDocument requested={address.get("supplier")} found={!!viewed} reading={isLoading || isFetching} />
+      {viewed && <SupplierSheet key={viewed.id} supplier={viewed} section={address.get("section")} returnFocusRef={sheetTrigger} canSeeHistory={canVerify || canDelete} onSection={(section) => setAddress({ section })}
+        onClose={() => setAddress({ supplier: null, section: null })} onEdit={canManage ? () => { setAddress({ supplier: null, section: null }); openEdit(viewed); } : undefined} />}
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <SidePanelContent size="document">
+        {dialogOpen && <SidePanelContent size="document">
           <DialogHeader>
             <DialogTitle>{editing ? tr("payables:suppliers.form_edit", { name: editing.name }) : tr("payables:suppliers.form_new")}</DialogTitle>
             <DialogDescription className="text-xs">{tr("payables:suppliers.form_hint")}</DialogDescription>
@@ -292,7 +306,7 @@ const Suppliers = () => {
               {(createSupplier.isPending || updateSupplier.isPending) ? <Loader2 className="w-4 h-4 animate-spin" /> : editing ? tr("payables:suppliers.save") : tr("payables:suppliers.create")}
             </Button>
           </DialogFooter>
-        </SidePanelContent>
+        </SidePanelContent>}
       </Dialog>
 
       <Dialog open={!!deleting} onOpenChange={(o) => { if (!o) setDeleting(null); }}>

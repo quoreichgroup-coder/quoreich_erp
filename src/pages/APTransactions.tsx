@@ -20,7 +20,10 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useS
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { useMemo, useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { useAddress } from "@/hooks/use-address";
+import { MissingDocument } from "@/components/ListSearch";
+import { apApprovalLabel as approvalLabel, apApprovalTone as approvalType, apStatusLabel as statusLabel, apStatusTone as statusType } from "@/lib/ap-status";
 import { backToStatement, readPrefill } from "@/lib/treasury-entry";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -84,22 +87,6 @@ const Loading = () => <Loader2 className="mx-auto h-5 w-5 animate-spin text-mute
 const fmt = (n: number) => formatNumber(n);
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-function statusLabel(s: string) {
-  const known = ["draft", "open", "partially_paid", "paid", "overdue", "cancelled"];
-  return known.includes(s) ? tr(`payables:transactions.status_${s}`) : s;
-}
-function statusType(s: string) {
-  const map: Record<string, string> = { draft: "info", open: "info", partially_paid: "warning", paid: "success", overdue: "error" };
-  return map[s] || "info";
-}
-function approvalLabel(s: string) {
-  const known = ["draft", "pending", "submitted", "approved", "rejected"];
-  return known.includes(s) ? tr(`payables:transactions.approval_${s}`) : s;
-}
-function approvalType(s: string) {
-  const map: Record<string, string> = { draft: "info", pending: "info", submitted: "warning", approved: "success", rejected: "error" };
-  return map[s] || "info";
-}
 
 /* ──────── CREATE INVOICE DIALOG ──────── */
 // Facture à lignes (V72) : lignes libres ou reprises de la commande (reçu non facturé, au prix commandé),
@@ -792,26 +779,27 @@ function APTransactionsContent() {
   useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
   const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
+  // La facture ouverte est dans l'adresse : une alerte, la fiche du fournisseur ou un rechargement la retrouvent.
+  const [searchParams, setAddress] = useAddress();
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const openEditInvoice = (inv: APInvoice, trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditInv(inv); };
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
   const settlementTrigger = useRef<HTMLButtonElement | null>(null);
   const advanceTrigger = useRef<HTMLButtonElement | null>(null);
-  const openInvoice = (inv: APInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setSelectedInv(inv); };
-  const { data: invoices = [], isLoading } = useAPInvoices();
+  const openInvoice = (inv: APInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setAddress({ invoice: inv.id }); };
+  const { data: invoices = [], isLoading, isFetching } = useAPInvoices();
+  const selectedInv = invoices.find((i) => i.id === searchParams.get("invoice"));
   const { data: suppliers = [] } = useSuppliers();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [approvalFilter, setApprovalFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
-  const [selectedInv, setSelectedInv] = useState<APInvoice | null>(null);
   const [settlementOpen, setSettlementOpen] = useState(false);
   const [paymentInv, setPaymentInv] = useState<APInvoice | null>(null);
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [newInvoiceBatch, setNewInvoiceBatch] = useState<string>();
   const [editInv, setEditInv] = useState<APInvoice | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
   const TABS = ["invoices", "batches", "payments", "credit-notes", "approvals", "opening", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const { data: approvals = [] } = useAPInvoiceApprovals();
@@ -903,7 +891,8 @@ function APTransactionsContent() {
       </div>
 
       {/* Une pièce par onglet, comme Approvisionnement (standard de présentation des modules). */}
-      <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); sp.delete("batch"); return sp; }, { replace: true })}>
+      <MissingDocument requested={searchParams.get("invoice")} found={!!selectedInv} reading={isLoading || isFetching} />
+      <Tabs value={tab} onValueChange={(v) => setAddress({ tab: v, batch: null })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="invoices">{tr("payables:transactions.tab_invoices", { count: invoices.length })}</TabsTrigger>
           <TabsTrigger value="batches">{tr("payables:batches.tab")}</TabsTrigger>
@@ -961,7 +950,7 @@ function APTransactionsContent() {
         <TabsContent value="batches">
           {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("payables:batches.loading")}</p> : <APInvoiceBatches invoices={invoices} canWrite={(myAccess?.permissions ?? []).includes("ap.invoice")}
             openBatchId={searchParams.get("batch")} onOpenInvoice={openInvoice}
-            onOpenBatch={(id) => setSearchParams((sp) => { if (id) sp.set("batch", id); else sp.delete("batch"); return sp; }, { replace: true })}
+            onOpenBatch={(id) => setAddress({ batch: id ?? null })}
             onNewInvoice={(b, trigger) => { createTrigger.current = trigger; setNewInvoiceBatch(b.auto_period ? undefined : b.id); setShowCreateInvoice(true); }}
             bulkBar={(sel, submit, extra) => <APBulkBar sel={sel} approvals={approvals} onSubmit={submit} extra={extra} />} />}
         </TabsContent>
@@ -1004,10 +993,10 @@ function APTransactionsContent() {
         <InvoicePanel
           returnFocusRef={invoiceTrigger}
           approvals={approvals}
-          onEdit={trigger => openEditInvoice(invoices.find(i => i.id === selectedInv.id) ?? selectedInv, trigger)}
-          inv={invoices.find((i) => i.id === selectedInv.id) ?? selectedInv}
-          onClose={() => setSelectedInv(null)}
-          onCreatePayment={() => { settlementTrigger.current = invoiceTrigger.current; invoiceTrigger.current = null; setPaymentInv(selectedInv); setSettlementOpen(true); setSelectedInv(null); }}
+          onEdit={trigger => openEditInvoice(selectedInv, trigger)}
+          inv={selectedInv}
+          onClose={() => setAddress({ invoice: null })}
+          onCreatePayment={() => { settlementTrigger.current = invoiceTrigger.current; invoiceTrigger.current = null; setPaymentInv(selectedInv); setSettlementOpen(true); setAddress({ invoice: null }); }}
         />
       )}
 

@@ -68,6 +68,10 @@ function useImportData<T>(key: unknown[], api: string | null, cloud: () => Promi
   });
 }
 
+/** Dossiers de la société ; sur site `po_ids`, dans le nuage `orders`. */
+export const useImportFiles = (enabled = true) => useImportData<any[]>(["import-files"], `${P}/import-files`,
+  () => db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), forwarder:suppliers!import_files_forwarder_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }), enabled);
+
 function useImportMutation<I>(run: (i: I) => Promise<unknown>, success: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -84,8 +88,7 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
   const { t } = useTranslation(["procurement", "maintenance"]);
   const access = useMyAccess();
   const canEdit = access.data?.permissions.includes("procurement.import") ?? false;
-  const files = useImportData<any[]>(["import-files"], `${P}/import-files`,
-    () => db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), forwarder:suppliers!import_files_forwarder_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }));
+  const files = useImportFiles();
   const [address, setAddress] = useAddress();
   const [search, setSearch] = useState("");
   const detailTrigger = useRef<HTMLButtonElement | null>(null);

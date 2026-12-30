@@ -11,7 +11,8 @@ export interface AlertContent {
   params?: Record<string, string> | null;
 }
 
-const TRANSLATED = ["downtime_stop_open", "downtime_shift_to_approve", "downtime_shift_not_received"];
+const TRANSLATED = ["downtime_stop_open", "downtime_shift_to_approve", "downtime_shift_not_received",
+  "purchase_order_late", "purchase_shipment_late", "purchase_shipment_delayed", "purchase_document_missing", "ap_invoice_due", "ap_invoice_overdue"];
 
 export function alertText(alert: AlertContent, t: TFunction): { title: string; message: string } {
   if (!alert.params || !TRANSLATED.includes(alert.alert_type)) return { title: alert.title, message: alert.message };

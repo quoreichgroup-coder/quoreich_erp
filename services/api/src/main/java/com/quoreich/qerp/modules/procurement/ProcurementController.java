@@ -44,7 +44,9 @@ public class ProcurementController {
       // V160 — impression des pièces d'achat.
       "print_requisition_terms", "print_po_terms", "print_receipt_terms", "print_rfq_terms", "print_return_terms", "print_signatures",
       "requisition_signatures", "po_signatures", "receipt_signatures", "rfq_signatures", "rfq_comparison_signatures", "return_signatures",
-      "import_file_signatures");
+      "import_file_signatures",
+      // V624 — alertes d'achat.
+      "alert_late_orders", "alert_late_shipments", "alert_missing_document_days");
   static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "currency", "lead_time_days",
       "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
   static final Set<String> RULE = Set.of("item_id", "warehouse_id", "method", "reorder_point", "safety_stock", "order_qty", "max_qty", "active",
@@ -410,6 +412,14 @@ public class ProcurementController {
     return sql.list("SELECT * FROM public.customs_estimate(?, ?, ?)", country, category, cif);
   }
 
+  @PostMapping("/landed-cost-estimate")
+  @Operation(operationId = "estimateLandedCost", summary = "Coût rendu estimé d'un achat avant commande : frais selon les règles, droits, coût unitaire (V623)")
+  public JsonNode landedCostEstimate(@RequestBody Map<String, Object> b) {
+    return sql.call("landed_cost_estimate", args("_supplier", b.get("supplier_id"), "_lines", b.get("lines"), "_currency", b.get("currency"),
+        "_rate", b.get("exchange_rate"), "_date", b.getOrDefault("date", java.time.LocalDate.now().toString()), "_transport_mode", b.get("transport_mode"),
+        "_incoterm", b.get("incoterm"), "_country", b.get("country")));
+  }
+
   // ─── Catégorie TEC par article ou catégorie d'article (V205) ───
   @GetMapping("/import-files/{id}/tec-suggestion")
   @Operation(operationId = "listImportTecSuggestion", summary = "Valeur des marchandises du dossier par catégorie TEC des articles (vide = non classé)")
@@ -439,7 +449,7 @@ public class ProcurementController {
   // ─── Processus d'importation sans fichier Excel (V132) ───
   static final Set<String> IMPORT_SETTINGS = Set.of("number_format", "mode_codes", "auto_transit_transfers", "default_consolidation_warehouse_id",
       "default_transit_warehouse_id", "default_destination_warehouse_id", "updated_at", "updated_by",
-      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file");
+      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file", "estimate_follow_incoterm");
   static final Set<String> COST_RULE = Set.of("cost_type_id", "transport_mode", "supplier_id", "method", "value", "is_active");
 
   @GetMapping("/import-files/{id}/cost-comparison")

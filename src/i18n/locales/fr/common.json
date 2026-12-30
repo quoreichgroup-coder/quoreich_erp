@@ -458,6 +458,30 @@
       "downtime_shift_not_received": {
         "title": "Passation non reçue : {{line}} {{shift}}",
         "message": "Le relevé du {{day}} n'a pas été reçu par l'équipe suivante."
+      },
+      "purchase_order_late": {
+        "title": "Commande en retard : {{number}}",
+        "message": "{{supplier}} devait livrer le {{day}}. Relancez le fournisseur ou replanifiez la livraison."
+      },
+      "purchase_shipment_late": {
+        "title": "Expédition en retard : {{number}}",
+        "message": "Arrivée attendue le {{day}}, toujours pas enregistrée."
+      },
+      "purchase_shipment_delayed": {
+        "title": "Arrivée repoussée : {{number}}",
+        "message": "Nouvelle arrivée prévue le {{day}}."
+      },
+      "purchase_document_missing": {
+        "title": "Pièce manquante : {{number}}",
+        "message": "Exigée avant le dédouanement : {{documents}}."
+      },
+      "ap_invoice_due": {
+        "title": "Facture à payer : {{number}}",
+        "message": "{{supplier}}, échéance le {{day}}."
+      },
+      "ap_invoice_overdue": {
+        "title": "Facture échue : {{number}}",
+        "message": "{{supplier}}, échéance dépassée depuis le {{day}}."
       }
     }
   },
