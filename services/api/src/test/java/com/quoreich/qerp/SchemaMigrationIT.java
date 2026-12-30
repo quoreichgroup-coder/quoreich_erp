@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "614";
+  private static final String DERNIERE_MIGRATION = "615";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -497,6 +497,7 @@ class SchemaMigrationIT {
           "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
           "check_availability_on_production_order", // V384
+          "procurement_recall", "ap_invoice_recall", // V615
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
           "revalue_receipt_layers", // V551

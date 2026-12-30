@@ -117,6 +117,9 @@ class PayableApiIT {
     assertThat(Integer.parseInt(levels.trim())).isGreaterThanOrEqualTo(1);
     mvc.perform(patch("/api/v1/ap/invoices/" + id).with(as(COMPTABLE)).contentType(MediaType.APPLICATION_JSON).content("{\"total\":5}"))
         .andExpect(status().is(422));
+    envoyer("/api/v1/ap/invoices/" + id + "/recall", "{\"reason\":\"Montant à revoir\"}", COMPTABLE, 200);
+    mvc.perform(patch("/api/v1/ap/invoices/" + id).with(as(COMPTABLE)).contentType(MediaType.APPLICATION_JSON).content("{\"invoice_number\":\"FA-API-1B\"}"))
+        .andExpect(status().isOk());
 
     mvc.perform(get("/api/v1/ap/settings/general").with(as(COMPTABLE))).andExpect(status().isOk()).andExpect(jsonPath("$.tenant_id").value(A));
     mvc.perform(get("/api/v1/ap/settings/payment-methods").with(as(COMPTABLE))).andExpect(status().isOk());

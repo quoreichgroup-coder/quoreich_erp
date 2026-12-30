@@ -154,6 +154,12 @@ public class PayableController {
     return sql.call("ap_invoice_submit", args("_id", id));
   }
 
+  @PostMapping("/invoices/{id}/recall")
+  @Operation(operationId = "recallApInvoice", summary = "Rappeler en brouillon une facture soumise (son auteur, V615)")
+  public JsonNode recall(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+    return sql.call("ap_invoice_recall", args("_id", id, "_reason", body == null ? null : body.get("reason")));
+  }
+
   @GetMapping("/invoice-approvals")
   @Operation(operationId = "listApInvoiceApprovals", summary = "Files d'approbation des factures fournisseurs")
   public JsonNode approvals() {

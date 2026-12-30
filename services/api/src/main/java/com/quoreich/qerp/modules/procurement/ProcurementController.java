@@ -122,6 +122,12 @@ public class ProcurementController {
     return sql.call("procurement_cancel", args("_doc_type", docType, "_doc_id", id, "_reason", body.get("reason")));
   }
 
+  @PostMapping("/documents/{docType}/{id}/recall")
+  @Operation(operationId = "recallProcurementDocument", summary = "Rappeler en brouillon une pièce soumise (son auteur, V615)")
+  public JsonNode recall(@PathVariable String docType, @PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+    return sql.call("procurement_recall", args("_doc_type", docType, "_doc_id", id, "_reason", body == null ? null : body.get("reason")));
+  }
+
   @PostMapping("/requisitions/{id}/convert")
   @Operation(operationId = "convertRequisition", summary = "Convertir une demande approuvée en commande")
   public JsonNode convert(@PathVariable UUID id, @RequestBody Map<String, Object> body) {

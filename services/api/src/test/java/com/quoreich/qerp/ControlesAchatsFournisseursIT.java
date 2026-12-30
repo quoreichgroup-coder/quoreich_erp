@@ -149,6 +149,37 @@ class ControlesAchatsFournisseursIT {
         .isEqualTo(SAISIE + " Factures fournisseurs : author_and_editors → none");
   }
 
+  @Test
+  @DisplayName("V615 : l'auteur, lui seul, rappelle sa pièce soumise ; les accords donnés tombent ; une pièce décidée ne se rappelle pas")
+  void rappelParLAuteur() throws SQLException {
+    owner("INSERT INTO ap_approval_thresholds (tenant_id, level, max_amount, approver, sla_hours, doc_types) VALUES ('" + A + "', 'L1', 10, 'Niveau 1', 24, 'Facture'), ('"
+        + A + "', 'L2', NULL, 'Niveau 2', 24, 'Facture')");
+    String f = facture(SAISIE, SAISIE, null, "1000");
+    assertThatThrownBy(() -> asUser(SAISIE, "SELECT ap_invoice_recall('" + f + "')::text")).hasMessageContaining("seule une facture soumise");
+    asUser(SAISIE, "SELECT ap_invoice_submit('" + f + "')::text");
+    asUser(TIERS, decisionFacture(f));
+    assertThatThrownBy(() -> asUser(AUTRE, "SELECT ap_invoice_recall('" + f + "')::text")).hasMessageContaining("Seul l'auteur");
+    assertThatThrownBy(() -> asUser(PostgresFixture.BETA_USER, "SELECT ap_invoice_recall('" + f + "')::text")).isInstanceOf(SQLException.class);
+    asUser(SAISIE, "SELECT ap_invoice_recall('" + f + "', 'Prix à revoir')::text");
+    assertThat(texte("SELECT i.approval_status || ' ' || i.status || ' ' || a.comment FROM ap_invoices i JOIN ap_invoice_approvals a ON a.invoice_id = i.id"
+        + " WHERE i.id = '" + f + "' AND a.status = 'skipped'")).isEqualTo("draft draft Rappelée par l'auteur : Prix à revoir");
+    asUser(SAISIE, "UPDATE ap_invoice_lines SET unit_price = 900 WHERE invoice_id = '" + f + "' RETURNING id::text");
+    assertThat(asUser(SAISIE, "SELECT ap_invoice_submit('" + f + "')::text")).as("deux niveaux, file vierge").isEqualTo("2");
+    assertThat(texte("SELECT count(*)::text FROM ap_invoice_approvals WHERE invoice_id = '" + f + "' AND status = 'pending'")).isEqualTo("2");
+    asUser(TIERS, decisionFacture(f));
+    asUser(AUTRE, decisionFacture(f));
+    assertThatThrownBy(() -> asUser(SAISIE, "SELECT ap_invoice_recall('" + f + "')::text")).hasMessageContaining("seule une facture soumise");
+
+    String po = commande(SAISIE, SAISIE);
+    asUser(SAISIE, "SELECT procurement_submit('PO', '" + po + "')::text");
+    assertThatThrownBy(() -> asUser(AUTRE, "SELECT procurement_recall('PO', '" + po + "')::text")).hasMessageContaining("Seul l'auteur");
+    asUser(SAISIE, "SELECT procurement_recall('PO', '" + po + "')::text");
+    asUser(SAISIE, "UPDATE po_lines SET quantity = 11 WHERE po_id = '" + po + "' RETURNING id::text");
+    asUser(SAISIE, "SELECT procurement_submit('PO', '" + po + "')::text");
+    asUser(TIERS, decisionAchat("PO", po, true));
+    assertThatThrownBy(() -> asUser(SAISIE, "SELECT procurement_recall('PO', '" + po + "')::text")).hasMessageContaining("en attente d'approbation");
+  }
+
   // ─── V611 : réglages dès la création ───
 
   @Test

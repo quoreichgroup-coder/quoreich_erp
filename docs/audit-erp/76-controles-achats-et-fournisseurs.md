@@ -1,6 +1,6 @@
 # 76. Contrôles des achats et des factures fournisseurs
 
-**État : 30/12/2026. V610 à V614 écrites, branche `module/achats-controles`, PR ouverte, pas en production.** Lot 1 du périmètre MVP Achats et fournisseurs. Les écrans attendent la fusion de la PR #187, qui modifie les mêmes fichiers.
+**État : 30/12/2026. V610 à V615 écrites, branche `module/achats-controles`, PR ouverte, pas en production.** Lot 1 du périmètre MVP Achats et fournisseurs. Les écrans attendent la fusion de la PR #187, qui modifie les mêmes fichiers.
 
 ## Défauts prouvés, puis corrigés
 
@@ -33,20 +33,22 @@ Limite connue : modifier une demande d'achat n'empêche pas d'approuver la comma
 
 **Double contrôle bancaire (V613).** Exception décidée par le propriétaire à la règle « tout paramétrable ». Chèque, espèces et mobile money restent au choix. Le mode enregistré est un texte libre : tout mode inconnu, et des espèces tirées sur un compte bancaire, sont contrôlés comme un virement (avant V613, « wire » passait). Seul le propriétaire de la base peut couper le contrôle, pour un jeu d'essai.
 
+**Rappel (V615).** L'auteur, et lui seul, remet en brouillon sa demande, sa commande ou sa facture soumise, avec un motif facultatif. Les accords déjà donnés tombent. Une pièce approuvée ne se rappelle pas : on annule la commande, ou on établit un avoir.
+
 ## Effets au déploiement
 
 1. Une société sans réglages fournisseurs reçoit les valeurs par défaut : commande exigée et rapprochement actif.
 2. Une société qui avait coupé le double contrôle des virements le retrouve actif.
-3. Une petite équipe peut se bloquer : si l'un saisit, l'autre corrige, et qu'ils sont les seuls approbateurs, personne ne décide la pièce soumise. Issue actuelle : donner le droit d'approbation à une troisième personne, ou passer le réglage à « auteur seul ». Proposition : rappel en brouillon par l'auteur (V615).
+3. Une petite équipe peut se bloquer : si l'un saisit, l'autre corrige, et qu'ils sont les seuls approbateurs, personne ne décide la pièce soumise. L'auteur la rappelle en brouillon (V615). Pour l'approuver, il faut encore une troisième personne habilitée, ou le réglage « auteur seul ».
 4. Un mode par défaut déjà choisi dans Paramètres prend effet.
 
 ## Preuves
 
-`ControlesAchatsFournisseursIT` (12 cas, écriture comptable comprise).
+`ControlesAchatsFournisseursIT` (13 cas, écriture comptable comprise).
 
 ## Reste à faire dans ce lot, après la PR #187
 
-1. Bouton « Accepter l'écart » dans le panneau de la facture, réglage de séparation, interrupteur bancaire verrouillé.
+1. Boutons « Accepter l'écart » et « Rappeler », réglage de séparation, interrupteur bancaire verrouillé.
 2. Retrait des réglages sans effet : escompte (retour au lot 6), devise par défaut, onglets Numérotation et Notifications, couleurs et seuils de délai.
 3. Textes français et anglais, tutoriel Fournisseurs, parcours de bout en bout.
 4. Libellé du changement de règle dans le journal des autorisations.
