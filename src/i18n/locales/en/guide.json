@@ -477,6 +477,10 @@
             {
               "type": "p",
               "text": "Changing the bank details marks them as unverified. Someone other than the author must verify them before any bank transfer."
+            },
+            {
+              "type": "p",
+              "text": "Click a supplier to see their sheet: balance due, orders, import files, invoices, payments, price list, documents and history. “Edit the record” opens the entry form."
             }
           ]
         },
@@ -498,6 +502,10 @@
             {
               "type": "p",
               "text": "The “Batches” tab groups several invoices. “Check batch” shows the anomalies, “Show accounts” the planned entries. The batch is then submitted in one go."
+            },
+            {
+              "type": "p",
+              "text": "The bell announces approved invoices due soon, then overdue ones. The delay is set in Settings."
             }
           ]
         },
@@ -1116,6 +1124,10 @@
             {
               "type": "p",
               "text": "An approved order can be printed. The supplier's acknowledgement and any date change are tracked in “Delivery follow-up”."
+            },
+            {
+              "type": "p",
+              "text": "For an import, “Estimate landed cost” adds freight, insurance, customs and other costs to the price, before saving. A missing element is named and the estimate stays incomplete."
             }
           ]
         },
@@ -1154,6 +1166,10 @@
             {
               "type": "p",
               "text": "Customs duties are only estimated with a country and a customs category (CET). Classify the items in Settings, “International purchasing”."
+            },
+            {
+              "type": "p",
+              "text": "The bell reports a late order, a late or postponed shipment and a required document missing before arrival. Setting: Settings → Controls and follow-up."
             }
           ]
         },

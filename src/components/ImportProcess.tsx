@@ -279,6 +279,8 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
                 onChange={(e) => save.mutate({ uemoa_as_local: e.target.checked })} />{t("import_process.treat_supplier_uemoa_zone_as")}</label>
               <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.auto_create_file !== false} disabled={!canSettings}
                 onChange={(e) => save.mutate({ auto_create_file: e.target.checked })} />{t("import_process.open_import_file_when_order")}</label>
+              <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.estimate_follow_incoterm !== false} disabled={!canSettings}
+                onChange={(e) => save.mutate({ estimate_follow_incoterm: e.target.checked })} />{t("import_process.estimate_follow_incoterm")}</label>
             </div>
             {!s.home_country && <p className="text-[11px] text-muted-foreground">{t("import_process.without_company_country_only_foreign")}</p>}
           </fieldset>

@@ -21,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship } from "lucide-react";
 import { ImportSettingsPanel } from "@/components/ImportProcess";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
+import { PurchasingAlertsCard } from "@/components/PurchasingAlertSettings";
 import { ProcurementControlSettings } from "@/components/ProcurementControlSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
@@ -116,7 +117,7 @@ export default function ProcurementSettings() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label={t("settings.purchasing_settings_sections")} className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
 
-      <TabsContent value="controls"><ProcurementControlSettings /></TabsContent>
+      <TabsContent value="controls" className="space-y-4"><ProcurementControlSettings /><PurchasingAlertsCard /></TabsContent>
       <TabsContent value="international"><ImportSettingsPanel embedded /></TabsContent>
 
       <TabsContent value="general"><Card className="border-border max-w-2xl">

@@ -106,3 +106,23 @@ For an import, open the **Import files** tab.
 4. Drop the bill of lading or the invoice in **Documents**, then select **Attach**.
 
 "Estimated" or "Planned" under a departure date means the actual departure is not recorded yet.
+
+## 10. View a supplier
+
+Open **Suppliers**, then click a row. The sheet opens on the right: balance due, orders, imports, invoices, payments, prices and documents.
+
+Click a number to open the document. **Edit the record** opens the entry form.
+
+## 11. Estimate landed cost before ordering
+
+1. In the import purchase order, choose the supplier and enter the lines.
+2. Click **Estimate landed cost**.
+3. Read the cost breakdown and the landed unit cost. If the estimate is incomplete, the screen names what is missing.
+
+The estimate is not saved. The import file calculates the actual cost later.
+
+## 12. Follow the alerts
+
+The bell reports a late order, a late shipment, a missing required document and an invoice to pay. Click the alert to open the document. It closes when its cause is gone.
+
+Settings: **Procurement → Settings → Controls and follow-up**, and **Payables → Settings**. A blank delay turns the alert off.

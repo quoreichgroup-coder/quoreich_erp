@@ -508,6 +508,7 @@ class SchemaMigrationIT {
           "check_availability_on_production_order", // V384
           "procurement_recall", "ap_invoice_recall", // V615
           "po_line_open", "close_purchase_order", "reopen_purchase_order", // V618
+          "landed_cost_estimate", "supplier_overview", // V623
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614

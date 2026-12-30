@@ -106,3 +106,23 @@ Pour un import, ouvrez l'onglet **Dossiers d'import**.
 4. Glissez le connaissement ou la facture dans **Documents**, puis cliquez sur **Joindre**.
 
 « Estimé » ou « Prévu » sous une date de départ signifie que le départ réel n'est pas encore enregistré.
+
+## 10. Consulter un fournisseur
+
+Ouvrez **Fournisseurs**, puis cliquez sur une ligne. La fiche s'ouvre à droite : solde dû, commandes, imports, factures, règlements, prix et documents.
+
+Cliquez sur un numéro pour ouvrir la pièce. **Modifier la fiche** ouvre la saisie.
+
+## 11. Estimer le coût rendu avant de commander
+
+1. Dans la commande d'import, choisissez le fournisseur et saisissez les lignes.
+2. Cliquez sur **Estimer le coût rendu**.
+3. Lisez le détail des frais et le coût unitaire rendu. Si l'estimation est incomplète, l'écran nomme ce qui manque.
+
+L'estimation n'est pas enregistrée. Le dossier d'import calcule ensuite le coût réel.
+
+## 12. Suivre les alertes
+
+La cloche signale une commande en retard, une expédition en retard, une pièce obligatoire manquante et une facture à payer. Cliquez sur l'alerte pour ouvrir la pièce. Elle se ferme quand la cause disparaît.
+
+Réglages : **Approvisionnement → Paramètres → Contrôles et suivi**, et **Comptes fournisseurs → Paramètres**. Un délai vide coupe l'alerte.

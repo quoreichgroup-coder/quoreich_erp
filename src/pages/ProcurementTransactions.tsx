@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/lib/locale-format";
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
-import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
+import { decimalPrice, decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
 import { ApprovalDelegations } from "@/components/ApprovalDelegations";
 import { ImportFiles } from "@/components/ImportFiles";
+import { LandedCostEstimate, OrderLandedCost } from "@/components/LandedCostEstimate";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { ExportMenu } from "@/components/ExportMenu";
 import { useEffect, useRef, useState } from "react";
@@ -332,6 +333,8 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
                 ? <p className="text-[10px] text-muted-foreground mt-0.5">{t("transactions.import_file_opened_approval_depending")}</p> : null}</div>
           </div>
           <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} foreign={foreign} />
+          <LandedCostEstimate chosenType={supplyType} input={{ supplier_id: supplierId, date: orderDate, incoterm: incoterm || null, currency: fx.currency, exchange_rate: rateN && rateN > 0 ? fx.exchange_rate : null,
+            lines: lines.map((l) => ({ item_id: l.item_id ?? null, description: l.description.trim(), quantity: Number(decimalPrice(l.quantity) || 0), unit_cost: Number(decimalPrice(l.unitPrice) || 0) })) }} />
           <AnalyticSelectors date={orderDate} value={analytics} idPrefix="po"
             onChange={(axis, value) => setAnalytics((a) => ({ ...a, [axis]: value }))} />
           <LineAnalyticsEditor lines={lines as LineWithAnalytics[]} onChange={(ls) => setLines(ls)} date={orderDate} idPrefix="po" />
@@ -636,6 +639,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
             notes: printNotes(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt", kind === "pr" ? doc.justification : doc.notes),
             signatures: printSignatures(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt") }} />
         {progress}
+        {kind === "po" && <OrderLandedCost po={doc} foreign={currency !== base} />}
         {kind === "po" && <PurchaseOrderEditions poId={doc.id} status={doc.status} canIssue={canIssuePO} />}
       </SidePanelContent>
     </Dialog>
