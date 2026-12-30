@@ -33,7 +33,7 @@ async function seed(page: Page, calls: { url: string; body: any }[] = [], permis
   await page.route("**/rest/v1/rpc/crm_opportunities_read", (r) => r.fulfill({ json: deals() }));
   await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, quote_validity_days: 45 } }));
   await page.route("**/rest/v1/rpc/crm_lists_get", (r) => r.fulfill({ json: crmLists() }));
-  await page.route("**/rest/v1/rpc/crm_opportunit*_save", (r) => { calls.push({ url: "save", body: r.request().postDataJSON() }); return r.fulfill({ json: "ok" }); });
+  await page.route("**/rest/v1/rpc/crm_opportunit*_save", async (r) => { calls.push({ url: "save", body: r.request().postDataJSON() }); await new Promise((done) => setTimeout(done, 700)); return r.fulfill({ json: "ok" }); });
   await page.route("**/rest/v1/rpc/crm_opportunities_bulk", (r) => { calls.push({ url: "bulk", body: r.request().postDataJSON() }); return r.fulfill({ json: 1 }); });
   await page.route("**/rest/v1/crm_contacts?*", (r) => r.fulfill({ json: contacts() }));
   await page.route("**/rest/v1/rpc/crm_customer_proposals_read", (r) => r.fulfill({ json: { defaults: { credit_limit: 0, payment_terms: 30, currency: "XOF" }, proposals: [] } }));
@@ -132,6 +132,8 @@ test("fiche d'affaire : adresse, saisie protégée, pièce introuvable, lien ver
   await panel.getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => calls[0]?.body).toEqual({ _data: { id: "o2", name: "Forage de Kaya, tranche 2" } });
   // Enregistrée, la valeur n'est plus à perdre : la fermeture ne demande rien et rend le focus à la ligne.
+  // La simulation relit l'ancien nom : il revient quand la saisie est vidée, donc enregistrée.
+  await expect(panel.getByLabel("Nom")).toHaveValue("Forage de Kaya");
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
   await expect(page).not.toHaveURL(/opp=/);

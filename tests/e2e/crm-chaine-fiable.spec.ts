@@ -22,7 +22,7 @@ async function seed(page: Page, calls: { name: string; args: any }[] = [], permi
   await page.route("**/rest/v1/customers?*", (r) => r.fulfill({ json: [{ id: "c1", name: "Client Sahel" }] }));
   await page.route("**/rest/v1/tax_codes?*", (r) => r.fulfill({ json: [{ id: "tva", code: "TVA18", name: "TVA", rate: 18, gl_account_id: null, is_active: true, gl_accounts: null, exigibility: "debit", deferred_account_id: null, deferred: null }] }));
   for (const name of ["crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen", "convert_opportunity_to_quote", "crm_settings_save"]) {
-    await page.route(`**/rest/v1/rpc/${name}`, (r) => { calls.push({ name, args: r.request().postDataJSON() }); return r.fulfill({ json: name === "crm_opportunities_bulk" ? 1 : "ok" }); });
+    await page.route(`**/rest/v1/rpc/${name}`, async (r) => { calls.push({ name, args: r.request().postDataJSON() }); await new Promise((done) => setTimeout(done, 700)); return r.fulfill({ json: name === "crm_opportunities_bulk" ? 1 : "ok" }); });
   }
 }
 const open = async (page: Page, name: string) => {
@@ -95,7 +95,7 @@ test("perte avec motif, affaire close verrouillée puis rouverte avec motif", as
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect.poll(() => calls.at(-1)?.args).toEqual({ _data: { id: "o-usd", stage: "lost", probability: 0, lost_reason_code: "price", lost_reason: "10 % trop cher" } });
   // Enregistré : plus rien à perdre, la fiche se ferme sans question.
-  await expect(dialog.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
+  await expect(dialog.getByRole("combobox", { name: "Motif de perte" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 
