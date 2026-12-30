@@ -151,7 +151,7 @@ test("fournisseurs : échéances multiples, paiement groupé, fichier de la banq
   await ligne(page, factures[0]).getByRole("button", { name: factures[0] }).click();
   const echeances = page.getByTestId("ap-installments").locator("tbody tr");
   await expect(echeances.nth(0)).toContainText(/30[\s\u202f]000/);
-  await expect(echeances.nth(0).locator("td").last()).toHaveText(/^0/);
+  await expect(echeances.nth(0).locator("td").last()).toHaveText(/^\D*0$/);
   await expect(echeances.nth(1).locator("td").last()).toContainText(/70[\s\u202f]001/);
   await page.keyboard.press("Escape");
   await expect(ligne(page, factures[1])).toContainText(/50[\s\u202f]000/);
