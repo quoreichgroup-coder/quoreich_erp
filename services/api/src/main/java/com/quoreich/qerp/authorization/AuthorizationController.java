@@ -101,6 +101,13 @@ public class AuthorizationController {
     return query.revoke(user, role);
   }
 
+  @PutMapping("/members/{user}/name")
+  @Operation(operationId = "renameMember", summary = "Corriger le nom d'un utilisateur de la société",
+      description = "Administrateur. 404 si l'utilisateur n'est pas de la société. L'ancien nom et le nouveau vont au journal.")
+  public ResponseEntity<?> renameMember(@PathVariable UUID user, @RequestBody RenameMember body) {
+    return run(body.problem(), () -> query.renameMember(user, body));
+  }
+
   private static ResponseEntity<?> run(String problem, Supplier<AuthorizationsView> action) {
     if (problem != null) return ResponseEntity.badRequest().body(Map.of("error", problem));
     return ResponseEntity.ok(action.get());

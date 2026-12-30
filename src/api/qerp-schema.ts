@@ -1075,6 +1075,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/authorizations/members/{user}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Corriger le nom d'un utilisateur de la société
+         * @description Administrateur. 404 si l'utilisateur n'est pas de la société. L'ancien nom et le nouveau vont au journal.
+         */
+        put: operations["renameMember"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/attachments/settings": {
         parameters: {
             query?: never;
@@ -12662,6 +12682,9 @@ export interface components {
         SetRolePermissions: {
             permissions?: string[];
         };
+        RenameMember: {
+            fullName?: string;
+        };
         UpdateAnalyticValue: {
             name?: string;
             /** Format: uuid */
@@ -12922,6 +12945,8 @@ export interface components {
             /** Format: uuid */
             id: string;
             fullName: string;
+            /** @description Adresse, pour l'administrateur seulement */
+            email?: string;
             roleIds: string[];
         };
         MyAccessView: {
@@ -12936,6 +12961,7 @@ export interface components {
             roleName?: string;
             targetUser?: string;
             permission?: string;
+            detail?: string;
         };
         ArInvoiceView: {
             /** Format: uuid */
@@ -17962,6 +17988,54 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetRolePermissions"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    renameMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameMember"];
             };
         };
         responses: {

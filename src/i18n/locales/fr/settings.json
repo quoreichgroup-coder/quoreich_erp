@@ -254,6 +254,13 @@
       "suspended": "Éteinte avec le module"
     }
   },
+  "members": {
+    "edit": "Modifier le nom",
+    "edit_for": "Modifier le nom de {{who}}",
+    "prompt": "Nom et prénom de {{who}}",
+    "saved": "Nom enregistré",
+    "renamed": "Nom modifié"
+  },
   "approval_separation": {
     "label": "Qui ne peut pas approuver une pièce",
     "payment_label": "Qui ne peut pas approuver un paiement groupé",

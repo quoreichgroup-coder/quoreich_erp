@@ -178,6 +178,35 @@ class AuthorizationsApiIT {
   }
 
   @Test
+  @Order(11)
+  @DisplayName("V680 : l'administrateur voit les adresses et corrige un nom ; ni les autres, ni l'autre société")
+  void nomsEtAdresses() throws Exception {
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE),
+        "INSERT INTO qerp_identity.accounts (user_id, email, password_hash) VALUES ('" + CAISSIER + "', 'caissier@alpha.invalid', '$2a$10$'"
+            + " || repeat('a', 53)) ON CONFLICT DO NOTHING; UPDATE profiles SET full_name = ' ' WHERE id = '" + CAISSIER + "'");
+    String url = "/api/v1/authorizations/members/" + CAISSIER + "/name";
+    mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].email").value("caissier@alpha.invalid"))
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].fullName").value(""));
+    // Un membre ordinaire lit les noms, jamais les adresses.
+    mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(COMPTABLE))))
+        .andExpect(jsonPath("$.users[?(@.email != null)]").isEmpty());
+    send(put(url), COMPTABLE, "{\"fullName\":\"Pirate\"}").andExpect(status().isForbidden());
+    send(put(url), ADMIN, "{\"fullName\":\"  \"}").andExpect(status().isBadRequest());
+    send(put("/api/v1/authorizations/members/" + PostgresFixture.BETA_USER + "/name"), ADMIN, "{\"fullName\":\"Voisin\"}")
+        .andExpect(status().isNotFound());
+
+    send(put(url), ADMIN, "{\"fullName\":\" Moussa Kaboré \"}").andExpect(status().isOk())
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].fullName").value("Moussa Kaboré"));
+    // Même nom : rien à tracer une seconde fois.
+    send(put(url), ADMIN, "{\"fullName\":\"Moussa Kaboré\"}").andExpect(status().isOk());
+    assertThat(sql("SELECT count(*) FROM erp_authorization_audit WHERE action = 'user_renamed' AND target_user_id = '" + CAISSIER
+        + "' AND actor_id = '" + ADMIN + "' AND detail = 'Sans nom → Moussa Kaboré'")).isEqualTo("1");
+    mockMvc.perform(get("/api/v1/authorizations/audit").with(jwt().jwt(b -> b.subject(ADMIN))))
+        .andExpect(jsonPath("$[0].detail").value("Sans nom → Moussa Kaboré"));
+  }
+
+  @Test
   @Order(4)
   @DisplayName("garde-fous : dernier administrateur intouchable, rôle affecté non supprimable ; journal tenu")
   void gardeFousEtJournal() throws Exception {
