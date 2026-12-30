@@ -8,6 +8,7 @@ import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnaps
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
+import { ApprovalDelegations } from "@/components/ApprovalDelegations";
 import { ImportFiles } from "@/components/ImportFiles";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { exportToCSV } from "@/lib/csv-export";
@@ -1091,7 +1092,8 @@ export default function ProcurementTransactions() {
         </TabsContent>
 
         {/* Approval Workflow Tab */}
-        <TabsContent value="workflow">
+        <TabsContent value="workflow" className="space-y-4">
+          <ApprovalDelegations />
           <Card className="border-border"><CardContent className="p-4 space-y-3">
             {/* Niveaux réellement paramétrés par la société (V39 / V108), par plafond croissant. */}
             {thresholdsError && <div className="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{t("transactions.approval_levels_could_not_read")}

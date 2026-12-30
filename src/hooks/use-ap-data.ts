@@ -158,6 +158,20 @@ export function useVerifySupplierBank() {
   });
 }
 
+/** Compte bancaire complet (V616, droit suppliers.view_bank) : lu à la demande, jamais gardé en cache. */
+export function useRevealSupplierAccount() {
+  return useMutation({
+    gcTime: 0,
+    mutationFn: async (id: string): Promise<string | null> => {
+      if (isApiEnabled()) return apiGet<string | null>(`${AP}/suppliers/${id}/bank-account`);
+      const { data, error } = await (supabase as any).rpc("reveal_supplier_account", { _supplier_id: id });
+      if (error) throw error;
+      return data;
+    },
+    onError: (err: any) => toast.error(err.message),
+  });
+}
+
 /** Journal des changements sensibles d'une fiche (lisible par l'administrateur et le comptable). */
 export function useSupplierChangeLog(supplierId?: string) {
   return useQuery({
@@ -579,7 +593,7 @@ function invalidateAP(qc: ReturnType<typeof useQueryClient>) {
 
 export type APInvoiceApproval = {
   id: string; invoice_id: string; level_order: number; level_label: string; approver_label: string | null;
-  amount: number; status: "pending" | "approved" | "rejected" | "skipped"; decided_by: string | null; decided_at?: string | null; comment: string | null;
+  amount: number; status: "pending" | "approved" | "rejected" | "skipped"; decided_by: string | null; on_behalf_of?: string | null; decided_at?: string | null; comment: string | null;
 };
 
 export function useAPInvoiceApprovals() {

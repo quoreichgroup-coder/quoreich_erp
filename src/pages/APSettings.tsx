@@ -5,6 +5,7 @@ import { LedgerList, text } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useState, useEffect, useRef } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { DelegationSetting } from "@/components/ApprovalDelegations";
 import { APSeparationSetting } from "@/components/ApprovalSeparationSetting";
 import { ApprovalThresholdsEditor } from "@/components/ApprovalThresholdsEditor";
 import { PageShell } from "@/components/PageShell";
@@ -135,7 +136,7 @@ export default function APSettings() {
 
       <TabsContent value="glposting">{activeTab === "glposting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["AP", "TRE"]} kinds={["supplier"]} /><GlTransferPanel module="AP" /></div>}</TabsContent>
 
-      <TabsContent value="approval">{activeTab === "approval" && <><APSeparationSetting /><ApprovalThresholdsEditor kind="ap" /></>}</TabsContent>
+      <TabsContent value="approval">{activeTab === "approval" && <><APSeparationSetting /><DelegationSetting /><ApprovalThresholdsEditor kind="ap" /></>}</TabsContent>
 
       <TabsContent value="printing">{activeTab === "printing" && <PurchasePrintSettings scope="ap" />}</TabsContent>
 

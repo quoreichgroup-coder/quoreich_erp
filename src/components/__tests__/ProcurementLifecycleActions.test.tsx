@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProcurementLifecycleActions } from "@/components/ProcurementLifecycleActions";
 
-const mocks = vi.hoisted(() => ({ permissions: [] as string[], separation: "author_and_editors" }));
+const mocks = vi.hoisted(() => ({ permissions: [] as string[], separation: "author_and_editors", delegated: [] as object[] }));
 const mutation = { mutate: vi.fn(), isPending: false };
 
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u-1" } }) }));
@@ -12,6 +12,8 @@ vi.mock("@/hooks/use-procurement-data", () => ({
   useRecallProcurement: () => mutation, useProcurementSettings: () => ({ data: { approval_separation: mocks.separation } }),
   useCancelProcurement: () => mutation, useDeleteProcurementDraft: () => mutation,
 }));
+vi.mock("@/hooks/use-approval-delegations", () => ({ useMyDelegatedApprovals: () => ({ data: mocks.delegated }) }));
+vi.mock("@/hooks/use-member-name", () => ({ useMemberName: () => () => "Awa Traoré" }));
 vi.mock("@/hooks/use-budget-control", () => ({
   useBudgetOverrideDocument: () => mutation, useBudgetControlSettings: () => ({ data: undefined }),
 }));
@@ -48,6 +50,14 @@ describe("pièce soumise : séparation (V610) et rappel (V615)", () => {
     voir({});
     expect(bouton("Approuver")).toBeInTheDocument();
     expect(bouton("Rappeler en brouillon")).toBeNull();
+  });
+  it("un remplaçant approuve au nom du délégant (V617)", () => {
+    mocks.permissions = [];
+    mocks.delegated = [{ delegator_id: "u-3", doc_types: ["PO"], permissions: ["procurement.approve_l1"] }];
+    voir({});
+    mocks.delegated = [];
+    expect(bouton("Approuver")).toBeInTheDocument();
+    expect(screen.getByTestId("approval-level")).toHaveTextContent("au nom de Awa Traoré");
   });
   it("l'auteur rappelle et n'approuve pas", () => {
     voir({ created_by: "u-1" });

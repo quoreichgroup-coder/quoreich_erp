@@ -485,7 +485,9 @@
     "you_edited": " · vous l'avez modifiée",
     "accept_variance": "Accepter l'écart",
     "accept_variance_q": "Motif de l'acceptation de l'écart entre la facture, la réception et la commande",
-    "variance_accepted": "Écart accepté"
+    "variance_accepted": "Écart accepté",
+    "on_behalf_of": " · au nom de {{name}}",
+    "col_decided_by": "Décidé par"
   },
   "suppliers": {
     "breadcrumb_group": "Achats et fournisseurs",
@@ -566,7 +568,14 @@
     "delete_title": "Supprimer le fournisseur",
     "delete_before": "Supprimer",
     "delete_after": "? Un fournisseur cité par une pièce ne se supprime pas : désactivez-le.",
-    "delete_action": "Supprimer"
+    "delete_action": "Supprimer",
+    "account_show": "Afficher",
+    "account_hide": "Masquer",
+    "account_change": "Modifier",
+    "account_remove": "Retirer",
+    "account_keep": "Garder le compte actuel",
+    "account_new_ph": "Nouveau compte complet",
+    "account_removed": "Compte retiré à l'enregistrement"
   },
   "advances": {
     "bank_transfer": "Virement",

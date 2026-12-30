@@ -1,6 +1,6 @@
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { BudgetOverrideAction } from "@/components/BudgetOverrideAction";
-import { wroteDocument } from "@/lib/approval-separation";
+import { decisionAuthority, wroteDocument } from "@/lib/approval-separation";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
@@ -71,6 +71,9 @@ import {
   useAPGeneralSettings, useAPInvoicePostingDate, useAPPayments,
 } from "@/hooks/use-ap-data";
 import { useAuth } from "@/contexts/AuthContext";
+import { ApprovalDelegations } from "@/components/ApprovalDelegations";
+import { useMyDelegatedApprovals } from "@/hooks/use-approval-delegations";
+import { useMemberName } from "@/hooks/use-member-name";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { apiDelete, apiGet, apiPost, isApiEnabled } from "@/api/client";
 
@@ -515,11 +518,13 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
   const s = inv.approval_status;
   const isCreator = user?.id === inv.created_by;
   const pending = approvals.filter((a) => a.invoice_id === inv.id && a.status === "pending").sort((a, b) => a.level_order - b.level_order)[0];
-  const dejaDecide = approvals.some((a) => a.invoice_id === inv.id && a.status === "approved" && a.decided_by === user?.id);
+  const { data: delegated } = useMyDelegatedApprovals();
+  const nomMembre = useMemberName();
   const aSaisi = wroteDocument(settings?.approval_separation, user?.id, inv.created_by, inv.edited_by);
   const aModifie = !isCreator && aSaisi;
-  const peutDecider = !!pending && !aSaisi && !dejaDecide
-    && (access?.permissions ?? []).includes(`ap.approve_l${Math.min(pending.level_order, 4)}`);
+  const auNomDe = pending ? decisionAuthority({ userId: user?.id, permissions: access?.permissions ?? [], delegated, kind: "AP", level: pending.level_order,
+    rule: settings?.approval_separation, author: inv.created_by, editors: inv.edited_by, steps: approvals.filter((a) => a.invoice_id === inv.id) }) : null;
+  const peutDecider = auNomDe !== null;
   // Même droit que la base (V416) : sans lui, modifier, soumettre et supprimer seraient refusés.
   const peutSaisir = (access?.permissions ?? []).includes("ap.invoice");
   // Règle fixe de la base, indépendante du réglage : personne n'accepte l'écart de sa propre saisie.
@@ -547,6 +552,7 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
         <>
           <span className="text-[10px] text-muted-foreground" data-testid="ap-approval-level">
             {pending.level_label}{isCreator ? tr("payables:transactions.you_author") : aModifie ? tr("payables:transactions.you_edited") : ""}
+            {peutDecider && auNomDe !== user?.id ? tr("payables:transactions.on_behalf_of", { name: nomMembre(auNomDe) }) : ""}
           </span>
           {isCreator && <Button size="sm" variant="outline" className={b} disabled={recall.isPending}
             onClick={async () => { if (await appConfirm(tr("payables:transactions.recall_q"))) recall.mutate(inv.id); }}>{tr("payables:transactions.recall")}</Button>}
@@ -737,12 +743,14 @@ function ApprovalsTab({ invoices, approvals, onOpenInvoice, onEdit }: {
   const base = useBaseCurrency();
   const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
   const soumises = invoices.filter((i) => i.approval_status === "submitted");
+  const nomMembre = useMemberName();
   const byId = new Map(invoices.map((i) => [i.id, i]));
   const decisions = approvals.filter((a) => a.status === "approved" || a.status === "rejected")
     .sort((a, b) => String(b.decided_at ?? "").localeCompare(String(a.decided_at ?? ""))).slice(0, 50);
   const STATUT: Record<string, string> = { approved: tr("payables:transactions.decision_approved"), rejected: tr("payables:transactions.decision_rejected") };
   return (
     <div className="space-y-4">
+      <ApprovalDelegations />
       <div className="card-elevated min-w-0">
         <div className="px-4 py-2 border-b border-border text-xs font-semibold">{tr("payables:transactions.to_approve", { count: soumises.length })}</div>
         <LedgerList<APInvoice> id="ap-approvals" rows={soumises} rowKey={apId} rowTestId="ap-approval-row" label={tr("payables:transactions.to_approve_table")}
@@ -765,6 +773,7 @@ function ApprovalsTab({ invoices, approvals, onOpenInvoice, onEdit }: {
           columns={[
             text("invoice", tr("payables:transactions.col_invoice"), (a) => byId.get(a.invoice_id)?.invoice_number, { kind: "primary", cellClassName: "font-mono" }),
             text("level", tr("payables:transactions.col_level"), (a) => a.level_label, { filter: "values" }),
+            text("by", tr("payables:transactions.col_decided_by"), (a) => nomMembre(a.decided_by) + (a.on_behalf_of ? tr("payables:transactions.on_behalf_of", { name: nomMembre(a.on_behalf_of) }) : "")),
             text("decision", tr("payables:transactions.col_decision"), (a) => STATUT[a.status] ?? a.status, { filter: "values" }),
             day("date", tr("payables:transactions.col_date"), (a) => (a.decided_at ? String(a.decided_at).slice(0, 10) : null)),
             { key: "comment", label: tr("payables:transactions.col_comment"), wide: true, cellClassName: "text-muted-foreground", text: (a) => a.comment, cell: (a) => a.comment ?? "" },

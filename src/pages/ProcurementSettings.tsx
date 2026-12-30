@@ -5,6 +5,7 @@ import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { useState, useEffect, useRef } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { DelegationSetting } from "@/components/ApprovalDelegations";
 import { ProcurementSeparationSetting } from "@/components/ApprovalSeparationSetting";
 import { ApprovalThresholdsEditor } from "@/components/ApprovalThresholdsEditor";
 import { PageShell } from "@/components/PageShell";
@@ -181,7 +182,7 @@ export default function ProcurementSettings() {
           </CardContent>
         </Card></TabsContent>
 
-      <TabsContent value="approval"><ProcurementSeparationSetting /><ApprovalThresholdsEditor kind="procurement" /></TabsContent>
+      <TabsContent value="approval"><ProcurementSeparationSetting /><DelegationSetting /><ApprovalThresholdsEditor kind="procurement" /></TabsContent>
 
       <TabsContent value="printing"><PurchasePrintSettings scope="procurement" /></TabsContent>
 

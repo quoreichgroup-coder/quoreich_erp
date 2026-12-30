@@ -9,7 +9,7 @@ export function useMemberName() {
   const { i18n } = useTranslation();
   const language = i18n.language;
   return useCallback((id: string | null | undefined) =>
-    id ? profiles?.find((p) => p.id === id)?.full_name?.trim() || tr("inventory:control.member") : "—",
+    id ? profiles?.find((p) => p.id === id)?.full_name?.trim() || tr("common:company_member") : "—",
   // La langue change le texte de repli.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [profiles, language]);

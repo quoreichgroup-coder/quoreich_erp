@@ -485,7 +485,9 @@
     "you_edited": " · you edited it",
     "accept_variance": "Accept the variance",
     "accept_variance_q": "Reason for accepting the variance between the invoice, the receipt and the order",
-    "variance_accepted": "Variance accepted"
+    "variance_accepted": "Variance accepted",
+    "on_behalf_of": " · on behalf of {{name}}",
+    "col_decided_by": "Decided by"
   },
   "suppliers": {
     "breadcrumb_group": "Purchasing and suppliers",
@@ -566,7 +568,14 @@
     "delete_title": "Delete the supplier",
     "delete_before": "Delete",
     "delete_after": "? A supplier used by a document cannot be deleted: deactivate it.",
-    "delete_action": "Delete"
+    "delete_action": "Delete",
+    "account_show": "Show",
+    "account_hide": "Hide",
+    "account_change": "Change",
+    "account_remove": "Remove",
+    "account_keep": "Keep the current account",
+    "account_new_ph": "Full new account",
+    "account_removed": "Account removed when you save"
   },
   "advances": {
     "bank_transfer": "Bank transfer",
