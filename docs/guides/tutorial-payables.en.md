@@ -21,6 +21,26 @@ A draft or a submitted invoice changes neither the debt, nor the VAT, nor the ge
 Someone other than the author opens the batch, selects the invoices, then **Approve the current level**.
 The entry is created at the last approval. In **General ledger → Transactions**, it quotes its entry batch.
 
+A person who edited the invoice cannot approve it either. The administrator sets this rule in
+**Settings → Approval → Who cannot approve a document**.
+
+**Invoice submitted by mistake.** Its author selects **Recall to draft**, corrects it, then submits it again.
+Approvals already given are lost. The same button exists on purchase requisitions and orders.
+
+**Variance with the order or the receipt.** The submission is refused. Two solutions:
+
+1. Correct the invoice.
+2. Another person, authorised for the 3-way match, opens the invoice and selects **Accept the variance**. The reason is required.
+   The author then submits the invoice. If the invoice is edited, the acceptance is void.
+
+**Absent approver.** In the **Approvals** tab, select **Delegate approvals**: substitute, documents, dates, reason.
+The substitute approves on behalf of the absent person, and the decision keeps both names. No other right is given: no entry, no payment.
+An administrator can delegate for an approver who is already away. **Withdraw** stops the delegation at once.
+The maximum duration is set in **Settings → Approval**.
+
+**Supplier bank account.** The record only shows the last four characters. **Show** displays the full account
+to people who pay or who verify bank details. **Change** always asks for the full new account.
+
 ## 3. Invoice date and posting date
 
 - The **invoice date** sets the due date and the age of the debt.
@@ -56,3 +76,17 @@ To leave an invoice out of the month, give it a posting date in the following mo
 1. **Reports → Aged payables**: the total must equal the suppliers account. Any part "waiting for transfer" is shown separately.
 2. **General ledger → Control → Ledger reconciliation**: Suppliers and Supplier advances lines, zero difference expected.
 3. **Reports → Withholding tax**: amounts withheld, to be declared.
+
+## 8. Close a partly delivered order
+
+The supplier will not deliver the rest. Open **Procurement → Transactions → Delivery follow-up**.
+
+1. On the order, select **Close remainder**.
+2. Clear the lines you still expect, if any.
+3. Enter the reason, then confirm.
+
+The remainder leaves the follow-up, the projected stock and the committed budget. What has been received can still be invoiced. The reason appears in the order details.
+
+Does the supplier deliver after all? In **Purchase orders**, select **Reopen remainder**, then receive the goods.
+
+Nothing was received? Cancel the order instead of closing it.

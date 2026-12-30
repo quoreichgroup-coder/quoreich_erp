@@ -32,10 +32,9 @@ import tools.jackson.databind.ObjectMapper;
 @Tag(name = "CRM", description = "Contacts, opportunités, activités, relances et conversion en devis")
 public class CrmController {
 
-  static final Set<String> ACTIONS = Set.of("convert_opportunity_to_quote", "convert_quote_to_so", "review_crm_conversion_link", "log_crm_export", "assign_crm_role");
+  static final Set<String> ACTIONS = Set.of("convert_opportunity_to_quote", "convert_quote_to_so", "review_crm_conversion_link", "log_crm_export", "assign_crm_role",
+      "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen");
   static final Set<String> CONTACT = Set.of("full_name", "email", "phone", "company", "position", "owner_id", "status", "source", "tags", "notes");
-  static final Set<String> OPPORTUNITY = Set.of("contact_id", "name", "stage", "amount", "currency", "probability", "expected_close_date", "owner_id", "status",
-      "notes", "customer_id");
   static final Set<String> ACTIVITY = Set.of("opportunity_id", "contact_id", "type", "subject", "notes", "due_at", "assigned_to", "completed_at");
   private static final ObjectMapper JSON = new ObjectMapper();
 
@@ -110,27 +109,35 @@ public class CrmController {
   @GetMapping("/opportunities")
   @Operation(operationId = "listCrmOpportunities", summary = "Opportunités")
   public JsonNode opportunities() {
-    return sql.list("SELECT * FROM public.crm_opportunities ORDER BY expected_close_date ASC NULLS LAST, id");
+    return sql.call("crm_opportunities_read");
   }
 
   @PostMapping("/opportunities")
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createCrmOpportunity", summary = "Créer une opportunité")
   public JsonNode createOpportunity(@RequestBody Map<String, Object> body) {
-    return sql.insert("crm_opportunities", body, OPPORTUNITY, Map.of("created_by", "auth.uid()"));
+    return save(null, body);
   }
 
   @PatchMapping("/opportunities/{id}")
   @Operation(operationId = "updateCrmOpportunity", summary = "Modifier une opportunité (étape, montant…)")
   public JsonNode updateOpportunity(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
-    return sql.update("crm_opportunities", id, body, OPPORTUNITY);
+    return save(id, body);
+  }
+
+  /** La base contrôle les clés, les valeurs et les droits (V621) ; le montant revient masqué si l'appelant ne peut pas le lire. */
+  private JsonNode save(UUID id, Map<String, Object> body) {
+    Map<String, Object> data = new LinkedHashMap<>(body);
+    data.remove("id");
+    if (id != null) data.put("id", id.toString());
+    String saved = sql.call("crm_opportunity_save", Map.of("_data", data)).asString();
+    return sql.call("crm_opportunities_read", Map.of("_id", saved)).path(0);
   }
 
   @PostMapping("/opportunities/bulk-update")
   @Operation(operationId = "bulkUpdateCrmOpportunities", summary = "Modifier plusieurs opportunités (étape, responsable, statut, probabilité)")
-  @SuppressWarnings("unchecked")
   public JsonNode bulkUpdateOpportunities(@RequestBody Map<String, Object> body) {
-    return sql.updateWhere("crm_opportunities", (Map<String, Object>) body.get("patch"), Set.of("stage", "owner_id", "status", "probability"), "id = ANY (?::uuid[])", ids(body));
+    return sql.call("crm_opportunities_bulk", Sql.args("_ids", body.getOrDefault("ids", List.of()), "_patch", body.getOrDefault("patch", Map.of())));
   }
 
   @DeleteMapping("/opportunities/{id}")
@@ -165,7 +172,7 @@ public class CrmController {
   public JsonNode activities(@RequestParam(required = false) UUID opportunityId, @RequestParam(defaultValue = "all") String kind) {
     return switch (kind) {
       case "reminders" -> sql.list("SELECT * FROM public.crm_activities WHERE due_at IS NOT NULL ORDER BY due_at, id");
-      case "stage-changes" -> sql.list("SELECT * FROM public.crm_activities WHERE type = 'stage_change' ORDER BY created_at DESC, id");
+      case "stage-changes" -> sql.list("SELECT * FROM public.crm_activities WHERE type IN ('stage_change', 'assignment') ORDER BY created_at DESC, id");
       default -> sql.list("SELECT * FROM public.crm_activities WHERE opportunity_id = ?::uuid ORDER BY created_at DESC",
           opportunityId == null ? null : opportunityId.toString());
     };

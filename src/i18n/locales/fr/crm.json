@@ -123,6 +123,7 @@
     "no_company": "Société active introuvable",
     "opportunity_saved": "Opportunité enregistrée",
     "opportunity_deleted": "Opportunité supprimée",
+    "delete_refused": "Affaire introuvable ou droit de suppression insuffisant",
     "activity_saved": "Activité enregistrée",
     "reminder_done": "Rappel marqué comme terminé",
     "role_granted": "Rôle attribué",
@@ -131,7 +132,6 @@
     "admins_only": "Réservé aux administrateurs CRM",
     "role_error": "Erreur lors de l'attribution",
     "converted_to_quote": "Opportunité convertie en devis",
-    "not_won": "L'opportunité doit être au stade « Gagnée »",
     "customer_required": "Sélectionnez un client pour la conversion",
     "customer_invalid": "Client invalide pour ce tenant",
     "manager_only": "Action réservée aux Manager/Admin CRM",
@@ -141,7 +141,11 @@
     "quote_status_invalid": "Statut devis invalide pour conversion",
     "sales_permission": "Permission ventes requise (confirm)",
     "quote_not_found": "Devis introuvable",
-    "tenant_invalid": "Tenant invalide"
+    "tenant_invalid": "Tenant invalide",
+    "opportunity_reopened": "Affaire rouverte",
+    "settings_saved": "Réglages du CRM enregistrés",
+    "opportunity_closed": "Affaire perdue ou archivée : rouvrez-la avant de créer un devis",
+    "valid_until_in_past": "La validité du devis est déjà passée"
   },
   "contacts": {
     "pdf_subtitle_one": "{{count}} contact(s) · filtre: {{filter}}",
@@ -224,13 +228,12 @@
     "confirm_archive_other": "Archiver {{count}} opportunité(s) ?",
     "error_amount": "Le montant doit être un nombre positif ou nul.",
     "error_probability": "La probabilité doit être un nombre entier entre 0 et 100.",
-    "error_currency": "Saisissez un code devise ISO à 3 lettres, par exemple XOF.",
     "pdf_title": "Pipeline CRM",
     "currency_short": "Dev.",
     "close_short": "Clôture",
     "breadcrumb": "Opportunités",
     "title": "Pipeline des opportunités",
-    "description": "Glissez-déposez une carte pour changer son étape (action soumise au RBAC). Cliquez pour voir le détail.",
+    "description": "Glissez une carte pour changer son étape, selon vos droits. Cliquez pour voir le détail. Les totaux sont en devise de la société.",
     "filter_label": "Filtrer par conversion",
     "filter_placeholder": "Filtrer par conversion…",
     "all": "Toutes les opportunités",
@@ -242,7 +245,6 @@
     "change_stage_label": "Changer l’étape de la sélection",
     "change_stage": "Changer l'étape",
     "change_stage_placeholder": "Changer d'étape…",
-    "user_uuid": "UUID utilisateur",
     "loading": "Chargement du pipeline…",
     "archived": "Archivée",
     "link_to_check": "Lien à vérifier",
@@ -257,7 +259,10 @@
     "probability": "Probabilité (%)",
     "close_date": "Date de clôture prévue",
     "creating": "Création…",
-    "create": "Créer l’opportunité"
+    "create": "Créer l’opportunité",
+    "new_owner": "Nouveau responsable",
+    "lost_reason_prompt": "Pourquoi l'affaire est-elle perdue ?",
+    "closed_locked": "Affaire close : rouvrez-la depuis sa fiche avant de changer d'étape."
   },
   "reminders": {
     "tab_todo": "À faire ({{n}})",
@@ -279,8 +284,8 @@
     "done_plural": "Terminés"
   },
   "reporting": {
-    "pdf_subtitle_one": "Total : {{count}} opportunités · {{amount}} XOF",
-    "pdf_subtitle_other": "Total : {{count}} opportunités · {{amount}} XOF",
+    "pdf_subtitle_one": "Total : {{count}} opportunité · {{amount}} {{currency}}",
+    "pdf_subtitle_other": "Total : {{count}} opportunités · {{amount}} {{currency}}",
     "count": "Nb",
     "total_value": "Valeur totale",
     "weighted_value": "Valeur pondérée",
@@ -288,25 +293,23 @@
     "value": "Valeur",
     "weighted": "Pondérée",
     "title": "Rapports CRM",
-    "description": "Funnel commercial, prévisions pondérées, exports CSV/PDF gated par RBAC.",
+    "description": "Portefeuille par étape et prévision pondérée, en devise de la société. Les affaires archivées ne comptent pas.",
     "funnel": "Funnel commercial"
   },
   "settings": {
     "restricted": "Réservé à l'« Administrateur CRM ».",
     "title": "Paramètres CRM",
-    "description": "Attribution des rôles CRM avec contrôle SoD (Agent ⇄ Manager mutuellement exclusifs).",
+    "description": "Règles de vente de la société et rôles du CRM. Une même personne ne peut pas être Agent et Responsable.",
     "grant_revoke": "Attribuer / révoquer un rôle",
-    "uuid": "UUID…",
-    "user_id": "ID utilisateur",
     "optional": "Optionnel",
     "sod_conflict": "Conflit SoD : ce rôle est incompatible avec un rôle déjà attribué à cet utilisateur.",
     "grant": "Attribuer",
-    "revoke": "Révoquer"
+    "revoke": "Révoquer",
+    "member": "Membre"
   },
   "detail": {
     "linked_contact": "Contact lié : {{name}} ({{email}})",
     "quote_created": "Devis créé <b>{{number}}</b> — statut <b>{{status}}</b>.",
-    "available_at_won": "Disponible au stade <b>Gagnée</b>. Actuel : {{stage}}.",
     "order_created": "Bon de commande <b>{{number}}</b> — statut {{status}}.",
     "export_blocked": "🔒 Export bloqué — permission CRM <c>export</c> requise (rôles Manager / Auditeur / Admin).",
     "sensitive_masked": "⚠ Données sensibles masquées : permission <c>view_sensitive</c> requise pour afficher les montants en clair.",
@@ -333,8 +336,7 @@
     "reminder_due": "Échéance du rappel (optionnel)",
     "notes_optional": "Notes (optionnel)…",
     "no_activity": "Aucune activité.",
-    "owner": "Propriétaire (user ID)",
-    "user_uuid": "UUID utilisateur…",
+    "owner": "Responsable",
     "no_linked_contact": "Aucun contact lié.",
     "step_1": "Étape 1",
     "to_quote": "Opportunité → Devis",
@@ -350,7 +352,19 @@
     "confirm_right": "Droit ventes `confirm` requis pour convertir le devis en commande.",
     "convert_to_order": "Convertir en bon de commande",
     "exports": "Exports",
-    "export_blocked_toast": "Export bloqué : permission `export` requise."
+    "export_blocked_toast": "Export bloqué : permission `export` requise.",
+    "valid_until": "Devis valable jusqu'au",
+    "quote_currency": "Devis établi en {{currency}}, la devise de l'affaire.",
+    "closed_notice": "Affaire close : {{stage}}, le {{date}}. Elle est verrouillée.",
+    "lost_reason": "Motif de perte",
+    "lost_reason_value": "Motif : {{reason}}",
+    "reopen": "Rouvrir l'affaire",
+    "reopen_stage": "Étape après réouverture",
+    "reopen_reason": "Motif de la réouverture",
+    "quoted_notice": "Un devis existe : le montant et la devise viennent du devis.",
+    "reassign_right": "Seul le responsable de l'affaire ou un responsable commercial peut la réattribuer.",
+    "not_convertible": "Une affaire perdue ou archivée ne se convertit pas.",
+    "delete_quoted": "Cette affaire a un devis : archivez-la, elle ne se supprime pas."
   },
   "preview": {
     "rows_one": "{{count}} ligne(s)",
@@ -405,5 +419,46 @@
     "audit_title": "Audit — Rôles Ventes",
     "audit_table": "Audit des rôles Ventes",
     "audit_empty": "Aucune action enregistrée"
+  },
+  "team": {
+    "choose": "Choisir un membre",
+    "nobody": "Personne",
+    "former_member": "Ancien membre",
+    "unnamed": "Membre sans nom",
+    "unavailable": "La liste des membres n'a pas pu être lue."
+  },
+  "totals": {
+    "hidden_one": "{{count}} montant masqué, non compté",
+    "hidden_other": "{{count}} montants masqués, non comptés",
+    "without_rate_one": "{{count}} montant sans cours de change, non compté",
+    "without_rate_other": "{{count}} montants sans cours de change, non comptés",
+    "not_counted": "Montants non comptés"
+  },
+  "activity_type": {
+    "task": "Tâche",
+    "call": "Appel",
+    "email": "E-mail",
+    "meeting": "Réunion",
+    "note": "Note",
+    "stage_change": "Étape",
+    "assignment": "Attribution",
+    "conversion": "Devis",
+    "so_conversion": "Commande",
+    "export": "Export"
+  },
+  "rules": {
+    "title": "Règles de vente",
+    "win_on_order": "Gagner l'affaire à la commande",
+    "win_on_order_help": "L'affaire passe à « Gagné » quand la commande issue de son devis est confirmée.",
+    "won_requires_quote": "Exiger un devis pour gagner",
+    "won_requires_quote_help": "Une affaire sans devis ne peut pas passer à « Gagné ».",
+    "lost_reason_required": "Motif de perte obligatoire",
+    "lost_reason_required_help": "Le motif est demandé au passage à « Perdu ».",
+    "colleagues_visible": "Affaires des collègues visibles",
+    "colleagues_visible_help": "Un agent voit les affaires des autres, sans leurs montants. Désactivé, il ne voit que les siennes.",
+    "quote_validity_days": "Validité d'un devis (jours)",
+    "days_range": "Entre 1 et 365 jours.",
+    "save": "Enregistrer les règles",
+    "unavailable": "Les règles de vente n'ont pas pu être lues."
   }
 }

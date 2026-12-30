@@ -82,29 +82,27 @@ test("finance : le motif de contre-passation est attendu, validé puis normalis�
 });
 
 test("finance : le formulaire AP s'empile sur téléphone et conserve ses champs au redimensionnement", async ({ page }) => {
-  await page.route("**/rest/v1/ap_general_settings?*", r => r.fulfill({ json: { default_payment_method: "bank", default_currency: "USD", po_required: "mandatory" } }));
+  await page.route("**/rest/v1/ap_general_settings?*", r => r.fulfill({ json: { default_payment_method: "bank", po_required: "optional" } }));
   await page.route("**/rest/v1/ap_payment_methods?*", r => r.fulfill({ json: [{ id: "method-final", code: "bank", label: "Virement bancaire", is_active: true }] }));
-  // La liste des devises ne propose que la devise de la société et celles qui ont un cours connu.
-  await page.route("**/rest/v1/exchange_rates?*", r => r.fulfill({ json: [{ id: "fx-eur", tenant_id: null, base_currency: "XOF", currency: "EUR", rate_date: "2026-01-01", rate: 655.957, buy_rate: null, sell_rate: null, reference_kind: "parity", source: "BCEAO", created_at: "2026-01-01T00:00:00Z" }] }));
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("/payables/settings");
   const general = page.getByRole("tabpanel", { name: "Général", exact: true });
   const method = general.getByRole("combobox", { name: "Mode de paiement par défaut", exact: true });
-  const currency = general.getByRole("combobox", { name: "Devise par défaut", exact: true });
+  const purchaseOrder = general.getByRole("combobox", { name: "Bon de commande requis", exact: true });
   await expect(method).toBeVisible();
-  // Distinguer les paramètres reçus du repli initial XOF avant de modifier le formulaire.
-  await expect(currency).toHaveValue("USD");
-  await currency.selectOption("EUR");
-  await expect(currency).toHaveValue("EUR");
+  // Distinguer les paramètres reçus du repli initial avant de modifier le formulaire.
+  await expect(purchaseOrder).toHaveValue("optional");
+  await purchaseOrder.selectOption("none");
+  await expect(purchaseOrder).toHaveValue("none");
   const first = await method.boundingBox();
-  const second = await currency.boundingBox();
+  const second = await purchaseOrder.boundingBox();
   expect(second!.y).toBeGreaterThan(first!.y + first!.height);
   expect(first!.height).toBeGreaterThanOrEqual(44);
-  expect(await currency.evaluate(el => getComputedStyle(el).fontSize)).toBe("16px");
+  expect(await purchaseOrder.evaluate(el => getComputedStyle(el).fontSize)).toBe("16px");
   await page.setViewportSize({ width: 1024, height: 900 });
-  await expect(currency).toHaveValue("EUR");
+  await expect(purchaseOrder).toHaveValue("none");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(currency).toHaveValue("EUR");
+  await expect(purchaseOrder).toHaveValue("none");
   expect(await page.locator("main").evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 

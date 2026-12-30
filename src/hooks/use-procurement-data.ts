@@ -80,8 +80,8 @@ export function usePurchaseOrders() {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
       return allPages<any>((from, to) => supabase
         .from("purchase_orders")
-        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta))")
-        .eq("tenant_id", tenant!)
+        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta)), closures:purchase_order_followup_log(id, event, reason, created_at)")
+        .eq("tenant_id", tenant!).in("closures.event", ["closed", "reopened"]).order("id", { referencedTable: "closures" })
         .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
         .range(from, to));
     },
@@ -191,6 +191,7 @@ export function useCreateGoodsReceipt() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
+      qc.invalidateQueries({ queryKey: ["purchase-followup"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
@@ -215,6 +216,7 @@ export function useCompleteGoodsReceipt() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
+      qc.invalidateQueries({ queryKey: ["purchase-followup"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
@@ -580,6 +582,7 @@ function invalidateProcurement(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["procurement-approvals"] });
   qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
   qc.invalidateQueries({ queryKey: ["purchase-orders"] });
+  qc.invalidateQueries({ queryKey: ["purchase-followup"] });
   qc.invalidateQueries({ queryKey: ["document-analytics"] });
   qc.invalidateQueries({ queryKey: ["budget-status"] });
 }
@@ -610,6 +613,38 @@ export function useCancelProcurement() {
       if (error) throw error;
     },
     onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_cancelled")); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Solder le reliquat d'une commande (lignes choisies), ou le rouvrir (V618). */
+export function usePurchaseRemainder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ action, id, reason, lineIds }: { action: "close" | "reopen"; id: string; reason: string; lineIds?: string[] }) => {
+      if (isApiEnabled()) { await apiPost(`${P}/purchase-orders/${id}/${action}`, action === "close" ? { reason, line_ids: lineIds } : { reason }); return; }
+      const { error } = await supabase.rpc(`${action}_purchase_order` as any, action === "close" ? { _po_id: id, _reason: reason, _line_ids: lineIds } : { _po_id: id, _reason: reason });
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => {
+      invalidateProcurement(qc);
+      for (const k of ["procurement-report", "procurement-kpis", "three-way-match"]) qc.invalidateQueries({ queryKey: [k] });
+      toast.success(tr(v.action === "close" ? "procurement:remainder.closed_done" : "procurement:remainder.reopened_done"));
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Rappel en brouillon d'une pièce soumise, par son auteur (V615). */
+export function useRecallProcurement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ docType, id }: { docType: ProcurementDocType; id: string }) => {
+      if (isApiEnabled()) { await apiPost(`${P}/documents/${docType}/${id}/recall`, {}); return; }
+      const { error } = await supabase.rpc("procurement_recall" as any, { _doc_type: docType, _doc_id: id });
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_recalled")); },
     onError: (e: any) => toast.error(e.message),
   });
 }

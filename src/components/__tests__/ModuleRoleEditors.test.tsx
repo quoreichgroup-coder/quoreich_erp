@@ -39,6 +39,7 @@ vi.mock("@/hooks/use-fixed-assets-data", () => ({
 vi.mock("@/hooks/use-crm-data", () => ({
   useTenantCrmRoles: () => ({ data: new Map([["u-awa", ["crm_manager"]]]) }), useAssignCrmRole: mutation,
   useMyCrmRoles: () => ({ canManageSettings: mocks.canManage }),
+  useCrmSettings: () => ({ data: null }), useSaveCrmSettings: mutation,
 }));
 
 import { MemoryRouter } from "react-router-dom";
@@ -90,8 +91,10 @@ describe("affectations des modules : séparation des rôles conservée", () => {
   });
 
   it("CRM conserve le refus d'attribuer Agent à un utilisateur déjà Manager", () => {
+    mocks.assignmentCase = true;
     render(<MemoryRouter><CrmSettings /></MemoryRouter>);
-    fireEvent.change(screen.getByPlaceholderText("UUID…"), { target: { value: "u-awa" } });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Membre" }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("option", { name: "Awa" }));
     expect(screen.getByText(/Conflit SoD/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Attribuer" })).toBeDisabled();
     expect(screen.queryByTestId("authz-tab-users")).toBeNull();

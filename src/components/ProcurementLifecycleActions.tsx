@@ -8,8 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { useMyDelegatedApprovals } from "@/hooks/use-approval-delegations";
+import { useMemberName } from "@/hooks/use-member-name";
+import { decisionAuthority, wroteDocument } from "@/lib/approval-separation";
 import {
-  useApproveStep, useCancelProcurement, useDeleteProcurementDraft, useRejectStep, useSubmitProcurement,
+  useApproveStep, useCancelProcurement, useDeleteProcurementDraft, useProcurementSettings, useRecallProcurement, useRejectStep, useSubmitProcurement,
   type ProcurementDocType,
 } from "@/hooks/use-procurement-data";
 
@@ -34,6 +37,8 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
   const approve = useApproveStep();
   const reject = useRejectStep();
   const cancel = useCancelProcurement();
+  const recall = useRecallProcurement();
+  const { data: settings } = useProcurementSettings();
   const remove = useDeleteProcurementDraft();
   const [reason, setReason] = useState<null | "reject" | "cancel">(null);
   const [text, setText] = useState("");
@@ -44,9 +49,12 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
   const pending = approvals
     .filter((a) => a.doc_id === doc.id && a.status === "pending")
     .sort((a, b) => a.level_order - b.level_order)[0];
-  const decidedByMe = approvals.some((a) => a.doc_id === doc.id && a.status === "approved" && a.decided_by === user?.id);
-  const canDecide = !!pending && !isCreator && !decidedByMe
-    && (access?.permissions ?? []).includes(`procurement.approve_l${Math.min(pending.level_order, 3)}`);
+  const { data: delegated } = useMyDelegatedApprovals();
+  const memberName = useMemberName();
+  const wrote = wroteDocument(settings?.approval_separation, user?.id, creator, doc.edited_by);
+  const authority = pending ? decisionAuthority({ userId: user?.id, permissions: access?.permissions ?? [], delegated, kind: docType, level: pending.level_order,
+    rule: settings?.approval_separation, author: creator, editors: doc.edited_by, steps: approvals.filter((a) => a.doc_id === doc.id) }) : null;
+  const canDecide = authority !== null;
   // Même droit que la base (V416) : sans lui, modifier, soumettre et supprimer seraient refusés.
   const canWrite = (access?.permissions ?? []).includes(docType === "PR" ? "procurement.requisition" : "procurement.order");
   const s = doc.status as string;
@@ -78,8 +86,11 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
       {s === "pending_approval" && pending && (
         <>
           <span className="text-[10px] text-muted-foreground" data-testid="approval-level">
-            {pending.level_label}{isCreator ? t("lifecycle.you_are_the_author") : ""}
+            {pending.level_label}{isCreator ? t("lifecycle.you_are_the_author") : wrote ? t("lifecycle.you_edited_it") : ""}
+            {canDecide && authority !== user?.id ? t("lifecycle.on_behalf_of", { name: memberName(authority) }) : ""}
           </span>
+          {isCreator && <Button size="sm" variant={guidance ? "outline" : "ghost"} className={btn} disabled={recall.isPending}
+            onClick={async () => { if (await appConfirm(t("lifecycle.recall_q"))) recall.mutate({ docType, id: doc.id }); }}>{t("lifecycle.recall")}</Button>}
           {canDecide && (
             <>
               <Button size="sm" variant={guidance ? "default" : "ghost"} className={guidance ? btn : `${btn} text-success`} disabled={approve.isPending}

@@ -2,11 +2,11 @@ import { expect, test } from "./fixtures/test";
 
 test("un administrateur vérifie un lien CRM historique avant toute lecture du devis", async ({ page }, info) => {
   const opportunity = { id: "opp-reprise", name: "Opportunité de reprise", customer_id: "client-reprise",
-    stage: "won", status: "closed", amount: 1234, probability: 100, currency: "XOF",
+    stage: "won", status: "closed", amount: 1234, amount_visible: true, base_amount: 1234, rate_missing: false, probability: 100, currency: "XOF",
     converted_quotation_id: "devis-reprise", conversion_link_verified: false };
   const reviews: unknown[] = [];
   let quoteReads = 0;
-  await page.route("**/rest/v1/crm_opportunities?*", (route) => route.fulfill({ json: [opportunity] }));
+  await page.route("**/rest/v1/rpc/crm_opportunities_read", (route) => route.fulfill({ json: [opportunity] }));
   await page.route("**/rest/v1/rpc/review_crm_conversion_link", async (route) => {
     reviews.push(route.request().postDataJSON());
     opportunity.conversion_link_verified = true;

@@ -41,3 +41,15 @@ it("counts released production orders by default, and lets the company turn it o
   fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
   expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ replenishment_include_production: false }));
 });
+
+it("keeps bank transfers under dual control, other methods stay optional (V613)", () => {
+  settings.bank_control_methods = ["check"];
+  render(<ProcurementControlSettings />);
+  expect(screen.getByRole("switch", { name: "Double contrôle des coordonnées bancaires" })).toBeDisabled();
+  expect(screen.getByRole("checkbox", { name: "Virement" })).toBeChecked();
+  expect(screen.getByRole("checkbox", { name: "Virement" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: "Chèque" }));
+  fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+  expect(mocks.mutate).toHaveBeenCalledWith(expect.objectContaining({ bank_control_methods: ["bank_transfer"] }));
+  expect(mocks.mutate.mock.calls[0][0]).not.toHaveProperty("bank_dual_control");
+});

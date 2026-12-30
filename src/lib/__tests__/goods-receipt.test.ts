@@ -16,6 +16,13 @@ describe("réception de marchandises", () => {
     expect(r.map((l) => [l.id, l.received, l.remaining])).toEqual([["l1", 4, 6], ["l2", 0, 5]]);
   });
 
+  it("n'attend plus la quantité soldée", () => {
+    const r = linesToReceive("po1", [{ ...lignes[0], quantity_closed: 6 }, { ...lignes[1], quantity_closed: 0 }], [
+      { po_id: "po1", status: "completed", lines: [{ po_line_id: "l1", quantity_received: 4 }] },
+    ]);
+    expect(r.map((l) => l.remaining)).toEqual([0, 5]);
+  });
+
   it("refuse la sur-réception, les quantités négatives et la saisie vide", () => {
     expect(validateReceipt([{ po_line_id: "l1", quantity: 7, remaining: 6 }])).toMatch(/Sur-réception/);
     expect(validateReceipt([{ po_line_id: "l1", quantity: -1, remaining: 6 }])).toMatch(/positives/);

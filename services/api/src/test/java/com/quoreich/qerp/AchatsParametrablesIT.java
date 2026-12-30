@@ -67,7 +67,7 @@ class AchatsParametrablesIT {
   }
 
   @Test
-  @DisplayName("double contrôle désactivable, modes de paiement contrôlés au choix")
+  @DisplayName("modes de paiement contrôlés au choix ; seul le propriétaire de la base (jeu d'essai) coupe le double contrôle (V613)")
   void doubleControleParametrable() {
     String f = UUID.randomUUID().toString(), facture = UUID.randomUUID().toString();
     owner("INSERT INTO suppliers (id, tenant_id, name, bank_account) VALUES ('" + f + "', '" + A + "', 'Fournisseur RIB V57', 'BF01 0002');"

@@ -8,6 +8,7 @@ import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnaps
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
+import { ApprovalDelegations } from "@/components/ApprovalDelegations";
 import { ImportFiles } from "@/components/ImportFiles";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { exportToCSV } from "@/lib/csv-export";
@@ -67,6 +68,7 @@ import { ProcurementLifecycleActions } from "@/components/ProcurementLifecycleAc
 import { SupplierReturnDialog, SupplierReturnsList } from "@/components/SupplierReturns";
 import { ReplenishmentProposalsPanel } from "@/components/Replenishment";
 import { PurchaseFollowupPanel } from "@/components/PurchaseFollowup";
+import { PurchaseRemainder } from "@/components/PurchaseRemainder";
 import { INCOTERMS } from "@/lib/supplier";
 import { useSupplierReturns } from "@/hooks/use-supplier-returns";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -715,7 +717,13 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     // Suivi interne de la réception : affiché à l'écran, jamais imprimé sur la pièce envoyée au fournisseur.
     progress = (
       <p className="text-xs text-muted-foreground" data-testid="po-reception-progress">
-        {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(total - recu), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
+        {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(lines.reduce((s, l) => s + l.remaining * Number(l.unit_cost), 0)), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
+        {lines.some((l) => Number(l.quantity_closed ?? 0) > 0) && <span className="block" data-testid="po-closed-remainder">
+          {t("remainder.closed_lines", { detail: lines.filter((l) => Number(l.quantity_closed ?? 0) > 0).map((l) => `${l.description} : ${fmt(Number(l.quantity_closed))}`).join(" · ") })}
+        </span>}
+        {(doc.closures ?? []).map((c: any, i: number) => <span key={i} className="block">
+          {t(c.event === "closed" ? "remainder.history_closed" : "remainder.history_reopened", { date: d(String(c.created_at).slice(0, 10)), reason: c.reason })}
+        </span>)}
       </p>
     );
   } else {
@@ -1008,6 +1016,7 @@ export default function ProcurementTransactions() {
                       <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={event => openDoc({ kind: "po", doc: po }, event.currentTarget)}>{t("transactions.view")}</Button>
                       <ProcurementLifecycleActions docType="PO" doc={po} approvals={approvals} onEdit={trigger => { editTrigger.current = trigger; setEditPO(po); }} />
                       {perms?.canReceive && isReceivable(po.status) && linesToReceive(po.id, po.lines ?? [], grs, returnLines).some(l => l.remaining > 0) && <Button size="sm" variant="outline" className="text-xs" onClick={event => openReceipt(po, event.currentTarget)}>{t("transactions.receive")}</Button>}
+                      <PurchaseRemainder po={po} lines={linesToReceive(po.id, po.lines ?? [], grs, returnLines)} />
                     </TableCell>
                   </TableRow>
                 ))}
@@ -1087,11 +1096,15 @@ export default function ProcurementTransactions() {
 
         {/* Suivi des livraisons (V56) */}
         <TabsContent value="followup">
-          <Card className="border-border"><CardContent className="p-4"><PurchaseFollowupPanel /></CardContent></Card>
+          <Card className="border-border"><CardContent className="p-4"><PurchaseFollowupPanel renderActions={(id) => {
+            const po = pos.find((p: any) => p.id === id);
+            return po && <PurchaseRemainder po={po} lines={linesToReceive(po.id, po.lines ?? [], grs, returnLines)} />;
+          }} /></CardContent></Card>
         </TabsContent>
 
         {/* Approval Workflow Tab */}
-        <TabsContent value="workflow">
+        <TabsContent value="workflow" className="space-y-4">
+          <ApprovalDelegations />
           <Card className="border-border"><CardContent className="p-4 space-y-3">
             {/* Niveaux réellement paramétrés par la société (V39 / V108), par plafond croissant. */}
             {thresholdsError && <div className="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{t("transactions.approval_levels_could_not_read")}
