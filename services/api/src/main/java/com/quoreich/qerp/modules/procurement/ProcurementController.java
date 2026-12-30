@@ -49,7 +49,9 @@ public class ProcurementController {
       "alert_late_orders", "alert_late_shipments", "alert_missing_document_days",
       // V654, V655 — contrats fournisseurs et évaluation.
       "contract_control", "alert_contract_days", "alert_contract_pct", "score_weight_delay", "score_weight_quantity", "score_weight_quality",
-      "score_weight_price", "score_min_receipts", "score_good", "score_fair");
+      "score_weight_price", "score_min_receipts", "score_good", "score_fair",
+      // V637, V639, V641 — clôture et cours de réception.
+      "uninvoiced_receipt_control", "import_cost_close_control", "receipt_rate_basis");
   static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "unit_id", "currency", "lead_time_days",
       "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
   static final Set<String> RULE = Set.of("item_id", "warehouse_id", "method", "reorder_point", "safety_stock", "order_qty", "max_qty", "active",
@@ -321,7 +323,7 @@ public class ProcurementController {
   static final Set<String> IMPORT_FILE = Set.of("supplier_id", "forwarder_id", "incoterm", "transport_mode", "bill_of_lading", "containers",
       "origin_country", "destination_country", "tec_category", "customs_office", "customs_declaration", "customs_date", "eta", "arrival_date",
       "status", "notes", "consolidation_warehouse_id", "transit_warehouse_id", "destination_warehouse_id", "carrier", "vessel", "voyage",
-      "port_of_loading", "port_of_discharge", "etd");
+      "port_of_loading", "port_of_discharge", "etd", "close_reason");
   static final Set<String> IMPORT_COST = Set.of("import_file_id", "cost_type_id", "description", "amount", "allocation_basis", "ap_invoice_id");
   static final Set<String> COST_TYPE = Set.of("code", "label", "category", "allocation_basis", "capitalize", "is_active");
 
@@ -397,6 +399,37 @@ public class ProcurementController {
   @Operation(operationId = "allocateImportCosts", summary = "Répartir les frais dans le coût du stock (dossier figé ensuite)")
   public JsonNode allocateImportCosts(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
     return sql.call("allocate_import_costs", args("_file", id, "_date", b.getOrDefault("date", java.time.LocalDate.now().toString())));
+  }
+
+  @GetMapping("/import-files/{id}/cost-duplicates")
+  @Operation(operationId = "listImportCostDuplicates", summary = "Frais saisis à la main alors qu'une facture du même type est arrivée (V638)")
+  public JsonNode importCostDuplicates(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.import_cost_duplicates(?)", id);
+  }
+
+  @PostMapping("/import-costs/{id}/resolve")
+  @Operation(operationId = "resolveImportCostDuplicate", summary = "Remplacer le frais saisi par la facture, ou garder les deux (V638)")
+  public void resolveImportCostDuplicate(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    sql.call("resolve_import_cost_duplicate", args("_id", id, "_replace", Boolean.TRUE.equals(b.get("replace"))));
+  }
+
+  @GetMapping("/import-files/{id}/cost-adjustments")
+  @Operation(operationId = "listImportCostAdjustments", summary = "Factures et avoirs de frais arrivés après la répartition du dossier (V638)")
+  public JsonNode importCostAdjustments(@PathVariable UUID id) {
+    return sql.list("SELECT a.*, t.label AS type_label FROM public.import_file_adjustments a JOIN public.landed_cost_types t ON t.id = a.cost_type_id"
+        + " WHERE a.import_file_id = ? ORDER BY a.created_at", id);
+  }
+
+  @PostMapping("/import-files/{id}/cost-adjustments/allocate")
+  @Operation(operationId = "allocateImportCostAdjustments", summary = "Répartir les compléments de frais d'un dossier déjà réparti (V638)")
+  public JsonNode allocateImportCostAdjustments(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("allocate_import_adjustments", args("_file", id, "_date", b.getOrDefault("date", java.time.LocalDate.now().toString())));
+  }
+
+  @GetMapping("/documents/{kind}/{id}/entries")
+  @Operation(operationId = "listPurchaseDocumentEntries", summary = "Écritures d'une réception, d'un retour ou d'un dossier d'import (V642)")
+  public JsonNode purchaseDocumentEntries(@PathVariable String kind, @PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.purchase_document_entries(?, ?)", kind, id);
   }
 
   @PostMapping("/import-files/{id}/receive")

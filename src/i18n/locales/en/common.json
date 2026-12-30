@@ -891,7 +891,9 @@
       "RECON_PAY_TAX": "Payroll tax reconciliation",
       "RECON_EXP_PAYABLE": "Expense reports payable reconciliation",
       "RECON_EXP_ADVANCES": "Expense advances reconciliation",
-      "RECON_WIP": "Production work in progress reconciliation"
+      "RECON_WIP": "Production work in progress reconciliation",
+      "RECON_GRNI": "Goods received not invoiced reconciliation",
+      "MISSING_SECTION": "Missing required analytic section"
     }
   },
   "hide_help": "Hide help",

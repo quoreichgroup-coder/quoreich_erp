@@ -116,7 +116,19 @@
     "alert_contract_days": "Contract: warn before the end (days)",
     "alert_contract_days_help": "Blank: no alert.",
     "alert_contract_pct": "Contract: warn when used at (%)",
-    "alert_contract_pct_help": "From 1 to 100. Blank: no alert."
+    "alert_contract_pct_help": "From 1 to 100. Blank: no alert.",
+    "level_off": "Ignore",
+    "level_info": "Inform",
+    "level_warning": "Warn",
+    "level_block": "Block closing",
+    "uninvoiced_receipts": "Closing: receipts not invoiced",
+    "uninvoiced_receipts_help": "Goods received whose purchase is neither invoiced nor accrued to account 408 at month end.",
+    "import_costs_close": "Closing: import costs not allocated",
+    "import_costs_close_help": "Files with invoiced costs waiting to be allocated to stock cost.",
+    "receipt_rate": "Exchange rate of foreign currency receipts",
+    "receipt_rate_help": "Value of stock and of goods received not invoiced. Applies to future receipts.",
+    "receipt_rate_receipt": "Rate on the receipt date",
+    "receipt_rate_order": "Order rate"
   },
   "customs": {
     "category_pct": "Category ({{inherited}}%)",
@@ -1428,5 +1440,31 @@
     "status_waiting": "Waiting to be read",
     "stop": "Stop tracking",
     "title": "Automatic container tracking"
+  },
+  "entries": {
+    "title": "Journal entries",
+    "none": "No entry for this document.",
+    "piece": "Document",
+    "date": "Date",
+    "amount": "Amount",
+    "pending": "Pending"
+  },
+  "import_costs": {
+    "duplicate": "{{type}}: {{manual}} {{base}} entered by hand and {{invoiced}} {{base}} invoiced. Is it the same cost?",
+    "replace": "Yes, keep the invoice",
+    "keep_both": "No, keep both",
+    "choice_saved": "Choice saved",
+    "adjustments": "Invoices and credit notes received after allocation",
+    "adjustments_help": "The share of goods still in stock goes to cost. The rest stays in expenses.",
+    "to_allocate": "To allocate",
+    "allocated_on": "Allocated on {{date}}",
+    "allocate_adjustments": "Allocate the adjustment",
+    "adjustments_allocated": "Adjustment allocated",
+    "confirm_allocate": "Allocate these adjustments to stock cost? The entry will be posted.",
+    "close_reason": "Some costs are not allocated. Reason for closing the file:",
+    "closed_because": "Closed without allocating every cost: {{reason}}",
+    "reopen": "Reopen the file",
+    "no_invoice": "no invoice",
+    "credited": "credit note of {{amount}} deducted"
   }
 }
