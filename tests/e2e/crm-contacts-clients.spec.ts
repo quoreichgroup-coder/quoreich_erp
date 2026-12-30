@@ -2,7 +2,7 @@ import { expect, test, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 import { E2E_USER_ID } from "./fixtures/session";
 import { crmLists } from "../../src/test/crm-lists";
 
-// CRM, lot 3 « Contacts et clients » (V627, V628) : commercial par nom, client du contact, proposition, fusion, anonymisation, import.
+// CRM, lot 3 « Contacts et clients » (V642, V643) : commercial par nom, client du contact, proposition, fusion, anonymisation, import.
 const OTHER = "00000000-0000-4000-8000-0000000000aa";
 const contact = (id: string, over: Record<string, unknown> = {}) => ({ id, tenant_id: "t-1", full_name: `Contact ${id}`, email: null, phone: null, company: null, position: null,
   owner_id: null, customer_id: null, status: "active", source: null, tags: [], notes: null, anonymized_at: null, created_at: `2026-12-0${id.slice(1)}T10:00:00Z`, updated_at: "2026-12-01T10:00:00Z", ...over });

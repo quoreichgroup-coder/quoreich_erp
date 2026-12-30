@@ -1,6 +1,6 @@
 # 80. CRM, lot 2 : paramètres
 
-**État : 30/12/2026. V625 et V626 écrites, branche `module/crm-parametres`, pas en production.** Deuxième des six lots du CRM. Le lot 1 est au [document 79](79-crm-chaine-fiable.md).
+**État : 30/12/2026. V640 et V641 écrites, branche `module/crm-parametres`, pas en production.** Deuxième des six lots du CRM. Le lot 1 est au [document 79](79-crm-chaine-fiable.md).
 
 ## Ce qui change
 
@@ -23,7 +23,7 @@
 
 ## À savoir avant le déploiement
 
-- **Base et écrans ensemble.** Avec V625, un motif de perte exigé se choisit dans la liste : l'ancien écran, qui envoie un texte libre, serait refusé.
+- **Base et écrans ensemble.** Avec V640, un motif de perte exigé se choisit dans la liste : l'ancien écran, qui envoie un texte libre, serait refusé.
 - Les affaires existantes reçoivent un numéro, dans l'ordre de leur création et selon leur année.
 - Les anciens motifs de perte restent affichés comme précision, sans code.
 - À l'import des contacts, une source absente de la liste est signalée ligne par ligne.
@@ -34,7 +34,7 @@
 - Base : `CrmChaineFiableIT` (scénarios `crm-chaine-fiable.sql` et `crm-parametres.sql`), `SchemaMigrationIT`, `IsolationSocietesIT`, `NumerotationTransverseIT`.
 - API : `StocksCrmAssetsApiIT`, `NumberingApiIT`.
 - Écrans simulés : `crm-parametres.spec.ts` (1440, 768, 390 et 320 px, français et anglais), `crm-chaine-fiable.spec.ts`, `crm-link-review.spec.ts`.
-- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V626). **Pas encore rejoués dans le nuage.**
+- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V641). **Pas encore rejoués dans le nuage.**
 
 ## Suite
 

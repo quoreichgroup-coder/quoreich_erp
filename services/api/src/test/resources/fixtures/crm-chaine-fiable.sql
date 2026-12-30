@@ -1,4 +1,4 @@
--- CRM, lot 1 (V620 à V622, motif de perte selon V625) : joué par qerp_api, sous les règles d'accès, sur les deux sociétés de sales-document-fixture.sql.
+-- CRM, lot 1 (V620 à V622, motif de perte selon V640) : joué par qerp_api, sous les règles d'accès, sur les deux sociétés de sales-document-fixture.sql.
 CREATE FUNCTION pg_temp.refused(_sql text, _state text, _like text DEFAULT '%') RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   BEGIN

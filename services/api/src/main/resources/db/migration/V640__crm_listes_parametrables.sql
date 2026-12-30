@@ -1,4 +1,4 @@
--- V625 : CRM, lot 2 « Paramètres » (1/2) : étapes, sources, motifs de perte et types d'activité choisis par chaque société.
+-- V640 : CRM, lot 2 « Paramètres » (1/2) : étapes, sources, motifs de perte et types d'activité choisis par chaque société.
 --
 -- 1. crm_list_values : la liste d'une société. Sans ligne, la liste de départ s'applique (crm_list_defaults) : une société neuve
 --    travaille tout de suite et rien n'est copié chez elle.
@@ -21,7 +21,7 @@ CREATE TABLE public.crm_list_values (
   CHECK ((kind = 'stage') = (probability IS NOT NULL))
 );
 CREATE UNIQUE INDEX crm_list_values_label ON public.crm_list_values (tenant_id, kind, lower(btrim(label)));
-COMMENT ON TABLE public.crm_list_values IS 'Listes du CRM par société ; sans ligne pour une liste, crm_list_defaults() s''applique (V625)';
+COMMENT ON TABLE public.crm_list_values IS 'Listes du CRM par société ; sans ligne pour une liste, crm_list_defaults() s''applique (V640)';
 ALTER TABLE public.crm_list_values ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.crm_list_values FROM anon, authenticated;
 GRANT SELECT ON public.crm_list_values TO authenticated;
@@ -145,8 +145,8 @@ GRANT EXECUTE ON FUNCTION public.crm_list_defaults(), public.crm_list_rows(uuid)
 
 -- ─── Affaires : étape, probabilité et motif lus dans les listes ───
 ALTER TABLE public.crm_opportunities ADD COLUMN lost_reason_code text, ALTER COLUMN stage DROP DEFAULT;
-COMMENT ON COLUMN public.crm_opportunities.lost_reason_code IS 'Motif de perte choisi dans la liste de la société (V625)';
-COMMENT ON COLUMN public.crm_opportunities.lost_reason IS 'Précision libre du motif ; vidée à la réouverture, elle reste au journal (V621, V625)';
+COMMENT ON COLUMN public.crm_opportunities.lost_reason_code IS 'Motif de perte choisi dans la liste de la société (V640)';
+COMMENT ON COLUMN public.crm_opportunities.lost_reason IS 'Précision libre du motif ; vidée à la réouverture, elle reste au journal (V621, V640)';
 GRANT SELECT (lost_reason_code) ON public.crm_opportunities TO authenticated;
 
 CREATE OR REPLACE FUNCTION qerp_module_internal.guard_crm_opportunity() RETURNS trigger
@@ -365,7 +365,7 @@ BEGIN
   RETURN NEW;
 END $fn$;
 
--- Code ou libellé acceptés ; les textes saisis avant V625 restent tant qu'on ne les change pas.
+-- Code ou libellé acceptés ; les textes saisis avant V640 restent tant qu'on ne les change pas.
 CREATE FUNCTION qerp_module_internal.guard_crm_contact_source() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$
 DECLARE _code text;

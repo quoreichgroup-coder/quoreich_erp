@@ -1,4 +1,4 @@
--- CRM, lot 3 (V627, V628) : joué par qerp_api, sous les règles d'accès, sur les deux sociétés de sales-document-fixture.sql.
+-- CRM, lot 3 (V642, V643) : joué par qerp_api, sous les règles d'accès, sur les deux sociétés de sales-document-fixture.sql.
 CREATE FUNCTION pg_temp.refused(_sql text, _state text, _like text DEFAULT '%') RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   BEGIN
