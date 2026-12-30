@@ -1,8 +1,8 @@
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
-import { useState, useMemo } from "react";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
+import { useState, useMemo, type RefObject } from "react";
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { useLeave } from "@/hooks/use-leave";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +34,8 @@ type Props = {
   opportunityId: string | null;
   open: boolean;
   onClose: () => void;
+  /** Où rendre le focus à la fermeture quand la fiche a été ouverte par son adresse. */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 };
 
 export default function OpportunityDetailDialog(props: Props) {
@@ -41,7 +43,7 @@ export default function OpportunityDetailDialog(props: Props) {
   return <OpportunityDetail key={props.opportunityId ?? "none"} {...props} />;
 }
 
-function OpportunityDetail({ opportunityId, open, onClose }: Props) {
+function OpportunityDetail({ opportunityId, open, onClose, returnFocusRef }: Props) {
   useTranslation("crm");
   const perms = useMyCrmRoles();
   const salesPerms = useMySalesRoles();
@@ -69,13 +71,16 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
   const [chosenReopen, setReopenStage] = useState("");
   const reopenStage = chosenReopen || openStages().at(-1)?.value || "";
 
+  const [quoteTyped, setQuoteTyped] = useState(false);
+  // Une valeur enregistrée n'est plus à perdre : seule une saisie en cours fait demander avant de fermer.
+  const dirty = Object.keys(draft).length > 0 || Boolean(newActivity.subject || newActivity.notes || newActivity.dueAt) || (quoteTyped && !opp?.converted_quotation_id);
+  const leave = useLeave(dirty);
+
   const convertSo = useConvertQuoteToSo();
   const logExport = useLogCrmExport();
   const { data: quoteBundle } = useQuoteForOpportunity(opp?.conversion_link_verified ? opp.id : null);
 
   const current = { ...opp, ...draft } as NonNullable<typeof opp>;
-
-
 
   function handleSave() {
     if (!opp || !perms.canEdit) return;
@@ -121,9 +126,9 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
+      <SidePanelContent returnFocusRef={returnFocusRef} size="document" readOnly={!dirty}>
         <DialogHeader>
-          <DialogTitle className="text-sm flex flex-wrap items-center gap-2 pr-6">
+          <DialogTitle className="flex flex-wrap items-center gap-2 text-left text-base">
             {opp.name}
             <Badge variant="outline" className="font-mono text-[10px]">{opp.opportunity_number}</Badge>
             <Badge variant="outline" className="text-[10px]">{label("stage", opp.stage)}</Badge>
@@ -282,7 +287,7 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
               />
             </div>
 
-            <div className="max-h-60 space-y-2 overflow-y-auto sm:max-h-72">
+            <div className="space-y-2">
               {activities.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground text-center py-4">{tr("crm:detail.no_activity")}</p>
               ) : activities.map((a) => (
@@ -314,11 +319,12 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
             <p className="text-[11px] text-muted-foreground">
               {contact ? tr("crm:detail.linked_contact", { name: contact.full_name, email: contact.email ?? "—" }) : tr("crm:detail.no_linked_contact")}
             </p>
+            {contact && <Button type="button" variant="link" size="sm" className="h-8 px-0 text-xs max-md:min-h-11" onClick={() => void leave(`/crm/contacts?contact=${contact.id}`)}>{tr("crm:detail.open_contact")}</Button>}
           </TabsContent>
 
           <TabsContent value="conversion" className="space-y-3 text-xs">
             {/* Étape 1 : opportunité → devis */}
-            <section className="border rounded p-3 space-y-2">
+            <section className="border rounded p-3 space-y-2" onInput={() => setQuoteTyped(true)}>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[10px]">{tr("crm:detail.step_1")}</Badge>
                 <span className="font-medium">{tr("crm:detail.to_quote")}</span>
@@ -452,10 +458,10 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
           >
             <Trash2 className="w-3.5 h-3.5 mr-1" /> {tr("crm:shared.delete")}
           </Button>
-          <Button variant="outline" size="sm" onClick={onClose}>{tr("crm:shared.close")}</Button>
+          <Button variant="outline" size="sm" onClick={() => void leave(onClose)}>{tr("crm:shared.close")}</Button>
           <Button size="sm" onClick={handleSave} disabled={locked || Object.keys(draft).length === 0 || needsReason || upsert.isPending}>{tr("common:actions.save")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }

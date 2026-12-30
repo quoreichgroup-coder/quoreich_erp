@@ -1,150 +1,95 @@
-import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
-import { TransactionTabsBar } from "@/components/TransactionTabsBar";
-import { PageShell } from "@/components/PageShell";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { CheckCircle2 } from "lucide-react";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
-import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { LedgerList, text } from "@/components/ledger-grid";
+import { ListSearch } from "@/components/ListSearch";
+import { PageHeader } from "@/components/PageHeader";
+import { PageShell } from "@/components/PageShell";
+import { TransactionTabsBar } from "@/components/TransactionTabsBar";
+import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CheckCircle2, Clock, AlertTriangle } from "lucide-react";
-import { useCrmLists, useCrmReminders, useMemberName, useCompleteActivity, useMyCrmRoles } from "@/hooks/use-crm-data";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useAddress } from "@/hooks/use-address";
+import { useCompleteActivity, useCrmContacts, useCrmLists, useCrmOpportunities, useCrmReminders, useMemberName, useMyCrmRoles, type CrmActivity } from "@/hooks/use-crm-data";
+import { bucketizeReminders, canCompleteReminder, type ReminderBucket } from "@/lib/crm-reminders";
 import { actionTooltip } from "@/lib/crm-roles";
 import { formatDateTime } from "@/lib/locale-format";
-import { useTranslation } from "react-i18next";
-import { tr } from "@/i18n";
+import { matchesText } from "@/lib/search-text";
 
-type Bucket = "todo" | "overdue" | "done";
+const TABS: readonly ReminderBucket[] = ["todo", "overdue", "done"];
+const when = (value: string | null) => (value ? formatDateTime(value, undefined, undefined, true) : "");
 
 export default function CrmReminders() {
-  useTranslation("crm");
+  const { t } = useTranslation("crm");
   const perms = useMyCrmRoles();
   const { data: items = [], isLoading } = useCrmReminders();
+  const { data: opportunities = [] } = useCrmOpportunities();
+  const { data: contacts = [] } = useCrmContacts();
   const complete = useCompleteActivity();
   const { label } = useCrmLists();
   const memberName = useMemberName();
-  const [tab, setTab] = useState<Bucket>("todo");
+  const [address, setAddress] = useAddress();
+  const tab = TABS.find((x) => x === address.get("tab")) ?? "todo";
+  const [search, setSearch] = useState("");
+  const [assignee, setAssignee] = useState<string | null>(null);
 
-  const buckets = useMemo(() => {
-    const now = Date.now();
-    const todo: typeof items = [];
-    const overdue: typeof items = [];
-    const done: typeof items = [];
-    for (const a of items) {
-      if (a.completed_at) { done.push(a); continue; }
-      const due = a.due_at ? new Date(a.due_at).getTime() : 0;
-      if (due && due < now) overdue.push(a);
-      else todo.push(a);
-    }
-    return { todo, overdue, done };
-  }, [items]);
-
-  function renderTable(rows: typeof items) {
-    if (isLoading) return <div className="text-xs text-muted-foreground py-6 text-center">{tr("crm:shared.loading")}</div>;
-    if (rows.length === 0) return <div className="text-xs text-muted-foreground py-6 text-center">{tr("crm:reminders.empty")}</div>;
-    return (
-      <div className="overflow-x-auto">
-      <Table aria-label={tr("crm:reminders.table")} className="min-w-[640px]">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="text-[11px]">{tr("crm:reminders.due")}</TableHead>
-            <TableHead className="text-[11px]">{tr("crm:reminders.subject")}</TableHead>
-            <TableHead className="text-[11px]">{tr("crm:reminders.type")}</TableHead>
-            <TableHead className="text-[11px]">{tr("crm:reminders.assignee")}</TableHead>
-            <TableHead className="text-[11px]">{tr("crm:shared.status")}</TableHead>
-            <TableHead className="text-[11px] w-32"></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((a) => {
-            const due = a.due_at ? new Date(a.due_at) : null;
-            const isOverdue = due && !a.completed_at && due.getTime() < Date.now();
-            return (
-              <TableRow key={a.id} className="text-xs">
-                <TableCell className="font-mono text-[10px]">
-                  {due ? formatDateTime(due, undefined, undefined, true) : "—"}
-                </TableCell>
-                <TableCell>{a.subject}</TableCell>
-                <TableCell><Badge variant="outline" className="text-[10px]">{label("activity_type", a.type)}</Badge></TableCell>
-                <TableCell>{memberName(a.assigned_to) || "—"}</TableCell>
-                <TableCell>
-                  {a.completed_at ? (
-                    <Badge className="text-[10px] bg-success">{tr("crm:reminders.done")}</Badge>
-                  ) : isOverdue ? (
-                    <Badge variant="destructive" className="text-[10px]">{tr("crm:reminders.overdue")}</Badge>
-                  ) : (
-                    <Badge variant="secondary" className="text-[10px]">{tr("crm:reminders.todo")}</Badge>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {!a.completed_at && (
-                    <Button
-                      size="sm" variant="outline" className="h-7 text-[10px]"
-                      disabled={!perms.canEdit || complete.isPending}
-                      title={actionTooltip(perms, "edit", tr("crm:reminders.mark_done"))}
-                      onClick={() => complete.mutate(a.id)}
-                    >
-                      <CheckCircle2 className="w-3 h-3 mr-1" /> {tr("crm:reminders.done")}
-                    </Button>
-                  )}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-      </div>
-    );
-  }
+  // Chaque rappel mène à son affaire, sinon à son contact.
+  const links = useMemo(() => {
+    const deals = new Map(opportunities.map((o) => [o.id, `${o.opportunity_number} · ${o.name}`]));
+    const people = new Map(contacts.map((c) => [c.id, c.full_name]));
+    return new Map(items.map((a) => {
+      const deal = a.opportunity_id && deals.get(a.opportunity_id), person = a.contact_id && people.get(a.contact_id);
+      return [a.id, deal ? { name: deal, to: `/crm/opportunities?opp=${a.opportunity_id}` } : person ? { name: person, to: `/crm/contacts?contact=${a.contact_id}` } : null];
+    }));
+  }, [items, opportunities, contacts]);
+  const buckets = useMemo(() => bucketizeReminders(items as CrmActivity[]), [items]);
+  const rows = buckets[tab].filter((a) => (!assignee || a.assigned_to === assignee) && matchesText(search, [a.subject, a.notes, links.get(a.id)?.name, memberName(a.assigned_to)]));
 
   return (
     <PageShell>
       <div className="space-y-3">
-        <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: tr("crm:shared.transactions") }, { label: tr("crm:reminders.breadcrumb") }]} />
+        <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: t("shared.transactions") }, { label: t("reminders.breadcrumb") }]} />
         <TransactionTabsBar module="/crm" />
-        <PageHeader title={tr("crm:reminders.title")} />
-      <GuidanceBanner
-          title={tr("crm:reminders.title")}
-          description={tr("crm:reminders.description")}
-        />
+        <PageHeader title={t("reminders.title")} />
+        <GuidanceBanner title={t("reminders.title")} description={t("reminders.description")} />
 
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <KpiCard icon={<Clock className="w-4 h-4 text-info" />} label={tr("crm:reminders.todo")} value={buckets.todo.length} />
-          <KpiCard icon={<AlertTriangle className="w-4 h-4 text-destructive" />} label={tr("crm:reminders.overdue")} value={buckets.overdue.length} />
-          <KpiCard icon={<CheckCircle2 className="w-4 h-4 text-success" />} label={tr("crm:reminders.done_plural")} value={buckets.done.length} />
-        </div>
-
-        <Card>
-          <CardContent className="p-3">
-            <Tabs value={tab} onValueChange={(v) => setTab(v as Bucket)}>
-              <TabsList>
-                <TabsTrigger value="todo" className="text-xs">{tr("crm:reminders.tab_todo", { n: buckets.todo.length })}</TabsTrigger>
-                <TabsTrigger value="overdue" className="text-xs">{tr("crm:reminders.tab_overdue", { n: buckets.overdue.length })}</TabsTrigger>
-                <TabsTrigger value="done" className="text-xs">{tr("crm:reminders.tab_done", { n: buckets.done.length })}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="todo" className="mt-3">{renderTable(buckets.todo)}</TabsContent>
-              <TabsContent value="overdue" className="mt-3">{renderTable(buckets.overdue)}</TabsContent>
-              <TabsContent value="done" className="mt-3">{renderTable(buckets.done)}</TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
+        <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next === "todo" ? null : next })}>
+          <TabsList className="h-auto flex-wrap justify-start">
+            {TABS.map((x) => <TabsTrigger key={x} value={x} className="text-xs">{t(`reminders.tab_${x}`, { n: buckets[x].length })}</TabsTrigger>)}
+          </TabsList>
+          <TabsContent value={tab}>
+            <Card>
+              <ListSearch value={search} onChange={setSearch} label={t("reminders.search")}>
+                <TeamMemberSelect label={t("reminders.filter_assignee")} value={assignee} onChange={setAssignee} emptyLabel={t("reminders.all_assignees")} className="h-9 w-full text-xs sm:w-52" />
+              </ListSearch>
+              {isLoading ? <p className="py-6 text-center text-xs text-muted-foreground">{t("shared.loading")}</p>
+                : <LedgerList<CrmActivity> key={tab} id={`crm-reminders-${tab}`} rows={rows} scope={`${search}|${assignee ?? ""}`} rowKey={(a) => a.id} rowTestId="crm-reminder-row" label={t("reminders.table")}
+                  empty={t(buckets[tab].length ? "reminders.no_match" : "reminders.empty")}
+                  columns={[
+                    text("subject", t("reminders.subject"), (a) => a.subject, { kind: "primary", cellClassName: "font-medium [overflow-wrap:anywhere]" }),
+                    { key: "due", label: t("reminders.due"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (a) => when(a.due_at), sort: (a) => a.due_at,
+                      cell: (a) => <span className={tab === "overdue" ? "text-destructive" : undefined}>{when(a.due_at) || "—"}</span> },
+                    text("linked", t("reminders.linked"), (a) => links.get(a.id)?.name, {
+                      cell: (a) => { const link = links.get(a.id); return link ? <Link to={link.to} className="text-primary underline-offset-2 hover:underline [overflow-wrap:anywhere]">{link.name}</Link> : "—"; } }),
+                    { key: "type", label: t("reminders.type"), filter: "values", text: (a) => label("activity_type", a.type), cell: (a) => <Badge variant="outline">{label("activity_type", a.type)}</Badge> },
+                    text("assignee", t("reminders.assignee"), (a) => memberName(a.assigned_to), { filter: "values" }),
+                    tab === "done"
+                      ? { key: "completed", label: t("reminders.completed_at"), cellClassName: "tabular-nums md:whitespace-nowrap", text: (a) => when(a.completed_at), sort: (a) => a.completed_at }
+                      : { key: "actions", label: t("shared.action"), kind: "actions", pin: "end", cell: (a) => (
+                        <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!canCompleteReminder(perms, a) || complete.isPending}
+                          title={actionTooltip(perms, "edit", t("reminders.mark_done"))} aria-label={t("reminders.mark_done_named", { name: a.subject })} onClick={() => complete.mutate(a.id)}>
+                          <CheckCircle2 aria-hidden className="mr-1 h-3.5 w-3.5" /> {t("reminders.mark_done")}
+                        </Button>) },
+                  ]} />}
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </PageShell>
-  );
-}
-
-function KpiCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
-  return (
-    <Card>
-      <CardContent className="p-3 flex flex-wrap items-center justify-between">
-        <div>
-          <div className="text-[10px] text-muted-foreground uppercase tracking-wide">{label}</div>
-          <div className="text-xl font-semibold">{value}</div>
-        </div>
-        {icon}
-      </CardContent>
-    </Card>
   );
 }

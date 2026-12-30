@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { i18n } from "@/i18n";
-import { addDraft, crmListHelpers, draftError, fromDraft, moveDraft, toDraft, type CrmLists } from "@/lib/crm-lists";
+import { addDraft, crmListHelpers, draftError, fromDraft, inState, moveDraft, OPPORTUNITY_STATES, toDraft, type CrmLists } from "@/lib/crm-lists";
 import { crmLists } from "@/test/crm-lists";
 
 const company = (): CrmLists => {
@@ -62,5 +62,14 @@ describe("listes du CRM", () => {
     expect([draftError("stage", draft), draftError("stage", change({ label: " " })), draftError("stage", change({ label: "GAGNÉ" })),
       draftError("stage", change({ probability: "101" })), draftError("stage", change({ probability: "" })),
       draftError("stage", draft.map((r, i) => ({ ...r, is_active: i > 3 })))]).toEqual([null, "label", "duplicate", "probability", "probability", "active"]);
+  });
+});
+
+describe("état d'une affaire", () => {
+  it("une affaire archivée n'est ni en cours ni close, quelle que soit son étape", () => {
+    const states = (o: { stage: string; status: string }) => OPPORTUNITY_STATES.filter((x) => inState(o, x));
+    expect(states({ stage: "proposal", status: "paused" })).toEqual(["all", "open"]);
+    expect(states({ stage: "won", status: "closed" })).toEqual(["all", "closed"]);
+    expect(states({ stage: "won", status: "archived" })).toEqual(["all", "archived"]);
   });
 });

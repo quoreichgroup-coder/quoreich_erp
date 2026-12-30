@@ -99,22 +99,18 @@ export type CrmRoleAuditRow = {
 };
 
 // ───── Contacts ─────
-export function useCrmContacts(search = "") {
+export function useCrmContacts() {
   const { data: tenantId } = useTenantId();
   return useQuery({
-    queryKey: ["crm-contacts", tenantId, search],
+    queryKey: ["crm-contacts", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      if (isApiEnabled()) return apiGet<CrmContact[]>(`/api/v1/crm/contacts?search=${encodeURIComponent(search.trim())}`);
+      if (isApiEnabled()) return apiGet<CrmContact[]>("/api/v1/crm/contacts");
       const rows: unknown[] = [];
       const pageSize = 1000;
       for (let from = 0; ; from += pageSize) {
-        let q = supabase.from("crm_contacts" as never).select("*").eq("tenant_id", tenantId!).order("created_at", { ascending: false }).order("id", { ascending: true });
-        if (search.trim()) {
-          const s = `%${search.trim()}%`;
-          q = q.or(`full_name.ilike.${s},email.ilike.${s},company.ilike.${s},phone.ilike.${s}`);
-        }
-        const { data, error } = await q.range(from, from + pageSize - 1);
+        const { data, error } = await supabase.from("crm_contacts" as never).select("*").eq("tenant_id", tenantId!).order("created_at", { ascending: false }).order("id", { ascending: true })
+          .range(from, from + pageSize - 1);
         if (error) throw error;
         const batch = data as unknown[] | null;
         rows.push(...(batch ?? []));

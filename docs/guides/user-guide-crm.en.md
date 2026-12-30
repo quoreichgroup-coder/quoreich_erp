@@ -7,6 +7,19 @@
 3. In the record, **Conversion** tab: choose the customer, check the lines and VAT, then convert to a quotation. The quotation uses the opportunity's currency.
 4. Converting the quotation creates the order. When the order is confirmed, the opportunity moves to “Won”.
 
+## Find an opportunity
+
+- **Pipeline** shows stages as columns, **List** can be sorted and filtered. On a phone, the list opens first.
+- Search by name, number, customer, contact or owner. Filter by state, stage, quotation and owner.
+- Bulk actions: tick opportunities, then change the stage or owner, or archive. Only displayed rows are affected.
+- The page address keeps the open opportunity: copy it to send it to a colleague.
+- From the **Dashboard**, a figure or a stage opens the matching list.
+
+## Reminders and control
+
+- **Reminders and activities**: to do, overdue, done. Click the opportunity or contact to open it, then **Mark as done**.
+- **CRM → Control**: who changed a role, a stage or an owner. **Export preview** shows the rows before the download.
+
 ## Lost, closed or archived opportunities
 
 - Moving to “Lost” requires a reason.

@@ -52,10 +52,10 @@ export default function CrmDashboard() {
         />
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <KpiCard icon={Users} label={tr("crm:contacts.breadcrumb")} value={fmt(contacts.length)} />
-          <KpiCard icon={Target} label={tr("crm:dashboard.open_pipeline")} value={<PipelineAmount totals={open} amount={open.total} currency={base} />} />
-          <KpiCard icon={TrendingUp} label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
-          <KpiCard icon={Trophy} label={tr("crm:dashboard.win_rate")} value={`${winRate.toFixed(0)} %`} />
+          <KpiCard icon={Users} label={tr("crm:contacts.breadcrumb")} to="/crm/contacts" value={fmt(contacts.length)} />
+          <KpiCard icon={Target} to="/crm/opportunities?state=open" label={tr("crm:dashboard.open_pipeline")} value={<PipelineAmount totals={open} amount={open.total} currency={base} />} />
+          <KpiCard icon={TrendingUp} to="/crm/opportunities?state=open" label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
+          <KpiCard icon={Trophy} to="/crm/opportunities?state=closed" label={tr("crm:dashboard.win_rate")} value={`${winRate.toFixed(0)} %`} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -78,10 +78,11 @@ export default function CrmDashboard() {
             <CardHeader className="py-2"><CardTitle className="text-xs">{tr("crm:dashboard.breakdown")}</CardTitle></CardHeader>
             <CardContent className="space-y-1.5">
               {byStage.map((s) => (
-                <div key={s.code} className="flex flex-wrap items-center justify-between text-[11px] border-b pb-1">
-                  <span>{s.stage}</span>
+                <Link key={s.code} to={`/crm/opportunities?stage=${encodeURIComponent(s.code)}&state=${isClosedStage(s.code) ? "closed" : "open"}`}
+                  className="flex min-h-11 items-center justify-between gap-2 rounded border-b px-1 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8">
+                  <span className="min-w-0 break-words">{s.stage}</span>
                   <Badge variant="outline" className="text-[10px]">{s.count}</Badge>
-                </div>
+                </Link>
               ))}
               <Button asChild size="sm" variant="outline" className="w-full h-7 text-[11px] mt-2">
                 <Link to="/crm/opportunities">{tr("crm:dashboard.full_pipeline")} <ArrowRight className="w-3 h-3 ml-1" /></Link>
@@ -94,15 +95,17 @@ export default function CrmDashboard() {
   );
 }
 
-function KpiCard({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
+function KpiCard({ icon: Icon, label, value, to }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode; to: string }) {
   return (
-    <Card>
-      <CardContent className="py-3">
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
-          <Icon className="w-3 h-3" /> {label}
-        </div>
-        <div className="text-lg font-semibold mt-1">{value}</div>
-      </CardContent>
-    </Card>
+    <Link to={to} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Card className="h-full transition hover:border-primary">
+        <CardContent className="py-3">
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <Icon className="w-3 h-3" /> {label}
+          </div>
+          <div className="text-lg font-semibold mt-1">{value}</div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }

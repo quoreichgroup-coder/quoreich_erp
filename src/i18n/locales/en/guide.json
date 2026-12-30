@@ -2285,6 +2285,10 @@
             },
             {
               "type": "p",
+              "text": "Opportunities are shown as a pipeline or a list, with search and filters. The page address keeps the open opportunity: copy it to send it to a colleague. From the dashboard, a figure or a stage opens the matching list."
+            },
+            {
+              "type": "p",
               "text": "“Reminders and activities” lists what is to do and overdue."
             },
             {

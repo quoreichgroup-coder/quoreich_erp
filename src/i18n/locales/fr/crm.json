@@ -92,7 +92,8 @@
     "granted": "Attribué",
     "revoked": "Révoqué",
     "change": "Changement",
-    "export_locked": "Export verrouillé — rôle « export » requis (Manager, Auditeur ou Admin CRM)."
+    "export_locked": "Export verrouillé — rôle « export » requis (Manager, Auditeur ou Admin CRM).",
+    "deleted_opportunity": "Affaire supprimée"
   },
   "quote": {
     "number": "Devis {{number}}",
@@ -157,15 +158,8 @@
     "contact_anonymized": "Contact anonymisé"
   },
   "contacts": {
-    "pdf_subtitle_one": "{{count}} contact(s) · filtre: {{filter}}",
-    "pdf_subtitle_other": "{{count}} contact(s) · filtre: {{filter}}",
-    "pdf_search": " · recherche: {{search}}",
-    "selected_one": "{{count}} sélectionné(s)",
-    "selected_other": "{{count}} sélectionné(s)",
     "confirm_bulk_delete_one": "Supprimer {{count}} contact(s) ?",
     "confirm_bulk_delete_other": "Supprimer {{count}} contact(s) ?",
-    "page_summary_one": "{{count}} contact(s) · page {{page}} / {{total}}",
-    "page_summary_other": "{{count}} contact(s) · page {{page}} / {{total}}",
     "title": "Contacts CRM",
     "breadcrumb": "Contacts",
     "description": "Recherchez, complétez et rattachez vos contacts à leurs clients.",
@@ -186,8 +180,6 @@
     "change_status": "Changer le statut",
     "change_status_placeholder": "Changer le statut…",
     "delete_selection": "Supprimer la sélection",
-    "previous": "Préc.",
-    "next": "Suiv.",
     "edit_contact": "Modifier le contact",
     "full_name": "Nom complet *",
     "position": "Fonction",
@@ -198,7 +190,9 @@
     "duplicates_one": "{{count}} e-mail sert à plusieurs contacts.",
     "duplicates_other": "{{count}} e-mails servent à plusieurs contacts.",
     "show_duplicates": "Voir les doublons",
-    "show_all": "Voir tous les contacts"
+    "show_all": "Voir tous les contacts",
+    "no_match": "Aucun contact ne correspond à la recherche ou aux filtres.",
+    "delete_named": "Supprimer {{name}}"
   },
   "status": {
     "active": "Actif",
@@ -219,11 +213,13 @@
     "preview_export_hint": "Prévisualiser & exporter",
     "preview_export": "Aperçu export",
     "title": "Contrôle & Audit CRM",
-    "description": "Historique des attributions de rôles, changements d'étape et assignations. Exports CSV/PDF gated par export + view_sensitive.",
+    "description": "Historique des rôles, des changements d’étape et des affectations. L’export demande le droit d’exporter ; sans accès aux données sensibles, les noms sont masqués.",
     "roles_log": "Journal d'audit des rôles CRM",
     "no_movement": "Aucun mouvement.",
     "stage_changes": "Changements d'étape et assignations",
-    "no_change": "Aucun changement."
+    "no_change": "Aucun changement.",
+    "search": "Rechercher dans le journal…",
+    "no_match": "Aucune ligne ne correspond à la recherche ou aux filtres."
   },
   "dashboard": {
     "breadcrumb": "Tableau de bord",
@@ -239,21 +235,16 @@
   "opportunities": {
     "count_one": "{{count}} opportunité(s)",
     "count_other": "{{count}} opportunité(s)",
-    "selected_one": "{{count}} sélectionnée(s)",
-    "selected_other": "{{count}} sélectionnée(s)",
     "confirm_archive_one": "Archiver {{count}} opportunité(s) ?",
     "confirm_archive_other": "Archiver {{count}} opportunité(s) ?",
     "error_amount": "Le montant doit être un nombre positif ou nul.",
     "error_probability": "La probabilité doit être un nombre entier entre 0 et 100.",
     "pdf_title": "Pipeline CRM",
-    "currency_short": "Dev.",
-    "close_short": "Clôture",
     "breadcrumb": "Opportunités",
-    "title": "Pipeline des opportunités",
-    "description": "Glissez une carte pour changer son étape, selon vos droits. Cliquez pour voir le détail. Les totaux sont en devise de la société.",
+    "title": "Opportunités",
+    "description": "Pipeline : glissez une carte pour changer son étape. Liste : triez et filtrez. Cliquez sur une affaire pour ouvrir sa fiche. Les totaux sont en devise de la société.",
     "filter_label": "Filtrer par conversion",
-    "filter_placeholder": "Filtrer par conversion…",
-    "all": "Toutes les opportunités",
+    "all": "Devis : tous",
     "with_quote": "Avec devis créé",
     "with_order": "Avec bon de commande",
     "without_conversion": "Sans conversion",
@@ -279,7 +270,23 @@
     "create": "Créer l’opportunité",
     "new_owner": "Nouveau responsable",
     "lost_reason_prompt": "Pourquoi l'affaire est-elle perdue ?",
-    "closed_locked": "Affaire close : rouvrez-la depuis sa fiche avant de changer d'étape."
+    "closed_locked": "Affaire close : rouvrez-la depuis sa fiche avant de changer d'étape.",
+    "search": "Rechercher nom, numéro, client, contact, responsable…",
+    "filter_state": "Filtrer par état",
+    "state_all": "État : tous",
+    "state_open": "En cours",
+    "state_closed": "Closes",
+    "state_archived": "Archivées",
+    "filter_stage": "Filtrer par étape",
+    "all_stages": "Étape : toutes",
+    "view": "Présentation",
+    "view_board": "Pipeline",
+    "view_list": "Liste",
+    "no_match": "Aucune opportunité ne correspond à la recherche ou aux filtres.",
+    "empty": "Aucune opportunité.",
+    "customer_or_contact": "Client ou contact",
+    "all_owners": "Responsable : tous",
+    "filter_owner": "Filtrer par responsable"
   },
   "reminders": {
     "tab_todo": "À faire ({{n}})",
@@ -298,7 +305,14 @@
     "breadcrumb": "Rappels et activités",
     "title": "Rappels d'activités",
     "description": "Suivez vos rappels d'activités CRM par état. Une activité avec une échéance dépassée est marquée en retard.",
-    "done_plural": "Terminés"
+    "done_plural": "Terminés",
+    "search": "Rechercher sujet, affaire, contact…",
+    "linked": "Affaire ou contact",
+    "filter_assignee": "Filtrer par personne assignée",
+    "all_assignees": "Toutes les personnes",
+    "no_match": "Aucun rappel ne correspond à la recherche ou aux filtres.",
+    "completed_at": "Terminé le",
+    "mark_done_named": "Marquer terminé : {{name}}"
   },
   "reporting": {
     "pdf_subtitle_one": "Total : {{count}} opportunité · {{amount}} {{currency}}",
@@ -378,7 +392,8 @@
     "reassign_right": "Seul le responsable de l'affaire ou un responsable commercial peut la réattribuer.",
     "not_convertible": "Une affaire perdue ou archivée ne se convertit pas.",
     "delete_quoted": "Cette affaire a un devis : archivez-la, elle ne se supprime pas.",
-    "lost_detail": "Précision (facultative)"
+    "lost_detail": "Précision (facultative)",
+    "open_contact": "Ouvrir la fiche du contact"
   },
   "preview": {
     "rows_one": "{{count}} ligne(s)",

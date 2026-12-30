@@ -9,6 +9,12 @@ export type CrmLists = Record<CrmListKind, { seen: string; rows: CrmListRow[] }>
 /** « Gagné » et « Perdu » portent les règles de vente : renommables, jamais retirées. */
 export const isClosedStage = (stage: string) => stage === "won" || stage === "lost";
 
+/** États d'une affaire, pour filtrer. Une affaire archivée n'est ni en cours ni close : les totaux l'ignorent. */
+export const OPPORTUNITY_STATES = ["all", "open", "closed", "archived"] as const;
+export type OpportunityState = (typeof OPPORTUNITY_STATES)[number];
+export const inState = (o: { stage: string; status: string }, state: OpportunityState) =>
+  state === "all" || state === (o.status === "archived" ? "archived" : isClosedStage(o.stage) ? "closed" : "open");
+
 /** Libellé de départ, traduit ; vide pour une valeur propre à la société. */
 export const standardLabel = (kind: CrmListKind, code: string): string => tr(`crm:${kind}.${code}`, { defaultValue: "" });
 export const rowLabel = (kind: CrmListKind, row: CrmListRow): string => (row.standard && standardLabel(kind, row.code)) || row.label;

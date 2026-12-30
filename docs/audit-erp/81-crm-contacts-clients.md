@@ -49,4 +49,4 @@
 
 ## Suite
 
-Lot 4 : écrans du CRM au standard commun (listes, adresses, panneaux, téléphone).
+Lot 4 : [écrans au standard commun](82-crm-ecrans.md).

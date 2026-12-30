@@ -147,18 +147,18 @@ test("CRM : e-mail unique, client proposé puis validé, affaire rattachée, fus
 test("CRM opportunités : changement d'étape groupé et archivage", async ({ page }) => {
   const obs = surveiller(page);
   const opportunity = `${RUN} bulk CRM ${Date.now()}`;
-  await page.goto("/crm/opportunities");
+  await page.goto("/crm/opportunities?view=board");
   const newButton = page.getByRole("button", { name: "Nouvelle", exact: true });
   await expect(newButton).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await newButton.click();
   const createDialog = page.getByRole("dialog");
   await createDialog.locator("#crm-opportunity-name").fill(opportunity);
-  // Mesure après l'animation d'ouverture (zoom) : centrée et contenue dans l'écran de 390 px.
+  // Mesure après l'animation d'ouverture : le panneau occupe l'écran de 390 px, sans en sortir.
   await expect.poll(async () => {
     const box = await createDialog.boundingBox();
     return box ? Math.abs(box.x + box.width / 2 - 195) : 999;
-  }, { message: "fenêtre de création centrée" }).toBeLessThan(2);
+  }, { message: "panneau de création dans l’écran" }).toBeLessThan(2);
   const dialogBox = await createDialog.boundingBox();
   expect(dialogBox!.width).toBeLessThanOrEqual(390);
   await createDialog.getByRole("button", { name: "Créer l’opportunité" }).click();
@@ -167,14 +167,14 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   const card = page.locator("[draggable=true]").filter({ hasText: opportunity });
   await expect(card).toBeVisible();
   await expect(card).toContainText(/AFF-\d{4}-\d{5}/); // V624 : numéro donné par la base
-  await page.getByRole("combobox").first().click();
+  await page.getByRole("combobox", { name: "Filtrer par conversion" }).click();
   await page.getByRole("option", { name: "Sans conversion" }).click();
   const csv = page.waitForEvent("download");
   await page.getByRole("button", { name: "CSV", exact: true }).click();
   await verifierCsv(await csv, /crm-opportunities-.*\.csv/, opportunity);
   await card.getByRole("checkbox").check();
   await expect(page.getByRole("button", { name: "Effacer" })).toBeVisible();
-  await page.getByRole("combobox").nth(1).click();
+  await page.getByRole("combobox", { name: "Changer l’étape de la sélection" }).click();
   await page.getByRole("option", { name: "Qualifié" }).click();
   await expect(card).toContainText("30%");
   await card.getByRole("checkbox").check();
@@ -196,7 +196,7 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   await page.goto("/crm/reminders");
   const reminderRow = page.getByRole("row").filter({ hasText: reminder });
   await expect(reminderRow).toBeVisible();
-  await reminderRow.getByRole("button", { name: /Terminé/ }).click();
+  await reminderRow.getByRole("button", { name: /^Marquer terminé/ }).click();
   // Terminé, le rappel quitte « À faire » pour l’onglet « Terminés ».
   await expect(reminderRow).toBeHidden();
   await page.getByRole("tab", { name: /^Terminés/ }).click();

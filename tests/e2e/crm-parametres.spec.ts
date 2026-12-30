@@ -99,7 +99,7 @@ test("pipeline : étape désactivée encore occupée, numéro, motif choisi, exp
   expect(csv).toMatch(/AFF-2026-00007"?;"?Forage de Kaya"?;"?Visite sur site/);
 
   await page.getByRole("checkbox", { name: /Forage de Kaya/ }).check();
-  await page.getByRole("combobox", { name: /étape/i }).click();
+  await page.getByRole("combobox", { name: "Changer l’étape de la sélection" }).click();
   await expect(page.getByRole("option", { name: "Visite sur site" })).toHaveCount(0);
   await page.getByRole("option", { name: "Perdu" }).click();
   const ask = page.getByRole("dialog", { name: "Motif de perte" });

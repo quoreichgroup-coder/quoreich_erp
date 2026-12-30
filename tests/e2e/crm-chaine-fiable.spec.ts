@@ -40,7 +40,7 @@ for (const width of [1440, 768, 390, 320]) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const fits = async (what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBeLessThanOrEqual(width);
-    await page.goto("/crm/opportunities");
+    await page.goto("/crm/opportunities?view=board");
     // Total converti, sans l'affaire archivée ; l'affaire masquée est annoncée, pas comptée pour zéro.
     await expect(columnTotal(page)).toBeVisible();
     await expect(page.getByText("1 montant masqué, non compté")).toBeVisible();

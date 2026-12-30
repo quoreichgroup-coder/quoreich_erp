@@ -7,6 +7,19 @@
 3. Dans la fiche, onglet **Conversion** : choisissez le client, vérifiez les lignes et la TVA, puis **Convertir en devis**. Le devis est dans la devise de l'affaire.
 4. **Convertir en bon de commande** crée la commande. Quand elle est confirmée, l'affaire passe à « Gagné ».
 
+## Retrouver une affaire
+
+- **Pipeline** montre les étapes en colonnes, **Liste** se trie et se filtre. Au téléphone, la liste s'ouvre d'abord.
+- Cherchez par nom, numéro, client, contact ou responsable. Filtrez par état, étape, devis et responsable.
+- Actions groupées : cochez des affaires, puis changez l'étape, le responsable, ou archivez. Seules les lignes affichées sont concernées.
+- L'adresse de la page garde l'affaire ouverte : copiez-la pour l'envoyer à un collègue.
+- Depuis le **Tableau de bord**, un chiffre ou une étape ouvre la liste correspondante.
+
+## Rappels et contrôle
+
+- **Rappels et activités** : à faire, en retard, terminés. Cliquez sur l'affaire ou le contact pour l'ouvrir, puis **Marquer terminé**.
+- **CRM → Contrôle** : qui a changé un rôle, une étape ou un responsable. **Aperçu export** montre les lignes avant le téléchargement.
+
 ## Affaire perdue, close ou archivée
 
 - Passer à « Perdu » demande un motif, choisi dans la liste de la société. Une précision est possible.

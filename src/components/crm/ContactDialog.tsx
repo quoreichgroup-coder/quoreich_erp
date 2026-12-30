@@ -3,14 +3,16 @@ import { useTranslation } from "react-i18next";
 import { Building2, UserX } from "lucide-react";
 import { appPrompt } from "@/lib/app-dialogs";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SidePanelContent } from "@/components/ui/side-panel";
 import { Textarea } from "@/components/ui/textarea";
 import { CustomerPicker } from "@/components/crm/CustomerPicker";
 import { ProposeCustomerDialog } from "@/components/crm/ProposeCustomerDialog";
 import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
 import { useAnonymizeContact, useCrmLists, useMyCrmRoles, useUpsertContact, type ContactInput, type CrmContact, type CrmCustomer } from "@/hooks/use-crm-data";
+import { useLeave } from "@/hooks/use-leave";
 import { actionTooltip } from "@/lib/crm-roles";
 
 const STATUSES = ["active", "inactive", "archived"] as const;
@@ -32,8 +34,10 @@ export function ContactDialog({ contact, defaultOwner, customers, proposed, onCl
   const { options } = useCrmLists();
   const [draft, setDraft] = useState<ContactInput>(contact ? {} : { status: "active", tags: [], owner_id: defaultOwner });
   const [proposing, setProposing] = useState(false);
+  const [typed, setTyped] = useState(false);
+  const leave = useLeave(typed);
   const current: ContactInput = { ...contact, ...draft };
-  const patch = (change: ContactInput) => setDraft((d) => ({ ...d, ...change }));
+  const patch = (change: ContactInput) => { setTyped(true); setDraft((d) => ({ ...d, ...change })); };
   const locked = Boolean(contact?.anonymized_at) || (contact ? !perms.canEdit : !perms.canCreate);
 
   async function askAnonymize() {
@@ -49,10 +53,10 @@ export function ContactDialog({ contact, defaultOwner, customers, proposed, onCl
   if (contact && proposing) return <ProposeCustomerDialog contact={contact} onClose={(sent) => { if (sent) onClose(); else setProposing(false); }} />;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
+      <SidePanelContent size="form" readOnly={!typed}>
         <DialogHeader>
-          <DialogTitle className="text-sm">{contact ? t("crm:contacts.edit_contact") : t("crm:contacts.new_contact")}</DialogTitle>
-          <DialogDescription className={contact?.anonymized_at ? "text-xs" : "sr-only"}>{t(contact?.anonymized_at ? "crm:anonymize.done" : "crm:contacts.title")}</DialogDescription>
+          <DialogTitle className="text-left text-base">{contact ? t("crm:contacts.edit_contact") : t("crm:contacts.new_contact")}</DialogTitle>
+          <DialogDescription className={contact?.anonymized_at ? "text-left text-xs" : "sr-only"}>{t(contact?.anonymized_at ? "crm:anonymize.done" : "crm:contacts.title")}</DialogDescription>
         </DialogHeader>
         <div className="space-y-2 text-xs">
           {text("full_name", t("crm:contacts.full_name"))}
@@ -98,11 +102,11 @@ export function ContactDialog({ contact, defaultOwner, customers, proposed, onCl
           )}
         </div>
         <DialogFooter className="gap-2">
-          <Button variant="outline" size="sm" onClick={onClose}>{t("common:actions.cancel")}</Button>
+          <Button variant="outline" size="sm" onClick={() => void leave(onClose)}>{t("common:actions.cancel")}</Button>
           <Button size="sm" disabled={locked || upsert.isPending || !current.full_name?.trim()}
             onClick={() => upsert.mutate({ ...draft, id: contact?.id }, { onSuccess: onClose })}>{t("common:actions.save")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
