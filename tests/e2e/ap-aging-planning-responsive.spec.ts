@@ -147,8 +147,8 @@ for (const width of [1440, 390]) {
     await expect(seuils.getByRole("heading", { name: "Approval thresholds" })).toBeVisible();
     await expect(seuils).toContainText(/Add the level|Changes require the right “ap\.settings”/);
     await expect(page.locator("main")).not.toContainText(/\bsettings[.:][a-z_.]+\b/);
-    await page.getByRole("tab", { name: "Numbering" }).click();
-    await expect(page.getByRole("table", { name: "Document numbering" })).toBeVisible();
+    // V614 : l'onglet Numérotation, sans effet, est retiré ; le registre transverse le remplace.
+    await expect(page.getByRole("tab", { name: "Numbering" })).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
     await contained(page);
     await info.attach(`settings-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
