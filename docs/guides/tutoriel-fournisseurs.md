@@ -21,6 +21,26 @@ Un brouillon ou une facture soumise ne change ni la dette, ni la TVA, ni le gran
 Une autre personne que l'auteur ouvre le lot, sélectionne les factures, puis **Approuver le niveau en cours**.
 L'écriture est créée à la dernière approbation. Dans **Grand livre → Transactions**, elle cite son lot de saisie.
 
+Une personne qui a modifié la facture ne l'approuve pas non plus. L'administrateur règle cette règle dans
+**Paramètres → Approbation → Qui ne peut pas approuver une pièce**.
+
+**Facture soumise par erreur.** Son auteur choisit **Rappeler en brouillon**, la corrige, puis la soumet à nouveau.
+Les accords déjà donnés sont perdus. Le même bouton existe sur les demandes d'achat et les commandes.
+
+**Écart avec la commande ou la réception.** La soumission est refusée. Deux solutions :
+
+1. Corriger la facture.
+2. Une autre personne, habilitée au rapprochement à 3 voies, ouvre la facture et choisit **Accepter l'écart**. Le motif est obligatoire.
+   L'auteur soumet ensuite la facture. Si la facture est modifiée, l'acceptation tombe.
+
+**Approbateur absent.** Dans l'onglet **Approbations**, choisir **Déléguer des approbations** : remplaçant, pièces, dates, motif.
+Le remplaçant approuve au nom de l'absent, et la décision garde les deux noms. Il n'obtient aucun autre droit : ni saisie, ni paiement.
+Un administrateur peut déléguer pour un approbateur déjà absent. **Retirer** arrête la délégation aussitôt.
+La durée maximale se règle dans **Paramètres → Approbation**.
+
+**Compte bancaire du fournisseur.** La fiche montre seulement les quatre derniers caractères. **Afficher** montre le compte complet
+aux personnes qui paient ou qui valident les coordonnées. **Modifier** demande toujours le nouveau compte complet.
+
 ## 3. Date de facture et date comptable
 
 - La **date de facture** fixe l'échéance et l'âge de la dette.

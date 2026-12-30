@@ -88,6 +88,11 @@ test("demande à lignes → soumise → rejetée → modifiée → approuvée pa
 
   obs.etape("soumission : l'auteur ne peut pas approuver");
   await soumettre(page, /Demandes d'achat/, objet);
+    // V615 : l'auteur reprend sa demande soumise, puis la soumet à nouveau.
+    await ligne(page, objet).getByRole("button", { name: "Rappeler en brouillon" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
+    await expect(ligne(page, objet)).toContainText("Brouillon");
+    await soumettre(page, /Demandes d'achat/, objet);
 
   obs.etape("rejet motivé par l'approbateur");
   await decider(browser, base, /Demandes d'achat/, objet, "Rejeter", "Quantités à revoir");

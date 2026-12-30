@@ -21,6 +21,8 @@ import {
   useThreeWayMatch, useProcurementKpis, useApprovalQueue, useApproveStep, useRejectStep,
   useRecordMatchDecision, useProcurementSLA, useProcurementAudit, useMyProcurementRoles, useReceivedNotInvoiced,
 } from "@/hooks/use-procurement-data";
+import { useMyDelegatedApprovals } from "@/hooks/use-approval-delegations";
+import { levelPermission } from "@/lib/approval-separation";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { Input } from "@/components/ui/input";
 import { ReceivedNotInvoicedPanel } from "@/components/ReceivedNotInvoiced";
@@ -54,6 +56,7 @@ function MatchDecisionDialog({ po, decision, onClose }: { po: any | null; decisi
           <div>{t("control.po_total")} <span className="font-mono">{fmt(po.po_total)}</span></div>
           <div>{t("control.gr_value")} <span className="font-mono">{fmt(po.gr_value)}</span></div>
           <div>{t("control.ap_value")} <span className="font-mono">{fmt(po.ap_value)}</span></div>
+          {decision === "accepted" && <p className="text-muted-foreground">{t("control.acceptance_scope")}</p>}
           <Label className="text-xs mt-2 block">{t("shared.reason")} {decision === "accepted" ? t("control.required") : t("control.details")}</Label>
           <Textarea aria-label={t("control.reason_for_the_decision")} value={reason} onChange={(e) => setReason(e.target.value)} rows={4} placeholder={t("control.justification")} />
         </div>
@@ -130,8 +133,10 @@ export default function ProcurementControl() {
   const SLA_AP_DAYS = Number(settings?.sla_gr_to_ap_days ?? 7);
 
 
-  const canApproveLevel = (n: number) =>
-    n <= 1 ? !!perms?.canApproveL1 : n === 2 ? !!perms?.canApproveL2 : !!perms?.canApproveL3;
+  const { data: delegated = [] } = useMyDelegatedApprovals();
+  const canApproveLevel = (n: number, kind: "PR" | "PO") =>
+    delegated.some((d) => d.doc_types.includes(kind) && d.permissions.includes(levelPermission(kind, n)))
+    || (n <= 1 ? !!perms?.canApproveL1 : n === 2 ? !!perms?.canApproveL2 : !!perms?.canApproveL3);
 
   const { data: received } = useReceivedNotInvoiced();
   const awaitingInvoice = new Set((received ?? []).filter((r) => r.overdue).map((r) => r.po_id));
@@ -280,7 +285,7 @@ export default function ProcurementControl() {
                             {formatDateTime(a.sla_due_at)}
                           </TableCell>
                           <TableCell>
-                            {canApproveLevel(a.level_order) ? (
+                            {canApproveLevel(a.level_order, a.doc_type) ? (
                               <div className="flex gap-1 flex-wrap">
                                 <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
                                   onClick={() => setApprovalAction({ row: a, action: "approve" })}>

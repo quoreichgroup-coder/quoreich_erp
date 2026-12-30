@@ -1,3 +1,5 @@
+import { useAPPaymentMethods } from "@/hooks/use-ap-data";
+import { methodOptions } from "@/lib/ap-payment-planning";
 import { useEffect, useState, type RefObject } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -97,15 +99,18 @@ export function SupplierAdvanceDialog({ open, onClose, suppliers, prefill, retur
   const record = useRecordSupplierAdvance();
   const base = useBaseCurrency();
   const { data: rates = [] } = useExchangeRates();
-  const [f, setF] = useState({ supplier: "", date: today(), method: "bank_transfer", bank: "", reference: "", amount: "", currency: "", rate: "" });
+  const [f, setF] = useState({ supplier: "", date: today(), method: "", bank: "", reference: "", amount: "", currency: "", rate: "" });
   // Ligne de relevé à l'origine de l'avance (trésorerie) : date, montant, compte et référence repris.
-  useEffect(() => { if (open) setF({ supplier: "", date: prefill?.date ?? today(), method: prefill?.method ?? "bank_transfer", bank: prefill?.account ?? "", reference: prefill?.reference ?? "", amount: prefill ? String(prefill.amount) : "", currency: "", rate: "" }); }, [open, prefill]);
+  useEffect(() => { if (open) setF({ supplier: "", date: prefill?.date ?? today(), method: prefill?.method ?? "", bank: prefill?.account ?? "", reference: prefill?.reference ?? "", amount: prefill ? String(prefill.amount) : "", currency: "", rate: "" }); }, [open, prefill]);
+  // Mode par défaut de la société (V614) tant que la personne n'en choisit pas un autre.
+  const { data: methods } = useAPPaymentMethods(open);
+  const method = f.method || methodOptions(methods)[0].method;
   const foreign = Boolean(f.currency) && f.currency !== base;
   const n = (v: string) => (v === "" ? null : Number(v.replace(",", ".")));
   const amount = n(f.amount);
   const valid = Boolean(f.supplier) && amount != null && amount > 0;
   const submit = () => record.mutate({
-    supplier_id: f.supplier, paid_date: f.date, payment_method: f.method, reference: f.reference, bank_account_id: f.bank || null,
+    supplier_id: f.supplier, paid_date: f.date, payment_method: method, reference: f.reference, bank_account_id: f.bank || null,
     amount: foreign ? null : amount, currency: foreign ? f.currency : null, fx_amount: foreign ? amount : null, exchange_rate: foreign ? n(f.rate) : null,
   }, { onSuccess: onClose });
   const supplierCurrency = suppliers.find((s) => s.id === f.supplier)?.currency ?? null;
@@ -126,10 +131,10 @@ export function SupplierAdvanceDialog({ open, onClose, suppliers, prefill, retur
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-date">{tr("payables:advances.date")}</Label>
             <Input id="adv-date" type="date" className="h-8 text-xs" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-method">{tr("payables:advances.method")}</Label>
-            <select id="adv-method" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={f.method} onChange={(e) => setF((x) => ({ ...x, method: e.target.value }))}>
+            <select id="adv-method" className="w-full h-8 px-2 rounded-md border border-input bg-background text-xs" value={method} onChange={(e) => setF((x) => ({ ...x, method: e.target.value }))}>
               {METHODS.map((v) => <option key={v} value={v}>{methodLabel(v)}</option>)}
             </select></div>
-          <TreasuryAccountSelect id="adv-treasury" method={f.method} value={f.bank} onChange={(v) => setF((x) => ({ ...x, bank: v }))} />
+          <TreasuryAccountSelect id="adv-treasury" method={method} value={f.bank} onChange={(v) => setF((x) => ({ ...x, bank: v }))} />
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-ref">{tr("payables:advances.reference")}</Label>
             <Input id="adv-ref" className="h-8 text-xs" value={f.reference} onChange={(e) => setF((x) => ({ ...x, reference: e.target.value }))} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="adv-currency">{tr("payables:advances.currency")}</Label>

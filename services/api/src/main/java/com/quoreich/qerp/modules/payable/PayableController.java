@@ -41,7 +41,9 @@ public class PayableController {
       // V390 — date de base de l'échéance propre au fournisseur (NULL = règle de la société).
       "terms_date_basis");
   /** V513 — lots de saisie des factures fournisseurs. */
-  static final Set<String> ACTIONS = Set.of("create_ap_invoice_batch", "delete_ap_invoice_batch", "move_ap_invoices_to_batch", "submit_ap_invoice_batch", "ap_invoice_batch_entries");
+  static final Set<String> ACTIONS = Set.of("create_ap_invoice_batch", "delete_ap_invoice_batch", "move_ap_invoices_to_batch", "submit_ap_invoice_batch", "ap_invoice_batch_entries",
+      // V612 — dérogation au rapprochement à trois voies.
+      "ap_invoice_waive_match");
   static final Set<String> INVOICE = Set.of("entry_batch_id", "invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id",
       // V390 — échéance saisie et dates de réception (la base calcule l'échéance sinon).
@@ -58,6 +60,8 @@ public class PayableController {
       "terms_date_basis", "receipt_acceptance_days", "auto_lettering",
       // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
       "opening_date_from_gl",
+      // V610 — qui ne peut pas approuver : auteur et modificateurs, auteur seul, personne.
+      "approval_separation",
       // V512 — factures non traitées à la clôture.
       "close_control");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
@@ -107,6 +111,12 @@ public class PayableController {
     return sql.call("verify_supplier_bank_details", args("_supplier_id", id));
   }
 
+  @GetMapping("/suppliers/{id}/bank-account")
+  @Operation(operationId = "revealSupplierAccount", summary = "Compte bancaire complet du fournisseur (droit suppliers.view_bank)")
+  public JsonNode bankAccount(@PathVariable UUID id) {
+    return sql.call("reveal_supplier_account", args("_supplier_id", id));
+  }
+
   @GetMapping("/suppliers/{id}/change-log")
   @Operation(operationId = "listSupplierChangeLog", summary = "Journal des changements sensibles d'une fiche fournisseur")
   public JsonNode changeLog(@PathVariable UUID id) {
@@ -148,6 +158,12 @@ public class PayableController {
   @Operation(operationId = "submitApInvoice", summary = "Soumettre une facture (contrôles des paramètres, file d'approbation)")
   public JsonNode submit(@PathVariable UUID id) {
     return sql.call("ap_invoice_submit", args("_id", id));
+  }
+
+  @PostMapping("/invoices/{id}/recall")
+  @Operation(operationId = "recallApInvoice", summary = "Rappeler en brouillon une facture soumise (son auteur, V615)")
+  public JsonNode recall(@PathVariable UUID id, @RequestBody(required = false) Map<String, Object> body) {
+    return sql.call("ap_invoice_recall", args("_id", id, "_reason", body == null ? null : body.get("reason")));
   }
 
   @GetMapping("/invoice-approvals")

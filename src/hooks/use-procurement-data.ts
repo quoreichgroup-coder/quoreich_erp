@@ -614,6 +614,20 @@ export function useCancelProcurement() {
   });
 }
 
+/** Rappel en brouillon d'une pièce soumise, par son auteur (V615). */
+export function useRecallProcurement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ docType, id }: { docType: ProcurementDocType; id: string }) => {
+      if (isApiEnabled()) { await apiPost(`${P}/documents/${docType}/${id}/recall`, {}); return; }
+      const { error } = await supabase.rpc("procurement_recall" as any, { _doc_type: docType, _doc_id: id });
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_recalled")); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
 /** Suppression d'un brouillon ou d'une pièce rejetée (la base refuse au-delà). */
 export function useDeleteProcurementDraft() {
   const qc = useQueryClient();
