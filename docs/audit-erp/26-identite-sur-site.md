@@ -1,6 +1,6 @@
 # 26 — Identité sur site (connexion sans Supabase)
 
-État au 19 novembre 2026. Migration V114, module Java `com.quoreich.qerp.identity`, test `IdentityApiIT`, reprise
+État au 30 décembre 2026. Migrations V114, V115 et V700, module Java `com.quoreich.qerp.identity`, test `IdentityApiIT`, reprise
 des comptes `scripts/identite/`.
 
 ## 1. Décision (DEC-07)
@@ -33,8 +33,15 @@ renouvellement automatique, déconnexion, `getUser()` et les écrans de connexio
 
 Sécurité (OWASP ASVS V2 / V3, RFC 9700) :
 - empreintes bcrypt (coût 10, comme Supabase) ; même temps de réponse pour une adresse inconnue ;
-- verrouillage après `max-failed-attempts` échecs (5) pendant `lock-minutes` (15) ; journal `qerp_identity.events`
+- tentatives limitées par adresse IP (`attempts-per-address`, 60 échecs) et par compte vu d'une même adresse
+  (`attempts-per-account-and-address`, 5) pendant `lock-minutes` (15) : réponse 429, identique pour une adresse inconnue ;
+  verrou du compte en base après `max-failed-attempts` échecs toutes origines confondues (20), jamais annoncé ; journal `qerp_identity.events`
   (connexion, échec, verrouillage, adresse inconnue, réutilisation, déconnexion, changement de mot de passe) ;
+- mot de passe : 12 caractères au moins, 72 octets au plus, mots courants et adresse du compte refusés
+  (`PasswordPolicy`, même règle à l'écran dans `src/lib/password-policy.ts`, cas de référence communs) ;
+- changement de mot de passe : l'actuel est exigé, et il est différent du nouveau ;
+- mot de passe provisoire (V700) : le jeton porte `qerp_password_change`, l'API et le temps réel refusent tout sauf le
+  changement (`403 password_change_required`) ;
 - jeton d'accès ES256 de 60 minutes (durée par défaut de Supabase, sans risque ici puisque la session est vérifiée à chaque requête), mêmes revendications que Supabase (`sub`, `role`, `aud`, `email`, `session_id`) :
   la RLS et les 157 politiques ne voient aucune différence ;
 - **chaque requête vérifie que la session est encore ouverte** : une déconnexion, un changement ou une réinitialisation
@@ -51,7 +58,14 @@ Réglages (installation, pas société) : `QERP_IDENTITY_MODE` (`local` par déf
 créée au premier démarrage, défaut `./data/identity/signing-key.json` : **à sauvegarder et protéger comme un secret** ;
 la perdre déconnecte tout le monde, la divulguer permet de fabriquer des jetons), `QERP_IDENTITY_SIGNUP_ENABLED`,
 `qerp.identity.access-token-minutes` (60), `refresh-reuse-seconds` (10), `refresh-token-days`, `max-failed-attempts`, `lock-minutes`,
-`password-min-length` (10 ; s'applique aux nouveaux mots de passe, pas aux mots de passe repris).
+`password-min-length` (12, `QERP_IDENTITY_PASSWORD_MIN_LENGTH` ; s'applique aux nouveaux mots de passe, pas aux mots de passe repris).
+
+`QERP_IDENTITY_SIGNUP_ENABLED` vaut **`false` par défaut depuis V700** : on s'inscrit avec un code d'invitation (V31), et seul
+le premier compte de l'installation se crée sans code. `GET /auth/v1/settings` (public) dit à l'écran ce que l'installation
+sait faire. `infra/compose.dev.yml` garde l'inscription libre et 10 caractères pour les parcours et les jeux de démonstration.
+
+**Serveur frontal (HTTPS) :** définir `QERP_FORWARD_HEADERS=native`, sinon tous les visiteurs ont l'adresse du serveur frontal et
+partagent la même limite de tentatives. Laisser `none` quand l'API est jointe directement.
 
 ## 3. Reprise des comptes
 
@@ -73,4 +87,5 @@ changements de mot de passe faits entre-temps sont repris).
   mot de passe provisoire par un administrateur est la voie de secours, et les comptes créés sur site sont
   considérés comme confirmés.
 - Double authentification (TOTP) : non disponible ; à prévoir avant une exposition sur Internet.
-- Limitation de débit par adresse IP (en plus du verrouillage par compte) : à placer au proxy inverse du VPS.
+- Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
+- Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.

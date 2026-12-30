@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { AuthShell } from "@/components/AuthShell";
@@ -10,23 +10,39 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardHeader, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
+import { PasswordHint } from "@/components/PasswordHint";
+import { useAuthSettings } from "@/hooks/use-auth-settings";
+import { authErrorMessage } from "@/lib/auth-errors";
+import { clearLinkError, linkError } from "@/lib/auth-link";
+import { passwordRefusal } from "@/lib/password-policy";
+import { setPendingInvitation } from "@/lib/pending-invitation";
 
 type AuthMode = "login" | "signup" | "forgot";
 
 export default function Login() {
   const navigate = useNavigate();
-  const { signIn, signUp, resetPassword } = useAuth();
+  const { user, recovery, signIn, signUp, resetPassword } = useAuth();
+  const settings = useAuthSettings();
+  const [params] = useSearchParams();
+  // Page demandée avant la connexion, transmise par ProtectedRoute : une adresse interne seulement.
+  const requested = (useLocation().state as { from?: unknown } | null)?.from;
+  const destination = typeof requested === "string" && /^\/(?![/\\])/.test(requested) ? requested : "/";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
+  const [invitation, setInvitation] = useState("");
+  const [failures, setFailures] = useState(0);
   const [loading, setLoading] = useState(false);
-  const [mode, setMode] = useState<AuthMode>("login");
+  const [mode, setMode] = useState<AuthMode>(params.get("mode") === "forgot" ? "forgot" : "login");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { t } = useTranslation("auth");
+  const [expiredLink, setExpiredLink] = useState(() => linkError() !== null);
+  useEffect(clearLinkError, []);
+  const recoveryByAdmin = mode === "forgot" && !settings.emailRecovery;
   const copy = {
-    title: t(`${mode}.title`), description: t(`${mode}.description`), action: t(`${mode}.action`),
+    title: t(`${mode}.title`), description: recoveryByAdmin ? t("forgot.by_admin") : t(`${mode}.description`), action: t(`${mode}.action`),
   };
 
   function changeMode(next: AuthMode) {
@@ -34,30 +50,38 @@ export default function Login() {
     setPassword("");
     setErrorMessage(null);
     setNotice(null);
+    setExpiredLink(false);
     heading.current?.focus();
   }
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (loading) return;
+    if (mode === "signup") {
+      const refusal = passwordRefusal(password, email, settings.passwordMinLength);
+      if (refusal) { setErrorMessage(t(`policy.${refusal}`, { min: settings.passwordMinLength })); return; }
+    }
+    setExpiredLink(false);
     setLoading(true);
     setErrorMessage(null);
     setNotice(null);
     try {
       if (mode === "forgot") {
         const { error } = await resetPassword(email);
-        if (error) setErrorMessage(error.message);
+        if (error) setErrorMessage(authErrorMessage(error));
         else {
           setNotice(t("reset_sent"));
           setMode("login");
           setPassword("");
         }
       } else if (mode === "signup") {
-        const { error, signedIn } = await signUp(email, password, fullName);
-        if (error) setErrorMessage(error.message);
+        const { error, signedIn } = await (settings.openSignup ? signUp(email, password, fullName) : signUp(email, password, fullName, invitation.trim()));
+        if (error) setErrorMessage(authErrorMessage(error, settings.passwordMinLength));
         // Account usable at once (no confirmation e-mail): go straight to company setup.
-        else if (signedIn) navigate("/");
-        else {
+        else if (signedIn) {
+          if (!settings.openSignup) setPendingInvitation(invitation.trim());
+          navigate("/");
+        } else {
           setNotice(t("check_email"));
           setMode("login");
           setPassword("");
@@ -65,15 +89,19 @@ export default function Login() {
       } else {
         const { error } = await signIn(email, password);
         if (error) {
-          const code = (error as { code?: string }).code;
-          setErrorMessage(!code || code === "invalid_credentials" || /invalid login/i.test(error.message)
-            ? t("wrong_login") : error.message);
-        } else navigate("/");
+          const attempts = failures + 1;
+          setFailures(attempts);
+          // Le serveur ne dit pas qu'un compte est verrouillé (cela révélerait qu'il existe) : l'attente est rappelée à tous.
+          setErrorMessage(authErrorMessage(error) + (error.code === "invalid_credentials" && attempts >= 3 ? ` ${t("wrong_login_again")}` : ""));
+        } else navigate(destination, { replace: true });
       }
     } catch {
       setErrorMessage(t("service_unreachable"));
     } finally { setLoading(false); }
   }
+
+  if (recovery) return <Navigate to="/reset-password" replace />;
+  if (user && !loading) return <Navigate to={destination} replace />;
 
   return <AuthShell>
     <Card className="shadow-sm">
@@ -84,14 +112,21 @@ export default function Login() {
       <CardContent className="px-6 pb-0 pt-0 sm:px-8">
         <div className="grid gap-4">
           {errorMessage && <Alert variant="destructive" className="bg-destructive text-destructive-foreground"><AlertDescription>{errorMessage}</AlertDescription></Alert>}
+          {expiredLink && !errorMessage && <Alert><AlertDescription>{t("link_expired")}</AlertDescription></Alert>}
           {notice && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm leading-relaxed">{notice}</p>}
-          <form onSubmit={handleSubmit} aria-label={copy.title} aria-busy={loading}>
+          {!recoveryByAdmin && <form onSubmit={handleSubmit} aria-label={copy.title} aria-busy={loading}>
             <fieldset disabled={loading} className="grid min-w-0 gap-5">
               <legend className="sr-only">{copy.title}</legend>
               {mode === "signup" && <div className="grid gap-2">
                 <Label htmlFor="auth-name">{t("full_name")}</Label>
                 <Input id="auth-name" name="name" type="text" autoComplete="name" placeholder={t("full_name_placeholder")}
                   value={fullName} onChange={event => setFullName(event.target.value)} required className="h-12 text-base" />
+              </div>}
+              {mode === "signup" && !settings.openSignup && <div className="grid gap-2">
+                <Label htmlFor="auth-invitation">{t("invitation_code")}</Label>
+                <Input id="auth-invitation" name="invitation" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="invitation-help"
+                  value={invitation} onChange={event => setInvitation(event.target.value)} required className="h-12 text-base" />
+                <p id="invitation-help" className="text-xs leading-relaxed text-muted-foreground">{t("invitation_help")}</p>
               </div>}
               <div className="grid gap-2">
                 <Label htmlFor="auth-email">{t("email")}</Label>
@@ -101,9 +136,9 @@ export default function Login() {
               {mode !== "forgot" && <div className="grid gap-2">
                 <Label htmlFor="auth-password">{t("secret")}</Label>
                 <PasswordInput key={mode} id="auth-password" name="password" autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  value={password} onChange={event => setPassword(event.target.value)} required minLength={6}
+                  value={password} onChange={event => setPassword(event.target.value)} required
                   aria-describedby={mode === "signup" ? "password-help" : undefined} />
-                {mode === "signup" && <p id="password-help" className="text-xs leading-relaxed text-muted-foreground">{t("secret_help")}</p>}
+                {mode === "signup" && <PasswordHint id="password-help" password={password} email={email} minLength={settings.passwordMinLength} />}
               </div>}
               {mode === "login" && <Button type="button" variant="link" className="h-auto min-h-11 justify-self-end whitespace-normal p-0 text-right"
                 onClick={() => changeMode("forgot")}>{t("forgot_link")}</Button>}
@@ -112,7 +147,7 @@ export default function Login() {
                 {loading ? t("wait") : copy.action}
               </Button>
             </fieldset>
-          </form>
+          </form>}
         </div>
       </CardContent>
       <CardFooter className="flex flex-wrap justify-center gap-x-1 gap-y-0 px-6 pb-6 pt-5 text-center sm:px-8 sm:pb-8">

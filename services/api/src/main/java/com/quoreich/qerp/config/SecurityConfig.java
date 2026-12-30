@@ -1,5 +1,18 @@
 package com.quoreich.qerp.config;
 
+import com.quoreich.qerp.identity.IdentityConfig;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authorization.AuthenticatedAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -63,8 +76,12 @@ public class SecurityConfig {
               auth.requestMatchers(
                       "/health", "/actuator/health", "/actuator/health/**", "/actuator/info")
                   .permitAll();
-              // Connexion sur site (identité locale) : ouvertes, protégées par le verrouillage après échecs.
+              // Connexion sur site (identité locale) : ouvertes, protégées par la limite de tentatives et le verrou de compte.
               auth.requestMatchers(HttpMethod.POST, "/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover").permitAll();
+              auth.requestMatchers(HttpMethod.GET, "/auth/v1/settings").permitAll();
+              auth.requestMatchers(HttpMethod.GET, "/auth/v1/user").authenticated();
+              auth.requestMatchers(HttpMethod.PUT, "/auth/v1/user").authenticated();
+              auth.requestMatchers(HttpMethod.POST, "/auth/v1/logout").authenticated();
               // Temps réel (V118) : la poignée de main WebSocket ne porte pas de jeton ; il arrive dans le premier
               // message et y est vérifié (RealtimeSocketHandler), faute de quoi la connexion est fermée.
               auth.requestMatchers(HttpMethod.GET, "/api/v1/realtime").permitAll();
@@ -74,13 +91,16 @@ public class SecurityConfig {
                 auth.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                     .permitAll();
               }
-              auth.anyRequest().authenticated();
+              // Mot de passe provisoire (V700) : la session ne sert qu'à le remplacer (routes ci-dessus).
+              auth.anyRequest().access((who, context) -> new AuthorizationDecision(
+                  AUTHENTICATED.authorize(who, context).isGranted() && !passwordChangeRequired(who.get())));
             })
         // 401 et non 302 : un client d'API n'a pas de formulaire de connexion où
         // atterrir.
         .exceptionHandling(
             handling ->
-                handling.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)));
+                handling.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                    .accessDeniedHandler(SecurityConfig::denied));
 
     JwtDecoder decoder = jwtDecoders.getIfAvailable();
     if (decoder != null) {
@@ -88,5 +108,22 @@ public class SecurityConfig {
     }
 
     return http.build();
+  }
+
+  private static final AuthenticatedAuthorizationManager<RequestAuthorizationContext> AUTHENTICATED = AuthenticatedAuthorizationManager.authenticated();
+  private static final AccessDeniedHandler DEFAULT_DENIED = new BearerTokenAccessDeniedHandler();
+
+  private static boolean passwordChangeRequired(Authentication who) {
+    return who instanceof JwtAuthenticationToken t && Boolean.TRUE.equals(t.getToken().getClaims().get(IdentityConfig.PASSWORD_CHANGE));
+  }
+
+  private static void denied(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e) throws IOException, ServletException {
+    if (!(request.getUserPrincipal() instanceof Authentication who) || !passwordChangeRequired(who)) {
+      DEFAULT_DENIED.handle(request, response, e);
+      return;
+    }
+    response.setStatus(HttpStatus.FORBIDDEN.value());
+    response.setContentType("application/json;charset=UTF-8");
+    response.getWriter().write("{\"code\":\"password_change_required\",\"error\":\"Remplacez votre mot de passe provisoire pour continuer\"}");
   }
 }
