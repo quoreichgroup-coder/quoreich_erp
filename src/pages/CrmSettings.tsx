@@ -37,6 +37,7 @@ export default function CrmSettings() {
       <PageShell>
         <div className="space-y-3">
           <Breadcrumb items={[{ label: "CRM", href: "/crm" }, { label: tr("common:workspace.settings") }]} />
+          <PageHeader title={tr("crm:settings.title")} />
           <Card><CardContent className="py-6 text-center text-xs text-muted-foreground">
             <ShieldAlert className="w-5 h-5 mx-auto mb-2 text-warning" />
             {tr("crm:settings.restricted")}

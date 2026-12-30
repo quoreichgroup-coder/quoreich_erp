@@ -125,3 +125,10 @@ test("règles de vente : seul le réglage changé part, avec la validité", asyn
   await card.getByRole("button", { name: "Enregistrer les règles" }).click();
   await expect.poll(() => calls[0]?.args).toEqual({ _data: { lost_reason_required: false, quote_validity_days: 60 } });
 });
+
+test("sans le droit crm.settings, la page garde son titre et cache les règles", async ({ page }) => {
+  await seed(page, [], ["crm.view"]);
+  await page.goto("/crm/settings");
+  await expect(page.getByRole("heading", { level: 1, name: "Paramètres CRM" })).toBeVisible();
+  await expect(page.getByTestId("crm-rules")).toHaveCount(0);
+});
