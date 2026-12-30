@@ -112,8 +112,8 @@ CREATE TRIGGER trg_a0_entry_unit BEFORE INSERT OR UPDATE ON public.ap_invoice_li
 CREATE TRIGGER trg_a0_entry_unit BEFORE INSERT OR UPDATE ON public.rfq_lines FOR EACH ROW EXECUTE FUNCTION qerp_module_internal.line_entry_unit();
 
 -- Totaux d'en-tête : le reste infime d'un prix divisé ne doit pas y paraître (34 999,999999999 au lieu de 35 000).
-SELECT qerp_module_internal.patch_function('public.recompute_po_total()'::regprocedure, $a$COALESCE(SUM(total),0)$a$, $b$COALESCE(round(SUM(total),6),0)$b$);
-SELECT qerp_module_internal.patch_function('public.recompute_pr_total()'::regprocedure, $a$COALESCE(SUM(total),0)$a$, $b$COALESCE(round(SUM(total),6),0)$b$);
+SELECT qerp_module_internal.patch_function('public.recompute_po_total()'::regprocedure, $a$COALESCE(SUM(total),0)$a$, $b$COALESCE(trim_scale(round(SUM(total),6)),0)$b$);
+SELECT qerp_module_internal.patch_function('public.recompute_pr_total()'::regprocedure, $a$COALESCE(SUM(total),0)$a$, $b$COALESCE(trim_scale(round(SUM(total),6)),0)$b$);
 -- Facture en devise saisie en unité d'achat : même précision que la commande (quatre décimales), sinon l'arrondi seul passerait pour un écart de prix.
 SELECT qerp_module_internal.patch_function('public.compute_ap_invoice_line()'::regprocedure,
   $a$NEW.unit_price := round(NEW.fx_unit_price * _inv.exchange_rate, 2);$a$, $b$NEW.unit_price := round(NEW.fx_unit_price * _inv.exchange_rate, CASE WHEN NEW.entry_unit_id IS NULL THEN 2 ELSE 4 END);$b$);
