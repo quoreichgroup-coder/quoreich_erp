@@ -20,7 +20,9 @@ RETURNS TABLE(po_id uuid, po_number text, supplier_id uuid, supplier_name text, 
 LANGUAGE sql STABLE SET search_path TO 'public' AS $function$
   WITH t AS (SELECT public.get_user_tenant_id(auth.uid()) AS id WHERE public.company_module_active('Procurement')),
   received AS (
-    SELECT gl.po_line_id, sum(gl.quantity_received) AS qty FROM public.goods_receipts g JOIN t ON t.id = g.tenant_id
+    SELECT gl.po_line_id, sum(gl.quantity_received) AS qty,
+           COALESCE(sum(gl.quantity_received) FILTER (WHERE NOT EXISTS (SELECT 1 FROM public.grni_ledger k WHERE k.source = 'receipt' AND k.source_id = g.id AND k.po_line_id = gl.po_line_id)), 0) AS unbooked
+      FROM public.goods_receipts g JOIN t ON t.id = g.tenant_id
       JOIN public.gr_lines gl ON gl.gr_id = g.id
      WHERE g.status = 'completed' AND g.receipt_date <= _as_of AND gl.po_line_id IS NOT NULL GROUP BY 1
   ), returned AS (
@@ -42,15 +44,16 @@ LANGUAGE sql STABLE SET search_path TO 'public' AS $function$
       JOIN public.journal_entries e ON e.id = g.journal_entry_id JOIN public.po_lines pl ON pl.id = g.po_line_id
      WHERE e.entry_date <= _as_of GROUP BY 1
   ), orders AS (
-    SELECT pl.po_id, sum(round(greatest(r.qty - COALESCE(b.qty, 0) - COALESCE(v.qty, 0), 0) * COALESCE(pl.unit_cost, 0), 2)) AS amount
+    -- Une réception engagée à sa validation n'est jamais « absente des charges », quel que soit le cours ou l'arrondi.
+    SELECT pl.po_id, sum(round(x.rest * COALESCE(pl.unit_cost, 0), 2)) AS amount, sum(round(least(x.rest, r.unbooked) * COALESCE(pl.unit_cost, 0), 2)) AS uncharged
       FROM received r JOIN public.po_lines pl ON pl.id = r.po_line_id
-      LEFT JOIN returned b ON b.po_line_id = r.po_line_id LEFT JOIN invoiced v ON v.po_line_id = r.po_line_id GROUP BY 1
+      LEFT JOIN returned b ON b.po_line_id = r.po_line_id LEFT JOIN invoiced v ON v.po_line_id = r.po_line_id
+      CROSS JOIN LATERAL (SELECT greatest(r.qty - COALESCE(b.qty, 0) - COALESCE(v.qty, 0), 0) AS rest) x GROUP BY 1
   )
-  SELECT po.id, po.po_number, po.supplier_id, s.name, x.amount, x.engaged, greatest(x.amount - x.engaged, 0)
+  SELECT po.id, po.po_number, po.supplier_id, s.name, greatest(o.amount - COALESCE(h.net, 0), 0), greatest(COALESCE(k.amount, 0), 0), greatest(o.uncharged - COALESCE(h.net, 0), 0)
     FROM orders o JOIN public.purchase_orders po ON po.id = o.po_id LEFT JOIN public.suppliers s ON s.id = po.supplier_id
     LEFT JOIN header_only h ON h.po_id = o.po_id LEFT JOIN booked k ON k.po_id = o.po_id
-    CROSS JOIN LATERAL (SELECT greatest(o.amount - COALESCE(h.net, 0), 0) AS amount, greatest(COALESCE(k.amount, 0), 0) AS engaged) x
-   WHERE x.amount > 0
+   WHERE o.amount > COALESCE(h.net, 0)
    ORDER BY po.po_number
 $function$;
 REVOKE ALL ON FUNCTION public.purchase_receipts_uninvoiced(date) FROM PUBLIC, anon;
