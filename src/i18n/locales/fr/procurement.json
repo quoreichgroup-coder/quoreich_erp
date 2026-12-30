@@ -507,6 +507,19 @@
     "waiting_d": "Attente (j)",
     "within_the_time_limit": "Dans le délai"
   },
+  "remainder": {
+    "close": "Solder le reliquat",
+    "close_help": "Les quantités ci-dessous ne sont plus attendues : elles sortent du suivi, du stock prévu et du budget engagé. Ce qui est reçu reste à facturer.",
+    "close_title": "Solder le reliquat de la commande {{po_number}}",
+    "closed_done": "Reliquat soldé",
+    "closed_lines": "Reliquat soldé : {{detail}}",
+    "history_closed": "Soldée le {{date}} : {{reason}}",
+    "history_reopened": "Rouverte le {{date}} : {{reason}}",
+    "reopen": "Rouvrir le reliquat",
+    "reopen_help": "Les quantités soldées sont de nouveau attendues et engagées au budget.",
+    "reopen_title": "Rouvrir le reliquat de la commande {{po_number}}",
+    "reopened_done": "Reliquat rouvert"
+  },
   "reporting": {
     "apr": "avr.",
     "aug": "août",

@@ -76,3 +76,17 @@ To leave an invoice out of the month, give it a posting date in the following mo
 1. **Reports → Aged payables**: the total must equal the suppliers account. Any part "waiting for transfer" is shown separately.
 2. **General ledger → Control → Ledger reconciliation**: Suppliers and Supplier advances lines, zero difference expected.
 3. **Reports → Withholding tax**: amounts withheld, to be declared.
+
+## 8. Close a partly delivered order
+
+The supplier will not deliver the rest. Open **Procurement → Transactions → Delivery follow-up**.
+
+1. On the order, select **Close remainder**.
+2. Clear the lines you still expect, if any.
+3. Enter the reason, then confirm.
+
+The remainder leaves the follow-up, the projected stock and the committed budget. What has been received can still be invoiced. The reason appears in the order details.
+
+Does the supplier deliver after all? In **Purchase orders**, select **Reopen remainder**, then receive the goods.
+
+Nothing was received? Cancel the order instead of closing it.
