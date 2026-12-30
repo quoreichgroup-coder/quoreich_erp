@@ -36,7 +36,7 @@ export function WithholdingSelect({ id, value, onChange, label }: {
       <select id={id} className="h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs" value={value ?? ""} onChange={(e) => onChange(e.target.value || null)}>
         <option value="">{tr("payables:withholding.none")}</option>
         {(rates as any[]).filter((r) => (r.is_active && (!r.valid_to || r.valid_to >= today())) || r.id === value).map((r) => (
-          <option key={r.id} value={r.id}>{r.category} — {r.rate_pct} % ({r.base === "gross" ? tr("payables:withholding.gross") : tr("payables:withholding.net")}){validity(r)}</option>))}
+          <option key={r.id} value={r.id}>{`${r.category} — ${r.rate_pct} % (${r.base === "gross" ? tr("payables:withholding.gross") : tr("payables:withholding.net")})${validity(r)}`}</option>))}
       </select>
     </div>
   );

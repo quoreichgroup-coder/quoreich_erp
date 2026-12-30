@@ -1,0 +1,2463 @@
+{
+  "page": {
+    "title": "QERP documentation",
+    "description": "Find your way around the application and its procedures.",
+    "toc_label": "Documentation contents",
+    "toc": "Contents",
+    "footer": "QERP · User guide",
+    "search": "Search for a section",
+    "search_placeholder": "Search for a section (e.g. Maintenance, Payroll)…",
+    "expand_all": "Expand all",
+    "collapse_all": "Collapse all",
+    "no_match": "No section matches “{{search}}”.",
+    "screens": "Module screens",
+    "screen": "Screen",
+    "address": "Address",
+    "content": "Content"
+  },
+  "sections": [
+    {
+      "id": "introduction",
+      "title": "Introduction",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "QUOREICH is an ERP for small and medium-sized companies in the OHADA area. It brings together SYSCOHADA accounting, sales, purchasing, inventory, production, maintenance, treasury, payroll and company performance."
+        },
+        {
+          "type": "p",
+          "text": "This help describes the screens as they are. A deactivated module, or an action you have no right to, does not appear on screen."
+        }
+      ],
+      "children": [
+        {
+          "id": "architecture-standardisee",
+          "title": "The same menu everywhere",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Every module shows the same entries, in the same order. Some add one or two, for example “Ageing analysis” in Accounts receivable."
+            },
+            {
+              "type": "table",
+              "head": [
+                "Menu entry",
+                "What you find there"
+              ],
+              "rows": [
+                [
+                  "Dashboard",
+                  "Key figures and what needs attention"
+                ],
+                [
+                  "Transactions",
+                  "The module's documents, one tab per document type"
+                ],
+                [
+                  "Master data",
+                  "Customers, suppliers, items, accounts and reference lists"
+                ],
+                [
+                  "Reports",
+                  "Reports to read and export"
+                ],
+                [
+                  "Control",
+                  "Anomalies, pending approvals, reconciliations and closing"
+                ],
+                [
+                  "Settings",
+                  "The company's rules for this module"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "profils-utilisateurs",
+          "title": "Roles and segregation of duties",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Your roles decide which buttons you see. The company administrator assigns them in Company settings, “Roles and permissions” tab."
+            },
+            {
+              "type": "p",
+              "text": "Sensitive operations need a second person. The author of a supplier invoice, a purchase order, a budget or an expense report cannot approve their own document."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prise-en-main",
+      "title": "Getting started",
+      "blocks": [],
+      "children": [
+        {
+          "id": "navigation",
+          "title": "Navigation",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The left-hand menu follows the company's activities. Click a module to unfold its entries."
+            },
+            {
+              "type": "table",
+              "head": [
+                "Section",
+                "Modules"
+              ],
+              "rows": [
+                [
+                  "Performance",
+                  "Dashboard, CFO cockpit, Consolidated cockpit, Alerts, Report centre"
+                ],
+                [
+                  "Sales and customers",
+                  "CRM, Sales orders, Accounts receivable"
+                ],
+                [
+                  "Purchasing and suppliers",
+                  "Procurement, Accounts payable, Expense reports"
+                ],
+                [
+                  "Inventory",
+                  "Inventory management, Equipment maintenance"
+                ],
+                [
+                  "Production",
+                  "Production, Downtime"
+                ],
+                [
+                  "Accounting and finance",
+                  "General ledger, Treasury, Fixed assets, Budget and forecasts, Projects"
+                ],
+                [
+                  "Human resources",
+                  "HR and payroll"
+                ],
+                [
+                  "Governance",
+                  "Compliance, Risks, Audit and logs, AI history"
+                ],
+                [
+                  "Administration",
+                  "Company settings, Fiscal years and periods, Roles and permissions, Module management, Data import, Backups, Documentation"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "The search in the top bar (Ctrl + K) opens a screen directly. The bell shows current alerts. The current fiscal year is shown in the same bar."
+            }
+          ]
+        },
+        {
+          "id": "structure-des-ecrans",
+          "title": "Screen layout",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "At the top: the path (section, module, page), the title and the main actions.",
+                "Then: key figures, followed by the page's tabs.",
+                "In the centre: the list. Click a row to open the document.",
+                "A document reads in three parts: the header, the lines, then the calculated totals.",
+                "On a phone, long tables become cards."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "actions-communes",
+          "title": "Common list actions",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Search: the search box filters the list.",
+                "Sort: click a column title. On recent lists, the same menu filters, moves or hides the column.",
+                "Act on several rows: tick them, then choose the action. Each refusal is shown.",
+                "Export: Excel, CSV or PDF, depending on the screen.",
+                "Print: open the document, then “Print”. It carries the company's identity.",
+                "Attach a file: in the document or record, “Attachments” block."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "A posted entry is never deleted. An error is corrected with a reversal, a credit note, or a cancellation with a reason."
+            }
+          ]
+        },
+        {
+          "id": "smart-notes",
+          "title": "Smart Notes and calculator",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Private notes, visible to you only, with a checklist and search.",
+                "“My notes” button in the top bar, in General ledger, Maintenance, Procurement and Inventory.",
+                "A result inserted in a field saves nothing: you validate the document yourself.",
+                "Calculator: standard, commercial, percentage, time and conversion. The history keeps your calculations.",
+                "Off by default. Settings → “Features by module”: one person requests, another approves, then activation is a separate step."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tableau-de-bord-cfo",
+      "title": "Performance",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/",
+              "name": "Dashboard",
+              "desc": "Receivables, payables, payment periods, receipts and payments for the month, cash over twelve months"
+            },
+            {
+              "path": "/cockpit",
+              "name": "CFO cockpit",
+              "desc": "Cash, working capital, overdue items, risks, payroll and last closing"
+            },
+            {
+              "path": "/cockpit/consolidated",
+              "name": "Consolidated cockpit",
+              "desc": "The same figures for several companies"
+            },
+            {
+              "path": "/alerts",
+              "name": "Alerts",
+              "desc": "Alerts from every module, by severity"
+            },
+            {
+              "path": "/reports",
+              "name": "Report centre",
+              "desc": "Access to each module's reports"
+            },
+            {
+              "path": "/ai/history",
+              "name": "AI history",
+              "desc": "Results of the AI analyses (Governance menu)"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "vue-densemble",
+          "title": "Dashboard",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Customer receivables, supplier payables, customer payment period (DSO) and supplier payment period (DPO).",
+                "Received this month and paid this month.",
+                "Cumulative net cash curve, compared with the previous year.",
+                "Open alerts, companies you can access, posting overview and audit trail."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cockpit-cfo",
+          "title": "CFO cockpit and consolidated cockpit",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The CFO cockpit sums up the company. Click an overdue receivables or payables figure to see its detail."
+            },
+            {
+              "type": "steps",
+              "items": [
+                "In the consolidated cockpit, choose the companies. Only those you can access are offered.",
+                "Choose the period: 3, 6 or 12 months.",
+                "Export: the CSV file covers the companies and period shown."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "A month without complete bank statements stays empty: QERP never makes up a figure. Income and expenses on this screen are receipts and payments, not an accounting result."
+            }
+          ]
+        },
+        {
+          "id": "alertes-critiques",
+          "title": "Alerts",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Filter alerts by module and severity: Critical, Error, Warning, Information. Mark them as read or resolved. The preferences choose which ones you receive."
+            }
+          ]
+        },
+        {
+          "id": "historique-ia",
+          "title": "AI analyses",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Two analyses exist: the cash forecast and the detection of anomalies in journal entries. Set their frequency in Company settings, “AI scheduling” tab. Results are in Governance, “AI history”, where an analysis can be run again."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptes-clients-ar",
+      "title": "Accounts receivable",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/receivables",
+              "name": "Dashboard",
+              "desc": "Receivables, overdue items and receipts"
+            },
+            {
+              "path": "/receivables/transactions",
+              "name": "Transactions",
+              "desc": "Invoices, Batches, Receipts, Credit notes, Advances and credits, Opening receivables, Posting"
+            },
+            {
+              "path": "/customers",
+              "name": "Master data",
+              "desc": "Customer records"
+            },
+            {
+              "path": "/receivables/reporting",
+              "name": "Reports",
+              "desc": "Customer reports to filter and export"
+            },
+            {
+              "path": "/receivables/control",
+              "name": "Control",
+              "desc": "Credit control, Notifications, Customer dunning, Audit trail, Period closing"
+            },
+            {
+              "path": "/receivables/aging",
+              "name": "Ageing analysis",
+              "desc": "Receivables by age and reconciliation with the general ledger"
+            },
+            {
+              "path": "/receivables/settings",
+              "name": "Settings",
+              "desc": "Payment terms, numbering, dunning, posting"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "ar-clients",
+          "title": "Customers",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The record holds the legal identity (tax number), currency, payment terms and credit limit. A customer already in use cannot be deleted: deactivate it."
+            }
+          ]
+        },
+        {
+          "id": "ar-transactions",
+          "title": "Invoices, receipts and credit notes",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "“New customer invoice”: choose the customer, enter the lines and their VAT code. The invoice stays an editable draft.",
+                "Issue it: it receives its final number, posts to the general ledger and can no longer be edited.",
+                "“Customer receipt”: choose the customer first, then allocate the amount to their open invoices."
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "An issued invoice is corrected with a full or partial credit note.",
+                "A wrong receipt is cancelled with a reason.",
+                "“Customer advance” records money received in advance. It is later applied to an invoice or refunded.",
+                "“Account statement” prints a customer's position.",
+                "A settled invoice receives a matching code, if the setting is on."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ar-aging",
+          "title": "Ageing analysis",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Choose the balance date and the overdue brackets. Credit notes and advances are deducted. The screen reconciles the total with the customer and advance accounts in the general ledger."
+            }
+          ]
+        },
+        {
+          "id": "ar-control",
+          "title": "Control",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Follow customers over their credit limit, dunning letters to send and periods to close. The audit trail keeps the history."
+            }
+          ]
+        },
+        {
+          "id": "ar-settings",
+          "title": "Settings",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Set numbering, payment terms, dunning rules, notifications and the accounts used. “Unprocessed invoices at period close” decides how pending invoices affect the monthly close."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptes-fournisseurs-ap",
+      "title": "Accounts payable",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/payables",
+              "name": "Dashboard",
+              "desc": "Payables, due dates and invoices awaiting approval"
+            },
+            {
+              "path": "/payables/transactions",
+              "name": "Transactions",
+              "desc": "Invoices, Batches, Payments, Credit notes, Approvals, Opening payables, Posting"
+            },
+            {
+              "path": "/suppliers",
+              "name": "Master data",
+              "desc": "Supplier records, bank details, withholding tax"
+            },
+            {
+              "path": "/payables/reporting",
+              "name": "Reports",
+              "desc": "Aged payables, Supplier performance, Analysis by account, Payment forecast, Withholding tax"
+            },
+            {
+              "path": "/payables/control",
+              "name": "Control",
+              "desc": "Approval queue, Budget alerts, Audit trail, Approval thresholds"
+            },
+            {
+              "path": "/payables/payment-planning",
+              "name": "Payment planning",
+              "desc": "Due this week and this month, available cash"
+            },
+            {
+              "path": "/payables/settings",
+              "name": "Settings",
+              "desc": "Approval, payment methods, numbering, withholding tax, posting, printing"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "ap-fournisseurs",
+          "title": "Supplier record",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The record holds the legal identity (company name, IFU / NIF, RCCM), currency, Incoterm, default lead time and withholding tax category."
+            },
+            {
+              "type": "p",
+              "text": "Changing the bank details marks them as unverified. Someone other than the author must verify them before any bank transfer."
+            }
+          ]
+        },
+        {
+          "id": "ap-factures",
+          "title": "Supplier invoices",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Enter the invoice line by line, or click “Take the received, uninvoiced lines” from the purchase order.",
+                "The invoice date and the posting date are separate. If the period is closed, the first open day is proposed as posting date.",
+                "The control total (amount on the paper invoice) must equal the calculated total when you submit.",
+                "Depending on settings, submission checks the purchase order, the receipt and the three-way match, with a tolerance.",
+                "Approval levels follow the company's thresholds. The author cannot approve their own invoice.",
+                "Approval posts the entry to the purchase journal."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "The “Batches” tab groups several invoices. “Check batch” shows the anomalies, “Show accounts” the planned entries. The batch is then submitted in one go."
+            }
+          ]
+        },
+        {
+          "id": "ap-reglements",
+          "title": "Payments, advances and credit notes",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "“Supplier payment”: choose the supplier, then allocate the amount to their open invoices. The estimated withholding tax is shown.",
+                "A supplier advance is applied to an invoice later.",
+                "A credit note reduces the amount due. “Credit note without invoice” records a credit note that refers to no invoice.",
+                "A wrong payment is cancelled with a reason: nothing is deleted."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ap-parametres",
+          "title": "Settings and control",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Each rule is set per company and can be turned off: mandatory purchase order, receipt before invoice, three-way match and tolerances, approval thresholds, withholding tax (dated rates, threshold, rounding)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grand-livre-gl",
+      "title": "General ledger",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/journal",
+              "name": "Dashboard",
+              "desc": "Latest entries and access to “New entry”"
+            },
+            {
+              "path": "/journal/transactions",
+              "name": "Transactions",
+              "desc": "Subledgers, Batches, Entry batches, Manual entries, To approve, Reversals, Matching, Recurring entries and reversals, Entry import"
+            },
+            {
+              "path": "/journal/master-data",
+              "name": "Master data",
+              "desc": "The company's chart of accounts and its checks"
+            },
+            {
+              "path": "/journal/reporting",
+              "name": "Reports",
+              "desc": "Trial balance, General ledger, Income statement, Balance sheet, SYSCOHADA statements, Notes to the financial statements, VAT return"
+            },
+            {
+              "path": "/journal/control",
+              "name": "Control",
+              "desc": "Anomalies, Ledger reconciliation, Integrity, Audit trail, Monthly close, Periods, Entry simulator"
+            },
+            {
+              "path": "/journal/charts",
+              "name": "Charts and frameworks",
+              "desc": "Frameworks, Quality rules, Import, Mappings, Migration"
+            },
+            {
+              "path": "/journal/settings",
+              "name": "Settings",
+              "desc": "Getting started, Posting, Controls, Journals and numbering, Fiscal calendar, Balance takeover, Currency, Printing"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "gl-mise-en-route",
+          "title": "Getting started",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Settings, “Getting started”: follow the list of steps to complete.",
+                "Choose the accounts used by automatic entries in “Posting”.",
+                "Create the fiscal year in “Fiscal calendar”.",
+                "Import the opening balances in “Balance takeover”. One person prepares, another validates."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gl-transactions",
+          "title": "Journal entries",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "An entry is a draft until it is posted. A draft can be edited and deleted.",
+                "Debit must equal credit to post the entry.",
+                "A posted entry can no longer be edited: it is reversed.",
+                "If approval is required, the entry waits in “To approve”. Its author cannot approve it.",
+                "“Recurring entries and reversals” prepares the entries that come back every month.",
+                "“Matching” links invoices to their payments: an upper-case code when fully settled, a lower-case code when partial."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gl-master-data",
+          "title": "Chart of accounts",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "All accounts have the same length, chosen by the company. Type the start of the number: zeros are added. For example, 2442 becomes 24420000 with eight digits. “Create sub-account” proposes the next free number."
+            },
+            {
+              "type": "p",
+              "text": "Changing the length renumbers the chart: one person simulates, another applies. The chart check flags accounts outside the framework."
+            }
+          ]
+        },
+        {
+          "id": "gl-reporting",
+          "title": "Reports and VAT",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Statements can be exported and opened down to the source entry. Notes to the financial statements accept a comment for each period."
+            },
+            {
+              "type": "p",
+              "text": "The VAT return is calculated per period. “Freeze the return” locks it; “Freeze and post the settlement” also posts the entry."
+            }
+          ]
+        },
+        {
+          "id": "gl-control",
+          "title": "Month-end and year-end close",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Open Control, “Monthly close” and read the calculated checks.",
+                "Close the modules first, then the general ledger. A warning must be justified in writing.",
+                "At year end, read the “Closing preview”, then “Close the fiscal year”. The result is posted and the “Opening balances statement” can be printed."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "The Treasury and Inventory modules must be active to close. Reopening a period needs a right and a reason; reopening a fiscal year needs another person."
+            }
+          ]
+        },
+        {
+          "id": "gl-settings",
+          "title": "Controls and numbering",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Controls flag high amounts or backdated entries according to the company's thresholds. Each journal has its own numbering, without gaps."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tresorerie",
+      "title": "Treasury",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/treasury",
+              "name": "Dashboard",
+              "desc": "Balances, transactions to reconcile and 13-week forecast"
+            },
+            {
+              "path": "/treasury/transactions",
+              "name": "Transactions",
+              "desc": "Transactions, Internal transfers, Manual transactions, Cash counts, Forecasts, Posting"
+            },
+            {
+              "path": "/treasury/master-data",
+              "name": "Master data",
+              "desc": "Bank accounts, cash desks and mobile money"
+            },
+            {
+              "path": "/treasury/reporting",
+              "name": "Reports",
+              "desc": "Cash position, Cash flow, Bank activity"
+            },
+            {
+              "path": "/treasury/control",
+              "name": "Control",
+              "desc": "Bank reconciliation, Period close, Account limits, Foreign currency accounts, Audit trail"
+            },
+            {
+              "path": "/treasury/settings",
+              "name": "Settings",
+              "desc": "General, Posting, Reconciliation and alerts, Roles"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "treasury-master-data",
+          "title": "Treasury accounts",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Each bank, cash desk or mobile money account has its own general ledger account. The balance is calculated: opening balance plus transactions. It is never typed in."
+            }
+          ]
+        },
+        {
+          "id": "treasury-transactions",
+          "title": "Transactions and cash",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Receipts and payments create their transaction automatically.",
+                "An internal transfer debits one account and credits the other in one go.",
+                "A manual transaction asks for the offsetting account (bank charges, for example).",
+                "“Cash counts”: count the notes and coins. A difference needs a reason, and the report can be printed.",
+                "By default, a cash desk cannot go negative."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "treasury-control",
+          "title": "Bank reconciliation",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Import the bank statement (Excel or CSV). The opening balance, the lines and the closing balance must agree.",
+                "QERP matches a line on its own when only one transaction fits.",
+                "Match the other lines by hand. Post unknown charges; an assignment rule can propose the account.",
+                "Validate the reconciliation once no line is pending and the difference is zero."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "treasury-reporting",
+          "title": "Reports and currencies",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Reports show the position, the flows and the activity by bank. For a foreign currency account, “Post the exchange difference” records the difference against the rate of the chosen day."
+            }
+          ]
+        },
+        {
+          "id": "treasury-settings",
+          "title": "Settings",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Set matching tolerances, alerts and roles. An account's upper and lower limits are entered on its record and followed in “Account limits”."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "immobilisations",
+      "title": "Fixed assets",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/assets",
+              "name": "Dashboard",
+              "desc": "Fixed asset register, Depreciation, Alerts, Analytics"
+            },
+            {
+              "path": "/assets/transactions",
+              "name": "Transactions",
+              "desc": "Fixed asset movements, Depreciation runs, Disposals, Posting"
+            },
+            {
+              "path": "/assets/master-data",
+              "name": "Master data",
+              "desc": "Asset register and records"
+            },
+            {
+              "path": "/assets/reporting",
+              "name": "Reports",
+              "desc": "Monthly depreciation, net values and movements by category"
+            },
+            {
+              "path": "/assets/control",
+              "name": "Control",
+              "desc": "Alerts, integrity and reconciliation with the general ledger"
+            },
+            {
+              "path": "/assets/settings",
+              "name": "Settings",
+              "desc": "Categories and depreciation, Roles and audit, Posting"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "assets-settings",
+          "title": "Categories",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Start with the categories: each one holds the asset, accumulated depreciation and depreciation expense accounts. A category without an active account is refused."
+            }
+          ]
+        },
+        {
+          "id": "assets-master-data",
+          "title": "Asset records",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "“New fixed asset” creates an asset with its value, in-service date, useful life and method (straight-line or declining balance). “Import a CSV take-over” takes over an existing register with the depreciation already posted."
+            },
+            {
+              "type": "p",
+              "text": "After the first depreciation entry, the method and useful life no longer change."
+            }
+          ]
+        },
+        {
+          "id": "assets-transactions",
+          "title": "Depreciate and dispose",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Each month, click “Run depreciation” and choose the period.",
+                "A mistake? “Reverse the last run”, with a reason.",
+                "For a sale or a scrapping, record the disposal from the asset record. Earlier months must be depreciated first."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "The disposal posts the month's depreciation, removes the asset and calculates the gain or loss."
+            }
+          ]
+        },
+        {
+          "id": "assets-control",
+          "title": "Control",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The screen flags warranties and maintenance falling due, missing depreciation and differences with the general ledger."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "budget-previsions",
+      "title": "Budget and forecasts",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/budget",
+              "name": "Dashboard",
+              "desc": "Budget, consumed, available and year-end landing"
+            },
+            {
+              "path": "/budget/transactions",
+              "name": "Transactions",
+              "desc": "Budgets, Committed and available"
+            },
+            {
+              "path": "/budget/master-data",
+              "name": "Master data",
+              "desc": "Budgets, Scenarios, Budgetable accounts, Analytic sections"
+            },
+            {
+              "path": "/budget/reporting",
+              "name": "Reports",
+              "desc": "Budget vs actual, By section, Monthly, Comparison, General ledger reconciliation, Commitments to carry forward"
+            },
+            {
+              "path": "/budget/control",
+              "name": "Control",
+              "desc": "Lines on alert, documents over budget, revisions"
+            },
+            {
+              "path": "/budget/settings",
+              "name": "Settings",
+              "desc": "Budget control, alerts, approval and revisions"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "budget-transactions",
+          "title": "Prepare and approve",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "“New budget”: choose the fiscal year and the scenario.",
+                "Enter the lines by account and period, or import the completed Excel template.",
+                "Submit. Another person approves.",
+                "An approved budget can no longer be edited directly: each change is a revision with its reason."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "budget-control",
+          "title": "Follow up and control",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Available = budget minus pending purchase requisitions, committed purchase orders and posted actuals. Depending on the setting, a requisition or order over budget is accepted, flagged or blocked. An authorised person can grant an override with a reason."
+            }
+          ]
+        },
+        {
+          "id": "budget-master-data",
+          "title": "Scenarios and sections",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Scenarios are defined by the company. A budget line can target an analytic section, for example a department or a project."
+            }
+          ]
+        },
+        {
+          "id": "budget-reporting",
+          "title": "Reports",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Compare budget with actual, one month with another, or two budgets with each other. Income is followed as a target, expenses as a ceiling."
+            }
+          ]
+        },
+        {
+          "id": "budget-settings",
+          "title": "Settings",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Choose the control (Off, Warn or Block), its level (year or month), the alert threshold and whether revisions need a second person."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptabilite-projet",
+      "title": "Projects",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/projects",
+              "name": "Dashboard",
+              "desc": "Expense budget, actual, committed and income"
+            },
+            {
+              "path": "/projects/transactions",
+              "name": "Transactions",
+              "desc": "Project follow-up, Posting"
+            },
+            {
+              "path": "/projects/master-data",
+              "name": "Master data",
+              "desc": "Project records"
+            },
+            {
+              "path": "/projects/reporting",
+              "name": "Reports",
+              "desc": "Budget, actual, committed and margin of each project"
+            },
+            {
+              "path": "/projects/control",
+              "name": "Control",
+              "desc": "Projects over budget or to watch"
+            },
+            {
+              "path": "/projects/settings",
+              "name": "Settings",
+              "desc": "Analytic axis, posting, roles"
+            },
+            {
+              "path": "/audit/projects",
+              "name": "Role history",
+              "desc": "Roles granted and revoked in the module"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "project-master-data",
+          "title": "Create a project",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "A project is an analytic section. First choose the axis in Settings. Every expense or income assigned to this section counts in the project, without double entry."
+            }
+          ]
+        },
+        {
+          "id": "project-transactions",
+          "title": "Follow a project",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "“Start”, “Put on hold”, “Close” and “Reopen” change its status. A reason is asked for when stopping it.",
+                "“Budget by account” sets the planned expenses and income.",
+                "“Project ledger” lists the entries behind it."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "project-control",
+          "title": "Control and margin",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Committed amounts come from approved purchase orders, actuals from posted entries. The Control screen sorts projects into “Overrun” and “Watch”."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "achats-procurement",
+      "title": "Procurement",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/procurement",
+              "name": "Dashboard",
+              "desc": "Requisitions and orders in progress, approvals to handle"
+            },
+            {
+              "path": "/procurement/transactions",
+              "name": "Transactions",
+              "desc": "Purchase requisitions, requests for quotation, purchase orders, receipts, returns, replenishment, delivery follow-up, import files, approval workflow"
+            },
+            {
+              "path": "/procurement/master-data",
+              "name": "Master data",
+              "desc": "Supplier catalogue: references, prices, lead times"
+            },
+            {
+              "path": "/procurement/reporting",
+              "name": "Reports",
+              "desc": "Spend by supplier and category, lead times, on-time deliveries"
+            },
+            {
+              "path": "/procurement/control",
+              "name": "Control",
+              "desc": "Approvals, three-way matching, cycle times, audit"
+            },
+            {
+              "path": "/procurement/settings",
+              "name": "Settings",
+              "desc": "Controls and follow-up, approval levels, international purchasing, printing, posting"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "procurement-cycle",
+          "title": "From need to purchase order",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Enter the purchase requisition line by line, with a catalogue item or a free line.",
+                "Submit it. It goes through the company's approval levels, in order.",
+                "Once approved, it becomes a purchase order, or goes through a request for quotation first."
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "The author never approves their own document. A rejection needs a reason and makes the document editable again.",
+                "Request for quotation: ask several suppliers, enter their quotes, compare, then award each line. Choosing a dearer quote needs a reason."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "procurement-commande",
+          "title": "Purchase order",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The currency, Incoterm and expected delivery date come from the supplier record. The proposed price comes from the supplier's price list; you must accept it."
+            },
+            {
+              "type": "p",
+              "text": "An approved order can be printed. The supplier's acknowledgement and any date change are tracked in “Delivery follow-up”."
+            }
+          ]
+        },
+        {
+          "id": "procurement-reception",
+          "title": "Receipts and returns",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "“New receipt”: choose the supplier, then their purchase order.",
+                "A quantity above what remains to be received is refused.",
+                "For a service, enter the progress: 0.3 out of 1 means 30%.",
+                "The validated receipt brings the items into stock.",
+                "A return is created from a validated receipt, with or without an expected replacement."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "procurement-import",
+          "title": "International purchasing",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "A purchase order is local or import. QERP proposes which, based on the supplier's country. In “Purchase orders”, choose the All, Local or Import view."
+            },
+            {
+              "type": "steps",
+              "items": [
+                "When an import order is approved, the import file opens on its own, if this setting is on.",
+                "Follow the shipment and enter the costs: freight, insurance, forwarding, customs. They are estimated first, then actual.",
+                "Spread the costs over the received items to obtain the landed cost."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Customs duties are only estimated with a country and a customs category (CET). Classify the items in Settings, “International purchasing”."
+            }
+          ]
+        },
+        {
+          "id": "procurement-settings",
+          "title": "Settings",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Each rule can be turned off: mandatory requisition before an order, approval thresholds, dual control of bank details, follow-up grace period, service receipt by another person, three-way match."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stocks",
+      "title": "Inventory",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/inventory",
+              "name": "Dashboard",
+              "desc": "Value by warehouse, items below their threshold, the month's receipts and issues"
+            },
+            {
+              "path": "/inventory/transactions",
+              "name": "Transactions",
+              "desc": "Movements, Transfers, Adjustments and counts, Physical counts, ABC cycle count, Reservations, Equipment, Opening stock, Posting"
+            },
+            {
+              "path": "/inventory/master-data",
+              "name": "Master data",
+              "desc": "Items, Warehouses, Replenishment, Sites, Bins, Batches, Serial numbers"
+            },
+            {
+              "path": "/inventory/reporting",
+              "name": "Reports",
+              "desc": "Valuation, Turnover and aging, ABC analysis, Closes, Export history"
+            },
+            {
+              "path": "/inventory/control",
+              "name": "Control",
+              "desc": "Monthly close, low stock alerts, count variances, comparison with the general ledger"
+            },
+            {
+              "path": "/inventory/settings",
+              "name": "Settings",
+              "desc": "Processing, Catalogue, Stock counts, Documents, Accounting, Rights"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "stock-articles",
+          "title": "Items and catalogue",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "The item code is assigned when you save, based on its category.",
+                "The category proposes the unit, type, warehouse and accounts. Click “Apply category defaults” to use them.",
+                "An item is stocked, non-stocked or a service. Only a stocked item creates movements.",
+                "Stock quantity and average cost are calculated. They are not entered on the record."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stock-import",
+          "title": "Item import and opening stock",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Master data, “Import items”: map the file's columns and correct the errors shown in the preview.",
+                "Transactions, “Opening stock”: download the Excel template.",
+                "Fill in one line per item and warehouse, with the quantity and the unit cost or value.",
+                "Load the file, compare the total with the general ledger, then save."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Taking over the stock posts nothing to profit or loss. A batch taken over by mistake can be cancelled."
+            }
+          ]
+        },
+        {
+          "id": "stock-mouvements",
+          "title": "Movements, transfers and adjustments",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Receipts, deliveries and returns create their movements automatically.",
+                "“Stock adjustment”: a positive quantity for a surplus, a negative one for a shortage. The reason carries the account and section of the entry.",
+                "“Transfer” moves a quantity between two of the company's warehouses, with its cost.",
+                "A backdated movement is accepted or refused depending on Settings, “Processing”. When accepted, an issue takes the average cost of the day it is entered; costs and entries already posted do not change."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stock-inventaires",
+          "title": "Physical counts",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Open a campaign for a warehouse. It is frozen during the count.",
+                "Count without seeing the expected quantity, then submit.",
+                "Another person checks the variances. Above the threshold, a recount is required.",
+                "Validation records the variances in stock."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "“ABC cycle count” spreads the counts over the year according to item value."
+            }
+          ]
+        },
+        {
+          "id": "stock-reappro",
+          "title": "Replenishment",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Set the thresholds by item and warehouse in Master data. Then calculate the proposals in Procurement and convert them into purchase requisitions. The calculation takes stock, orders and reservations into account."
+            }
+          ]
+        },
+        {
+          "id": "stock-equipements",
+          "title": "Equipment",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The register follows each piece of equipment: handover, return, change of holder, inspection. Equipment can be linked to a fixed asset. Maintenance uses the same register."
+            }
+          ]
+        },
+        {
+          "id": "stock-prix",
+          "title": "Items in purchasing and sales",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Choose the item in the document line. QERP proposes the supplier's price or the sales price. You accept it or enter your own. Without a price list, the price stays empty."
+            },
+            {
+              "type": "p",
+              "text": "Difference between the invoice and the order: the setting sends it “To expense” or “To the stock still on hand”."
+            }
+          ]
+        },
+        {
+          "id": "stock-parametres",
+          "title": "Valuation, accounting and closing",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Valuation method: weighted average cost or first in, first out (FIFO). It no longer changes after an item's first movement.",
+                "“Perpetual inventory”: each movement posts an entry.",
+                "“Periodic inventory”: no entry per movement. A stock entry is posted at period close."
+              ]
+            },
+            {
+              "type": "steps",
+              "items": [
+                "At month end, open Control and compare the stock value with the general ledger.",
+                "In “Stock closing entries”, post the stock entry (periodic inventory) and the write-down adjustment, if needed.",
+                "Click “Close the period”. The month accepts no more movements."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maintenance",
+      "title": "Maintenance",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/maintenance",
+              "name": "Dashboard",
+              "desc": "Indicators for the month, late orders and orders on hold, trends"
+            },
+            {
+              "path": "/maintenance/transactions",
+              "name": "Transactions",
+              "desc": "Notifications, Work orders, Picking, Preventive, Planning, My work, Claims"
+            },
+            {
+              "path": "/maintenance/master-data",
+              "name": "Master data",
+              "desc": "Equipment, Functional locations, Work centers, Calendars, Task lists, Classes, Crews, Warranties, Critical parts"
+            },
+            {
+              "path": "/maintenance/reporting",
+              "name": "Reports",
+              "desc": "A period, the indicators, then one tab per subject: Costs, Work management, Reliability, Technicians, Warranties, Orders"
+            },
+            {
+              "path": "/maintenance/control",
+              "name": "Control",
+              "desc": "One tab per check, with its number of cases: late orders, unhandled notifications, hour variances, segregation of duties"
+            },
+            {
+              "path": "/maintenance/settings",
+              "name": "Settings",
+              "desc": "Base data, Work orders, Execution and preventive, Posting, Planning and crews, Work permits, Reliability and targets, Warranties"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "In the menu, this module is called “Equipment maintenance”, under “Inventory”. Nothing is pre-filled: the company enters its references, calendars and task lists. Equipment comes from Inventory."
+        }
+      ],
+      "children": [
+        {
+          "id": "maint-droits",
+          "title": "Rights",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "By default, only the administrator has every right in this module: create custom roles (technician, planner, manager) in “Roles and permissions”."
+            },
+            {
+              "type": "list",
+              "items": [
+                "Rights are separate: report, prepare, release, execute, complete, close financially.",
+                "The author of an order cannot release it, unless the setting says otherwise.",
+                "The person who prepares a work permit cannot authorise it, unless the setting says otherwise."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-parametres",
+          "title": "Set up the module",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Base data: symptoms, causes, damage, reasons, notification types and delays by priority.",
+                "Work orders: for each check before release or completion, do not check, warn or block.",
+                "Posting: accounts for labour and consumed parts.",
+                "Work permits: off by default. Once on, five editable types are proposed."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-donnees",
+          "title": "Master data",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Functional locations: from site to station, ten levels at most, importable from Excel.",
+                "Equipment: “Describe” (location, criticality, class), “Sheet” (commissioning, installation, removal), QR labels.",
+                "Work centers: headcount, hours per day and hourly rate.",
+                "Task lists: operations, hours, checks and parts. Only a released version applies.",
+                "Crews: rotation cycle (7/7, 14/14 or your own), first and last working day."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-ordres",
+          "title": "Notifications and work orders",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Report the problem, from a desktop or a phone.",
+                "The planner qualifies it, rejects it with a reason or creates the order.",
+                "Prepare the order: operations, hours, parts, services. “Request purchase” covers missing parts.",
+                "Release the order, issue the parts and enter the time.",
+                "Confirm each operation, then do the technical completion and the financial closing."
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "“Picking”: prepare and print the parts list for several orders, then “Issue from stock”.",
+                "“Cancel issue” corrects a mistake. “Return parts” gives back unused parts.",
+                "“Put on hold” says why the order is not moving. “Resume work” ends the wait.",
+                "“Work already done” records a small job without creating an order.",
+                "“Reopen the order” is possible with a reason, until the financial closing is done.",
+                "Work permit: without a valid permit, an operation that requires one does not start."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-preventif",
+          "title": "Preventive work and planning",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "A plan follows the calendar or a counter. Its next calls are shown before you save.",
+                "Choose when to create the order: a few days before the due date, or at a share of the cycle.",
+                "A due date on a non-working day can be kept, brought forward or pushed back.",
+                "Due dates close together can be grouped into a single order.",
+                "The Gantt chart moves orders and shows the load of work centers and technicians.",
+                "“Week” compares available, planned and actual hours."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-suivi",
+          "title": "Reports and control",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Follow costs by order, preventive compliance, mean time to repair (MTTR), mean time between failures (MTBF) and availability. An indicator without data never shows zero: it is marked as not available."
+            }
+          ]
+        },
+        {
+          "id": "maint-echanges",
+          "title": "Links with other modules",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Part availability: the warehouse stock, less blocked or inspection stock, sales, released production orders, Inventory reservations and other work orders.",
+                "Inventory: part issues, returns and reservations.",
+                "Purchasing: requisitions, delivery dates and receipts.",
+                "General ledger: cost of parts and, if the setting is on, of labour.",
+                "HR: technicians, leave and public holidays. Maintenance sees “absent”, never the reason.",
+                "Downtime and Production use the same work centers."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rh-paie",
+      "title": "HR and payroll",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/hr",
+              "name": "Dashboard",
+              "desc": "Headcount, payroll cost, runs to process, alerts"
+            },
+            {
+              "path": "/hr/transactions",
+              "name": "Payroll entry",
+              "desc": "Create a payroll run and follow the runs in progress"
+            },
+            {
+              "path": "/hr/payroll",
+              "name": "Payroll runs",
+              "desc": "List of runs, filters, export, opening a run"
+            },
+            {
+              "path": "/hr/time",
+              "name": "Time and absences",
+              "desc": "Leave, absences, overtime, balances, public holidays"
+            },
+            {
+              "path": "/hr/payments",
+              "name": "Salary payments",
+              "desc": "Payment batches, bank file, bank returns, advances"
+            },
+            {
+              "path": "/hr/employees",
+              "name": "Master data",
+              "desc": "Employees, import, movements, contracts"
+            },
+            {
+              "path": "/hr/reporting",
+              "name": "Reports",
+              "desc": "Payroll register, payroll by department, exports"
+            },
+            {
+              "path": "/hr/control",
+              "name": "Control",
+              "desc": "Each run against its general ledger document"
+            },
+            {
+              "path": "/hr/me",
+              "name": "My HR space",
+              "desc": "Employees request leave and see their balances"
+            },
+            {
+              "path": "/hr/settings",
+              "name": "Settings",
+              "desc": "Payroll rules, pay components, exits, posting, reference data"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "No legal rate is pre-filled. The company enters its contributions, tax bands and allowances with their official source. Another person validates them. Without validation, nothing can be calculated."
+        }
+      ],
+      "children": [
+        {
+          "id": "rh-roles",
+          "title": "Roles and rights",
+          "blocks": [
+            {
+              "type": "table",
+              "head": [
+                "Role",
+                "What they do"
+              ],
+              "rows": [
+                [
+                  "HR clerk (Gestionnaire RH)",
+                  "Employees, movements, leave, creating a run. Does not see amounts."
+                ],
+                [
+                  "HR approver (Approbateur RH)",
+                  "Approves movements, leave, runs and payment batches."
+                ],
+                [
+                  "Payroll officer (Gestionnaire de paie)",
+                  "Executes payroll, manages pay and bank details, prepares payments."
+                ],
+                [
+                  "HR auditor (Auditeur RH)",
+                  "Reads everything, changes nothing."
+                ],
+                [
+                  "HR administrator (Administrateur RH)",
+                  "Sets up the module and validates the payroll rules."
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "The author of a run, variable, movement, leave request or rule cannot approve it."
+            }
+          ]
+        },
+        {
+          "id": "rh-parametres",
+          "title": "Set up the company",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Identity and logo: Company settings, “Company” tab. The logo is printed on payslips.",
+                "“Reference data and movements”: contract types, departments, job titles, reasons.",
+                "“Payroll rules”: country, currency, contributions, tax bands, effective date and source. Another person clicks “Confirm the scales”.",
+                "“Pay components”: earnings, deductions and employer charges. “Test the formula” calculates an example.",
+                "“Posting”: a missing account blocks payroll posting."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rh-salaries",
+          "title": "Employees and movements",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Create the employee or import a file. The import lists errors before you confirm. Any change of salary, job or status goes through a dated movement, approved by another person. A month's payroll uses that month's situation."
+            }
+          ]
+        },
+        {
+          "id": "rh-conges",
+          "title": "Leave and absences",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Employees request leave in “My HR space”. HR can enter it for them.",
+                "A request covers a single month.",
+                "“Accrue the month's leave” and “Adjust the balance” keep balances up to date.",
+                "In the run, “Bring in approved time” brings approved requests into payroll."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rh-cycle",
+          "title": "Payroll run",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create the run: period and pay date.",
+                "Bring in approved time and enter the month's variables. Another person approves each variable.",
+                "“Generate the lines”, then check the lines, the PDF payslip and the entry preview.",
+                "Have the run approved by another person. The pre-check blocks if any data changed since the calculation.",
+                "Post it. A later error is corrected with a reversal or an adjustment run."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rh-paiement",
+          "title": "Salary payment",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Once and for all, describe your bank's file format.",
+                "Prepare the batch from a posted run, then have it approved.",
+                "Generate the file and send it to the bank.",
+                "Enter the bank's response: paid or rejected. A rejected line stays due."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "An advance is requested, approved and paid on the same screen. “Propose the deduction” recovers it in a draft run."
+            }
+          ]
+        },
+        {
+          "id": "rh-sortie",
+          "title": "Employee exit",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Set the allowances once in Settings, “Employee exits”. Another person validates.",
+                "Record the departure movement and have it approved.",
+                "In the last month's run, open “Final settlement”. The amounts become variables to approve."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gestion-risques",
+      "title": "Risks",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/risk",
+              "name": "Dashboard",
+              "desc": "Risk register and likelihood × impact map"
+            },
+            {
+              "path": "/risk/transactions",
+              "name": "Transactions",
+              "desc": "Assessments, decisions and actions"
+            },
+            {
+              "path": "/risk/master-data",
+              "name": "Master data",
+              "desc": "Risk categories"
+            },
+            {
+              "path": "/risk/reporting",
+              "name": "Reports",
+              "desc": "Register reports to export"
+            },
+            {
+              "path": "/risk/control",
+              "name": "Control",
+              "desc": "Risks above appetite, never assessed, overdue reviews and actions"
+            },
+            {
+              "path": "/risk/settings",
+              "name": "Settings",
+              "desc": "Scale, thresholds, appetite and review period"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "risk-transactions",
+          "title": "Follow a risk",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create the risk and its category.",
+                "“Assess”: rate likelihood and impact, first without controls, then with them. The history is kept.",
+                "Decide: treat, accept or close. Accepting and closing need a reason.",
+                "Add the actions, with their due date. A risk cannot be closed while an action is open."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "risk-settings",
+          "title": "Scale and appetite",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "The scale has 3 to 10 levels. Thresholds rank the risks; the appetite is the score not to exceed. Above it, the risk appears in Control."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conformite-audit",
+      "title": "Compliance",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/compliance",
+              "name": "Dashboard",
+              "desc": "Compliance rate, deficient controls, overdue tests, open findings"
+            },
+            {
+              "path": "/compliance/transactions",
+              "name": "Transactions",
+              "desc": "Controls to test and remediation findings"
+            },
+            {
+              "path": "/compliance/master-data",
+              "name": "Master data",
+              "desc": "The company's frameworks and controls"
+            },
+            {
+              "path": "/compliance/reporting",
+              "name": "Reports",
+              "desc": "Control matrix, test log, findings"
+            },
+            {
+              "path": "/compliance/control",
+              "name": "Control",
+              "desc": "Overdue tests and late findings"
+            },
+            {
+              "path": "/compliance/settings",
+              "name": "Settings",
+              "desc": "Rules for closing findings"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "compliance-transactions",
+          "title": "Test a control",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create your frameworks and controls, with their frequency.",
+                "“Record a test”: enter the result. A failure needs an explanation and can open a finding.",
+                "Correct, then “Close finding”. By default, someone other than the author closes it."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "The control's status and next test date are calculated. They are not entered."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "centre-de-reporting",
+      "title": "Report centre",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Performance, “Report centre” brings together links to every module's reports. Each report opens in its module, with its filters and exports."
+        },
+        {
+          "type": "list",
+          "items": [
+            "Finance: financial statements, treasury, budget, fixed assets, consolidation.",
+            "Sales: aged receivables, accounts receivable, sales, CRM.",
+            "Purchasing and inventory: accounts payable, purchasing, inventory, expense reports.",
+            "HR and governance: payroll, projects, compliance, risks."
+          ]
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "administration",
+      "title": "Administration",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/settings",
+              "name": "Company settings",
+              "desc": "Identity, posting, VAT, currencies, numbering, document templates, languages"
+            },
+            {
+              "path": "/settings?tab=fiscal",
+              "name": "Fiscal years and periods",
+              "desc": "Open and close fiscal years and periods"
+            },
+            {
+              "path": "/settings?tab=roles",
+              "name": "Roles and permissions",
+              "desc": "Roles, users, invitations, log"
+            },
+            {
+              "path": "/settings?tab=audit",
+              "name": "Audit and logs",
+              "desc": "Access to each module's logs (Governance menu)"
+            },
+            {
+              "path": "/admin/modules",
+              "name": "Module management",
+              "desc": "Activate or deactivate a module"
+            },
+            {
+              "path": "/admin/import",
+              "name": "Data import",
+              "desc": "Load data from a file"
+            },
+            {
+              "path": "/admin/backups",
+              "name": "Backups",
+              "desc": "Back up or reload the company"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "parametres-societe",
+          "title": "Company settings",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "“Company”: legal name, IFU, RCCM, address, bank and logo. They are printed on documents.",
+                "“Currencies and rates”: reference rates and the company's own rates.",
+                "“Document numbering” and “Document templates”: numbers and layout of documents.",
+                "“Attachments”: categories, size and file types accepted.",
+                "“Languages and formats”: the screen is shown in French or English."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "permissions",
+          "title": "Roles and permissions",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "“Invitations”: create a code with a role and a validity period. The person enters it when they first sign in.",
+                "“Users”: add or remove roles.",
+                "“Roles”: standard roles cannot be edited. A new role is created from scratch or from a copy."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "A company always keeps at least one administrator. The log tab shows every change."
+            }
+          ]
+        },
+        {
+          "id": "workflow-engine",
+          "title": "Approval workflows",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Each module has its own thresholds and levels: purchasing, supplier invoices, expense reports, budget, payroll. The “Approval workflows” tab leads to them. Levels are approved in order, never by the document's author."
+            }
+          ]
+        },
+        {
+          "id": "audit-conformite",
+          "title": "Audit and logs",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Every important operation is recorded with its author and date. Logs can be read; they cannot be edited or deleted."
+            }
+          ]
+        },
+        {
+          "id": "import-donnees",
+          "title": "Data import",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Choose the data type and download the CSV template.",
+                "Load the file, map the columns and choose the number format.",
+                "Read the result: rows added, skipped and errors."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sauvegardes",
+          "title": "Backups",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "This screen is for on-premise installations. In the cloud, the hosting provider makes the backups."
+            },
+            {
+              "type": "list",
+              "items": [
+                "Backing up the company creates an archive of its data and attached files.",
+                "Reloading an archive replaces all current data. It needs the company's exact name, a reason and another person's approval."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "module-manager",
+      "title": "Module management",
+      "blocks": [],
+      "children": [
+        {
+          "id": "module-dependencies",
+          "title": "Activate or deactivate a module",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "“Activate” shows the modules required. They are activated together once you confirm.",
+                "“Deactivate” hides the module and keeps its data. It is refused if another module depends on it.",
+                "Administration always stays active.",
+                "Activating a module grants no rights: assign the roles afterwards."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "title": "Production",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/production",
+              "name": "Dashboard",
+              "desc": "Orders to handle, delays, missing components, work in progress and records to approve"
+            },
+            {
+              "path": "/production/transactions",
+              "name": "Transactions",
+              "desc": "Orders, Planning, Approvals, Posting"
+            },
+            {
+              "path": "/production/master-data",
+              "name": "Master data",
+              "desc": "Bills of material, sites, work centers, routings and production versions"
+            },
+            {
+              "path": "/production/reporting",
+              "name": "Reports",
+              "desc": "Component requirements, Routing times, Batch traceability"
+            },
+            {
+              "path": "/production/control",
+              "name": "Control",
+              "desc": "History of revisions and decisions"
+            },
+            {
+              "path": "/production/settings",
+              "name": "Settings",
+              "desc": "Business rules, Posting, Permissions"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "prod-roles",
+          "title": "Roles",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Production operator (Opérateur de production): views orders and reports production.",
+                "Production planner (Planificateur de production): prepares the records, creates and releases orders, publishes the plan.",
+                "Production manager (Responsable de production): the full cycle, including approval and closing. Settings stay with the administrator."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prod-preparer",
+          "title": "Prepare production",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "A bill of material says what to consume, a routing says how to make it. Once approved, they form a production version. By default, someone other than the preparer approves."
+            },
+            {
+              "type": "p",
+              "text": "An order is created from a version, or from a requirement in the master schedule."
+            }
+          ]
+        },
+        {
+          "id": "prod-ordres",
+          "title": "Carry out an order",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Open the order, then “Release”. The planned cost is frozen and components are reserved.",
+                "“Report production”: quantity, time, components and stock receipt are proposed together. Correct them, then “Save production”."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "To work step by step, use “Issue all”, “Confirm an operation”, then “Receive into stock”. A mistake is cancelled with a reason."
+            }
+          ]
+        },
+        {
+          "id": "prod-cloture",
+          "title": "Month end and posting",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Do the “Technical completion” of finished orders, then “Close”.",
+                "Transactions, “Posting”: choose the month, then “Post work in progress”. The entry is reversed the next day.",
+                "If the month is marked as to be redone, cancel with a reason and start again."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arrets",
+      "title": "Downtime",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/downtime",
+              "name": "Dashboard",
+              "desc": "Availability over the last seven days and “To do” list"
+            },
+            {
+              "path": "/downtime/transactions",
+              "name": "Transactions",
+              "desc": "Report, restart and qualify stops"
+            },
+            {
+              "path": "/downtime/shifts",
+              "name": "Shifts",
+              "desc": "Submit, acknowledge and approve a shift"
+            },
+            {
+              "path": "/downtime/master-data",
+              "name": "Master data",
+              "desc": "Lines, Stop points, Reasons, Shifts"
+            },
+            {
+              "path": "/downtime/reporting",
+              "name": "Reports",
+              "desc": "Availability, causes and official reports"
+            },
+            {
+              "path": "/downtime/control",
+              "name": "Control",
+              "desc": "Confirm running and report a stop"
+            },
+            {
+              "path": "/downtime/settings",
+              "name": "Settings",
+              "desc": "Calculation, Data entry, Approval and publication"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "arrets-roles",
+          "title": "Roles",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Operator (Opérateur): confirms running, reports a stop, records the restart and the reason.",
+                "Shift lead (Chef de quart): corrects times, approves or returns a shift.",
+                "Downtime manager (Responsable des arrêts): sets up the module, reopens an approved shift, publishes an official report."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "arrets-preparer",
+          "title": "Set up tracking",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create the lines, then the stop points: a machine to follow, its work center and its equipment.",
+                "Tick the bottleneck box if stopping the machine stops the line. Without a bottleneck, the line's availability cannot be calculated.",
+                "Create the reasons and the shifts."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "arrets-quart",
+          "title": "During the shift",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "At the start, click “Confirm running” for each running machine.",
+                "A machine stops: “Report a stop”. Leave the restart empty if it is still stopped.",
+                "When it restarts, open the stop and enter the time and the reason.",
+                "At the end, “Submit the shift”. The next team acknowledges it and the shift lead approves."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "“Create a notification” tells Maintenance directly from the stop."
+            }
+          ]
+        },
+        {
+          "id": "arrets-disponibilite",
+          "title": "Availability, OEE and official reports",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "A single percentage: all the shift time is proven.",
+                "A range, for example between 82% and 91%: part of the time is not proven.",
+                "“Not calculable”: no proof at all.",
+                "OEE multiplies availability, performance and quality. It is off at first and stays provisional."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "“Prepare a report” brings together the approved shifts of a finished period. Once published, a report never changes: a correction creates a new version."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crm",
+      "title": "CRM",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/crm",
+              "name": "Dashboard",
+              "desc": "Contacts, open pipeline, weighted value and win rate"
+            },
+            {
+              "path": "/crm/opportunities",
+              "name": "Transactions",
+              "desc": "Opportunities and their stages"
+            },
+            {
+              "path": "/crm/reminders",
+              "name": "Reminders and activities",
+              "desc": "Activities to do, overdue and completed"
+            },
+            {
+              "path": "/crm/contacts",
+              "name": "Master data",
+              "desc": "Contacts"
+            },
+            {
+              "path": "/crm/reporting",
+              "name": "Reports",
+              "desc": "Sales funnel and weighted forecast"
+            },
+            {
+              "path": "/crm/control",
+              "name": "Control",
+              "desc": "History of roles and stage changes"
+            },
+            {
+              "path": "/crm/settings",
+              "name": "Settings",
+              "desc": "CRM role assignment"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "crm-opportunites",
+          "title": "Contacts and opportunities",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create the contact, or import a CSV file.",
+                "“New opportunity”: contact, amount, probability and expected closing date.",
+                "Drag the card from one stage to the next as the deal moves forward."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "“Reminders and activities” lists what is to do and overdue."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "commandes-de-vente",
+      "title": "Sales orders",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/sales",
+              "name": "Dashboard",
+              "desc": "Quotations, orders and deliveries in progress"
+            },
+            {
+              "path": "/sales/transactions",
+              "name": "Transactions",
+              "desc": "Quotations, Sales orders, Deliveries, Returns, Posting"
+            },
+            {
+              "path": "/sales/master-data",
+              "name": "Master data",
+              "desc": "Customers, catalogue and payment terms"
+            },
+            {
+              "path": "/sales/reporting",
+              "name": "Reports",
+              "desc": "Revenue by customer and month, order book, gross margin"
+            },
+            {
+              "path": "/sales/control",
+              "name": "Control",
+              "desc": "Pipeline, Cycle times, Delivered not invoiced, Audit"
+            },
+            {
+              "path": "/sales/settings",
+              "name": "Settings",
+              "desc": "Credit control, target times, numbering, posting"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "ventes-cycle",
+          "title": "From quotation to invoice",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create the quotation. Its number is assigned when you save.",
+                "Create the order from the quotation lines, in full or in part.",
+                "Confirm it. The customer's credit limit is checked: depending on the setting, exceeding it blocks or warns.",
+                "Record the delivery: this is what takes the items out of stock.",
+                "“Prepare invoice” creates a draft in Accounts receivable, to check and then issue."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ventes-retours",
+          "title": "Customer returns",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "A return on a completed delivery brings the items back into stock. If the delivery was invoiced, the credit note can be created at the same time. The “Delivered, not invoiced” tab in Control shows what remains to be invoiced."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notes-de-frais",
+      "title": "Expense reports",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/expenses",
+              "name": "Dashboard",
+              "desc": "Reports to approve, to post and to reimburse"
+            },
+            {
+              "path": "/expenses/transactions",
+              "name": "Transactions",
+              "desc": "Reports, To approve, Posting, Advances"
+            },
+            {
+              "path": "/expenses/master-data",
+              "name": "Master data",
+              "desc": "Expense categories and allowance rates"
+            },
+            {
+              "path": "/expenses/reporting",
+              "name": "Reports",
+              "desc": "Expenses by category, employee and month"
+            },
+            {
+              "path": "/expenses/control",
+              "name": "Control",
+              "desc": "Late approvals, pending reports and decisions"
+            },
+            {
+              "path": "/expenses/settings",
+              "name": "Settings",
+              "desc": "Rules, approval, posting, roles"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "frais-cycle",
+          "title": "From expense to reimbursement",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Create the report and its lines: category, amount including VAT, receipt. Mileage and daily allowances follow the rates.",
+                "Submit. Each level approves in order, never the author.",
+                "Accounting posts the entry, then reimburses. Advances already paid are deducted."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Without a specific right, everyone sees only their own reports."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "FAQ",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "A module is missing from the menu. Why?",
+              "a": "It is deactivated for the company, or you have no access to it. Ask your administrator: Module management, then Roles and permissions."
+            },
+            {
+              "q": "The “Approve” button is missing or greyed out. Why?",
+              "a": "You are the document's author, an earlier level has not approved yet, or you lack the right."
+            },
+            {
+              "q": "How do I correct a document that is already validated?",
+              "a": "An issued invoice is corrected with a credit note, a posted entry with a reversal, a payment with a cancellation and its reason."
+            },
+            {
+              "q": "A message says the period is closed. What should I do?",
+              "a": "Choose a date in an open period, or ask for it to be reopened in Fiscal years and periods. This needs a right and a reason."
+            },
+            {
+              "q": "A message says an account is not set up. What should I do?",
+              "a": "The message names the missing account. Choose it in the module's Settings, “Posting” tab."
+            },
+            {
+              "q": "How do I export a list?",
+              "a": "Use the export button above the list. The formats offered depend on the screen: Excel, CSV or PDF."
+            },
+            {
+              "q": "How do I show the application in English?",
+              "a": "With the language button in the top bar, or in Company settings, “Languages and formats”."
+            },
+            {
+              "q": "How do I add a colleague?",
+              "a": "The administrator creates a code in Roles and permissions, invitations tab. The colleague enters it when they first sign in."
+            }
+          ]
+        }
+      ],
+      "children": []
+    }
+  ]
+}

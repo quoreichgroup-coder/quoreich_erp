@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -91,7 +92,7 @@ export function useAssignProjectRole() {
       toast.error(e.message);
     },
     onSuccess: (_d, vars) => {
-      toast.success(vars.action === "grant" ? "Rôle Projet attribué" : "Rôle Projet révoqué");
+      toast.success(vars.action === "grant" ? tr("grc:messages.project_role_granted") : tr("grc:messages.project_role_revoked"));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tenant-project-roles"] });

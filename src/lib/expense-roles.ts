@@ -1,3 +1,6 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 // Centralised RBAC mapping for Expense Management — mirrors project-roles / budget-roles.
 
 export type ExpenseRole =
@@ -27,16 +30,16 @@ export const REQUIRED_ROLES: Record<ExpenseAction, ExpenseRole[]> = {
   view_sensitive:   ["expense_clerk", "expense_approver", "expense_controller", "expense_admin"],
 };
 
-export const ACTION_LABELS: Record<ExpenseAction, string> = {
-  create_report:    "Créer une note de frais",
-  submit_report:    "Soumettre la note",
-  approve_report:   "Approuver la note",
-  reject_report:    "Rejeter la note",
-  reimburse:        "Rembourser",
-  manage_settings:  "Configurer les paramètres",
-  export:           "Exporter (CSV/PDF)",
-  view_sensitive:   "Voir les montants sensibles",
-};
+export const ACTION_LABELS = lazyValue((): Record<ExpenseAction, string> => ({
+  create_report:    tr("grc:role_action.create_report"),
+  submit_report:    tr("grc:role_action.submit_report"),
+  approve_report:   tr("grc:role_action.approve_report"),
+  reject_report:    tr("grc:role_action.reject_report"),
+  reimburse:        tr("grc:role_action.reimburse"),
+  manage_settings:  tr("grc:role_action.manage_settings"),
+  export:           tr("grc:role_action.export"),
+  view_sensitive:   tr("grc:role_action.view_amounts"),
+}));
 
 export const ALL_EXPENSE_ACTIONS: ExpenseAction[] = [
   "create_report", "submit_report", "approve_report", "reject_report",
@@ -47,12 +50,12 @@ export const ALL_EXPENSE_ROLES: ExpenseRole[] = [
   "expense_clerk", "expense_approver", "expense_controller", "expense_admin",
 ];
 
-export const ROLE_LABELS: Record<ExpenseRole, string> = {
-  expense_clerk:      "Saisie Notes de frais",
-  expense_approver:   "Approbateur Notes de frais",
-  expense_controller: "Contrôleur Notes de frais",
-  expense_admin:      "Administrateur Notes de frais",
-};
+export const ROLE_LABELS = lazyValue((): Record<ExpenseRole, string> => ({
+  expense_clerk:      tr("grc:role.expense_clerk"),
+  expense_approver:   tr("grc:role.expense_approver"),
+  expense_controller: tr("grc:role.expense_controller"),
+  expense_admin:      tr("grc:role.expense_admin"),
+}));
 
 export type ExpensePerms = {
   canCreate: boolean;
@@ -81,7 +84,7 @@ export function canDo(perms: ExpensePerms | undefined, action: ExpenseAction): b
 
 export function missingRoleHint(action: ExpenseAction): string {
   const roles = REQUIRED_ROLES[action].map((r) => ROLE_LABELS[r]).join(", ");
-  return `Action verrouillée — rôle requis : ${roles}.`;
+  return tr("grc:roles.locked", { roles });
 }
 
 export function actionTooltip(
@@ -94,7 +97,7 @@ export function actionTooltip(
 
 export function maskAmount(perms: ExpensePerms | undefined, value: number | string): string {
   if (canDo(perms, "view_sensitive")) {
-    return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
+    return typeof value === "number" ? formatNumber(Math.round(value)) : String(value);
   }
   return "•••••";
 }

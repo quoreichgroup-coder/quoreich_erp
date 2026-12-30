@@ -1,3 +1,6 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+
 /**
  * Impression des pièces d'achat et fournisseurs (V160) : mentions par pièce et cadres de signature paramétrés par
  * société dans procurement_settings (pièces d'achat) et ap_general_settings (pièces fournisseurs).
@@ -35,11 +38,11 @@ export const TERMS_COLUMN: Record<PurchasePrintDoc, string | null> = {
 
 export const signaturesColumn = (doc: PurchasePrintDoc) => `${doc}_signatures`;
 
-export const DOC_LABELS: Record<PurchasePrintDoc, string> = {
-  requisition: "Demande d'achat", po: "Bon de commande", receipt: "Bon de réception", rfq: "Demande de prix (lettre au fournisseur)",
-  rfq_comparison: "Comparatif des offres", return: "Retour fournisseur", import_file: "Dossier d'import",
-  invoice: "Facture fournisseur", payment_advice: "Avis de paiement", advance: "Avance fournisseur", credit_note: "Avoir fournisseur",
-};
+export const DOC_LABELS: Record<PurchasePrintDoc, string> = lazyValue(() => ({
+  requisition: tr("procurement:shared.purchase_requisition"), po: tr("procurement:print.purchase_order"), receipt: tr("procurement:print.goods_receipt"), rfq: tr("procurement:print.request_quotation_letter_supplier"),
+  rfq_comparison: tr("procurement:shared.quotation_comparison"), return: tr("procurement:print.supplier_return"), import_file: tr("procurement:shared.import_file"),
+  invoice: tr("procurement:print.supplier_invoice"), payment_advice: tr("procurement:print.payment_advice"), advance: tr("procurement:print.supplier_advance"), credit_note: tr("procurement:print.supplier_credit_note"),
+}));
 
 type Settings = Record<string, unknown> | null | undefined;
 
@@ -62,8 +65,8 @@ export function printNotes(settings: Settings, doc: PurchasePrintDoc, ...own: (s
 /** Libellés saisis : au plus 4, chacun de 1 à 60 caractères (contrainte gl_signature_labels_ok de V157). */
 export function signatureIssues(labels: string[]): string | null {
   const clean = labels.map((s) => s.trim());
-  if (clean.length > 4) return "Au plus quatre cadres de signature.";
-  if (clean.some((s) => s.length === 0)) return "Un cadre de signature est vide : renseignez-le ou retirez-le.";
-  if (clean.some((s) => s.length > 60)) return "Un libellé de signature dépasse 60 caractères.";
+  if (clean.length > 4) return tr("procurement:print.no_more_than_four_signature");
+  if (clean.some((s) => s.length === 0)) return tr("procurement:print.signature_box_empty_fill_remove");
+  if (clean.some((s) => s.length > 60)) return tr("procurement:print.signature_label_exceeds_60_characters");
   return null;
 }

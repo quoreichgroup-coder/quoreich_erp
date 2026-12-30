@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { riskLevel, type RiskSettings } from "@/lib/grc";
 
@@ -20,12 +21,13 @@ const CELL: Record<string, string> = { low: "bg-success/15", medium: "bg-primary
 
 /** Carte de chaleur impact (lignes, du plus fort au plus faible) × probabilité (colonnes) ; teinte = criticité selon les seuils de la société. */
 export function HeatMap({ matrix, settings, title, testId }: { matrix: number[][]; settings: RiskSettings; title: string; testId?: string }) {
+  const { t } = useTranslation("grc");
   const max = matrix.length;
   return (
     <div className="bg-card border border-border rounded-lg p-3" data-testid={testId}>
       <h3 className="text-xs font-semibold mb-2">{title}</h3>
       <div className="flex gap-2">
-        <div className="flex flex-col justify-around text-[10px] text-muted-foreground [writing-mode:vertical-rl] rotate-180">Impact</div>
+        <div className="flex flex-col justify-around text-[10px] text-muted-foreground [writing-mode:vertical-rl] rotate-180">{t("shared.impact")}</div>
         <div className="flex-1">
           <Table aria-label={title} className="w-full text-xs border-separate border-spacing-1">
             <tbody>
@@ -35,14 +37,14 @@ export function HeatMap({ matrix, settings, title, testId }: { matrix: number[][
                   {row.map((n, j) => {
                     const lvl = riskLevel((max - i) * (j + 1), settings) ?? "low";
                     return <td key={j} className={`h-9 text-center rounded ${CELL[lvl]} ${n ? "font-semibold" : "text-muted-foreground/40"}`}
-                      aria-label={`Impact ${max - i}, probabilité ${j + 1} : ${n} risque(s)`}>{n || "·"}</td>;
+                      aria-label={t("heatmap.cell", { impact: max - i, likelihood: j + 1, count: n })}>{n || "·"}</td>;
                   })}
                 </tr>
               ))}
               <tr><th />{matrix.map((_, j) => <th key={j} className="text-[10px] text-muted-foreground font-normal">{j + 1}</th>)}</tr>
             </tbody>
           </Table>
-          <div className="text-center text-[10px] text-muted-foreground">Probabilité</div>
+          <div className="text-center text-[10px] text-muted-foreground">{t("shared.likelihood")}</div>
         </div>
       </div>
     </div>

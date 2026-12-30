@@ -1,3 +1,6 @@
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
@@ -17,19 +20,20 @@ import { CompanyLogoField } from "@/components/CompanyLogoField";
  * CGI art. 562 et 564 ; équivalents par pays à valider avec l'expert-comptable). Modifiable par
  * l'administrateur de la société.
  */
-const FIELDS: { key: string; label: string; placeholder?: string; wide?: boolean }[] = [
-  { key: "legal_name", label: "Raison sociale", placeholder: "Dénomination complète et forme juridique", wide: true },
-  { key: "address", label: "Adresse", placeholder: "Siège social, ville, pays", wide: true },
-  { key: "phone", label: "Téléphone" },
-  { key: "email", label: "Adresse électronique" },
+const FIELDS: { key: string; label: string; placeholder?: string; wide?: boolean }[] = lazyValue(() => [
+  { key: "legal_name", label: tr("platform:identity.legal_name"), placeholder: tr("platform:identity.legal_name_placeholder"), wide: true },
+  { key: "address", label: tr("platform:identity.address"), placeholder: tr("platform:identity.address_placeholder"), wide: true },
+  { key: "phone", label: tr("platform:identity.phone") },
+  { key: "email", label: tr("platform:identity.email") },
   { key: "rccm", label: "RCCM", placeholder: "BF-OUA-2026-B-0000" },
-  { key: "tax_id", label: "IFU / NIF", placeholder: "Identifiant fiscal unique" },
-  { key: "tax_regime", label: "Régime d'imposition", placeholder: "RNI, RSI, CME…" },
-  { key: "tax_office", label: "Service des impôts de rattachement", placeholder: "DGE, DME Centre…" },
-  { key: "bank_details", label: "Coordonnées bancaires", placeholder: "Banque, IBAN / RIB, code SWIFT", wide: true },
-];
+  { key: "tax_id", label: "IFU / NIF", placeholder: tr("platform:identity.tax_id_placeholder") },
+  { key: "tax_regime", label: tr("platform:identity.tax_regime"), placeholder: "RNI, RSI, CME…" },
+  { key: "tax_office", label: tr("platform:identity.tax_office"), placeholder: "DGE, DME Centre…" },
+  { key: "bank_details", label: tr("platform:identity.bank_details"), placeholder: tr("platform:identity.bank_details_placeholder"), wide: true },
+]);
 
 export function CompanyIdentityPanel() {
+  const { t } = useTranslation("platform");
   const { data: tenantId } = useTenantId();
   const { data: access } = useMyAccess();
   const isAdmin = (access?.roles ?? []).includes("admin");
@@ -61,7 +65,7 @@ export function CompanyIdentityPanel() {
       const { error } = isApiEnabled() ? (await apiPut("/api/v1/company/identity", identity), { error: null }) : await (supabase as any).rpc("set_company_identity", { _identity: identity });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["company-identity"] }); toast.success("Identité de la société enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["company-identity"] }); toast.success(t("identity.saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -69,9 +73,9 @@ export function CompanyIdentityPanel() {
   return (
     <div className="space-y-4 max-w-3xl" data-testid="company-identity">
       <div>
-        <h2 className="text-sm font-semibold">Identité légale de {data?.name}</h2>
+        <h2 className="text-sm font-semibold">{t("identity.title", { name: data?.name })}</h2>
         <p className="text-xs text-muted-foreground">
-          Imprimée en tête des devis, commandes, livraisons, factures, avoirs et relevés. Une mention vide s'imprime « à renseigner ».
+          {t("identity.description")}
         </p>
       </div>
       <CompanyLogoField value={logo} disabled={!isAdmin} onChange={(v) => { setLogo(v); setLogoChanged(true); }} />
@@ -86,10 +90,10 @@ export function CompanyIdentityPanel() {
       </div>
       {isAdmin ? (
         <Button size="sm" className="text-xs" disabled={save.isPending} onClick={() => save.mutate()}>
-          {save.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : "Enregistrer"}
+          {save.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : t("common:actions.save")}
         </Button>
       ) : (
-        <p className="text-xs text-muted-foreground">Seul l'administrateur de la société modifie ces informations.</p>
+        <p className="text-xs text-muted-foreground">{t("identity.readonly")}</p>
       )}
     </div>
   );

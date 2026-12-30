@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPut, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import type { BalanceRow, GlDocumentSettings, LedgerRow } from "@/lib/gl-books";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /* Éditions du grand livre (V157) : balance à six colonnes, grand livre par période, réglages d'impression. */
 
@@ -89,10 +91,10 @@ export function useSaveGlDocumentSettings() {
         .upsert({ tenant_id: tenantId, ...row, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
       // La RLS refuse silencieusement : aucune ligne écrite = droit manquant.
-      if (!data?.length) throw new Error("Droit « Paramétrer l'impression des pièces et états comptables » requis.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.print_right"));
       return data;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gl-document-settings"] }); toast.success("Réglages d'impression enregistrés"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gl-document-settings"] }); withCatalog("gl", () => toast.success(tr("gl:messages.print_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -45,12 +46,12 @@ export function useRiskRoleAudit() {
 function mapAssignmentError(message: string): string {
   const m = message.toLowerCase();
   if (m.includes("sod") || m.includes("conflict") || m.includes("mutually exclusive"))
-    return "Conflit de séparation des tâches : Propriétaire et Évaluateur sont mutuellement exclusifs. Révoquez d'abord le rôle existant.";
+    return tr("grc:messages.sod_risk");
   if (m.includes("permission") || m.includes("denied") || m.includes("not authorized"))
-    return "Action non autorisée : rôle d'administrateur Risques requis.";
-  if (m.includes("tenant")) return "Erreur de contexte tenant — rechargez la page.";
-  if (m.includes("network") || m.includes("fetch")) return "Erreur réseau — réessayez.";
-  return message || "Échec de l'opération.";
+    return tr("grc:messages.admin_risk");
+  if (m.includes("tenant")) return tr("grc:messages.tenant");
+  if (m.includes("network") || m.includes("fetch")) return tr("grc:messages.network");
+  return message || tr("grc:messages.failed");
 }
 
 export function useAssignRiskRole() {
@@ -80,7 +81,7 @@ export function useAssignRiskRole() {
       toast.error(e.message);
     },
     onSuccess: (_d, vars) => {
-      toast.success(vars.action === "grant" ? "Rôle Risque attribué" : "Rôle Risque révoqué");
+      toast.success(vars.action === "grant" ? tr("grc:messages.risk_role_granted") : tr("grc:messages.risk_role_revoked"));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tenant-risk-roles"] });

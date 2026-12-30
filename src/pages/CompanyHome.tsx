@@ -30,6 +30,7 @@ export default function CompanyHome() {
   if (canSeeFinancialHome) return <Suspense fallback={<p role="status" className="p-6">{t("workspace.checking")}</p>}><FinancialHome /></Suspense>;
   const cards = NAV_SECTIONS.flatMap(section => section.modules ?? []).filter(module =>
     module.moduleKey && isModuleActive(module.moduleKey, modules.data) && canAccessPage(module.basePath, access.data));
+  const showReports = isModuleActive("Reporting", modules.data) && canAccessPage("/reports", access.data);
   return <PageShell>
     <PageHeader title={t("workspace.welcome")} description={t(admin ? "workspace.welcomeHint" : "workspace.memberHint")}
       actions={admin ? <Button asChild><Link to="/admin/modules">{t("workspace.configureModules")}</Link></Button> : undefined} />
@@ -39,6 +40,6 @@ export default function CompanyHome() {
       <CardContent><Button asChild variant="outline"><Link to={module.basePath}
         aria-label={`${t("workspace.open")} ${t(`modules:catalog.${module.moduleKey}.label`, { defaultValue: module.title })}`}>{t("workspace.open")}</Link></Button></CardContent>
     </Card>)}</div>
-    {isModuleActive("Reporting", modules.data) && canAccessPage("/reports", access.data) && <Button asChild variant="outline"><Link to="/reports">{t("workspace.reports")}</Link></Button>}
+    {showReports && <Button asChild variant="outline"><Link to="/reports">{t("workspace.reports")}</Link></Button>}
   </PageShell>;
 }

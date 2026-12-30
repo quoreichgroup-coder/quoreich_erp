@@ -1,5 +1,8 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { formatNumber } from "@/lib/locale-format";
+import { tr } from "@/i18n";
+import { pdfSafe } from "@/lib/pdf-export";
 
 export type QuoteExportLine = {
   description: string | null;
@@ -31,7 +34,7 @@ const MASK = "•••";
 function fmtMoney(v: number | string, perms: QuotePerms) {
   if (!perms.canViewSensitive) return MASK;
   const n = Number(v ?? 0);
-  return n.toLocaleString("fr-FR", { maximumFractionDigits: 2 });
+  return formatNumber(n, { maximumFractionDigits: 2 });
 }
 
 export function buildQuotePreviewRows(q: QuoteExportData, perms: QuotePerms) {
@@ -45,16 +48,16 @@ export function buildQuotePreviewRows(q: QuoteExportData, perms: QuotePerms) {
 
 export function exportQuoteCsv(q: QuoteExportData, perms: QuotePerms): string {
   if (!perms.canExport) throw new Error("export_forbidden");
-  const header = ["Description", "Quantité", "Prix unitaire", "Total"];
+  const header = [tr("crm:quote.description"), tr("crm:quote.quantity"), tr("crm:quote.unit_price"), tr("crm:shared.total")];
   const rows = buildQuotePreviewRows(q, perms).map((r) => [r.description, r.quantity, r.unit_price, r.total]);
   const meta = [
-    [`Devis`, q.quote_number],
-    [`Client`, q.customer_name],
-    [`Date`, q.quote_date],
-    [`Validité`, q.valid_until ?? ""],
-    [`Statut`, q.status],
-    [`Devise`, q.currency],
-    [`Total`, fmtMoney(q.total, perms)],
+    [tr("crm:quote.quotation"), q.quote_number],
+    [tr("crm:quote.customer"), q.customer_name],
+    [tr("crm:shared.date"), q.quote_date],
+    [tr("crm:quote.validity"), q.valid_until ?? ""],
+    [tr("crm:shared.status"), q.status],
+    [tr("crm:shared.currency"), q.currency],
+    [tr("crm:shared.total"), fmtMoney(q.total, perms)],
   ];
   const all = [...meta.map((m) => m.join(";")), "", header.join(";"), ...rows.map((r) => r.join(";"))];
   const csv = all.join("\n");
@@ -72,29 +75,29 @@ export function exportQuotePdf(q: QuoteExportData, perms: QuotePerms): void {
   if (!perms.canExport) throw new Error("export_forbidden");
   const doc = new jsPDF();
   doc.setFontSize(14);
-  doc.text(`Devis ${q.quote_number}`, 14, 18);
+  doc.text(pdfSafe(tr("crm:quote.number", { number: q.quote_number })), 14, 18);
   doc.setFontSize(10);
-  doc.text(`Client : ${q.customer_name}`, 14, 26);
-  doc.text(`Date : ${q.quote_date}  ·  Validité : ${q.valid_until ?? "—"}`, 14, 32);
-  doc.text(`Statut : ${q.status}  ·  Devise : ${q.currency}`, 14, 38);
-  if (q.opportunity_name) doc.text(`Opportunité : ${q.opportunity_name}`, 14, 44);
-  if (q.so_number) doc.text(`Bon de commande : ${q.so_number}`, 14, 50);
+  doc.text(pdfSafe(tr("crm:quote.customer_line", { name: q.customer_name })), 14, 26);
+  doc.text(pdfSafe(tr("crm:quote.dates_line", { date: q.quote_date, until: q.valid_until ?? "—" })), 14, 32);
+  doc.text(pdfSafe(tr("crm:quote.status_line", { status: q.status, currency: q.currency })), 14, 38);
+  if (q.opportunity_name) doc.text(pdfSafe(tr("crm:quote.opportunity_line", { name: q.opportunity_name })), 14, 44);
+  if (q.so_number) doc.text(pdfSafe(tr("crm:quote.order_line", { number: q.so_number })), 14, 50);
 
   autoTable(doc, {
     startY: 58,
-    head: [["Description", "Qté", "PU", "Total"]],
-    body: buildQuotePreviewRows(q, perms).map((r) => [r.description, r.quantity, r.unit_price, r.total]),
+    head: [[tr("crm:quote.description"), tr("crm:quote.qty_short"), tr("crm:quote.unit_price_short"), tr("crm:shared.total")]],
+    body: buildQuotePreviewRows(q, perms).map((r) => [r.description, r.quantity, r.unit_price, r.total].map(pdfSafe)),
     styles: { fontSize: 9 },
   });
 
   const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 80;
   doc.setFontSize(11);
-  doc.text(`Total : ${fmtMoney(q.total, perms)} ${q.currency}`, 14, finalY + 10);
+  doc.text(pdfSafe(tr("crm:quote.total_line", { amount: fmtMoney(q.total, perms), currency: q.currency })), 14, finalY + 10);
 
   if (!perms.canViewSensitive) {
     doc.setFontSize(8);
     doc.setTextColor(180, 100, 0);
-    doc.text("Montants masqués — permission view_sensitive requise.", 14, finalY + 18);
+    doc.text(pdfSafe(tr("crm:quote.amounts_masked")), 14, finalY + 18);
   }
 
   doc.save(`devis_${q.quote_number}.pdf`);

@@ -19,7 +19,7 @@ import { useTranslation } from "react-i18next";
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = lazyValue(() => ({
   pending: [tr("hr:hr_self_service.en_attente"), "outline"], approved: [tr("hr:hr_self_service.approuvee"), "default"], rejected: [tr("hr:hr_self_service.rejetee"), "destructive"], cancelled: [tr("hr:hr_self_service.annulee"), "secondary"],
 }));
-const unitLabel = (u: string) => (u === "day" ? "jour(s)" : "heure(s)");
+const unitLabel = (u: string) => tr(u === "day" ? "hr:hr_time.unit_days" : "hr:hr_time.unit_hours");
 
 /** V153 — libre-service : le salarié rattaché à sa fiche saisit ses demandes et voit ses soldes ; un approbateur désigné décide. */
 export default function HrSelfService() {

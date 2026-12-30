@@ -11,10 +11,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Upload, AlertTriangle, CheckCircle2, FileText } from "lucide-react";
 import { useBulkInsertContacts } from "@/hooks/use-crm-data";
 import { markDuplicateContactEmails, normalizeContactRow, type ParsedContactRow } from "@/lib/crm-contact-import";
+import { Trans, useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 type Props = { open: boolean; onClose: () => void; canCreate: boolean };
 
 export default function CrmContactsImportDialog({ open, onClose, canCreate }: Props) {
+  useTranslation("crm");
   const [rows, setRows] = useState<ParsedContactRow[]>([]);
   const [filename, setFilename] = useState<string>("");
   const [parseError, setParseError] = useState<string | null>(null);
@@ -32,11 +35,11 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
       transformHeader: (header) => header.replace(/^\uFEFF/, "").trim().toLowerCase(),
       complete: (res) => {
         if (!res.meta.fields?.length || !res.meta.fields.some((field) => ["full_name", "nom", "name"].includes(field))) {
-          setParseError("En-tête CSV invalide : ajoutez la colonne obligatoire full_name (ou nom/name).");
+          setParseError(tr("crm:import.header_invalid"));
           setRows([]);
           return;
         }
-        setParseError(res.errors.length ? res.errors.map((error) => `Ligne ${error.row ?? "?"} : ${error.message}`).join(" · ") : null);
+        setParseError(res.errors.length ? res.errors.map((error) => tr("crm:import.line_error", { line: error.row ?? "?", message: error.message })).join(" · ") : null);
         setRows(markDuplicateContactEmails(res.data.map((r, i) => normalizeContactRow(r, i + 2))));
       },
     });
@@ -64,7 +67,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
       <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
         <DialogHeader>
           <DialogTitle className="text-sm flex items-center gap-2">
-            <Upload className="w-4 h-4" /> Importer des contacts (CSV)
+            <Upload className="w-4 h-4" /> {tr("crm:import.title")}
           </DialogTitle>
         </DialogHeader>
 
@@ -72,9 +75,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
           <Alert>
             <FileText className="w-4 h-4" />
             <AlertDescription className="text-xs">
-              Colonnes acceptées : <code>full_name</code> (requis), <code>email</code>, <code>phone</code>,
-              <code> company</code>, <code>position</code>, <code>source</code>, <code>status</code>
-              (active / inactive / archived). Encodage UTF-8, séparateur virgule.
+              <Trans i18nKey="crm:import.columns" components={{ c: <code /> }} />
             </AlertDescription>
           </Alert>
 
@@ -83,7 +84,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
           {rows.length === 0 ? (
             <label className="border-2 border-dashed rounded p-6 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-muted/40">
               <Upload className="w-6 h-6 text-muted-foreground" />
-              <span>Cliquez pour sélectionner un fichier CSV</span>
+              <span>{tr("crm:import.choose_file")}</span>
               <input
                 type="file"
                 accept=".csv,text/csv"
@@ -96,15 +97,15 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
               <div className="flex items-center gap-2 flex-wrap">
                 <Badge variant="outline" className="text-[11px]">{filename}</Badge>
                 <Badge className="text-[11px] bg-success">
-                  <CheckCircle2 className="w-3 h-3 mr-1" />{valid.length} valides
+                  <CheckCircle2 className="w-3 h-3 mr-1" />{tr("crm:import.valid", { count: valid.length })}
                 </Badge>
                 {invalid.length > 0 && (
                   <Badge variant="destructive" className="text-[11px]">
-                    <AlertTriangle className="w-3 h-3 mr-1" />{invalid.length} en erreur
+                    <AlertTriangle className="w-3 h-3 mr-1" />{tr("crm:import.invalid", { count: invalid.length })}
                   </Badge>
                 )}
                 <Button size="sm" variant="ghost" className="h-7 text-[11px] ml-auto" onClick={reset}>
-                  Changer de fichier
+                  {tr("crm:import.change_file")}
                 </Button>
               </div>
 
@@ -112,21 +113,21 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
                 <Alert variant="destructive">
                   <AlertTriangle className="w-4 h-4" />
                   <AlertDescription className="text-xs">
-                    {invalid.length} ligne(s) ne seront pas importées. Corrigez le fichier et réessayez.
+                    {tr("crm:import.not_imported", { count: invalid.length })}
                   </AlertDescription>
                 </Alert>
               )}
 
               <ScrollArea className="h-72 border rounded">
-                <Table aria-label="Contacts à importer">
+                <Table aria-label={tr("crm:import.table")}>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="text-[10px] w-12">Ligne</TableHead>
-                      <TableHead className="text-[10px]">Nom</TableHead>
-                      <TableHead className="text-[10px]">Email</TableHead>
-                      <TableHead className="text-[10px]">Société</TableHead>
-                      <TableHead className="text-[10px]">Statut</TableHead>
-                      <TableHead className="text-[10px]">Erreurs</TableHead>
+                      <TableHead className="text-[10px] w-12">{tr("crm:import.line")}</TableHead>
+                      <TableHead className="text-[10px]">{tr("crm:shared.name")}</TableHead>
+                      <TableHead className="text-[10px]">{tr("crm:shared.email")}</TableHead>
+                      <TableHead className="text-[10px]">{tr("crm:shared.company")}</TableHead>
+                      <TableHead className="text-[10px]">{tr("crm:shared.status")}</TableHead>
+                      <TableHead className="text-[10px]">{tr("crm:import.errors")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -150,14 +151,14 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
         </div>
 
         <DialogFooter>
-          <Button size="sm" variant="outline" onClick={() => { reset(); onClose(); }}>Annuler</Button>
+          <Button size="sm" variant="outline" onClick={() => { reset(); onClose(); }}>{tr("common:actions.cancel")}</Button>
           <Button
             size="sm"
             onClick={handleImport}
             disabled={!canCreate || valid.length === 0 || !!parseError || bulk.isPending}
-            title={!canCreate ? "Action verrouillée — rôle requis pour créer." : ""}
+            title={!canCreate ? tr("crm:import.create_locked") : ""}
           >
-            Importer {valid.length} contact(s)
+            {tr("crm:import.submit", { count: valid.length })}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -28,6 +28,9 @@ import {
 } from "@/lib/crm-roles";
 import { exportQuotePdf, exportQuoteCsv, type QuoteExportData } from "@/lib/crm-quote-export";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { formatDateTime } from "@/lib/locale-format";
+import { Trans, useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 
 
@@ -38,6 +41,7 @@ type Props = {
 };
 
 export default function OpportunityDetailDialog({ opportunityId, open, onClose }: Props) {
+  useTranslation("crm");
   const perms = useMyCrmRoles();
   const salesPerms = useMySalesRoles();
   const { data: tenantId } = useTenantId();
@@ -105,7 +109,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
 
   async function handleDelete() {
     if (!opp || !perms.canDelete) return;
-    if (!(await appConfirm("Supprimer définitivement cette opportunité ?"))) return;
+    if (!(await appConfirm(tr("crm:detail.confirm_delete")))) return;
     del.mutate(opp.id, { onSuccess: onClose });
   }
 
@@ -119,24 +123,24 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             {opp.name}
             <Badge variant="outline" className="text-[10px]">{STAGE_LABELS[opp.stage as CrmStage] ?? opp.stage}</Badge>
             <Badge variant="secondary" className="text-[10px]">{maskAmount(perms, Number(opp.amount))} {opp.currency}</Badge>
-            {opp.conversion_link_verified && <Badge className="text-[10px] bg-success">Devis ✓</Badge>}
+            {opp.conversion_link_verified && <Badge className="text-[10px] bg-success">{tr("crm:opportunities.quote_done")}</Badge>}
 
           </DialogTitle>
         </DialogHeader>
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as typeof tab)}>
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
-            <TabsTrigger value="details" className="text-xs">Détails</TabsTrigger>
-            <TabsTrigger value="activities" className="text-xs">Activités &amp; timeline</TabsTrigger>
-            <TabsTrigger value="assign" className="text-xs">Assignation</TabsTrigger>
-            <TabsTrigger value="conversion" className="text-xs">Conversion</TabsTrigger>
+            <TabsTrigger value="details" className="text-xs">{tr("crm:detail.details")}</TabsTrigger>
+            <TabsTrigger value="activities" className="text-xs">{tr("crm:detail.activities")}</TabsTrigger>
+            <TabsTrigger value="assign" className="text-xs">{tr("crm:detail.assignment")}</TabsTrigger>
+            <TabsTrigger value="conversion" className="text-xs">{tr("crm:detail.conversion")}</TabsTrigger>
           </TabsList>
 
 
           <TabsContent value="details" className="space-y-2 text-xs">
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label="Nom"><Input value={current.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} className="h-8 text-xs" disabled={!perms.canEdit} /></Field>
-              <Field label="Contact">
+              <Field label={tr("crm:shared.name")}><Input value={current.name} onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))} className="h-8 text-xs" disabled={!perms.canEdit} /></Field>
+              <Field label={tr("crm:detail.contact")}>
                 <Select value={current.contact_id ?? ""} onValueChange={(v) => setDraft((d) => ({ ...d, contact_id: v || null }))} disabled={!perms.canEdit}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="—" /></SelectTrigger>
                   <SelectContent>
@@ -146,7 +150,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               </Field>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Field label="Étape">
+              <Field label={tr("crm:shared.stage")}>
                 <Select
                   value={current.stage}
                   onValueChange={(v) => setDraft((d) => ({ ...d, stage: v as CrmStage, probability: STAGE_DEFAULT_PROBABILITY[v as CrmStage] }))}
@@ -158,7 +162,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label="Montant">
+              <Field label={tr("crm:shared.amount")}>
                 <Input
                   type="number"
                   value={Number(current.amount ?? 0)}
@@ -167,7 +171,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   disabled={!perms.canEdit || !perms.canViewSensitive}
                 />
               </Field>
-              <Field label="Probabilité %">
+              <Field label={tr("crm:shared.probability_pct")}>
                 <Input
                   type="number" min={0} max={100}
                   value={Number(current.probability ?? 0)}
@@ -178,7 +182,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
               </Field>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label="Clôture prévue">
+              <Field label={tr("crm:shared.expected_close")}>
                 <Input
                   type="date"
                   value={current.expected_close_date ?? ""}
@@ -187,45 +191,45 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   disabled={!perms.canEdit}
                 />
               </Field>
-              <Field label="Statut">
+              <Field label={tr("crm:shared.status")}>
                 <Select value={current.status} onValueChange={(v) => setDraft((d) => ({ ...d, status: v }))} disabled={!perms.canEdit}>
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="open">Ouverte</SelectItem>
-                    <SelectItem value="paused">En pause</SelectItem>
-                    <SelectItem value="closed">Clôturée</SelectItem>
+                    <SelectItem value="open">{tr("crm:detail.status_open")}</SelectItem>
+                    <SelectItem value="paused">{tr("crm:detail.status_paused")}</SelectItem>
+                    <SelectItem value="closed">{tr("crm:detail.status_closed")}</SelectItem>
                   </SelectContent>
                 </Select>
               </Field>
             </div>
-            <Field label="Notes"><Textarea value={current.notes ?? ""} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} rows={3} className="text-xs" disabled={!perms.canEdit} /></Field>
+            <Field label={tr("crm:shared.notes")}><Textarea value={current.notes ?? ""} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} rows={3} className="text-xs" disabled={!perms.canEdit} /></Field>
           </TabsContent>
 
           <TabsContent value="activities" className="space-y-2 text-xs">
             <div className="border rounded p-2 space-y-1.5">
-              <Label className="text-[11px]">Nouvelle activité</Label>
+              <Label className="text-[11px]">{tr("crm:detail.new_activity")}</Label>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Select value={newActivity.type} onValueChange={(v) => setNewActivity((a) => ({ ...a, type: v }))}>
-                  <SelectTrigger aria-label="Type de la nouvelle activité" className="h-8 text-xs w-32"><SelectValue /></SelectTrigger>
+                  <SelectTrigger aria-label={tr("crm:detail.new_activity_type")} className="h-8 text-xs w-32"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="task">Tâche</SelectItem>
-                    <SelectItem value="call">Appel</SelectItem>
-                    <SelectItem value="email">Email</SelectItem>
-                    <SelectItem value="meeting">Réunion</SelectItem>
-                    <SelectItem value="note">Note</SelectItem>
+                    <SelectItem value="task">{tr("crm:detail.type_task")}</SelectItem>
+                    <SelectItem value="call">{tr("crm:detail.type_call")}</SelectItem>
+                    <SelectItem value="email">{tr("crm:shared.email")}</SelectItem>
+                    <SelectItem value="meeting">{tr("crm:detail.type_meeting")}</SelectItem>
+                    <SelectItem value="note">{tr("crm:detail.type_note")}</SelectItem>
                   </SelectContent>
                 </Select>
-                <Input aria-label="Sujet…"
-                  placeholder="Sujet…"
+                <Input aria-label={tr("crm:detail.subject")}
+                  placeholder={tr("crm:detail.subject")}
                   value={newActivity.subject}
                   onChange={(e) => setNewActivity((a) => ({ ...a, subject: e.target.value }))}
                   className="h-8 text-xs"
                 />
                 <Button size="sm" className="h-8 text-xs" disabled={!perms.canCreate || !newActivity.subject.trim()} onClick={handleAddActivity}>
-                  <Plus className="w-3.5 h-3.5 mr-1" /> Ajouter
+                  <Plus className="w-3.5 h-3.5 mr-1" /> {tr("crm:detail.add")}
                 </Button>
               </div>
-              <Field label="Échéance du rappel (optionnel)">
+              <Field label={tr("crm:detail.reminder_due")}>
                 <Input
                   type="datetime-local"
                   value={newActivity.dueAt}
@@ -234,8 +238,8 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   disabled={!perms.canCreate}
                 />
               </Field>
-              <Textarea aria-label="Notes (optionnel)…"
-                placeholder="Notes (optionnel)…"
+              <Textarea aria-label={tr("crm:detail.notes_optional")}
+                placeholder={tr("crm:detail.notes_optional")}
                 value={newActivity.notes}
                 onChange={(e) => setNewActivity((a) => ({ ...a, notes: e.target.value }))}
                 rows={2}
@@ -245,14 +249,14 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
 
             <div className="max-h-60 space-y-2 overflow-y-auto sm:max-h-72">
               {activities.length === 0 ? (
-                <p className="text-[11px] text-muted-foreground text-center py-4">Aucune activité.</p>
+                <p className="text-[11px] text-muted-foreground text-center py-4">{tr("crm:detail.no_activity")}</p>
               ) : activities.map((a) => (
                 <div key={a.id} className="border-l-2 border-primary/40 pl-2 py-1">
                   <div className="flex items-center gap-2 text-[11px]">
                     {a.type === "stage_change" ? <CalendarClock className="w-3 h-3 text-warning" /> : <MessageSquare className="w-3 h-3 text-muted-foreground" />}
                     <span className="font-medium">{a.subject}</span>
                     <Badge variant="outline" className="text-[9px]">{a.type}</Badge>
-                    <span className="ml-auto text-muted-foreground text-[10px]">{new Date(a.created_at).toLocaleString("fr-FR")}</span>
+                    <span className="ml-auto text-muted-foreground text-[10px]">{formatDateTime(a.created_at, undefined, undefined, true)}</span>
                   </div>
                   {a.notes && <p className="text-[11px] text-muted-foreground mt-1">{a.notes}</p>}
                 </div>
@@ -261,17 +265,17 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
           </TabsContent>
 
           <TabsContent value="assign" className="space-y-2 text-xs">
-            <Field label="Propriétaire (user ID)">
+            <Field label={tr("crm:detail.owner")}>
               <Input
                 value={current.owner_id ?? ""}
                 onChange={(e) => setDraft((d) => ({ ...d, owner_id: e.target.value || null }))}
-                placeholder="UUID utilisateur…"
+                placeholder={tr("crm:detail.user_uuid")}
                 className="h-8 text-xs"
                 disabled={!perms.canEdit}
               />
             </Field>
             <p className="text-[11px] text-muted-foreground">
-              {contact ? `Contact lié : ${contact.full_name} (${contact.email ?? "—"})` : "Aucun contact lié."}
+              {contact ? tr("crm:detail.linked_contact", { name: contact.full_name, email: contact.email ?? "—" }) : tr("crm:detail.no_linked_contact")}
             </p>
           </TabsContent>
 
@@ -279,27 +283,27 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             {/* Étape 1 : opportunité → devis */}
             <section className="border rounded p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">Étape 1</Badge>
-                <span className="font-medium">Opportunité → Devis</span>
+                <Badge variant="outline" className="text-[10px]">{tr("crm:detail.step_1")}</Badge>
+                <span className="font-medium">{tr("crm:detail.to_quote")}</span>
                 {opp.conversion_link_verified && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
               </div>
               {opp.converted_quotation_id && !opp.conversion_link_verified ? (
                 <CrmConversionLinkReview opportunityId={opp.id} quoteId={opp.converted_quotation_id} />
               ) : opp.conversion_link_verified ? (
                 <p className="text-[11px] text-muted-foreground">
-                  Devis créé {quoteBundle?.quote ? <strong>{quoteBundle.quote.quote_number}</strong> : null} — statut <strong>{quoteBundle?.quote?.status ?? "—"}</strong>.
+                  <Trans i18nKey="crm:detail.quote_created" values={{ number: quoteBundle?.quote?.quote_number ?? "", status: quoteBundle?.quote?.status ?? "—" }} components={{ b: <strong /> }} />
                 </p>
               ) : opp.stage !== "won" ? (
                 <p className="text-[11px] text-muted-foreground">
-                  Disponible au stade <strong>Gagnée</strong>. Actuel : {STAGE_LABELS[opp.stage as CrmStage]}.
+                  <Trans i18nKey="crm:detail.available_at_won" values={{ stage: STAGE_LABELS[opp.stage as CrmStage] }} components={{ b: <strong /> }} />
                 </p>
               ) : !perms.canConvert ? (
-                <p className="text-[11px] text-warning">Droit CRM « convertir » requis.</p>
+                <p className="text-[11px] text-warning">{tr("crm:detail.convert_right")}</p>
               ) : (
                 <>
-                  <Field label="Client cible">
+                  <Field label={tr("crm:detail.target_customer")}>
                     <Select value={conversionCustomer} onValueChange={setConversionCustomer}>
-                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Sélectionner un client…" /></SelectTrigger>
+                      <SelectTrigger className="h-8 text-xs"><SelectValue placeholder={tr("crm:detail.select_customer")} /></SelectTrigger>
                       <SelectContent>
                         {customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
                       </SelectContent>
@@ -312,7 +316,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                     disabled={!conversionCustomer || convert.isPending}
                   >
                     <FileText className="w-3.5 h-3.5 mr-1" />
-                    {convert.isPending ? "Conversion…" : "Convertir en devis"}
+                    {convert.isPending ? tr("crm:detail.converting") : tr("crm:detail.convert_to_quote")}
                   </Button>
                 </>
               )}
@@ -321,20 +325,20 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             {/* Étape 2 : devis → bon de commande */}
             <section className="border rounded p-3 space-y-2">
               <div className="flex items-center gap-2">
-                <Badge variant="outline" className="text-[10px]">Étape 2</Badge>
-                <span className="font-medium">Devis → Bon de commande</span>
+                <Badge variant="outline" className="text-[10px]">{tr("crm:detail.step_2")}</Badge>
+                <span className="font-medium">{tr("crm:detail.to_order")}</span>
                 {quoteBundle?.salesOrder && <CheckCircle2 className="w-3.5 h-3.5 text-success" />}
               </div>
               {opp.converted_quotation_id && !opp.conversion_link_verified ? null : !opp.converted_quotation_id ? (
-                <p className="text-[11px] text-muted-foreground">Convertissez d'abord en devis.</p>
+                <p className="text-[11px] text-muted-foreground">{tr("crm:detail.convert_first")}</p>
               ) : quoteBundle?.salesOrder ? (
                 <p className="text-[11px] text-muted-foreground">
-                  Bon de commande <strong>{quoteBundle.salesOrder.so_number}</strong> — statut {quoteBundle.salesOrder.status}.
+                  <Trans i18nKey="crm:detail.order_created" values={{ number: quoteBundle.salesOrder.so_number, status: quoteBundle.salesOrder.status }} components={{ b: <strong /> }} />
                 </p>
               ) : salesPerms.isLoading ? (
-                <p className="text-[11px] text-muted-foreground">Vérification des droits ventes…</p>
+                <p className="text-[11px] text-muted-foreground">{tr("crm:detail.checking_rights")}</p>
               ) : !salesPerms.data?.canConfirm ? (
-                <p className="text-[11px] text-warning">Droit ventes `confirm` requis pour convertir le devis en commande.</p>
+                <p className="text-[11px] text-warning">{tr("crm:detail.confirm_right")}</p>
               ) : (
                 <Button
                   size="sm"
@@ -343,7 +347,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                   disabled={!quoteBundle?.quote || convertSo.isPending}
                 >
                   <ArrowRight className="w-3.5 h-3.5 mr-1" />
-                  {convertSo.isPending ? "Conversion…" : "Convertir en bon de commande"}
+                  {convertSo.isPending ? tr("crm:detail.converting") : tr("crm:detail.convert_to_order")}
                 </Button>
               )}
             </section>
@@ -352,12 +356,12 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             {opp.conversion_link_verified && quoteBundle?.quote && (
               <section className="border rounded p-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-[10px]">Exports</Badge>
-                  <span className="font-medium">Devis {quoteBundle.quote.quote_number}</span>
+                  <Badge variant="outline" className="text-[10px]">{tr("crm:detail.exports")}</Badge>
+                  <span className="font-medium">{tr("crm:quote.number", { number: quoteBundle.quote.quote_number })}</span>
                 </div>
                 {!perms.canExport ? (
                   <div className="rounded border border-warning bg-warning/10 p-2 text-[11px] text-warning ">
-                    🔒 Export bloqué — permission CRM <code>export</code> requise (rôles Manager / Auditeur / Admin).
+                    <Trans i18nKey="crm:detail.export_blocked" components={{ c: <code /> }} />
                   </div>
                 ) : (
                   <div className="flex flex-wrap gap-2">
@@ -369,7 +373,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                         className="h-8 text-xs"
                         onClick={() => {
                           if (!perms.canExport) {
-                            toast.error("Export bloqué : permission `export` requise.");
+                            toast.error(tr("crm:detail.export_blocked_toast"));
                             return;
                           }
                           const customer = customers.find((c) => c.id === quoteBundle.quote!.customer_id);
@@ -395,10 +399,10 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                               recordId: quoteBundle.quote!.id ?? null,
                             });
                             toast.success(
-                              `Export ${fmt.toUpperCase()} généré${perms.canViewSensitive ? "" : " (montants masqués)"}.`,
+                              tr(perms.canViewSensitive ? "crm:detail.export_done" : "crm:detail.export_done_masked", { format: fmt.toUpperCase() }),
                             );
                           } catch (err) {
-                            toast.error(`Échec export ${fmt.toUpperCase()} : ${(err as Error).message}`);
+                            toast.error(tr("crm:detail.export_failed", { format: fmt.toUpperCase(), message: (err as Error).message }));
                           }
                         }}
                       >
@@ -409,7 +413,7 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
                 )}
                 {perms.canExport && !perms.canViewSensitive && (
                   <div className="rounded border border-warning bg-warning/10 p-2 text-[10px] text-warning ">
-                    ⚠ Données sensibles masquées : permission <code>view_sensitive</code> requise pour afficher les montants en clair.
+                    <Trans i18nKey="crm:detail.sensitive_masked" components={{ c: <code /> }} />
                   </div>
                 )}
               </section>
@@ -425,12 +429,12 @@ export default function OpportunityDetailDialog({ opportunityId, open, onClose }
             variant="ghost" size="sm" className="text-destructive mr-auto"
             onClick={handleDelete}
             disabled={!perms.canDelete}
-            title={actionTooltip(perms, "delete", "Supprimer")}
+            title={actionTooltip(perms, "delete", tr("crm:shared.delete"))}
           >
-            <Trash2 className="w-3.5 h-3.5 mr-1" /> Supprimer
+            <Trash2 className="w-3.5 h-3.5 mr-1" /> {tr("crm:shared.delete")}
           </Button>
-          <Button variant="outline" size="sm" onClick={onClose}>Fermer</Button>
-          <Button size="sm" onClick={handleSave} disabled={!perms.canEdit || Object.keys(draft).length === 0 || upsert.isPending}>Enregistrer</Button>
+          <Button variant="outline" size="sm" onClick={onClose}>{tr("crm:shared.close")}</Button>
+          <Button size="sm" onClick={handleSave} disabled={!perms.canEdit || Object.keys(draft).length === 0 || upsert.isPending}>{tr("common:actions.save")}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

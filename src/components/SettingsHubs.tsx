@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, GitBranch, ShieldCheck } from "lucide-react";
 import { useWorkflowRules } from "@/hooks/use-workflow-data";
@@ -32,31 +33,33 @@ function Card({ icon: Icon, title, intro, children, testId }: { icon: typeof Boo
 }
 
 export function ChartOfAccountsHub() {
+  const { t } = useTranslation("platform");
   return (
-    <Card icon={BookOpen} title="Plan comptable" testId="settings-chart-hub"
-      intro="Le plan comptable de la société, ses contrôles de qualité, l'import et les référentiels se gèrent dans la comptabilité générale.">
-      <Item to="/journal/master-data" title="Comptes de la société" text="Créer, modifier, désactiver ; contrôle du plan ; export et import" />
-      <Item to="/journal/charts" title="Référentiels et règles de qualité" text="SYSCOHADA, PCG, correspondances, migration du plan" />
-      <Item to="/settings?tab=posting" title="Comptabilisation" text="Comptes utilisés par les écritures automatiques et jeux de comptes" />
+    <Card icon={BookOpen} title={t("hubs.chart.title")} testId="settings-chart-hub"
+      intro={t("hubs.chart.intro")}>
+      <Item to="/journal/master-data" title={t("hubs.chart.accounts")} text={t("hubs.chart.accounts_text")} />
+      <Item to="/journal/charts" title={t("hubs.chart.frameworks")} text={t("hubs.chart.frameworks_text")} />
+      <Item to="/settings?tab=posting" title={t("hubs.chart.posting")} text={t("hubs.chart.posting_text")} />
     </Card>
   );
 }
 
 export function ApprovalCircuitsHub() {
+  const { t } = useTranslation("platform");
   const { data: rules = [] } = useWorkflowRules();
   return (
-    <Card icon={GitBranch} title="Circuits d'approbation" testId="settings-workflow-hub"
-      intro="Chaque module applique ses propres niveaux d'approbation, vérifiés par la base (jamais par l'auteur, dans l'ordre des niveaux).">
-      <Item to="/procurement/settings" title="Achats" text="Seuils et niveaux des demandes et commandes" />
-      <Item to="/payables/settings" title="Comptes fournisseurs" text="Seuils et niveaux des factures fournisseurs" />
-      <Item to="/expenses/settings" title="Notes de frais" text="Seuils et niveaux des notes de frais" />
-      <Item to="/budget/settings?tab=approval" title="Budget" text="Approbation et révisions des budgets" />
-      <Item to="/hr/settings" title="Paie et RH" text="Approbation des cycles de paie et des mouvements" />
+    <Card icon={GitBranch} title={t("hubs.approval.title")} testId="settings-workflow-hub"
+      intro={t("hubs.approval.intro")}>
+      <Item to="/procurement/settings" title={t("hubs.purchasing")} text={t("hubs.approval.purchasing_text")} />
+      <Item to="/payables/settings" title={t("hubs.approval.payables")} text={t("hubs.approval.payables_text")} />
+      <Item to="/expenses/settings" title={t("hubs.approval.expenses")} text={t("hubs.approval.expenses_text")} />
+      <Item to="/budget/settings?tab=approval" title={t("hubs.approval.budget")} text={t("hubs.approval.budget_text")} />
+      <Item to="/hr/settings" title={t("hubs.approval.payroll")} text={t("hubs.approval.payroll_text")} />
       {rules.length > 0 && (
         <div className="px-4 py-3 bg-muted/20">
-          <div className="text-xs font-medium text-foreground mb-1">Règles de circuit enregistrées ({rules.length})</div>
+          <div className="text-xs font-medium text-foreground mb-1">{t("hubs.approval.saved_rules", { n: rules.length })}</div>
           <ul className="text-xs text-muted-foreground space-y-0.5">
-            {rules.map((r) => <li key={r.id}>{r.name} · {r.module} · {r.is_active ? "active" : "inactive"}</li>)}
+            {rules.map((r) => <li key={r.id}>{r.name} · {r.module} · {r.is_active ? t("hubs.approval.rule_active") : t("hubs.approval.rule_inactive")}</li>)}
           </ul>
         </div>
       )}
@@ -65,16 +68,17 @@ export function ApprovalCircuitsHub() {
 }
 
 export function AuditJournalsHub() {
+  const { t } = useTranslation("platform");
   return (
-    <Card icon={ShieldCheck} title="Audit et journaux" testId="settings-audit-hub"
-      intro="Les journaux sont écrits par la base à chaque opération et ne peuvent être ni modifiés ni effacés.">
-      <Item to="/journal/control" title="Grand livre" text="Piste d'audit des écritures, anomalies, intégrité, rapprochement des comptes auxiliaires" />
-      <Item to="/settings?tab=roles" title="Rôles et autorisations" text="Journal des rôles, droits et affectations (onglet « Journal »)" />
-      <Item to="/settings?tab=fiscal" title="Exercices et périodes" text="Journal des ouvertures et clôtures" />
-      <Item to="/treasury/control" title="Trésorerie" text="Piste d'audit des comptes et mouvements, limites, rapprochements" />
-      <Item to="/procurement/control" title="Achats" text="Approbations, rapprochements, délais" />
-      <Item to="/hr/control" title="RH et paie" text="Journal des mouvements et des cycles" />
-      <Item to="/compliance" title="Conformité et risques" text="Tests de contrôles, constats, évaluations des risques" />
+    <Card icon={ShieldCheck} title={t("hubs.audit.title")} testId="settings-audit-hub"
+      intro={t("hubs.audit.intro")}>
+      <Item to="/journal/control" title={t("hubs.audit.ledger")} text={t("hubs.audit.ledger_text")} />
+      <Item to="/settings?tab=roles" title={t("hubs.audit.roles")} text={t("hubs.audit.roles_text")} />
+      <Item to="/settings?tab=fiscal" title={t("hubs.audit.fiscal")} text={t("hubs.audit.fiscal_text")} />
+      <Item to="/treasury/control" title={t("hubs.audit.treasury")} text={t("hubs.audit.treasury_text")} />
+      <Item to="/procurement/control" title={t("hubs.purchasing")} text={t("hubs.audit.purchasing_text")} />
+      <Item to="/hr/control" title={t("hubs.audit.hr")} text={t("hubs.audit.hr_text")} />
+      <Item to="/compliance" title={t("hubs.audit.compliance")} text={t("hubs.audit.compliance_text")} />
     </Card>
   );
 }

@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -61,7 +62,7 @@ export function useCreateTaxCode() {
       tenant_id: await fetchTenantId(), code: t.code, name: t.name.trim(), rate: t.rate, gl_account_id: t.glAccountId || null,
       exigibility: t.exigibility ?? "debit", deferred_account_id: t.deferredAccountId || null,
     }).select("id"));
-  }, "Code TVA créé");
+  }, tr("platform:tax_codes.toast.created"));
 }
 
 export function useUpdateTaxCode() {
@@ -70,7 +71,7 @@ export function useUpdateTaxCode() {
     const rows = await check<unknown[]>(db.from("tax_codes")
       .update({ name: t.name.trim(), is_active: t.active, gl_account_id: t.glAccountId || null }).eq("id", t.id).select("id"));
     // Sous la RLS, une ligne non autorisée est filtrée sans erreur : zéro ligne est un refus.
-    if (!rows || rows.length === 0) throw new Error("Modification refusée : réservée à l'administrateur de la société");
+    if (!rows || rows.length === 0) throw new Error(tr("platform:tax_codes.update_refused"));
     return rows;
-  }, "Code TVA enregistré");
+  }, tr("platform:tax_codes.toast.saved"));
 }

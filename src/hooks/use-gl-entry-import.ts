@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import type { EntryImportRow } from "@/lib/gl-entry-import";
+import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 
 /*
  * V420 (WP32) — import d'écritures courantes. Préparer (accounting.import) ne comptabilise rien ;
@@ -70,8 +72,8 @@ export function usePrepareGlEntryImport() {
     },
     onSuccess: (run) => {
       refresh(qc);
-      if (run.blocking) toast.warning(`Import préparé, non validable : ${run.blocking}`);
-      else toast.success("Import préparé : une autre personne peut le valider");
+      if (run.blocking) withCatalog("gl", () => toast.warning(tr("gl:messages.import_blocked", { reason: run.blocking })));
+      else withCatalog("gl", () => toast.success(tr("gl:messages.import_ready")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -89,7 +91,7 @@ export function useDecideGlEntryImport() {
     },
     onSuccess: (_d, v) => {
       refresh(qc);
-      toast.success(v.action === "validate" ? "Écritures importées" : "Import annulé");
+      withCatalog("gl", () => toast.success(v.action === "validate" ? tr("gl:messages.entries_imported") : tr("gl:messages.import_cancelled")));
     },
     onError: (e: any) => toast.error(e.message),
   });

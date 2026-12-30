@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+
 /**
  * Réception de marchandises : ce qui reste à recevoir sur chaque ligne d'une commande.
  *
@@ -49,9 +51,9 @@ export type ReceiptEntry = { po_line_id: string; item_id?: string | null; quanti
 /** Message d'erreur en français, ou null si la saisie est recevable. */
 export function validateReceipt(entries: ReceiptEntry[]): string | null {
   for (const e of entries) {
-    if (!Number.isFinite(e.quantity) || e.quantity < 0) return "Les quantités reçues doivent être positives.";
-    if (e.quantity > e.remaining) return `Sur-réception : ${e.quantity} reçu(s) pour ${e.remaining} restant(s).`;
+    if (!Number.isFinite(e.quantity) || e.quantity < 0) return tr("procurement:receipt.quantities_received_positive");
+    if (e.quantity > e.remaining) return tr("procurement:receipt.over_receipt_received_remaining", { quantity: e.quantity, remaining: e.remaining });
   }
-  if (!entries.some((e) => e.quantity > 0)) return "Saisissez au moins une quantité reçue.";
+  if (!entries.some((e) => e.quantity > 0)) return tr("procurement:receipt.enter_least_one_quantity_received");
   return null;
 }

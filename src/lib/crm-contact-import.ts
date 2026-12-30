@@ -2,6 +2,7 @@
 // Extracted from CrmContactsImportDialog so it can be tested in isolation.
 
 import type { CrmContact } from "@/hooks/use-crm-data";
+import { tr } from "@/i18n";
 
 export type ContactRow = Partial<CrmContact> & { full_name: string };
 export type ParsedContactRow = {
@@ -28,11 +29,11 @@ export function normalizeContactRow(raw: Record<string, string>, line: number): 
   const status = validStatus ? requestedStatus : "active";
 
   const errors: string[] = [];
-  if (!full_name) errors.push("Nom complet manquant");
-  if (email && !CONTACT_EMAIL_RE.test(email)) errors.push("Email invalide");
-  if (full_name && full_name.length > 200) errors.push("Nom > 200 caractères");
+  if (!full_name) errors.push(tr("crm:import.error_name"));
+  if (email && !CONTACT_EMAIL_RE.test(email)) errors.push(tr("crm:import.error_email"));
+  if (full_name && full_name.length > 200) errors.push(tr("crm:import.error_name_length"));
 
-  if (!validStatus) errors.push("Statut invalide (active, inactive ou archived)");
+  if (!validStatus) errors.push(tr("crm:import.error_status"));
 
   return {
     line,
@@ -60,7 +61,7 @@ export function markDuplicateContactEmails(rows: ParsedContactRow[]): ParsedCont
   return rows.map((parsed) => {
     const email = parsed.row.email?.trim().toLocaleLowerCase();
     return email && (counts.get(email) ?? 0) > 1
-      ? { ...parsed, errors: [...parsed.errors, "Email présent plusieurs fois dans le fichier"] }
+      ? { ...parsed, errors: [...parsed.errors, tr("crm:import.error_duplicate_email")] }
       : parsed;
   });
 }

@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,9 +28,9 @@ export function useGrcPerms() {
 
 const fail = (e: { message: string } | null) => {
   if (!e) return;
-  throw new Error(/row-level security/i.test(e.message) ? "Droit insuffisant pour cette opération." : /duplicate key|unique/i.test(e.message) ? "Ce code existe déjà." : e.message);
+  throw new Error(/row-level security/i.test(e.message) ? tr("grc:messages.forbidden") : /duplicate key|unique/i.test(e.message) ? tr("grc:messages.duplicate") : e.message);
 };
-const touched = (data: unknown[] | null, right: string) => { if (!data?.length) throw new Error(`Droit « ${right} » requis.`); };
+const touched = (data: unknown[] | null, right: string) => { if (!data?.length) throw new Error(tr("grc:messages.right_required", { right })); };
 
 function useInvalidate(keys: string[]) {
   const qc = useQueryClient();
@@ -72,7 +73,7 @@ export function useSaveRiskSettings() {
       const { data, error } = await db.from("risk_settings").upsert({ tenant_id, ...s, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       fail(error); touched(data, "risks.settings");
     },
-    onSuccess: () => { inv(); toast.success("Paramètres enregistrés"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -100,7 +101,7 @@ export function useSaveRiskCategory() {
         : await db.from("risk_categories").insert({ tenant_id, ...row }).select("id");
       fail(error); touched(data, "risks.settings");
     },
-    onSuccess: () => { inv(); toast.success("Catégorie enregistrée"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.category_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -140,7 +141,7 @@ export function useSaveRisk() {
       fail(error);
       return data.id as string;
     },
-    onSuccess: () => { inv(); toast.success("Risque enregistré"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.risk_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -155,7 +156,7 @@ export function useAssessRisk() {
         _residual_impact: v.residual_impact, _notes: v.notes || null });
       fail(error);
     },
-    onSuccess: () => { inv(); toast.success("Évaluation enregistrée"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.assessment_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -168,7 +169,7 @@ export function useSetRiskStatus() {
       const { error } = await db.rpc("risk_set_status", { _risk: v.risk, _status: v.status, _treatment: v.treatment ?? null, _reason: v.reason || null });
       fail(error);
     },
-    onSuccess: () => { inv(); toast.success("Statut du risque modifié"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.status_changed")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -219,7 +220,7 @@ export function useSaveRiskAction() {
       const { data, error } = await db.from("risk_actions").insert({ tenant_id, risk_id: a.risk_id, title: a.title, owner: a.owner || null, due_date: a.due_date || null }).select("id");
       fail(error); touched(data, "risks.manage");
     },
-    onSuccess: () => { inv(); toast.success("Action enregistrée"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.action_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -302,7 +303,7 @@ export function useSaveComplianceSettings() {
       const { data, error } = await db.from("compliance_settings").upsert({ tenant_id, ...s, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       fail(error); touched(data, "compliance.settings");
     },
-    onSuccess: () => { inv(); toast.success("Paramètres enregistrés"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -318,7 +319,7 @@ export function useSaveFramework() {
         : await db.from("compliance_frameworks").insert({ tenant_id, ...row }).select("id");
       fail(error); touched(data, "compliance.manage");
     },
-    onSuccess: () => { inv(); toast.success("Référentiel enregistré"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.framework_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -339,7 +340,7 @@ export function useSaveControl() {
         : await db.from("compliance_controls").insert({ framework_id: c.framework_id, control_code: c.control_code.trim(), ...row }).select("id");
       fail(error); touched(data, "compliance.manage");
     },
-    onSuccess: () => { inv(); toast.success("Contrôle enregistré"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.control_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -355,7 +356,7 @@ export function useRecordTest() {
         _issue_title: v.issue_title || null, _issue_severity: v.issue_severity ?? "medium", _issue_due: v.issue_due || null, _issue_owner: v.issue_owner || null });
       fail(error);
     },
-    onSuccess: () => { inv(); toast.success("Test enregistré"); },
+    onSuccess: () => { inv(); toast.success(tr("grc:messages.test_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -368,7 +369,7 @@ export function useUpdateIssue() {
       const { error } = await db.rpc("compliance_issue_update", { _issue: v.issue, _status: v.status, _notes: v.notes || null });
       fail(error);
     },
-    onSuccess: (_d, v) => { inv(); toast.success(v.status === "closed" ? "Constat clôturé" : "Constat mis à jour"); },
+    onSuccess: (_d, v) => { inv(); toast.success(v.status === "closed" ? tr("grc:messages.finding_closed") : tr("grc:messages.finding_updated")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

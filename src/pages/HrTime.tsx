@@ -33,7 +33,7 @@ const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "des
 const TABS = lazyValue(() => [["requests", tr("hr:hr_time.demandes")], ["balances", tr("hr:hr_time.soldes_de_conges")], ["types", tr("hr:hr_time.types_et_parametrage")],
   ["holidays", tr("hr:hr_time.jours_feries")], ["links", tr("hr:hr_time.comptes_libre_service")]] as const);
 const APPROVAL: Record<string, string> = { get officer() { return tr("hr:hr_time.responsable_des_conges_droit_rh"); }, get manager() { return tr("hr:hr_time.approbateur_du_salarie"); }, get none() { return tr("hr:hr_time.sans_validation"); } };
-const unitLabel = (u: string) => (u === "day" ? "jour(s)" : "heure(s)");
+const unitLabel = (u: string) => tr(u === "day" ? "hr:hr_time.unit_days" : "hr:hr_time.unit_hours");
 
 export default function HrTime() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -224,9 +224,9 @@ function TypesTab({ canManage }: { canManage: boolean }) {
         <TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-2">{tr("hr:hr_time.type")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.nature")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.unite_decompte")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.rubrique_de_paie")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.solde")}</TableHead><TableHead className="h-auto p-2">{tr("hr:hr_time.etat")}</TableHead>{canManage && <TableHead className="h-auto p-2">{tr("hr:hr_time.action")}</TableHead>}</TableRow></TableHeader>
         <TableBody>{typeTable.pagedData.map((t) => <TableRow key={t.id} className="border-b border-border/60">
           <TableCell className="p-2"><strong>{t.code}</strong><div>{t.label}</div></TableCell><TableCell className="p-2">{KIND[t.kind]}</TableCell>
-          <TableCell className="p-2">{t.unit === "day" ? tr("hr:hr_time.jour_v", { v: t.count_method === "working" ? "ouvrés" : "calendaires" }) : tr("hr:hr_time.heure")}</TableCell>
+          <TableCell className="p-2">{t.unit === "day" ? tr("hr:hr_time.jour_v", { v: t.count_method === "working" ? tr("hr:hr_time.working_days") : tr("hr:hr_time.calendar_days") }) : tr("hr:hr_time.heure")}</TableCell>
           <TableCell className="p-2">{t.component_code ? `${t.component_code} · ${t.component_label}` : "—"}</TableCell>
-          <TableCell className="p-2">{t.tracks_balance ? tr("hr:hr_time.ouivv2v3", { v: t.accrual_per_month ? ` · ${t.accrual_per_month} / mois` : "", v2: t.accrual_from ? ` · auto depuis ${dateFr(t.accrual_from)}${t.accrual_prorata ? " (prorata)" : ""}` : "", v3: t.allow_negative_balance ? " · négatif admis" : "" }) : tr("hr:hr_time.non")}
+          <TableCell className="p-2">{t.tracks_balance ? tr("hr:hr_time.ouivv2v3", { v: t.accrual_per_month ? tr("hr:hr_time.accrual_per_month", { n: t.accrual_per_month }) : "", v2: t.accrual_from ? tr("hr:hr_time.accrual_from", { date: dateFr(t.accrual_from), prorata: t.accrual_prorata ? tr("hr:hr_time.prorata_suffix") : "" }) : "", v3: t.allow_negative_balance ? tr("hr:hr_time.negative_allowed") : "" }) : tr("hr:hr_time.non")}
             <div className="text-[10px] text-muted-foreground">{APPROVAL[t.approval_mode ?? "officer"]}{t.self_service ? tr("hr:hr_time.libre_service") : ""}{t.include_public_holidays ? tr("hr:hr_time.feries_comptes") : ""}</div></TableCell>
           <TableCell className="p-2"><Badge variant={t.active ? "default" : "outline"}>{t.active ? tr("hr:hr_time.actif") : tr("hr:hr_time.inactif")}</Badge></TableCell>
           {canManage && <TableCell className="p-2"><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setForm({ ...t })}>{tr("hr:hr_time.modifier")}</Button></TableCell>}

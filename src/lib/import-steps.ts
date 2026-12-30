@@ -1,16 +1,19 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
+
 /**
  * Étapes d'un dossier d'import (audit 35 §3.4) : l'ordre suit les statuts de la base (V129 / V131), que le suivi
  * d'expédition et la répartition des frais font avancer. La frise ne décide rien : elle montre où en est le dossier et
  * l'action attendue ensuite.
  */
-export const IMPORT_STEPS = [
-  { status: "open", label: "Ouvert", next: "Saisir le connaissement, puis le départ dans le suivi." },
-  { status: "in_transit", label: "En transit", next: "Enregistrer l'arrivée dans le suivi (ou recevoir l'événement du prestataire)." },
-  { status: "arrived", label: "Arrivé", next: "Dédouaner : droits estimés, puis frais réels de la facture du transitaire." },
-  { status: "cleared", label: "Dédouané", next: "Réceptionner le dossier, puis répartir les frais dans le coût du stock." },
-  { status: "allocated", label: "Frais répartis", next: "Contrôler le coût de revient, puis clore le dossier." },
-  { status: "closed", label: "Clos", next: null },
-] as const;
+export const IMPORT_STEPS = lazyValue(() => ([
+  { status: "open", label: tr("procurement:shared.open"), next: tr("procurement:import_steps.enter_bill_lading_then_departure") },
+  { status: "in_transit", label: tr("procurement:shared.in_transit"), next: tr("procurement:import_steps.record_arrival_tracking_section_receive") },
+  { status: "arrived", label: tr("procurement:shared.arrived"), next: tr("procurement:import_steps.clear_customs_estimated_duties_then") },
+  { status: "cleared", label: tr("procurement:shared.cleared"), next: tr("procurement:import_steps.receive_file_then_allocate_costs") },
+  { status: "allocated", label: tr("procurement:shared.costs_allocated"), next: tr("procurement:import_steps.check_landed_cost_then_close") },
+  { status: "closed", label: tr("procurement:shared.closed"), next: null },
+] as const));
 
 export type StepState = "done" | "current" | "todo";
 

@@ -5,6 +5,8 @@ import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import { apiDelete, apiGet, apiPut, isApiEnabled } from "@/api/client";
 import { useCodeSettings } from "@/hooks/use-account-codes";
 import { FREE_CODES, widenPattern } from "@/lib/account-code";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /*
  * Référentiels comptables versionnés et règles de qualité (V64, lot PC-3). Les référentiels, versions
@@ -119,12 +121,12 @@ export function useSetQualityRule() {
         .upsert({ tenant_id: tenantId, rule_code: v.rule_code, enabled: v.enabled, severity: v.severity, updated_at: new Date().toISOString() },
           { onConflict: "tenant_id,rule_code" }).select("rule_code");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Administrer le plan comptable » requis.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.chart_admin_required"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["quality-rules"] });
       qc.invalidateQueries({ queryKey: ["chart-issues"] });
-      toast.success("Règle de qualité enregistrée");
+      withCatalog("gl", () => toast.success(tr("gl:messages.quality_rule_saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -192,7 +192,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
         <F label={tr("hr:payroll_rule_versions_panel.arrondi_de_la_base_imposable_unite")} type="number" value={txt(draft.taxable_rounding_unit)} onChange={(v) => set("taxable_rounding_unit", num(v))} />
       </div>
 
-      <Block title={tr("hr:payroll_rule_versions_panel.cotisations_une_ligne_par_organisme_ou")} onAdd={() => set("contributions", [...draft.contributions, blankContribution(draft.contributions.length)])} addLabel="Ajouter une cotisation">
+      <Block title={tr("hr:payroll_rule_versions_panel.cotisations_une_ligne_par_organisme_ou")} onAdd={() => set("contributions", [...draft.contributions, blankContribution(draft.contributions.length)])} addLabel={tr("hr:payroll_rule_versions_panel.add_contribution")}>
         {draft.contributions.map((c, i) => <div key={i} className="grid gap-2 rounded border p-2 sm:grid-cols-3 lg:grid-cols-6">
           <F label={tr("hr:payroll_rule_versions_panel.code_cotisation_v", { v: i + 1 })} value={c.code} onChange={(v) => updateRow("contributions", i, { code: v.toUpperCase() })} />
           <F label={tr("hr:payroll_rule_versions_panel.libelle")} value={c.label} onChange={(v) => updateRow("contributions", i, { label: v })} />
@@ -209,7 +209,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
         </div>)}
       </Block>
 
-      <Block title={tr("hr:payroll_rule_versions_panel.bareme_progressif_de_l_impot_mensuel")} onAdd={() => set("income_tax_bands", [...draft.income_tax_bands, { up_to: null, rate_pct: 0 }])} addLabel="Ajouter une tranche">
+      <Block title={tr("hr:payroll_rule_versions_panel.bareme_progressif_de_l_impot_mensuel")} onAdd={() => set("income_tax_bands", [...draft.income_tax_bands, { up_to: null, rate_pct: 0 }])} addLabel={tr("hr:payroll_rule_versions_panel.add_bracket")}>
         {draft.income_tax_bands.map((b, i) => <div key={i} className="grid max-w-xl grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-2">
           <F label={tr("hr:payroll_rule_versions_panel.limite_superieure_v_vide_sans_limite", { v: i + 1 })} type="number" value={txt(b.up_to)} onChange={(v) => updateRow("income_tax_bands", i, { up_to: num(v) })} />
           <F label={tr("hr:payroll_rule_versions_panel.taux_marginal")} type="number" value={txt(b.rate_pct)} onChange={(v) => updateRow("income_tax_bands", i, { rate_pct: num(v) ?? 0 })} />
@@ -217,7 +217,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
         </div>)}
       </Block>
 
-      <Block title={tr("hr:payroll_rule_versions_panel.abattement_forfaitaire_par_categorie_de_")} onAdd={() => set("tax_abatements", [...draft.tax_abatements, { category: null, basis: "base_salary", rate_pct: 0, min_amount: null, max_amount: null }])} addLabel="Ajouter un abattement">
+      <Block title={tr("hr:payroll_rule_versions_panel.abattement_forfaitaire_par_categorie_de_")} onAdd={() => set("tax_abatements", [...draft.tax_abatements, { category: null, basis: "base_salary", rate_pct: 0, min_amount: null, max_amount: null }])} addLabel={tr("hr:payroll_rule_versions_panel.add_abatement")}>
         {draft.tax_abatements.map((a, i) => <div key={i} className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6 items-end">
           <div className="space-y-1"><Label htmlFor={`rv-ab-cat-${i}`} className="text-xs">{tr("hr:payroll_rule_versions_panel.categorie")}{" "}{i + 1}</Label>
             <select id={`rv-ab-cat-${i}`} className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs" value={a.category ?? ""}
@@ -235,7 +235,7 @@ function VersionEditor({ draft, set, categories, saving, onSave, onCancel }: {
         {!categories.length && <p className="text-[11px] text-muted-foreground">{tr("hr:payroll_rule_versions_panel.les_categories_cadres_non_cadres_se")}</p>}
       </Block>
 
-      <Block title={tr("hr:payroll_rule_versions_panel.reduction_d_impot_pour_charges_de")} onAdd={() => set("family_reductions", [...draft.family_reductions, { dependents: draft.family_reductions.length + 1, reduction_pct: 0 }])} addLabel="Ajouter un palier">
+      <Block title={tr("hr:payroll_rule_versions_panel.reduction_d_impot_pour_charges_de")} onAdd={() => set("family_reductions", [...draft.family_reductions, { dependents: draft.family_reductions.length + 1, reduction_pct: 0 }])} addLabel={tr("hr:payroll_rule_versions_panel.add_step")}>
         <div className="max-w-xs"><F label={tr("hr:payroll_rule_versions_panel.nombre_maximal_de_charges_retenues_facul")} type="number" value={txt(draft.family_max_dependents)} onChange={(v) => set("family_max_dependents", num(v))} /></div>
         {draft.family_reductions.map((f, i) => <div key={i} className="grid max-w-xl grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-end gap-2">
           <F label={tr("hr:payroll_rule_versions_panel.a_partir_de_charges_v", { v: i + 1 })} type="number" value={txt(f.dependents)} onChange={(v) => updateRow("family_reductions", i, { dependents: num(v) ?? 1 })} />

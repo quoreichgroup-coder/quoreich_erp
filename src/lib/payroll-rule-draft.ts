@@ -24,14 +24,14 @@ export function payrollRuleDraftIssues(v: PayrollRuleVersion): string[] {
   v.contributions.forEach((c, i) => {
     const n = tr("hr:payroll_rule_draft.cotisation_v", { v: i + 1 });
     const code = (c.code ?? "").trim().toUpperCase();
-    if (!CODE.test(code)) issues.push(`${n} : code obligatoire (lettres, chiffres, . _ -, sans espace)`);
+    if (!CODE.test(code)) issues.push(tr("hr:payroll_rule_draft.n_code_required", { n }));
     else if (seen.has(code)) issues.push(tr("hr:payroll_rule_draft.n_code_code_deja_utilise_dans", { n: n, code: code }));
     seen.add(code);
     const label = (c.label ?? "").trim();
     if (label.length < 1 || label.length > 120) issues.push(tr("hr:payroll_rule_draft.n_libelle_obligatoire", { n: n }));
     if (!pct(c.employee_rate_pct)) issues.push(tr("hr:payroll_rule_draft.n_taux_salarie_entre_0_et", { n: n }));
-    if (!pct(c.employer_rate_pct)) issues.push(`${n} : taux employeur entre 0 et 100 %`);
-    if (c.base_floor != null && !(finite(c.base_floor) && c.base_floor >= 0)) issues.push(`${n} : plancher de base positif ou vide`);
+    if (!pct(c.employer_rate_pct)) issues.push(tr("hr:payroll_rule_draft.n_employer_rate", { n }));
+    if (c.base_floor != null && !(finite(c.base_floor) && c.base_floor >= 0)) issues.push(tr("hr:payroll_rule_draft.n_base_floor", { n }));
     if (!positiveOrEmpty(c.employee_ceiling)) issues.push(tr("hr:payroll_rule_draft.n_plafond_part_salariale_superieur_a", { n: n }));
     if (!positiveOrEmpty(c.employer_ceiling)) issues.push(tr("hr:payroll_rule_draft.n_plafond_part_patronale_superieur_a", { n: n }));
   });

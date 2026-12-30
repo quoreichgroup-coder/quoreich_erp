@@ -6,6 +6,8 @@ import { type LineAnalytics } from "@/hooks/use-document-analytics";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 const db = supabase as any;
 
@@ -91,7 +93,7 @@ export function useSaveAPInvoiceWithLines() {
   const { data: tenant } = useTenantId();
   return useMutation({
     mutationFn: async (v: { id?: string; header: APInvoiceHeader; lines: APLineInput[]; analytics?: Record<string, string> }) => {
-      if (v.lines.length === 0) throw new Error("Au moins une ligne de facture");
+      if (v.lines.length === 0) throw await catalogError("payables", () => tr("payables:messages.line_required"));
       const body = { header: { ...v.header, tenant_id: tenant }, analytics: v.analytics ?? null, lines: v.lines.map((l) => ({ ...priceSnapshot(l), description: l.description.trim(), quantity: l.quantity,
           unit_price: l.unit_price, discount_pct: l.discount_pct || 0, tax_code_id: l.tax_code_id || null, po_line_id: l.po_line_id || null,
           expense_account_id: l.expense_account_id || null, fx_unit_price: l.fx_unit_price ?? null, analytics: l.analytics ?? null })) };
@@ -104,7 +106,7 @@ export function useSaveAPInvoiceWithLines() {
     },
     onSuccess: (_d, v) => {
       for (const k of ["ap-invoices", "ap-invoice-lines", "ap-po-lines-to-invoice", "document-analytics"]) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(v.id ? "Facture fournisseur modifiée" : "Facture fournisseur créée");
+      withCatalog("payables", () => toast.success(v.id ? tr("payables:messages.supplier_invoice_updated") : tr("payables:messages.supplier_invoice_created")));
     },
     onError: (e: Error) => toast.error(e.message),
   });

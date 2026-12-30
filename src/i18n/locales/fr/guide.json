@@ -1,0 +1,2463 @@
+{
+  "page": {
+    "title": "Documentation QERP",
+    "description": "Retrouvez les repères et les procédures de votre application.",
+    "toc_label": "Sommaire de la documentation",
+    "toc": "Sommaire",
+    "footer": "QERP · Guide d’utilisation",
+    "search": "Rechercher une section",
+    "search_placeholder": "Rechercher une section (ex. Maintenance, Paie)…",
+    "expand_all": "Tout déplier",
+    "collapse_all": "Tout replier",
+    "no_match": "Aucune section ne correspond à « {{search}} ».",
+    "screens": "Écrans du module",
+    "screen": "Écran",
+    "address": "Adresse",
+    "content": "Contenu"
+  },
+  "sections": [
+    {
+      "id": "introduction",
+      "title": "Introduction",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "QUOREICH est un ERP pour les PME de l'espace OHADA. Il réunit la comptabilité SYSCOHADA, les ventes, les achats, les stocks, la production, la maintenance, la trésorerie, la paie et le pilotage de la société."
+        },
+        {
+          "type": "p",
+          "text": "Cette aide décrit les écrans tels qu'ils existent. Un module désactivé ou une action sans droit n'apparaît pas à l'écran."
+        }
+      ],
+      "children": [
+        {
+          "id": "architecture-standardisee",
+          "title": "Le même menu partout",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Chaque module présente les mêmes entrées, dans le même ordre. Certains en ajoutent une ou deux, par exemple « Analyse d'âge » dans Comptes clients."
+            },
+            {
+              "type": "table",
+              "head": [
+                "Entrée du menu",
+                "Ce que vous y trouvez"
+              ],
+              "rows": [
+                [
+                  "Tableau de bord",
+                  "Les chiffres clés et ce qu'il y a à traiter"
+                ],
+                [
+                  "Transactions",
+                  "Les pièces du module, un onglet par type de pièce"
+                ],
+                [
+                  "Données de base",
+                  "Tiers, articles, comptes et listes de référence"
+                ],
+                [
+                  "Rapports",
+                  "Les états à consulter et à exporter"
+                ],
+                [
+                  "Contrôle",
+                  "Anomalies, approbations en attente, rapprochements et clôture"
+                ],
+                [
+                  "Paramètres",
+                  "Les règles de la société pour ce module"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "id": "profils-utilisateurs",
+          "title": "Rôles et séparation des tâches",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Vos rôles décident des boutons que vous voyez. L'administrateur de la société les attribue dans Paramètres de la société, onglet « Rôles et autorisations »."
+            },
+            {
+              "type": "p",
+              "text": "Pour les opérations sensibles, une autre personne doit valider. L'auteur d'une facture fournisseur, d'une commande, d'un budget ou d'une note de frais ne peut pas approuver sa propre pièce."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prise-en-main",
+      "title": "Prise en main",
+      "blocks": [],
+      "children": [
+        {
+          "id": "navigation",
+          "title": "Navigation",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Le menu de gauche suit les métiers de l'entreprise. Un clic sur un module déplie ses entrées."
+            },
+            {
+              "type": "table",
+              "head": [
+                "Rubrique",
+                "Modules"
+              ],
+              "rows": [
+                [
+                  "Pilotage",
+                  "Tableau de bord, Cockpit CFO, Cockpit consolidé, Alertes, Centre de rapports"
+                ],
+                [
+                  "Ventes et clients",
+                  "CRM, Commandes de vente, Comptes clients"
+                ],
+                [
+                  "Achats et fournisseurs",
+                  "Approvisionnement, Comptes fournisseurs, Notes de frais"
+                ],
+                [
+                  "Stocks",
+                  "Gestion des stocks, Maintenance"
+                ],
+                [
+                  "Production",
+                  "Production, Arrêts"
+                ],
+                [
+                  "Comptabilité et finance",
+                  "Grand livre, Trésorerie, Immobilisations, Budget et prévisions, Projets"
+                ],
+                [
+                  "Ressources humaines",
+                  "RH et paie"
+                ],
+                [
+                  "Gouvernance",
+                  "Conformité, Risques, Audit et journaux, Historique IA"
+                ],
+                [
+                  "Administration",
+                  "Paramètres de la société, Exercices et périodes, Rôles et autorisations, Gestion des modules, Import de données, Sauvegardes, Documentation"
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "La recherche de la barre du haut (Ctrl + K) ouvre directement un écran. La cloche montre les alertes en cours. L'exercice courant est affiché dans la même barre."
+            }
+          ]
+        },
+        {
+          "id": "structure-des-ecrans",
+          "title": "Structure des écrans",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "En haut : le chemin (rubrique, module, page), le titre et les actions principales.",
+                "Ensuite : les chiffres clés, puis les onglets de la page.",
+                "Au centre : la liste. Un clic sur une ligne ouvre la pièce.",
+                "Une pièce se lit en trois zones : l'en-tête, les lignes, puis les totaux calculés.",
+                "Sur téléphone, les longs tableaux deviennent des cartes."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "actions-communes",
+          "title": "Actions communes sur les listes",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Rechercher : la zone de recherche filtre la liste.",
+                "Trier : cliquez sur le titre d'une colonne. Sur les listes récentes, le même menu filtre, déplace ou masque la colonne.",
+                "Agir sur plusieurs lignes : cochez-les, puis choisissez l'action. Chaque refus est indiqué.",
+                "Exporter : Excel, CSV ou PDF selon l'écran.",
+                "Imprimer : ouvrez la pièce, puis « Imprimer ». Elle porte l'identité de la société.",
+                "Joindre un fichier : dans la pièce ou la fiche, bloc « Pièces jointes »."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Une écriture passée ne se supprime pas. Une erreur se corrige par une contre-passation, un avoir ou une annulation avec motif."
+            }
+          ]
+        },
+        {
+          "id": "smart-notes",
+          "title": "Smart Notes et calculatrice",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Notes privées, visibles par vous seul, avec liste à cocher et recherche.",
+                "Bouton « Mes notes » de la barre du haut, dans le Grand livre, la Maintenance, l'Approvisionnement et les Stocks.",
+                "Un résultat inséré dans un champ n'enregistre rien : vous validez le document vous-même.",
+                "Calculatrice : standard, commerciale, pourcentage, temps et conversion. L'historique garde vos calculs.",
+                "Éteintes par défaut. Paramètres → « Fonctionnalités par module » : une personne demande, une autre approuve, puis la mise en service se fait à part."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tableau-de-bord-cfo",
+      "title": "Pilotage",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/",
+              "name": "Tableau de bord",
+              "desc": "Créances, dettes, délais de paiement, encaissements et paiements du mois, trésorerie sur douze mois"
+            },
+            {
+              "path": "/cockpit",
+              "name": "Cockpit CFO",
+              "desc": "Trésorerie, fonds de roulement, retards, risques, paie et dernière clôture"
+            },
+            {
+              "path": "/cockpit/consolidated",
+              "name": "Cockpit consolidé",
+              "desc": "Les mêmes chiffres pour plusieurs sociétés"
+            },
+            {
+              "path": "/alerts",
+              "name": "Alertes",
+              "desc": "Alertes de tous les modules, par gravité"
+            },
+            {
+              "path": "/reports",
+              "name": "Centre de rapports",
+              "desc": "Accès aux rapports de chaque module"
+            },
+            {
+              "path": "/ai/history",
+              "name": "Historique IA",
+              "desc": "Résultats des analyses IA (menu Gouvernance)"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "vue-densemble",
+          "title": "Tableau de bord",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Créances clients, dettes fournisseurs, délai clients (DSO) et délai fournisseurs (DPO).",
+                "Encaissé ce mois et payé ce mois.",
+                "Courbe de la trésorerie nette cumulée, comparée à l'année précédente.",
+                "Alertes ouvertes, sociétés accessibles, comptabilisation et piste d'audit."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "cockpit-cfo",
+          "title": "Cockpit CFO et cockpit consolidé",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Le cockpit CFO résume la société. Cliquez sur un chiffre de créances ou de dettes en retard pour en voir le détail."
+            },
+            {
+              "type": "steps",
+              "items": [
+                "Dans le cockpit consolidé, choisissez les sociétés. Seules celles auxquelles vous avez accès sont proposées.",
+                "Choisissez la période : 3, 6 ou 12 mois.",
+                "Exportez : le fichier CSV reprend les sociétés et la période affichées."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Un mois sans relevé bancaire complet reste vide : QERP n'invente aucun chiffre. Les produits et charges de cet écran sont des encaissements et des paiements, pas un résultat comptable."
+            }
+          ]
+        },
+        {
+          "id": "alertes-critiques",
+          "title": "Alertes",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Filtrez les alertes par module et par gravité : Critique, Erreur, Avertissement, Information. Marquez-les comme lues ou résolues. Les préférences choisissent celles que vous recevez."
+            }
+          ]
+        },
+        {
+          "id": "historique-ia",
+          "title": "Analyses IA",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Deux analyses existent : la prévision de trésorerie et la détection d'anomalies dans les écritures. Leur fréquence se règle dans Paramètres de la société, onglet « Planification IA ». Les résultats sont dans Gouvernance, « Historique IA », où une analyse peut être relancée."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptes-clients-ar",
+      "title": "Comptes clients",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/receivables",
+              "name": "Tableau de bord",
+              "desc": "Créances, retards et encaissements"
+            },
+            {
+              "path": "/receivables/transactions",
+              "name": "Transactions",
+              "desc": "Factures, Lots, Encaissements, Avoirs, Acomptes et crédits, Reprise des créances, Comptabilisation"
+            },
+            {
+              "path": "/customers",
+              "name": "Données de base",
+              "desc": "Fiches clients"
+            },
+            {
+              "path": "/receivables/reporting",
+              "name": "Rapports",
+              "desc": "Rapports clients à filtrer et à exporter"
+            },
+            {
+              "path": "/receivables/control",
+              "name": "Contrôle",
+              "desc": "Contrôle du crédit, Notifications, Relances clients, Piste d'audit, Clôture des périodes"
+            },
+            {
+              "path": "/receivables/aging",
+              "name": "Analyse d'âge",
+              "desc": "Créances par ancienneté et rapprochement avec le grand livre"
+            },
+            {
+              "path": "/receivables/settings",
+              "name": "Paramètres",
+              "desc": "Conditions de paiement, numérotation, relances, comptabilisation"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "ar-clients",
+          "title": "Clients",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "La fiche porte l'identité légale (IFU / NIF), la devise, le délai de paiement et la limite de crédit. Un client déjà utilisé ne se supprime pas : désactivez-le."
+            }
+          ]
+        },
+        {
+          "id": "ar-transactions",
+          "title": "Factures, encaissements et avoirs",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "« Nouvelle facture client » : choisissez le client, saisissez les lignes et leur code TVA. La facture reste un brouillon modifiable.",
+                "Émettez-la : elle reçoit son numéro définitif, passe au grand livre et ne se modifie plus.",
+                "« Encaissement client » : choisissez d'abord le client, puis répartissez le montant sur ses factures ouvertes."
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "Une facture émise se corrige par un avoir, total ou partiel.",
+                "Un encaissement erroné s'annule avec un motif.",
+                "« Acompte client » enregistre une somme reçue d'avance. Elle s'impute plus tard sur une facture ou se rembourse.",
+                "« Relevé de compte » imprime la situation d'un client.",
+                "Une facture soldée reçoit un code de lettrage, si le réglage est actif."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ar-aging",
+          "title": "Analyse d'âge",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Choisissez la date de la balance et les tranches de retard. Les avoirs et les acomptes sont déduits. L'écran rapproche le total des comptes clients et avances du grand livre."
+            }
+          ]
+        },
+        {
+          "id": "ar-control",
+          "title": "Contrôle",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Suivez les clients au-delà de leur limite de crédit, les relances à envoyer et les périodes à clôturer. La piste d'audit garde l'historique."
+            }
+          ]
+        },
+        {
+          "id": "ar-settings",
+          "title": "Paramètres",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Réglez ici la numérotation, les conditions de paiement, les règles de relance, les notifications et les comptes utilisés. « Factures non traitées à la clôture » choisit l'effet des factures en attente sur la clôture du mois."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptes-fournisseurs-ap",
+      "title": "Comptes fournisseurs",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/payables",
+              "name": "Tableau de bord",
+              "desc": "Dettes, échéances et factures en approbation"
+            },
+            {
+              "path": "/payables/transactions",
+              "name": "Transactions",
+              "desc": "Factures, Lots, Règlements, Avoirs, Approbations, Reprise des dettes, Comptabilisation"
+            },
+            {
+              "path": "/suppliers",
+              "name": "Données de base",
+              "desc": "Fiches fournisseurs, coordonnées bancaires, retenue à la source"
+            },
+            {
+              "path": "/payables/reporting",
+              "name": "Rapports",
+              "desc": "Balance âgée, Performance fournisseurs, Analyse par poste, Prévision paiements, Retenues à la source"
+            },
+            {
+              "path": "/payables/control",
+              "name": "Contrôle",
+              "desc": "File de validation, Alertes budget, Piste d'audit, Seuils d'approbation"
+            },
+            {
+              "path": "/payables/payment-planning",
+              "name": "Planification des paiements",
+              "desc": "Échéances de la semaine et du mois, trésorerie disponible"
+            },
+            {
+              "path": "/payables/settings",
+              "name": "Paramètres",
+              "desc": "Approbation, modes de paiement, numérotation, retenue à la source, comptabilisation, impression"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "ap-fournisseurs",
+          "title": "Fiche fournisseur",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "La fiche porte l'identité légale (raison sociale, IFU / NIF, RCCM), la devise, l'Incoterm, le délai par défaut et la catégorie de retenue à la source."
+            },
+            {
+              "type": "p",
+              "text": "Une modification des coordonnées bancaires les marque comme non vérifiées. Une autre personne que l'auteur doit les vérifier avant tout virement."
+            }
+          ]
+        },
+        {
+          "id": "ap-factures",
+          "title": "Factures fournisseurs",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Saisissez la facture par lignes, ou cliquez sur « Reprendre les lignes reçues non facturées » de la commande.",
+                "La date de facture et la date comptable sont distinctes. Si la période est close, la date comptable proposée est le premier jour ouvert.",
+                "Le total de contrôle (TTC du papier) doit égaler le total calculé au moment de la soumission.",
+                "Selon les paramètres, la soumission vérifie la commande, la réception et le rapprochement à trois, avec tolérance.",
+                "Les niveaux d'approbation suivent les seuils de la société. L'auteur n'approuve pas sa propre facture.",
+                "L'approbation passe l'écriture au journal des achats."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "L'onglet « Lots » regroupe plusieurs factures. « Vérifier le lot » montre les anomalies, « Voir les comptes » les écritures prévues. Le lot est ensuite soumis en une fois."
+            }
+          ]
+        },
+        {
+          "id": "ap-reglements",
+          "title": "Règlements, avances et avoirs",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "« Règlement fournisseur » : choisissez le fournisseur, puis répartissez le montant sur ses factures ouvertes. La retenue à la source estimée est affichée.",
+                "Une avance fournisseur s'impute plus tard sur une facture.",
+                "Un avoir réduit le reste à payer. « Avoir sans facture » enregistre un avoir qui ne cite aucune facture.",
+                "Un règlement erroné s'annule avec un motif : rien n'est supprimé."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ap-parametres",
+          "title": "Paramètres et contrôle",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Chaque règle se règle par société et peut être désactivée : commande obligatoire, réception avant facture, rapprochement à trois et tolérances, seuils d'approbation, retenue à la source (taux datés, seuil, arrondi)."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "grand-livre-gl",
+      "title": "Grand livre",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/journal",
+              "name": "Tableau de bord",
+              "desc": "Dernières écritures et accès à « Nouvelle écriture »"
+            },
+            {
+              "path": "/journal/transactions",
+              "name": "Transactions",
+              "desc": "Livres auxiliaires, Lots, Lots de saisie, Écritures manuelles, À approuver, Contre-passations, Lettrage, Abonnements et extournes, Import d'écritures"
+            },
+            {
+              "path": "/journal/master-data",
+              "name": "Données de base",
+              "desc": "Plan comptable de la société et ses contrôles"
+            },
+            {
+              "path": "/journal/reporting",
+              "name": "Rapports",
+              "desc": "Balance générale, Grand livre, Compte de résultat, Bilan, états SYSCOHADA, Notes annexes, Déclaration de TVA"
+            },
+            {
+              "path": "/journal/control",
+              "name": "Contrôle",
+              "desc": "Anomalies, Concordance des livres, Intégrité, Piste d'audit, Clôture mensuelle, Périodes, Simulateur d'écriture"
+            },
+            {
+              "path": "/journal/charts",
+              "name": "Plans et référentiels",
+              "desc": "Référentiels, Règles de qualité, Import, Correspondances, Migration"
+            },
+            {
+              "path": "/journal/settings",
+              "name": "Paramètres",
+              "desc": "Mise en route, Comptabilisation, Contrôles, Journaux et numérotation, Calendrier fiscal, Reprise des soldes, Devise, Impression"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "gl-mise-en-route",
+          "title": "Mise en route",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Paramètres, « Mise en route » : suivez la liste des étapes à terminer.",
+                "Choisissez les comptes utilisés par les écritures automatiques dans « Comptabilisation ».",
+                "Créez l'exercice dans « Calendrier fiscal ».",
+                "Importez les soldes de départ dans « Reprise des soldes ». Une personne prépare, une autre valide."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gl-transactions",
+          "title": "Écritures",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Une écriture est un brouillon tant qu'elle n'est pas passée. Un brouillon se modifie et se supprime.",
+                "Le débit doit égaler le crédit pour passer l'écriture.",
+                "Une écriture passée ne se modifie plus : elle se contre-passe.",
+                "Si l'approbation est exigée, l'écriture attend dans « À approuver ». Son auteur ne peut pas l'approuver.",
+                "« Abonnements et extournes » prépare les écritures qui reviennent chaque mois.",
+                "« Lettrage » relie les factures à leurs règlements : code en majuscules si le compte est soldé, en minuscules si le lettrage est partiel."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gl-master-data",
+          "title": "Plan comptable",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Tous les comptes ont la même longueur, choisie par la société. Saisissez le début du numéro : les zéros sont ajoutés. Par exemple, 2442 devient 24420000 avec huit chiffres. « Créer un sous-compte » propose le prochain numéro libre."
+            },
+            {
+              "type": "p",
+              "text": "Changer la longueur renumérote le plan : une personne simule, une autre applique. Le contrôle du plan signale les comptes hors référentiel."
+            }
+          ]
+        },
+        {
+          "id": "gl-reporting",
+          "title": "Rapports et TVA",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Les états s'exportent et s'ouvrent jusqu'à l'écriture d'origine. Les notes annexes acceptent un commentaire par période."
+            },
+            {
+              "type": "p",
+              "text": "La déclaration de TVA se calcule par période. « Geler la déclaration » la fige ; « Geler et passer la liquidation » passe aussi l'écriture."
+            }
+          ]
+        },
+        {
+          "id": "gl-control",
+          "title": "Clôture du mois et de l'exercice",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Ouvrez Contrôle, « Clôture mensuelle » et lisez les vérifications calculées.",
+                "Clôturez d'abord les modules, puis le grand livre. Un avertissement se justifie par écrit.",
+                "En fin d'exercice, lisez l'« Aperçu de clôture », puis « Clôturer l'exercice ». Le résultat est passé et l'« État des à-nouveaux » s'imprime."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Les modules Trésorerie et Stocks doivent être actifs pour clôturer. Rouvrir une période demande un droit et un motif ; rouvrir un exercice demande une autre personne."
+            }
+          ]
+        },
+        {
+          "id": "gl-settings",
+          "title": "Contrôles et numérotation",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Les contrôles signalent les montants élevés ou les saisies antidatées selon les seuils de la société. Chaque journal a sa propre numérotation, sans trou."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tresorerie",
+      "title": "Trésorerie",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/treasury",
+              "name": "Tableau de bord",
+              "desc": "Soldes, mouvements à rapprocher et prévision sur 13 semaines"
+            },
+            {
+              "path": "/treasury/transactions",
+              "name": "Transactions",
+              "desc": "Mouvements, Virements internes, Mouvements manuels, Arrêtés de caisse, Prévisions, Comptabilisation"
+            },
+            {
+              "path": "/treasury/master-data",
+              "name": "Données de base",
+              "desc": "Comptes bancaires, caisses et mobile money"
+            },
+            {
+              "path": "/treasury/reporting",
+              "name": "Rapports",
+              "desc": "Position de trésorerie, Flux de trésorerie, Activité bancaire"
+            },
+            {
+              "path": "/treasury/control",
+              "name": "Contrôle",
+              "desc": "Rapprochement bancaire, Clôture de période, Limites des comptes, Comptes en devise, Piste d'audit"
+            },
+            {
+              "path": "/treasury/settings",
+              "name": "Paramètres",
+              "desc": "Général, Comptabilisation, Rapprochement et alertes, Rôles"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "treasury-master-data",
+          "title": "Comptes de trésorerie",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Chaque banque, caisse ou compte mobile money a son propre compte du grand livre. Le solde est calculé : solde d'ouverture plus mouvements. Il ne se saisit pas."
+            }
+          ]
+        },
+        {
+          "id": "treasury-transactions",
+          "title": "Mouvements et caisse",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Les encaissements et règlements créent leur mouvement automatiquement.",
+                "Un virement interne débite un compte et crédite l'autre en une fois.",
+                "Un mouvement manuel demande le compte de contrepartie (frais bancaires, par exemple).",
+                "« Arrêtés de caisse » : comptez les billets et les pièces. Un écart demande un motif, et le procès-verbal s'imprime.",
+                "Par défaut, une caisse ne peut pas devenir négative."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "treasury-control",
+          "title": "Rapprochement bancaire",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Importez le relevé de la banque (Excel ou CSV). Le solde de départ, les lignes et le solde final doivent concorder.",
+                "QERP rapproche seul une ligne quand un seul mouvement lui correspond.",
+                "Rapprochez les autres lignes à la main. Comptabilisez les frais inconnus ; une règle d'affectation peut proposer le compte.",
+                "Validez le rapprochement quand plus aucune ligne n'est en attente et que l'écart est nul."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "treasury-reporting",
+          "title": "Rapports et devises",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Les rapports montrent la position, les flux et l'activité par banque. Pour un compte en devise, « Constater l'écart de change » passe la différence avec le cours du jour choisi."
+            }
+          ]
+        },
+        {
+          "id": "treasury-settings",
+          "title": "Paramètres",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Réglez les tolérances de rapprochement, les alertes et les rôles. Les plafonds et planchers d'un compte se saisissent sur sa fiche et se suivent dans « Limites des comptes »."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "immobilisations",
+      "title": "Immobilisations",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/assets",
+              "name": "Tableau de bord",
+              "desc": "Registre des immobilisations, Amortissements, Alertes, Analyses"
+            },
+            {
+              "path": "/assets/transactions",
+              "name": "Transactions",
+              "desc": "Mouvements d'immobilisations, Calculs d'amortissements, Cessions, Comptabilisation"
+            },
+            {
+              "path": "/assets/master-data",
+              "name": "Données de base",
+              "desc": "Registre et fiches des biens"
+            },
+            {
+              "path": "/assets/reporting",
+              "name": "Rapports",
+              "desc": "Dotations mensuelles, valeurs nettes et mouvements par catégorie"
+            },
+            {
+              "path": "/assets/control",
+              "name": "Contrôle",
+              "desc": "Alertes, intégrité et concordance avec le grand livre"
+            },
+            {
+              "path": "/assets/settings",
+              "name": "Paramètres",
+              "desc": "Catégories et amortissements, Rôles et audit, Comptabilisation"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "assets-settings",
+          "title": "Catégories",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Commencez par les catégories : chacune porte les comptes d'actif, d'amortissement et de dotation. Une catégorie sans compte actif est refusée."
+            }
+          ]
+        },
+        {
+          "id": "assets-master-data",
+          "title": "Fiches des biens",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "« Nouvelle immobilisation » crée un bien avec sa valeur, sa date de mise en service, sa durée et sa méthode (linéaire ou dégressive). « Importer une reprise CSV » reprend un registre existant avec ses amortissements déjà passés."
+            },
+            {
+              "type": "p",
+              "text": "Après la première dotation, la méthode et la durée ne changent plus."
+            }
+          ]
+        },
+        {
+          "id": "assets-transactions",
+          "title": "Amortir et céder",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Chaque mois, cliquez sur « Calculer les amortissements » et choisissez la période.",
+                "Une erreur ? « Contre-passer le dernier calcul », avec un motif.",
+                "Pour une vente ou une mise au rebut, enregistrez la cession depuis la fiche du bien. Les mois précédents doivent être amortis."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "La cession passe l'amortissement du mois, sort le bien et calcule la plus-value ou la moins-value."
+            }
+          ]
+        },
+        {
+          "id": "assets-control",
+          "title": "Contrôle",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "L'écran signale les garanties et maintenances à échéance, les dotations manquantes et les écarts avec le grand livre."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "budget-previsions",
+      "title": "Budget et prévisions",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/budget",
+              "name": "Tableau de bord",
+              "desc": "Budget, consommé, disponible et atterrissage de l'année"
+            },
+            {
+              "path": "/budget/transactions",
+              "name": "Transactions",
+              "desc": "Budgets, Engagé et disponible"
+            },
+            {
+              "path": "/budget/master-data",
+              "name": "Données de base",
+              "desc": "Budgets, Scénarios, Comptes budgétables, Sections analytiques"
+            },
+            {
+              "path": "/budget/reporting",
+              "name": "Rapports",
+              "desc": "Budget / réalisé, Par section, Mensuel, Comparaison, Concordance grand livre, Engagements à reporter"
+            },
+            {
+              "path": "/budget/control",
+              "name": "Contrôle",
+              "desc": "Lignes en alerte, pièces en dépassement, révisions"
+            },
+            {
+              "path": "/budget/settings",
+              "name": "Paramètres",
+              "desc": "Contrôle budgétaire, alertes, approbation et révisions"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "budget-transactions",
+          "title": "Préparer et approuver",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "« Nouveau budget » : choisissez l'exercice et le scénario.",
+                "Saisissez les lignes par compte et par période, ou importez le modèle Excel rempli.",
+                "Soumettez. Une autre personne approuve.",
+                "Un budget approuvé ne se modifie plus directement : chaque changement est une révision avec son motif."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "budget-control",
+          "title": "Suivre et contrôler",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Disponible = budget moins demandes d'achat en cours, commandes engagées et réalisé comptable. Selon le réglage, une demande ou une commande qui dépasse est acceptée, signalée ou bloquée. Une personne autorisée peut accorder une dérogation avec un motif."
+            }
+          ]
+        },
+        {
+          "id": "budget-master-data",
+          "title": "Scénarios et sections",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Les scénarios sont définis par la société. Une ligne de budget peut viser une section analytique, par exemple un service ou un projet."
+            }
+          ]
+        },
+        {
+          "id": "budget-reporting",
+          "title": "Rapports",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Comparez le budget au réalisé, un mois à l'autre ou deux budgets entre eux. Les produits sont suivis comme un objectif, les charges comme un plafond."
+            }
+          ]
+        },
+        {
+          "id": "budget-settings",
+          "title": "Paramètres",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Choisissez le contrôle (Désactivé, Avertir ou Bloquer), son niveau (année ou mois), le seuil d'alerte et la validation des révisions par une seconde personne."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "comptabilite-projet",
+      "title": "Projets",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/projects",
+              "name": "Tableau de bord",
+              "desc": "Budget de charges, réalisé, engagé et produits"
+            },
+            {
+              "path": "/projects/transactions",
+              "name": "Transactions",
+              "desc": "Suivi du projet, Comptabilisation"
+            },
+            {
+              "path": "/projects/master-data",
+              "name": "Données de base",
+              "desc": "Fiches des projets"
+            },
+            {
+              "path": "/projects/reporting",
+              "name": "Rapports",
+              "desc": "Budget, réalisé, engagé et marge de chaque projet"
+            },
+            {
+              "path": "/projects/control",
+              "name": "Contrôle",
+              "desc": "Projets en dépassement ou à surveiller"
+            },
+            {
+              "path": "/projects/settings",
+              "name": "Paramètres",
+              "desc": "Axe analytique, comptabilisation, rôles"
+            },
+            {
+              "path": "/audit/projects",
+              "name": "Historique des rôles",
+              "desc": "Attributions et révocations des rôles du module"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "project-master-data",
+          "title": "Créer un projet",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Un projet est une section analytique. Choisissez d'abord l'axe dans Paramètres. Chaque charge ou produit imputé à cette section entre dans le projet, sans double saisie."
+            }
+          ]
+        },
+        {
+          "id": "project-transactions",
+          "title": "Suivre un projet",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "« Démarrer », « Suspendre », « Clôturer » et « Rouvrir » changent son statut. Un motif est demandé pour l'arrêter.",
+                "« Budget par compte » fixe les charges et les produits prévus.",
+                "« Grand livre du projet » liste les écritures qui le composent."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "project-control",
+          "title": "Contrôle et marge",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "L'engagé vient des commandes approuvées, le réalisé des écritures passées. L'écran Contrôle classe les projets en « Dépassement » et « À surveiller »."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "achats-procurement",
+      "title": "Approvisionnement",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/procurement",
+              "name": "Tableau de bord",
+              "desc": "Demandes et commandes en cours, approbations à traiter"
+            },
+            {
+              "path": "/procurement/transactions",
+              "name": "Transactions",
+              "desc": "Demandes d'achat, demandes de prix, commandes, réceptions, retours, réapprovisionnement, suivi des livraisons, dossiers d'import, circuit d'approbation"
+            },
+            {
+              "path": "/procurement/master-data",
+              "name": "Données de base",
+              "desc": "Catalogue fournisseurs : références, prix, délais"
+            },
+            {
+              "path": "/procurement/reporting",
+              "name": "Rapports",
+              "desc": "Dépenses par fournisseur et par catégorie, délais, livraisons à l'heure"
+            },
+            {
+              "path": "/procurement/control",
+              "name": "Contrôle",
+              "desc": "Approbations, rapprochement à trois, délais du cycle, audit"
+            },
+            {
+              "path": "/procurement/settings",
+              "name": "Paramètres",
+              "desc": "Contrôles et suivi, niveaux d'approbation, achats internationaux, impression, comptabilisation"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "procurement-cycle",
+          "title": "Du besoin à la commande",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Saisissez la demande d'achat par lignes, avec un article du catalogue ou une ligne libre.",
+                "Soumettez-la. Elle suit les niveaux d'approbation de la société, dans l'ordre.",
+                "Approuvée, elle devient une commande, ou passe d'abord par une demande de prix."
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "L'auteur n'approuve jamais sa propre pièce. Un refus demande un motif et rend la pièce modifiable.",
+                "Demande de prix : consultez plusieurs fournisseurs, saisissez leurs offres, comparez, puis attribuez chaque ligne. Une offre plus chère demande un motif."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "procurement-commande",
+          "title": "Commande fournisseur",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "La devise, l'Incoterm et la date de livraison prévue viennent de la fiche fournisseur. Le prix proposé vient du tarif fournisseur ; vous devez l'accepter."
+            },
+            {
+              "type": "p",
+              "text": "Une commande approuvée s'imprime. L'accusé de réception du fournisseur et tout report de date sont suivis dans « Suivi des livraisons »."
+            }
+          ]
+        },
+        {
+          "id": "procurement-reception",
+          "title": "Réception et retours",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "« Nouvelle réception » : choisissez le fournisseur, puis sa commande.",
+                "Une quantité supérieure au reste à recevoir est refusée.",
+                "Pour un service, saisissez l'avancement : 0,3 sur 1 vaut 30 %.",
+                "La réception validée fait entrer les articles en stock.",
+                "Un retour se crée depuis une réception validée, avec ou sans remplacement attendu."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "procurement-import",
+          "title": "Achats internationaux",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Une commande est locale ou import. QERP propose la nature selon le pays du fournisseur. Dans « Commandes fournisseurs », choisissez la vue Toutes, Locales ou Import."
+            },
+            {
+              "type": "steps",
+              "items": [
+                "À l'approbation d'une commande import, le dossier d'import s'ouvre seul, si ce réglage est actif.",
+                "Suivez l'expédition et saisissez les frais : fret, assurance, transit, douane. Ils sont estimés, puis réels.",
+                "Répartissez les frais sur les articles reçus pour obtenir le coût de revient."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Les droits de douane ne sont estimés qu'avec un pays et une catégorie douanière (TEC). Classez les articles dans Paramètres, « Achats internationaux »."
+            }
+          ]
+        },
+        {
+          "id": "procurement-settings",
+          "title": "Paramètres",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Chaque règle peut être désactivée : demande obligatoire avant commande, seuils d'approbation, double contrôle des coordonnées bancaires, délai de grâce du suivi, réception de service par une autre personne, rapprochement à trois."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "stocks",
+      "title": "Stocks",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/inventory",
+              "name": "Tableau de bord",
+              "desc": "Valeur par dépôt, articles sous leur seuil, entrées et sorties du mois"
+            },
+            {
+              "path": "/inventory/transactions",
+              "name": "Transactions",
+              "desc": "Mouvements, Transferts, Ajustements et inventaires, Inventaires physiques, Tournant ABC, Réservations, Équipements, Stock de départ, Comptabilisation"
+            },
+            {
+              "path": "/inventory/master-data",
+              "name": "Données de base",
+              "desc": "Articles, Dépôts, Réapprovisionnement, Sites, Emplacements, Lots, Numéros de série"
+            },
+            {
+              "path": "/inventory/reporting",
+              "name": "Rapports",
+              "desc": "Valorisation, Rotation et vieillissement, Analyse ABC, Clôtures, Historique des exports"
+            },
+            {
+              "path": "/inventory/control",
+              "name": "Contrôle",
+              "desc": "Clôture mensuelle, alertes de stock bas, écarts d'inventaire, comparaison avec le grand livre"
+            },
+            {
+              "path": "/inventory/settings",
+              "name": "Paramètres",
+              "desc": "Traitement, Catalogue, Inventaires, Documents, Comptabilité, Droits"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "stock-articles",
+          "title": "Articles et catalogue",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Le code de l'article est attribué à l'enregistrement, selon sa catégorie.",
+                "La catégorie propose l'unité, le type, le dépôt et les comptes. Cliquez sur « Appliquer les valeurs de la catégorie » pour les reprendre.",
+                "Un article est stocké, non stocké ou un service. Seul un article stocké crée des mouvements.",
+                "La quantité en stock et le coût moyen sont calculés. Ils ne se saisissent pas sur la fiche."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stock-import",
+          "title": "Import des articles et stock de départ",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Données de base, « Importer des articles » : associez les colonnes du fichier et corrigez les erreurs montrées dans l'aperçu.",
+                "Transactions, « Stock de départ » : téléchargez le modèle Excel.",
+                "Remplissez une ligne par article et par dépôt, avec la quantité et le coût unitaire ou la valeur.",
+                "Chargez le fichier, comparez le total avec le grand livre, puis enregistrez."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "La reprise du stock ne passe rien au résultat. Un lot repris par erreur s'annule."
+            }
+          ]
+        },
+        {
+          "id": "stock-mouvements",
+          "title": "Mouvements, transferts et ajustements",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Les réceptions, livraisons et retours créent leurs mouvements automatiquement.",
+                "« Ajustement de stock » : quantité positive pour un excédent, négative pour un manquant. Le motif porte le compte et la section de l'écriture.",
+                "« Transfert » déplace une quantité entre deux dépôts de la société, avec son coût.",
+                "Un mouvement antidaté est accepté ou refusé selon Paramètres, « Traitement ». Une sortie acceptée prend le coût moyen du jour de la saisie ; les coûts et écritures déjà passés ne changent pas."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "stock-inventaires",
+          "title": "Inventaires physiques",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Ouvrez une campagne pour un dépôt. Il est figé pendant le comptage.",
+                "Comptez sans voir la quantité attendue, puis soumettez.",
+                "Une autre personne contrôle les écarts. Au-delà du seuil, un recomptage est demandé.",
+                "La validation enregistre les écarts en stock."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "« Tournant ABC » répartit les comptages dans l'année selon la valeur des articles."
+            }
+          ]
+        },
+        {
+          "id": "stock-reappro",
+          "title": "Réapprovisionnement",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Définissez les seuils par article et par dépôt dans Données de base. Calculez ensuite les propositions dans Approvisionnement et convertissez-les en demandes d'achat. Le calcul tient compte du stock, des commandes et des réservations."
+            }
+          ]
+        },
+        {
+          "id": "stock-equipements",
+          "title": "Équipements",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Le registre suit chaque matériel : remise, restitution, changement de détenteur, inspection. Un équipement peut être relié à une immobilisation. La Maintenance utilise le même registre."
+            }
+          ]
+        },
+        {
+          "id": "stock-prix",
+          "title": "Articles dans les achats et les ventes",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Choisissez l'article dans la ligne de la pièce. QERP propose le tarif du fournisseur ou le prix de vente. Vous acceptez ce prix ou saisissez le vôtre. Sans tarif, le prix reste vide."
+            },
+            {
+              "type": "p",
+              "text": "Écart entre la facture et la commande : le réglage l'envoie « En charge » ou « Sur le stock encore présent »."
+            }
+          ]
+        },
+        {
+          "id": "stock-parametres",
+          "title": "Valorisation, comptabilité et clôture",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Méthode de valorisation : coût moyen pondéré ou premier entré, premier sorti (FIFO). Elle ne change plus après le premier mouvement d'un article.",
+                "« Inventaire permanent » : chaque mouvement passe une écriture.",
+                "« Inventaire intermittent » : aucune écriture par mouvement. Une écriture de stock se passe à la clôture."
+              ]
+            },
+            {
+              "type": "steps",
+              "items": [
+                "En fin de mois, ouvrez Contrôle et comparez la valeur du stock au grand livre.",
+                "Dans « Écritures de clôture du stock », passez l'écriture de stock (inventaire intermittent) et l'ajustement de dépréciation, si besoin.",
+                "Cliquez sur « Clôturer la période ». Le mois n'accepte plus de mouvement."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "maintenance",
+      "title": "Maintenance",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/maintenance",
+              "name": "Tableau de bord",
+              "desc": "Indicateurs du mois, ordres en retard et en attente, tendances"
+            },
+            {
+              "path": "/maintenance/transactions",
+              "name": "Transactions",
+              "desc": "Notifications, Ordres de travail, Prélèvement, Préventif, Planification, Mes travaux, Réclamations"
+            },
+            {
+              "path": "/maintenance/master-data",
+              "name": "Données de base",
+              "desc": "Équipements, Emplacements fonctionnels, Postes de travail, Calendriers, Gammes, Classes, Équipes, Garanties, Pièces critiques"
+            },
+            {
+              "path": "/maintenance/reporting",
+              "name": "Rapports",
+              "desc": "Une période, les indicateurs, puis un onglet par sujet : Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres"
+            },
+            {
+              "path": "/maintenance/control",
+              "name": "Contrôle",
+              "desc": "Un onglet par contrôle, avec son nombre de cas : ordres en retard, avis non traités, écarts d'heures, séparation des tâches"
+            },
+            {
+              "path": "/maintenance/settings",
+              "name": "Paramètres",
+              "desc": "Données de base, Ordres de travail, Exécution et préventif, Comptabilisation, Planification et équipes, Permis de travail, Fiabilité et objectifs, Garanties"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Ce module est dans la rubrique Stocks du menu. Rien n'est prérempli : la société saisit ses référentiels, calendriers et gammes. Les équipements viennent de Stocks."
+        }
+      ],
+      "children": [
+        {
+          "id": "maint-droits",
+          "title": "Droits",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Par défaut, seul l'administrateur a tous les droits du module : créez des rôles sur mesure (technicien, préparateur, responsable) dans « Rôles et autorisations »."
+            },
+            {
+              "type": "list",
+              "items": [
+                "Les droits sont séparés : déclarer, préparer, libérer, exécuter, clôturer, clôturer financièrement.",
+                "L'auteur d'un ordre ne peut pas le libérer, sauf réglage contraire.",
+                "La personne qui prépare un permis de travail ne peut pas l'autoriser, sauf réglage contraire."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-parametres",
+          "title": "Paramétrer le module",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Données de base : symptômes, causes, dommages, motifs, types d'avis et délais par priorité.",
+                "Ordres de travail : pour chaque contrôle avant libération ou clôture, ne pas contrôler, avertir ou bloquer.",
+                "Comptabilisation : comptes de la main-d'œuvre et des pièces consommées.",
+                "Permis de travail : éteint par défaut. Une fois allumé, cinq types modifiables sont proposés."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-donnees",
+          "title": "Données de base",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Emplacements fonctionnels : du site au poste, dix niveaux au plus, importables depuis Excel.",
+                "Équipements : « Décrire » (emplacement, criticité, classe), « Fiche » (mise en service, installation, démontage), étiquettes QR.",
+                "Postes de travail : effectif, heures par jour et taux horaire.",
+                "Gammes : opérations, heures, contrôles et pièces. Seule une version libérée s'applique.",
+                "Équipes : cycle de rotation (7/7, 14/14 ou le vôtre), jour de montée et de descente."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-ordres",
+          "title": "Notifications et ordres de travail",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Déclarez l'anomalie, depuis un poste ou un téléphone.",
+                "Le préparateur la qualifie, la refuse avec un motif ou crée l'ordre.",
+                "Préparez l'ordre : opérations, heures, pièces, prestations. « Demander l'achat » couvre les pièces manquantes.",
+                "Libérez l'ordre, sortez les pièces et saisissez le temps.",
+                "Confirmez chaque opération, puis faites la clôture technique et la clôture financière."
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "« Prélèvement » : préparez et imprimez la liste des pièces de plusieurs ordres, puis « Sortir du stock ».",
+                "« Annuler la sortie » corrige une erreur. « Retourner des pièces » rend les pièces non utilisées.",
+                "« Mettre en attente » dit pourquoi l'ordre n'avance pas. « Reprendre les travaux » termine l'attente.",
+                "« Travail déjà fait » consigne une petite intervention sans créer d'ordre.",
+                "« Rouvrir l'ordre » est possible avec un motif, tant que la clôture financière n'est pas faite.",
+                "Permis de travail : sans permis valable, une opération qui en exige un ne démarre pas."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-preventif",
+          "title": "Préventif et planification",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Un plan suit le calendrier ou un compteur. Ses prochains appels s'affichent avant l'enregistrement.",
+                "Choisissez quand créer l'ordre : quelques jours avant l'échéance, ou à une part du cycle.",
+                "Une échéance un jour non travaillé peut être gardée, avancée ou reculée.",
+                "Des échéances proches peuvent être réunies dans un seul ordre.",
+                "Le Gantt déplace les ordres et montre la charge des postes et des techniciens.",
+                "« Semaine » compare les heures disponibles, prévues et réalisées."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "maint-suivi",
+          "title": "Rapports et contrôle",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Suivez les coûts par ordre, le respect du préventif, le temps moyen de réparation (MTTR), le temps moyen entre pannes (MTBF) et la disponibilité. Un indicateur sans données n'affiche jamais zéro : il est marqué « non disponible »."
+            }
+          ]
+        },
+        {
+          "id": "maint-echanges",
+          "title": "Échanges avec les autres modules",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Disponibilité d'une pièce : le stock du dépôt, moins le stock bloqué ou en contrôle, les ventes, les ordres de fabrication lancés, les réservations de Stocks et les autres ordres de travail.",
+                "Stocks : sorties, retours et réservations de pièces.",
+                "Achats : demandes d'achat, dates de livraison et réceptions.",
+                "Grand livre : coût des pièces et, si le réglage est actif, de la main-d'œuvre.",
+                "RH : techniciens, congés et jours fériés. La maintenance voit « absent », jamais le motif.",
+                "Arrêts et Production utilisent les mêmes postes de travail."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rh-paie",
+      "title": "RH et paie",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/hr",
+              "name": "Tableau de bord",
+              "desc": "Effectif, masse salariale, cycles à traiter, alertes"
+            },
+            {
+              "path": "/hr/transactions",
+              "name": "Saisie de paie",
+              "desc": "Créer un cycle de paie et suivre les cycles en cours"
+            },
+            {
+              "path": "/hr/payroll",
+              "name": "Cycles de paie",
+              "desc": "Liste des cycles, filtres, export, ouverture d'un cycle"
+            },
+            {
+              "path": "/hr/time",
+              "name": "Temps et absences",
+              "desc": "Congés, absences, heures supplémentaires, soldes, jours fériés"
+            },
+            {
+              "path": "/hr/payments",
+              "name": "Paiement des salaires",
+              "desc": "Lots de paiement, fichier bancaire, retours, avances"
+            },
+            {
+              "path": "/hr/employees",
+              "name": "Données de base",
+              "desc": "Salariés, import, mouvements, contrats"
+            },
+            {
+              "path": "/hr/reporting",
+              "name": "Rapports",
+              "desc": "Registre de paie, paie par département, exports"
+            },
+            {
+              "path": "/hr/control",
+              "name": "Contrôle",
+              "desc": "Chaque cycle face à sa pièce au grand livre"
+            },
+            {
+              "path": "/hr/me",
+              "name": "Mon espace RH",
+              "desc": "Le salarié demande ses congés et voit ses soldes"
+            },
+            {
+              "path": "/hr/settings",
+              "name": "Paramètres",
+              "desc": "Règles de paie, rubriques, sorties, comptabilisation, référentiels"
+            }
+          ]
+        },
+        {
+          "type": "p",
+          "text": "Aucun taux légal n'est préenregistré. La société saisit ses cotisations, ses tranches d'impôt et ses indemnités avec leur source officielle. Une autre personne les valide. Sans validation, aucun calcul n'est possible."
+        }
+      ],
+      "children": [
+        {
+          "id": "rh-roles",
+          "title": "Rôles et droits",
+          "blocks": [
+            {
+              "type": "table",
+              "head": [
+                "Rôle",
+                "Ce qu'il fait"
+              ],
+              "rows": [
+                [
+                  "Gestionnaire RH",
+                  "Salariés, mouvements, congés, création d'un cycle. Ne voit pas les montants."
+                ],
+                [
+                  "Approbateur RH",
+                  "Approuve les mouvements, congés, cycles et lots de paiement."
+                ],
+                [
+                  "Gestionnaire de paie",
+                  "Exécute la paie, gère les rémunérations et les banques, prépare les paiements."
+                ],
+                [
+                  "Auditeur RH",
+                  "Consulte tout, sans rien modifier."
+                ],
+                [
+                  "Administrateur RH",
+                  "Règle le module et valide les règles de paie."
+                ]
+              ]
+            },
+            {
+              "type": "p",
+              "text": "L'auteur d'un cycle, d'une variable, d'un mouvement, d'un congé ou d'une règle ne peut pas l'approuver."
+            }
+          ]
+        },
+        {
+          "id": "rh-parametres",
+          "title": "Paramétrer la société",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Identité et logo : Paramètres de la société, onglet « Société ». Le logo s'imprime sur les bulletins.",
+                "« Référentiels et mouvements » : types de contrat, services, postes, motifs.",
+                "« Règles de paie » : pays, devise, cotisations, tranches d'impôt, date d'effet et source. Une autre personne clique sur « Confirmer les barèmes ».",
+                "« Rubriques » : gains, retenues et charges employeur. « Tester la formule » calcule un exemple.",
+                "« Comptabilisation » : un compte manquant bloque le passage de la paie en comptabilité."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rh-salaries",
+          "title": "Salariés et mouvements",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Créez le salarié ou importez un fichier. L'import liste les erreurs avant toute confirmation. Tout changement de salaire, de poste ou de statut passe par un mouvement daté, approuvé par une autre personne. La paie d'un mois utilise la situation de ce mois."
+            }
+          ]
+        },
+        {
+          "id": "rh-conges",
+          "title": "Congés et absences",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Le salarié demande dans « Mon espace RH ». Les RH peuvent saisir pour lui.",
+                "Une demande porte sur un seul mois.",
+                "« Acquérir les congés du mois » et « Ajuster le solde » tiennent les soldes à jour.",
+                "Dans le cycle, « Reprendre les temps approuvés » fait passer les demandes approuvées en paie."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rh-cycle",
+          "title": "Cycle de paie",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez le cycle : période et date de paie.",
+                "Reprenez les temps approuvés et saisissez les variables du mois. Une autre personne approuve chaque variable.",
+                "« Générer les lignes », puis contrôlez les lignes, le bulletin PDF et l'aperçu de l'écriture.",
+                "Faites approuver le cycle par une autre personne. Le précontrôle bloque si une donnée a changé depuis le calcul.",
+                "Comptabilisez. Une erreur se corrige ensuite par une contrepassation ou un cycle de régularisation."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "rh-paiement",
+          "title": "Paiement des salaires",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Une fois pour toutes, décrivez le format de fichier de votre banque.",
+                "Préparez le lot à partir d'un cycle comptabilisé, puis faites-le approuver.",
+                "Générez le fichier et envoyez-le à la banque.",
+                "Saisissez les retours : payé ou rejeté. Une ligne rejetée reste due."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Une avance se demande, s'approuve et se paie dans le même écran. « Proposer la retenue » la récupère dans un cycle brouillon."
+            }
+          ]
+        },
+        {
+          "id": "rh-sortie",
+          "title": "Sortie d'un salarié",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Réglez une fois les indemnités dans Paramètres, « Sortie des salariés ». Une autre personne valide.",
+                "Enregistrez le mouvement de départ et faites-le approuver.",
+                "Dans le cycle du dernier mois, ouvrez « Solde de tout compte ». Les montants deviennent des variables à approuver."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gestion-risques",
+      "title": "Risques",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/risk",
+              "name": "Tableau de bord",
+              "desc": "Registre des risques et carte probabilité × impact"
+            },
+            {
+              "path": "/risk/transactions",
+              "name": "Transactions",
+              "desc": "Évaluations, décisions et actions"
+            },
+            {
+              "path": "/risk/master-data",
+              "name": "Données de base",
+              "desc": "Catégories de risques"
+            },
+            {
+              "path": "/risk/reporting",
+              "name": "Rapports",
+              "desc": "États du registre à exporter"
+            },
+            {
+              "path": "/risk/control",
+              "name": "Contrôle",
+              "desc": "Risques au-delà de l'appétence, jamais évalués, revues et actions en retard"
+            },
+            {
+              "path": "/risk/settings",
+              "name": "Paramètres",
+              "desc": "Échelle, seuils, appétence et délai de revue"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "risk-transactions",
+          "title": "Suivre un risque",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez le risque et sa catégorie.",
+                "« Évaluer » : notez la probabilité et l'impact, d'abord sans les contrôles, puis avec. L'historique est gardé.",
+                "Décidez : traiter, accepter ou clôturer. Accepter et clôturer demandent un motif.",
+                "Ajoutez les actions, avec leur échéance. Un risque ne se clôture pas tant qu'une action est ouverte."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "risk-settings",
+          "title": "Échelle et appétence",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "L'échelle va de 3 à 10 niveaux. Les seuils classent les risques ; l'appétence est la note à ne pas dépasser. Au-delà, le risque apparaît dans Contrôle."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "conformite-audit",
+      "title": "Conformité",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/compliance",
+              "name": "Tableau de bord",
+              "desc": "Taux de conformité, contrôles déficients, tests échus, constats ouverts"
+            },
+            {
+              "path": "/compliance/transactions",
+              "name": "Transactions",
+              "desc": "Contrôles à tester et constats de remédiation"
+            },
+            {
+              "path": "/compliance/master-data",
+              "name": "Données de base",
+              "desc": "Référentiels et contrôles de la société"
+            },
+            {
+              "path": "/compliance/reporting",
+              "name": "Rapports",
+              "desc": "Matrice des contrôles, journal des tests, constats"
+            },
+            {
+              "path": "/compliance/control",
+              "name": "Contrôle",
+              "desc": "Tests échus et constats en retard"
+            },
+            {
+              "path": "/compliance/settings",
+              "name": "Paramètres",
+              "desc": "Règles de clôture des constats"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "compliance-transactions",
+          "title": "Tester un contrôle",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez vos référentiels et vos contrôles, avec leur fréquence.",
+                "« Enregistrer un test » : saisissez le résultat. Un échec demande une explication et peut ouvrir un constat.",
+                "Corrigez, puis « Clôturer le constat ». Par défaut, une autre personne que l'auteur le clôture."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "L'état du contrôle et la date du prochain test sont calculés. Ils ne se saisissent pas."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "centre-de-reporting",
+      "title": "Centre de rapports",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "Pilotage, « Centre de rapports » réunit les liens vers les rapports de tous les modules. Chaque rapport s'ouvre dans son module, avec ses filtres et ses exports."
+        },
+        {
+          "type": "list",
+          "items": [
+            "Finance : états financiers, trésorerie, budget, immobilisations, consolidation.",
+            "Ventes : balance âgée, comptes clients, ventes, CRM.",
+            "Achats et stocks : comptes fournisseurs, achats, stocks, notes de frais.",
+            "RH et gouvernance : paie, projets, conformité, risques."
+          ]
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "administration",
+      "title": "Administration",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/settings",
+              "name": "Paramètres de la société",
+              "desc": "Identité, comptabilisation, TVA, devises, numérotation, modèles de documents, langues"
+            },
+            {
+              "path": "/settings?tab=fiscal",
+              "name": "Exercices et périodes",
+              "desc": "Ouvrir et clôturer les exercices et les périodes"
+            },
+            {
+              "path": "/settings?tab=roles",
+              "name": "Rôles et autorisations",
+              "desc": "Rôles, utilisateurs, invitations, journal"
+            },
+            {
+              "path": "/settings?tab=audit",
+              "name": "Audit et journaux",
+              "desc": "Accès aux journaux de chaque module (menu Gouvernance)"
+            },
+            {
+              "path": "/admin/modules",
+              "name": "Gestion des modules",
+              "desc": "Activer ou désactiver un module"
+            },
+            {
+              "path": "/admin/import",
+              "name": "Import de données",
+              "desc": "Charger des données depuis un fichier"
+            },
+            {
+              "path": "/admin/backups",
+              "name": "Sauvegardes",
+              "desc": "Sauvegarder ou recharger la société"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "parametres-societe",
+          "title": "Paramètres de la société",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "« Société » : raison sociale, IFU, RCCM, adresse, banque et logo. Ils s'impriment sur les pièces.",
+                "« Devises et cours » : cours de référence et cours de la société.",
+                "« Numérotation des pièces » et « Modèles de documents » : numéros et présentation des pièces.",
+                "« Pièces jointes » : catégories, taille et types de fichiers acceptés.",
+                "« Langues et formats » : l'écran s'affiche en français ou en anglais."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "permissions",
+          "title": "Rôles et autorisations",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "« Invitations » : créez un code avec un rôle et une durée. La personne le saisit à sa première connexion.",
+                "« Utilisateurs » : ajoutez ou retirez des rôles.",
+                "« Rôles » : les rôles standard ne se modifient pas. « Nouveau rôle » en crée un, en partant de zéro ou d'une copie."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Une société garde toujours au moins un administrateur. L'onglet « Journal » montre chaque changement."
+            }
+          ]
+        },
+        {
+          "id": "workflow-engine",
+          "title": "Circuits d'approbation",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Chaque module a ses propres seuils et niveaux : achats, factures fournisseurs, notes de frais, budget, paie. L'onglet « Circuits d'approbation » y conduit. Les niveaux s'approuvent dans l'ordre, jamais par l'auteur de la pièce."
+            }
+          ]
+        },
+        {
+          "id": "audit-conformite",
+          "title": "Audit et journaux",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Chaque opération importante est enregistrée avec son auteur et sa date. Les journaux se consultent ; ils ne se modifient pas et ne s'effacent pas."
+            }
+          ]
+        },
+        {
+          "id": "import-donnees",
+          "title": "Import de données",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Choisissez le type de données et téléchargez le modèle CSV.",
+                "Chargez le fichier, associez les colonnes et choisissez le format des nombres.",
+                "Lisez le résultat : lignes ajoutées, ignorées et erreurs."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "sauvegardes",
+          "title": "Sauvegardes",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Cet écran sert aux installations sur site. Dans le nuage, l'hébergeur fait les sauvegardes."
+            },
+            {
+              "type": "list",
+              "items": [
+                "« Sauvegarder la société » crée une archive des données et des fichiers joints.",
+                "Recharger une archive remplace toutes les données actuelles. Il faut le nom exact de la société, un motif et l'accord d'une autre personne."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "module-manager",
+      "title": "Gestion des modules",
+      "blocks": [],
+      "children": [
+        {
+          "id": "module-dependencies",
+          "title": "Activer ou désactiver un module",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "« Activer » montre les modules nécessaires. Ils sont activés ensemble après votre accord.",
+                "« Désactiver » masque le module et garde ses données. C'est refusé si un autre module en dépend.",
+                "L'administration reste toujours active.",
+                "Activer un module ne donne aucun droit : attribuez ensuite les rôles."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "production",
+      "title": "Production",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/production",
+              "name": "Tableau de bord",
+              "desc": "Ordres à traiter, retards, composants manquants, en-cours et fiches à valider"
+            },
+            {
+              "path": "/production/transactions",
+              "name": "Transactions",
+              "desc": "Ordres, Planification, Approbations, Comptabilisation"
+            },
+            {
+              "path": "/production/master-data",
+              "name": "Données de base",
+              "desc": "Nomenclatures, sites, postes, gammes et versions productives"
+            },
+            {
+              "path": "/production/reporting",
+              "name": "Rapports",
+              "desc": "Besoins composants, Temps des gammes, Traçabilité des lots"
+            },
+            {
+              "path": "/production/control",
+              "name": "Contrôle",
+              "desc": "Historique des révisions et des décisions"
+            },
+            {
+              "path": "/production/settings",
+              "name": "Paramètres",
+              "desc": "Règles de gestion, Comptabilisation, Autorisations"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "prod-roles",
+          "title": "Rôles",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Opérateur de production : consulte les ordres et déclare la production.",
+                "Planificateur de production : prépare les fiches, crée et lance les ordres, publie le plan.",
+                "Responsable de production : tout le cycle, avec l'approbation et la clôture. Les réglages restent à l'administrateur."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prod-preparer",
+          "title": "Préparer la fabrication",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Une nomenclature dit quoi consommer, une gamme dit comment fabriquer. Approuvées, elles forment une version productive. Par défaut, une autre personne que le préparateur approuve."
+            },
+            {
+              "type": "p",
+              "text": "Un ordre se crée depuis une version, ou depuis un besoin du programme directeur."
+            }
+          ]
+        },
+        {
+          "id": "prod-ordres",
+          "title": "Exécuter un ordre",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Ouvrez l'ordre, puis « Lancer ». Le coût prévu est figé et les composants sont réservés.",
+                "« Déclarer la production » : quantité, temps, composants et entrée en stock sont proposés ensemble. Corrigez, puis « Enregistrer la production »."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Pour travailler par étapes, utilisez « Tout sortir », « Confirmer une opération », puis « Entrer en stock ». Une erreur s'annule avec un motif."
+            }
+          ]
+        },
+        {
+          "id": "prod-cloture",
+          "title": "Fin de mois et comptabilisation",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Faites la « Fin technique » des ordres terminés, puis « Clôturer ».",
+                "Transactions, « Comptabilisation » : choisissez le mois, puis « Comptabiliser l'en-cours ». L'écriture est contre-passée le lendemain.",
+                "Si le mois est à refaire, annulez avec un motif et recommencez."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arrets",
+      "title": "Arrêts",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/downtime",
+              "name": "Tableau de bord",
+              "desc": "Disponibilité des sept derniers jours et liste « À faire »"
+            },
+            {
+              "path": "/downtime/transactions",
+              "name": "Transactions",
+              "desc": "Déclarer, reprendre et qualifier les arrêts"
+            },
+            {
+              "path": "/downtime/shifts",
+              "name": "Quarts",
+              "desc": "Soumettre, accuser réception et approuver un quart"
+            },
+            {
+              "path": "/downtime/master-data",
+              "name": "Données de base",
+              "desc": "Lignes, Points d'arrêt, Motifs, Quarts"
+            },
+            {
+              "path": "/downtime/reporting",
+              "name": "Rapports",
+              "desc": "Disponibilité, causes et rapports officiels"
+            },
+            {
+              "path": "/downtime/control",
+              "name": "Contrôle",
+              "desc": "Constater la marche et déclarer un arrêt"
+            },
+            {
+              "path": "/downtime/settings",
+              "name": "Paramètres",
+              "desc": "Calcul, Saisie, Approbation et publication"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "arrets-roles",
+          "title": "Rôles",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Opérateur : constate la marche, déclare un arrêt, saisit la reprise et le motif.",
+                "Chef de quart : corrige les heures, approuve ou renvoie un quart.",
+                "Responsable des arrêts : règle le module, rouvre un quart approuvé, publie un rapport officiel."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "arrets-preparer",
+          "title": "Préparer le suivi",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez les lignes, puis les points d'arrêt : une machine suivie, son poste et son équipement.",
+                "Cochez « goulot » si l'arrêt de la machine arrête la ligne. Sans goulot, la disponibilité de la ligne n'est pas calculable.",
+                "Créez les motifs et les quarts."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "arrets-quart",
+          "title": "Pendant le quart",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Au début, cliquez sur « Constater la marche » pour chaque machine qui tourne.",
+                "Une machine s'arrête : « Déclarer un arrêt ». Laissez la reprise vide si elle est encore arrêtée.",
+                "À la reprise, ouvrez l'arrêt et saisissez l'heure et le motif.",
+                "À la fin, « Soumettre le quart ». L'équipe suivante accuse réception et le chef de quart approuve."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "« Créer un avis » prévient la Maintenance depuis l'arrêt."
+            }
+          ]
+        },
+        {
+          "id": "arrets-disponibilite",
+          "title": "Disponibilité, TRS et rapports officiels",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "Un pourcentage seul : tout le temps du quart est prouvé.",
+                "Un intervalle, par exemple entre 82 % et 91 % : une partie du temps n'est pas prouvée.",
+                "« Non calculable » : aucune preuve.",
+                "Le TRS multiplie disponibilité, performance et qualité. Il est éteint au départ et reste provisoire."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "« Préparer un rapport » réunit les quarts approuvés d'une période terminée. Une fois publié, un rapport ne change plus : une correction crée une nouvelle version."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crm",
+      "title": "CRM",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/crm",
+              "name": "Tableau de bord",
+              "desc": "Contacts, pipeline ouvert, valeur pondérée et taux de gain"
+            },
+            {
+              "path": "/crm/opportunities",
+              "name": "Transactions",
+              "desc": "Opportunités et leurs étapes"
+            },
+            {
+              "path": "/crm/reminders",
+              "name": "Rappels et activités",
+              "desc": "Activités à faire, en retard et terminées"
+            },
+            {
+              "path": "/crm/contacts",
+              "name": "Données de base",
+              "desc": "Contacts"
+            },
+            {
+              "path": "/crm/reporting",
+              "name": "Rapports",
+              "desc": "Funnel commercial et prévision pondérée"
+            },
+            {
+              "path": "/crm/control",
+              "name": "Contrôle",
+              "desc": "Historique des rôles et des changements d'étape"
+            },
+            {
+              "path": "/crm/settings",
+              "name": "Paramètres",
+              "desc": "Attribution des rôles du CRM"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "crm-opportunites",
+          "title": "Contacts et opportunités",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez le contact, ou importez un fichier CSV.",
+                "« Nouvelle opportunité » : contact, montant, probabilité et date de clôture prévue.",
+                "Glissez la carte d'une étape à l'autre à mesure que l'affaire avance."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "« Rappels et activités » liste ce qui est à faire et en retard."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "commandes-de-vente",
+      "title": "Commandes de vente",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/sales",
+              "name": "Tableau de bord",
+              "desc": "Devis, commandes et livraisons en cours"
+            },
+            {
+              "path": "/sales/transactions",
+              "name": "Transactions",
+              "desc": "Devis, Commandes, Livraisons, Retours, Comptabilisation"
+            },
+            {
+              "path": "/sales/master-data",
+              "name": "Données de base",
+              "desc": "Clients, catalogue et conditions de paiement"
+            },
+            {
+              "path": "/sales/reporting",
+              "name": "Rapports",
+              "desc": "Chiffre d'affaires par client et par mois, carnet de commandes, marge brute"
+            },
+            {
+              "path": "/sales/control",
+              "name": "Contrôle",
+              "desc": "Pipeline, Délais du cycle, Livré non facturé, Audit"
+            },
+            {
+              "path": "/sales/settings",
+              "name": "Paramètres",
+              "desc": "Contrôle de crédit, délais cibles, numérotation, comptabilisation"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "ventes-cycle",
+          "title": "Du devis à la facture",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez le devis. Son numéro est attribué à l'enregistrement.",
+                "Créez la commande depuis les lignes du devis, en tout ou en partie.",
+                "Confirmez-la. La limite de crédit du client est vérifiée : selon le réglage, le dépassement bloque ou avertit.",
+                "Enregistrez la livraison : c'est elle qui sort les articles du stock.",
+                "« Préparer la facture » crée un brouillon dans Comptes clients, à vérifier puis à émettre."
+              ]
+            }
+          ]
+        },
+        {
+          "id": "ventes-retours",
+          "title": "Retours clients",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "« Retour », sur une livraison terminée, fait rentrer les articles en stock. Si la livraison était facturée, l'avoir peut être créé en même temps. L'onglet « Livré non facturé » du Contrôle montre ce qui reste à facturer."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notes-de-frais",
+      "title": "Notes de frais",
+      "blocks": [
+        {
+          "type": "screens",
+          "rows": [
+            {
+              "path": "/expenses",
+              "name": "Tableau de bord",
+              "desc": "Notes à approuver, à comptabiliser et à rembourser"
+            },
+            {
+              "path": "/expenses/transactions",
+              "name": "Transactions",
+              "desc": "Notes, À approuver, Comptabilisation, Avances"
+            },
+            {
+              "path": "/expenses/master-data",
+              "name": "Données de base",
+              "desc": "Catégories de frais et barèmes"
+            },
+            {
+              "path": "/expenses/reporting",
+              "name": "Rapports",
+              "desc": "Dépenses par catégorie, par salarié et par mois"
+            },
+            {
+              "path": "/expenses/control",
+              "name": "Contrôle",
+              "desc": "Retards d'approbation, notes en attente et décisions"
+            },
+            {
+              "path": "/expenses/settings",
+              "name": "Paramètres",
+              "desc": "Règles, approbation, comptabilisation, rôles"
+            }
+          ]
+        }
+      ],
+      "children": [
+        {
+          "id": "frais-cycle",
+          "title": "De la dépense au remboursement",
+          "blocks": [
+            {
+              "type": "steps",
+              "items": [
+                "Créez la note et ses lignes : catégorie, montant TTC, justificatif. Les kilomètres et indemnités journalières suivent les barèmes.",
+                "Soumettez. Chaque niveau approuve dans l'ordre, jamais l'auteur.",
+                "La comptabilité passe l'écriture, puis rembourse. Les avances déjà versées sont déduites."
+              ]
+            },
+            {
+              "type": "p",
+              "text": "Sans droit particulier, chacun ne voit que ses propres notes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faq",
+      "title": "FAQ",
+      "blocks": [
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Un module n'apparaît pas dans le menu. Pourquoi ?",
+              "a": "Il est désactivé pour la société ou vous n'y avez pas accès. Voyez votre administrateur : Gestion des modules, puis Rôles et autorisations."
+            },
+            {
+              "q": "Le bouton « Approuver » est absent ou grisé. Pourquoi ?",
+              "a": "Vous êtes l'auteur de la pièce, un niveau précédent n'a pas encore approuvé, ou il vous manque le droit."
+            },
+            {
+              "q": "Comment corriger une pièce déjà validée ?",
+              "a": "Une facture émise se corrige par un avoir, une écriture passée par une contre-passation, un règlement par une annulation avec motif."
+            },
+            {
+              "q": "Un message dit que la période est close. Que faire ?",
+              "a": "Choisissez une date dans une période ouverte, ou demandez la réouverture dans Exercices et périodes. Elle exige un droit et un motif."
+            },
+            {
+              "q": "Un message dit qu'un compte n'est pas paramétré. Que faire ?",
+              "a": "Le message nomme le compte manquant. Choisissez-le dans les Paramètres du module, onglet « Comptabilisation »."
+            },
+            {
+              "q": "Comment exporter une liste ?",
+              "a": "Utilisez le bouton d'export au-dessus de la liste. Les formats proposés dépendent de l'écran : Excel, CSV ou PDF."
+            },
+            {
+              "q": "Comment afficher l'application en anglais ?",
+              "a": "Avec le bouton de langue de la barre du haut, ou dans Paramètres de la société, « Langues et formats »."
+            },
+            {
+              "q": "Comment ajouter un collègue ?",
+              "a": "L'administrateur crée un code dans Rôles et autorisations, « Invitations ». Le collègue le saisit à sa première connexion."
+            }
+          ]
+        }
+      ],
+      "children": []
+    }
+  ]
+}

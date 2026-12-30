@@ -9,6 +9,7 @@ import { ALL_CRM_ROLES } from "@/lib/crm-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiDelete, apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client";
 import { moduleRpc } from "@/api/rpc";
+import { tr } from "@/i18n";
 
 export type CrmContact = {
   id: string;
@@ -118,7 +119,7 @@ export function useUpsertContact() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success("Contact enregistré");
+      toast.success(tr("crm:messages.contact_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -134,7 +135,7 @@ export function useDeleteContact() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success("Contact supprimé");
+      toast.success(tr("crm:messages.contact_deleted"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -146,14 +147,14 @@ export function useBulkUpdateContacts() {
   return useMutation({
     mutationFn: async (input: { ids: string[]; patch: Pick<CrmContact, "status"> }) => {
       if (isApiEnabled()) { if (input.ids.length) await apiPost("/api/v1/crm/contacts/bulk-update", input); return; }
-      if (!tenantId) throw new Error("Société active introuvable");
+      if (!tenantId) throw new Error(tr("crm:messages.no_company"));
       if (input.ids.length === 0) return;
       const { error } = await supabase.from("crm_contacts" as never).update(input.patch as never).eq("tenant_id", tenantId).in("id", input.ids);
       if (error) throw error;
     },
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success(`${input.ids.length} contact(s) mis à jour`);
+      toast.success(tr("crm:messages.contacts_updated", { count: input.ids.length }));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -165,14 +166,14 @@ export function useBulkDeleteContacts() {
   return useMutation({
     mutationFn: async (ids: string[]) => {
       if (isApiEnabled()) { if (ids.length) await apiPost("/api/v1/crm/contacts/bulk-delete", { ids }); return; }
-      if (!tenantId) throw new Error("Société active introuvable");
+      if (!tenantId) throw new Error(tr("crm:messages.no_company"));
       if (ids.length === 0) return;
       const { error } = await supabase.from("crm_contacts" as never).delete().eq("tenant_id", tenantId).in("id", ids);
       if (error) throw error;
     },
     onSuccess: (_data, ids) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success(`${ids.length} contact(s) supprimé(s)`);
+      toast.success(tr("crm:messages.contacts_deleted", { count: ids.length }));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -223,7 +224,7 @@ export function useUpsertOpportunity() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Opportunité enregistrée");
+      toast.success(tr("crm:messages.opportunity_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -258,7 +259,7 @@ export function useDeleteOpportunity() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
-      toast.success("Opportunité supprimée");
+      toast.success(tr("crm:messages.opportunity_deleted"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -301,7 +302,7 @@ export function useCreateActivity() {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Activité enregistrée");
+      toast.success(tr("crm:messages.activity_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -317,7 +318,7 @@ export function useBulkUpdateOpportunities() {
       patch: Partial<Pick<CrmOpportunity, "stage" | "owner_id" | "status" | "probability">>;
     }) => {
       if (isApiEnabled()) { if (input.ids.length) await apiPost("/api/v1/crm/opportunities/bulk-update", input); return; }
-      if (!tenantId) throw new Error("Société active introuvable");
+      if (!tenantId) throw new Error(tr("crm:messages.no_company"));
       if (input.ids.length === 0) return;
       const { error } = await supabase
         .from("crm_opportunities" as never)
@@ -329,7 +330,7 @@ export function useBulkUpdateOpportunities() {
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success(`${v.ids.length} opportunité(s) mises à jour`);
+      toast.success(tr("crm:messages.opportunities_updated", { count: v.ids.length }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -350,7 +351,7 @@ export function useBulkInsertContacts() {
     },
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success(`${r?.inserted ?? 0} contact(s) importé(s)`);
+      toast.success(tr("crm:messages.contacts_imported", { count: r?.inserted ?? 0 }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -399,7 +400,7 @@ export function useCompleteActivity() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-reminders"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Rappel marqué comme terminé");
+      toast.success(tr("crm:messages.reminder_done"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -477,14 +478,14 @@ export function useAssignCrmRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success(v.action === "grant" ? "Rôle attribué" : "Rôle révoqué");
+      toast.success(v.action === "grant" ? tr("crm:messages.role_granted") : tr("crm:messages.role_revoked"));
     },
     onError: (e: Error) => {
       const msg = e.message?.includes("SOD")
-        ? "Conflit de séparation des tâches (Agent ⇄ Manager)"
+        ? tr("crm:messages.sod_conflict")
         : e.message?.includes("FORBIDDEN")
-        ? "Réservé aux administrateurs CRM"
-        : e.message || "Erreur lors de l'attribution";
+        ? tr("crm:messages.admins_only")
+        : e.message || tr("crm:messages.role_error");
       toast.error(msg);
     },
   });
@@ -533,17 +534,17 @@ export function useConvertOpportunityToQuote() {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
       qc.invalidateQueries({ queryKey: ["quotations"] });
-      toast.success("Opportunité convertie en devis");
+      toast.success(tr("crm:messages.converted_to_quote"));
     },
     onError: (e: Error) => {
       const m = e.message || "";
       const msg =
-        m.includes("opportunity_not_won") ? "L'opportunité doit être au stade « Gagnée »" :
-        m.includes("customer_required") ? "Sélectionnez un client pour la conversion" :
-        m.includes("customer_invalid_tenant") ? "Client invalide pour ce tenant" :
-        m.includes("insufficient_role") ? "Action réservée aux Manager/Admin CRM" :
-        m.includes("opportunity_not_found") ? "Opportunité introuvable" :
-        m || "Échec de la conversion";
+        m.includes("opportunity_not_won") ? tr("crm:messages.not_won") :
+        m.includes("customer_required") ? tr("crm:messages.customer_required") :
+        m.includes("customer_invalid_tenant") ? tr("crm:messages.customer_invalid") :
+        m.includes("insufficient_role") ? tr("crm:messages.manager_only") :
+        m.includes("opportunity_not_found") ? tr("crm:messages.opportunity_not_found") :
+        m || tr("crm:messages.conversion_failed");
       toast.error(msg);
     },
   });
@@ -563,16 +564,16 @@ export function useConvertQuoteToSo() {
       qc.invalidateQueries({ queryKey: ["sales_orders"] });
       qc.invalidateQueries({ queryKey: ["crm-opp-quote"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Devis converti en bon de commande");
+      toast.success(tr("crm:messages.converted_to_order"));
     },
     onError: (e: Error) => {
       const m = e.message || "";
       const msg =
-        m.includes("quote_status_invalid") ? "Statut devis invalide pour conversion" :
-        m.includes("insufficient_role") ? "Permission ventes requise (confirm)" :
-        m.includes("quote_not_found") ? "Devis introuvable" :
-        m.includes("tenant_mismatch") ? "Tenant invalide" :
-        m || "Échec de la conversion";
+        m.includes("quote_status_invalid") ? tr("crm:messages.quote_status_invalid") :
+        m.includes("insufficient_role") ? tr("crm:messages.sales_permission") :
+        m.includes("quote_not_found") ? tr("crm:messages.quote_not_found") :
+        m.includes("tenant_mismatch") ? tr("crm:messages.tenant_invalid") :
+        m || tr("crm:messages.conversion_failed");
       toast.error(msg);
     },
   });

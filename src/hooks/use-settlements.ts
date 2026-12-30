@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiPost, isApiEnabled } from "@/api/client";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
 import type { Allocation, SettlementKind } from "@/lib/settlement";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 export type SettlementInput = {
   partyId: string;
@@ -38,7 +40,7 @@ export function useRecordSettlement(kind: SettlementKind) {
             faites += 1;
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
-            throw new Error(faites ? `${faites} imputation(s) enregistrée(s), puis refus : ${msg}` : msg);
+            throw faites ? await catalogError("receivables", () => tr("receivables:messages.allocations_then_refused", { count: faites, message: msg })) : new Error(msg);
           }
         }
         return;
@@ -64,7 +66,7 @@ export function useRecordSettlement(kind: SettlementKind) {
       qc.invalidateQueries({ queryKey: [kind === "ar" ? "ar-invoices" : "ap-invoices"] });
       qc.invalidateQueries({ queryKey: [kind === "ar" ? "ar-payments" : "ap-payments"] });
       invalidateTreasury(qc);
-      toast.success(`${kind === "ar" ? "Encaissement" : "Paiement"} enregistré sur ${s.allocations.length} facture(s)`);
+      withCatalog("receivables", () => toast.success(kind === "ar" ? tr("receivables:messages.receipt_on_invoices", { count: s.allocations.length }) : tr("receivables:messages.payment_on_invoices", { count: s.allocations.length })));
     },
     onError: (e: Error) => toast.error(e.message),
   });

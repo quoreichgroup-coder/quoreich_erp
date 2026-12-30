@@ -972,5 +972,30 @@
     "note_stock": "Coût du stock non modifiable : resté en charge",
     "note_gone": "Plus rien en stock",
     "note_periodic": "Inventaire intermittent : coût seulement"
+  },
+  "messages": {
+    "supplier_created": "Fournisseur créé",
+    "supplier_change_refused": "Modification refusée : réservée à l'administrateur, au comptable et aux acheteurs.",
+    "supplier_updated": "Fournisseur mis à jour",
+    "bank_validated": "Coordonnées bancaires validées",
+    "supplier_delete_refused": "Suppression refusée : réservée à l'administrateur et au comptable (un fournisseur cité par une pièce se désactive).",
+    "supplier_deleted": "Fournisseur supprimé",
+    "ap_invoice_created": "Facture AP créée",
+    "payment_saved": "Paiement enregistré",
+    "settings_refused": "Modification refusée : droit « ap.settings » requis.",
+    "settings_updated": "Paramètres mis à jour",
+    "series_updated": "Série mise à jour",
+    "method_saved": "Mode de paiement enregistré",
+    "withholding_refused": "Catégorie non enregistrée (droit « Paramètres des comptes fournisseurs » requis)",
+    "rate_saved": "Taux enregistré",
+    "invoice_not_deletable": "Facture introuvable ou non supprimable.",
+    "invoice_deleted": "Facture supprimée",
+    "invoice_submitted_one": "Facture soumise : {{count}} niveau d'approbation",
+    "invoice_submitted_other": "Facture soumise : {{count}} niveaux d'approbation",
+    "level_approved": "Niveau approuvé",
+    "invoice_rejected": "Facture rejetée",
+    "line_required": "Au moins une ligne de facture",
+    "supplier_invoice_updated": "Facture fournisseur modifiée",
+    "supplier_invoice_created": "Facture fournisseur créée"
   }
 }

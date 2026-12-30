@@ -8,6 +8,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Download, FileDown, AlertTriangle, ShieldAlert } from "lucide-react";
 import type { AuditPreview } from "@/lib/crm-audit-export";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 type Props = {
   open: boolean;
@@ -20,11 +22,12 @@ type Props = {
 export default function CrmAuditExportPreviewDialog({
   open, onClose, preview, onConfirmCsv, onConfirmPdf,
 }: Props) {
+  useTranslation("crm");
   if (!preview) return null;
   const limited = preview.rows.slice(0, 20);
   const title = preview.kind === "roles"
-    ? "Prévisualisation export — Audit des rôles CRM"
-    : "Prévisualisation export — Étapes & assignations CRM";
+    ? tr("crm:preview.title_roles")
+    : tr("crm:preview.title_stages");
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -36,19 +39,19 @@ export default function CrmAuditExportPreviewDialog({
         <div className="space-y-3 text-xs">
           <div className="flex items-center gap-2 flex-wrap">
             <Badge variant="outline" className="text-[11px]">
-              {preview.totalCount} ligne(s)
+              {tr("crm:preview.rows", { count: preview.totalCount })}
             </Badge>
             <Badge variant="outline" className="text-[11px]">
-              {preview.columns.length} colonne(s)
+              {tr("crm:preview.columns", { count: preview.columns.length })}
             </Badge>
             {preview.maskedFields.length > 0 && (
               <Badge variant="destructive" className="text-[11px]">
-                <ShieldAlert className="w-3 h-3 mr-1" /> {preview.maskedFields.length} champ(s) masqué(s)
+                <ShieldAlert className="w-3 h-3 mr-1" /> {tr("crm:preview.masked", { count: preview.maskedFields.length })}
               </Badge>
             )}
             {preview.totalCount > limited.length && (
               <Badge variant="secondary" className="text-[11px]">
-                Aperçu : {limited.length}/{preview.totalCount}
+                {tr("crm:preview.shown", { shown: limited.length, total: preview.totalCount })}
               </Badge>
             )}
           </div>
@@ -56,9 +59,9 @@ export default function CrmAuditExportPreviewDialog({
           {preview.warning && (
             <Alert variant="destructive">
               <AlertTriangle className="w-4 h-4" />
-              <AlertTitle className="text-xs">Données sensibles masquées</AlertTitle>
+              <AlertTitle className="text-xs">{tr("crm:preview.sensitive")}</AlertTitle>
               <AlertDescription className="text-xs">
-                {preview.warning} Demandez le rôle « Auditeur CRM » ou « Manager » pour exporter les valeurs en clair.
+                {preview.warning} {tr("crm:preview.ask_role")}
               </AlertDescription>
             </Alert>
           )}
@@ -66,7 +69,7 @@ export default function CrmAuditExportPreviewDialog({
           {preview.blockedReason && (
             <Alert variant="destructive">
               <ShieldAlert className="w-4 h-4" />
-              <AlertTitle className="text-xs">Export indisponible</AlertTitle>
+              <AlertTitle className="text-xs">{tr("crm:preview.unavailable")}</AlertTitle>
               <AlertDescription className="text-xs">{preview.blockedReason}</AlertDescription>
             </Alert>
           )}
@@ -74,12 +77,12 @@ export default function CrmAuditExportPreviewDialog({
           {preview.totalCount === 0 ? (
             <Alert>
               <AlertDescription className="text-xs">
-                Aucune ligne à exporter pour les filtres et permissions actuels.
+                {tr("crm:preview.empty")}
               </AlertDescription>
             </Alert>
           ) : (
             <ScrollArea className="h-72 border rounded">
-              <Table aria-label="Aperçu de l’audit CRM">
+              <Table aria-label={tr("crm:preview.table")}>
                 <TableHeader>
                   <TableRow>
                     {preview.columns.map((c) => (
@@ -104,20 +107,20 @@ export default function CrmAuditExportPreviewDialog({
         </div>
 
         <DialogFooter>
-          <Button size="sm" variant="outline" onClick={onClose}>Annuler</Button>
+          <Button size="sm" variant="outline" onClick={onClose}>{tr("common:actions.cancel")}</Button>
           <Button
             size="sm" variant="outline"
             disabled={!preview.canExport || preview.totalCount === 0}
             onClick={onConfirmCsv}
           >
-            <Download className="w-3 h-3 mr-1" /> Télécharger CSV
+            <Download className="w-3 h-3 mr-1" /> {tr("crm:preview.download_csv")}
           </Button>
           <Button
             size="sm"
             disabled={!preview.canExport || preview.totalCount === 0}
             onClick={onConfirmPdf}
           >
-            <FileDown className="w-3 h-3 mr-1" /> Télécharger PDF
+            <FileDown className="w-3 h-3 mr-1" /> {tr("crm:preview.download_pdf")}
           </Button>
         </DialogFooter>
       </DialogContent>

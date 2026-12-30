@@ -4,6 +4,8 @@
 
 import { ROLE_LABELS, type CrmRole, type CrmPerms, canDo } from "@/lib/crm-roles";
 import type { CrmActivity, CrmRoleAuditRow } from "@/hooks/use-crm-data";
+import { formatDateTime } from "@/lib/locale-format";
+import { tr } from "@/i18n";
 
 export type AuditExportKind = "roles" | "stages";
 
@@ -37,20 +39,20 @@ export function buildRoleAuditPreview(
   rows: CrmRoleAuditRow[],
 ): AuditPreview {
   const sensitive = canDo(perms, "view_sensitive");
-  const masked = sensitive ? [] : ["Utilisateur cible", "Par", "Motif"];
+  const masked = sensitive ? [] : [tr("crm:audit.target_user"), tr("crm:audit.by"), tr("crm:audit.reason")];
   return {
     kind: "roles",
     columns: [
-      { key: "date", header: "Date" },
-      { key: "action", header: "Action" },
-      { key: "role", header: "Rôle" },
-      { key: "target_user", header: "Utilisateur cible" },
-      { key: "performed_by", header: "Par" },
-      { key: "reason", header: "Motif" },
+      { key: "date", header: tr("crm:shared.date") },
+      { key: "action", header: tr("crm:shared.action") },
+      { key: "role", header: tr("crm:shared.role") },
+      { key: "target_user", header: tr("crm:audit.target_user") },
+      { key: "performed_by", header: tr("crm:audit.by") },
+      { key: "reason", header: tr("crm:audit.reason") },
     ],
     rows: rows.map((r) => ({
-      date: new Date(r.created_at).toLocaleString("fr-FR"),
-      action: r.action === "grant" ? "Attribué" : "Révoqué",
+      date: formatDateTime(r.created_at, undefined, undefined, true),
+      action: r.action === "grant" ? tr("crm:audit.granted") : tr("crm:audit.revoked"),
       role: ROLE_LABELS[r.role as CrmRole] ?? r.role,
       target_user: maskUser(perms, r.target_user_id),
       performed_by: maskUser(perms, r.performed_by),
@@ -60,11 +62,11 @@ export function buildRoleAuditPreview(
     maskedFields: masked,
     warning: sensitive
       ? null
-      : `Champs masqués (rôle « view_sensitive » requis) : ${masked.join(", ")}.`,
+      : tr("crm:audit.masked_fields", { fields: masked.join(", ") }),
     canExport: canDo(perms, "export"),
     blockedReason: canDo(perms, "export")
       ? null
-      : "Export verrouillé — rôle « export » requis (Manager, Auditeur ou Admin CRM).",
+      : tr("crm:audit.export_locked"),
   };
 }
 
@@ -73,17 +75,17 @@ export function buildStageAuditPreview(
   rows: CrmActivity[],
 ): AuditPreview {
   const sensitive = canDo(perms, "view_sensitive");
-  const masked = sensitive ? [] : ["Changement", "Par"];
+  const masked = sensitive ? [] : [tr("crm:audit.change"), tr("crm:audit.by")];
   return {
     kind: "stages",
     columns: [
-      { key: "date", header: "Date" },
-      { key: "opportunity", header: "Opportunité" },
-      { key: "subject", header: "Changement" },
-      { key: "by", header: "Par" },
+      { key: "date", header: tr("crm:shared.date") },
+      { key: "opportunity", header: tr("crm:shared.opportunity") },
+      { key: "subject", header: tr("crm:audit.change") },
+      { key: "by", header: tr("crm:audit.by") },
     ],
     rows: rows.map((a) => ({
-      date: new Date(a.created_at).toLocaleString("fr-FR"),
+      date: formatDateTime(a.created_at, undefined, undefined, true),
       opportunity: a.opportunity_id ? `${a.opportunity_id.slice(0, 8)}…` : "—",
       subject: maskSubject(perms, a.subject),
       by: maskUser(perms, a.created_by),
@@ -92,10 +94,10 @@ export function buildStageAuditPreview(
     maskedFields: masked,
     warning: sensitive
       ? null
-      : `Champs masqués (rôle « view_sensitive » requis) : ${masked.join(", ")}.`,
+      : tr("crm:audit.masked_fields", { fields: masked.join(", ") }),
     canExport: canDo(perms, "export"),
     blockedReason: canDo(perms, "export")
       ? null
-      : "Export verrouillé — rôle « export » requis (Manager, Auditeur ou Admin CRM).",
+      : tr("crm:audit.export_locked"),
   };
 }

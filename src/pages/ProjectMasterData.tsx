@@ -42,7 +42,7 @@ export function ProjectDialog({ project, onClose }: { project: Project | null; o
         </DialogHeader>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1"><label htmlFor="pj-code" className="text-xs font-medium">{tr("projects:master.code_label")}</label>
-            <Input id="pj-code" className="h-8 text-xs" disabled={!!project} value={f.project_code} onChange={(e) => set("project_code", e.target.value)} placeholder="CHANTIER-01" /></div>
+            <Input id="pj-code" className="h-8 text-xs" disabled={!!project} value={f.project_code} onChange={(e) => set("project_code", e.target.value)} placeholder={tr("projects:master.code_example")} /></div>
           <div className="space-y-1"><label htmlFor="pj-name" className="text-xs font-medium">{tr("projects:master.name_label")}</label>
             <Input id="pj-name" className="h-8 text-xs" value={f.name} onChange={(e) => set("name", e.target.value)} /></div>
           <div className="space-y-1 col-span-1 sm:col-span-2"><label htmlFor="pj-customer" className="text-xs font-medium">{tr("projects:shared.customer")}</label>

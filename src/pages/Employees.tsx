@@ -165,7 +165,7 @@ export default function Employees() {
             placeholder={tr("hr:employees.rechercher")} value={q} onChange={(e) => { setQ(e.target.value); table.setPage(0); }}
             className="h-8 text-xs w-[220px] max-w-full"
           />
-        <ExportButtons pdf={false} label={tr("hr:employees.salaries")} rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName="Annuaire RH" disabled={!canExport || isError} />
+        <ExportButtons pdf={false} label={tr("hr:employees.salaries")} rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName={tr("hr:employees.directory_sheet")} disabled={!canExport || isError} />
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setImportOpen(true)}><Upload className="w-3 h-3" />{tr("hr:employees.importer_csv")}</Button>}
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setUpdateImportOpen(true)}>{tr("hr:employees.mise_a_jour_csv")}</Button>}
           {perms.canCreateEmployeeMovement && selectedIds.length > 0 && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkOpen(true)}><Layers className="w-3 h-3" />{tr("hr:employees.mouvement")}{selectedIds.length})</Button>}
@@ -189,7 +189,7 @@ export default function Employees() {
               </DialogHeader>
               {editing && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">{tr("hr:employees.matricule")}</Label><Input id={`${designFieldId}-0`} value={editing.id ? editing.matricule ?? "" : "Généré à l’enregistrement"} disabled className="h-8 text-xs"/><span className="text-[10px] text-muted-foreground">{tr("hr:employees.format_configurable_dans_parametres_rh_m")}</span></div>
+                  <div className="space-y-1"><Label htmlFor={`${designFieldId}-0`} className="text-[10px] uppercase text-muted-foreground">{tr("hr:employees.matricule")}</Label><Input id={`${designFieldId}-0`} value={editing.id ? editing.matricule ?? "" : tr("hr:employees.generated_on_save")} disabled className="h-8 text-xs"/><span className="text-[10px] text-muted-foreground">{tr("hr:employees.format_configurable_dans_parametres_rh_m")}</span></div>
                   <RefField label={tr("hr:employees.contrat_2")} kind="contract_type" options={refsOf("contract_type")} value={editing.contract_type} disabled={!!editing.id} onChange={(v) => setEditing({ ...editing, contract_type: v })} />
                   <Field label={tr("hr:employees.prenom")} value={editing.first_name} onChange={(v) => setEditing({ ...editing, first_name: v })} />
                   <Field label={tr("hr:employees.nom")} value={editing.last_name} onChange={(v) => setEditing({ ...editing, last_name: v })} />
@@ -199,14 +199,14 @@ export default function Employees() {
                   <RefField label={tr("hr:employees.service")} kind="department" options={refsOf("department")} value={editing.department ?? ""} disabled={!!editing.id} onChange={(v) => setEditing({ ...editing, department: v })} />
                   <Field label={tr("hr:employees.date_d_embauche_2")} type="date" value={editing.hire_date ?? ""} disabled={!!editing.id} onChange={(v) => setEditing({ ...editing, hire_date: v })} />
                   <div className="space-y-1"><Label htmlFor="emp-status" className="text-[10px] uppercase text-muted-foreground">{tr("hr:employees.statut")}</Label>
-                    <Input id="emp-status" value={editing.id ? STATUS_LABELS[editing.status ?? ""] ?? editing.status ?? "" : "Selon Paramètres RH · Matricules"} disabled className="h-8 text-xs" />
+                    <Input id="emp-status" value={editing.id ? STATUS_LABELS[editing.status ?? ""] ?? editing.status ?? "" : tr("hr:employees.status_from_settings")} disabled className="h-8 text-xs" />
                     <span className="text-[10px] text-muted-foreground">{tr("hr:employees.evolue_ensuite_par_mouvement_rh_suspensi")}</span></div>
                   <div className="space-y-1">
                     <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">{tr("hr:employees.devise_du_salaire")}</Label>
                     <Input id={`${designFieldId}-1`} value={editing.currency ?? ""} disabled className="h-8 text-xs" aria-label={tr("hr:employees.devise_du_salaire")} />
                   </div>
                   <Field
-                    label={tr("hr:employees.salaire_de_base_v", { v: editing.currency || "devise non configurée" })} type="number"
+                    label={tr("hr:employees.salaire_de_base_v", { v: editing.currency || tr("hr:employees.currency_not_set") })} type="number"
                     value={String(editing.base_salary ?? 0)}
                     visible={perms.canViewSensitive || perms.canManageCompensation}
                     disabled={!!editing.id || !perms.canManageCompensation}

@@ -10,6 +10,9 @@ import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { allPages } from "@/lib/all-pages";
 import { isIssuedInvoice, remainingToDeliver, revenueEntries, type BacklogLine, type ReportCreditNote, type ReportInvoice } from "@/lib/sales-reporting";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
+import { lazyValue } from "@/i18n/lazy-value";
 
 /** Sales reads its own delivery lookup; no Inventory module permission is needed. */
 export function useSalesDeliveryWarehouses() {
@@ -290,11 +293,11 @@ export function useUpdateSalesSettings() {
         .select("tenant_id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Modification refusée : droit « Modifier les paramètres des ventes » requis, ou la société n'a pas de configuration.");
+      if (!data) throw await catalogError("sales", () => tr("sales:messages.settings_refused"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-settings"] });
-      toast.success("Paramètres enregistrés");
+      withCatalog("sales", () => toast.success(tr("sales:messages.settings_saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -339,7 +342,7 @@ export function useUpdateSalesNumberingSeries() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-numbering-series", tenantId] });
-      toast.success("Série de numérotation enregistrée");
+      withCatalog("sales", () => toast.success(tr("sales:messages.series_saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -385,7 +388,7 @@ export function useCreateQuotation() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["quotations"] });
-      toast.success("Devis créé");
+      withCatalog("sales", () => toast.success(tr("sales:messages.quote_created")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -408,7 +411,7 @@ export function useCreateSalesOrder() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
-      toast.success("Commande créée");
+      withCatalog("sales", () => toast.success(tr("sales:messages.order_created")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -429,7 +432,7 @@ export function useCreateOrderFromQuote() {
       qc.invalidateQueries({ queryKey: ["quotations"] });
       qc.invalidateQueries({ queryKey: ["quote-lines"] });
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
-      toast.success("Commande créée depuis le devis");
+      withCatalog("sales", () => toast.success(tr("sales:messages.order_from_quote")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -438,14 +441,14 @@ export function useCreateOrderFromQuote() {
 /** V46 : modifier / supprimer un devis ou une commande tant qu'ils ne sont pas engagés. */
 type SalesLineInput = PriceSnapshot & { description: string; quantity: number | string; unit_price: number | string; discount_pct?: number | string; tax_code_id?: string | null };
 
-function salesMutation<T>(fn: (input: T) => Promise<void>, success: string, keys: string[]) {
+function salesMutation<T>(fn: (input: T) => Promise<void>, success: () => string, keys: string[]) {
   return function useIt() {
     const qc = useQueryClient();
     return useMutation({
       mutationFn: fn,
       onSuccess: () => {
         for (const k of keys) qc.invalidateQueries({ queryKey: [k] });
-        toast.success(success);
+        withCatalog("sales", () => toast.success(success()));
       },
       onError: (e: Error) => toast.error(e.message),
     });
@@ -460,25 +463,25 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 export const useUpdateQuotation = salesMutation(
   (i: { id: string; customer_id: string; quote_date: string; valid_until: string; lines: SalesLineInput[] }) =>
     rpc("update_sales_quotation", { _quote_id: i.id, _customer_id: i.customer_id, _quote_date: i.quote_date, _valid_until: i.valid_until, _lines: i.lines }),
-  "Devis modifié", ["quotations", "quote-lines"]);
+  () => tr("sales:messages.quote_updated"), ["quotations", "quote-lines"]);
 export const useDeleteQuotation = salesMutation(
-  (id: string) => rpc("delete_sales_quotation", { _quote_id: id }), "Devis supprimé", ["quotations"]);
+  (id: string) => rpc("delete_sales_quotation", { _quote_id: id }), () => tr("sales:messages.quote_deleted"), ["quotations"]);
 export const useUpdateSalesOrder = salesMutation(
   (i: { id: string; order_date: string; lines: SalesLineInput[] }) =>
     rpc("update_sales_order", { _so_id: i.id, _order_date: i.order_date, _lines: i.lines }),
-  "Commande modifiée", ["sales-orders", "so-lines"]);
+  () => tr("sales:messages.order_updated"), ["sales-orders", "so-lines"]);
 export const useDeleteSalesOrder = salesMutation(
-  (id: string) => rpc("delete_sales_order", { _so_id: id }), "Commande supprimée", ["sales-orders", "quotations", "quote-lines"]);
+  (id: string) => rpc("delete_sales_order", { _so_id: id }), () => tr("sales:messages.order_deleted"), ["sales-orders", "quotations", "quote-lines"]);
 
 /**
  * Actions groupées sur les pièces de vente (une fonction contrôlée par pièce ; un refus n'arrête pas
  * les suivantes et il est rapporté avec le message de la base).
  */
 const BULK = {
-  deleteQuotes: { rpc: "delete_sales_quotation", arg: "_quote_id", done: "devis supprimé(s)", keys: ["quotations"] },
-  confirmOrders: { rpc: "confirm_so", arg: "_so_id", done: "commande(s) confirmée(s)", keys: ["sales-orders", "stock-projection", "replenishment-rule-scope"] },
-  deleteOrders: { rpc: "delete_sales_order", arg: "_so_id", done: "commande(s) supprimée(s)", keys: ["sales-orders", "quotations", "quote-lines", "stock-projection", "replenishment-rule-scope"] },
-  invoiceDeliveries: { rpc: "invoice_from_delivery", arg: "_dn_id", done: "facture(s) brouillon préparée(s)", keys: ["delivery-notes", "ar-invoices"] },
+  deleteQuotes: { rpc: "delete_sales_quotation", arg: "_quote_id", done: (count: number) => tr("sales:messages.bulk_quotes_deleted", { count }), keys: ["quotations"] },
+  confirmOrders: { rpc: "confirm_so", arg: "_so_id", done: (count: number) => tr("sales:messages.bulk_orders_confirmed", { count }), keys: ["sales-orders", "stock-projection", "replenishment-rule-scope"] },
+  deleteOrders: { rpc: "delete_sales_order", arg: "_so_id", done: (count: number) => tr("sales:messages.bulk_orders_deleted", { count }), keys: ["sales-orders", "quotations", "quote-lines", "stock-projection", "replenishment-rule-scope"] },
+  invoiceDeliveries: { rpc: "invoice_from_delivery", arg: "_dn_id", done: (count: number) => tr("sales:messages.bulk_invoices_prepared", { count }), keys: ["delivery-notes", "ar-invoices"] },
 } as const;
 
 export function useBulkSales() {
@@ -496,8 +499,10 @@ export function useBulkSales() {
     },
     onSuccess: ({ ok, echecs }, v) => {
       for (const k of BULK[v.action].keys) qc.invalidateQueries({ queryKey: [k] });
-      if (ok) toast.success(`${ok} ${BULK[v.action].done}`);
-      if (echecs.length) toast.error(`${echecs.length} refus`, { description: [...new Set(echecs)].join(" · ") });
+      withCatalog("sales", () => {
+        if (ok) toast.success(BULK[v.action].done(ok));
+        if (echecs.length) toast.error(tr("sales:messages.refusals", { count: echecs.length }), { description: [...new Set(echecs)].join(" · ") });
+      });
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -581,7 +586,7 @@ export function useCreateCustomerReturn() {
     },
     onSuccess: (_d, v) => {
       for (const k of RETURN_KEYS) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(v.withCreditNote ? "Retour enregistré, stock ré-entré et avoir émis" : "Retour enregistré, stock ré-entré");
+      withCatalog("sales", () => toast.success(v.withCreditNote ? tr("sales:messages.return_saved_credited") : tr("sales:messages.return_saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -594,7 +599,7 @@ export function useCreditCustomerReturn() {
       const { error } = await salesRpc("credit_customer_return", { _return_id: returnId });
       if (error) throw error;
     },
-    onSuccess: () => { for (const k of RETURN_KEYS) qc.invalidateQueries({ queryKey: [k] }); toast.success("Avoir du retour émis"); },
+    onSuccess: () => { for (const k of RETURN_KEYS) qc.invalidateQueries({ queryKey: [k] }); withCatalog("sales", () => toast.success(tr("sales:messages.return_credited"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -611,7 +616,7 @@ export function useConvertQuoteToSO() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["quotations"] });
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
-      toast.success("Devis converti en commande");
+      withCatalog("sales", () => toast.success(tr("sales:messages.quote_converted")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -629,7 +634,7 @@ export function useConfirmSO() {
       qc.invalidateQueries({ queryKey: ["sales-orders"] });
       qc.invalidateQueries({ queryKey: ["stock-projection"] });
       qc.invalidateQueries({ queryKey: ["replenishment-rule-scope"] });
-      toast.success("Commande confirmée");
+      withCatalog("sales", () => toast.success(tr("sales:messages.order_confirmed")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -658,7 +663,7 @@ export function usePostDelivery() {
       qc.invalidateQueries({ queryKey: ["delivery-notes"] });
       qc.invalidateQueries({ queryKey: ["so-lines"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Livraison enregistrée");
+      withCatalog("sales", () => toast.success(tr("sales:messages.delivery_saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -675,17 +680,17 @@ export function useInvoiceFromDelivery() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["delivery-notes"] });
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
-      toast.success("Facture client créée");
+      withCatalog("sales", () => toast.success(tr("sales:messages.invoice_created")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
 }
 
-export const SALES_ROLE_LABELS: { value: SalesRole; label: string }[] = [
-  { value: "sales_rep", label: "Sales Rep — Création devis/commandes" },
-  { value: "sales_manager", label: "Sales Manager — Confirmation, livraison, facturation" },
-  { value: "sales_controller", label: "Sales Controller — Audit, contrôle, override" },
-];
+export const SALES_ROLE_LABELS: { value: SalesRole; label: string }[] = lazyValue(() => [
+  { value: "sales_rep" as const, label: tr("sales:messages.role_rep") },
+  { value: "sales_manager" as const, label: tr("sales:messages.role_manager") },
+  { value: "sales_controller" as const, label: tr("sales:messages.role_controller") },
+]);
 
 export function useTenantSalesRoles() {
   return useTenantRoleMembers("tenant-sales-roles", SALES_ROLES);
@@ -730,7 +735,7 @@ export function useAssignSalesRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success(v.action === "assign" ? "Rôle attribué" : "Rôle révoqué");
+      withCatalog("sales", () => toast.success(v.action === "assign" ? tr("sales:messages.role_assigned") : tr("sales:messages.role_revoked")));
     },
     onError: (e: Error) => toast.error(e.message),
   });

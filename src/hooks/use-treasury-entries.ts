@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -19,7 +20,7 @@ const rpc = async (name: string, args: Record<string, unknown> = {}) => {
 };
 function useAction<V>(fn: (v: V) => Promise<unknown>, ok: (d: any) => string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: (d) => { invalidateTreasury(qc); toast.success(ok(d)); }, onError: (e: Error) => toast.error(e.message) });
+  return useMutation({ mutationFn: fn, onSuccess: (d) => { invalidateTreasury(qc); withCatalog("treasury", () => toast.success(ok(d))); }, onError: (e: Error) => toast.error(e.message) });
 }
 
 export type GlChoice = { id: string; code: string; name: string };

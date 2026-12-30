@@ -1,3 +1,5 @@
+import { i18n, tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /**
  * Calendrier fiscal central (V33) : exercices, périodes et statut par module. Logique pure,
  * testée sans réseau ; les règles elles-mêmes sont tenues par la base (ordre de clôture, motif
@@ -14,18 +16,19 @@ export interface FiscalPeriod {
 export interface FiscalModule { code: string; label: string; sort_order: number; is_ledger: boolean }
 export interface PeriodLock { period: string; module: string; status: "open" | "closed"; closed_at: string | null; reason: string | null }
 
-export const FISCAL_YEAR_STATUS_LABELS: Record<FiscalYearStatus, string> = {
-  not_open: "Non ouvert",
-  open: "Ouvert",
-  closed: "Clôturé",
-};
+export const FISCAL_YEAR_STATUS_LABELS: Record<FiscalYearStatus, string> = lazyValue(() => ({
+  // Lus par la barre latérale sur toutes les pages : catalogue chargé au démarrage.
+  not_open: tr("common:fiscal_year_status.not_open"),
+  open: tr("common:fiscal_year_status.open"),
+  closed: tr("common:fiscal_year_status.closed"),
+}));
 
-const MOIS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
-
-/** « 2026-03 » → « mars 2026 ». */
+/** « 2026-03 » → « mars 2026 » (« Mar 2026 » en anglais). */
 export function periodLabel(code: string): string {
   const [y, m] = code.split("-").map(Number);
-  return `${MOIS[m - 1] ?? code} ${y}`;
+  const month = m >= 1 && m <= 12
+    ? new Intl.DateTimeFormat(i18n.language || "fr", { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2000, m - 1, 1))) : code;
+  return `${month} ${y}`;
 }
 
 /** Date ISO (AAAA-MM-JJ) sans décalage de fuseau. */
@@ -78,10 +81,10 @@ export function blockedReason(
   const ledger = modules.find((m) => m.is_ledger)?.code ?? "GL";
   if (target === "closed" && module === ledger) {
     const pending = modules.filter((m) => !m.is_ledger && cellStatus(locks, period, m.code) !== "closed");
-    if (pending.length > 0) return `Clôturez d'abord : ${pending.map((m) => m.label).join(", ")}`;
+    if (pending.length > 0) return tr("gl:messages.close_first", { modules: pending.map((m) => m.label).join(", ") });
   }
   if (target === "open" && module !== ledger && cellStatus(locks, period, ledger) === "closed") {
-    return "Rouvrez d'abord le Grand livre";
+    return tr("gl:messages.reopen_ledger_first");
   }
   return null;
 }

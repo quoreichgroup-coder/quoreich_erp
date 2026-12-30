@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { GenericRolesPanel } from "@/components/GenericRolesPanel";
 import {
   useMyRiskRoles, useTenantRiskRoles, useRiskRoleAudit, useAssignRiskRole,
@@ -9,12 +10,13 @@ import {
 } from "@/lib/risk-roles";
 
 export function RiskRolesPanel() {
+  const { t } = useTranslation("grc");
   const perms = useMyRiskRoles();
   return (
     <GenericRolesPanel
-      moduleLabel="Risques"
+      moduleLabel={t("roles.module_risks")}
       filePrefix="risk-role-audit"
-      sodHint="Propriétaire et Évaluateur sont mutuellement exclusifs."
+      sodHint={t("roles.sod_risks")}
       roles={ALL_RISK_ROLES}
       actions={ALL_RISK_ACTIONS}
       roleLabels={ROLE_LABELS}
@@ -22,7 +24,7 @@ export function RiskRolesPanel() {
       requiredRoles={REQUIRED_ROLES}
       violatesSoD={violatesRiskSoD}
       canExport={canDo(perms, "export")}
-      exportTooltip={actionTooltip(perms, "export", "Exporter l'audit")}
+      exportTooltip={actionTooltip(perms, "export", t("roles.export_audit"))}
       useTenantRoles={useTenantRiskRoles}
       useAudit={useRiskRoleAudit}
       useAssign={useAssignRiskRole}

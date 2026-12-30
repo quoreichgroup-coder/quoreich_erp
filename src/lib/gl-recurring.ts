@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /*
  * V365 — écritures d'abonnement et extournes. Calculs d'affichage seulement : la base valide le modèle
  * (guard_gl_recurring_entry) et calcule les échéances ; ce module en donne l'aperçu avant l'enregistrement.
@@ -6,12 +8,12 @@ export type Frequency = "once" | "monthly" | "quarterly" | "yearly";
 
 export interface RecurringLine { account_id: string; description?: string; debit: number; credit: number }
 
-export const FREQUENCY_LABELS: Record<Frequency, string> = {
-  once: "Une seule fois",
-  monthly: "Chaque mois",
-  quarterly: "Chaque trimestre",
-  yearly: "Chaque année",
-};
+export const FREQUENCY_LABELS: Record<Frequency, string> = lazyValue(() => ({
+  once: tr("gl:labels.frequency_once"),
+  monthly: tr("gl:labels.frequency_monthly"),
+  quarterly: tr("gl:labels.frequency_quarterly"),
+  yearly: tr("gl:labels.frequency_yearly"),
+}));
 
 const STEP: Record<Frequency, number> = { once: 1, monthly: 1, quarterly: 3, yearly: 12 };
 
@@ -49,9 +51,9 @@ export function reversalDate(runDate: string): string {
 export function lineIssues(lines: RecurringLine[]): string[] {
   const issues: string[] = [];
   const filled = lines.filter((l) => l.account_id);
-  if (filled.length < 2) issues.push("Au moins deux lignes avec un compte");
-  if (filled.some((l) => (l.debit > 0) === (l.credit > 0) || l.debit < 0 || l.credit < 0)) issues.push("Chaque ligne porte un débit ou un crédit");
+  if (filled.length < 2) issues.push(tr("gl:messages.recurring_two_lines"));
+  if (filled.some((l) => (l.debit > 0) === (l.credit > 0) || l.debit < 0 || l.credit < 0)) issues.push(tr("gl:messages.recurring_one_side"));
   const cents = (k: "debit" | "credit") => filled.reduce((s, l) => s + Math.round(l[k] * 100), 0);
-  if (cents("debit") !== cents("credit")) issues.push("Débit et crédit doivent être égaux");
+  if (cents("debit") !== cents("credit")) issues.push(tr("gl:messages.recurring_balanced"));
   return issues;
 }

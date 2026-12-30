@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
@@ -14,6 +15,7 @@ type WithAnalytics = { description: string; analytics?: LineAnalytics };
 export function LineAnalyticsEditor<L extends WithAnalytics>({ lines, onChange, date, idPrefix, disabled = false }: {
   lines: L[]; onChange: (lines: L[]) => void; date: string; idPrefix: string; disabled?: boolean;
 }) {
+  const { t } = useTranslation("common");
   const { data } = useAnalyticsSetup();
   const axes = (data?.axes ?? []).filter((a) => a.active);
   const used = lines.some((l) => l.analytics && Object.values(l.analytics).some(Boolean));
@@ -25,13 +27,13 @@ export function LineAnalyticsEditor<L extends WithAnalytics>({ lines, onChange, 
     <div className="space-y-2 text-xs" data-testid={`${idPrefix}-line-analytics`}>
       <label className="inline-flex items-center gap-2 cursor-pointer">
         <input type="checkbox" checked={open || used} disabled={disabled || used} onChange={(e) => setOpen(e.target.checked)} />
-        <span className="font-medium text-foreground">Ventiler les sections analytiques par ligne</span>
-        <span className="text-muted-foreground">(sinon chaque ligne prend les sections de l'en-tête)</span>
+        <span className="font-medium text-foreground">{t("analytic.split_by_line")}</span>
+        <span className="text-muted-foreground">{t("analytic.split_by_line_hint")}</span>
       </label>
       {(open || used) && (
         <div className="overflow-x-auto border border-border rounded">
-          <Table aria-label="Line Analytics Editor" className="w-full">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-1.5">Ligne</th>
+          <Table aria-label={t("analytic.line_table")} className="w-full">
+            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-1.5">{t("analytic.line")}</th>
               {axes.map((a) => <th key={a.id} className="text-left p-1.5">{a.name}</th>)}</tr></thead>
             <tbody>
               {lines.map((l, i) => (
@@ -41,10 +43,10 @@ export function LineAnalyticsEditor<L extends WithAnalytics>({ lines, onChange, 
                     const current = l.analytics?.[a.id] ?? "";
                     return (
                       <td key={a.id} className="p-1">
-                        <select aria-label={`${a.name} ligne ${i + 1}`} value={current} disabled={disabled}
+                        <select aria-label={t("analytic.axis_line", { name: a.name, i: i + 1 })} value={current} disabled={disabled}
                           className="w-full h-7 px-1.5 rounded-md border border-input bg-background text-xs"
                           onChange={(e) => set(i, a.id, e.target.value)}>
-                          <option value="">Comme l'en-tête</option>
+                          <option value="">{t("analytic.same_as_header")}</option>
                           {usableValues(a, date).map((v) => <option key={v.id} value={v.id}>{v.code} {v.name}</option>)}
                         </select>
                       </td>);

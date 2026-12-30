@@ -9,12 +9,17 @@ import { useAiSchedules, useUpsertAiSchedule, type AiScheduleRow } from "@/hooks
 import { toast } from "sonner";
 import { Bot, Calendar, Save, Sparkles } from "lucide-react";
 import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { enGB, fr } from "date-fns/locale";
+import { lazyValue } from "@/i18n/lazy-value";
+import { useTranslation } from "react-i18next";
+import { i18n, tr } from "@/i18n";
 
-const TYPES: Array<{ key: AiScheduleRow["analysis_type"]; label: string; desc: string }> = [
-  { key: "cashflow_forecast", label: "Prévision de trésorerie", desc: "Projette la trésorerie sur 30/60/90 jours." },
-  { key: "gl_anomaly_detection", label: "Détection anomalies GL", desc: "Audite les écritures journal récentes." },
-];
+const dateLocale = () => (i18n.language === "en" ? enGB : fr);
+
+const TYPES = lazyValue((): Array<{ key: AiScheduleRow["analysis_type"]; label: string; desc: string }> => [
+  { key: "cashflow_forecast", label: tr("pilotage:ai_schedules.cashflow"), desc: tr("pilotage:ai_schedules.cashflow_text") },
+  { key: "gl_anomaly_detection", label: tr("pilotage:ai_history.type_anomalies"), desc: tr("pilotage:ai_schedules.anomalies_text") },
+]);
 
 interface FormState {
   enabled: boolean;
@@ -22,6 +27,7 @@ interface FormState {
 }
 
 export function AiSchedulesSettings() {
+  useTranslation("pilotage");
   const { data: schedules = [], isLoading } = useAiSchedules();
   const upsert = useUpsertAiSchedule();
   const [forms, setForms] = useState<Record<string, FormState>>({});
@@ -47,9 +53,9 @@ export function AiSchedulesSettings() {
         frequency: f.frequency,
         enabled: f.enabled,
       });
-      toast.success("Planification enregistrée", { description: TYPES.find((t) => t.key === type)?.label });
+      toast.success(tr("pilotage:ai_schedules.saved"), { description: TYPES.find((t) => t.key === type)?.label });
     } catch (e) {
-      toast.error("Erreur", { description: (e as Error).message });
+      toast.error(tr("pilotage:alerts.error"), { description: (e as Error).message });
     }
   };
 
@@ -58,14 +64,14 @@ export function AiSchedulesSettings() {
       <CardHeader>
         <div className="flex items-center gap-2">
           <Bot className="w-5 h-5 text-primary" />
-          <CardTitle>Planification des analyses IA</CardTitle>
+          <CardTitle>{tr("pilotage:ai_schedules.title")}</CardTitle>
         </div>
         <CardDescription>
-          Programmez l'exécution automatique des analyses IA. Les résultats sont consultables dans l'historique.
+          {tr("pilotage:ai_schedules.description")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {isLoading && <p className="text-sm text-muted-foreground">Chargement...</p>}
+        {isLoading && <p className="text-sm text-muted-foreground">{tr("pilotage:shared.loading_dots")}</p>}
         {TYPES.map((t) => {
           const existing = schedules.find((s) => s.analysis_type === t.key);
           const f = forms[t.key] ?? { enabled: false, frequency: "daily" as const };
@@ -76,12 +82,12 @@ export function AiSchedulesSettings() {
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-primary" />
                     <span className="font-medium">{t.label}</span>
-                    {existing?.enabled && <Badge variant="default" className="text-[10px]">Actif</Badge>}
+                    {existing?.enabled && <Badge variant="default" className="text-[10px]">{tr("pilotage:ai_schedules.active")}</Badge>}
                   </div>
                   <p className="text-xs text-muted-foreground mt-1">{t.desc}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Label htmlFor={`enabled-${t.key}`} className="text-xs">Activé</Label>
+                  <Label htmlFor={`enabled-${t.key}`} className="text-xs">{tr("pilotage:ai_schedules.enabled")}</Label>
                   <Switch
                     id={`enabled-${t.key}`}
                     checked={f.enabled}
@@ -91,29 +97,29 @@ export function AiSchedulesSettings() {
               </div>
               <div className="flex items-end gap-2 flex-wrap">
                 <div>
-                  <Label className="text-xs">Fréquence</Label>
+                  <Label className="text-xs">{tr("pilotage:ai_schedules.frequency")}</Label>
                   <Select
                     value={f.frequency}
                     onValueChange={(v) => setForms((s) => ({ ...s, [t.key]: { ...f, frequency: v as FormState["frequency"] } }))}
                   >
                     <SelectTrigger className="w-[180px] mt-1"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="daily">Quotidienne</SelectItem>
-                      <SelectItem value="weekly">Hebdomadaire</SelectItem>
-                      <SelectItem value="monthly">Mensuelle</SelectItem>
+                      <SelectItem value="daily">{tr("pilotage:ai_schedules.daily")}</SelectItem>
+                      <SelectItem value="weekly">{tr("pilotage:ai_schedules.weekly")}</SelectItem>
+                      <SelectItem value="monthly">{tr("pilotage:ai_schedules.monthly")}</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
                 {existing?.last_run_at && (
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
-                    Dernière : {format(new Date(existing.last_run_at), "dd MMM HH:mm", { locale: fr })}
+                    {tr("pilotage:ai_schedules.last_run", { date: format(new Date(existing.last_run_at), "dd MMM HH:mm", { locale: dateLocale() }) })}
                   </div>
                 )}
                 {existing?.next_run_at && existing.enabled && (
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
                     <Calendar className="w-3 h-3" />
-                    Prochaine : {format(new Date(existing.next_run_at), "dd MMM HH:mm", { locale: fr })}
+                    {tr("pilotage:ai_schedules.next_run", { date: format(new Date(existing.next_run_at), "dd MMM HH:mm", { locale: dateLocale() }) })}
                   </div>
                 )}
                 <Button
@@ -122,7 +128,7 @@ export function AiSchedulesSettings() {
                   onClick={() => save(t.key)}
                   disabled={upsert.isPending}
                 >
-                  <Save className="w-4 h-4 mr-1" /> Enregistrer
+                  <Save className="w-4 h-4 mr-1" /> {tr("common:actions.save")}
                 </Button>
               </div>
             </div>
