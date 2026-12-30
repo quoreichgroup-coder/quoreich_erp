@@ -28,7 +28,7 @@ async function declarer(page: Page, point: string, de: string, a: string) {
 async function ouvrirQuart(page: Page, statut: string) {
   await page.goto("/downtime/shifts");
   await choisir(page, "Ligne", `L${S}`);
-  const rangee = page.getByRole("table", { name: "Quarts" }).locator("tbody tr").filter({ hasText: AFFICHE });
+  const rangee = page.getByRole("table", { name: "Quarts" }).locator("tbody tr").filter({ hasText: AFFICHE }).filter({ hasText: `L${S}` });
   await expect(rangee).toContainText(statut);
   await rangee.getByRole("button").click();
 }
