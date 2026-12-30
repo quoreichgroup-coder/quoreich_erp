@@ -22,3 +22,16 @@
 ## Settings (CRM administrator)
 
 **CRM → Settings → Sales rules**: win on order, quotation required to win, loss reason, colleagues' opportunities, quotation validity. Below, roles are assigned by choosing a member. One person cannot be both Agent and Manager.
+
+**CRM → Settings → Company lists**: stages (with their probability), sources, loss reasons and activity types.
+
+- Add, rename, reorder with the arrows, then **Save list**.
+- A value already in use cannot be deleted: deactivate it. A deactivated stage stays visible while it still holds an opportunity.
+- “Won” and “Lost” can only be renamed.
+- Loss reasons are picked from the company list, with optional details.
+
+Every opportunity gets a number, for example AFF-2026-00012. Its format is set in **Settings → Document numbering**.
+
+## Importing contacts
+
+The “source” column must hold an active value of the list. An unknown source is reported line by line: correct the file or add the source in the settings.

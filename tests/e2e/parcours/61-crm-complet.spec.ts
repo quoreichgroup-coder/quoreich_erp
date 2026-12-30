@@ -31,6 +31,8 @@ test("CRM contacts : CRUD, import, exports et actions groupées", async ({ page 
   await dialog.locator("input").nth(0).fill(original);
   await dialog.locator("input").nth(1).fill(`${RUN.toLowerCase()}@example.com`);
   await dialog.locator("input").nth(3).fill("Quoreich E2E");
+  await dialog.getByRole("combobox", { name: "Source" }).click();
+  await page.getByRole("option", { name: "Recommandation" }).click();
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
   await expect(page.getByRole("row").filter({ hasText: original })).toBeVisible();
 
@@ -98,6 +100,7 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const card = page.locator("[draggable=true]").filter({ hasText: opportunity });
   await expect(card).toBeVisible();
+  await expect(card).toContainText(/AFF-\d{4}-\d{5}/); // V624 : numéro donné par la base
   await page.getByRole("combobox").first().click();
   await page.getByRole("option", { name: "Sans conversion" }).click();
   const csv = page.waitForEvent("download");
@@ -132,6 +135,52 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   await expect(reminderRow).toBeHidden();
   await page.getByRole("tab", { name: /^Terminés/ }).click();
   await expect(reminderRow).toBeVisible();
+  expect(obs.inattendus(), JSON.stringify(obs.incidents, null, 2)).toEqual([]);
+  await obs.joindre(test.info());
+});
+
+test("CRM paramètres : source de la société ajoutée, protégée tant qu'elle sert, puis retirée", async ({ page }) => {
+  const obs = surveiller(page);
+  const source = `${RUN} salon ${Date.now()}`;
+  const contact = `${RUN} contact source ${Date.now()}`;
+  const card = page.getByTestId("crm-lists");
+  const ouvrir = async () => {
+    await page.goto("/crm/settings");
+    await card.getByRole("tab", { name: "Sources" }).click();
+  };
+  const enregistrer = () => card.getByRole("button", { name: "Enregistrer la liste" }).click();
+  await ouvrir();
+  await card.getByRole("button", { name: "Ajouter" }).click();
+  await card.getByRole("textbox").last().fill(source);
+  await enregistrer();
+  await expect(page.getByText("Liste enregistrée")).toBeVisible();
+
+  await page.goto("/crm/contacts");
+  await page.getByRole("button", { name: "Nouveau", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("input").nth(0).fill(contact);
+  await dialog.getByRole("combobox", { name: "Source" }).click();
+  await page.getByRole("option", { name: source }).click();
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  const row = page.getByRole("row").filter({ hasText: contact });
+  await expect(row).toBeVisible();
+
+  await ouvrir();
+  obs.etape("supprimer une source utilisée : refus");
+  obs.refusAttendu(/utilisé/);
+  await card.getByRole("button", { name: `Supprimer ${source}` }).click();
+  await enregistrer();
+  await expect(page.getByText(/est déjà utilisé : désactivez/)).toBeVisible();
+  obs.etape("retirer la source devenue libre");
+
+  await page.goto("/crm/contacts");
+  await row.getByTitle("Supprimer").click();
+  await confirmerAction(page);
+  await expect(row).toHaveCount(0);
+  await ouvrir();
+  await card.getByRole("button", { name: `Supprimer ${source}` }).click();
+  await enregistrer();
+  await expect(page.getByText("Liste enregistrée")).toBeVisible();
   expect(obs.inattendus(), JSON.stringify(obs.incidents, null, 2)).toEqual([]);
   await obs.joindre(test.info());
 });

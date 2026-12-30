@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, Target, TrendingUp, Trophy, ArrowRight } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { useCrmContacts, useCrmOpportunities } from "@/hooks/use-crm-data";
-import { CRM_STAGES, isClosedStage, pipelineTotals } from "@/lib/crm-roles";
+import { useCrmContacts, useCrmLists, useCrmOpportunities } from "@/hooks/use-crm-data";
+import { pipelineTotals } from "@/lib/crm-roles";
+import { isClosedStage } from "@/lib/crm-lists";
 import { PipelineAmount } from "@/components/crm/PipelineAmount";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { formatNumber } from "@/lib/locale-format";
@@ -20,7 +21,8 @@ import { tr } from "@/i18n";
 const fmt = (n: number) => formatNumber(Math.round(n));
 
 export default function CrmDashboard() {
-  const { t } = useTranslation("crm");
+  useTranslation("crm");
+  const { label, stageColumns } = useCrmLists();
   const base = useTenantCurrency();
   const { data: contacts = [] } = useCrmContacts();
   const { data: all } = useCrmOpportunities();
@@ -32,11 +34,12 @@ export default function CrmDashboard() {
   const closed = opps.filter((o) => isClosedStage(o.stage));
   const winRate = closed.length === 0 ? 0 : (won.length / closed.length) * 100;
 
-  const byStage = useMemo(() => CRM_STAGES.map((stage) => ({
-    stage: t(`stage.${stage}`),
+  const byStage = useMemo(() => stageColumns(opps.map((o) => o.stage)).map((stage) => ({
+    code: stage,
+    stage: label("stage", stage),
     count: opps.filter((o) => o.stage === stage).length,
     value: pipelineTotals(opps.filter((o) => o.stage === stage)).total,
-  })), [opps, t]);
+  })), [opps, label, stageColumns]);
 
   return (
     <PageShell>
@@ -75,7 +78,7 @@ export default function CrmDashboard() {
             <CardHeader className="py-2"><CardTitle className="text-xs">{tr("crm:dashboard.breakdown")}</CardTitle></CardHeader>
             <CardContent className="space-y-1.5">
               {byStage.map((s) => (
-                <div key={s.stage} className="flex flex-wrap items-center justify-between text-[11px] border-b pb-1">
+                <div key={s.code} className="flex flex-wrap items-center justify-between text-[11px] border-b pb-1">
                   <span>{s.stage}</span>
                   <Badge variant="outline" className="text-[10px]">{s.count}</Badge>
                 </div>

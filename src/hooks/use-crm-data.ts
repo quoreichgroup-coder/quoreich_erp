@@ -1,10 +1,12 @@
+import { useMemo } from "react";
 import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
-import type { CrmPerms, CrmRole, CrmStage } from "@/lib/crm-roles";
+import type { CrmPerms, CrmRole } from "@/lib/crm-roles";
+import { crmListHelpers, type CrmListKind, type CrmLists } from "@/lib/crm-lists";
 import { ALL_CRM_ROLES } from "@/lib/crm-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiDelete, apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client";
@@ -35,8 +37,10 @@ export type CrmOpportunity = {
   customer_id: string | null;
   converted_quotation_id: string | null;
   conversion_link_verified: boolean;
+  /** Numéro du registre commun, attribué par la base (V624). */
+  opportunity_number: string;
   name: string;
-  stage: CrmStage;
+  stage: string;
   /** Absent quand l'appelant ne peut pas lire le montant de cette affaire (décidé par la base, V621). */
   amount: number | null;
   amount_visible: boolean;
@@ -47,6 +51,8 @@ export type CrmOpportunity = {
   owner_name: string | null;
   contact_name: string | null;
   customer_name: string | null;
+  /** Motif choisi dans la liste de la société (V623) ; lost_reason en est la précision. */
+  lost_reason_code: string | null;
   lost_reason: string | null;
   closed_at: string | null;
   created_by: string | null;
@@ -214,7 +220,7 @@ const refreshOpportunities = (qc: QueryClient) => {
 
 /** Champs que l'écran peut écrire ; les autres (statut de clôture, devis lié, dates) sont tenus par la base. */
 export type OpportunityInput = Partial<Pick<CrmOpportunity, "contact_id" | "customer_id" | "name" | "stage" | "amount" | "currency"
-  | "probability" | "expected_close_date" | "owner_id" | "status" | "notes" | "lost_reason">> & { id?: string };
+  | "probability" | "expected_close_date" | "owner_id" | "status" | "notes" | "lost_reason" | "lost_reason_code">> & { id?: string };
 
 export function useUpsertOpportunity() {
   const qc = useQueryClient();
@@ -231,7 +237,7 @@ export function useUpsertOpportunity() {
 export function useUpdateOpportunityStage() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: string; stage: CrmStage; lost_reason?: string }) => crmCall<string>("crm_opportunity_save", { _data: input }),
+    mutationFn: (input: { id: string; stage: string; lost_reason_code?: string; lost_reason?: string }) => crmCall<string>("crm_opportunity_save", { _data: input }),
     onSuccess: () => refreshOpportunities(qc),
     onError: (e: Error) => toast.error(e.message),
   });
@@ -240,7 +246,7 @@ export function useUpdateOpportunityStage() {
 export function useReopenOpportunity() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: string; stage: CrmStage; reason: string }) =>
+    mutationFn: (input: { id: string; stage: string; reason: string }) =>
       crmCall<void>("crm_opportunity_reopen", { _id: input.id, _stage: input.stage, _reason: input.reason }),
     onSuccess: () => {
       refreshOpportunities(qc);
@@ -278,6 +284,30 @@ export function useSaveCrmSettings() {
       toast.success(tr("crm:messages.settings_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+// ───── Listes de la société (étapes, sources, motifs de perte, types d'activité) ─────
+export function useCrmLists() {
+  const { data: tenantId } = useTenantId();
+  const { data: lists, isError, isPending } = useQuery({
+    queryKey: ["crm-lists", tenantId],
+    enabled: Boolean(tenantId),
+    queryFn: () => crmCall<CrmLists>("crm_lists_get"),
+  });
+  const helpers = useMemo(() => crmListHelpers(lists), [lists]);
+  return { lists, isError, isPending, ...helpers };
+}
+
+export function useSaveCrmList() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { kind: CrmListKind; rows: Record<string, unknown>[]; seen: string }) =>
+      crmCall<CrmLists>("crm_list_save", { _kind: input.kind, _rows: input.rows, _seen: input.seen }),
+    onSuccess: () => toast.success(tr("crm:messages.list_saved")),
+    onError: (e: Error) => toast.error(e.message),
+    // Aussi après un refus : la liste a pu changer chez un collègue.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["crm-lists"] }),
   });
 }
 
@@ -349,7 +379,7 @@ export function useBulkUpdateOpportunities() {
     // Tout ou rien : la base refuse le lot entier si une affaire ne peut pas changer.
     mutationFn: async (input: {
       ids: string[];
-      patch: Partial<Pick<CrmOpportunity, "stage" | "owner_id" | "status" | "probability" | "lost_reason">>;
+      patch: Partial<Pick<CrmOpportunity, "stage" | "owner_id" | "status" | "probability" | "lost_reason" | "lost_reason_code">>;
     }) => input.ids.length ? crmCall<number>("crm_opportunities_bulk", { _ids: input.ids, _patch: input.patch }) : 0,
     onSuccess: (_d, v) => {
       refreshOpportunities(qc);

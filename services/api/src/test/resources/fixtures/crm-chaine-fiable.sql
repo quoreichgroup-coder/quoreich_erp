@@ -1,4 +1,4 @@
--- CRM, lot 1 (V620 à V622) : joué par qerp_api, sous les règles d'accès, sur les deux sociétés de sales-document-fixture.sql.
+-- CRM, lot 1 (V620 à V622, motif de perte selon V623) : joué par qerp_api, sous les règles d'accès, sur les deux sociétés de sales-document-fixture.sql.
 CREATE FUNCTION pg_temp.refused(_sql text, _state text, _like text DEFAULT '%') RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   BEGIN
@@ -101,7 +101,7 @@ BEGIN
 
   -- ─── Perte avec motif, réouverture avec motif ───
   lost := public.crm_opportunity_save('{"name":"Affaire perdue","amount":5}');
-  PERFORM public.crm_opportunity_save(jsonb_build_object('id', lost, 'stage', 'lost', 'lost_reason', 'Prix trop haut'));
+  PERFORM public.crm_opportunity_save(jsonb_build_object('id', lost, 'stage', 'lost', 'lost_reason_code', 'price', 'lost_reason', 'Prix trop haut'));
   r := public.crm_opportunities_read(lost)->0;
   ASSERT r->>'status' = 'closed' AND r->>'closed_at' IS NOT NULL AND (r->>'probability')::numeric = 0 AND r->>'lost_reason' = 'Prix trop haut';
   PERFORM pg_temp.refused(format($q$SELECT public.crm_opportunity_save('{"id":"%s","stage":"lead"}')$q$, lost), 'QG100', 'Affaire close%');
@@ -113,7 +113,7 @@ BEGIN
   r := public.crm_opportunities_read(lost)->0;
   ASSERT r->>'stage' = 'proposal' AND r->>'status' = 'open' AND r->>'closed_at' IS NULL AND r->>'lost_reason' IS NULL;
   ASSERT EXISTS (SELECT FROM public.crm_activities WHERE opportunity_id = lost AND notes = 'Réouverture : Le client revient')
-     AND EXISTS (SELECT FROM public.crm_activities WHERE opportunity_id = lost AND notes = 'Prix trop haut');
+     AND EXISTS (SELECT FROM public.crm_activities WHERE opportunity_id = lost AND notes = 'Prix — Prix trop haut');
   PERFORM pg_temp.refused(format('SELECT public.crm_opportunity_reopen(%L, %L, %L)', lost, 'lead', 'x'), 'QG100');
   PERFORM public.crm_opportunity_save(jsonb_build_object('id', lost, 'status', 'archived'));
   PERFORM pg_temp.refused(format('SELECT public.convert_opportunity_to_quote(%L, %L)', lost, a.customer), 'P0001', 'opportunity_closed');

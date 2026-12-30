@@ -2259,7 +2259,7 @@
             {
               "path": "/crm/settings",
               "name": "Paramètres",
-              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis) et rôles"
+              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis), listes de la société (étapes, sources, motifs de perte, types d'activité) et rôles"
             }
           ]
         }

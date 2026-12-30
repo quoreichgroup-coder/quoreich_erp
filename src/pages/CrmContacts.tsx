@@ -15,7 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 
 import { Textarea } from "@/components/ui/textarea";
 import { Search, Plus, Trash2, Download, FileDown, Upload, X } from "lucide-react";
-import { useCrmContacts, useUpsertContact, useDeleteContact, useBulkUpdateContacts, useBulkDeleteContacts, useMyCrmRoles, type CrmContact } from "@/hooks/use-crm-data";
+import { useCrmContacts, useUpsertContact, useDeleteContact, useBulkUpdateContacts, useBulkDeleteContacts, useCrmLists, useMyCrmRoles, type CrmContact } from "@/hooks/use-crm-data";
 import { actionTooltip } from "@/lib/crm-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
@@ -38,6 +38,7 @@ export default function CrmContacts() {
 
   const { data: contacts = [], isLoading } = useCrmContacts(search);
   const upsert = useUpsertContact();
+  const { label: listLabel, options } = useCrmLists();
   const del = useDeleteContact();
   const bulkUpdate = useBulkUpdateContacts();
   const bulkDelete = useBulkDeleteContacts();
@@ -70,7 +71,7 @@ export default function CrmContacts() {
     exportToCSV(
       filtered.map((c) => ({
         name: c.full_name, company: c.company ?? "", email: c.email ?? "",
-        phone: c.phone ?? "", status: c.status, source: c.source ?? "",
+        phone: c.phone ?? "", status: c.status, source: listLabel("source", c.source),
       })),
       [
         { key: "name", header: tr("crm:shared.name") }, { key: "company", header: tr("crm:shared.company") },
@@ -259,7 +260,15 @@ export default function CrmContacts() {
                   </SelectContent>
                 </Select>
               </Field>
-              <Field label={tr("crm:shared.source")}><Input value={editing?.source ?? ""} onChange={(e) => setEditing((p) => ({ ...p, source: e.target.value }))} className="h-8 text-xs" /></Field>
+              <Field label={tr("crm:shared.source")}>
+                <Select value={editing?.source || "none"} onValueChange={(v) => setEditing((p) => ({ ...p, source: v === "none" ? null : v }))}>
+                  <SelectTrigger aria-label={tr("crm:shared.source")} className="h-8 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">—</SelectItem>
+                    {options("source", editing?.source).map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
             </div>
             <Field label={tr("crm:shared.notes")}><Textarea value={editing?.notes ?? ""} onChange={(e) => setEditing((p) => ({ ...p, notes: e.target.value }))} className="text-xs" rows={3} /></Field>
           </div>

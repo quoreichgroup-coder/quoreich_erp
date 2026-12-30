@@ -95,6 +95,7 @@
       "supplier_return": "Retour fournisseur",
       "ap_credit_note": "Avoir fournisseur",
       "supplier_advance": "Avance fournisseur",
+      "crm_opportunity": "Affaire commerciale",
       "stock_transfer": "Bon de transfert de stock",
       "stock_adjustment": "Ajustement de stock",
       "expense_report": "Note de frais",

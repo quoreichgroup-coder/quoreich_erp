@@ -9,7 +9,7 @@
 
 ## Affaire perdue, close ou archivée
 
-- Passer à « Perdu » demande un motif.
+- Passer à « Perdu » demande un motif, choisi dans la liste de la société. Une précision est possible.
 - Une affaire gagnée ou perdue est verrouillée. **Rouvrir l'affaire** demande un motif et le droit de conversion. C'est refusé si la commande est confirmée.
 - Une affaire qui a un devis ne se supprime pas : archivez-la. Elle ne compte plus dans les totaux.
 
@@ -22,3 +22,15 @@
 ## Réglages (administrateur CRM)
 
 **CRM → Paramètres → Règles de vente** : gain à la commande, devis exigé pour gagner, motif de perte, affaires des collègues, validité d'un devis. Plus bas, les rôles s'attribuent en choisissant un membre. Une personne ne peut pas être Agent et Responsable.
+
+**CRM → Paramètres → Listes de la société** : étapes (avec leur probabilité), sources, motifs de perte et types d'activité.
+
+- Ajoutez, renommez, ordonnez avec les flèches, puis **Enregistrer la liste**.
+- Une valeur déjà utilisée ne se supprime pas : désactivez-la. Une étape désactivée reste visible tant qu'elle contient une affaire.
+- « Gagné » et « Perdu » se renomment seulement.
+
+Chaque affaire reçoit un numéro, par exemple AFF-2026-00012. Son format se règle dans **Paramètres → Numérotation des pièces**.
+
+## Importer des contacts
+
+La colonne « source » doit contenir une valeur active de la liste. Une source inconnue est signalée ligne par ligne : corrigez le fichier ou ajoutez la source dans les paramètres.

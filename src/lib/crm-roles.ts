@@ -105,8 +105,6 @@ export function opportunityAmount(o: { amount: number | null; amount_visible: bo
   return o.amount_visible ? formatNumber(Number(o.amount ?? 0), { maximumFractionDigits: 2 }) : "•••••";
 }
 
-export const isClosedStage = (stage: string) => stage === "won" || stage === "lost";
-
 type Summable = { base_amount: number | null; amount_visible: boolean; rate_missing: boolean; probability: number };
 /**
  * Totaux dans la devise de la société. Un montant masqué ou sans cours n'est jamais compté pour zéro en silence :
@@ -134,20 +132,3 @@ export function violatesCrmSoD(currentRoles: CrmRole[], roleToAdd: CrmRole): boo
   if (currentRoles.includes(roleToAdd)) return false;
   return (SOD_CONFLICTS[roleToAdd] ?? []).some((c) => currentRoles.includes(c));
 }
-
-// Pipeline stages
-export const CRM_STAGES = ["lead", "qualified", "proposal", "negotiation", "won", "lost"] as const;
-export type CrmStage = typeof CRM_STAGES[number];
-
-export const STAGE_LABELS = lazyValue((): Record<CrmStage, string> => ({
-  lead:         tr("crm:stage.lead"),
-  qualified:    tr("crm:stage.qualified"),
-  proposal:     tr("crm:stage.proposal"),
-  negotiation:  tr("crm:stage.negotiation"),
-  won:          tr("crm:stage.won"),
-  lost:         tr("crm:stage.lost"),
-}));
-
-export const STAGE_DEFAULT_PROBABILITY: Record<CrmStage, number> = {
-  lead: 10, qualified: 30, proposal: 60, negotiation: 80, won: 100, lost: 0,
-};

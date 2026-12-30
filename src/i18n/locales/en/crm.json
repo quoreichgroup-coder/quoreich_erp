@@ -39,7 +39,8 @@
     "probability_pct": "Probability %",
     "expected_close": "Expected close",
     "transactions": "Transactions",
-    "close": "Close"
+    "close": "Close",
+    "number": "Number"
   },
   "stage": {
     "lead": "Lead",
@@ -79,7 +80,8 @@
     "table": "Contacts to import",
     "line": "Line",
     "errors": "Errors",
-    "create_locked": "Action locked — role required to create."
+    "create_locked": "Action locked — role required to create.",
+    "error_source": "Unknown source: {{source}}"
   },
   "audit": {
     "masked_fields": "Masked fields (“view_sensitive” role required): {{fields}}.",
@@ -145,7 +147,8 @@
     "opportunity_reopened": "Opportunity reopened",
     "settings_saved": "CRM settings saved",
     "opportunity_closed": "Lost or archived opportunity: reopen it before creating a quotation",
-    "valid_until_in_past": "The quotation validity date has already passed"
+    "valid_until_in_past": "The quotation validity date has already passed",
+    "list_saved": "List saved"
   },
   "contacts": {
     "pdf_subtitle_one": "{{count}} contact · filter: {{filter}}",
@@ -327,10 +330,6 @@
     "status_closed": "Closed",
     "new_activity": "New activity",
     "new_activity_type": "New activity type",
-    "type_task": "Task",
-    "type_call": "Call",
-    "type_meeting": "Meeting",
-    "type_note": "Note",
     "subject": "Subject…",
     "add": "Add",
     "reminder_due": "Reminder due date (optional)",
@@ -364,7 +363,8 @@
     "quoted_notice": "A quotation exists: the amount and currency come from it.",
     "reassign_right": "Only the opportunity owner or a sales manager can reassign it.",
     "not_convertible": "A lost or archived opportunity cannot be converted.",
-    "delete_quoted": "This opportunity has a quotation: archive it, it cannot be deleted."
+    "delete_quoted": "This opportunity has a quotation: archive it, it cannot be deleted.",
+    "lost_detail": "Details (optional)"
   },
   "preview": {
     "rows_one": "{{count}} row",
@@ -460,5 +460,46 @@
     "days_range": "Between 1 and 365 days.",
     "save": "Save the rules",
     "unavailable": "The sales rules could not be read."
+  },
+  "source": {
+    "referral": "Referral",
+    "customer": "Existing customer",
+    "website": "Website",
+    "phone": "Inbound call",
+    "event": "Trade show or event",
+    "partner": "Partner",
+    "other": "Other"
+  },
+  "lost_reason": {
+    "price": "Price",
+    "competitor": "Competitor chosen",
+    "no_budget": "No budget",
+    "deadline": "Lead time too long",
+    "no_answer": "No answer from customer",
+    "other": "Other"
+  },
+  "lists": {
+    "title": "Company lists",
+    "help": "A value already in use cannot be deleted: deactivate it. “Won” and “Lost” can only be renamed.",
+    "stage": "Stages",
+    "source": "Sources",
+    "lost_reason": "Loss reasons",
+    "activity_type": "Activity types",
+    "new_value": "new value",
+    "label": "Label {{n}}",
+    "probability": "Probability of {{name}}",
+    "active": "{{name}}: active",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Delete {{name}}",
+    "add": "Add",
+    "save": "Save list",
+    "error_label": "Every value needs a label.",
+    "error_duplicate": "Two values have the same label.",
+    "error_probability": "Probability is a whole number between 0 and 100.",
+    "error_active": "Keep at least one active value (one open stage for stages).",
+    "unavailable": "CRM lists could not be loaded. Reload the page.",
+    "numbering": "Opportunity numbers (AFF-…) are set up in",
+    "numbering_link": "Document numbering"
   }
 }

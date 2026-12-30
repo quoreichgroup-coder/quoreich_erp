@@ -2259,7 +2259,7 @@
             {
               "path": "/crm/settings",
               "name": "Settings",
-              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity) and roles"
+              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity), company lists (stages, sources, loss reasons, activity types) and roles"
             }
           ]
         }

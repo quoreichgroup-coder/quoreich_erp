@@ -116,7 +116,11 @@ class StocksCrmAssetsApiIT {
         .andExpect(jsonPath("$.base_amount").value(500000)).andExpect(jsonPath("$.amount_visible").value(true));
     assertThat(envoyer("/api/v1/crm/opportunities/bulk-update", "{\"ids\":[\"" + opp + "\"],\"patch\":{\"stage\":\"proposal\"}}", 200).asInt()).isEqualTo(1);
     envoyer("/api/v1/crm/opportunities/bulk-update", "{\"ids\":[\"" + opp + "\"],\"patch\":{\"stage\":\"lost\"}}", 422);
-    envoyer("/api/v1/crm/actions/crm_opportunity_save", "{\"_data\":{\"id\":\"" + opp + "\",\"stage\":\"lost\",\"lost_reason\":\"Prix\"}}", 200);
+    envoyer("/api/v1/crm/actions/crm_opportunity_save", "{\"_data\":{\"id\":\"" + opp + "\",\"stage\":\"lost\",\"lost_reason_code\":\"price\"}}", 200);
+    var sources = envoyer("/api/v1/crm/actions/crm_lists_get", "{}", 200).get("source");
+    String liste = "{\"_kind\":\"source\",\"_rows\":[{\"label\":\"Foire de Bobo\"}],\"_seen\":\"" + sources.get("seen").asString() + "\"}";
+    assertThat(envoyer("/api/v1/crm/actions/crm_list_save", liste, 200).at("/source/rows/0/code").asString()).isEqualTo("foire_de_bobo");
+    envoyer("/api/v1/crm/actions/crm_list_save", liste, 409); // liste changée entre-temps
     envoyer("/api/v1/crm/actions/crm_opportunity_reopen", "{\"_id\":\"" + opp + "\",\"_stage\":\"lead\",\"_reason\":\"Erreur\"}", 200);
     mvc.perform(get("/api/v1/crm/opportunities").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + opp + "')].stage").value("lead"));
     assertThat(envoyer("/api/v1/crm/actions/crm_settings_save", "{\"_data\":{\"quote_validity_days\":15}}", 200).get("quote_validity_days").asInt()).isEqualTo(15);

@@ -9,7 +9,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Upload, AlertTriangle, CheckCircle2, FileText } from "lucide-react";
-import { useBulkInsertContacts } from "@/hooks/use-crm-data";
+import { useBulkInsertContacts, useCrmLists } from "@/hooks/use-crm-data";
 import { markDuplicateContactEmails, normalizeContactRow, type ParsedContactRow } from "@/lib/crm-contact-import";
 import { Trans, useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -22,6 +22,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
   const [filename, setFilename] = useState<string>("");
   const [parseError, setParseError] = useState<string | null>(null);
   const bulk = useBulkInsertContacts();
+  const { lists, resolve } = useCrmLists();
 
   const valid = useMemo(() => rows.filter((r) => r.errors.length === 0), [rows]);
   const invalid = useMemo(() => rows.filter((r) => r.errors.length > 0), [rows]);
@@ -40,7 +41,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
           return;
         }
         setParseError(res.errors.length ? res.errors.map((error) => tr("crm:import.line_error", { line: error.row ?? "?", message: error.message })).join(" · ") : null);
-        setRows(markDuplicateContactEmails(res.data.map((r, i) => normalizeContactRow(r, i + 2))));
+        setRows(markDuplicateContactEmails(res.data.map((r, i) => normalizeContactRow(r, i + 2, (text) => resolve("source", text)))));
       },
     });
   }
@@ -89,6 +90,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
                 type="file"
                 accept=".csv,text/csv"
                 className="hidden"
+                disabled={!lists}
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleFile(file); e.currentTarget.value = ""; }}
               />
             </label>
