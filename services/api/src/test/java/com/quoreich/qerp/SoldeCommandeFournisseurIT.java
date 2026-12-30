@@ -144,6 +144,38 @@ class SoldeCommandeFournisseurIT {
     assertThat(texte("SELECT status FROM purchase_orders WHERE id = '" + c.id + "'")).isEqualTo("received");
   }
 
+  @Test
+  @DisplayName("Commande issue d'une demande, en devise : le solde passe tous les déclencheurs et la demande ne redevient pas à acheter")
+  void demandeEtDevise() throws SQLException {
+    String pr = UUID.randomUUID().toString();
+    String item = article();
+    owner("INSERT INTO purchase_requisitions (id, tenant_id, requested_by, description, status) VALUES ('" + pr + "', '" + A + "', '" + ADMIN + "', 'Besoin V618', 'draft');"
+        + "INSERT INTO requisition_lines (requisition_id, item_id, description, quantity, estimated_unit_cost) VALUES ('" + pr + "', '" + item + "', 'Ciment', 10, 65595.70);"
+        + "UPDATE purchase_requisitions SET status = 'approved' WHERE id = '" + pr + "'");
+    String po = asUser(ADMIN, "SELECT convert_pr_to_po('" + pr + "', '" + FOURNISSEUR + "')::text");
+    String depot = UUID.randomUUID().toString();
+    owner("INSERT INTO warehouses (id, tenant_id, code, name) VALUES ('" + depot + "', '" + A + "', 'D" + depot.substring(0, 6) + "', 'Dépôt V618');"
+        + "UPDATE purchase_orders SET currency = 'EUR', warehouse_id = '" + depot + "' WHERE id = '" + po + "';"
+        + "UPDATE po_lines SET fx_unit_cost = 100 WHERE po_id = '" + po + "';"
+        + "UPDATE purchase_orders SET status = 'approved' WHERE id = '" + po + "'");
+    Commande c = new Commande(po, texte("SELECT id FROM po_lines WHERE po_id = '" + po + "' AND requisition_line_id IS NOT NULL"), depot);
+    recevoir(c, "4");
+    String piece = "SELECT total || ' ' || fx_total || ' ' || exchange_rate FROM purchase_orders WHERE id = '" + po + "'";
+    String ligne = "SELECT (to_jsonb(l) - 'quantity_closed')::text FROM po_lines l WHERE id = '" + c.ligne + "'";
+    String pieceAvant = texte(piece);
+    String ligneAvant = texte(ligne);
+    double engage = nombre(ENGAGE);
+    asUser(ADMIN, solde(c, "Rupture"));
+    assertThat(texte(piece)).isEqualTo(pieceAvant).contains("655.957");
+    assertThat(texte(ligne)).isEqualTo(ligneAvant);
+    assertThat(engage - nombre(ENGAGE)).isCloseTo(393574.20, org.assertj.core.data.Offset.offset(0.001));
+    assertThat(prevu(item)).isEqualTo("0");
+    assertThat(texte("SELECT status FROM purchase_requisitions WHERE id = '" + pr + "'")).isEqualTo("converted");
+    asUser(ADMIN, rouvre(c, "Livraison annoncée"));
+    assertThat(texte(ligne)).isEqualTo(ligneAvant);
+    assertThat(prevu(item)).isEqualTo("6");
+  }
+
   private record Commande(String id, String ligne, String depot) {}
 
   private static String article() {
