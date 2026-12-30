@@ -17,7 +17,7 @@ const AFFICHE = HIER.split("-").reverse().join("/");
 async function ouvrirQuart(page: Page, statut: string) {
   await page.goto("/downtime/shifts");
   await choisir(page, "Ligne", `L${S}`);
-  const rangee = page.getByRole("table", { name: "Quarts" }).locator("tbody tr").filter({ hasText: AFFICHE });
+  const rangee = page.getByRole("table", { name: "Quarts" }).locator("tbody tr").filter({ hasText: AFFICHE }).filter({ hasText: `L${S}` });
   await expect(rangee).toHaveCount(1);
   await expect(rangee).toContainText(statut);
   await rangee.getByRole("button").click();

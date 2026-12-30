@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useState, useEffect, useRef } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { DelegationSetting } from "@/components/ApprovalDelegations";
-import { APSeparationSetting } from "@/components/ApprovalSeparationSetting";
+import { APPaymentSeparationSetting, APSeparationSetting } from "@/components/ApprovalSeparationSetting";
 import { ApprovalThresholdsEditor } from "@/components/ApprovalThresholdsEditor";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -18,6 +18,9 @@ import { Settings, CreditCard, Globe, Percent, BookOpen, Users, Printer } from "
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
+import { DiscountCard, PaymentTermsCard, TransferFormatsCard } from "@/components/payables/PaymentSettings";
+import { PayablesAlertsCard } from "@/components/PurchasingAlertSettings";
+import { useAddress } from "@/hooks/use-address";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
@@ -42,7 +45,8 @@ const tabs = lazyValue(() => [
 export default function APSettings() {
   useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
-  const [activeTab, setActiveTab] = useState("general");
+  const [address, setAddress] = useAddress();
+  const activeTab = tabs.some((x) => x.id === address.get("tab")) ? address.get("tab")! : "general";
 
   const { data: general } = useAPGeneralSettings();
   const updateGeneral = useUpdateAPGeneralSettings();
@@ -54,9 +58,10 @@ export default function APSettings() {
   const { data: methods = [] } = useAPPaymentMethods();
   const upsertMethod = useUpsertAPPaymentMethod();
 
-  // La séparation des tâches se règle dans l'onglet Approbation : cette copie, plus ancienne, ne doit pas la rétablir.
+  // Ces réglages ont leur propre carte : cette copie, plus ancienne, ne doit pas les rétablir.
   const saveGeneral = () => {
-    const { approval_separation: _separation, ...values } = form;
+    const { approval_separation: _separation, alert_due_days: _alert, payment_separation: _payment, discount_enabled: _discount,
+      discount_vat_adjust: _vat, payment_rounding_step: _rounding, ...values } = form;
     updateGeneral.mutate(values);
   };
 
@@ -71,7 +76,7 @@ export default function APSettings() {
       <PageHeader title={tr("payables:settings.title")} />
       <GuidanceBanner title={tr("payables:settings.title")} description={tr("payables:settings.banner")} />
 
-      <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as typeof activeTab)} className="min-w-0 space-y-4">
+      <Tabs value={activeTab} onValueChange={(value) => setAddress({ tab: value })} className="min-w-0 space-y-4">
       <TabsList aria-label={tr("payables:settings.views")} className="flex gap-1 border-b border-border overflow-x-auto max-w-full">
         {tabs.map((t) => (
           <TabsTrigger value={t.id} key={t.id}
@@ -82,7 +87,7 @@ export default function APSettings() {
         ))}
       </TabsList>
 
-      <TabsContent value="general">{activeTab === "general" && (
+      <TabsContent value="general" className="space-y-4">{activeTab === "general" && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-5 max-w-2xl">
           <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.general_title")}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>*]:min-w-0">
@@ -132,15 +137,16 @@ export default function APSettings() {
           </label>
           <Button size="sm" className="text-xs" onClick={saveGeneral} disabled={updateGeneral.isPending}>{tr("payables:settings.save")}</Button>
         </div>
-      )}</TabsContent>
+      )}{activeTab === "general" && <PayablesAlertsCard />}</TabsContent>
 
       <TabsContent value="glposting">{activeTab === "glposting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["AP", "TRE"]} kinds={["supplier"]} /><GlTransferPanel module="AP" /></div>}</TabsContent>
 
-      <TabsContent value="approval">{activeTab === "approval" && <><APSeparationSetting /><DelegationSetting /><ApprovalThresholdsEditor kind="ap" /></>}</TabsContent>
+      <TabsContent value="approval">{activeTab === "approval" && <><APSeparationSetting /><APPaymentSeparationSetting /><DelegationSetting /><ApprovalThresholdsEditor kind="ap" /></>}</TabsContent>
 
       <TabsContent value="printing">{activeTab === "printing" && <PurchasePrintSettings scope="ap" />}</TabsContent>
 
-      <TabsContent value="payment">{activeTab === "payment" && (
+      <TabsContent value="payment">{activeTab === "payment" && (<div className="space-y-4">
+        <PaymentTermsCard /><DiscountCard /><TransferFormatsCard />
         <div className="bg-card border border-border rounded-lg">
           <div className="p-3 border-b border-border flex flex-wrap justify-between">
             <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.methods_title")}</h3>
@@ -159,7 +165,7 @@ export default function APSettings() {
                   {p.is_active ? tr("payables:settings.deactivate") : tr("payables:settings.activate")}
                 </Button>) },
             ]} />
-        </div>
+        </div></div>
       )}</TabsContent>
 
       <TabsContent value="withholding">{activeTab === "withholding" && (

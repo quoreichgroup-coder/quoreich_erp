@@ -92,7 +92,7 @@ class AuthorizationsApiIT {
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.canManage").value(true))
-        .andExpect(jsonPath("$.catalog.length()").value(229)); // V620 crm.settings ; V616 suppliers.view_bank ; V575 capabilities.* (4) et notes.use ; V573 inventory.valuation_close ; V571 inventory.opening_import ; V556 production.export ; V565 downtime.publish ; V564 downtime.export ; V562 downtime.approve, downtime.reopen ; V561 downtime.correct ; V541 periods.reopen_year, V543 ar.opening_import ; V523 maintenance.permit_issue ; V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 accounting.reverse_entry, treasury.reverse_txn ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.catalog.length()").value(231)); // V652 procurement.email ; V627 ap.pay_approve ; V620 crm.settings ; V616 suppliers.view_bank ; V575 capabilities.* (4) et notes.use ; V573 inventory.valuation_close ; V571 inventory.opening_import ; V556 production.export ; V565 downtime.publish ; V564 downtime.export ; V562 downtime.approve, downtime.reopen ; V561 downtime.correct ; V541 periods.reopen_year, V543 ar.opening_import ; V523 maintenance.permit_issue ; V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 accounting.reverse_entry, treasury.reverse_txn ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* (10) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
     long systeme = 0;
     for (JsonNode r : view().get("roles")) if (r.get("system").asBoolean()) systeme++;
     assertThat(systeme).isEqualTo(59); // V556 : production_operator, production_planner, production_manager ; V561 : downtime_operator, downtime_shift_lead, downtime_manager ; V402 : maintenance_technician, maintenance_planner, maintenance_manager
@@ -174,7 +174,36 @@ class AuthorizationsApiIT {
         .andExpect(jsonPath("$.permissions").value(org.hamcrest.Matchers.containsInAnyOrder("budget.manage", "budget.forecast", "documents.attach", "hr.self_service", "treasury.match"))); // budget_planner : budget.manage (V73), budget.forecast (V78), documents.attach (V138), hr.self_service (V153)
     mockMvc.perform(get("/api/v1/authorizations/me").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(jsonPath("$.roles").value(org.hamcrest.Matchers.hasItem("admin")))
-        .andExpect(jsonPath("$.permissions.length()").value(228)); // V620 crm.settings ; V616 suppliers.view_bank ; V575 capabilities.* (4) et notes.use ; V573 inventory.valuation_close ; V571 inventory.opening_import ; V556 production.export ; V565 downtime.publish ; V564 downtime.export ; V562 downtime.approve, downtime.reopen ; V561 downtime.correct ; V541 periods.reopen_year, V543 ar.opening_import ; V523 maintenance.permit_issue ; V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V498 accounting.entry, accounting.post_entry ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 (2) ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* sauf production.approve, jamais accordé d'office à l'admin (V272) (9) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+        .andExpect(jsonPath("$.permissions.length()").value(230)); // V652 procurement.email ; V627 ap.pay_approve ; V620 crm.settings ; V616 suppliers.view_bank ; V575 capabilities.* (4) et notes.use ; V573 inventory.valuation_close ; V571 inventory.opening_import ; V556 production.export ; V565 downtime.publish ; V564 downtime.export ; V562 downtime.approve, downtime.reopen ; V561 downtime.correct ; V541 periods.reopen_year, V543 ar.opening_import ; V523 maintenance.permit_issue ; V514 treasury.reopen_recon ; V519 treasury.cash_count ; V511 ap.refund ; V498 accounting.entry, accounting.post_entry ; V481 maintenance.layouts ; V470 expenses.cancel ; V461 maintenance.warranty_claim ; V421 (2) ; V430–V432 downtime.* (6) ; V413 backups.* (2) ; V271–V286, V380–V381 production.* sauf production.approve, jamais accordé d'office à l'admin (V272) (9) ; V223 assets.view_sensitive ; V265–V270 maintenance.* (14) ; V330 ap.opening_import ; V340 numbering.settings ; V346 inventory.stock_status ; V349 inventory.reserve ; V361 accounting.approve_entry ; V363 accounting.lettering ; V365 accounting.recurring ; V368 accounting.vat
+  }
+
+  @Test
+  @Order(11)
+  @DisplayName("V680 : l'administrateur voit les adresses et corrige un nom ; ni les autres, ni l'autre société")
+  void nomsEtAdresses() throws Exception {
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE),
+        "INSERT INTO qerp_identity.accounts (user_id, email, password_hash) VALUES ('" + CAISSIER + "', 'caissier@alpha.invalid', '$2a$10$'"
+            + " || repeat('a', 53)) ON CONFLICT DO NOTHING; UPDATE profiles SET full_name = ' ' WHERE id = '" + CAISSIER + "'");
+    String url = "/api/v1/authorizations/members/" + CAISSIER + "/name";
+    mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].email").value("caissier@alpha.invalid"))
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].fullName").value(""));
+    // Un membre ordinaire lit les noms, jamais les adresses.
+    mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(COMPTABLE))))
+        .andExpect(jsonPath("$.users[?(@.email != null)]").isEmpty());
+    send(put(url), COMPTABLE, "{\"fullName\":\"Pirate\"}").andExpect(status().isForbidden());
+    send(put(url), ADMIN, "{\"fullName\":\"  \"}").andExpect(status().isBadRequest());
+    send(put("/api/v1/authorizations/members/" + PostgresFixture.BETA_USER + "/name"), ADMIN, "{\"fullName\":\"Voisin\"}")
+        .andExpect(status().isNotFound());
+
+    send(put(url), ADMIN, "{\"fullName\":\" Moussa Kaboré \"}").andExpect(status().isOk())
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].fullName").value("Moussa Kaboré"));
+    // Même nom : rien à tracer une seconde fois.
+    send(put(url), ADMIN, "{\"fullName\":\"Moussa Kaboré\"}").andExpect(status().isOk());
+    assertThat(sql("SELECT count(*) FROM erp_authorization_audit WHERE action = 'user_renamed' AND target_user_id = '" + CAISSIER
+        + "' AND actor_id = '" + ADMIN + "' AND detail = 'Sans nom → Moussa Kaboré'")).isEqualTo("1");
+    mockMvc.perform(get("/api/v1/authorizations/audit").with(jwt().jwt(b -> b.subject(ADMIN))))
+        .andExpect(jsonPath("$[0].detail").value("Sans nom → Moussa Kaboré"));
   }
 
   @Test

@@ -167,3 +167,15 @@ BEGIN
     PERFORM cron.schedule('qerp-arrets-alertes', '*/10 * * * *', 'SELECT count(*) FROM qerp_jobs.downtime_alert_tick()');
   END IF;
 END $$;
+
+-- Alertes d'achat et d'échéance fournisseur (V624) : même rythme, même fonction que l'ordonnanceur de l'API sur site.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    RAISE NOTICE 'pg_cron absent : alertes d''achat non planifiées';
+  ELSIF to_regprocedure('qerp_jobs.purchasing_alert_tick()') IS NULL THEN
+    RAISE NOTICE 'qerp_jobs.purchasing_alert_tick absente (V624 non appliquée) : alertes d''achat non planifiées';
+  ELSE
+    PERFORM cron.schedule('qerp-achats-alertes', '5-59/10 * * * *', 'SELECT count(*) FROM qerp_jobs.purchasing_alert_tick()');
+  END IF;
+END $$;

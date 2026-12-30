@@ -18,9 +18,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship } from "lucide-react";
+import { PurchaseEmailSettingsCard } from "@/components/PurchaseOrderEmail";
+import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship, Mail } from "lucide-react";
 import { ImportSettingsPanel } from "@/components/ImportProcess";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
+import { PurchasingAlertsCard } from "@/components/PurchasingAlertSettings";
 import { ProcurementControlSettings } from "@/components/ProcurementControlSettings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ModulePostingSettings, PostingPendingNotice } from "@/components/AccountSets";
@@ -38,6 +40,7 @@ const tabs = lazyValue(() => [
   { id: "approval", label: tr("procurement:settings.approval_levels"), icon: Users },
   { id: "glposting", label: tr("procurement:settings.posting"), icon: BookOpen },
   { id: "printing", label: tr("procurement:settings.printing"), icon: Printer },
+  { id: "email", label: tr("procurement:settings.email_tab"), icon: Mail },
   { id: "international", label: tr("procurement:settings.international_purchasing"), icon: Ship },
 ]);
 
@@ -116,7 +119,8 @@ export default function ProcurementSettings() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label={t("settings.purchasing_settings_sections")} className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
 
-      <TabsContent value="controls"><ProcurementControlSettings /></TabsContent>
+      <TabsContent value="controls" className="space-y-4"><ProcurementControlSettings /><PurchasingAlertsCard /></TabsContent>
+      <TabsContent value="email"><PurchaseEmailSettingsCard /></TabsContent>
       <TabsContent value="international"><ImportSettingsPanel embedded /></TabsContent>
 
       <TabsContent value="general"><Card className="border-border max-w-2xl">

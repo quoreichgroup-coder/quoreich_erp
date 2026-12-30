@@ -8,7 +8,9 @@ import { tr } from "@/i18n";
  * approuvée, commandée ou partiellement reçue.
  */
 
-export type PoLine = { id: string; description: string; quantity: number; unit_cost: number; item_id?: string | null; quantity_closed?: number };
+export type PoLine = { id: string; description: string; quantity: number; unit_cost: number; item_id?: string | null; quantity_closed?: number;
+  /** Unité d'achat de la ligne (V651) : `quantity` reste en unité de base. */
+  entry_unit_id?: string | null; entry_unit_code?: string | null; base_unit_code?: string | null; entry_quantity?: number | null };
 export type ReceiptLine = { po_line_id: string | null; quantity_received: number };
 export type Receipt = { po_id: string; status: string; lines?: ReceiptLine[] | null };
 
@@ -19,6 +21,17 @@ export function isReceivable(status: string): boolean {
 }
 
 export type LineToReceive = PoLine & { received: number; remaining: number };
+
+/** Unités de base dans une unité d'achat, telles que figées sur la commande ; 1 sans unité d'achat. */
+export function receiptFactor(l: PoLine): number {
+  return l.entry_unit_id && Number(l.entry_quantity) > 0 && Number(l.quantity) > 0 ? Number(l.quantity) / Number(l.entry_quantity) : 1;
+}
+
+/** Le restant se reçoit-il en unités d'achat entières ? Un carton entamé se reçoit à l'unité. */
+export function wholeUnits(l: LineToReceive): boolean {
+  const n = l.remaining / receiptFactor(l);
+  return Math.abs(n - Math.round(n)) < 1e-6;
+}
 
 /**
  * Lignes de la commande avec le déjà-reçu (réceptions validées) et le restant. Un retour
@@ -47,7 +60,7 @@ export function linesToReceive(
   });
 }
 
-export type ReceiptEntry = { po_line_id: string; item_id?: string | null; quantity: number; remaining: number };
+export type ReceiptEntry = { po_line_id: string; item_id?: string | null; quantity: number; remaining: number; entry_unit_id?: string | null; entry_quantity?: number };
 
 /** Message d'erreur en français, ou null si la saisie est recevable. */
 export function validateReceipt(entries: ReceiptEntry[]): string | null {

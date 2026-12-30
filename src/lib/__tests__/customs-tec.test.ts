@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { inheritedTec, suggestTec, visibleItems, type CustomsRow } from "../customs-tec";
+import { dutyTotals, type CustomsDuty } from "../import-customs";
+import { inheritedTec, visibleItems, type CustomsRow } from "../customs-tec";
 
 const rows: CustomsRow[] = [
   { kind: "category", id: "c", code: "POMPES", name: "Pompes", category_id: null, customs_tec: "10.00" },
@@ -8,20 +9,21 @@ const rows: CustomsRow[] = [
 ];
 
 describe("catégorie TEC", () => {
-  it("propose la catégorie de plus forte valeur et signale le mélange et les lignes non classées", () => {
-    expect(suggestTec([{ tec_category: "10.00", goods_value: 1000, line_count: 1 }, { tec_category: 20, goods_value: "4000", line_count: 2 },
-      { tec_category: null, goods_value: 9000, line_count: 3 }])).toEqual({ proposed: 20, mixed: true, unclassifiedLines: 3 });
-  });
-  it("ne propose rien quand aucun article n'est classé", () => {
-    expect(suggestTec([{ tec_category: null, goods_value: 50, line_count: 1 }]).proposed).toBeNull();
-    expect(suggestTec([]).proposed).toBeNull();
-  });
   it("0 % est une catégorie, pas une absence", () => {
-    expect(suggestTec([{ tec_category: 0, goods_value: 5, line_count: 1 }])).toEqual({ proposed: 0, mixed: false, unclassifiedLines: 0 });
     expect(visibleItems(rows, "").map((r) => r.id)).toEqual(["b"]);
   });
   it("l'article hérite de sa catégorie ; la recherche porte sur le code et le nom", () => {
     expect(inheritedTec(rows[1], rows)).toBe(10);
     expect(visibleItems(rows, "pompe").map((r) => r.id)).toEqual(["a"]);
+  });
+});
+
+describe("droits du dossier d'import (V650)", () => {
+  const duty = (code: string, tec: number, rate: number, amount: number, ok = true): CustomsDuty =>
+    ({ code, tec, rate, amount, label: code === "DD" ? `Droit de douane (catégorie ${tec})` : "Redevance statistique", base_amount: 1000, capitalize: true, is_validated: ok });
+  it("réunit les catégories d'un même droit, avec tous ses taux, et garde le doute sur un taux non confirmé", () => {
+    expect(dutyTotals([duty("DD", 20, 20, 200, false), duty("RS", 20, 1, 10), duty("DD", 5, 5, 50), duty("RS", 5, 1, 10)])).toEqual([
+      { code: "DD", label: "Droit de douane", rates: [5, 20], amount: 250, capitalize: true, is_validated: false },
+      { code: "RS", label: "Redevance statistique", rates: [1], amount: 20, capitalize: true, is_validated: true }]);
   });
 });

@@ -27,9 +27,9 @@ describe("matrice des autorisations — vue reconstituée comme l'API", () => {
     expect(view.roles[1]).toMatchObject({ code: "admin", memberCount: 1, permissions: [] });
   });
 
-  it("utilisateurs triés par nom, nom vide affiché « Sans nom », avec leurs rôles", () => {
+  it("utilisateurs triés par nom, un nom vide reste vide, avec leurs rôles", () => {
     expect(view.users).toEqual([
-      { id: "u1", fullName: "Sans nom", roleIds: ["r-adm"] },
+      { id: "u1", fullName: "", roleIds: ["r-adm"] },
       { id: "u2", fullName: "Zoé", roleIds: ["r-cai"] },
     ]);
   });

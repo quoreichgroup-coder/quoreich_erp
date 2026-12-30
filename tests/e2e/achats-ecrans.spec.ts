@@ -77,6 +77,12 @@ test("dossiers d'import : indicateurs, départ et onglets du dossier, téléphon
     await page.keyboard.press("Escape");
     await expect(detail).toHaveCount(0);
     await expect(page).toHaveURL(/tab=imports&view=late$/);
+    // Le bouton Retour ferme le dossier d'un coup, sans repasser par ses onglets.
+    await page.getByTestId("import-file-row").getByRole("button", { name: "IMP-2026-0001", exact: true }).click();
+    await detail.getByRole("tab", { name: "Suivi", exact: true }).click();
+    await detail.getByRole("tab", { name: "Documents", exact: true }).click();
+    await page.goBack();
+    await expect(detail).toHaveCount(0);
   }
 });
 

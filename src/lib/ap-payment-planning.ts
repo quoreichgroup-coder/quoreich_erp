@@ -8,6 +8,7 @@
 //   de trésorerie et le contrôle des coordonnées bancaires.
 import { i18n, tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
+import type { Installment } from "@/lib/ap-payments";
 
 export type SettlementMethod = "bank_transfer" | "check" | "cash" | "mobile_money";
 
@@ -46,6 +47,8 @@ export function methodOptions(configured: ConfiguredMethod[] | undefined): Metho
 export interface PlannedInvoice {
   id: string; invoice_number: string; supplier_id: string; supplier_name: string;
   due_date: string; outstanding: number; status: string; approval_status: string;
+  /** Échéance de la facture (V625) ; une facture sans condition en a une seule. */
+  installment_no: number;
 }
 
 export type DueState = "overdue" | "week" | "month" | "later";
@@ -79,10 +82,22 @@ export function payableInvoices(invoices: any[]): PlannedInvoice[] {
     .filter((i) => i.approval_status === "approved" && !["paid", "cancelled"].includes(i.status))
     .map((i) => ({
       id: i.id, invoice_number: i.invoice_number, supplier_id: i.supplier_id, supplier_name: i.supplier?.name ?? "—",
-      due_date: i.due_date, status: i.status, approval_status: i.approval_status,
+      due_date: i.due_date, status: i.status, approval_status: i.approval_status, installment_no: 1,
       outstanding: round2(Number(i.total || 0) - Number(i.amount_paid || 0)),
     }))
     .filter((i) => i.outstanding > 0)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.invoice_number.localeCompare(b.invoice_number));
+}
+
+/** Une ligne par échéance non soldée (V625) : chaque part à sa date. Une facture encore absente de la lecture des factures attend. */
+export function payableInstallments(installments: Installment[], invoices: any[]): PlannedInvoice[] {
+  const supplier = new Map(invoices.map((i) => [i.id, i.supplier?.name ?? "—"]));
+  return installments
+    .map((n) => ({
+      id: n.invoice_id, invoice_number: n.invoice_number, supplier_id: n.supplier_id, supplier_name: supplier.get(n.invoice_id) ?? "—",
+      due_date: n.due_date, status: n.status, approval_status: n.approval_status, installment_no: n.installment_no, outstanding: round2(Number(n.outstanding)),
+    }))
+    .filter((n) => n.outstanding > 0)
     .sort((a, b) => a.due_date.localeCompare(b.due_date) || a.invoice_number.localeCompare(b.invoice_number));
 }
 

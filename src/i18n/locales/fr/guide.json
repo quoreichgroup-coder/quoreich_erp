@@ -477,6 +477,10 @@
             {
               "type": "p",
               "text": "Une modification des coordonnées bancaires les marque comme non vérifiées. Une autre personne que l'auteur doit les vérifier avant tout virement."
+            },
+            {
+              "type": "p",
+              "text": "Cliquez sur un fournisseur pour voir sa fiche : solde dû, commandes, dossiers d'import, factures, règlements, tarif, documents et historique. « Modifier la fiche » ouvre la saisie."
             }
           ]
         },
@@ -498,6 +502,14 @@
             {
               "type": "p",
               "text": "L'onglet « Lots » regroupe plusieurs factures. « Vérifier le lot » montre les anomalies, « Voir les comptes » les écritures prévues. Le lot est ensuite soumis en une fois."
+            },
+            {
+              "type": "p",
+              "text": "La cloche annonce les factures approuvées bientôt à payer, puis échues. Le délai se règle dans Paramètres."
+            },
+            {
+              "type": "p",
+              "text": "« Paiements groupés » propose les factures à payer et celles à écarter, avec leur raison. Une autre personne approuve. Le fichier part à la banque, puis chaque virement est noté payé ou rejeté : l'écriture naît à ce moment. Une facture peut aussi se payer en plusieurs échéances : créez la condition dans Paramètres → Paiements."
             }
           ]
         },
@@ -1101,6 +1113,10 @@
               "desc": "Contrôles et suivi, niveaux d'approbation, achats internationaux, impression, comptabilisation"
             }
           ]
+        },
+        {
+          "type": "p",
+          "text": "Vous pouvez acheter en cartons et stocker en pièces : donnez l'unité du fournisseur dans le catalogue. La commande approuvée s'envoie par courriel depuis son panneau, après relecture, si l'envoi est activé dans Paramètres → Courriel. Dans un dossier d'import, chaque article a sa catégorie de douane."
         }
       ],
       "children": [
@@ -1136,6 +1152,10 @@
             {
               "type": "p",
               "text": "Une commande approuvée s'imprime. L'accusé de réception du fournisseur et tout report de date sont suivis dans « Suivi des livraisons »."
+            },
+            {
+              "type": "p",
+              "text": "Pour un import, « Estimer le coût rendu » ajoute au prix le fret, l'assurance, la douane et les autres frais, avant l'enregistrement. Un élément manquant est nommé et l'estimation reste incomplète."
             }
           ]
         },
@@ -1174,6 +1194,10 @@
             {
               "type": "p",
               "text": "Les droits de douane ne sont estimés qu'avec un pays et une catégorie douanière (TEC). Classez les articles dans Paramètres, « Achats internationaux »."
+            },
+            {
+              "type": "p",
+              "text": "La cloche signale une commande en retard, une expédition en retard ou repoussée et une pièce obligatoire manquante avant l'arrivée. Réglage : Paramètres → Contrôles et suivi."
             }
           ]
         },
@@ -1942,7 +1966,7 @@
               "type": "steps",
               "items": [
                 "« Invitations » : créez un code avec un rôle et une durée. La personne le saisit à sa première connexion.",
-                "« Utilisateurs » : ajoutez ou retirez des rôles.",
+                "« Utilisateurs » : ajoutez ou retirez des rôles. L'administrateur y voit l'adresse de chacun et corrige son nom avec le crayon.",
                 "« Rôles » : les rôles standard ne se modifient pas. « Nouveau rôle » en crée un, en partant de zéro ou d'une copie."
               ]
             },

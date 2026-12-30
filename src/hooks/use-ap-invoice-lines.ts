@@ -24,6 +24,8 @@ export type APInvoiceHeader = {
   /** Catégorie de retenue à la source (V136 ; vide à la création = celle du fournisseur). */
   withholding_rate_id?: string | null;
   /** V390 : échéance saisie (sinon la base la calcule depuis la date de base) et dates de réception. */
+  /** V625 : condition de paiement (vide = celle du fournisseur). */
+  payment_term_id?: string | null;
   due_date_manual?: boolean;
   invoice_received_date?: string | null;
   goods_received_date?: string | null;
@@ -36,7 +38,7 @@ export type APInvoiceLine = Omit<APLineInput, "analytics" | "quantity" | "discou
   base_price_text?: string; currency_price_text?: string; quantity_text?: string; quantity: number; discount_pct: number;
   id: string; line_no: number; net_amount: number; tax_amount: number; grni_cleared: number;
 };
-export type POLineToInvoice = PriceSnapshot & { base_unit_cost_text?: string; currency?: string | null; fx_unit_cost?: string | number | null; po_line_id: string; description: string; unit_cost: number; ordered: number; received: number; invoiced: number; remaining: number };
+export type POLineToInvoice = PriceSnapshot & { entry_unit_code?: string | null; base_unit_code?: string | null; entry_quantity?: number | null; entry_unit_price?: string | null; base_unit_cost_text?: string; currency?: string | null; fx_unit_cost?: string | number | null; po_line_id: string; description: string; unit_cost: number; ordered: number; received: number; invoiced: number; remaining: number };
 
 export function useAPInvoiceLines(invoiceId: string | null) {
   const { data: tenant } = useTenantId();

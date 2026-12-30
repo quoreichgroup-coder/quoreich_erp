@@ -15,6 +15,18 @@ describe("alertes de la cloche", () => {
     expect(alertText({ ...stop, alert_type: "downtime_shift_to_approve", params: { line: "L1", shift: "J", day: "2026-12-28" } }, i18n.t).title).toBe("Shift record to approve: L1 J");
   });
 
+  it("compose les alertes d'achat et d'échéance dans la langue du lecteur", async () => {
+    await switchLanguage("en");
+    const late = { ...stop, alert_type: "purchase_order_late", link: "/procurement/transactions?tab=po&po=1", params: { number: "PO-1", supplier: "Shanghai Pumps", day: "2026-12-20" } };
+    expect(alertText(late, i18n.t).title).toBe("Late order: PO-1");
+    expect(alertText(late, i18n.t).message).toContain("Shanghai Pumps was due to deliver on");
+    for (const alert_type of ["purchase_shipment_late", "purchase_shipment_delayed", "purchase_document_missing", "ap_invoice_due", "ap_invoice_overdue"]) {
+      const text = alertText({ ...late, alert_type, params: { ...late.params, documents: "Certificat" } }, i18n.t);
+      expect(text.title).toContain("PO-1");
+      expect(text.message).not.toMatch(/[{}]|notifications\./);
+    }
+  });
+
   it("garde le texte de la base pour les autres alertes", () => {
     expect(alertText({ ...stop, alert_type: "stock_low" }, i18n.t)).toEqual({ title: "Texte français", message: "Message français" });
     expect(alertText({ ...stop, params: null }, i18n.t).title).toBe("Texte français");

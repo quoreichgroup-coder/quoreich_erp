@@ -63,6 +63,28 @@ A credit note never carries a date earlier than the posting date of its invoice.
 - **Refund**: **Refund** button of the credit note or the advance. The money goes into the chosen treasury account.
 - A payment made before the invoice is entered as a **supplier advance**, not as a payment.
 
+### Pay an invoice in several parts
+
+1. **Settings → Payments → Payment terms**: create the terms, for example 30% at 0 days and 70% at 60 days.
+2. Choose them on the supplier record. New invoices use them.
+3. The invoice shows its instalments. A partial payment settles the oldest one first.
+
+"30% on order" is entered as a supplier advance.
+
+### Pay several suppliers at once
+
+Open **Transactions → Grouped payments**.
+
+1. **Prepare a grouped payment**: due up to, execution date, bank account.
+2. Check the invoices to pay. Excluded invoices show their reason. You can exclude one, or change its amount.
+3. **Submit for approval**. Another person approves or sends it back.
+4. **Create the bank file**, then send it to the bank. Without a bank layout, print the transfer order and mark it as sent.
+5. When the bank answers, choose **Paid** or **Rejected** for each transfer, or read its file. The entry is posted at that time.
+
+A rejected invoice can be paid again. The file layout of each bank is set in **Settings → Payments**.
+
+The discount is off at first. Your accountant first chooses its account and the VAT treatment.
+
 ## 6. Close the month
 
 The general ledger close checklist reports draft invoices and those awaiting approval.
@@ -106,3 +128,46 @@ For an import, open the **Import files** tab.
 4. Drop the bill of lading or the invoice in **Documents**, then select **Attach**.
 
 "Estimated" or "Planned" under a departure date means the actual departure is not recorded yet.
+
+## 10. View a supplier
+
+Open **Suppliers**, then click a row. The sheet opens on the right: balance due, orders, imports, invoices, payments, prices and documents.
+
+Click a number to open the document. **Edit the record** opens the entry form.
+
+## 11. Estimate landed cost before ordering
+
+1. In the import purchase order, choose the supplier and enter the lines.
+2. Click **Estimate landed cost**.
+3. Read the cost breakdown and the landed unit cost. If the estimate is incomplete, the screen names what is missing.
+
+The estimate is not saved. The import file calculates the actual cost later.
+
+## 12. Follow the alerts
+
+The bell reports a late order, a late shipment, a missing required document and an invoice to pay. Click the alert to open the document. It closes when its cause is gone.
+
+Settings: **Procurement → Settings → Controls and follow-up**, and **Payables → Settings**. A blank delay turns the alert off.
+
+## 13. Buy by the box, store by the piece
+
+1. **Inventory → Master data**: open the item and add the "Box" unit with its number of pieces.
+2. **Procurement → Master data**: choose the **supplier unit** and enter the price per box.
+3. In the order, choose the item. The unit and the box price are filled in. The equivalent in pieces is shown.
+4. On receipt, count in boxes or in pieces.
+5. The invoice takes the boxes and the box price. The total matches the supplier's.
+
+## 14. Classify an import for customs
+
+1. Open the import file, **Costs and customs** tab.
+2. Choose the category of each item. The screen names the items without one.
+3. Add the estimated duties to the file. They stay estimates and never enter stock cost.
+4. When the receipt arrives, choose **Enter actual** and type the total paid.
+
+## 15. Send the order to the supplier
+
+1. Once: **Procurement → Settings → Email**, switch sending on and give the address that receives replies.
+2. Open the approved order, then **Prepare the email**. The PDF is created if it is missing.
+3. Check the recipient and the text, then send.
+
+The history stays under the order. An "uncertain" email may have left: ask the supplier before sending again.

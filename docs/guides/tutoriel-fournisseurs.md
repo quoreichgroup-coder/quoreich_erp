@@ -63,6 +63,28 @@ Un avoir ne porte jamais une date antérieure à la date comptable de sa facture
 - **Rembourser** : bouton **Rembourser** de l'avoir ou de l'avance. L'argent entre dans le compte de trésorerie choisi.
 - Un paiement fait avant la facture se saisit comme **avance fournisseur**, pas comme règlement.
 
+### Payer une facture en plusieurs fois
+
+1. **Paramètres → Paiements → Conditions de paiement** : créez la condition, par exemple 30 % à 0 jour et 70 % à 60 jours.
+2. Choisissez-la sur la fiche du fournisseur. Les nouvelles factures la reprennent.
+3. La facture montre ses échéances. Un règlement partiel solde la plus ancienne d'abord.
+
+« 30 % à la commande » se saisit comme avance fournisseur.
+
+### Payer plusieurs fournisseurs en une fois
+
+Ouvrez **Transactions → Paiements groupés**.
+
+1. **Préparer un paiement groupé** : date limite des échéances, date d'exécution, compte bancaire.
+2. Vérifiez les factures à payer. Les factures écartées indiquent leur raison. Vous pouvez en écarter une, ou changer son montant.
+3. **Soumettre à l'approbation**. Une autre personne approuve ou renvoie.
+4. **Créer le fichier bancaire**, puis envoyez-le à la banque. Sans modèle de banque, imprimez l'ordre de virement et marquez-le transmis.
+5. Quand la banque répond, indiquez **Payé** ou **Rejeté** pour chaque virement, ou lisez son fichier. L'écriture naît à ce moment.
+
+Une facture rejetée redevient payable. Le modèle de fichier de chaque banque se règle dans **Paramètres → Paiements**.
+
+L'escompte est éteint au départ. Votre comptable choisit d'abord son compte et le traitement de la TVA.
+
 ## 6. Clôturer le mois
 
 La préparation de clôture du grand livre signale les factures en brouillon et celles en attente d'approbation.
@@ -106,3 +128,46 @@ Pour un import, ouvrez l'onglet **Dossiers d'import**.
 4. Glissez le connaissement ou la facture dans **Documents**, puis cliquez sur **Joindre**.
 
 « Estimé » ou « Prévu » sous une date de départ signifie que le départ réel n'est pas encore enregistré.
+
+## 10. Consulter un fournisseur
+
+Ouvrez **Fournisseurs**, puis cliquez sur une ligne. La fiche s'ouvre à droite : solde dû, commandes, imports, factures, règlements, prix et documents.
+
+Cliquez sur un numéro pour ouvrir la pièce. **Modifier la fiche** ouvre la saisie.
+
+## 11. Estimer le coût rendu avant de commander
+
+1. Dans la commande d'import, choisissez le fournisseur et saisissez les lignes.
+2. Cliquez sur **Estimer le coût rendu**.
+3. Lisez le détail des frais et le coût unitaire rendu. Si l'estimation est incomplète, l'écran nomme ce qui manque.
+
+L'estimation n'est pas enregistrée. Le dossier d'import calcule ensuite le coût réel.
+
+## 12. Suivre les alertes
+
+La cloche signale une commande en retard, une expédition en retard, une pièce obligatoire manquante et une facture à payer. Cliquez sur l'alerte pour ouvrir la pièce. Elle se ferme quand la cause disparaît.
+
+Réglages : **Approvisionnement → Paramètres → Contrôles et suivi**, et **Comptes fournisseurs → Paramètres**. Un délai vide coupe l'alerte.
+
+## 13. Acheter en cartons, stocker en pièces
+
+1. **Stocks → Données de base** : ouvrez l'article, ajoutez l'unité « Carton » avec son nombre de pièces.
+2. **Approvisionnement → Données de base** : choisissez l'**Unité du fournisseur** et saisissez le prix du carton.
+3. Dans la commande, choisissez l'article. L'unité et le prix du carton sont repris. L'équivalent en pièces s'affiche.
+4. À la réception, comptez en cartons ou en pièces, au choix.
+5. La facture reprend les cartons et le prix du carton. Le total est celui du fournisseur.
+
+## 14. Classer un import en douane
+
+1. Ouvrez le dossier d'import, onglet **Coûts et douane**.
+2. Choisissez la catégorie de chaque article. L'écran nomme les articles non classés.
+3. Cliquez sur **Ajouter les droits estimés au dossier**. Ils restent estimés et n'entrent pas dans le stock.
+4. À la quittance, cliquez sur **Saisir le réel** et tapez le total payé.
+
+## 15. Envoyer la commande au fournisseur
+
+1. Une fois : **Approvisionnement → Paramètres → Courriel**, activez l'envoi et donnez l'adresse qui reçoit les réponses.
+2. Ouvrez la commande approuvée, puis **Préparer l'envoi**. Le PDF est créé s'il manque.
+3. Relisez le destinataire et le texte, puis cliquez sur **Envoyer**.
+
+L'historique reste sous la commande. Un envoi « incertain » est peut-être parti : demandez au fournisseur avant de recommencer.

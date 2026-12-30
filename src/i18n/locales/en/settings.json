@@ -121,7 +121,8 @@
       "eam_work_center": "Work centre",
       "eam_calendar": "Maintenance calendar",
       "eam_crew": "Maintenance crew",
-      "eam_rotation": "Crew rotation"
+      "eam_rotation": "Crew rotation",
+      "ap_payment_proposal": "Grouped supplier payment"
     }
   },
   "structures": {
@@ -253,8 +254,16 @@
       "suspended": "Switched off with the module"
     }
   },
+  "members": {
+    "edit": "Edit name",
+    "edit_for": "Edit the name of {{who}}",
+    "prompt": "Full name of {{who}}",
+    "saved": "Name saved",
+    "renamed": "Name changed"
+  },
   "approval_separation": {
     "label": "Who cannot approve a document",
+    "payment_label": "Who cannot approve a grouped payment",
     "author_and_editors": "The author and anyone who edited it",
     "author": "The author only",
     "none": "Nobody: authors can approve their own documents",

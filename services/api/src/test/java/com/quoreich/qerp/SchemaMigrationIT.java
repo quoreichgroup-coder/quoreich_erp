@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "636";
+  private static final String DERNIERE_MIGRATION = "680";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -187,6 +187,10 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "import_file_line_customs", "purchase_email_settings", "purchase_order_emails",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_payment_terms", "ap_payment_term_lines", "ap_invoice_installments", "ap_payment_proposals", "ap_payment_transfers", "ap_payment_proposal_lines", "ap_transfer_formats", "ap_transfer_format_accounts",
           // V372 — sites.
           "sites",
           // V347 — inventaire par emplacement.
@@ -464,6 +468,12 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "customs_duty_rate", "import_file_customs_lines", "import_file_customs", "set_import_line_customs", "estimate_import_duties", "is_email_address", "purchase_email_settings_read", "purchase_email_settings_save", "purchase_order_email_draft", "purchase_order_email_prepare", "purchase_order_email_claim", "purchase_order_email_finish",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_invoice_build_installments", "save_ap_payment_term", "guard_ap_discount_setting", "guard_payment_separation", "guard_ap_payment_reservation", "create_ap_payment_proposal", "set_ap_payment_proposal_line", "ap_payment_proposal_action", "save_ap_transfer_format", "generate_ap_payment_file", "ap_transfer_order", "record_ap_transfer_results",
+          // V680 — nom et adresse des utilisateurs, pour l'administrateur.
+          "member_emails", "set_member_name",
           // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
@@ -508,6 +518,7 @@ class SchemaMigrationIT {
           "check_availability_on_production_order", // V384
           "procurement_recall", "ap_invoice_recall", // V615
           "po_line_open", "close_purchase_order", "reopen_purchase_order", // V618
+          "landed_cost_estimate", "supplier_overview", // V623
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
@@ -1096,6 +1107,10 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "import_file_line_customs/Lecture société", "import_file_line_customs/Saisie habilitée", "purchase_email_settings/Lecture société", "purchase_order_emails/Lecture acheteurs",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_payment_terms/Lecture société", "ap_payment_term_lines/Lecture société", "ap_invoice_installments/Lecture société", "ap_payment_proposals/Lecture société", "ap_payment_transfers/Lecture société", "ap_payment_proposal_lines/Lecture société", "ap_transfer_formats/Lecture société", "ap_transfer_format_accounts/Lecture société",
           "approval_delegation_settings/Lecture société", "approval_delegation_settings/Création administrateur",
           "approval_delegation_settings/Modification administrateur", "approval_delegations/Lecture des intéressés", // V617
           "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
@@ -1497,6 +1512,10 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "import_file_line_customs/trg_guard_import_file_line_customs", "requisition_lines/trg_a0_entry_unit", "po_lines/trg_a0_entry_unit", "gr_lines/trg_a0_entry_unit", "ap_invoice_lines/trg_a0_entry_unit", "rfq_lines/trg_a0_entry_unit", "supplier_items/trg_supplier_item_unit",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_invoices/trg_ap_invoice_installments", "ap_general_settings/trg_guard_ap_discount_setting", "ap_general_settings/trg_guard_payment_separation", "payments/trg_ac_ap_payment_reservation",
           "purchase_requisitions/trg_a0_document_author", "purchase_orders/trg_a0_document_author", "ap_invoices/trg_a0_document_author",
           "suppliers/trg_secure_supplier_bank", // V616
           "goods_receipts/trg_a0_document_author", "requisition_lines/trg_document_editor", "po_lines/trg_document_editor",
@@ -1854,6 +1873,8 @@ class SchemaMigrationIT {
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_installment_status",
       // V372 — stock par site.
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.

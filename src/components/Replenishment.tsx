@@ -24,6 +24,8 @@ import {
   useConvertReplenishment, useDeleteReplenishmentRule, useDeleteSupplierItem, useDismissReplenishment, useGenerateReplenishment,
   useReplenishmentProposals, useReplenishmentRules, useResolveReplenishmentPrice, useSaveReplenishmentRule, useSaveSupplierItem, useStockProjection, useSupplierItems,
 } from "@/hooks/use-replenishment";
+import { useDocumentItems } from "@/hooks/use-document-item-price";
+import { factorLabel } from "@/lib/item-units";
 import { decimalPrice } from "@/lib/document-item-price";
 import { formatDate, formatDecimalText, formatNumber } from "@/lib/locale-format";
 
@@ -80,10 +82,14 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
     setF({
       supplier_id: row?.supplier_id ?? "", item_id: row?.item_id ?? "", supplier_ref: row?.supplier_ref ?? "",
       unit_price: unconfirmedPrice ? "" : String(row?.unit_price_text ?? row?.unit_price ?? ""), currency: row?.currency ?? "", lead_time_days: String(row?.lead_time_days ?? ""),
-      min_order_qty: String(row?.min_order_qty_text ?? row?.min_order_qty ?? ""), order_multiple: String(row?.order_multiple_text ?? row?.order_multiple ?? ""), is_preferred: row?.is_preferred ?? false,
+      min_order_qty: String(row?.min_order_qty_text ?? row?.min_order_qty ?? ""), order_multiple: String(row?.order_multiple_text ?? row?.order_multiple ?? ""), is_preferred: row?.is_preferred ?? false, unit_id: row?.unit_id ?? "",
     });
   }
+  const { query: catalogue } = useDocumentItems("procurement");
   if (row === undefined) return null;
+  const units = catalogue.data?.find((x) => x.id === f.item_id)?.units ?? [];
+  const baseCode = items.find((x: any) => x.id === f.item_id)?.unit ?? "";
+  const unitCode = units.find((u) => u.id === f.unit_id)?.code ?? (f.unit_id ? row?.purchase_unit?.code : baseCode);
   const close = () => { setLoaded(null); onClose(); };
   const s = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const currency = String(f.currency || company.data?.currency || "").toUpperCase();
@@ -115,9 +121,16 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
               <option value="">{tr("inventory:replenishment.choose")}</option>{suppliers.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
             </select></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="si-item">{tr("inventory:replenishment.item")}</Label>
-            <select id="si-item" className={sel} value={String(f.item_id)} onChange={s("item_id")} disabled={!!row}>
+            <select id="si-item" className={sel} value={String(f.item_id)} disabled={!!row} onChange={(e) => setF({ ...f, item_id: e.target.value,
+              unit_id: catalogue.data?.find((x) => x.id === e.target.value)?.units?.find((u) => u.purchase_default)?.id ?? "" })}>
               <option value="">{tr("inventory:replenishment.choose")}</option>{items.map((x: any) => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}
             </select></div>
+          {(units.length > 0 || !!f.unit_id) && <div className="space-y-1.5 sm:col-span-2"><Label className="text-xs" htmlFor="si-unit">{tr("inventory:replenishment.supplier_unit")}</Label>
+            <select id="si-unit" className={sel} value={String(f.unit_id ?? "")} onChange={s("unit_id")}>
+              <option value="">{baseCode}</option>{f.unit_id && !units.some((u) => u.id === f.unit_id) && <option value={String(f.unit_id)}>{row?.purchase_unit?.code}</option>}
+              {units.map((u) => <option key={u.id} value={u.id}>{factorLabel({ ...u, unit: { code: u.code } }, baseCode)}</option>)}
+            </select>
+            <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.supplier_unit_help", { unit: unitCode })}</p></div>}
           {([["supplier_ref", tr("inventory:replenishment.supplier_reference")], ["unit_price", tr("inventory:replenishment.unit_price")], ["currency", tr("inventory:replenishment.currency")], ["lead_time_days", tr("inventory:replenishment.lead_time_days")],
             ["min_order_qty", tr("inventory:replenishment.minimum_order")], ["order_multiple", tr("inventory:replenishment.order_multiple")]] as const).map(([k, l]) => (
             <div key={k} className="space-y-1.5"><Label className="text-xs" htmlFor={`si-${k}`}>{l}</Label>
@@ -135,7 +148,7 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
             ...(row ? { id: row.id } : { supplier_id: f.supplier_id, item_id: f.item_id }),
             supplier_ref: String(f.supplier_ref || "") || null, ...priceFields, currency,
             lead_time_days: Number(lead), min_order_qty: minimum,
-            order_multiple: multiple, is_preferred: !!f.is_preferred,
+            order_multiple: multiple, is_preferred: !!f.is_preferred, unit_id: f.unit_id || null,
           }, { onSuccess: close })}>{tr("inventory:replenishment.save")}</Button>
         </DialogFooter>
       </DialogContent>
@@ -164,9 +177,9 @@ export function SupplierCatalogPanel() {
           {canEdit && <Button size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-1.5" onClick={event => { editTrigger.current = event.currentTarget; setEdit(null); }}><Plus className="w-3.5 h-3.5" />{tr("inventory:replenishment.new_catalogue_line")}</Button>}
           <ExportMenu size="sm" variant="outline" aria-label={tr("inventory:replenishment.export_the_supplier_catalogue")} data-testid="btn-export-csv" disabled={query.isPending || query.isError || !rows.length} className="px-2 text-xs" onPick={(f) => exportTable(f, rows.map((r) => ({
             fournisseur: r.supplier?.name, article: `${r.item?.code} ${r.item?.name}`, reference: r.supplier_ref ?? "", prix: r.price_needs_confirmation || (r.unit_price_text ?? r.unit_price) == null ? "" : Number(r.unit_price_text ?? r.unit_price),
-            devise: r.currency, delai: r.lead_time_days, minimum: Number(r.min_order_qty), multiple: Number(r.order_multiple), prefere: r.is_preferred ? tr("inventory:replenishment.yes") : "",
+            devise: r.currency, unite: r.purchase_unit?.code ?? r.item?.unit ?? "", delai: r.lead_time_days, minimum: Number(r.min_order_qty), multiple: Number(r.order_multiple), prefere: r.is_preferred ? tr("inventory:replenishment.yes") : "",
           })), [{ key: "fournisseur", header: tr("inventory:replenishment.supplier") }, { key: "article", header: tr("inventory:replenishment.item") }, { key: "reference", header: tr("inventory:replenishment.supplier_ref") },
-            { key: "prix", header: tr("inventory:replenishment.price") }, { key: "devise", header: tr("inventory:replenishment.currency") }, { key: "delai", header: tr("inventory:replenishment.lead_time_d") }, { key: "minimum", header: tr("inventory:replenishment.minimum") },
+            { key: "prix", header: tr("inventory:replenishment.price") }, { key: "devise", header: tr("inventory:replenishment.currency") }, { key: "unite", header: tr("inventory:replenishment.supplier_unit") }, { key: "delai", header: tr("inventory:replenishment.lead_time_d") }, { key: "minimum", header: tr("inventory:replenishment.minimum") },
             { key: "multiple", header: tr("inventory:replenishment.multiple") }, { key: "prefere", header: tr("inventory:replenishment.preferred") }], tr("inventory:replenishment.file_catalogue"))}>{tr("inventory:replenishment.export")}</ExportMenu>
         </div>
       </div>
@@ -181,7 +194,7 @@ export function SupplierCatalogPanel() {
               : rows.map((r) => (
                 <TableRow key={r.id} data-testid="supplier-item-row" className="border-t border-border/50 cursor-pointer hover:bg-muted/40" onClick={event => { if (canEdit) { editTrigger.current = event.currentTarget.querySelector("button"); setEdit(r); } }}>
                   <TableCell>{r.supplier?.name}</TableCell><TableCell>{canEdit ? <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left" aria-label={tr("inventory:replenishment.edit_item", { code: `${r.item?.code} — ${r.item?.name}` })} onClick={event => { event.stopPropagation(); editTrigger.current = event.currentTarget; setEdit(r); }}><span className="min-w-0 break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span></Button> : <span className="break-words"><span className="font-mono">{r.item?.code}</span> — {r.item?.name}</span>}</TableCell>
-                  <TableCell>{r.supplier_ref || "—"}</TableCell><TableCell className="tabular-nums md:text-right">{r.unit_price_text != null ? exactFr(r.unit_price_text) : "—"} {r.unit_price_text != null && r.currency}
+                  <TableCell>{r.supplier_ref || "—"}</TableCell><TableCell className="tabular-nums md:text-right">{r.unit_price_text != null ? exactFr(r.unit_price_text) : "—"} {r.unit_price_text != null && r.currency}{r.purchase_unit?.code ? ` / ${r.purchase_unit.code}` : ""}
                     {r.price_needs_confirmation && <p className="text-xs text-muted-foreground">{tr("inventory:replenishment.historical_price_to_confirm")}</p>}
                   </TableCell>
                   <TableCell className="tabular-nums md:text-right">{tr("inventory:replenishment.days", { n: r.lead_time_days })}</TableCell><TableCell className="tabular-nums md:text-right">{exactFr(r.min_order_qty_text ?? r.min_order_qty)}</TableCell>
@@ -405,7 +418,7 @@ export function ReplenishmentProposalsPanel() {
                     <TableCell><span className="font-mono text-muted-foreground mr-1">{r.item?.code}</span>{r.item?.name}</TableCell>
                     <TableCell>{r.warehouse?.code ?? tr("inventory:replenishment.not_assigned")}</TableCell><TableCell>{r.supplier?.name ?? <span className="text-muted-foreground">{tr("inventory:replenishment.to_choose")}</span>}</TableCell>
                     <TableCell className="tabular-nums md:text-right">{fmt(r.projected)}</TableCell><TableCell className="tabular-nums md:text-right">{fmt(r.reorder_point)}</TableCell>
-                    <TableCell className="tabular-nums md:text-right font-medium">{fmt(r.quantity)} {r.item?.unit ?? ""}</TableCell>
+                    <TableCell className="tabular-nums md:text-right font-medium">{fmt(r.quantity)} {r.item?.unit ?? ""}{r.entry_unit_code && <p className="text-xs font-normal text-muted-foreground">{fmt(r.entry_quantity)} {r.entry_unit_code}</p>}</TableCell>
                     <TableCell className="tabular-nums md:text-right">
                       {r.price_amount != null && <span>{exactFr(r.price_amount)} {r.currency}</span>}
                       {historicalPrice != null && <><span>{exactFr(historicalPrice)} {r.currency}</span><p className="text-xs text-muted-foreground">{tr("inventory:replenishment.historical_price")}</p></>}

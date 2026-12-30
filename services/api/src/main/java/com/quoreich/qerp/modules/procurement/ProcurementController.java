@@ -44,8 +44,10 @@ public class ProcurementController {
       // V160 — impression des pièces d'achat.
       "print_requisition_terms", "print_po_terms", "print_receipt_terms", "print_rfq_terms", "print_return_terms", "print_signatures",
       "requisition_signatures", "po_signatures", "receipt_signatures", "rfq_signatures", "rfq_comparison_signatures", "return_signatures",
-      "import_file_signatures");
-  static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "currency", "lead_time_days",
+      "import_file_signatures",
+      // V624 — alertes d'achat.
+      "alert_late_orders", "alert_late_shipments", "alert_missing_document_days");
+  static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "unit_id", "currency", "lead_time_days",
       "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
   static final Set<String> RULE = Set.of("item_id", "warehouse_id", "method", "reorder_point", "safety_stock", "order_qty", "max_qty", "active",
       "updated_at");
@@ -404,10 +406,36 @@ public class ProcurementController {
     return sql.list("SELECT * FROM public.import_file_cost_report WHERE import_file_id = ? ORDER BY item_code, item_name", id);
   }
 
+  @GetMapping("/import-files/{id}/customs")
+  @Operation(operationId = "getImportFileCustoms", summary = "Douane du dossier : catégorie et taux par ligne, droits estimés, données manquantes (V650)")
+  public JsonNode importFileCustoms(@PathVariable UUID id) {
+    return sql.call("import_file_customs", args("_file", id));
+  }
+
+  @PutMapping("/import-files/{id}/customs/{poLineId}")
+  @Operation(operationId = "setImportLineCustoms", summary = "Catégorie TEC d'une ligne du dossier (vide = celle de l'article)")
+  public void setImportLineCustoms(@PathVariable UUID id, @PathVariable UUID poLineId, @RequestBody Map<String, Object> b) {
+    sql.call("set_import_line_customs", args("_file", id, "_po_line", poLineId, "_tec", b.get("tec")));
+  }
+
+  @PostMapping("/import-files/{id}/customs/estimate")
+  @Operation(operationId = "estimateImportDuties", summary = "Enregistrer les droits du dossier comme estimations (jamais réparties dans le stock)")
+  public JsonNode estimateImportDuties(@PathVariable UUID id) {
+    return sql.call("estimate_import_duties", args("_file", id));
+  }
+
   @GetMapping("/customs-estimate")
   @Operation(operationId = "estimateCustoms", summary = "Droits et taxes à l'importation estimés (taux UEMOA du pays, catégorie TEC)")
   public JsonNode customsEstimate(@RequestParam String country, @RequestParam(required = false) java.math.BigDecimal category, @RequestParam java.math.BigDecimal cif) {
     return sql.list("SELECT * FROM public.customs_estimate(?, ?, ?)", country, category, cif);
+  }
+
+  @PostMapping("/landed-cost-estimate")
+  @Operation(operationId = "estimateLandedCost", summary = "Coût rendu estimé d'un achat avant commande : frais selon les règles, droits, coût unitaire (V623)")
+  public JsonNode landedCostEstimate(@RequestBody Map<String, Object> b) {
+    return sql.call("landed_cost_estimate", args("_supplier", b.get("supplier_id"), "_lines", b.get("lines"), "_currency", b.get("currency"),
+        "_rate", b.get("exchange_rate"), "_date", b.getOrDefault("date", java.time.LocalDate.now().toString()), "_transport_mode", b.get("transport_mode"),
+        "_incoterm", b.get("incoterm"), "_country", b.get("country")));
   }
 
   // ─── Catégorie TEC par article ou catégorie d'article (V205) ───
@@ -439,7 +467,7 @@ public class ProcurementController {
   // ─── Processus d'importation sans fichier Excel (V132) ───
   static final Set<String> IMPORT_SETTINGS = Set.of("number_format", "mode_codes", "auto_transit_transfers", "default_consolidation_warehouse_id",
       "default_transit_warehouse_id", "default_destination_warehouse_id", "updated_at", "updated_by",
-      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file");
+      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file", "estimate_follow_incoterm");
   static final Set<String> COST_RULE = Set.of("cost_type_id", "transport_mode", "supplier_id", "method", "value", "is_active");
 
   @GetMapping("/import-files/{id}/cost-comparison")
@@ -576,7 +604,8 @@ public class ProcurementController {
   @GetMapping("/supplier-items")
   @Operation(operationId = "listSupplierItems", summary = "Catalogue fournisseurs (prix, délais, minimum, multiple)")
   public JsonNode supplierItems() {
-    return sql.list("SELECT s.*, s.unit_price::text AS unit_price_text, s.min_order_qty::text AS min_order_qty_text, s.order_multiple::text AS order_multiple_text, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = s.supplier_id) x) AS supplier,"
+    return sql.list("SELECT s.*, s.unit_price::text AS unit_price_text, s.min_order_qty::text AS min_order_qty_text, s.order_multiple::text AS order_multiple_text,"
+        + " (SELECT jsonb_build_object('code', u.code) FROM public.inventory_units u WHERE u.id = s.unit_id) AS purchase_unit, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = s.supplier_id) x) AS supplier,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = s.item_id) x) AS item FROM public.supplier_items s ORDER BY s.created_at, s.id");
   }
 
