@@ -1,6 +1,6 @@
 # 76. GL + Production, et seconde lecture des modules (30/12/2026)
 
-Statut : audit terminé, plan à accepter, aucun code modifié. Le Scope Freeze n'est pas prononcé.
+Statut : plan A à F et décisions E1 à E10 acceptés par le propriétaire le 30/12/2026. Le Scope Freeze n'est pas prononcé.
 
 ## 1. Production : méthode
 
@@ -155,7 +155,7 @@ Le relecteur a essayé ces cas sur une copie. « Vérifié » : cause retrouvée
 Chaque lot : migration jumelle, tests d'intégration, API, écran français et anglais, aide à jour.
 P2, P3 et P5 reviennent à la session Production ; M2 et M3 à la session EAM. Accord à prendre avant de toucher à leurs fonctions.
 
-## 9. Décisions demandées
+## 9. Décisions acceptées le 30/12/2026
 
 | N° | Question | Proposition |
 |---|---|---|
@@ -176,3 +176,14 @@ Ces propositions viennent des constats. Elles n'ont pas été comparées à SAP 
 
 Rendu à l'écran, API Java, volumes, isolation entre sociétés (une seule société dans la copie du relecteur),
 solde de tout compte, regroupement de plusieurs notes au grand livre, TVA d'une note renvoyée, dégressif, contrôle budgétaire par section.
+
+## 11. Lot A (V630) : transfert au grand livre
+
+| Constat | Changement |
+|---|---|
+| P1 | La contre-passation d'un en-cours attend le transfert avec le module Production. |
+| J1 | Une pièce déjà validée se transfère, même si sa section a été fermée depuis. Une pièce nouvelle sur cette section reste refusée. |
+| J3 (E9) | L'avoir d'une facture reprend ses sections, même après la clôture du projet. |
+| M1 | Une écriture de main-d'œuvre ne se contre-passe plus depuis le grand livre : on annule le temps dans la Maintenance. |
+
+Le contrôle analytique a toujours lieu à la validation de la pièce ; il n'est plus refait au transfert.

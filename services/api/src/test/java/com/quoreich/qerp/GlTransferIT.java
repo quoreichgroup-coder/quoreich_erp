@@ -57,6 +57,16 @@ class GlTransferIT {
         + "r:=create_gl_batch('TREASURY','2040-01-31'); IF (r->>'posted')::int<>0 THEN RAISE EXCEPTION 'duplicate'; END IF;");
   }
 
+  /** V630 (audit 76, P1) : la contre-passation d'un en-cours attend le transfert comme l'en-cours. */
+  @Test void productionWipAndItsReversalWaitTogether() {
+    scenario("INSERT INTO gl_transfer_settings(tenant_id,module_code,timing) VALUES ('" + A + "','PRODUCTION','on_request') ON CONFLICT(tenant_id,module_code) DO UPDATE SET timing='on_request';"
+        + "FOR n IN 1..2 LOOP INSERT INTO journal_entries(tenant_id,entry_number,entry_date,source,status,created_by) VALUES ('" + A
+        + "','WIP-'||gen_random_uuid(),date '2040-01-30'+n,CASE n WHEN 1 THEN 'production_wip' ELSE 'production_wip_reversal' END,'draft','" + USER + "') RETURNING id INTO e;"
+        + "INSERT INTO journal_lines(entry_id,account_id,debit,credit) SELECT e,id,CASE code WHEN '601' THEN 50 ELSE 0 END,CASE code WHEN '601' THEN 0 ELSE 50 END FROM gl_accounts WHERE tenant_id='" + A + "' AND code IN ('601','521');"
+        + "UPDATE journal_entries SET status='posted' WHERE id=e;"
+        + "IF (SELECT status FROM journal_entries WHERE id=e)<>'pending' THEN RAISE EXCEPTION 'ecriture % transferee sans attendre',n; END IF; END LOOP;");
+  }
+
   /** V490 (audit 66, E5) : un lot montre ses écritures en attente, sans les compter comme comptabilisées. */
   @Test void batchSummaryShowsPendingEntriesApart() {
     String lot = "(SELECT entry_count||'/'||total_debit::int||'/'||pending_count||'/'||pending_debit::int||'/'||(first_piece IS NULL) FROM journal_batch_summary WHERE tenant_id='" + A

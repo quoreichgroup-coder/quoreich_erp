@@ -240,6 +240,52 @@ class GrandLivreProjetsIT {
     assertThat(asUser(CHEF, "SELECT count(*)::text FROM project_section_budgets('" + p + "')")).isEqualTo("0");
   }
 
+  /** Écriture d'une facture fournisseur, telle que le code des modules la comptabilise ; section facultative. */
+  private static String ecritureFacture(String numero, String sectionId) {
+    String e = UUID.randomUUID().toString(), l = UUID.randomUUID().toString();
+    owner("INSERT INTO journal_entries (id, tenant_id, entry_number, entry_date, description, source, status, created_by) VALUES ('" + e + "', '" + A
+        + "', '" + numero + "', CURRENT_DATE, 'Facture', 'ap_invoice', 'draft', '" + COMPTABLE + "');"
+        + "INSERT INTO journal_lines (id, entry_id, account_id, debit, credit) VALUES ('" + l + "', '" + e + "', '" + compte("601") + "', 700, 0), (gen_random_uuid(), '"
+        + e + "', '" + compte("401") + "', 0, 700);"
+        + (sectionId == null ? "" : "INSERT INTO journal_line_analytics (line_id, axis_id, value_id) VALUES ('" + l + "', '" + AXE + "', '" + sectionId + "');")
+        + "UPDATE journal_entries SET status = 'posted' WHERE id = '" + e + "'");
+    return texte("SELECT status FROM journal_entries WHERE id = '" + e + "'");
+  }
+
+  @Test
+  @DisplayName("V630 : un projet clôturé ne bloque pas le transfert des pièces déjà validées ; une pièce nouvelle sur sa section reste refusée")
+  void transfertApresCloture() throws SQLException {
+    String p = projet("P630A", "active", null);
+    String v = section(p);
+    owner("INSERT INTO gl_transfer_settings (tenant_id, module_code, timing) VALUES ('" + A + "', 'AP', 'on_request')"
+        + " ON CONFLICT (tenant_id, module_code) DO UPDATE SET timing = 'on_request'");
+    assertThat(ecritureFacture("JE-630-PROJET", v)).isEqualTo("pending");
+    assertThat(ecritureFacture("JE-630-SANS", null)).isEqualTo("pending");
+    asUser(CHEF, "SELECT project_set_status('" + p + "', 'closed', 'Livré')::text");
+
+    assertThatThrownBy(() -> ecritureFacture("JE-630-TARD", v)).as("pièce nouvelle après clôture").hasStackTraceContaining("n'est pas utilisable");
+    asUser(COMPTABLE, "SELECT transfer_gl_snapshot('AP', CURRENT_DATE, gl_transfer_snapshot('AP', CURRENT_DATE) ->> 'token')::text");
+    assertThat(texte("SELECT string_agg(status, ',') FROM journal_entries WHERE entry_number IN ('JE-630-PROJET', 'JE-630-SANS')")).isEqualTo("posted,posted");
+    owner("UPDATE gl_transfer_settings SET timing = 'on_post' WHERE tenant_id = '" + A + "' AND module_code = 'AP'");
+  }
+
+  @Test
+  @DisplayName("V630 : l'avoir d'une facture imputée au projet passe après sa clôture et garde la section")
+  void avoirApresCloture() throws SQLException {
+    String p = projet("P630B", "active", null);
+    String po = commande(section(p));
+    owner("INSERT INTO ap_invoices (tenant_id, invoice_number, supplier_id, po_id, invoice_date, due_date, subtotal, tax_amount, status, approval_status, created_by)"
+        + " SELECT '" + A + "', 'F-630-B', supplier_id, id, CURRENT_DATE, CURRENT_DATE + 30, 30000, 0, 'draft', 'draft', '" + COMPTABLE
+        + "' FROM purchase_orders WHERE id = '" + po + "';"
+        + "UPDATE ap_invoices SET status = 'open', approval_status = 'approved' WHERE invoice_number = 'F-630-B' AND tenant_id = '" + A + "'");
+    assertThat(chiffres(p)).startsWith("30000 ");
+    asUser(CHEF, "SELECT project_set_status('" + p + "', 'closed', 'Livré')::text");
+
+    asUser(COMPTABLE, "SELECT create_ap_credit_note((SELECT id FROM ap_invoices WHERE invoice_number = 'F-630-B' AND tenant_id = '" + A
+        + "'), 'Remise tardive', CURRENT_DATE, 10000, 0, 'AV-630')::text");
+    assertThat(chiffres(p)).as("le coût du projet clôturé baisse de l'avoir").startsWith("20000 ");
+  }
+
   // ─── Outils ───
 
   private static String asUser(String user, String sql) throws SQLException {
