@@ -86,6 +86,22 @@ test("dossiers d'import : indicateurs, départ et onglets du dossier, téléphon
   }
 });
 
+test("dossiers d'import : numéro et suivi restent sur une seule ligne", async ({ page }) => {
+  const longs = files.map((f, i) => ({ ...f, file_number: `2026-XXX-MER-01${i}`, supplier: { name: "Société africaine de pompes et de matériel hydraulique" } }));
+  await page.route("**/rest/v1/import_files?*", (r) => r.fulfill({ json: longs }));
+  await page.route("**/rest/v1/shipment_tracking_status?*", (r) => r.fulfill({ json: tracking.map((s) => ({ ...s, tracking_state: "on_time", delay_days: 0 })) }));
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/procurement/transactions?tab=imports");
+    const row = page.getByTestId("import-file-row").first();
+    for (const cible of [row.getByRole("button", { name: /^2026-XXX-MER-/ }), row.getByTestId("tracking-state")]) {
+      const lignes = await cible.evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e); return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size; });
+      expect(lignes, `${width}px`).toBe(1);
+    }
+    await sansDebordement(page);
+  }
+});
+
 test("dossier : un fichier déposé est prêt à être joint", async ({ page }) => {
   await page.goto("/procurement/transactions?tab=imports&file=f1&section=documents");
   const zone = page.getByTestId("import-file-detail").getByTestId("attachment-drop");

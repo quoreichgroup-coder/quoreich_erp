@@ -61,7 +61,7 @@ export function TrackingBadge({ state, delay }: { state?: string | null; delay?:
   const { t } = useTranslation("procurement");
   const s = TRACKING_STATES[state ?? ""];
   if (!s) return <span className="text-muted-foreground">—</span>;
-  return <span className={cn("text-[11px] px-1.5 py-0.5 rounded", toneClass[s.tone])} data-testid="tracking-state">
+  return <span className={cn("inline-block whitespace-nowrap text-[11px] px-1.5 py-0.5 rounded", toneClass[s.tone])} data-testid="tracking-state">
     {s.label}{delay && delay > 0 ? t("tracking.d", { delay }) : ""}</span>;
 }
 

@@ -122,7 +122,7 @@ export function RfqPanel({ suppliers, requisitions, onContract }: { suppliers: a
       <LedgerList<any> id="rfqs" rows={shown} scope={search} rowKey={r => r.id} rowTestId="rfq-row" label={t("shared.requests_for_quotation")} onRow={r => open(r.id, rowButton(r.rfq_number))}
         empty={rfqs.isPending ? t("rfq.loading_requests_for_quotation") : list.length ? t("lists.no_match") : t("rfq.no_requests_for_quotation")}
         columns={[
-          { key: "number", label: t("rfq.no"), kind: "primary", text: r => r.rfq_number, cell: r => <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-left font-mono md:min-h-0"
+          { key: "number", label: t("rfq.no"), kind: "primary", text: r => r.rfq_number, cell: r => <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
             onClick={event => { event.stopPropagation(); open(r.id, event.currentTarget); }}><span className="min-w-0 break-words">{r.rfq_number}</span></Button> },
           text("subject", t("shared.subject"), r => r.title, { wide: true, cellClassName: "break-words" }),
           text("requisition", t("shared.purchase_requisition"), r => r.pr_number, { cellClassName: "break-words" }),

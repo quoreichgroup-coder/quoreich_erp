@@ -162,7 +162,7 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
         <LedgerList<any> id="import-files" rows={shown} scope={`${view}|${search}`} rowKey={(f) => f.id} rowTestId="import-file-row" label={t("import_files.import_files")} onRow={(f) => open(f.id, rowButton(f.file_number))}
           empty={files.isPending ? t("shared.loading") : list.length ? t("lists.no_match") : t("import_files.no_import_files")}
           columns={[
-            { key: "number", label: t("import_files.file"), kind: "primary", text: (f) => f.file_number, cell: (f) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+            { key: "number", label: t("import_files.file"), kind: "primary", text: (f) => f.file_number, cell: (f) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
               onClick={(event) => { event.stopPropagation(); open(f.id, event.currentTarget); }}>{f.file_number}</Button> },
             text("supplier", t("shared.supplier"), (f) => f.supplier_name, { wide: true, cellClassName: "break-words" }),
             text("origin", t("import_files.origin"), (f) => f.origin, { filter: "values" }),
