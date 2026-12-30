@@ -393,7 +393,8 @@
     "you_are_the_author": " · vous êtes l'auteur",
     "recall": "Rappeler en brouillon",
     "recall_q": "Remettre cette pièce en brouillon ? Les accords déjà donnés seront perdus.",
-    "you_edited_it": " · vous l'avez modifiée"
+    "you_edited_it": " · vous l'avez modifiée",
+    "on_behalf_of": " · au nom de {{name}}"
   },
   "line_accounts": {
     "account": "Compte",

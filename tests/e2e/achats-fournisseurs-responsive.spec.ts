@@ -9,7 +9,7 @@ const sup = { id: "s1", name: longSupplier, payment_terms: 45 };
 const suppliers = [
   { id: "s1", code: "FRS-000000000001", name: longSupplier, legal_name: longSupplier, email: "comptabilite.clients@importation-miniere.ci", phone: "+225 27 20 00 00 00",
     city: "Abidjan", country: "CI", currency: "EUR", default_incoterm: "CIF", lead_time_days: 45, payment_terms: 45, status: "active", is_active: true,
-    tax_id: "CI-ABJ-2015-B-123456", bank_name: "Société Générale Côte d'Ivoire", bank_account: "CI008 01001 012345678901 23", bank_swift: "SGCICIAB", bank_verified: false },
+    tax_id: "CI-ABJ-2015-B-123456", bank_name: "Société Générale Côte d'Ivoire", bank_account: "•••• 0123", bank_swift: "SGCICIAB", bank_verified: false },
   { id: "s2", code: "FRS-2", name: "Fournisseur court", status: "inactive", is_active: false, payment_terms: 0, currency: "XOF" },
 ];
 const prLines = [{ id: "rl1", description: "Roulement à rouleaux coniques pour concasseur primaire, référence constructeur 32222-J2/Q", quantity: 4, estimated_unit_cost: 1_250_000, total: 5_000_000 }];

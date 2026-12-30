@@ -21,6 +21,8 @@ import {
   useThreeWayMatch, useProcurementKpis, useApprovalQueue, useApproveStep, useRejectStep,
   useRecordMatchDecision, useProcurementSLA, useProcurementAudit, useMyProcurementRoles, useReceivedNotInvoiced,
 } from "@/hooks/use-procurement-data";
+import { useMyDelegatedApprovals } from "@/hooks/use-approval-delegations";
+import { levelPermission } from "@/lib/approval-separation";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { Input } from "@/components/ui/input";
 import { ReceivedNotInvoicedPanel } from "@/components/ReceivedNotInvoiced";
@@ -131,8 +133,10 @@ export default function ProcurementControl() {
   const SLA_AP_DAYS = Number(settings?.sla_gr_to_ap_days ?? 7);
 
 
-  const canApproveLevel = (n: number) =>
-    n <= 1 ? !!perms?.canApproveL1 : n === 2 ? !!perms?.canApproveL2 : !!perms?.canApproveL3;
+  const { data: delegated = [] } = useMyDelegatedApprovals();
+  const canApproveLevel = (n: number, kind: "PR" | "PO") =>
+    delegated.some((d) => d.doc_types.includes(kind) && d.permissions.includes(levelPermission(kind, n)))
+    || (n <= 1 ? !!perms?.canApproveL1 : n === 2 ? !!perms?.canApproveL2 : !!perms?.canApproveL3);
 
   const { data: received } = useReceivedNotInvoiced();
   const awaitingInvoice = new Set((received ?? []).filter((r) => r.overdue).map((r) => r.po_id));
@@ -281,7 +285,7 @@ export default function ProcurementControl() {
                             {formatDateTime(a.sla_due_at)}
                           </TableCell>
                           <TableCell>
-                            {canApproveLevel(a.level_order) ? (
+                            {canApproveLevel(a.level_order, a.doc_type) ? (
                               <div className="flex gap-1 flex-wrap">
                                 <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
                                   onClick={() => setApprovalAction({ row: a, action: "approve" })}>

@@ -111,6 +111,12 @@ public class PayableController {
     return sql.call("verify_supplier_bank_details", args("_supplier_id", id));
   }
 
+  @GetMapping("/suppliers/{id}/bank-account")
+  @Operation(operationId = "revealSupplierAccount", summary = "Compte bancaire complet du fournisseur (droit suppliers.view_bank)")
+  public JsonNode bankAccount(@PathVariable UUID id) {
+    return sql.call("reveal_supplier_account", args("_supplier_id", id));
+  }
+
   @GetMapping("/suppliers/{id}/change-log")
   @Operation(operationId = "listSupplierChangeLog", summary = "Journal des changements sensibles d'une fiche fournisseur")
   public JsonNode changeLog(@PathVariable UUID id) {

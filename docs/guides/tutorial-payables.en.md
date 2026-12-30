@@ -33,6 +33,14 @@ Approvals already given are lost. The same button exists on purchase requisition
 2. Another person, authorised for the 3-way match, opens the invoice and selects **Accept the variance**. The reason is required.
    The author then submits the invoice. If the invoice is edited, the acceptance is void.
 
+**Absent approver.** In the **Approvals** tab, select **Delegate approvals**: substitute, documents, dates, reason.
+The substitute approves on behalf of the absent person, and the decision keeps both names. No other right is given: no entry, no payment.
+An administrator can delegate for an approver who is already away. **Withdraw** stops the delegation at once.
+The maximum duration is set in **Settings → Approval**.
+
+**Supplier bank account.** The record only shows the last four characters. **Show** displays the full account
+to people who pay or who verify bank details. **Change** always asks for the full new account.
+
 ## 3. Invoice date and posting date
 
 - The **invoice date** sets the due date and the age of the debt.

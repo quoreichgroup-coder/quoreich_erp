@@ -33,6 +33,14 @@ Les accords déjà donnés sont perdus. Le même bouton existe sur les demandes 
 2. Une autre personne, habilitée au rapprochement à 3 voies, ouvre la facture et choisit **Accepter l'écart**. Le motif est obligatoire.
    L'auteur soumet ensuite la facture. Si la facture est modifiée, l'acceptation tombe.
 
+**Approbateur absent.** Dans l'onglet **Approbations**, choisir **Déléguer des approbations** : remplaçant, pièces, dates, motif.
+Le remplaçant approuve au nom de l'absent, et la décision garde les deux noms. Il n'obtient aucun autre droit : ni saisie, ni paiement.
+Un administrateur peut déléguer pour un approbateur déjà absent. **Retirer** arrête la délégation aussitôt.
+La durée maximale se règle dans **Paramètres → Approbation**.
+
+**Compte bancaire du fournisseur.** La fiche montre seulement les quatre derniers caractères. **Afficher** montre le compte complet
+aux personnes qui paient ou qui valident les coordonnées. **Modifier** demande toujours le nouveau compte complet.
+
 ## 3. Date de facture et date comptable
 
 - La **date de facture** fixe l'échéance et l'âge de la dette.
