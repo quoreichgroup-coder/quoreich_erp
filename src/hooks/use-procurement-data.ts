@@ -153,7 +153,7 @@ export function useCreateGoodsReceipt() {
       /** V132 : dépôt de réception (par ex. magasin de consolidation à l'étranger). */
       warehouse_id?: string | null;
       complete?: boolean;
-      lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number; bin_id?: string | null }[];
+      lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number; bin_id?: string | null; entry_unit_id?: string | null; entry_quantity?: number }[];
     }) => {
       const { lines, complete, ...header } = input;
       if (lines.length === 0) throw new Error(tr("procurement:messages.receipt_have_least_one_line"));
@@ -172,8 +172,9 @@ export function useCreateGoodsReceipt() {
         item_id: l.item_id || null,
         quantity_received: l.quantity_received,
         quantity_rejected: l.quantity_rejected || 0,
+        bin_id: l.bin_id ?? null, entry_unit_id: l.entry_unit_id ?? null, entry_quantity: l.entry_quantity ?? null,
       }));
-      const { error: lineErr } = await supabase.from("gr_lines").insert(lineRows);
+      const { error: lineErr } = await (supabase as any).from("gr_lines").insert(lineRows);
       if (lineErr) {
         // Pas de réception sans lignes : l'en-tête en attente est retiré.
         await supabase.from("goods_receipts").delete().eq("id", data.id);

@@ -47,16 +47,16 @@ export function useDocumentItems(module: DocumentModule) {
   return { tenant, query };
 }
 
-export function useDocumentPrice(tenant: string | undefined | null, itemId: string | null | undefined, ctx: PriceContext, quantity: string, requestId?: string) {
+export function useDocumentPrice(tenant: string | undefined | null, itemId: string | null | undefined, ctx: PriceContext, quantity: string, requestId?: string, unitId?: string | null) {
   const api = isApiEnabled();
-  const key = JSON.stringify([tenant,ctx.module,itemId,ctx.date,ctx.currency,ctx.supplierId || null,quantity,api]);
+  const key = JSON.stringify([tenant,ctx.module,itemId,ctx.date,ctx.currency,ctx.supplierId || null,quantity,unitId || null,api]);
   const query = useQuery({
     queryKey: ["document-price", key, requestId], retry: false, enabled: !!tenant && !!itemId && !!ctx.date && !!ctx.currency && !!quantity && !!requestId,
     queryFn: async ({ signal }) => {
-      const body = { itemId, supplierId: ctx.supplierId || null, currency: ctx.currency, date: ctx.date, quantity: quantity.replace(",", ".") };
+      const body = { itemId, supplierId: ctx.supplierId || null, currency: ctx.currency, date: ctx.date, quantity: quantity.replace(",", "."), ...(unitId ? { unitId } : {}) };
       if (api) return apiPost<PriceSuggestion>('/api/v1/' + ctx.module + '/document-items/resolve-price',body);
       const { data, error } = await (supabase as any).rpc("resolve_item_price", { _item_id: itemId, _side: sides[ctx.module],
-        _supplier_id: body.supplierId, _currency: ctx.currency, _date: ctx.date, _quantity: body.quantity }).abortSignal(signal);
+        _supplier_id: body.supplierId, _currency: ctx.currency, _date: ctx.date, _quantity: body.quantity, ...(unitId ? { _unit_id: unitId } : {}) }).abortSignal(signal);
       if (error) throw error;
       return data as PriceSuggestion;
     },

@@ -25,7 +25,7 @@ const touched = (data: unknown[] | null) => {
 export function useSupplierItems() {
   return useInventoryRows<any>({
     key: "supplier-items", table: "supplier_items", endpoint: P + "/supplier-items",
-    select: "*, unit_price_text:unit_price::text, min_order_qty_text:min_order_qty::text, order_multiple_text:order_multiple::text, supplier:suppliers(name), item:items(code, name, unit)",
+    select: "*, unit_price_text:unit_price::text, min_order_qty_text:min_order_qty::text, order_multiple_text:order_multiple::text, purchase_unit:inventory_units(code), supplier:suppliers(name), item:items(code, name, unit)",
     order: [["created_at"], ["id"]],
   });
 }

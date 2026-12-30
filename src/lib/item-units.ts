@@ -27,7 +27,7 @@ export function toBaseQuantity(quantity: number, factor: number, precision = 2):
 }
 
 /** Libellé « 1 CT = 12 U ». */
-export function factorLabel(row: ItemUnitRow, baseCode: string): string {
+export function factorLabel(row: { numerator: string | number; denominator: string | number; unit?: { code: string } | null }, baseCode: string): string {
   const num = Number(row.numerator), den = Number(row.denominator || 1);
   const code = row.unit?.code ?? "?";
   return den === 1 ? `1 ${code} = ${num} ${baseCode}` : `${den} ${code} = ${num} ${baseCode}`;
