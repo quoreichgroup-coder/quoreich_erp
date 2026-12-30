@@ -21,14 +21,19 @@ export function UpcomingPayments() {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/pilotage/upcoming-payables");
       const { data, error } = await supabase
         .from("ap_installment_status" as never)
-        .select("id:invoice_id, installment_no, invoice_number, due_date, total:amount, amount_paid:settled, supplier:suppliers(name)")
+        .select("id:invoice_id, installment_no, invoice_number, due_date, total:amount, amount_paid:settled, supplier_id")
         .neq("status", "paid")
         .gt("outstanding", 0)
         .gte("due_date", today)
         .order("due_date", { ascending: true })
         .limit(5);
       if (error) throw error;
-      return (data || []) as any[];
+      const rows = (data || []) as any[];
+      if (!rows.length) return rows;
+      // Les noms se lisent à part : la vue des échéances n'a pas de lien déclaré vers les fournisseurs.
+      const { data: names, error: namesError } = await supabase.from("suppliers").select("id, name").in("id", [...new Set(rows.map((r) => r.supplier_id))]);
+      if (namesError) throw namesError;
+      return rows.map((r) => ({ ...r, supplier: names?.find((s) => s.id === r.supplier_id) }));
     },
   });
 

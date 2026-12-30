@@ -147,7 +147,10 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
   const [initialTermsInputs] = useState(termsInputs);
   const storedDueDate = edit?.due_date && termsInputs === initialTermsInputs ? edit.due_date : null;
   // V625 : la condition de la facture, sinon celle du fournisseur si elle est active ; la base refait le calcul.
-  const paymentTerm = paymentTerms.find((x) => x.id === form.payment_term_id) ?? paymentTerms.find((x) => x.id === supplier?.payment_term_id && x.is_active);
+  // Une facture déjà enregistrée sans condition n'en reçoit pas une à la relecture : son échéance affichée changerait sans le dire.
+  const keepsNoTerm = !!edit && edit.supplier_id === form.supplier_id;
+  const paymentTerm = paymentTerms.find((x) => x.id === form.payment_term_id)
+    ?? (keepsNoTerm ? undefined : paymentTerms.find((x) => x.id === supplier?.payment_term_id && x.is_active));
   const schedule = termSchedule(paymentTerm, terms.termsDate);
   const dueDate = dueDateOverride ?? storedDueDate ?? schedule[0]?.due ?? apDueDate(terms.termsDate, supplier?.payment_terms);
   const priceContext = useDocumentPriceContext("ap", form.invoice_date, form.currency, form.supplier_id);

@@ -1153,6 +1153,7 @@
     "save_answers_other": "Enregistrer {{count}} réponses",
     "file_read": "{{count}} réponse(s) lue(s), {{unknown}} ligne(s) à vérifier à la main.",
     "order_title": "Ordre de virement {{number}}",
+    "needs_bank_right": "Pour transmettre l'ordre, il faut aussi le droit de voir les comptes bancaires des fournisseurs.",
     "sign_prepared": "Préparé par",
     "sign_approved": "Approuvé par",
     "created": "Proposition calculée",

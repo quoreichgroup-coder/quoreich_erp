@@ -1153,6 +1153,7 @@
     "save_answers_other": "Save {{count}} answers",
     "file_read": "{{count}} answer(s) read, {{unknown}} line(s) to check by hand.",
     "order_title": "Transfer order {{number}}",
+    "needs_bank_right": "To send the order, you also need the right to see supplier bank accounts.",
     "sign_prepared": "Prepared by",
     "sign_approved": "Approved by",
     "created": "Proposal calculated",

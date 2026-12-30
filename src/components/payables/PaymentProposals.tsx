@@ -208,10 +208,11 @@ function ProposalPanel({ proposal: p, bankName, canPay, returnFocusRef, onClose 
       {p.status === "approved" && canPay && canSeeBank && (format
         ? <Button className="max-md:min-h-11" disabled={busy} onClick={() => file.mutate({ id: p.id, version: p.version })}><FileDown className="mr-1 size-4" aria-hidden />{t("proposals.create_file")}</Button>
         : <Button variant="outline" className="max-md:min-h-11" disabled={busy} onClick={print}><Printer className="mr-1 size-4" aria-hidden />{t("proposals.print_order")}</Button>)}
-      {p.status === "approved" && canPay && !format && <Button className="max-md:min-h-11" disabled={busy} onClick={() => run("mark_sent")}>{t("proposals.mark_sent")}</Button>}
+      {p.status === "approved" && canPay && canSeeBank && !format && <Button className="max-md:min-h-11" disabled={busy} onClick={() => run("mark_sent")}>{t("proposals.mark_sent")}</Button>}
       {["sent", "closed"].includes(p.status) && canPay && canSeeBank && <Button variant="outline" className="max-md:min-h-11" disabled={busy}
         onClick={() => (format ? file.mutate({ id: p.id, version: p.version }) : print())}>{t(format ? "proposals.download_again" : "proposals.print_order")}</Button>}
     </DialogFooter>
+    {p.status === "approved" && canPay && !canSeeBank && <p role="status" className="text-sm text-muted-foreground">{t("proposals.needs_bank_right")}</p>}
     {ask && <ReasonDialog ask={ask} onClose={() => setAsk(null)} />}
     {editing && <AmountDialog line={editing} currency={p.currency} onClose={() => setEditing(null)}
       onSave={(value) => { setLine.mutate({ id: editing.id, included: true, amount: value, note: null, version: p.version }); setEditing(null); }} />}

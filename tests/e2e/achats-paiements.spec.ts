@@ -109,6 +109,10 @@ test("transmettre : fichier de la banque quand elle a un modèle, ordre imprimé
   await page.getByRole("button", { name: "Imprimer l'ordre de virement" }).click();
   expect(readFileSync(await (await pdf).path()).subarray(0, 4).toString()).toBe("%PDF");
   await expect(page.getByRole("button", { name: "Marquer transmis à la banque" })).toBeVisible();
+  await stub(page, { ap_payment_proposals: [proposal({ status: "approved", approved_by: "u3" })] }, ["ap.pay"]);
+  await page.reload();
+  await expect(page.getByText("il faut aussi le droit de voir les comptes bancaires")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Créer le fichier|Marquer transmis/ })).toHaveCount(0);
 });
 
 for (const width of [390, 1440]) test(`réponse de la banque à ${width}px : fichier lu, rejet motivé, enregistrement`, async ({ page }, info) => {

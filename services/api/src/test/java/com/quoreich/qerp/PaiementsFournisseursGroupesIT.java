@@ -259,6 +259,7 @@ class PaiementsFournisseursGroupesIT {
         + "ALTER TABLE ap_invoices DISABLE TRIGGER USER; UPDATE ap_invoices SET withholding_rate_id = (SELECT id FROM ap_withholding_rates WHERE tenant_id = '" + A + "' AND category = 'V626' LIMIT 1) WHERE id = '" + a + "'; ALTER TABLE ap_invoices ENABLE TRIGGER USER");
     retours(COMPTABLE, p, "{\"reference\":\"" + ref(p, a) + "\",\"status\":\"paid\"}");
     assertThat(ecriture(a)).as("DR 401 1180 / CR 521 1106 / retenue 50 / escompte 20,34 / TVA 3,66").contains("401:1180.00:0.00").contains("521:0.00:1106.00").contains("447:0.00:50.00").contains("773:0.00:20.34").contains(":0.00:3.66");
+    assertThat(texte("SELECT b.amount::int FROM bank_transactions b JOIN payments p ON p.id = b.payment_id WHERE p.ap_invoice_id = '" + a + "'")).as("la banque ne sort que le net").isEqualTo("-1106");
     equilibre(a);
     asUser(ADMIN, "SELECT reverse_settlement((SELECT id FROM payments WHERE ap_invoice_id = '" + a + "'), 'Retour de fonds', CURRENT_DATE)::text");
     assertThat(texte("SELECT sum(amount)::int || ' ' || sum(discount_amount)::int || ' ' || sum(withholding_amount)::int || ' ' || sum(cash_amount)::int FROM payments WHERE ap_invoice_id = '" + a + "'")).isEqualTo("0 0 0 0");
