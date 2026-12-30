@@ -626,7 +626,6 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     progress = (<>
       {contracts.length > 0 && <p className="text-xs text-muted-foreground" data-testid="po-contracts-cited">{t("contracts.cited")} {contracts.map(([id, number]) =>
         <Link key={id} className="mr-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0" to={`/procurement/transactions?tab=contracts&contract=${id}`}>{number}</Link>)}</p>}
-      {doc.contract_warning && <p role="note" className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs" data-testid="po-contract-warning">{doc.contract_warning}</p>}
       <p className="text-xs text-muted-foreground" data-testid="po-reception-progress">
         {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(lines.reduce((s, l) => s + l.remaining * Number(l.unit_cost), 0)), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
         {lines.some((l) => Number(l.quantity_closed ?? 0) > 0) && <span className="block" data-testid="po-closed-remainder">
@@ -662,6 +661,8 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
       <SidePanelContent size="document" readOnly returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         {guide}
+        {/* Au-delà du contrat : lu avant de décider, donc sous l'étape en cours. */}
+        {kind === "po" && doc.contract_warning && <p role="note" className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs" data-testid="po-contract-warning">{doc.contract_warning}</p>}
         <DocumentDetail header={header} columns={columns} rows={rows} footer={footer} title={title}
           attachments={{ docType: kind === "pr" ? "purchase_requisition" : kind === "po" ? "purchase_order" : "goods_receipt", docId: doc.id }}
           fileName={documentFileName(title)} print={{ amountInWords: false, currency, draft: kind !== "gr" && unapproved,

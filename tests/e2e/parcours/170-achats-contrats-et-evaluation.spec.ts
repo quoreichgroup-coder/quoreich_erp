@@ -32,7 +32,8 @@ test("achats : contrat, commande au prix du contrat, dépassement, retour, avena
   await saisie.getByRole("button", { name: "Enregistrer" }).click();
   await expect(saisie).toHaveCount(0);
   const fiche = page.getByTestId("contract-detail");
-  if (!(await fiche.isVisible())) await page.getByTestId("contract-row").filter({ hasText: fournisseur }).getByRole("button").first().click();
+  // Le contrat enregistré s'ouvre de lui-même.
+  await expect(fiche).toContainText(fournisseur);
   await fiche.getByRole("button", { name: "Soumettre" }).click();
   await expect(fiche).toContainText("En approbation");
   await expect(fiche.getByRole("button", { name: "Approuver" })).toHaveCount(0);
@@ -111,9 +112,10 @@ test("achats : contrat, commande au prix du contrat, dépassement, retour, avena
   await page.getByTestId("supplier-sheet").getByRole("tab", { name: "Évaluation" }).click();
   const note = page.getByTestId("supplier-evaluation");
   await expect(note).toContainText("Trop peu de réceptions");
+  // Promise dans sept jours, livrée aujourd'hui : l'avance compte tout de suite.
   await expect(note.getByTestId("score-delay")).toContainText("100 %");
-  // 2 sur 12 retournés pour défaut : 83,33 %.
-  await expect(note.getByTestId("score-quality")).toContainText("83,33 %");
+  // 2 sur 12 retournés pour défaut : 83,3 %.
+  await expect(note.getByTestId("score-quality")).toContainText("83,3 %");
   await note.getByLabel("Votre avis").selectOption("4");
   await note.getByLabel("Commentaire").fill("Bon contact, un lot souillé");
   await note.getByRole("button", { name: "Donner mon avis" }).click();

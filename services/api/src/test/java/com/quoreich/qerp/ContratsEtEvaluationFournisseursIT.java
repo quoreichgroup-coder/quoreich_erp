@@ -197,6 +197,12 @@ class ContratsEtEvaluationFournisseursIT {
     assertThat(asUser(ADMIN, "SELECT supplier_overview('" + f + "')->'purchasing'->>'on_time_rate'")).isEqualTo("50.0");
     assertThat(note(f, "delay_rate || ' ' || quantity_rate || ' ' || quality_rate || ' ' || score || ' ' || level")).as("(50×40 + 100×20 + 100×30) / 90").isEqualTo("50.0 100.0 100.0 78 fair");
 
+    // Promise dans dix jours : livrée en entier elle compte déjà, livrée en partie elle attend sa date.
+    String autre = fournisseur();
+    recevoir(livrable(autre, item, 10, 100, -10), 10, 0);
+    recevoir(livrable(autre, item, 10, 100, -10), 4, 0);
+    assertThat(note(autre, "lines_due || ' ' || delay_rate || ' ' || lines_settled || ' ' || quantity_rate")).as("livraison en avance").isEqualTo("1 100.0 1 100.0");
+
     // Un retour ne compte que si le fournisseur en est la cause.
     retour(bonne, 1, "our_error");
     assertThat(note(f, "quality_rate::text")).isEqualTo("100.0");

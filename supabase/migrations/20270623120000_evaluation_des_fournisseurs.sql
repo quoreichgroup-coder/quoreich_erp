@@ -122,11 +122,11 @@ BEGIN /* company_module_guard : module et droit vérifiés ensemble ci-dessous *
      WHERE o.tenant_id = _t AND (_supplier IS NULL OR o.supplier_id = _supplier) AND o.status IN ('approved', 'ordered', 'partially_received', 'received', 'closed')),
   due AS MATERIALIZED (
     SELECT l.id, po.supplier_id, l.quantity, l.quantity_closed, coalesce(l.expected_date, po.expected_date) + _s.followup_grace_days AS deadline
-      FROM po JOIN public.po_lines l ON l.po_id = po.id WHERE coalesce(l.expected_date, po.expected_date) BETWEEN _from AND CURRENT_DATE AND l.quantity > 0),
+      FROM po JOIN public.po_lines l ON l.po_id = po.id WHERE coalesce(l.expected_date, po.expected_date) >= _from AND l.quantity > 0),
   got AS (
     SELECT d.id, coalesce(sum(g.quantity_received), 0) AS total, coalesce(sum(g.quantity_received) FILTER (WHERE r.receipt_date <= d.deadline), 0) AS in_time
       FROM due d LEFT JOIN (public.gr_lines g JOIN public.goods_receipts r ON r.id = g.gr_id AND r.status = 'completed') ON g.po_line_id = d.id GROUP BY d.id),
-  -- Ligne pas encore échue avec la tolérance et pas encore livrée : trop tôt pour la juger. Ligne soldée sans rien recevoir : jugée en quantité.
+  -- Une ligne livrée en avance compte tout de suite. Pas encore échue avec la tolérance et pas encore livrée : trop tôt pour la juger. Ligne soldée sans rien recevoir : jugée en quantité.
   line AS (
     SELECT d.supplier_id, got.total >= d.quantity - d.quantity_closed AS settled, got.total >= d.quantity AS complete, got.in_time >= d.quantity - d.quantity_closed AS on_time,
            d.quantity > d.quantity_closed AND (got.total >= d.quantity - d.quantity_closed OR d.deadline < CURRENT_DATE) AS judged
