@@ -88,6 +88,12 @@ test("achats : coût rendu avant commande, facture annoncée par la cloche, fich
   await expect(fiche.getByTestId("supplier-order-row")).toContainText("Brouillon");
   await fiche.getByRole("tab", { name: "Factures (1)" }).click();
   await expect(fiche.getByTestId("supplier-invoice-row")).toContainText(facture);
+  await fiche.getByRole("tab", { name: "Articles et prix" }).click();
+  await expect(fiche.getByText(/Aucun article dans le tarif/)).toBeVisible();
+  await fiche.getByRole("tab", { name: "Historique" }).click();
+  await expect(fiche.getByRole("tabpanel")).toContainText(/Champ|Aucun changement sensible/);
+  await page.goBack();
+  await expect(fiche).toHaveCount(0);
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

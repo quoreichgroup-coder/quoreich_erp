@@ -111,7 +111,8 @@
     "alert_documents": "Missing required document: days before arrival",
     "alert_documents_help": "Documents required for an import file (Settings → Attachments). Blank: no alert.",
     "alerts_read_only": "Read only: the {{right}} right is required.",
-    "alert_days_range": "Delay: 0 to 365 days, or blank."
+    "alert_days_range": "Delay: 0 to 365 days, or blank.",
+    "alerts_save": "Save alerts"
   },
   "customs": {
     "category_pct": "Category ({{inherited}}%)",

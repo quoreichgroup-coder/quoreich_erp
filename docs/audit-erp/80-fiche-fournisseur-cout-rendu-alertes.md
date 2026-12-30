@@ -59,7 +59,16 @@ Demande du propriétaire, 30/12/2026. Source : `QERP-audits/standards-eam.md`, c
 - Quitter une carte modifiée demande confirmation. Les onglets des Paramètres fournisseurs ont une adresse (`?tab=`).
 - Contrôles à 390, 768 et 1440 px, et WCAG 2.0 à 2.2 (A et AA) sur la fiche.
 
-Non repris : le menu « Disposition » des tableaux, qui exige le module Maintenance ; les autres listes d'achat gardent le socle `LedgerList` du lot 4.
+- Une erreur de lecture affiche le message de la base et « Réessayer », sur la fiche et sur le coût rendu.
+- Coût rendu : calcul de la base, saisie non bloquée, montant grisé tant qu'il ne correspond pas à la saisie, manques écrits.
+
+Écarts restants :
+
+| Règle EAM | État |
+|---|---|
+| Menu « Disposition » des tableaux | Non repris : il exige le module Maintenance actif |
+| `request_id` et `expected_version` à l'écriture | Non repris sur les cartes d'alertes : la dernière saisie l'emporte, comme dans les autres réglages d'achat |
+| « Jamais de valeur imposée » | Les alertes démarrent activées (7 et 3 jours), modifiables et désactivables ; choix à confirmer par le propriétaire |
 
 ## Preuves
 

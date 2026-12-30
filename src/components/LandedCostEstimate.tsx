@@ -39,7 +39,7 @@ export function LandedCostEstimate({ input, chosenType }: { input: Omit<LandedCo
     </div>
     {open && <div id={id} className="space-y-3 border-t border-border p-3 text-sm" aria-busy={estimate.isFetching || estimate.stale}>
       {!ready ? <p className="text-muted-foreground">{t("landed_cost.not_ready")}</p>
-        : estimate.isError ? <p role="alert" className="text-destructive">{estimate.error.message}</p>
+        : estimate.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-destructive">{estimate.error.message}<Button type="button" size="sm" variant="outline" onClick={() => void estimate.refetch()}>{t("common:actions.retry")}</Button></div>
         : !e ? <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" aria-label={t("shared.loading")} />
         : local ? <p className="text-muted-foreground">{t("landed_cost.local")}</p>
         : <div className={estimate.stale ? "space-y-3 opacity-60" : "space-y-3"}>

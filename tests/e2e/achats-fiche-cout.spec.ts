@@ -43,6 +43,9 @@ for (const width of [390, 768, 1440]) test(`fiche fournisseur à ${width}px : so
   const sheet = page.getByTestId("supplier-sheet");
   await expect(sheet).toBeVisible();
   // Standard EAM : le bouton Retour ferme la pièce, un clic ailleurs sur la ligne l'ouvre aussi.
+  await sheet.getByRole("tab", { name: "Historique" }).click();
+  await sheet.getByRole("tab", { name: "Articles et prix" }).click();
+  await expect(page).toHaveURL(/section=items/);
   await page.goBack();
   await expect(sheet).toHaveCount(0);
   await expect(page).toHaveURL(/\/suppliers$/);
@@ -131,7 +134,8 @@ test("commande enregistrée : estimation sans dossier, lien vers le dossier ensu
   await expect(page.getByTestId("landed-cost")).toHaveCount(0);
 });
 
-test("réglages : les alertes s'enregistrent, un délai vide les coupe", async ({ page }, info) => {
+for (const width of [390, 1440]) test(`réglages à ${width}px : les alertes s'enregistrent, un délai vide les coupe`, async ({ page }, info) => {
+  await page.setViewportSize({ width, height: 900 });
   let saved: any;
   await page.route("**/rest/v1/procurement_settings*", (r) => {
     if (r.request().method() === "PATCH") { saved = r.request().postDataJSON(); return r.fulfill({ json: [{ id: "ps1" }] }); }
@@ -143,11 +147,12 @@ test("réglages : les alertes s'enregistrent, un délai vide les coupe", async (
   await expect(card.getByLabel(/Pièce obligatoire manquante/)).toHaveValue("7");
   await card.getByLabel(/Pièce obligatoire manquante/).fill("366");
   await expect(card.getByRole("alert")).toContainText("de 0 à 365 jours");
-  await expect(card.getByRole("button", { name: "Enregistrer", exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Enregistrer les alertes" })).toBeDisabled();
   await card.getByLabel(/Pièce obligatoire manquante/).fill("");
   await card.getByRole("switch", { name: "Commande en retard" }).click();
+  await sansDebordement(page);
   await page.screenshot({ path: info.outputPath("alertes.png"), fullPage: true });
-  await card.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await card.getByRole("button", { name: "Enregistrer les alertes" }).click();
   // La carte n'enregistre que ses propres réglages.
   await expect.poll(() => saved).toEqual({ alert_late_orders: false, alert_late_shipments: true, alert_missing_document_days: null });
 });

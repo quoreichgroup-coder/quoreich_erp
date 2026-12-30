@@ -85,7 +85,7 @@ export default function APSettings() {
         ))}
       </TabsList>
 
-      <TabsContent value="general" className="space-y-4">{activeTab === "general" && <PayablesAlertsCard />}{activeTab === "general" && (
+      <TabsContent value="general" className="space-y-4">{activeTab === "general" && (
         <div className="bg-card border border-border rounded-lg p-5 space-y-5 max-w-2xl">
           <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.general_title")}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 [&>*]:min-w-0">
@@ -135,7 +135,7 @@ export default function APSettings() {
           </label>
           <Button size="sm" className="text-xs" onClick={saveGeneral} disabled={updateGeneral.isPending}>{tr("payables:settings.save")}</Button>
         </div>
-      )}</TabsContent>
+      )}{activeTab === "general" && <PayablesAlertsCard />}</TabsContent>
 
       <TabsContent value="glposting">{activeTab === "glposting" && <div className="flex flex-col gap-4"><ModulePostingSettings modules={["AP", "TRE"]} kinds={["supplier"]} /><GlTransferPanel module="AP" /></div>}</TabsContent>
 

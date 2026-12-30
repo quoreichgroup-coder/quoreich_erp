@@ -38,12 +38,18 @@ type File = Rows<"purchasing", "files">;
 type Invoice = Rows<"payables", "invoices">;
 const Loading = () => { const { t } = useTranslation("procurement"); return <p role="status" className="p-4 text-sm text-muted-foreground">{t("shared.loading")}</p>; };
 
+function Failed({ query }: { query: { error: Error | null; refetch: () => unknown } }) {
+  const { t } = useTranslation("payables");
+  return <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 p-3 text-sm text-destructive">{query.error?.message}
+    <Button size="sm" variant="outline" className="max-md:min-h-11" onClick={() => void query.refetch()}>{t("transactions.retry")}</Button></div>;
+}
+
 /** Tarif de ce fournisseur, saisi dans Approvisionnement → Données de base. */
 function Items({ supplierId }: { supplierId: string }) {
   const { t } = useTranslation(["payables", "inventory"]);
   const query = useSupplierItems();
   if (query.isPending) return <Loading />;
-  if (query.isError) return <p role="alert" className="text-sm text-destructive">{query.error.message}</p>;
+  if (query.isError) return <Failed query={query} />;
   return <LedgerList<any> id="supplier-items" rows={(query.data ?? []).filter((r) => r.supplier_id === supplierId)} rowKey={(r) => r.id} rowTestId="supplier-price-row" label={t("payables:supplier_sheet.items")} empty={t("payables:supplier_sheet.no_items")} columns={[
     text("item", t("inventory:replenishment.item"), (r) => [r.item?.code, r.item?.name].filter(Boolean).join(" "), { kind: "primary" }),
     text("reference", t("inventory:replenishment.supplier_ref"), (r) => r.supplier_ref),
@@ -59,7 +65,7 @@ function History({ supplierId }: { supplierId: string }) {
   const { t } = useTranslation("payables");
   const query = useSupplierChangeLog(supplierId);
   if (query.isPending) return <Loading />;
-  if (query.isError) return <p role="alert" className="text-sm text-destructive">{query.error.message}</p>;
+  if (query.isError) return <Failed query={query} />;
   return <LedgerList<any> id="supplier-history" rows={query.data} rowKey={(r) => String(r.id)} rowTestId="supplier-history-row" label={t("suppliers.changes")} empty={t("supplier_sheet.no_history")} columns={[
     { key: "date", label: t("supplier_sheet.changed_on"), text: (r) => formatDateTime(r.changed_at), sort: (r) => r.changed_at },
     text("field", t("supplier_sheet.field"), (r) => SUPPLIER_FIELD_LABELS[r.field] ?? r.field, { kind: "primary", filter: "values" }),
@@ -114,8 +120,7 @@ export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, c
         <DialogDescription className="text-xs">{[supplier.legal_name, supplier.city, supplier.country, supplier.tax_id].filter(Boolean).join(" · ") || t("payables:supplier_sheet.description")}</DialogDescription>
       </DialogHeader>
       {overview.isPending && <Loading />}
-      {overview.isError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 p-3 text-sm text-destructive">{overview.error.message}
-        <Button size="sm" variant="outline" onClick={() => void overview.refetch()}>{t("payables:transactions.retry")}</Button></div>}
+      {overview.isError && <Failed query={overview} />}
       {overview.data && <Tabs value={tab} onValueChange={onSection}>
         <TabsList className="mb-4 h-auto flex-wrap justify-start">
           {visible.map((s) => <TabsTrigger key={s} value={s}>{t(`payables:supplier_sheet.${s}`)}{counts[s] !== undefined ? ` (${counts[s]})` : ""}</TabsTrigger>)}

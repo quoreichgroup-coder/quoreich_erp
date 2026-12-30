@@ -111,7 +111,8 @@
     "alert_documents": "Pièce obligatoire manquante : jours avant l'arrivée",
     "alert_documents_help": "Pièces exigées pour un dossier d'import (Paramètres → Pièces jointes). Vide : aucune alerte.",
     "alerts_read_only": "Lecture seule : il faut le droit {{right}}.",
-    "alert_days_range": "Délai : de 0 à 365 jours, ou vide."
+    "alert_days_range": "Délai : de 0 à 365 jours, ou vide.",
+    "alerts_save": "Enregistrer les alertes"
   },
   "customs": {
     "category_pct": "Catégorie ({{inherited}} %)",

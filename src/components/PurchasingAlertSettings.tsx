@@ -24,7 +24,7 @@ function AlertsCard({ canEdit, right, pending, valid, onSave, children }: { canE
       {!canEdit && <p className="text-xs text-muted-foreground">{t("controls.alerts_read_only", { right })}</p>}
       {children}
       {!valid && <p role="alert" className="text-xs text-destructive">{t("controls.alert_days_range")}</p>}
-      {canEdit && <Button size="sm" className="max-md:min-h-11" disabled={!valid || pending} onClick={onSave}>{t("common:actions.save")}</Button>}
+      {canEdit && <Button size="sm" className="max-md:min-h-11" disabled={!valid || pending} onClick={onSave}>{t("controls.alerts_save")}</Button>}
     </CardContent>
   </Card>;
 }
