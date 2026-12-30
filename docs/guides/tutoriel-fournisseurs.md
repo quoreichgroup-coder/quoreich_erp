@@ -1,5 +1,7 @@
 # Tutoriel Fournisseurs et Grand livre
 
+English version: [tutorial-payables.en.md](tutorial-payables.en.md).
+
 Pour le comptable. Chaque étape se fait à l'écran. Les montants sont des exemples ; aucun taux légal n'est proposé.
 Parcours automatisé équivalent : `tests/e2e/parcours/152-lots-saisie-fournisseurs.spec.ts`.
 
@@ -18,6 +20,26 @@ Un brouillon ou une facture soumise ne change ni la dette, ni la TVA, ni le gran
 
 Une autre personne que l'auteur ouvre le lot, sélectionne les factures, puis **Approuver le niveau en cours**.
 L'écriture est créée à la dernière approbation. Dans **Grand livre → Transactions**, elle cite son lot de saisie.
+
+Une personne qui a modifié la facture ne l'approuve pas non plus. L'administrateur règle cette règle dans
+**Paramètres → Approbation → Qui ne peut pas approuver une pièce**.
+
+**Facture soumise par erreur.** Son auteur choisit **Rappeler en brouillon**, la corrige, puis la soumet à nouveau.
+Les accords déjà donnés sont perdus. Le même bouton existe sur les demandes d'achat et les commandes.
+
+**Écart avec la commande ou la réception.** La soumission est refusée. Deux solutions :
+
+1. Corriger la facture.
+2. Une autre personne, habilitée au rapprochement à 3 voies, ouvre la facture et choisit **Accepter l'écart**. Le motif est obligatoire.
+   L'auteur soumet ensuite la facture. Si la facture est modifiée, l'acceptation tombe.
+
+**Approbateur absent.** Dans l'onglet **Approbations**, choisir **Déléguer des approbations** : remplaçant, pièces, dates, motif.
+Le remplaçant approuve au nom de l'absent, et la décision garde les deux noms. Il n'obtient aucun autre droit : ni saisie, ni paiement.
+Un administrateur peut déléguer pour un approbateur déjà absent. **Retirer** arrête la délégation aussitôt.
+La durée maximale se règle dans **Paramètres → Approbation**.
+
+**Compte bancaire du fournisseur.** La fiche montre seulement les quatre derniers caractères. **Afficher** montre le compte complet
+aux personnes qui paient ou qui valident les coordonnées. **Modifier** demande toujours le nouveau compte complet.
 
 ## 3. Date de facture et date comptable
 
@@ -52,5 +74,35 @@ Pour laisser une facture hors du mois, lui donner une date comptable du mois sui
 ## 7. Contrôler
 
 1. **Rapports → Balance âgée** : le total doit égaler le compte fournisseurs. Une part « en attente de transfert » est montrée à part.
-2. **Grand livre → Contrôle → Concordance** : lignes Fournisseurs et Avances fournisseurs, écart nul attendu.
-3. **Rapports → État des retenues** : montants prélevés à déclarer.
+2. **Grand livre → Contrôle → Concordance des livres** : lignes Fournisseurs et Avances fournisseurs, écart nul attendu.
+3. **Rapports → Retenues à la source** : montants prélevés à déclarer.
+
+## 8. Solder une commande livrée en partie
+
+Le fournisseur ne livrera pas le reste. Ouvrez **Approvisionnement → Transactions → Suivi des livraisons**.
+
+1. Sur la commande, choisissez **Solder le reliquat**.
+2. Décochez les lignes encore attendues, s'il y en a.
+3. Indiquez le motif, puis validez.
+
+Le reste sort du suivi, du stock prévu et du budget engagé. Ce qui est reçu reste à facturer. Le motif s'affiche dans le détail de la commande.
+
+Le fournisseur livre finalement ? Dans **Commandes fournisseurs**, choisissez **Rouvrir le reliquat**, puis réceptionnez.
+
+Rien n'a été reçu ? Annulez la commande au lieu de la solder.
+
+## 9. Retrouver une pièce et suivre un import
+
+Ouvrez **Approvisionnement → Transactions**.
+
+1. Choisissez l'onglet, puis tapez un numéro ou un nom dans la recherche. Les accents ne comptent pas.
+2. Cliquez sur la ligne : la pièce s'ouvre à droite. Copiez l'adresse de la page pour y revenir ou l'envoyer à un collègue.
+
+Pour un import, ouvrez l'onglet **Dossiers d'import**.
+
+1. Cliquez sur un compteur, par exemple **En retard** ou **À dédouaner** : la liste ne montre que ces dossiers.
+2. Ouvrez un dossier. L'étape en cours et la prochaine action sont en haut.
+3. Enregistrez le départ et l'arrivée dans **Suivi**, les frais dans **Coûts et douane**.
+4. Glissez le connaissement ou la facture dans **Documents**, puis cliquez sur **Joindre**.
+
+« Estimé » ou « Prévu » sous une date de départ signifie que le départ réel n'est pas encore enregistré.

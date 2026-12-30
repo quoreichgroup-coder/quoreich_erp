@@ -123,6 +123,12 @@ class MaintenanceDisponibilitePiecesIT {
     assertThat(part.path("shortage").asInt()).isEqualTo(3);
     assertThat(part.path("purchases").get(0).path("quantity").asInt()).isEqualTo(3);
     assertThat(part.path("status").asString()).isEqualTo("delivery");
+    // V618 : le reliquat soldé n'arrivera pas, les 3 pièces redeviennent à demander et rien ne reste engagé.
+    replica("UPDATE po_lines SET quantity_closed=3 WHERE id='" + line + "'");
+    order = read(planner, id);
+    assertPart(order, "missing", null);
+    assertThat(part(order).path("residual").asInt()).isEqualTo(3);
+    assertThat(order.path("extra").path("costs").path("committed").asDouble()).isZero();
   }
 
   @Test

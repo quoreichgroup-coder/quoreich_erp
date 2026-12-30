@@ -88,6 +88,11 @@ test("demande à lignes → soumise → rejetée → modifiée → approuvée pa
 
   obs.etape("soumission : l'auteur ne peut pas approuver");
   await soumettre(page, /Demandes d'achat/, objet);
+    // V615 : l'auteur reprend sa demande soumise, puis la soumet à nouveau.
+    await ligne(page, objet).getByRole("button", { name: "Rappeler en brouillon" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
+    await expect(ligne(page, objet)).toContainText("Brouillon");
+    await soumettre(page, /Demandes d'achat/, objet);
 
   obs.etape("rejet motivé par l'approbateur");
   await decider(browser, base, /Demandes d'achat/, objet, "Rejeter", "Quantités à revoir");
@@ -191,6 +196,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   // V56 : suivi des livraisons — commande approuvée « à confirmer », accusé de réception du fournisseur.
   obs.etape("suivi des livraisons : accusé de réception du fournisseur");
   await page.getByRole("tab", { name: "Suivi des livraisons" }).click();
+  await page.getByRole("searchbox", { name: /Rechercher une livraison/ }).fill(poNumero);
   const suivi = page.getByTestId("po-followup-row").filter({ hasText: poNumero });
   await expect(suivi).toContainText("À confirmer");
   await suivi.getByRole("button", { name: "Accusé de réception" }).click();
@@ -202,7 +208,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   await expect(ar).toBeHidden();
   await expect(suivi).toContainText("Dans les délais");
   await expect(suivi).toContainText(`AR-${RUN}`);
-  await expect(suivi).toContainText(`${dans7} (confirmée)`);
+  await expect(suivi).toContainText(`${dans7.split("-").reverse().join("/")} (confirmée)`);
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
   // Les cellules portent leur étiquette mobile (« Statut »), présente dans le texte même masquée.
   await expect(bc.locator("td").nth(4), "accusé de réception : commande « commandée »").toHaveText(/^(Statut)?Commandée$/);
@@ -228,6 +234,32 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   await expect(r, `réception partielle : ${m1}`).toBeHidden();
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
   await expect(ligne(page, fournisseur).locator("td").nth(4)).toHaveText(/^(Statut)?Reçue partiellement$/);
+
+  obs.etape("reliquat soldé avec un motif, puis rouvert (V618)");
+  await page.getByRole("tab", { name: "Suivi des livraisons" }).click();
+  await page.getByRole("searchbox", { name: /Rechercher une livraison/ }).fill(poNumero);
+  await expect(suivi, "reste 4 × 3 500").toContainText(/14\s000/);
+  await suivi.getByRole("button", { name: "Solder le reliquat" }).click();
+  const solde = page.getByRole("dialog");
+  await expect(solde.getByTestId("remainder-lines").locator("li"), "seule la ligne en attente").toHaveCount(1);
+  await expect(solde.getByRole("button", { name: "Solder le reliquat" }), "motif obligatoire").toBeDisabled();
+  await solde.getByLabel(/Motif/).fill(`Rupture chez le fournisseur ${RUN}`);
+  await solde.getByRole("button", { name: "Solder le reliquat" }).click();
+  await expect(solde).toBeHidden();
+  await expect(suivi, "plus rien d'attendu").toHaveCount(0);
+  await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
+  const bcSoldee = ligne(page, fournisseur);
+  await expect(bcSoldee.locator("td").nth(4)).toHaveText(/^(Statut)?Reçue$/);
+  await expect(bcSoldee.getByRole("button", { name: "Réceptionner" })).toHaveCount(0);
+  await bcSoldee.getByRole("button", { name: "Voir" }).click();
+  await expect(page.getByTestId("po-reception-progress")).toContainText(`Rupture chez le fournisseur ${RUN}`);
+  await page.screenshot({ path: testInfo.outputPath("reliquat-solde.png"), fullPage: true });
+  await page.keyboard.press("Escape");
+  await bcSoldee.getByRole("button", { name: "Rouvrir le reliquat" }).click();
+  await page.getByRole("dialog").getByLabel(/Motif/).fill("Le fournisseur livrera finalement");
+  await page.getByRole("dialog").getByRole("button", { name: "Rouvrir le reliquat" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(bcSoldee.locator("td").nth(4)).toHaveText(/^(Statut)?Reçue partiellement$/);
 
   obs.etape("réception du solde");
   await page.getByRole("button", { name: "Nouvelle réception" }).click();

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { identifiants, surveiller, dernierToast } from "./outils";
+import { pageApprobateur } from "./actions";
+import { confirmerAction, identifiants, surveiller, dernierToast, RUN } from "./outils";
 
 /*
  * V57 : les règles des achats se paramètrent à l'écran (aucune n'est figée dans le code). Le parcours
@@ -24,6 +25,8 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   obs.etape("modification");
   await onglet();
   await expect(page.getByLabel("Double contrôle des coordonnées bancaires")).toBeChecked();
+  await expect(page.getByLabel("Double contrôle des coordonnées bancaires"), "obligatoire pour les virements (V613)").toBeDisabled();
+  await expect(page.getByLabel("Virement", { exact: true })).toBeDisabled();
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("400");
   await expect(page.getByRole("alert")).toContainText("365");
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("3");
@@ -47,6 +50,84 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   await onglet();
   await expect(page.getByLabel("Tolérance avant « en retard » (jours)")).toHaveValue("0");
   await expect(page.getByLabel("Stock prévisionnel : déduire les commandes clients non livrées")).toBeChecked();
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});
+
+test("séparation entre saisie et approbation (V610) : réglée par l'administrateur, tracée, rétablie ; réglages sans effet retirés", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const regle = async (route: string) => {
+    await page.goto(route);
+    await page.getByRole("tab", { name: /^(Approbation|Niveaux d'approbation)/ }).click();
+    const champ = page.getByLabel("Qui ne peut pas approuver une pièce");
+    await expect(champ).toBeEnabled();
+    return champ;
+  };
+  for (const route of ["/procurement/settings", "/payables/settings"]) {
+    obs.etape(`${route} : auteur seulement, conservé, rétabli`);
+    await expect(await regle(route)).toHaveValue("author_and_editors");
+    await (await regle(route)).selectOption("author");
+    await dernierToast(page);
+    await expect(await regle(route)).toHaveValue("author");
+    await (await regle(route)).selectOption("author_and_editors");
+    await dernierToast(page);
+    await expect(await regle(route)).toHaveValue("author_and_editors");
+  }
+  await expect(page.getByRole("tab", { name: "Numérotation" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Notifications" })).toHaveCount(0);
+
+  obs.etape("changement tracé dans le journal des autorisations");
+  await page.goto("/settings?tab=roles");
+  await page.getByTestId("authz-tab-audit").click();
+  await expect(page.getByText("Séparation saisie / approbation modifiée").first()).toBeVisible();
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});
+
+test("délégation des approbations : réglage, création par l'approbateur, vue par le remplaçant, retrait", async ({ page, browser, baseURL }, testInfo) => {
+  const obs = surveiller(page);
+  const motif = `${RUN} congés`;
+
+  obs.etape("réglage : durée maximale de 10 jours, commune aux deux modules");
+  await page.goto("/payables/settings");
+  await page.getByRole("tab", { name: "Approbation" }).click();
+  await page.getByLabel("Durée maximale (jours)").fill("10");
+  await page.getByLabel("Durée maximale (jours)").blur();
+  await dernierToast(page);
+
+  obs.etape("l'approbateur délègue les factures à l'auteur");
+  const { ctx, page: pa } = await pageApprobateur(browser, baseURL);
+  await pa.goto("/payables/transactions?tab=approvals");
+  await pa.getByRole("button", { name: "Déléguer des approbations" }).click();
+  const d = pa.getByRole("dialog");
+  await expect(d).toContainText("Durée maximale : 10 jours");
+  await expect(d.getByRole("button", { name: "Déléguer", exact: true })).toBeDisabled();
+  await d.getByLabel("Remplaçant").selectOption({ index: 1 });
+  for (const autre of ["Demandes d'achat", "Commandes"]) await d.getByLabel(autre).uncheck();
+  await d.getByLabel("Motif").fill(motif);
+  await d.getByRole("button", { name: "Déléguer", exact: true }).click();
+  await expect(d).toBeHidden();
+  const ligne = (p: typeof page) => p.getByTestId("approval-delegation").filter({ hasText: motif });
+  await expect(ligne(pa)).toContainText("En cours");
+
+  obs.etape("l'administrateur la voit côté achats ; l'approbateur la retire");
+  await page.goto("/procurement/transactions");
+  await page.getByRole("tab", { name: "Circuit d'approbation" }).click();
+  await expect(ligne(page)).toContainText("Factures fournisseurs");
+  await ligne(pa).getByRole("button", { name: "Retirer" }).click();
+  await confirmerAction(pa);
+  await expect(ligne(pa)).toContainText("Retirée");
+  await ctx.close();
+
+  obs.etape("durée maximale rétablie");
+  await page.goto("/procurement/settings");
+  await page.getByRole("tab", { name: /^Niveaux d'approbation/ }).click();
+  await expect(page.getByLabel("Durée maximale (jours)")).toHaveValue("10");
+  await page.getByLabel("Durée maximale (jours)").fill("90");
+  await page.getByLabel("Durée maximale (jours)").blur();
+  await dernierToast(page);
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

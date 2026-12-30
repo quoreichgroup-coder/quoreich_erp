@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -9,6 +9,7 @@ import { ALL_CRM_ROLES } from "@/lib/crm-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiDelete, apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client";
 import { moduleRpc } from "@/api/rpc";
+import { tr } from "@/i18n";
 
 export type CrmContact = {
   id: string;
@@ -36,7 +37,19 @@ export type CrmOpportunity = {
   conversion_link_verified: boolean;
   name: string;
   stage: CrmStage;
-  amount: number;
+  /** Absent quand l'appelant ne peut pas lire le montant de cette affaire (décidé par la base, V621). */
+  amount: number | null;
+  amount_visible: boolean;
+  /** Montant converti dans la devise de la société, au cours du jour ; absent si masqué ou sans cours. */
+  base_amount: number | null;
+  rate_missing: boolean;
+  company_currency: string | null;
+  owner_name: string | null;
+  contact_name: string | null;
+  customer_name: string | null;
+  lost_reason: string | null;
+  closed_at: string | null;
+  created_by: string | null;
   currency: string;
   probability: number;
   expected_close_date: string | null;
@@ -118,7 +131,7 @@ export function useUpsertContact() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success("Contact enregistré");
+      toast.success(tr("crm:messages.contact_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -134,7 +147,7 @@ export function useDeleteContact() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success("Contact supprimé");
+      toast.success(tr("crm:messages.contact_deleted"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -146,14 +159,14 @@ export function useBulkUpdateContacts() {
   return useMutation({
     mutationFn: async (input: { ids: string[]; patch: Pick<CrmContact, "status"> }) => {
       if (isApiEnabled()) { if (input.ids.length) await apiPost("/api/v1/crm/contacts/bulk-update", input); return; }
-      if (!tenantId) throw new Error("Société active introuvable");
+      if (!tenantId) throw new Error(tr("crm:messages.no_company"));
       if (input.ids.length === 0) return;
       const { error } = await supabase.from("crm_contacts" as never).update(input.patch as never).eq("tenant_id", tenantId).in("id", input.ids);
       if (error) throw error;
     },
     onSuccess: (_data, input) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success(`${input.ids.length} contact(s) mis à jour`);
+      toast.success(tr("crm:messages.contacts_updated", { count: input.ids.length }));
     },
     onError: (error: Error) => toast.error(error.message),
   });
@@ -165,65 +178,51 @@ export function useBulkDeleteContacts() {
   return useMutation({
     mutationFn: async (ids: string[]) => {
       if (isApiEnabled()) { if (ids.length) await apiPost("/api/v1/crm/contacts/bulk-delete", { ids }); return; }
-      if (!tenantId) throw new Error("Société active introuvable");
+      if (!tenantId) throw new Error(tr("crm:messages.no_company"));
       if (ids.length === 0) return;
       const { error } = await supabase.from("crm_contacts" as never).delete().eq("tenant_id", tenantId).in("id", ids);
       if (error) throw error;
     },
     onSuccess: (_data, ids) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success(`${ids.length} contact(s) supprimé(s)`);
+      toast.success(tr("crm:messages.contacts_deleted", { count: ids.length }));
     },
     onError: (error: Error) => toast.error(error.message),
   });
 }
 
 // ───── Opportunities ─────
+const crmCall = async <T,>(name: string, args?: Record<string, unknown>): Promise<T> => {
+  const { data, error } = await moduleRpc("crm", name, args);
+  if (error) throw error;
+  return data as T;
+};
+
+/** Les affaires sont lues par une fonction : la base y masque les montants qui ne regardent pas l'appelant. */
 export function useCrmOpportunities() {
   const { data: tenantId } = useTenantId();
   return useQuery({
     queryKey: ["crm-opportunities", tenantId],
     enabled: !!tenantId,
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<CrmOpportunity[]>("/api/v1/crm/opportunities");
-      const rows: unknown[] = [];
-      const pageSize = 1000;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase
-          .from("crm_opportunities" as never)
-          .select("*")
-          .eq("tenant_id", tenantId!)
-          .order("expected_close_date", { ascending: true, nullsFirst: false })
-          .order("id", { ascending: true })
-          .range(from, from + pageSize - 1);
-        if (error) throw error;
-        rows.push(...(data ?? []));
-        if (!data || data.length < pageSize) break;
-      }
-      return rows as unknown as CrmOpportunity[];
-    },
+    queryFn: async () => (await crmCall<CrmOpportunity[] | null>("crm_opportunities_read")) ?? [],
   });
 }
 
+const refreshOpportunities = (qc: QueryClient) => {
+  for (const key of ["crm-opportunities", "crm-activities", "crm-stage-audit", "crm-opp-quote"]) qc.invalidateQueries({ queryKey: [key] });
+};
+
+/** Champs que l'écran peut écrire ; les autres (statut de clôture, devis lié, dates) sont tenus par la base. */
+export type OpportunityInput = Partial<Pick<CrmOpportunity, "contact_id" | "customer_id" | "name" | "stage" | "amount" | "currency"
+  | "probability" | "expected_close_date" | "owner_id" | "status" | "notes" | "lost_reason">> & { id?: string };
+
 export function useUpsertOpportunity() {
   const qc = useQueryClient();
-  const { data: tenantId } = useTenantId();
-  const { user } = useAuth();
   return useMutation({
-    mutationFn: async (input: Partial<CrmOpportunity> & { name: string }) => {
-      if (isApiEnabled()) { const { id, ...row } = input; await (id ? apiPatch(`/api/v1/crm/opportunities/${id}`, row) : apiPost("/api/v1/crm/opportunities", row)); return; }
-      const payload = {
-        ...input,
-        tenant_id: tenantId!,
-        created_by: input.id ? undefined : user?.id ?? null,
-      } as Record<string, unknown>;
-      const { error } = await supabase.from("crm_opportunities" as never).upsert(payload as never);
-      if (error) throw error;
-    },
+    mutationFn: (input: OpportunityInput) => crmCall<string>("crm_opportunity_save", { _data: input }),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
-      qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Opportunité enregistrée");
+      refreshOpportunities(qc);
+      toast.success(tr("crm:messages.opportunity_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -232,17 +231,51 @@ export function useUpsertOpportunity() {
 export function useUpdateOpportunityStage() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id: string; stage: CrmStage; probability?: number }) => {
-      if (isApiEnabled()) { await apiPatch(`/api/v1/crm/opportunities/${input.id}`, { stage: input.stage, probability: input.probability ?? null }); return; }
-      const { error } = await supabase
-        .from("crm_opportunities" as never)
-        .update({ stage: input.stage, probability: input.probability ?? null } as never)
-        .eq("id", input.id);
-      if (error) throw error;
-    },
+    mutationFn: (input: { id: string; stage: CrmStage; lost_reason?: string }) => crmCall<string>("crm_opportunity_save", { _data: input }),
+    onSuccess: () => refreshOpportunities(qc),
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export function useReopenOpportunity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; stage: CrmStage; reason: string }) =>
+      crmCall<void>("crm_opportunity_reopen", { _id: input.id, _stage: input.stage, _reason: input.reason }),
     onSuccess: () => {
+      refreshOpportunities(qc);
+      toast.success(tr("crm:messages.opportunity_reopened"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+// ───── Réglages du module ─────
+export type CrmSettings = {
+  win_on_order: boolean;
+  won_requires_quote: boolean;
+  lost_reason_required: boolean;
+  colleagues_visible: boolean;
+  quote_validity_days: number;
+};
+
+export function useCrmSettings() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["crm-settings", tenantId],
+    enabled: Boolean(tenantId),
+    queryFn: () => crmCall<CrmSettings | null>("crm_settings_get"),
+  });
+}
+
+export function useSaveCrmSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<CrmSettings>) => crmCall<CrmSettings>("crm_settings_save", { _data: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["crm-settings"] });
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
-      qc.invalidateQueries({ queryKey: ["crm-activities"] });
+      toast.success(tr("crm:messages.settings_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -253,12 +286,14 @@ export function useDeleteOpportunity() {
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiDelete(`/api/v1/crm/opportunities/${id}`); return; }
-      const { error } = await supabase.from("crm_opportunities" as never).delete().eq("id", id);
+      const { data, error } = await supabase.from("crm_opportunities" as never).delete().eq("id", id).select("id");
       if (error) throw error;
+      // Les règles d'accès filtrent sans erreur : zéro ligne supprimée est un refus.
+      if (!data?.length) throw new Error(tr("crm:messages.delete_refused"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
-      toast.success("Opportunité supprimée");
+      toast.success(tr("crm:messages.opportunity_deleted"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -301,7 +336,7 @@ export function useCreateActivity() {
     },
     onSuccess: (_d, v) => {
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Activité enregistrée");
+      toast.success(tr("crm:messages.activity_saved"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -310,26 +345,15 @@ export function useCreateActivity() {
 // ───── Bulk actions on opportunities ─────
 export function useBulkUpdateOpportunities() {
   const qc = useQueryClient();
-  const { data: tenantId } = useTenantId();
   return useMutation({
+    // Tout ou rien : la base refuse le lot entier si une affaire ne peut pas changer.
     mutationFn: async (input: {
       ids: string[];
-      patch: Partial<Pick<CrmOpportunity, "stage" | "owner_id" | "status" | "probability">>;
-    }) => {
-      if (isApiEnabled()) { if (input.ids.length) await apiPost("/api/v1/crm/opportunities/bulk-update", input); return; }
-      if (!tenantId) throw new Error("Société active introuvable");
-      if (input.ids.length === 0) return;
-      const { error } = await supabase
-        .from("crm_opportunities" as never)
-        .update(input.patch as never)
-        .eq("tenant_id", tenantId)
-        .in("id", input.ids);
-      if (error) throw error;
-    },
+      patch: Partial<Pick<CrmOpportunity, "stage" | "owner_id" | "status" | "probability" | "lost_reason">>;
+    }) => input.ids.length ? crmCall<number>("crm_opportunities_bulk", { _ids: input.ids, _patch: input.patch }) : 0,
     onSuccess: (_d, v) => {
-      qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
-      qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success(`${v.ids.length} opportunité(s) mises à jour`);
+      refreshOpportunities(qc);
+      toast.success(tr("crm:messages.opportunities_updated", { count: v.ids.length }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -350,7 +374,7 @@ export function useBulkInsertContacts() {
     },
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
-      toast.success(`${r?.inserted ?? 0} contact(s) importé(s)`);
+      toast.success(tr("crm:messages.contacts_imported", { count: r?.inserted ?? 0 }));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -399,7 +423,7 @@ export function useCompleteActivity() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-reminders"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Rappel marqué comme terminé");
+      toast.success(tr("crm:messages.reminder_done"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -421,7 +445,7 @@ export function useCrmStageAudit() {
           .from("crm_activities" as never)
           .select("*")
           .eq("tenant_id", tenantId!)
-          .eq("type", "stage_change")
+          .in("type", ["stage_change", "assignment"])
           .order("created_at", { ascending: false })
           .order("id", { ascending: true })
           .range(from, from + pageSize - 1);
@@ -436,11 +460,9 @@ export function useCrmStageAudit() {
 
 // ───── RBAC ─────
 export function useMyCrmRoles(): CrmPerms {
-  // Droits dits par la base (my_access, V27) ; seul le paramétrage du module reste par rôle,
-  // faute d'équivalent au catalogue.
+  // Droits dits par la base (my_access, V27 ; crm.settings depuis V620).
   const { data: access } = useMyAccess();
   const can = moduleCan(access, "crm");
-  const roles = access?.roles ?? [];
   return {
     canView:            can("view"),
     canCreate:          can("create"),
@@ -451,7 +473,7 @@ export function useMyCrmRoles(): CrmPerms {
     canExport:          can("export"),
     canViewSensitive:   can("view_sensitive"),
     canAudit:           can("audit"),
-    canManageSettings:  roles.includes("admin") || roles.includes("crm_admin"),
+    canManageSettings:  can("settings"),
   };
 }
 
@@ -477,14 +499,14 @@ export function useAssignCrmRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success(v.action === "grant" ? "Rôle attribué" : "Rôle révoqué");
+      toast.success(v.action === "grant" ? tr("crm:messages.role_granted") : tr("crm:messages.role_revoked"));
     },
     onError: (e: Error) => {
       const msg = e.message?.includes("SOD")
-        ? "Conflit de séparation des tâches (Agent ⇄ Manager)"
+        ? tr("crm:messages.sod_conflict")
         : e.message?.includes("FORBIDDEN")
-        ? "Réservé aux administrateurs CRM"
-        : e.message || "Erreur lors de l'attribution";
+        ? tr("crm:messages.admins_only")
+        : e.message || tr("crm:messages.role_error");
       toast.error(msg);
     },
   });
@@ -520,11 +542,12 @@ export function useCrmRoleAudit() {
 export function useConvertOpportunityToQuote() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { opportunityId: string; customerId?: string | null; validUntil?: string | null }) => {
+    mutationFn: async (input: { opportunityId: string; customerId?: string | null; validUntil?: string | null; lines?: Record<string, unknown>[] | null }) => {
       const { data, error } = await moduleRpc("crm", "convert_opportunity_to_quote", {
         _opp_id: input.opportunityId,
         _customer_id: input.customerId ?? null,
         _valid_until: input.validUntil ?? null,
+        _lines: input.lines ?? null,
       } as never);
       if (error) throw error;
       return data as unknown as string;
@@ -533,17 +556,18 @@ export function useConvertOpportunityToQuote() {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
       qc.invalidateQueries({ queryKey: ["quotations"] });
-      toast.success("Opportunité convertie en devis");
+      toast.success(tr("crm:messages.converted_to_quote"));
     },
     onError: (e: Error) => {
       const m = e.message || "";
       const msg =
-        m.includes("opportunity_not_won") ? "L'opportunité doit être au stade « Gagnée »" :
-        m.includes("customer_required") ? "Sélectionnez un client pour la conversion" :
-        m.includes("customer_invalid_tenant") ? "Client invalide pour ce tenant" :
-        m.includes("insufficient_role") ? "Action réservée aux Manager/Admin CRM" :
-        m.includes("opportunity_not_found") ? "Opportunité introuvable" :
-        m || "Échec de la conversion";
+        m.includes("opportunity_closed") ? tr("crm:messages.opportunity_closed") :
+        m.includes("customer_required") ? tr("crm:messages.customer_required") :
+        m.includes("customer_invalid_tenant") ? tr("crm:messages.customer_invalid") :
+        m.includes("insufficient_role") ? tr("crm:messages.manager_only") :
+        m.includes("valid_until_in_past") ? tr("crm:messages.valid_until_in_past") :
+        m.includes("opportunity_not_found") ? tr("crm:messages.opportunity_not_found") :
+        m || tr("crm:messages.conversion_failed");
       toast.error(msg);
     },
   });
@@ -561,18 +585,19 @@ export function useConvertQuoteToSo() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["quotations"] });
       qc.invalidateQueries({ queryKey: ["sales_orders"] });
-      qc.invalidateQueries({ queryKey: ["crm-opp-quote"] });
-      qc.invalidateQueries({ queryKey: ["crm-activities"] });
-      toast.success("Devis converti en bon de commande");
+      qc.invalidateQueries({ queryKey: ["crm-opp-so-ids"] });
+      // Selon le réglage, la commande vient de gagner l'affaire.
+      refreshOpportunities(qc);
+      toast.success(tr("crm:messages.converted_to_order"));
     },
     onError: (e: Error) => {
       const m = e.message || "";
       const msg =
-        m.includes("quote_status_invalid") ? "Statut devis invalide pour conversion" :
-        m.includes("insufficient_role") ? "Permission ventes requise (confirm)" :
-        m.includes("quote_not_found") ? "Devis introuvable" :
-        m.includes("tenant_mismatch") ? "Tenant invalide" :
-        m || "Échec de la conversion";
+        m.includes("quote_status_invalid") ? tr("crm:messages.quote_status_invalid") :
+        m.includes("insufficient_role") ? tr("crm:messages.sales_permission") :
+        m.includes("quote_not_found") ? tr("crm:messages.quote_not_found") :
+        m.includes("tenant_mismatch") ? tr("crm:messages.tenant_invalid") :
+        m || tr("crm:messages.conversion_failed");
       toast.error(msg);
     },
   });

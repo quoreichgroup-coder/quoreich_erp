@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { i18n } from "@/i18n";
@@ -123,9 +124,9 @@ export function useSaveAttachmentCategory() {
       const rows = c.id
         ? await check<any[]>(db.from("attachment_categories").update(c).eq("id", c.id).select("id"))
         : await check<any[]>(db.from("attachment_categories").insert({ ...c, tenant_id: await fetchTenantId() }).select("id"));
-      if (!rows?.length) throw new Error("Catégorie non enregistrée (droit « Paramétrer les pièces jointes » requis)");
+      if (!rows?.length) throw new Error(tr("platform:attachments.category_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attachment-categories"] }); toast.success("Catégorie enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attachment-categories"] }); toast.success(tr("platform:attachments.toast.category_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -135,7 +136,7 @@ export function useSaveAttachmentSettings() {
   return useMutation({
     mutationFn: async (s: any) => isApiEnabled() ? apiPut(`${API}/settings`, s)
       : check(db.from("attachment_settings").upsert({ tenant_id: await fetchTenantId(), ...s, updated_at: new Date().toISOString() })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attachment-settings"] }); toast.success("Réglages des pièces jointes enregistrés"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attachment-settings"] }); toast.success(tr("platform:attachments.toast.settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

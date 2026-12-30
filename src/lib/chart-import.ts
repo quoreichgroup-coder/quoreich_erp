@@ -1,15 +1,16 @@
+import { tr } from "@/i18n";
 /*
  * Import guidé du plan comptable (V65, lot PC-4) : correspondance entre les colonnes d'un fichier et
  * les champs QUOREICH, selon un profil (en-têtes acceptés). Les contrôles métier sont faits par la
  * base (prepare_chart_import) ; ici, seulement la lecture du fichier.
  */
 export const IMPORT_FIELDS = [
-  { key: "code", label: "Code", required: true },
-  { key: "name", label: "Intitulé", required: true },
-  { key: "type", label: "Type", required: false },
-  { key: "parent", label: "Parent", required: false },
-  { key: "header", label: "Regroupement", required: false },
-  { key: "normal_balance", label: "Sens normal", required: false },
+  { key: "code", get label() { return tr("gl:labels.field_code"); }, required: true },
+  { key: "name", get label() { return tr("gl:labels.field_name"); }, required: true },
+  { key: "type", get label() { return tr("gl:labels.field_type"); }, required: false },
+  { key: "parent", get label() { return tr("gl:labels.field_parent"); }, required: false },
+  { key: "header", get label() { return tr("gl:labels.field_header"); }, required: false },
+  { key: "normal_balance", get label() { return tr("gl:labels.field_normal_balance"); }, required: false },
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number]["key"];
 export type ColumnMap = Partial<Record<ImportField, string[]>>;

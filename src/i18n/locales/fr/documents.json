@@ -229,6 +229,41 @@
     "missing": "Fichier introuvable",
     "size_b": "{{n}} o",
     "size_kb": "{{n}} Ko",
-    "size_mb": "{{n}} Mo"
+    "size_mb": "{{n}} Mo",
+    "drop_hint": "Glissez un fichier ici, ou choisissez-le.",
+    "ready": "Prêt à joindre : {{name}}"
+  },
+  "xlsx": {
+    "too_large": "Le contenu du classeur dépasse la taille autorisée.",
+    "unreadable_archive": "Fichier Excel illisible (archive invalide)",
+    "too_many_files": "Ce classeur contient trop de fichiers ou utilise une archive fractionnée.",
+    "bad_directory": "Répertoire Excel invalide.",
+    "bad_entry": "Entrée Excel invalide.",
+    "truncated_entry": "Entrée Excel tronquée.",
+    "too_large_or_duplicate": "Le contenu du classeur dépasse la taille autorisée ou contient une entrée dupliquée.",
+    "bad_compression": "Compression Excel invalide ou non prise en charge.",
+    "xml_definition": "Le classeur contient une définition XML non admise.",
+    "unreadable_xml": "Le XML du classeur est illisible.",
+    "no_sheet": "Fichier Excel sans feuille lisible",
+    "too_many_rows": "La première feuille contient trop de lignes ou une ligne invalide.",
+    "too_many_columns": "La première feuille contient trop de colonnes ou une cellule invalide.",
+    "duplicate_headers": "La première feuille contient des en-têtes dupliqués.",
+    "missing_header": "Une colonne renseignée est sans en-tête.",
+    "formula_cell": "Cellule {{cell}} : remplacez les formules par des valeurs."
+  },
+  "export": {
+    "unexpected_error": "Erreur inattendue — réessayez.",
+    "cancelled": "Export annulé",
+    "generated_on": "Généré le {{date}}",
+    "list": "Liste",
+    "yes": "Oui",
+    "no": "Non"
+  },
+  "draft": {
+    "no_active_company": "Société active introuvable"
+  },
+  "table_file": {
+    "old_excel": "Ancien format Excel (.xls) : enregistrer le fichier en .xlsx ou en CSV",
+    "unreadable": "Fichier illisible : {{message}}"
   }
 }

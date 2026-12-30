@@ -6,6 +6,21 @@
  */
 export type XlsxColumn<T> = { key: keyof T; header: string; width?: number };
 
+/**
+ * Refus de lecture d'un classeur : `code` stable, message français par défaut. Ce fichier est aussi chargé hors de
+ * Vite (Playwright) : aucun import de "@/i18n" ici ; la traduction se fait dans xlsx-read.ts.
+ */
+export class XlsxError extends Error {
+  readonly code: string;
+  readonly params: Record<string, string>;
+  constructor(code: string, message: string, params: Record<string, string> = {}) {
+    super(message);
+    this.name = "XlsxError";
+    this.code = code;
+    this.params = params;
+  }
+}
+
 const enc = new TextEncoder();
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
   // Caractères de contrôle interdits en XML 1.0.
@@ -175,7 +190,7 @@ async function inflateRaw(data: Uint8Array, limit?: number): Promise<Uint8Array>
       length += value.byteLength;
       if (length > limit) {
         await reader.cancel();
-        throw new Error("Le contenu du classeur dépasse la taille autorisée.");
+        throw new XlsxError("too_large", "Le contenu du classeur dépasse la taille autorisée.");
       }
       chunks.push(value);
     }
@@ -197,34 +212,34 @@ export async function unzip(buf: ArrayBuffer, limits?: ZipLimits): Promise<Map<s
   const bytes = new Uint8Array(buf);
   let eocd = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
-  if (eocd < 0) throw new Error("Fichier Excel illisible (archive invalide)");
+  if (eocd < 0) throw new XlsxError("unreadable_archive", "Fichier Excel illisible (archive invalide)");
   const count = v.getUint16(eocd + 10, true);
   let p = v.getUint32(eocd + 16, true);
   if (limits && (count > limits.maxEntries || v.getUint16(eocd + 4, true) !== 0 || v.getUint16(eocd + 6, true) !== 0)) {
-    throw new Error("Ce classeur contient trop de fichiers ou utilise une archive fractionnée.");
+    throw new XlsxError("too_many_files", "Ce classeur contient trop de fichiers ou utilise une archive fractionnée.");
   }
   const out = new Map<string, Uint8Array>();
   const dec = new TextDecoder();
   let expanded = 0;
   for (let n = 0; n < count; n++) {
-    if (p + 46 > eocd || v.getUint32(p, true) !== 0x02014b50) throw new Error("Répertoire Excel invalide.");
+    if (p + 46 > eocd || v.getUint32(p, true) !== 0x02014b50) throw new XlsxError("bad_directory", "Répertoire Excel invalide.");
     const method = v.getUint16(p + 10, true);
     const size = v.getUint32(p + 20, true);
     const uncompressed = v.getUint32(p + 24, true);
     const nameLen = v.getUint16(p + 28, true), extra = v.getUint16(p + 30, true), comment = v.getUint16(p + 32, true);
     const local = v.getUint32(p + 42, true);
     const end = p + 46 + nameLen + extra + comment;
-    if (end > eocd || local + 30 > eocd || v.getUint32(local, true) !== 0x04034b50) throw new Error("Entrée Excel invalide.");
+    if (end > eocd || local + 30 > eocd || v.getUint32(local, true) !== 0x04034b50) throw new XlsxError("bad_entry", "Entrée Excel invalide.");
     const name = dec.decode(bytes.subarray(p + 46, p + 46 + nameLen));
     const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
-    if (start + size > eocd) throw new Error("Entrée Excel tronquée.");
+    if (start + size > eocd) throw new XlsxError("truncated_entry", "Entrée Excel tronquée.");
     const raw = bytes.subarray(start, start + size);
     p = end;
     if (limits && (expanded + uncompressed > limits.maxUncompressedBytes || out.has(name))) {
-      throw new Error("Le contenu du classeur dépasse la taille autorisée ou contient une entrée dupliquée.");
+      throw new XlsxError("too_large_or_duplicate", "Le contenu du classeur dépasse la taille autorisée ou contient une entrée dupliquée.");
     }
     const data = method === 0 ? raw : method === 8 ? await inflateRaw(raw, limits ? uncompressed : undefined) : null;
-    if (limits && (!data || data.byteLength !== uncompressed)) throw new Error("Compression Excel invalide ou non prise en charge.");
+    if (limits && (!data || data.byteLength !== uncompressed)) throw new XlsxError("bad_compression", "Compression Excel invalide ou non prise en charge.");
     if (data) {
       expanded += data.byteLength;
       out.set(name, data);
@@ -233,7 +248,7 @@ export async function unzip(buf: ArrayBuffer, limits?: ZipLimits): Promise<Map<s
   return out;
 }
 
-type WorksheetLimits = ZipLimits & { maxRows: number; maxColumns: number };
+export type WorksheetLimits = ZipLimits & { maxRows: number; maxColumns: number };
 type XlsxRowSource = { line: number; numericHeaders: string[] };
 
 /** Première feuille, avec provenance des cellules numériques pour la lecture bornée. */
@@ -248,9 +263,9 @@ export async function readXlsx(buf: ArrayBuffer, limits?: WorksheetLimits): Prom
     const file = files.get(name);
     if (!file) return null;
     const text = dec.decode(file);
-    if (limits && /<!DOCTYPE/i.test(text)) throw new Error("Le classeur contient une définition XML non admise.");
+    if (limits && /<!DOCTYPE/i.test(text)) throw new XlsxError("xml_definition", "Le classeur contient une définition XML non admise.");
     const xml = new DOMParser().parseFromString(text, "application/xml");
-    if (limits && xml.getElementsByTagName("parsererror").length) throw new Error("Le XML du classeur est illisible.");
+    if (limits && xml.getElementsByTagName("parsererror").length) throw new XlsxError("unreadable_xml", "Le XML du classeur est illisible.");
     return xml;
   };
   const textOf = (el: Element) => Array.from(el.getElementsByTagName("t")).map((t) => t.textContent ?? "").join("");
@@ -263,22 +278,22 @@ export async function readXlsx(buf: ArrayBuffer, limits?: WorksheetLimits): Prom
   const target = rid ? Array.from(rels?.getElementsByTagName("Relationship") ?? []).find((r) => r.getAttribute("Id") === rid)?.getAttribute("Target") : null;
   if (target) sheetPath = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\.\//, "");
   const sheet = parse(sheetPath);
-  if (!sheet) throw new Error("Fichier Excel sans feuille lisible");
+  if (!sheet) throw new XlsxError("no_sheet", "Fichier Excel sans feuille lisible");
   const grid: string[][] = [];
   const numerics = new Map<number, number[]>();
   for (const row of Array.from(sheet.getElementsByTagName("row"))) {
     const assigned = row.getAttribute("r");
     const rowIndex = assigned ? Number(assigned) - 1 : grid.length;
     const r = Number.isFinite(rowIndex) && rowIndex >= 0 ? rowIndex : grid.length;
-    if (limits && (!Number.isSafeInteger(r) || r >= limits.maxRows + 1 || grid[r])) throw new Error("La première feuille contient trop de lignes ou une ligne invalide.");
+    if (limits && (!Number.isSafeInteger(r) || r >= limits.maxRows + 1 || grid[r])) throw new XlsxError("too_many_rows", "La première feuille contient trop de lignes ou une ligne invalide.");
     const cells: string[] = [];
     const numeric: number[] = [];
     let next = 0;
     for (const c of Array.from(row.getElementsByTagName("c"))) {
       const ref = c.getAttribute("r");
       const i = ref ? columnIndex(ref) : next;
-      if (limits && (i < 0 || i >= limits.maxColumns || i in cells)) throw new Error("La première feuille contient trop de colonnes ou une cellule invalide.");
-      if (limits && c.getElementsByTagName("f").length) throw new Error("Cellule " + (ref ?? (columnLetter(i) + (r + 1))) + " : remplacez les formules par des valeurs.");
+      if (limits && (i < 0 || i >= limits.maxColumns || i in cells)) throw new XlsxError("too_many_columns", "La première feuille contient trop de colonnes ou une cellule invalide.");
+      if (limits && c.getElementsByTagName("f").length) throw new XlsxError("formula_cell", "Cellule " + (ref ?? (columnLetter(i) + (r + 1))) + " : remplacez les formules par des valeurs.", { cell: ref ?? (columnLetter(i) + (r + 1)) });
       next = i + 1;
       const t = c.getAttribute("t");
       const val = c.getElementsByTagName("v")[0]?.textContent ?? "";
@@ -290,11 +305,11 @@ export async function readXlsx(buf: ArrayBuffer, limits?: WorksheetLimits): Prom
   }
   const headers = (grid[0] ?? []).map((h) => String(h ?? "").trim());
   const named = headers.filter(Boolean);
-  if (limits && new Set(named).size !== named.length) throw new Error("La première feuille contient des en-têtes dupliqués.");
+  if (limits && new Set(named).size !== named.length) throw new XlsxError("duplicate_headers", "La première feuille contient des en-têtes dupliqués.");
   const records: Record<string, string>[] = [];
   const sources: XlsxRowSource[] = [];
   grid.slice(1).forEach((cells,index) => {
-    if (limits && cells.some((cell,i) => cell.trim() && !headers[i])) throw new Error("Une colonne renseignée est sans en-tête.");
+    if (limits && cells.some((cell,i) => cell.trim() && !headers[i])) throw new XlsxError("missing_header", "Une colonne renseignée est sans en-tête.");
     const record = Object.fromEntries(named.map((h) => [h,""]));
     headers.forEach((h,i) => {
       if (h) {

@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { toRow, type MaintenanceGlRow } from "@/lib/maintenance-gl";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /*
  * Contrôles du grand livre (V106) : fonctions SECURITY INVOKER de la base (la RLS limite à la société),
@@ -170,9 +172,9 @@ export function useSaveGlControlSettings() {
       if (isApiEnabled()) { await apiPut("/api/v1/gl/controls/settings", s); return; }
       const { data, error } = await db.from("gl_control_settings").upsert({ tenant_id, ...s, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Droit « accounting.controls » requis pour modifier les contrôles.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.controls_right"));
     },
-    onSuccess: () => { invalidate(); toast.success("Paramètres des contrôles enregistrés"); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:messages.controls_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -184,9 +186,9 @@ export function useReviewFinding() {
       const tenant_id = await fetchTenantId();
       const { error } = isApiEnabled() ? (await apiPost("/api/v1/gl/controls/reviews", { check_code: check, entry_id: entryId, comment }), { error: null })
         : await db.from("gl_control_reviews").insert({ tenant_id, check_code: check, entry_id: entryId, comment });
-      if (error) throw new Error(/row-level security/i.test(error.message) ? "Droit « accounting.controls » requis pour examiner une anomalie." : error.message);
+      if (error) throw /row-level security/i.test(error.message) ? await catalogError("gl", () => tr("gl:messages.review_right")) : new Error(error.message);
     },
-    onSuccess: async () => { await invalidate(); toast.success("Examen enregistré"); },
+    onSuccess: async () => { await invalidate(); withCatalog("gl", () => toast.success(tr("gl:messages.review_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

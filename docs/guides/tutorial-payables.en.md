@@ -1,0 +1,108 @@
+# Payables and general ledger tutorial
+
+French version: [tutoriel-fournisseurs.md](tutoriel-fournisseurs.md).
+
+For the accountant. Every step is done on screen. The amounts are examples; no legal rate is proposed.
+Equivalent automated journey: `tests/e2e/parcours/152-lots-saisie-fournisseurs.spec.ts`.
+
+## 1. Enter a batch of invoices
+
+1. Open **Accounts payable → Transactions → Batches**, then **New batch**. Give it a clear name: "December transport".
+2. **New invoice in this batch**: supplier, number, date, lines. Repeat for each invoice.
+   An invoice entered elsewhere goes into the automatic batch of its month. It can change batch as long as it is not submitted.
+3. **Show accounts** shows the accounts that will be debited and credited. **Batch entries** shows the whole batch and the total per account.
+4. **Check batch**: nothing is recorded. Each refused invoice shows its reason.
+5. **Submit batch**: the correct invoices go for approval. The others stay as drafts in the batch.
+
+A draft or a submitted invoice changes neither the debt, nor the VAT, nor the general ledger.
+
+## 2. Approve
+
+Someone other than the author opens the batch, selects the invoices, then **Approve the current level**.
+The entry is created at the last approval. In **General ledger → Transactions**, it quotes its entry batch.
+
+A person who edited the invoice cannot approve it either. The administrator sets this rule in
+**Settings → Approval → Who cannot approve a document**.
+
+**Invoice submitted by mistake.** Its author selects **Recall to draft**, corrects it, then submits it again.
+Approvals already given are lost. The same button exists on purchase requisitions and orders.
+
+**Variance with the order or the receipt.** The submission is refused. Two solutions:
+
+1. Correct the invoice.
+2. Another person, authorised for the 3-way match, opens the invoice and selects **Accept the variance**. The reason is required.
+   The author then submits the invoice. If the invoice is edited, the acceptance is void.
+
+**Absent approver.** In the **Approvals** tab, select **Delegate approvals**: substitute, documents, dates, reason.
+The substitute approves on behalf of the absent person, and the decision keeps both names. No other right is given: no entry, no payment.
+An administrator can delegate for an approver who is already away. **Withdraw** stops the delegation at once.
+The maximum duration is set in **Settings → Approval**.
+
+**Supplier bank account.** The record only shows the last four characters. **Show** displays the full account
+to people who pay or who verify bank details. **Change** always asks for the full new account.
+
+## 3. Invoice date and posting date
+
+- The **invoice date** sets the due date and the age of the debt.
+- The **posting date** sets the period. By default, it is the invoice date.
+- If the period is closed, the entry takes the first open day. The screen says so before approval.
+
+## 4. Credit notes
+
+| Case | Where | Effect |
+|---|---|---|
+| Discount or error on an invoice | Invoice panel → **Create a credit note** | Credits the accounts of the invoice, pro rata. The distribution can be changed line by line. |
+| Goods sent back | Procurement → Receipts → **Return** | The stock follows, then the credit note is posted. |
+| Rebate without an invoice | **Credit notes** tab → **Credit note without invoice** | Account and reason required. |
+
+A credit note never carries a date earlier than the posting date of its invoice.
+
+## 5. Use an advance or the balance of a credit note
+
+- **Apply**: panel of an approved invoice of the same supplier, available credits block. The amount can be changed.
+- **Refund**: **Refund** button of the credit note or the advance. The money goes into the chosen treasury account.
+- A payment made before the invoice is entered as a **supplier advance**, not as a payment.
+
+## 6. Close the month
+
+The general ledger close checklist reports draft invoices and those awaiting approval.
+By default, it is a warning. **Settings → Unprocessed invoices at period close** lets you ignore it, inform or block.
+The same setting exists on the customer side.
+
+To leave an invoice out of the month, give it a posting date in the following month.
+
+## 7. Check
+
+1. **Reports → Aged payables**: the total must equal the suppliers account. Any part "waiting for transfer" is shown separately.
+2. **General ledger → Control → Ledger reconciliation**: Suppliers and Supplier advances lines, zero difference expected.
+3. **Reports → Withholding tax**: amounts withheld, to be declared.
+
+## 8. Close a partly delivered order
+
+The supplier will not deliver the rest. Open **Procurement → Transactions → Delivery follow-up**.
+
+1. On the order, select **Close remainder**.
+2. Clear the lines you still expect, if any.
+3. Enter the reason, then confirm.
+
+The remainder leaves the follow-up, the projected stock and the committed budget. What has been received can still be invoiced. The reason appears in the order details.
+
+Does the supplier deliver after all? In **Purchase orders**, select **Reopen remainder**, then receive the goods.
+
+Nothing was received? Cancel the order instead of closing it.
+
+## 9. Find a document and follow an import
+
+Open **Procurement → Transactions**.
+
+1. Choose the tab, then type a number or a name in the search box. Accents do not matter.
+2. Click the row: the document opens on the right. Copy the page address to come back to it or send it to a colleague.
+
+For an import, open the **Import files** tab.
+
+1. Click a counter, for example **Late** or **To clear customs**: the list shows only those files.
+2. Open a file. The current step and the next action are at the top.
+3. Record departure and arrival in **Tracking**, and costs in **Costs and customs**.
+4. Drop the bill of lading or the invoice in **Documents**, then select **Attach**.
+
+"Estimated" or "Planned" under a departure date means the actual departure is not recorded yet.

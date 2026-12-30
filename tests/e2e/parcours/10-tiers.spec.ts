@@ -41,6 +41,11 @@ test("fournisseur : fiche complète, recherche, modification, RIB validé par un
   obs.etape("modification ; l'auteur du RIB ne peut pas le valider");
   await fiche.getByRole("button", { name: `Modifier ${nom}` }).click();
   await page.getByRole("dialog").getByLabel("Ville").fill("Ouagadougou");
+  obs.etape("compte masqué (V616), affiché à la demande, inchangé par l'enregistrement");
+  const compte = page.getByRole("dialog").getByLabel("Compte / RIB / IBAN");
+  await expect(compte).toHaveValue(`•••• ${RUN.slice(-4)}`);
+  await page.getByRole("dialog").getByRole("button", { name: "Afficher", exact: true }).click();
+  await expect(compte).toHaveValue(`FR76 0000 0000 0000 ${RUN.slice(-4)}`);
   await expect(page.getByRole("dialog").getByRole("status")).toContainText("autre personne");
   await expect(page.getByRole("dialog").getByRole("button", { name: "Valider les coordonnées bancaires" })).toHaveCount(0);
   await page.getByRole("dialog").getByRole("button", { name: "Enregistrer" }).click();
@@ -51,6 +56,8 @@ test("fournisseur : fiche complète, recherche, modification, RIB validé par un
   await pa.goto("/suppliers");
   await pa.getByLabel("Rechercher un fournisseur").fill(RUN);
   await pa.getByTestId("supplier-row").filter({ hasText: nom }).getByRole("button", { name: `Modifier ${nom}` }).click();
+  await pa.getByRole("dialog").getByRole("button", { name: "Afficher", exact: true }).click();
+  await expect(pa.getByRole("dialog").getByLabel("Compte / RIB / IBAN")).toHaveValue(`FR76 0000 0000 0000 ${RUN.slice(-4)}`);
   await pa.getByRole("dialog").getByRole("button", { name: "Valider les coordonnées bancaires" }).click();
   await expect(pa.locator("[data-sonner-toast]").filter({ hasText: "validées" })).toBeVisible();
   await ctx.close();

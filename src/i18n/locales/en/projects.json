@@ -108,6 +108,7 @@
     "dialog_title_edit": "Project {{code}}",
     "dialog_desc": "The code becomes the project's analytic section and can no longer change.",
     "code_label": "Code *",
+    "code_example": "SITE-01",
     "name_label": "Name *",
     "internal": "— internal project —",
     "department": "Department",

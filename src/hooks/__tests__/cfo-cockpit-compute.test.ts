@@ -23,6 +23,12 @@ describe("computeCfoCockpit", () => {
     expect(k.workingCapital).toBe(1250.5 + 60 - 70);
   });
 
+  it("compte les factures en retard d'une ligne regroupée par statut et échéance", () => {
+    const k = computeCfoCockpit({ ...base, ar: [{ total: 900, amount_paid: 300, status: "sent", due_date: "2040-12-01", count: 1500 }] }, "2041-02-01", "2041-02-01");
+    expect(k.arOverdue).toBe(600);
+    expect(k.arOverdueCount).toBe(1500);
+  });
+
   it("compte les risques élevés par score net et selon les seuils de la société", () => {
     const risks = [
       { likelihood: 5, impact: 4, residual_likelihood: 2, residual_impact: 2, status: "treating" }, // net 4

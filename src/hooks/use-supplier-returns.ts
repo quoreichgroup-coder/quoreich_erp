@@ -29,7 +29,7 @@ export type APCreditNote = {
   amount_allocated: number; amount_refunded: number; return_number: string | null; lines?: APCreditNoteLine[];
 };
 
-const INVALIDER = [...INVENTORY_QUERY_KEYS, "supplier-returns", "goods-receipts", "purchase-orders", "items", "ap-invoices", "ap-payments",
+const INVALIDER = [...INVENTORY_QUERY_KEYS, "supplier-returns", "goods-receipts", "purchase-orders", "purchase-followup", "items", "ap-invoices", "ap-payments",
   "ap-credit-notes", "journal-entries", "procurement-kpis", "gl-batches"];
 
 export function useSupplierReturns() {

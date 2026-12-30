@@ -3,11 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { format, parseISO } from "date-fns";
-import { fr } from "date-fns/locale";
+import { enGB, fr } from "date-fns/locale";
+import { formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { i18n, tr } from "@/i18n";
 
-const fmt = (n: number) => n.toLocaleString("fr-FR");
+const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
+
+const dueText = (date: string) => format(parseISO(date), "d MMM yyyy", { locale: i18n.language === "en" ? enGB : fr });
 
 export function UpcomingPayments() {
+  useTranslation("pilotage");
   const { data: invoices = [], isLoading } = useQuery({
     queryKey: ["upcoming-ap-payments"],
     queryFn: async () => {
@@ -28,12 +34,12 @@ export function UpcomingPayments() {
   return (
     <div className="bg-card rounded-lg border border-border">
       <div className="px-4 py-3 border-b border-border">
-        <h3 className="text-sm font-medium text-card-foreground">Paiements à venir</h3>
+        <h3 className="text-sm font-medium text-card-foreground">{tr("pilotage:upcoming.title")}</h3>
       </div>
       {isLoading ? (
         <div className="flex items-center justify-center py-8"><Loader2 className="w-4 h-4 animate-spin text-muted-foreground" /></div>
       ) : invoices.length === 0 ? (
-        <div className="px-4 py-8 text-center text-xs text-muted-foreground">Aucun paiement à venir</div>
+        <div className="px-4 py-8 text-center text-xs text-muted-foreground">{tr("pilotage:upcoming.empty")}</div>
       ) : (
         <div className="divide-y divide-border">
           {invoices.map((inv) => (
@@ -42,7 +48,7 @@ export function UpcomingPayments() {
                 <CalendarClock className="w-4 h-4 text-muted-foreground" />
                 <div>
                   <p className="text-xs font-medium text-card-foreground">{(inv.supplier as any)?.name || inv.invoice_number}</p>
-                  <p className="text-[11px] text-muted-foreground">{format(parseISO(inv.due_date), "d MMM yyyy", { locale: fr })}</p>
+                  <p className="text-[11px] text-muted-foreground">{dueText(inv.due_date)}</p>
                 </div>
               </div>
               <span className="text-xs font-medium text-card-foreground tabular-nums">{fmt(inv.total - inv.amount_paid)} XOF</span>

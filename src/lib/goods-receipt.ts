@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+
 /**
  * Réception de marchandises : ce qui reste à recevoir sur chaque ligne d'une commande.
  *
@@ -6,7 +8,7 @@
  * approuvée, commandée ou partiellement reçue.
  */
 
-export type PoLine = { id: string; description: string; quantity: number; unit_cost: number; item_id?: string | null };
+export type PoLine = { id: string; description: string; quantity: number; unit_cost: number; item_id?: string | null; quantity_closed?: number };
 export type ReceiptLine = { po_line_id: string | null; quantity_received: number };
 export type Receipt = { po_id: string; status: string; lines?: ReceiptLine[] | null };
 
@@ -21,6 +23,7 @@ export type LineToReceive = PoLine & { received: number; remaining: number };
 /**
  * Lignes de la commande avec le déjà-reçu (réceptions validées) et le restant. Un retour
  * fournisseur avec remplacement attendu (V52) redevient à recevoir ; un retour sans remplacement non.
+ * La quantité soldée (V618) n'est plus attendue.
  */
 export function linesToReceive(
   poId: string, poLines: PoLine[], receipts: Receipt[],
@@ -40,7 +43,7 @@ export function linesToReceive(
   }
   return poLines.map((l) => {
     const done = received.get(l.id) ?? 0;
-    return { ...l, received: done, remaining: Math.max(Number(l.quantity) - done, 0) };
+    return { ...l, received: done, remaining: Math.max(Number(l.quantity) - Number(l.quantity_closed ?? 0) - done, 0) };
   });
 }
 
@@ -49,9 +52,9 @@ export type ReceiptEntry = { po_line_id: string; item_id?: string | null; quanti
 /** Message d'erreur en français, ou null si la saisie est recevable. */
 export function validateReceipt(entries: ReceiptEntry[]): string | null {
   for (const e of entries) {
-    if (!Number.isFinite(e.quantity) || e.quantity < 0) return "Les quantités reçues doivent être positives.";
-    if (e.quantity > e.remaining) return `Sur-réception : ${e.quantity} reçu(s) pour ${e.remaining} restant(s).`;
+    if (!Number.isFinite(e.quantity) || e.quantity < 0) return tr("procurement:receipt.quantities_received_positive");
+    if (e.quantity > e.remaining) return tr("procurement:receipt.over_receipt_received_remaining", { quantity: e.quantity, remaining: e.remaining });
   }
-  if (!entries.some((e) => e.quantity > 0)) return "Saisissez au moins une quantité reçue.";
+  if (!entries.some((e) => e.quantity > 0)) return tr("procurement:receipt.enter_least_one_quantity_received");
   return null;
 }

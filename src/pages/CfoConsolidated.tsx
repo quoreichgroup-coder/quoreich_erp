@@ -21,23 +21,28 @@ import { exportToCSV } from "@/lib/csv-export";
 import { toast } from "sonner";
 
 const fmt = (v: number, ccy: string) =>
-  `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v)} ${ccy}`;
+  `${formatNumber(v, { maximumFractionDigits: 0 })} ${ccy}`;
 
 import { ConsolidatedTrendsCard } from "@/components/ConsolidatedTrendsCard";
 import { KpiDrilldownDialog } from "@/components/KpiDrilldownDialog";
+import { lazyValue } from "@/i18n/lazy-value";
+import { formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
-const KPI_COLS: { key: keyof ConsolidatedKpiRow; label: string; money?: boolean; source: string }[] = [
-  { key: "cash_on_hand", label: "Trésorerie", money: true, source: "bank_accounts.balance" },
-  { key: "ar_outstanding", label: "Créances", money: true, source: "ar_invoices (statut ouvert)" },
-  { key: "ap_outstanding", label: "Dettes", money: true, source: "ap_invoices (statut ouvert)" },
-  { key: "ar_overdue", label: "AR en retard", money: true, source: "ar_invoices.due_date < today" },
-  { key: "ap_overdue", label: "AP en retard", money: true, source: "ap_invoices.due_date < today" },
-  { key: "open_projects", label: "Projets actifs", source: "projects.status = 'active'" },
-  { key: "open_risks_high", label: "Risques élevés", source: "risk_register (risk_score >= 9, statut non clôturé)" },
-  { key: "unmatched_recon_count", label: "Rapproch. ouverts", source: "bank_reconciliations (unmatched)" },
-];
+const KPI_COLS = lazyValue((): { key: keyof ConsolidatedKpiRow; label: string; money?: boolean; source: string }[] => [
+  { key: "cash_on_hand", label: tr("pilotage:shared.treasury"), money: true, source: "bank_accounts.balance" },
+  { key: "ar_outstanding", label: tr("pilotage:shared.receivables"), money: true, source: tr("pilotage:consolidated.source_ar_open") },
+  { key: "ap_outstanding", label: tr("pilotage:shared.payables"), money: true, source: tr("pilotage:consolidated.source_ap_open") },
+  { key: "ar_overdue", label: tr("pilotage:consolidated.ar_overdue"), money: true, source: "ar_invoices.due_date < today" },
+  { key: "ap_overdue", label: tr("pilotage:consolidated.ap_overdue"), money: true, source: "ap_invoices.due_date < today" },
+  { key: "open_projects", label: tr("pilotage:shared.active_projects"), source: "projects.status = 'active'" },
+  { key: "open_risks_high", label: tr("pilotage:shared.high_risks"), source: tr("pilotage:consolidated.source_risks") },
+  { key: "unmatched_recon_count", label: tr("pilotage:consolidated.open_reconciliations"), source: "bank_reconciliations (unmatched)" },
+]);
 
 export default function CfoConsolidated() {
+  useTranslation("pilotage");
   const tenants = useAccessibleTenants();
   const [selected, setSelected] = useState<string[]>([]);
   const [trendMonths, setTrendMonths] = useState<TrendMonths>(12);
@@ -63,19 +68,19 @@ export default function CfoConsolidated() {
   useEffect(() => {
     if (tenants.isError && !errRefs.current.tenants) {
       errRefs.current.tenants = true;
-      toast.error("Impossible de charger la liste des sociétés");
+      toast.error(tr("pilotage:consolidated.companies_error"));
     }
     if (!tenants.isError) errRefs.current.tenants = false;
   }, [tenants.isError]);
   useEffect(() => {
     if (kpis.isError && !errRefs.current.kpis) {
       errRefs.current.kpis = true;
-      toast.error("Échec du chargement des KPIs consolidés");
+      toast.error(tr("pilotage:consolidated.kpis_error"));
     }
     if (!kpis.isError) errRefs.current.kpis = false;
   }, [kpis.isError]);
   useEffect(() => {
-    if (drillKey && kpis.isError) toast.error("Drill-down indisponible : données KPI manquantes");
+    if (drillKey && kpis.isError) toast.error(tr("pilotage:consolidated.drill_unavailable"));
   }, [drillKey, kpis.isError]);
 
   const toggle = (id: string) =>
@@ -83,66 +88,66 @@ export default function CfoConsolidated() {
 
   const exportCsv = () => {
     if (!kpis.data?.length || !trends.data || kpis.isFetching || trends.isFetching || kpis.isError || trends.isError) {
-      toast.error("Export indisponible : attendez le chargement des indicateurs et des tendances.");
+      toast.error(tr("pilotage:consolidated.export_unavailable"));
       return;
     }
     const scope = kpis.data.map((r) => r.tenant_name).join(" ; ");
     const currency = totals?.currency ?? "XOF";
     const rows: Record<string, unknown>[] = [
-      ...kpis.data.map((r) => ({ ...r, section: "KPI par société", scope, months: trendMonths })),
-      ...trends.data.map((r) => ({ ...r, cashBalance: r.cashBalance ?? "Non renseigné", section: "Tendance consolidée", scope, months: trendMonths, currency })),
+      ...kpis.data.map((r) => ({ ...r, section: tr("pilotage:consolidated.section_kpi"), scope, months: trendMonths })),
+      ...trends.data.map((r) => ({ ...r, cashBalance: r.cashBalance ?? tr("pilotage:consolidated.not_provided"), section: tr("pilotage:consolidated.section_trend"), scope, months: trendMonths, currency })),
     ];
     exportToCSV(
       rows,
       [
-        { key: "section", header: "Type de données" },
-        { key: "scope", header: "Sociétés sélectionnées" },
-        { key: "months", header: "Période (mois)" },
-        { key: "tenant_name", header: "Société" },
-        { key: "currency", header: "Devise" },
+        { key: "section", header: tr("pilotage:consolidated.data_type") },
+        { key: "scope", header: tr("pilotage:consolidated.selected_companies") },
+        { key: "months", header: tr("pilotage:consolidated.period_months") },
+        { key: "tenant_name", header: tr("pilotage:shared.company") },
+        { key: "currency", header: tr("pilotage:shared.currency") },
         ...KPI_COLS.map((c) => ({ key: c.key, header: c.label })),
-        { key: "month", header: "Mois" },
-        { key: "label", header: "Période" },
-        { key: "revenue", header: "Encaissements clients" },
-        { key: "expenses", header: "Décaissements fournisseurs" },
-        { key: "netProfit", header: "Flux de trésorerie net" },
-        { key: "cashBalance", header: "Solde de trésorerie" },
+        { key: "month", header: tr("pilotage:consolidated.month") },
+        { key: "label", header: tr("pilotage:consolidated.period") },
+        { key: "revenue", header: tr("pilotage:consolidated.customer_receipts") },
+        { key: "expenses", header: tr("pilotage:consolidated.supplier_payments") },
+        { key: "netProfit", header: tr("pilotage:consolidated.net_cash_flow") },
+        { key: "cashBalance", header: tr("pilotage:shared.cash_balance") },
       ],
       `cfo-consolidated-${new Date().toISOString().slice(0, 10)}`,
     );
-    toast.success(`Export CSV généré : indicateurs et tendances sur ${trendMonths} mois`);
+    toast.success(tr("pilotage:consolidated.export_done", { months: trendMonths }));
   };
 
   const exportTrendsCsv = () => {
     const rows = trends.data ?? [];
     if (!rows.length) {
-      toast.error("Aucune donnée de tendance à exporter");
+      toast.error(tr("pilotage:consolidated.no_trend"));
       return;
     }
     exportToCSV(
-      rows.map((row) => ({ ...row, cashBalance: row.cashBalance ?? "Non renseigné" })),
+      rows.map((row) => ({ ...row, cashBalance: row.cashBalance ?? tr("pilotage:consolidated.not_provided") })),
       [
-        { key: "month", header: "Mois" },
-        { key: "label", header: "Période" },
-        { key: "revenue", header: "Encaissements clients" },
-        { key: "expenses", header: "Décaissements fournisseurs" },
-        { key: "netProfit", header: "Flux de trésorerie net" },
-        { key: "cashBalance", header: "Solde de trésorerie" },
+        { key: "month", header: tr("pilotage:consolidated.month") },
+        { key: "label", header: tr("pilotage:consolidated.period") },
+        { key: "revenue", header: tr("pilotage:consolidated.customer_receipts") },
+        { key: "expenses", header: tr("pilotage:consolidated.supplier_payments") },
+        { key: "netProfit", header: tr("pilotage:consolidated.net_cash_flow") },
+        { key: "cashBalance", header: tr("pilotage:shared.cash_balance") },
       ],
       `cfo-consolidated-trends-${trendMonths}m-${new Date().toISOString().slice(0, 10)}`,
     );
-    toast.success("Export CSV des tendances généré");
+    toast.success(tr("pilotage:consolidated.export_trends_done"));
   };
 
 
   return (
     <PageShell>
-      <PageHeader title="Cockpit CFO consolidé" description={<p className="text-sm text-muted-foreground">Vue multi-sociétés des KPIs financiers</p>} />
+      <PageHeader title={tr("pilotage:consolidated.title")} description={<p className="text-sm text-muted-foreground">{tr("pilotage:consolidated.description")}</p>} />
       <div className="space-y-4">
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base flex items-center gap-2">
-              <Building2 className="h-4 w-4" /> Sociétés
+              <Building2 className="h-4 w-4" /> {tr("pilotage:consolidated.companies")}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -152,14 +157,14 @@ export default function CfoConsolidated() {
               </div>
             ) : tenants.isError ? (
               <div className="text-sm text-destructive flex flex-wrap items-center gap-2">
-                <AlertCircle className="h-4 w-4" /> Impossible de charger les sociétés.
+                <AlertCircle className="h-4 w-4" /> {tr("pilotage:consolidated.companies_load_error")}
                 <Button size="sm" variant="ghost" onClick={() => tenants.refetch()}>
-                  <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
+                  <RefreshCw className="h-3 w-3 mr-1" /> {tr("common:actions.retry")}
                 </Button>
               </div>
             ) : (tenants.data ?? []).length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                Aucune société accessible. Demandez à un administrateur de vous attribuer un rôle.
+                {tr("pilotage:consolidated.no_company")}
               </p>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -180,10 +185,10 @@ export default function CfoConsolidated() {
 
         <Card>
           <CardHeader className="flex flex-wrap flex-row items-center justify-between pb-3">
-            <CardTitle className="text-base">KPIs par société</CardTitle>
+            <CardTitle className="text-base">{tr("pilotage:consolidated.kpis_by_company")}</CardTitle>
             <div className="flex flex-wrap items-center gap-2">
               <Button size="sm" variant="outline" onClick={() => kpis.refetch()} disabled={kpis.isFetching}>
-                <RefreshCw className="h-3 w-3 mr-1" /> Actualiser
+                <RefreshCw className="h-3 w-3 mr-1" /> {tr("pilotage:consolidated.refresh")}
               </Button>
               <Button size="sm" onClick={exportCsv} disabled={!kpis.data?.length || !trends.data || kpis.isFetching || trends.isFetching || kpis.isError || trends.isError}>
                 <Download className="h-3 w-3 mr-1" /> CSV
@@ -192,24 +197,24 @@ export default function CfoConsolidated() {
           </CardHeader>
           <CardContent>
             {selected.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Sélectionnez au moins une société.</p>
+              <p className="text-sm text-muted-foreground">{tr("pilotage:shared.select_company")}</p>
             ) : kpis.isLoading ? (
               <div className="space-y-2">
                 {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-8" />)}
               </div>
             ) : kpis.isError ? (
               <div className="text-sm text-destructive flex flex-wrap items-center gap-2">
-                <AlertCircle className="h-4 w-4" /> Erreur de chargement des KPIs.
+                <AlertCircle className="h-4 w-4" /> {tr("pilotage:consolidated.kpis_load_error")}
                 <Button size="sm" variant="ghost" onClick={() => kpis.refetch()}>
-                  <RefreshCw className="h-3 w-3 mr-1" /> Réessayer
+                  <RefreshCw className="h-3 w-3 mr-1" /> {tr("common:actions.retry")}
                 </Button>
               </div>
             ) : (
               <div className="overflow-x-auto">
-                <Table aria-label="KPIs par société">
+                <Table aria-label={tr("pilotage:consolidated.kpis_by_company")}>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Société</TableHead>
+                      <TableHead>{tr("pilotage:shared.company")}</TableHead>
                       {KPI_COLS.map((c) => (
                         <TableHead
                           key={c.key as string}
@@ -218,7 +223,7 @@ export default function CfoConsolidated() {
                           <Button
                             variant="ghost"
                             size="sm"
-                            aria-label={`Ouvrir la décomposition par société pour ${c.label}`}
+                            aria-label={tr("pilotage:consolidated.open_breakdown", { kpi: c.label })}
                             aria-haspopup="dialog"
                             data-testid={`kpi-header-${c.key as string}`}
                             onClick={(event) => {
@@ -248,7 +253,7 @@ export default function CfoConsolidated() {
                     ))}
                     {totals && (kpis.data ?? []).length > 1 && (
                       <TableRow className="bg-muted/40 font-semibold">
-                        <TableCell>Total consolidé</TableCell>
+                        <TableCell>{tr("pilotage:shared.consolidated_total")}</TableCell>
                         {KPI_COLS.map((c) => (
                           <TableCell key={c.key as string} className="text-right tabular-nums">
                             {c.money ? fmt(Number(totals[c.key as keyof typeof totals]), totals.currency) : Number(totals[c.key as keyof typeof totals])}
@@ -271,7 +276,7 @@ export default function CfoConsolidated() {
 
         <div className="flex flex-wrap justify-end">
           <Button size="sm" variant="outline" onClick={exportTrendsCsv} disabled={!trends.data?.length}>
-            <Download className="h-3 w-3 mr-1" /> CSV tendances ({trendMonths}m)
+            <Download className="h-3 w-3 mr-1" /> {tr("pilotage:consolidated.export_trends", { months: trendMonths })}
           </Button>
         </div>
       </div>

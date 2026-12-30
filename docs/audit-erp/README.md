@@ -89,3 +89,9 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [46 — Frontières entre Stocks, Maintenance, Production et Arrêts](46-frontieres-stock-eam-production-arrets.md) : répartition SAP des fonctions, état de QERP (Production de Codex comprise), propriétaire de chaque objet (décisions en attente).
 - [66 — Lots de saisie : livres auxiliaires et grand livre](66-lots-de-saisie-auxiliaires-et-grand-livre.md) : plan soumis au propriétaire (modèle Sage 300, sans statut), Comptes clients d'abord.
 - [70 — Numérotation des comptes généraux](70-numerotation-des-comptes-generaux.md) : longueur par société, zéros automatiques, complément contrôlé d'un plan existant (V530 à V533).
+- [75 — Vitesse et montée en charge](75-vitesse-et-montee-en-charge.md) : règles d'accès lues une fois par requête, index, essai jusqu'à 200 utilisateurs (V600).
+- [79 — CRM, lot 1 : chaîne fiable](79-crm-chaine-fiable.md) : devis en devise depuis une affaire ouverte, affaire gagnée à la commande, montants protégés par la base, réglages (V620 à V622).
+- [77 — Comptes bancaires des fournisseurs et délégation des approbations](77-comptes-bancaires-et-delegation.md) : compte masqué, droit de le voir, remplaçant d'un approbateur (V616 et V617).
+- [76 — Contrôles des achats et des factures fournisseurs](76-controles-achats-et-fournisseurs.md) : auteur et modificateurs, dérogation au rapprochement, double contrôle bancaire, mode par défaut, rappel par l'auteur (V610 à V615).
+- [78 — Solder une commande livrée en partie](78-solder-une-commande.md) : reliquat clos avec un motif, par ligne, réouverture (V618).
+- [79 — Écrans Achats et import](79-ecrans-achats-et-import.md) : listes, adresses, panneaux, dossiers d'import en onglets, date de départ (V619).

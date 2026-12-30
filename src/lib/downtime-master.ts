@@ -20,6 +20,8 @@ export type DowntimeRules = {
   approval_second_person: boolean; approval_requires_proof: boolean; approval_requires_ack: boolean;
   /** Au-delà, la durée d'un arrêt est à vérifier avant un rapport officiel ; null : contrôle éteint. */
   long_stop_hours: number | null; publication_second_person: boolean;
+  /** Alertes de la cloche (V601), en heures ; null : pas d'alerte. */
+  alert_open_stop_hours: number | null; alert_shift_hours: number | null;
   /** Performance, Qualité et TRS (V569), arrêtés au départ. */
   oee_enabled: boolean; version: number;
 };

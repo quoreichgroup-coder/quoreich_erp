@@ -3,6 +3,9 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
+import { lazyValue } from "@/i18n/lazy-value";
 
 /*
  * V366 — journaux paramétrables : journaux de référence + journaux propres à la société (company_journals),
@@ -11,9 +14,10 @@ import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 const db = supabase as any;
 
 export type JournalKind = "sales" | "purchases" | "bank" | "cash" | "payroll" | "misc";
-export const JOURNAL_KINDS: Record<JournalKind, string> = {
-  sales: "Ventes", purchases: "Achats", bank: "Banque", cash: "Caisse", payroll: "Paie", misc: "Opérations diverses",
-};
+export const JOURNAL_KINDS: Record<JournalKind, string> = lazyValue(() => ({
+  sales: tr("gl:labels.journal_sales"), purchases: tr("gl:labels.journal_purchases"), bank: tr("gl:labels.journal_bank"),
+  cash: tr("gl:labels.journal_cash"), payroll: tr("gl:labels.journal_payroll"), misc: tr("gl:labels.journal_misc"),
+}));
 export interface CompanyJournal { code: string; label: string; kind: JournalKind | null; sort_order: number; is_reference: boolean; active: boolean }
 export interface TenantJournal { id: string; code: string; label: string; kind: JournalKind; active: boolean; sort_order: number }
 export interface JournalSource { source: string; module_label: string; default_journal: string; rule_journal: string | null }
@@ -72,9 +76,9 @@ export function useSaveTenantJournal() {
       const q = id ? db.from("tenant_journals").update(input).eq("id", id) : db.from("tenant_journals").insert({ tenant_id, ...input });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Droit « accounting.chart_admin » requis pour gérer les journaux.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.journals_right"));
     },
-    onSuccess: () => { invalidate(); toast.success("Journal enregistré"); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:messages.journal_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -94,9 +98,9 @@ export function useSetJournalRule() {
       const { data, error } = await db.from("gl_journal_source_rules")
         .upsert({ tenant_id, source, journal_code: journal }, { onConflict: "tenant_id,source" }).select("source");
       if (error) throw error;
-      if (!data?.length) throw new Error("Droit « accounting.chart_admin » requis pour orienter les origines.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.journal_rules_right"));
     },
-    onSuccess: () => { invalidate(); toast.success("Règle enregistrée"); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:messages.rule_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

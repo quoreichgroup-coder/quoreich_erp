@@ -140,6 +140,7 @@ const Sidebar = React.forwardRef<
     collapsible?: "offcanvas" | "icon" | "none";
   }
 >(({ side = "left", variant = "sidebar", collapsible = "offcanvas", className, children, ...props }, ref) => {
+  const { t } = useTranslation("common");
   const { isMobile, state, openMobile, setOpenMobile, triggerRef } = useSidebar();
 
   if (collapsible === "none") {
@@ -175,8 +176,8 @@ const Sidebar = React.forwardRef<
             }
           }}
         >
-          <SheetTitle className="sr-only">Navigation QERP</SheetTitle>
-          <SheetDescription className="sr-only">Accéder aux modules et aux paramètres de votre société.</SheetDescription>
+          <SheetTitle className="sr-only">{t("sidebar.title")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("sidebar.description")}</SheetDescription>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
       </Sheet>

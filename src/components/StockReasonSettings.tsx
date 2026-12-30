@@ -19,6 +19,8 @@ import { useGLAccounts } from "@/hooks/use-journal-data";
 import { usableValues } from "@/lib/analytics-setup";
 import { localIsoDate } from "@/lib/locale-format";
 
+const NO_SECTION = "–";
+
 const t = (key: string, options?: Record<string, unknown>) => tr(`inventory:reasons.${key}`, options);
 const field = "block h-11 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-base sm:h-9 sm:text-sm";
 
@@ -75,7 +77,7 @@ export function StockReasonSettings({ disabled }: { disabled: boolean }) {
           <TableCell className="min-w-40 text-sm">{r.label}</TableCell>
           <TableCell className="whitespace-nowrap text-sm">{t(`dir_${r.direction}`)}</TableCell>
           <TableCell className="min-w-40 text-sm">{r.account ? `${r.account.code} ${r.account.name}` : <span className="text-muted-foreground">{t("default_account")}</span>}</TableCell>
-          <TableCell className="min-w-32 text-sm">{r.section ? `${r.section.code} ${r.section.name}` : "–"}</TableCell>
+          <TableCell className="min-w-32 text-sm">{r.section ? `${r.section.code} ${r.section.name}` : NO_SECTION}</TableCell>
           <TableCell><Badge variant={r.is_active ? "secondary" : "outline"}>{t(r.is_active ? "active" : "inactive")}</Badge></TableCell>
           <TableCell className="text-right"><Button size="sm" variant="outline" className="h-11 gap-1.5 sm:h-8" disabled={off} aria-label={t("edit_named", { label: r.label })} onClick={() => setEditing(r)}>
             <Pencil className="h-3.5 w-3.5" aria-hidden="true" />{t("edit")}</Button></TableCell>

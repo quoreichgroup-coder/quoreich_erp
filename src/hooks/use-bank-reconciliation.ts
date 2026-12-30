@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 import { supabase } from "@/integrations/supabase/client";
 import type { StatementLine } from "@/lib/bank-statement";
 import type { EntryLinePayload } from "@/lib/treasury-entry";
@@ -72,7 +73,7 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 };
 function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: (d: any) => string) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: (d) => { invalidate(qc); toast.success(ok(d)); }, onError: (e: Error) => toast.error(e.message) });
+  return useMutation({ mutationFn: fn, onSuccess: (d) => { invalidate(qc); withCatalog("treasury", () => toast.success(ok(d))); }, onError: (e: Error) => toast.error(e.message) });
 }
 
 export const useImportStatement = () => useRpc((v: { account: string; fileName: string; from: string; to: string; opening: number; closing: number; lines: StatementLine[] }) =>

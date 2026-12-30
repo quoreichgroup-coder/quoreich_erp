@@ -1,4 +1,5 @@
 import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 /** V179 : lecture de l'historique avant / après d'une rubrique de paie (journal écrit par la base). */
 export type PayrollComponentChange = { before: unknown; after: unknown };
 export type PayrollComponentHistoryRow = {
@@ -7,7 +8,7 @@ export type PayrollComponentHistoryRow = {
 };
 
 export const COMPONENT_FIELD_LABELS: Record<string, string> = {
-  code: "Code", get label() { return tr("hr:payroll_component_history.libelle"); }, kind: "Nature", calculation_method: "Mode de calcul", get amount() { return tr("hr:payroll_component_history.montant_taux"); },
+  get code() { return tr("hr:payroll_component_history.code"); }, get label() { return tr("hr:payroll_component_history.libelle"); }, get kind() { return tr("hr:payroll_component_history.kind"); }, get calculation_method() { return tr("hr:payroll_component_history.calculation_method"); }, get amount() { return tr("hr:payroll_component_history.montant_taux"); },
   get cap() { return tr("hr:payroll_component_history.plafond"); }, get effective_from() { return tr("hr:payroll_component_history.debut_de_validite"); }, get effective_to() { return tr("hr:payroll_component_history.fin_de_validite"); }, get gl_account_code() { return tr("hr:payroll_component_history.compte"); },
   get printable() { return tr("hr:payroll_component_history.imprimee_sur_le_bulletin"); }, get active() { return tr("hr:payroll_component_history.active"); }, get sort_order() { return tr("hr:payroll_component_history.ordre"); }, get taxable() { return tr("hr:payroll_component_history.imposable"); },
   get subject_employee_social() { return tr("hr:payroll_component_history.cotisation_salariale"); }, get subject_employer_social() { return tr("hr:payroll_component_history.cotisation_employeur"); },
@@ -25,7 +26,7 @@ export function formatComponentValue(field: string, value: unknown): string {
   if (typeof value === "boolean") return value ? tr("hr:payroll_component_history.oui") : tr("hr:payroll_component_history.non");
   if (field === "kind") return KIND[String(value)] ?? String(value);
   if (field === "calculation_method") return METHOD[String(value)] ?? String(value);
-  if (typeof value === "number") return value.toLocaleString("fr-FR");
+  if (typeof value === "number") return formatNumber(value);
   if (/^\d{4}-\d{2}-\d{2}$/.test(String(value))) { const [y, m, d] = String(value).split("-"); return `${d}/${m}/${y}`; }
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);

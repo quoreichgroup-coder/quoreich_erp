@@ -136,8 +136,8 @@ export function normalizeHrEmployeeUpdateRow(
   }
   for (const field of ["first_name", "last_name"] as const) {
     const value = fields[field];
-    if (value === null) errors.push(tr("hr:hr_employee_import.v_ne_peut_pas_etre_vide", { v: field === "first_name" ? "Prénom" : "Nom" }));
-    if (typeof value === "string" && value.length > 120) errors.push(`${field === "first_name" ? tr("hr:hr_employee_import.prenom") : tr("hr:hr_employee_import.nom")} trop long`);
+    if (value === null) errors.push(tr("hr:hr_employee_import.v_ne_peut_pas_etre_vide", { v: field === "first_name" ? tr("hr:hr_employee_import.prenom") : tr("hr:hr_employee_import.nom") }));
+    if (typeof value === "string" && value.length > 120) errors.push(tr("hr:hr_employee_import.too_long", { field: field === "first_name" ? tr("hr:hr_employee_import.prenom") : tr("hr:hr_employee_import.nom") }));
   }
   if (typeof fields.email === "string" && fields.email && !EMAIL_RE.test(fields.email)) errors.push(tr("hr:hr_employee_import.email_invalide"));
   if (typeof fields.phone === "string" && fields.phone.length > 80) errors.push(tr("hr:hr_employee_import.telephone_trop_long"));
@@ -273,7 +273,7 @@ export function simulationVerdicts(sent: ParsedHrEmployeeRow[], report: { line: 
   const verdicts = new Map<number, { ok: boolean; message: string }>();
   sent.forEach((row, index) => {
     const item = byRank.get(index + 1);
-    if (item) verdicts.set(row.line, { ok: item.status === "ok", message: item.status === "ok" ? "Accepté par la base" : item.message || "Refusé par la base" });
+    if (item) verdicts.set(row.line, { ok: item.status === "ok", message: item.status === "ok" ? tr("hr:hr_employee_import.accepted_by_database") : item.message || tr("hr:hr_employee_import.refused_by_database") });
   });
   return verdicts;
 }

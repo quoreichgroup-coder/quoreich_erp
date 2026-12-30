@@ -25,9 +25,10 @@ function Launcher() {
   }, [available, shortcut]);
   if (!available) return null;
   const keys = shortcutLabel(shortcut);
-  return <Button id={LAUNCHER_ID} type="button" variant="ghost" size="icon" className="shrink-0" aria-expanded={open && !compact} aria-keyshortcuts={keys.replace(/ /g, "") || undefined}
+  return <Button id={LAUNCHER_ID} type="button" variant="ghost" size="icon" className="shrink-0 xl:w-auto xl:px-3" aria-expanded={open && !compact} aria-keyshortcuts={keys.replace(/ /g, "") || undefined}
     aria-label={t("smart_notes.open")} title={keys ? `${t("smart_notes.open")} (${keys})` : t("smart_notes.open")} onClick={toggleNotes}>
     <NotebookPen className="size-4" aria-hidden="true" />
+    <span className="hidden xl:inline">{t("smart_notes.short")}</span>
   </Button>;
 }
 

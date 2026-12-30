@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -46,16 +47,30 @@ public class PilotageController {
     return JSON.createObjectNode();
   }
 
+  /** Totaux additionnés par la base, comme dans le nuage : jamais une facture ou un règlement par ligne. */
+  private ObjectNode totals() {
+    JsonNode t = sql.call("pilotage_totals");
+    ObjectNode o = node();
+    o.set("ar", t.get("ar"));
+    o.set("ap", t.get("ap"));
+    ArrayNode receipts = o.putArray("arPayments");
+    ArrayNode payments = o.putArray("apPayments");
+    for (JsonNode p : t.get("payments")) {
+      switch (p.get("payment_type").asString()) {
+        case "ar_receipt" -> receipts.add(p);
+        case "ap_payment" -> payments.add(p);
+        default -> { } // avoirs, acomptes et remboursements : hors des encaissements et décaissements du mois
+      }
+    }
+    return o;
+  }
+
   @GetMapping("/dashboard")
   @Operation(operationId = "getDashboardData", summary = "Données du tableau de bord : factures, nombre de tiers, règlements")
   public JsonNode dashboard() {
-    ObjectNode o = node();
-    o.set("ar", sql.list("SELECT total, amount_paid, status, invoice_date FROM public.ar_invoices"));
-    o.set("ap", sql.list("SELECT total, amount_paid, status, invoice_date FROM public.ap_invoices"));
+    ObjectNode o = totals();
     o.put("customers", sql.value(Long.class, "SELECT count(*) FROM public.customers"));
     o.put("suppliers", sql.value(Long.class, "SELECT count(*) FROM public.suppliers"));
-    o.set("arPayments", sql.list("SELECT amount, payment_date FROM public.payments WHERE payment_type = 'ar_receipt'"));
-    o.set("apPayments", sql.list("SELECT amount, payment_date FROM public.payments WHERE payment_type = 'ap_payment'"));
     return o;
   }
 
@@ -73,7 +88,7 @@ public class PilotageController {
   @GetMapping("/payments")
   @Operation(operationId = "listPaymentsTrend", summary = "Règlements (montant, date, type) par date")
   public JsonNode payments() {
-    return sql.list("SELECT amount, payment_date, payment_type FROM public.payments ORDER BY payment_date");
+    return sql.call("pilotage_totals").get("payments");
   }
 
   @GetMapping("/upcoming-payables")
@@ -87,12 +102,8 @@ public class PilotageController {
   @GetMapping("/cfo")
   @Operation(operationId = "getCfoCockpitData", summary = "Données du cockpit CFO de la société courante")
   public JsonNode cfo() {
-    ObjectNode o = node();
-    o.set("ar", sql.list("SELECT total, amount_paid, status, due_date FROM public.ar_invoices"));
-    o.set("ap", sql.list("SELECT total, amount_paid, status, due_date FROM public.ap_invoices"));
+    ObjectNode o = totals();
     o.set("banks", sql.list("SELECT balance FROM public.bank_accounts WHERE is_active"));
-    o.set("arPayments", sql.list("SELECT amount, payment_date FROM public.payments WHERE payment_type = 'ar_receipt'"));
-    o.set("apPayments", sql.list("SELECT amount, payment_date FROM public.payments WHERE payment_type = 'ap_payment'"));
     o.put("activeProjects", sql.value(Long.class, "SELECT count(*) FROM public.projects WHERE status = 'active'"));
     o.set("risks", sql.list("SELECT likelihood, impact, residual_likelihood, residual_impact, status FROM public.risk_register WHERE status <> 'closed'"));
     o.set("riskSettings", sql.one("SELECT * FROM public.risk_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())"));

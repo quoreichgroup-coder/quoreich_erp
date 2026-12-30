@@ -37,7 +37,7 @@ Menu **Accounting and finance → General ledger**:
 | Master data | `/journal/master-data` | Chart of accounts, chart quality check, chart export and import. |
 | Charts and frameworks | `/journal/charts` | Frameworks · Quality rules · Import · Mappings · Migration |
 | Reports | `/journal/reporting` | Trial balance · General ledger · Income statement · Balance sheet · SYSCOHADA statements (line items) · Notes to the financial statements · VAT return |
-| Inspection | `/journal/control` | Anomalies · Ledger reconciliation · Integrity · Audit trail · Monthly close · Periods · Entry simulator |
+| Control | `/journal/control` | Anomalies · Ledger reconciliation · Integrity · Audit trail · Monthly close · Periods · Entry simulator |
 | Settings | `/journal/settings` | Posting · Controls · Journals and numbering · Fiscal calendar · Balance takeover · Currency · Printing |
 
 Each tab has its own address (`?tab=…`), which can be bookmarked.
@@ -80,7 +80,7 @@ Follow this order.
 
 0. **Create the company and activate the modules** — the creation wizard (name, legal name, address, language, formats,
    time zone) ends with « Terminer la configuration ». A new company has no active module: the administrator activates
-   *General Ledger* in *Administration → Modules* (`/admin/modules`). Also activate *Treasury* and *Inventory Management*,
+   *General Ledger* in *Administration → Module management* (`/admin/modules`). Also activate *Treasury* and *Inventory Management*,
    even if you do not use them: closing a period requires them today (see § 7). Also activate *Reporting Centre*: the
    SYSCOHADA statements (balance sheet, income statement, cash-flow statement) and the annex notes depend on it.
    The accountant joins the company with an invitation code (*Settings → Roles and permissions → Invitations*).
@@ -222,7 +222,7 @@ Limit: an entry line does not carry the third party. Check the third party befor
 
 ## 7. Close the month
 
-*Inspection → Monthly close.*
+*Control → Monthly close.*
 
 > **Prerequisite.** **Close the period** closes the modules in order: Sales, Purchasing, Inventory, Receivables,
 > Payables, Treasury, Fixed assets, Payroll, then the general ledger. The *Treasury* and *Inventory Management* modules
@@ -284,7 +284,7 @@ Limits:
 | **SYSCOHADA statements (line items)** | Income statement, balance sheet and cash-flow statement, with its controls. |
 | **Notes to the financial statements** | Computed tables and written comments (right `accounting.annex`). |
 
-*Inspection* completes the statements:
+*Control* completes the statements:
 - **Anomalies** to review;
 - **Ledger reconciliation**: customers, suppliers and other subledgers compared with the ledger;
 - **Integrity**: SHA-256 chain of the audit trail;

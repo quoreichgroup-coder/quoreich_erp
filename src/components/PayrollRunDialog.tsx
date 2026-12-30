@@ -682,15 +682,15 @@ export function PayrollRunDialog({
             if (previewOpen === "csv") {
               exportToCSV(rows, [...columns], `paie-${run.period}-lignes`);
             } else {
-              exportToXLSX(rows, [...columns], `paie-${run.period}-lignes`, "Lignes de paie");
+              exportToXLSX(rows, [...columns], `paie-${run.period}-lignes`, tr("hr:payroll_run_dialog.lines_sheet"));
             }
           } else if (previewOpen === "pdf") {
             exportToPDF<PayrollLine>({
               filename: `payroll-${run.period}-lines`,
               title: tr("hr:payroll_run_dialog.lignes_de_paie_period", { period: run.period }),
-              subtitle: tr("hr:payroll_run_dialog.date_paie_v_devise_v2_statut", { v: dateFr(run.pay_date ?? ""), v2: run.payroll_currency_code ?? "inconnue", label: meta.label, length: lines.length }),
+              subtitle: tr("hr:payroll_run_dialog.date_paie_v_devise_v2_statut", { v: dateFr(run.pay_date ?? ""), v2: run.payroll_currency_code ?? tr("hr:payroll_run_dialog.unknown_currency"), label: meta.label, length: lines.length }),
               columns: [
-                { key: "employee", header: tr("hr:payroll_run_dialog.employe"), format: (r) => r.employee ? `${r.employee.first_name} ${r.employee.last_name} · ${r.employee.matricule}` : "Salarié historique introuvable" },
+                { key: "employee", header: tr("hr:payroll_run_dialog.employe"), format: (r) => r.employee ? `${r.employee.first_name} ${r.employee.last_name} · ${r.employee.matricule}` : tr("hr:payroll_run_dialog.employee_not_found") },
                 { key: "currency", header: tr("hr:payroll_run_dialog.devise"), format: () => run.payroll_currency_code ?? tr("hr:payroll_run_dialog.devise_non_enregistree") },
                 { key: "gross", header: tr("hr:payroll_run_dialog.brut"), format: (r) => maskAmount(perms, +r.gross) },
                 { key: "deductions", header: tr("hr:payroll_run_dialog.cotisations_salariales"), format: (r) => maskAmount(perms, +r.deductions) },

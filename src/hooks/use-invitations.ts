@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,7 +44,7 @@ export function useCreateInvitation() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tenant-invitations"] });
-      toast.success("Invitation créée : transmettez le code à la personne invitée");
+      toast.success(tr("platform:authorizations.toast.invitation_created"));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -62,7 +63,7 @@ export function useRevokeInvitation() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["tenant-invitations"] });
-      toast.success("Invitation révoquée");
+      toast.success(tr("platform:authorizations.toast.invitation_revoked"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

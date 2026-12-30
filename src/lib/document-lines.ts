@@ -4,6 +4,7 @@
  * principe transversal) ; la base recalcule de même (colonnes calculées, recompute_po_total).
  */
 
+import { tr } from "@/i18n";
 import { multiplyDecimalText, sumDecimalText } from "./decimal-text";
 import { decimalPrice, decimalWireValue, priceSnapshot, type DocumentPriceLine } from "./document-item-price";
 
@@ -45,11 +46,11 @@ export function documentFooter(lines: DraftDocLine[], foreign = false): DocFoote
 /** Message d'erreur en français, ou null. Une ligne entièrement vide est ignorée. */
 export function validateDocLines(lines: DraftDocLine[]): string | null {
   const used = lines.filter((l) => l.description.trim() !== "" || l.unitPrice.trim() !== "");
-  if (used.length === 0) return "Ajoutez au moins une ligne.";
+  if (used.length === 0) return tr("procurement:lines.add_least_one_line");
   for (const [i, l] of used.entries()) {
-    if (l.description.trim() === "") return `Ligne ${i + 1} : libellé manquant.`;
-    if (!/[1-9]/.test(decimalPrice(l.quantity))) return `Ligne ${i + 1} : quantité positive requise.`;
-    if (!decimalPrice(l.unitPrice)) return `Ligne ${i + 1} : prix unitaire requis.`;
+    if (l.description.trim() === "") return tr("procurement:lines.line_description_missing", { line: i + 1 });
+    if (!/[1-9]/.test(decimalPrice(l.quantity))) return tr("procurement:lines.line_positive_quantity_required", { line: i + 1 });
+    if (!decimalPrice(l.unitPrice)) return tr("procurement:lines.line_unit_price_required", { line: i + 1 });
   }
   return null;
 }

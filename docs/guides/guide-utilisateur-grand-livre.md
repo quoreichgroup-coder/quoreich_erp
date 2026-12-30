@@ -86,7 +86,7 @@ Chaque ligne a un lien « Ouvrir » vers son écran.
 
 0. **Créer la société et activer les modules** — l'assistant de création (nom, raison sociale, adresse, langue, formats,
    fuseau horaire) se termine par « Terminer la configuration ». Une société neuve n'a aucun module actif : l'administrateur
-   active *Grand livre* dans *Administration → Modules* (`/admin/modules`). Activez aussi *Trésorerie* et *Gestion des
+   active *Grand livre* dans *Administration → Gestion des modules* (`/admin/modules`). Activez aussi *Trésorerie* et *Gestion des
    stocks*, même si vous ne les utilisez pas : la clôture d'une période les exige aujourd'hui (voir § 7). Activez aussi
    *Centre de rapports* : les états SYSCOHADA (bilan, compte de résultat, tableau des flux) et les notes annexes en
    dépendent.

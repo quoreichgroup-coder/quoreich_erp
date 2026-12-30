@@ -252,5 +252,54 @@
       "disabled": "Switched off",
       "suspended": "Switched off with the module"
     }
+  },
+  "members": {
+    "edit": "Edit name",
+    "edit_for": "Edit the name of {{who}}",
+    "prompt": "Full name of {{who}}",
+    "saved": "Name saved",
+    "renamed": "Name changed"
+  },
+  "approval_separation": {
+    "label": "Who cannot approve a document",
+    "author_and_editors": "The author and anyone who edited it",
+    "author": "The author only",
+    "none": "Nobody: authors can approve their own documents",
+    "hint": "Saved as soon as you choose, and recorded in the authorisation journal.",
+    "admin_only": "Only the company administrator changes this rule."
+  },
+  "approval_delegation": {
+    "title": "Approval delegations",
+    "new": "Delegate approvals",
+    "empty": "No delegation. When you are away, hand your approvals to a member of the company.",
+    "from_to": "{{from}} → {{to}}",
+    "period": "from {{from}} to {{to}}",
+    "kind_PR": "Purchase requisitions",
+    "kind_PO": "Purchase orders",
+    "kind_AP": "Supplier invoices",
+    "state_active": "Active",
+    "state_upcoming": "Upcoming",
+    "state_ended": "Ended",
+    "state_revoked": "Withdrawn",
+    "revoke": "Withdraw",
+    "revoke_q": "Withdraw this delegation? The substitute will no longer be able to approve.",
+    "hint": "The substitute approves on your behalf. Both names stay on every decision. Payments cannot be delegated.",
+    "delegator": "Absent approver",
+    "me": "Me",
+    "delegate": "Substitute",
+    "choose": "Choose a member",
+    "kinds": "Documents covered",
+    "start": "From",
+    "end": "To",
+    "reason": "Reason",
+    "confirm": "Delegate",
+    "max_one": "Maximum duration: {{count}} day.",
+    "max_other": "Maximum duration: {{count}} days.",
+    "allow": "Allow approval delegation",
+    "allow_hint": "The same setting covers purchasing and supplier invoices.",
+    "max_label": "Maximum duration (days)",
+    "created": "Delegation saved",
+    "revoked": "Delegation withdrawn",
+    "saved": "Setting saved"
   }
 }

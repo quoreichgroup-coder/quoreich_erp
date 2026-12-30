@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { priceSnapshot, type PriceSnapshot } from "@/lib/document-item-price";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -61,7 +63,7 @@ export function useCreateRequisition() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       invalidateStockPlanning(qc);
-      toast.success("Demande d'achat créée");
+      toast.success(tr("procurement:messages.purchase_requisition_created"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -78,8 +80,8 @@ export function usePurchaseOrders() {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
       return allPages<any>((from, to) => supabase
         .from("purchase_orders")
-        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta))")
-        .eq("tenant_id", tenant!)
+        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta)), closures:purchase_order_followup_log(id, event, reason, created_at)")
+        .eq("tenant_id", tenant!).in("closures.event", ["closed", "reopened"]).order("id", { referencedTable: "closures" })
         .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
         .range(from, to));
     },
@@ -115,7 +117,7 @@ export function useCreatePurchaseOrder() {
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       invalidateStockPlanning(qc);
-      toast.success("Commande créée");
+      toast.success(tr("procurement:messages.order_created"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -154,7 +156,7 @@ export function useCreateGoodsReceipt() {
       lines: { po_line_id: string; item_id?: string; quantity_received: number; quantity_rejected?: number; bin_id?: string | null }[];
     }) => {
       const { lines, complete, ...header } = input;
-      if (lines.length === 0) throw new Error("Une réception comporte au moins une ligne.");
+      if (lines.length === 0) throw new Error(tr("procurement:messages.receipt_have_least_one_line"));
       if (isApiEnabled()) return apiPost<any>(`${P}/goods-receipts`, { ...header, complete: !!complete, lines });
       // warehouse_id (V132) : colonne absente des types générés tant qu'ils ne sont pas régénérés.
       const { data, error } = await (supabase as any)
@@ -183,16 +185,17 @@ export function useCreateGoodsReceipt() {
           .from("goods_receipts")
           .update({ status: "completed" })
           .eq("id", data.id);
-        if (doneErr) throw new Error(`Réception enregistrée en attente, validation refusée : ${doneErr.message}`);
+        if (doneErr) throw new Error(tr("procurement:messages.receipt_saved_as_pending_validation", { message: doneErr.message }));
       }
       return data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
+      qc.invalidateQueries({ queryKey: ["purchase-followup"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Réception enregistrée");
+      toast.success(tr("procurement:messages.receipt_saved"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -209,14 +212,15 @@ export function useCompleteGoodsReceipt() {
         .eq("id", id)
         .select("id");
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error("Réception introuvable ou non modifiable.");
+      if (!data || data.length === 0) throw new Error(tr("procurement:messages.receipt_not_found_cannot_edited"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["goods-receipts"] });
+      qc.invalidateQueries({ queryKey: ["purchase-followup"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       qc.invalidateQueries({ queryKey: ["items"] });
       for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success("Réception validée : stock mis à jour, statut de la commande recalculé");
+      toast.success(tr("procurement:messages.receipt_validated_stock_updated_order"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -292,13 +296,13 @@ export function useUpdateProcurementSettings() {
       if (isApiEnabled()) { await apiPatch(`${P}/settings/${id}`, rest); return; }
       const { data, error } = await (supabase as any).from("procurement_settings").update(rest).eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « Modifier les paramètres des achats » requis.");
+      if (!data?.length) throw new Error(tr("procurement:messages.change_refused_edit_purchasing_settings"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["procurement-settings"] });
       invalidateStockPlanning(qc);
       qc.invalidateQueries({ queryKey: ["three-way-match"] });
-      toast.success("Paramètres mis à jour");
+      toast.success(tr("procurement:messages.settings_updated"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -348,7 +352,7 @@ export function useApproveStep() {
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       invalidateStockPlanning(qc);
-      toast.success("Étape approuvée");
+      toast.success(tr("procurement:messages.step_approved"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -367,7 +371,7 @@ export function useRejectStep() {
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       invalidateStockPlanning(qc);
-      toast.success("Étape rejetée");
+      toast.success(tr("procurement:messages.step_rejected"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -388,7 +392,7 @@ export function useConvertPRToPO() {
       qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
       qc.invalidateQueries({ queryKey: ["purchase-orders"] });
       invalidateStockPlanning(qc);
-      toast.success("PR convertie en PO");
+      toast.success(tr("procurement:messages.pr_converted_to_po"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -407,7 +411,7 @@ export function useRecordMatchDecision() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["match-decisions"] });
       qc.invalidateQueries({ queryKey: ["three-way-match"] });
-      toast.success("Décision enregistrée");
+      toast.success(tr("procurement:messages.decision_saved"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -506,13 +510,13 @@ export function useMyProcurementRoles() {
 
 // ── Procurement Role Management (admin) ──────────────────────────────────
 
-export const PROCUREMENT_ROLES = [
-  { value: "procurement_l1", label: "L1 — Approbateur niveau 1" },
-  { value: "procurement_l2", label: "L2 — Approbateur niveau 2" },
-  { value: "procurement_l3", label: "L3 — Approbateur niveau 3" },
-  { value: "procurement_controller", label: "Contrôleur Procurement" },
-  { value: "procurement_3wm_approver", label: "Approbateur du rapprochement à trois" },
-] as const;
+export const PROCUREMENT_ROLES = lazyValue(() => ([
+  { value: "procurement_l1", label: tr("procurement:messages.l1_level_1_approver") },
+  { value: "procurement_l2", label: tr("procurement:messages.l2_level_2_approver") },
+  { value: "procurement_l3", label: tr("procurement:messages.l3_level_3_approver") },
+  { value: "procurement_controller", label: tr("procurement:messages.procurement_controller") },
+  { value: "procurement_3wm_approver", label: tr("procurement:messages.three_way_matching_approver") },
+] as const));
 
 export function useTenantProcurementRoles() {
   return useTenantRoleMembers("tenant-procurement-roles", PROCUREMENT_ROLES.map((r) => r.value));
@@ -537,7 +541,7 @@ export function useAssignProcurementRole() {
       // Droits de l'utilisateur (my_access, V27) et matrice de /settings : le rôle y est recopié.
       qc.invalidateQueries({ queryKey: ["my-access"] });
       qc.invalidateQueries({ queryKey: ["authorizations"] });
-      toast.success(v.action === "assign" ? "Rôle attribué" : "Rôle révoqué");
+      toast.success(v.action === "assign" ? tr("procurement:messages.role_assigned") : tr("procurement:messages.role_revoked"));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -578,6 +582,7 @@ function invalidateProcurement(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["procurement-approvals"] });
   qc.invalidateQueries({ queryKey: ["purchase-requisitions"] });
   qc.invalidateQueries({ queryKey: ["purchase-orders"] });
+  qc.invalidateQueries({ queryKey: ["purchase-followup"] });
   qc.invalidateQueries({ queryKey: ["document-analytics"] });
   qc.invalidateQueries({ queryKey: ["budget-status"] });
 }
@@ -593,7 +598,7 @@ export function useSubmitProcurement() {
     },
     onSuccess: (levels) => {
       invalidateProcurement(qc);
-      toast.success(`Pièce soumise : ${levels} niveau${levels > 1 ? "x" : ""} d'approbation`);
+      toast.success(tr("procurement:messages.submitted", { count: levels }));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -607,7 +612,39 @@ export function useCancelProcurement() {
       const { error } = await supabase.rpc("procurement_cancel" as any, { _doc_type: docType, _doc_id: id, _reason: reason });
       if (error) throw error;
     },
-    onSuccess: () => { invalidateProcurement(qc); toast.success("Pièce annulée"); },
+    onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_cancelled")); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Solder le reliquat d'une commande (lignes choisies), ou le rouvrir (V618). */
+export function usePurchaseRemainder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ action, id, reason, lineIds }: { action: "close" | "reopen"; id: string; reason: string; lineIds?: string[] }) => {
+      if (isApiEnabled()) { await apiPost(`${P}/purchase-orders/${id}/${action}`, action === "close" ? { reason, line_ids: lineIds } : { reason }); return; }
+      const { error } = await supabase.rpc(`${action}_purchase_order` as any, action === "close" ? { _po_id: id, _reason: reason, _line_ids: lineIds } : { _po_id: id, _reason: reason });
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => {
+      invalidateProcurement(qc);
+      for (const k of ["procurement-report", "procurement-kpis", "three-way-match"]) qc.invalidateQueries({ queryKey: [k] });
+      toast.success(tr(v.action === "close" ? "procurement:remainder.closed_done" : "procurement:remainder.reopened_done"));
+    },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Rappel en brouillon d'une pièce soumise, par son auteur (V615). */
+export function useRecallProcurement() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ docType, id }: { docType: ProcurementDocType; id: string }) => {
+      if (isApiEnabled()) { await apiPost(`${P}/documents/${docType}/${id}/recall`, {}); return; }
+      const { error } = await supabase.rpc("procurement_recall" as any, { _doc_type: docType, _doc_id: id });
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_recalled")); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -620,9 +657,9 @@ export function useDeleteProcurementDraft() {
       if (isApiEnabled()) { await apiDelete(`${P}/documents/${docType}/${id}`); return; }
       const { data, error } = await (supabase as any).from(TABLE[docType]).delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error("Pièce introuvable ou non supprimable.");
+      if (!data || data.length === 0) throw new Error(tr("procurement:shared.document_not_found_cannot_deleted"));
     },
-    onSuccess: () => { invalidateProcurement(qc); toast.success("Pièce supprimée"); },
+    onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_deleted")); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -647,7 +684,7 @@ export function useUpdateProcurementDraft() {
       }
       await saveDocumentDraft(input.docType, input.id, tenant, input.header, lines, input.analytics);
     },
-    onSuccess: () => { invalidateProcurement(qc); toast.success("Pièce modifiée"); },
+    onSuccess: () => { invalidateProcurement(qc); toast.success(tr("procurement:messages.document_updated")); },
     onError: (e: any) => toast.error(e.message),
   });
 }

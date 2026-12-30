@@ -41,6 +41,7 @@ test("maintenance : aucune violation WCAG A / AA dans les pages du module", asyn
   ouverts.push(page.url());
   // Un équipement déjà décrit : celui d'un ordre d'urgence peut ne pas l'être, sa fiche serait alors presque vide.
   await page.goto("/maintenance/master-data?tab=equipment");
+  await page.locator("#eam-equipment-search").fill("Compresseur");
   await page.locator('[id^="eam-sheet-open-"]:enabled').first().click();
   await expect(page.getByTestId("eam-equipment-sheet")).toBeVisible();
   ouverts.push(page.url());
