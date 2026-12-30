@@ -20,8 +20,14 @@ import {
   type SalesRole,
 } from "@/hooks/use-sales-data";
 import { useTenantProfiles } from "@/hooks/use-rbac-data";
+import { formatDateTime } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
+
+const roleLabel = (role: { value: SalesRole; label: string }) => tr(`crm:sales_roles.labels.${role.value}`, { defaultValue: role.label });
 
 export function SalesRolesPanel() {
+  useTranslation("crm");
   const { data: users = [] } = useTenantProfiles();
   const { data: rolesByUser } = useTenantSalesRoles();
   const { data: audit = [] } = useSalesRoleAudit();
@@ -61,7 +67,7 @@ export function SalesRolesPanel() {
       <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
           <ShoppingBag className="w-4 h-4 text-primary" />
-          <h3 className="text-sm font-medium text-foreground">Rôles Ventes (RBAC)</h3>
+          <h3 className="text-sm font-medium text-foreground">{tr("crm:sales_roles.title")}</h3>
         </div>
         <Button
           variant="outline"
@@ -69,21 +75,21 @@ export function SalesRolesPanel() {
           className="h-7 text-[11px] gap-1"
           onClick={() => setShowAudit(true)}
         >
-          <History className="w-3 h-3" /> Audit ({audit.length})
+          <History className="w-3 h-3" /> {tr("crm:sales_roles.audit_count", { n: audit.length })}
         </Button>
       </div>
 
-      <Table aria-label="Rôles Ventes par utilisateur" className="w-full text-xs">
+      <Table aria-label={tr("crm:sales_roles.table")} className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-muted/50">
             <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">
-              Utilisateur
+              {tr("crm:sales_roles.user")}
             </th>
             <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">
-              Rôles Ventes
+              {tr("crm:sales_roles.column")}
             </th>
             <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">
-              Ajouter
+              {tr("crm:detail.add")}
             </th>
           </tr>
         </thead>
@@ -91,7 +97,7 @@ export function SalesRolesPanel() {
           {users.length === 0 && (
             <tr>
               <td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">
-                Aucun utilisateur dans l'organisation
+                {tr("crm:sales_roles.empty")}
               </td>
             </tr>
           )}
@@ -101,7 +107,7 @@ export function SalesRolesPanel() {
             return (
               <tr key={u.id} className="border-b border-border/50 hover:bg-muted/20">
                 <td className="px-4 py-2.5 font-medium text-foreground">
-                  {u.full_name || "Sans nom"}
+                  {u.full_name || tr("crm:sales_roles.no_name")}
                 </td>
                 <td className="px-4 py-2.5">
                   <div className="flex flex-wrap gap-1">
@@ -112,15 +118,15 @@ export function SalesRolesPanel() {
                       const def = SALES_ROLE_LABELS.find((d) => d.value === r);
                       return (
                         <Badge key={r} variant="secondary" className="text-[10px] gap-1">
-                          {def?.label.split(" — ")[0] ?? r}
-                          <Button variant="ghost" size="icon" aria-label={`Révoquer ${def?.label ?? r} pour ${u.full_name || "cet utilisateur"}`}
+                          {def ? roleLabel(def).split(" — ")[0] : r}
+                          <Button variant="ghost" size="icon" aria-label={tr("crm:sales_roles.revoke_for", { role: def ? roleLabel(def) : r, user: u.full_name || tr("crm:sales_roles.this_user") })}
                             onClick={() =>
                               setPending({
                                 target_user: u.id,
                                 role: r as SalesRole,
                                 action: "revoke",
                                 userName: u.full_name || "",
-                                roleLabel: def?.label ?? r,
+                                roleLabel: def ? roleLabel(def) : r,
                               })
                             }
                             className="hover:text-destructive"
@@ -134,7 +140,7 @@ export function SalesRolesPanel() {
                 </td>
                 <td className="px-4 py-2.5">
                   {available.length > 0 && (
-                    <select aria-label={`Attribuer un rôle Ventes à ${u.full_name || "cet utilisateur"}`}
+                    <select aria-label={tr("crm:sales_roles.grant_to", { user: u.full_name || tr("crm:sales_roles.this_user") })}
                       className="min-w-0 max-w-full h-7 text-xs rounded border border-input bg-background px-2"
                       defaultValue=""
                       onChange={(e) => {
@@ -145,16 +151,16 @@ export function SalesRolesPanel() {
                             role: e.target.value as SalesRole,
                             action: "assign",
                             userName: u.full_name || "",
-                            roleLabel: def?.label ?? e.target.value,
+                            roleLabel: def ? roleLabel(def) : e.target.value,
                           });
                           e.target.value = "";
                         }
                       }}
                     >
-                      <option value="">+ Attribuer…</option>
+                      <option value="">{tr("crm:sales_roles.grant_option")}</option>
                       {available.map((r) => (
                         <option key={r.value} value={r.value}>
-                          {r.label}
+                          {roleLabel(r)}
                         </option>
                       ))}
                     </select>
@@ -178,23 +184,23 @@ export function SalesRolesPanel() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {pending?.action === "assign" ? "Attribuer le rôle" : "Révoquer le rôle"}
+              {pending?.action === "assign" ? tr("crm:sales_roles.grant_role") : tr("crm:sales_roles.revoke_role")}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-xs">
             <p>
               <strong>{pending?.roleLabel}</strong> →{" "}
-              <strong>{pending?.userName || "utilisateur"}</strong>
+              <strong>{pending?.userName || tr("crm:sales_roles.user_fallback")}</strong>
             </p>
             <div>
               <Label className="text-xs">
-                Commentaire{" "}
+                {tr("crm:sales_roles.comment")}{" "}
                 {pending?.action === "revoke" && <span className="text-destructive">*</span>}
               </Label>
-              <Input aria-label="Commentaire"
+              <Input aria-label={tr("crm:sales_roles.comment")}
                 value={comment}
                 onChange={(e) => setComment(e.target.value)}
-                placeholder="Motif / contexte (audit)"
+                placeholder={tr("crm:sales_roles.comment_hint")}
                 className="h-8 text-xs"
               />
             </div>
@@ -208,7 +214,7 @@ export function SalesRolesPanel() {
                 setComment("");
               }}
             >
-              Annuler
+              {tr("common:actions.cancel")}
             </Button>
             <Button
               size="sm"
@@ -217,7 +223,7 @@ export function SalesRolesPanel() {
                 assign.isPending || (pending?.action === "revoke" && !comment.trim())
               }
             >
-              Confirmer
+              {tr("crm:sales_roles.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -226,24 +232,24 @@ export function SalesRolesPanel() {
       <Dialog open={showAudit} onOpenChange={setShowAudit}>
         <DialogContent className="max-w-2xl">
           <DialogHeader>
-            <DialogTitle>Audit — Rôles Ventes</DialogTitle>
+            <DialogTitle>{tr("crm:sales_roles.audit_title")}</DialogTitle>
           </DialogHeader>
           <div className="max-h-[60vh] overflow-auto">
-            <Table aria-label="Audit des rôles Ventes" className="w-full text-xs">
+            <Table aria-label={tr("crm:sales_roles.audit_table")} className="w-full text-xs">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="text-left px-3 py-2">Date</th>
-                  <th className="text-left px-3 py-2">Action</th>
-                  <th className="text-left px-3 py-2">Rôle</th>
-                  <th className="text-left px-3 py-2">Utilisateur cible</th>
-                  <th className="text-left px-3 py-2">Commentaire</th>
+                  <th className="text-left px-3 py-2">{tr("crm:shared.date")}</th>
+                  <th className="text-left px-3 py-2">{tr("crm:shared.action")}</th>
+                  <th className="text-left px-3 py-2">{tr("crm:shared.role")}</th>
+                  <th className="text-left px-3 py-2">{tr("crm:audit.target_user")}</th>
+                  <th className="text-left px-3 py-2">{tr("crm:sales_roles.comment")}</th>
                 </tr>
               </thead>
               <tbody>
                 {audit.length === 0 && (
                   <tr>
                     <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
-                      Aucune action enregistrée
+                      {tr("crm:sales_roles.audit_empty")}
                     </td>
                   </tr>
                 )}
@@ -252,7 +258,7 @@ export function SalesRolesPanel() {
                   return (
                     <tr key={a.id} className="border-b border-border/50">
                       <td className="px-3 py-1.5 text-muted-foreground tabular-nums">
-                        {new Date(a.created_at).toLocaleString("fr-FR")}
+                        {formatDateTime(a.created_at, undefined, undefined, true)}
                       </td>
                       <td className="px-3 py-1.5">
                         <Badge

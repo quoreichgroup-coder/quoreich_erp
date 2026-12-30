@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { movementLabel, movementsOfTab, reasonsFor, validateAdjustment } from "@/lib/stock-movements";
+import { movementLabel, movementReason, movementsOfTab, reasonsFor, validateAdjustment } from "@/lib/stock-movements";
 
 describe("mouvements de stock", () => {
   const rows = [{ movement_type: "receipt" }, { movement_type: "transfer_out" }, { movement_type: "transfer_in" }, { movement_type: "adjustment" }];
@@ -9,6 +9,14 @@ describe("mouvements de stock", () => {
     expect(movementLabel("adjustment", "inventory_count")).toBe("Écart d'inventaire");
     expect(movementLabel("adjustment", "inventory_count_campaign")).toBe("Écart d'inventaire");
     expect(movementLabel("inconnu")).toBe("inconnu");
+  });
+
+  it("motif d'un écart de campagne : le numéro reste, l'identifiant technique disparaît", () => {
+    const campagne = "inventory_count_campaign";
+    expect(movementReason("Écart de campagne d’inventaire cf7f26b4-4c29-4128-89a1-2b596e0cb5eb", campagne)).toBe("Écart de campagne d’inventaire");
+    expect(movementReason("Écart de campagne d’inventaire INV-0007", campagne)).toBe("Écart de campagne d’inventaire INV-0007");
+    expect(movementReason("Casse en magasin : feuilles pliées", null)).toBe("Casse en magasin : feuilles pliées");
+    expect(movementReason(null)).toBe("");
   });
 
   it("onglets : tout, transferts, ajustements", () => {

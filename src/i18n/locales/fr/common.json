@@ -1,4 +1,9 @@
 {
+  "fiscal_year_status": {
+    "not_open": "Non ouvert",
+    "open": "Ouvert",
+    "closed": "Clôturé"
+  },
   "breadcrumb": "Fil d’Ariane",
   "inventoryCatalogue": {
     "categoryDefaultsTitle": "Valeurs de la catégorie",
@@ -367,9 +372,16 @@
     "retry": "Réessayer",
     "cancel": "Annuler",
     "save": "Enregistrer",
-    "done": "Terminer"
+    "done": "Terminer",
+    "more": "Plus",
+    "close_window": "Fermer la fenêtre",
+    "loading_page": "Chargement…"
   },
-  "smart_notes": { "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.", "open": "Mes notes", "short": "Notes" },
+  "smart_notes": {
+    "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.",
+    "open": "Mes notes",
+    "short": "Notes"
+  },
   "account": {
     "menu": "Compte utilisateur",
     "appearance": "Apparence",
@@ -388,7 +400,8 @@
     "empty": "Aucun résultat trouvé.",
     "group_navigation": "Navigation",
     "group_finance": "Finance",
-    "group_general": "Général"
+    "group_general": "Général",
+    "dialog_description": "Rechercher les modules et les pages auxquels vous avez accès."
   },
   "palette": {
     "home": "Tableau de bord CFO",
@@ -431,7 +444,22 @@
     "load_error": "Impossible de charger les alertes.",
     "empty": "Aucune alerte active.",
     "resolve": "Résoudre",
-    "see_all": "Voir toutes les alertes →"
+    "see_all": "Voir toutes les alertes →",
+    "open": "Ouvrir",
+    "alerts": {
+      "downtime_stop_open": {
+        "title": "Arrêt toujours ouvert : {{number}}",
+        "message": "{{point}} ({{line}}) est à l'arrêt depuis le {{since}}. Saisissez la reprise ou complétez l'arrêt."
+      },
+      "downtime_shift_to_approve": {
+        "title": "Relevé de quart à approuver : {{line}} {{shift}}",
+        "message": "Le relevé du {{day}} attend une approbation."
+      },
+      "downtime_shift_not_received": {
+        "title": "Passation non reçue : {{line}} {{shift}}",
+        "message": "Le relevé du {{day}} n'a pas été reçu par l'équipe suivante."
+      }
+    }
   },
   "appearance": {
     "title": "Votre apparence",
@@ -841,7 +869,12 @@
     "page": "Page {{page}}",
     "search": "Rechercher…",
     "all": "Tous",
-    "clear": "Effacer"
+    "clear": "Effacer",
+    "previous": "Précédent",
+    "next": "Suivant",
+    "other_pages": "Autres pages",
+    "previous_slide": "Diapositive précédente",
+    "next_slide": "Diapositive suivante"
   },
   "bulk": {
     "selected": "{{n}} sélectionnée(s)",
@@ -873,7 +906,8 @@
   },
   "side_panel": {
     "unsaved": "Des valeurs saisies ne sont pas enregistrées. Fermer sans enregistrer ?",
-    "close": "Fermer le panneau"
+    "close": "Fermer le panneau",
+    "invoice_detail": "Détail de la facture"
   },
   "ledger_grid": {
     "clear": "Effacer les filtres et le tri",
@@ -884,6 +918,69 @@
   "analytic": {
     "required": "obligatoire",
     "none": "— Aucune —",
-    "unusable": "inutilisable"
+    "unusable": "inutilisable",
+    "defaults_title": "Analytique par défaut",
+    "defaults_hint": "Reprise sur les factures de ce client quand aucune section n'y est choisie.",
+    "defaults_readonly": "Seuls l'administrateur et le comptable modifient l'analytique par défaut.",
+    "split_by_line": "Ventiler les sections analytiques par ligne",
+    "split_by_line_hint": "(sinon chaque ligne prend les sections de l'en-tête)",
+    "line_table": "Line Analytics Editor",
+    "line": "Ligne",
+    "axis_line": "{{name}} ligne {{i}}",
+    "same_as_header": "Comme l'en-tête",
+    "default_saved": "Section par défaut enregistrée",
+    "default_removed": "Section par défaut retirée"
+  },
+  "sidebar": {
+    "title": "Navigation QERP",
+    "description": "Accéder aux modules et aux paramètres de votre société."
+  },
+  "decision": {
+    "confirm_title": "Confirmer l’action",
+    "confirm": "Confirmer",
+    "information": "Information",
+    "complete_title": "Compléter l’action",
+    "close": "Fermer"
+  },
+  "password": {
+    "hide": "Masquer le mot de passe",
+    "show": "Afficher le mot de passe",
+    "mismatch": "Les mots de passe ne correspondent pas",
+    "too_short": "Le mot de passe doit contenir au moins 6 caractères",
+    "updated": "Mot de passe mis à jour !",
+    "link_unavailable": "Lien de récupération indisponible",
+    "link_invalid": "Ce lien est invalide ou a expiré. Demandez un nouveau lien depuis la connexion.",
+    "back_to_sign_in": "Retour à la connexion",
+    "new": "Nouveau mot de passe",
+    "new_hint": "Choisissez un mot de passe d’au moins 6 caractères.",
+    "confirm": "Confirmer le mot de passe",
+    "updating": "Mise à jour...",
+    "update": "Mettre à jour le mot de passe"
+  },
+  "navigation": {
+    "transaction_tabs": "Pièces de la page Transactions"
+  },
+  "not_found": {
+    "title": "Page introuvable",
+    "back_home": "Revenir à l’accueil"
+  },
+  "document_archive": {
+    "no_edition": "Le serveur n’a renvoyé aucune édition.",
+    "not_ready": "Le PDF archivé n’est pas prêt.",
+    "missing_hash": "L’empreinte du PDF archivé est manquante.",
+    "missing_path": "Le chemin du PDF archivé est manquant.",
+    "no_link": "Le lien de téléchargement du PDF archivé est indisponible.",
+    "unavailable": "Le PDF archivé est indisponible.",
+    "integrity_failed": "Le contrôle d’intégrité du PDF archivé a échoué.",
+    "too_large": "Le PDF archivé dépasse la limite de 25 Mio."
+  },
+  "http_errors": {
+    "unauthorized": "Session non reconnue par le serveur : reconnectez-vous",
+    "forbidden": "Accès refusé : droits insuffisants dans la société courante",
+    "not_found": "Élément introuvable, ou non visible dans la société courante",
+    "server": "Le serveur a rencontré une erreur : réessayez, ou contactez l'administrateur",
+    "expired": "Session expirée, reconnectez-vous",
+    "outdated": "Service introuvable sur le serveur : l'API est plus ancienne que l'application, redémarrez-la",
+    "other": "Erreur {{status}}"
   }
 }

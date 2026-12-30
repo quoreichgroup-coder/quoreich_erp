@@ -1,0 +1,24 @@
+import type { TFunction } from "i18next";
+import { showSiteTime } from "@/lib/downtime-stops";
+import { formatDate } from "@/lib/locale-format";
+
+/** Alerte dont la base fournit les valeurs : le texte se compose dans la langue du lecteur. Les autres gardent leur texte. */
+export interface AlertContent {
+  alert_type: string;
+  title: string;
+  message: string;
+  link?: string | null;
+  params?: Record<string, string> | null;
+}
+
+const TRANSLATED = ["downtime_stop_open", "downtime_shift_to_approve", "downtime_shift_not_received"];
+
+export function alertText(alert: AlertContent, t: TFunction): { title: string; message: string } {
+  if (!alert.params || !TRANSLATED.includes(alert.alert_type)) return { title: alert.title, message: alert.message };
+  const { since, day, ...rest } = alert.params;
+  const values = { ...rest, since: since && showSiteTime(since), day: day && formatDate(day) };
+  return { title: t(`notifications.alerts.${alert.alert_type}.title`, values), message: t(`notifications.alerts.${alert.alert_type}.message`, values) };
+}
+
+/** Seule une page de l'application s'ouvre depuis une alerte. */
+export const alertLink = (alert: AlertContent) => (alert.link && /^\/[a-z]/.test(alert.link) ? alert.link : null);

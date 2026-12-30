@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Locator, type Page } from "@playwright/test";
 import { dernierToast, identifiants, RUN, surveiller, verifierSocieteE2E } from "./outils";
 import { assurerRoleApprobateur, pageApprobateur } from "./actions";
+import { filtrer } from "../sur-site/arrets-outils";
 
 /*
  * Production (V271–V389, audit 49) : données de base jusqu'à la version productive approuvée par un tiers, puis ordre
@@ -155,6 +156,7 @@ test("production : des articles à la version productive approuvée par un tiers
   await choisir(page.getByRole("combobox", { name: "Poste Maintenance", exact: true }), poste);
   await choisir(page.getByRole("combobox", { name: "Site", exact: true }), site);
   await page.getByRole("button", { name: "Rattacher le poste" }).click();
+  await filtrer(page, "prod-resources", "code", poste);
   await expect(page.getByRole("row").filter({ hasText: poste })).toContainText("Source validée pour la préparation des gammes");
 
   const { ctx, page: tiers } = await pageApprobateur(browser, baseURL);

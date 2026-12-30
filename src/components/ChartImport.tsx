@@ -135,7 +135,7 @@ function NewImport({ onPrepared }: { onPrepared: (id: string) => void }) {
         <Input id="imp-file" type="file" accept={TABLE_FILE_ACCEPT} className="h-8 text-xs w-72" onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); }} /></div>
       {file && (
         <>
-          <p className="text-xs text-muted-foreground" data-testid="import-file-summary">{file.name} · {rows.length} {tr("gl:chart_import.ligne_s_lue_s_colonnes_reconnues")} {recognised.join(", ") || "aucune"}
+          <p className="text-xs text-muted-foreground" data-testid="import-file-summary">{file.name} · {rows.length} {tr("gl:chart_import.ligne_s_lue_s_colonnes_reconnues")} {recognised.join(", ") || tr("gl:labels.none_recognised")}
             {missing.length > 0 && <span className="text-destructive"> {tr("gl:chart_import.a_indiquer")} {missing.join(", ")}</span>}
             {" "}<Button variant="link" type="button" className="underline" onClick={() => setShowColumns(!showColumns)}>{showColumns ? tr("gl:chart_import.masquer_les_colonnes") : tr("gl:chart_import.modifier_les_colonnes")}</Button></p>
           {showColumns && (

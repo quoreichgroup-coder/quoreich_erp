@@ -27,18 +27,25 @@ import {
   type CashflowParams,
 } from "@/hooks/use-ai-insights";
 import { format } from "date-fns";
-import { fr } from "date-fns/locale";
+import { enGB, fr } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   ArrowLeft, History, Sparkles, Eye, Clock, Bot, User,
   CalendarIcon, RotateCw, X, Loader2, ChevronDown,
 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
+import { lazyValue } from "@/i18n/lazy-value";
+import { i18n, tr } from "@/i18n";
 
-const TYPE_LABEL: Record<string, string> = {
-  cashflow_forecast: "Prévision trésorerie",
-  gl_anomaly_detection: "Détection anomalies GL",
-};
+const dateLocale = () => (i18n.language === "en" ? enGB : fr);
+const dayText = (date: Date) => format(date, "dd MMM yyyy", { locale: dateLocale() });
+const dayTimeText = (date: Date) => format(date, "dd MMM yyyy HH:mm", { locale: dateLocale() });
+
+const TYPE_LABEL = lazyValue((): Record<string, string> => ({
+  cashflow_forecast: tr("pilotage:ai_history.type_cashflow"),
+  gl_anomaly_detection: tr("pilotage:ai_history.type_anomalies"),
+}));
 
 const STATUS_VARIANT: Record<string, "default" | "destructive" | "secondary" | "outline"> = {
   success: "default",
@@ -49,6 +56,7 @@ const STATUS_VARIANT: Record<string, "default" | "destructive" | "secondary" | "
 const PAGE_SIZE = 25;
 
 export default function AiHistory() {
+  useTranslation("pilotage");
   const [type, setType] = useState<"all" | AiHistoryRow["analysis_type"]>("all");
   const [dateFrom, setDateFrom] = useState<Date | undefined>();
   const [dateTo, setDateTo] = useState<Date | undefined>();
@@ -96,9 +104,9 @@ export default function AiHistory() {
       } else {
         await anomalies.mutateAsync(row.params as { days?: number });
       }
-      toast.success("Analyse relancée", { description: `${TYPE_LABEL[row.analysis_type]} exécutée avec les mêmes paramètres.` });
+      toast.success(tr("pilotage:ai_history.rerun_done"), { description: tr("pilotage:ai_history.rerun_done_detail", { type: TYPE_LABEL[row.analysis_type] }) });
     } catch (e) {
-      toast.error("Échec de la relance", { description: e instanceof Error ? e.message : "Erreur inconnue" });
+      toast.error(tr("pilotage:ai_history.rerun_failed"), { description: e instanceof Error ? e.message : tr("pilotage:ai_history.unknown_error") });
     } finally {
       setRerunningId(null);
       setConfirmRow(null);
@@ -113,8 +121,8 @@ export default function AiHistory() {
         <div className="fixed top-0 left-0 right-0 z-50 bg-primary/10 border-b border-primary/20 backdrop-blur">
           <div className="flex items-center justify-center gap-2 py-2 text-sm">
             <Loader2 className="w-4 h-4 animate-spin text-primary" />
-            <span className="font-medium">Analyse IA en cours d'exécution…</span>
-            <span className="text-muted-foreground">Cela peut prendre quelques secondes.</span>
+            <span className="font-medium">{tr("pilotage:ai_history.running")}</span>
+            <span className="text-muted-foreground">{tr("pilotage:ai_history.running_hint")}</span>
           </div>
         </div>
       )}
@@ -123,25 +131,25 @@ export default function AiHistory() {
         <div className="flex items-center justify-between gap-4 flex-wrap">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
-              <Link to="/"><ArrowLeft className="w-4 h-4 mr-1" /> Retour au Dashboard</Link>
+              <Link to="/"><ArrowLeft className="w-4 h-4 mr-1" /> {tr("pilotage:ai_history.back")}</Link>
             </Button>
             <div className="flex items-center gap-2">
               <History className="w-6 h-6 text-primary" />
-              <PageHeader className="mb-4" title={<>Historique des analyses IA</>} />
+              <PageHeader className="mb-4" title={<>{tr("pilotage:ai_history.title")}</>} />
             </div>
             <p className="text-sm text-muted-foreground mt-1">
-              Consultez toutes les exécutions manuelles et planifiées des analyses IA.
+              {tr("pilotage:ai_history.description")}
             </p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <Card>
-            <CardHeader className="pb-2"><CardDescription>Affichées</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardDescription>{tr("pilotage:ai_history.shown")}</CardDescription></CardHeader>
             <CardContent><div className="text-2xl font-semibold">{stats.total}</div></CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardDescription>Planifiées</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardDescription>{tr("pilotage:ai_history.scheduled_plural")}</CardDescription></CardHeader>
             <CardContent>
               <div className="text-2xl font-semibold flex items-center gap-2">
                 <Bot className="w-5 h-5 text-primary" /> {stats.scheduled}
@@ -149,7 +157,7 @@ export default function AiHistory() {
             </CardContent>
           </Card>
           <Card>
-            <CardHeader className="pb-2"><CardDescription>Échecs</CardDescription></CardHeader>
+            <CardHeader className="pb-2"><CardDescription>{tr("pilotage:ai_history.failures")}</CardDescription></CardHeader>
             <CardContent>
               <div className={`text-2xl font-semibold ${stats.errors > 0 ? "text-destructive" : ""}`}>
                 {stats.errors}
@@ -162,14 +170,14 @@ export default function AiHistory() {
           <CardHeader>
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <CardTitle className="text-base flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-primary" /> Exécutions
+                <Sparkles className="w-4 h-4 text-primary" /> {tr("pilotage:ai_history.runs")}
               </CardTitle>
               <div className="flex items-center gap-2 flex-wrap">
                 <Popover>
                   <PopoverTrigger asChild>
                     <Button variant="outline" size="sm" className={cn("justify-start text-left font-normal", !dateFrom && "text-muted-foreground")}>
                       <CalendarIcon className="w-4 h-4 mr-2" />
-                      {dateFrom ? format(dateFrom, "dd MMM yyyy", { locale: fr }) : "Date début"}
+                      {dateFrom ? dayText(dateFrom) : tr("pilotage:ai_history.date_from")}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -180,7 +188,7 @@ export default function AiHistory() {
                   <PopoverTrigger asChild>
                     <Button variant="outline" size="sm" className={cn("justify-start text-left font-normal", !dateTo && "text-muted-foreground")}>
                       <CalendarIcon className="w-4 h-4 mr-2" />
-                      {dateTo ? format(dateTo, "dd MMM yyyy", { locale: fr }) : "Date fin"}
+                      {dateTo ? dayText(dateTo) : tr("pilotage:ai_history.date_to")}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -194,24 +202,24 @@ export default function AiHistory() {
                 )}
                 <Tabs value={type} onValueChange={(v) => setType(v as typeof type)}>
                   <TabsList>
-                    <TabsTrigger value="all">Tous</TabsTrigger>
-                    <TabsTrigger value="cashflow_forecast">Trésorerie</TabsTrigger>
-                    <TabsTrigger value="gl_anomaly_detection">Anomalies GL</TabsTrigger>
+                    <TabsTrigger value="all">{tr("common:table.all")}</TabsTrigger>
+                    <TabsTrigger value="cashflow_forecast">{tr("pilotage:shared.treasury")}</TabsTrigger>
+                    <TabsTrigger value="gl_anomaly_detection">{tr("pilotage:ai_history.gl_anomalies")}</TabsTrigger>
                   </TabsList>
                 </Tabs>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <Table aria-label="Historique des analyses IA">
+            <Table aria-label={tr("pilotage:ai_history.title")}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Source</TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Durée</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead>{tr("pilotage:shared.date")}</TableHead>
+                  <TableHead>{tr("pilotage:shared.type")}</TableHead>
+                  <TableHead>{tr("pilotage:ai_history.source")}</TableHead>
+                  <TableHead>{tr("pilotage:shared.status")}</TableHead>
+                  <TableHead className="text-right">{tr("pilotage:ai_history.duration")}</TableHead>
+                  <TableHead className="text-right">{tr("pilotage:ai_history.actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -229,7 +237,7 @@ export default function AiHistory() {
                 )}
                 {!isLoading && rows.length === 0 && (
                   <TableRow><TableCell colSpan={6} className="text-center text-muted-foreground py-8">
-                    Aucune analyse trouvée pour ces critères.
+                    {tr("pilotage:ai_history.empty")}
                   </TableCell></TableRow>
                 )}
                 {rows.map((r) => {
@@ -237,20 +245,20 @@ export default function AiHistory() {
                   return (
                     <TableRow key={r.id} className="cursor-pointer" onClick={() => setSelected(r)}>
                       <TableCell className="text-sm">
-                        {format(new Date(r.created_at), "dd MMM yyyy HH:mm", { locale: fr })}
+                        {dayTimeText(new Date(r.created_at))}
                       </TableCell>
                       <TableCell><Badge variant="outline">{TYPE_LABEL[r.analysis_type]}</Badge></TableCell>
                       <TableCell>
                         {r.trigger_source === "scheduled" ? (
-                          <span className="inline-flex items-center gap-1 text-xs"><Bot className="w-3 h-3" /> Planifié</span>
+                          <span className="inline-flex items-center gap-1 text-xs"><Bot className="w-3 h-3" /> {tr("pilotage:ai_history.scheduled")}</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-xs"><User className="w-3 h-3" /> Manuel</span>
+                          <span className="inline-flex items-center gap-1 text-xs"><User className="w-3 h-3" /> {tr("pilotage:ai_history.manual")}</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {isThisRunning ? (
                           <Badge variant="secondary" className="gap-1">
-                            <Loader2 className="w-3 h-3 animate-spin" /> En cours
+                            <Loader2 className="w-3 h-3 animate-spin" /> {tr("pilotage:ai_history.in_progress")}
                           </Badge>
                         ) : (
                           <Badge variant={STATUS_VARIANT[r.status] ?? "outline"}>{r.status}</Badge>
@@ -266,17 +274,17 @@ export default function AiHistory() {
                             size="sm"
                             disabled={isRerunning}
                             onClick={(e) => { e.stopPropagation(); setConfirmRow(r); }}
-                            title="Rejouer avec les mêmes paramètres"
+                            title={tr("pilotage:ai_history.rerun_hint")}
                           >
                             {isThisRunning ? (
                               <Loader2 className="w-4 h-4 mr-1 animate-spin" />
                             ) : (
                               <RotateCw className="w-4 h-4 mr-1" />
                             )}
-                            Relancer
+                            {tr("pilotage:ai_history.rerun")}
                           </Button>
                           <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); setSelected(r); }}>
-                            <Eye className="w-4 h-4 mr-1" /> Détail
+                            <Eye className="w-4 h-4 mr-1" /> {tr("pilotage:ai_history.detail")}
                           </Button>
                         </div>
                       </TableCell>
@@ -307,13 +315,13 @@ export default function AiHistory() {
                   disabled={isFetchingNextPage}
                 >
                   {isFetchingNextPage ? (
-                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Chargement...</>
+                    <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> {tr("pilotage:shared.loading_dots")}</>
                   ) : (
-                    <><ChevronDown className="w-4 h-4 mr-2" /> Charger plus</>
+                    <><ChevronDown className="w-4 h-4 mr-2" /> {tr("pilotage:ai_history.load_more")}</>
                   )}
                 </Button>
               ) : rows.length > 0 ? (
-                <p className="text-xs text-muted-foreground">Toutes les exécutions ont été chargées.</p>
+                <p className="text-xs text-muted-foreground">{tr("pilotage:ai_history.all_loaded")}</p>
               ) : null}
             </div>
           </CardContent>
@@ -330,9 +338,9 @@ export default function AiHistory() {
             {selected && (
               <SheetDescription className="flex items-center gap-2 text-xs">
                 <Clock className="w-3 h-3" />
-                {format(new Date(selected.created_at), "dd MMM yyyy 'à' HH:mm:ss", { locale: fr })}
+                {format(new Date(selected.created_at), `dd MMM yyyy '${tr("pilotage:ai_history.at")}' HH:mm:ss`, { locale: dateLocale() })}
                 {" · "}
-                {selected.trigger_source === "scheduled" ? "Exécution planifiée" : "Exécution manuelle"}
+                {selected.trigger_source === "scheduled" ? tr("pilotage:ai_history.run_scheduled") : tr("pilotage:ai_history.run_manual")}
               </SheetDescription>
             )}
           </SheetHeader>
@@ -345,20 +353,20 @@ export default function AiHistory() {
                   onClick={() => setConfirmRow(selected)}
                 >
                   {rerunningId === selected.id ? (
-                    <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> Exécution…</>
+                    <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> {tr("pilotage:ai_history.executing")}</>
                   ) : (
-                    <><RotateCw className="w-4 h-4 mr-1" /> Relancer cette analyse</>
+                    <><RotateCw className="w-4 h-4 mr-1" /> {tr("pilotage:ai_history.rerun_this")}</>
                   )}
                 </Button>
               </div>
               {selected.error_message && (
                 <div className="border border-destructive/30 bg-destructive/5 p-3 rounded text-sm">
-                  <strong className="text-destructive">Erreur :</strong> {selected.error_message}
+                  <strong className="text-destructive">{tr("pilotage:ai_history.error_label")}</strong> {selected.error_message}
                 </div>
               )}
-              <Section title="Paramètres" json={selected.params} />
-              <Section title="Données analysées (entrées)" json={selected.inputs} />
-              <Section title="Résultat" json={selected.result} />
+              <Section title={tr("common:workspace.settings")} json={selected.params} />
+              <Section title={tr("pilotage:ai_history.inputs")} json={selected.inputs} />
+              <Section title={tr("pilotage:ai_history.result")} json={selected.result} />
             </div>
           )}
         </SheetContent>
@@ -367,29 +375,30 @@ export default function AiHistory() {
       <AlertDialog open={!!confirmRow} onOpenChange={(o) => !o && !isRerunning && setConfirmRow(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Relancer l'analyse ?</AlertDialogTitle>
+            <AlertDialogTitle>{tr("pilotage:ai_history.confirm_title")}</AlertDialogTitle>
             <AlertDialogDescription>
               {confirmRow && (
                 <>
-                  Vous êtes sur le point de rejouer <strong>{TYPE_LABEL[confirmRow.analysis_type]}</strong> avec
-                  les mêmes paramètres que l'exécution du{" "}
-                  {format(new Date(confirmRow.created_at), "dd MMM yyyy 'à' HH:mm", { locale: fr })}.
+                  <Trans i18nKey="pilotage:ai_history.confirm_text" components={{ b: <strong /> }} values={{
+                    type: TYPE_LABEL[confirmRow.analysis_type],
+                    date: format(new Date(confirmRow.created_at), `dd MMM yyyy '${tr("pilotage:ai_history.at")}' HH:mm`, { locale: dateLocale() }),
+                  }} />
                   <br /><br />
-                  Une nouvelle entrée sera créée dans l'historique. Confirmer ?
+                  {tr("pilotage:ai_history.confirm_note")}
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={isRerunning}>Annuler</AlertDialogCancel>
+            <AlertDialogCancel disabled={isRerunning}>{tr("common:actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               disabled={isRerunning}
               onClick={(e) => { e.preventDefault(); if (confirmRow) runAnalysis(confirmRow); }}
             >
               {isRerunning ? (
-                <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> En cours…</>
+                <><Loader2 className="w-4 h-4 mr-1 animate-spin" /> {tr("pilotage:ai_history.in_progress_dots")}</>
               ) : (
-                <><RotateCw className="w-4 h-4 mr-1" /> Confirmer et relancer</>
+                <><RotateCw className="w-4 h-4 mr-1" /> {tr("pilotage:ai_history.confirm")}</>
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

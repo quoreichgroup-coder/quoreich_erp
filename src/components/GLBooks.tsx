@@ -72,7 +72,7 @@ export function GeneralBalancePanel() {
   const q = useGlBalance(p.from, p.to, withClosing);
   const rows = q.data ?? [];
   const t = useMemo(() => balanceTotals(rows), [rows]);
-  const period = `du ${dateFr(p.from)} au ${dateFr(p.to)}`;
+  const period = tr("gl:labels.period_range", { from: dateFr(p.from), to: dateFr(p.to) });
   const exportRows = [...rows.map((r) => ({ ...r })), { code: "", name: tr("gl:books.total"), ...t }] as Record<string, unknown>[];
 
   return (
@@ -123,7 +123,7 @@ export function GeneralLedgerPanel() {
   const { data: accounts = [] } = useGLAccounts();
   const q = useGlLedger(p.from, p.to, accountId || null, withClosing);
   const groups = useMemo(() => groupLedger(q.data ?? []), [q.data]);
-  const period = `du ${dateFr(p.from)} au ${dateFr(p.to)}`;
+  const period = tr("gl:labels.period_range", { from: dateFr(p.from), to: dateFr(p.to) });
   const flat = groups.flatMap((g) => [
     [g.code, g.name, dateFr(p.from), "", "", tr("gl:books.report_a_nouveau"), "", "", signedBalance(g.opening, fmt)],
     ...g.lines.map((l) => [g.code, g.name, dateFr(l.entry_date), l.piece_number ?? "", l.journal_code ?? "",
@@ -152,7 +152,7 @@ export function GeneralLedgerPanel() {
               [tr("gl:books.resultat"), withClosing ? tr("gl:books.ecriture_de_resultat_incluse") : tr("gl:books.ecriture_de_resultat_exclue")], [tr("gl:books.devise"), currency]],
             columns: [{ label: tr("gl:books.compte") }, { label: tr("gl:books.date") }, { label: tr("gl:books.piece") }, { label: tr("gl:books.jl") }, { label: tr("gl:books.libelle") },
               { label: tr("gl:books.debit"), align: "right" as const }, { label: tr("gl:books.credit"), align: "right" as const }, { label: tr("gl:books.solde"), align: "right" as const }],
-            rows: flat.map((r) => [r[0], r[2], r[3], r[4], r[5] === "Report à nouveau" || r[1].startsWith("Total ") ? (r[5] || r[1]) : r[5], r[6], r[7], r[8]]),
+            rows: flat.map((r) => [r[0], r[2], r[3], r[4], r[5] === tr("gl:books.report_a_nouveau") || r[1] === tr("gl:books.total_code", { code: r[0] }) ? (r[5] || r[1]) : r[5], r[6], r[7], r[8]]),
             footer: [[tr("gl:books.total_debit"), fmt(groups.reduce((s, g) => s + g.debit, 0))], [tr("gl:books.total_credit"), fmt(groups.reduce((s, g) => s + g.credit, 0))]],
             signatures: printSignatures(settings, "report"),
           })} />

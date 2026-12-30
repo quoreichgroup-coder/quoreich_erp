@@ -54,8 +54,14 @@ function makeQB(rows: any[]) {
   return qb;
 }
 
+// Totaux du pilotage, additionnés par la base (V600) : une ligne par statut et échéance.
+const totals = (rows: typeof arRows) => rows.map(({ status, due_date, total, amount_paid }) => ({ status, due_date, total, amount_paid, count: 1 }));
+
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: (name: string) => Promise.resolve(name === "pilotage_totals"
+      ? { data: { ar: totals(arRows), ap: totals(apRows), payments: [] }, error: null }
+      : { data: null, error: null }),
     from: (table: string) => {
       if (table === "ar_invoices") return makeQB([...arRows]);
       if (table === "ap_invoices") return makeQB([...apRows]);

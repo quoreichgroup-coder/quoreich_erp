@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,11 +14,12 @@ import {
 const ALL_MODULES = [
   "ar", "ap", "gl", "treasury", "procurement", "sales",
   "inventory", "hr", "payroll", "fixed_assets", "projects",
-  "compliance", "risk", "crm", "budget",
+  "compliance", "risk", "crm", "budget", "Downtime",
 ];
 const ALL_SEVERITIES = ["critical", "error", "warning", "info"];
 
 export function NotificationPreferencesPanel() {
+  const { t } = useTranslation("platform");
   const { data, isLoading, isError, refetch, isFetching } = useNotificationPreferences();
   const save = useSaveNotificationPreferences();
 
@@ -57,9 +59,9 @@ export function NotificationPreferencesPanel() {
     return (
       <Card>
         <CardContent className="p-6 text-center text-sm text-muted-foreground space-y-3">
-          <p>Impossible de charger vos préférences.</p>
+          <p>{t("notifications.load_error")}</p>
           <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
-            Réessayer
+            {t("common:actions.retry")}
           </Button>
         </CardContent>
       </Card>
@@ -70,13 +72,13 @@ export function NotificationPreferencesPanel() {
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">Préférences de notification</CardTitle>
+        <CardTitle className="text-base">{t("notifications.title")}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-5">
         <section>
-          <Label className="text-xs uppercase text-muted-foreground">Modules</Label>
+          <Label className="text-xs uppercase text-muted-foreground">{t("notifications.modules")}</Label>
           <p className="text-[11px] text-muted-foreground mb-2">
-            Vide = tous les modules.
+            {t("notifications.modules_hint")}
           </p>
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
             {ALL_MODULES.map((m) => (
@@ -85,14 +87,14 @@ export function NotificationPreferencesPanel() {
                   checked={modules.includes(m)}
                   onCheckedChange={() => setModules((prev) => toggle(prev, m))}
                 />
-                <span className="uppercase">{m}</span>
+                <span>{t(`notifications.module.${m}`)}</span>
               </label>
             ))}
           </div>
         </section>
 
         <section>
-          <Label className="text-xs uppercase text-muted-foreground">Sévérités</Label>
+          <Label className="text-xs uppercase text-muted-foreground">{t("notifications.severities")}</Label>
           <div className="flex flex-wrap gap-3 mt-2">
             {ALL_SEVERITIES.map((s) => (
               <label key={s} className="flex items-center gap-2 text-xs">
@@ -100,7 +102,7 @@ export function NotificationPreferencesPanel() {
                   checked={severities.includes(s)}
                   onCheckedChange={() => setSeverities((prev) => toggle(prev, s))}
                 />
-                <span className="capitalize">{s}</span>
+                <span>{t(`notifications.severity.${s}`)}</span>
               </label>
             ))}
           </div>
@@ -112,7 +114,7 @@ export function NotificationPreferencesPanel() {
               checked={includeResolved}
               onCheckedChange={(v) => setIncludeResolved(Boolean(v))}
             />
-            Inclure les alertes résolues
+            {t("notifications.include_resolved")}
           </label>
         </section>
 
@@ -122,7 +124,7 @@ export function NotificationPreferencesPanel() {
             disabled={save.isPending}
             onClick={() => save.mutate({ modules, severities, include_resolved: includeResolved })}
           >
-            {save.isPending ? "Enregistrement…" : "Enregistrer"}
+            {save.isPending ? t("notifications.saving") : t("common:actions.save")}
           </Button>
         </div>
       </CardContent>

@@ -13,7 +13,7 @@ Fiche de validation à dérouler par le propriétaire, dans la société de son 
 
 ## Avant de commencer
 
-- [ ] Module Maintenance actif (Administration → Modules).
+- [ ] Module Maintenance actif (Administration → Gestion des modules).
 - [ ] Rôles sur mesure créés à partir des droits `maintenance.*` et attribués à des personnes distinctes.
 - [ ] Référentiels de la société saisis : symptômes, causes, dommages, parties d'objet, motifs de refus et de report.
 - [ ] Postes de travail avec taux horaire, calendrier d'ouverture, au moins une gamme libérée.

@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { subscribeRealtime } from "@/api/realtime";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { useTenantId } from "./use-tenant";
+import { tr } from "@/i18n";
 
 const useTenant = () => {
   const { data } = useTenantId();
@@ -254,7 +255,7 @@ export function useUpsertAiSchedule() {
       enabled: boolean;
       params?: Record<string, unknown>;
     }) => {
-      if (!tenantId) throw new Error("Tenant introuvable");
+      if (!tenantId) throw new Error(tr("pilotage:ai_schedules.no_company"));
       if (isApiEnabled()) return apiPut<AiScheduleRow>("/api/v1/ai/schedules", { ...input, params: input.params ?? {} });
       const { data, error } = await supabase
         .from("ai_analysis_schedules")

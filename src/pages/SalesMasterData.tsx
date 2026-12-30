@@ -21,6 +21,7 @@ import { CatalogueReadState } from "@/components/inventory-catalog/CatalogueCont
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { allPages } from "@/lib/all-pages";
 import { formatNumber } from "@/lib/locale-format";
 
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
@@ -37,13 +38,12 @@ function useCustomerOutstanding() {
   return useQuery({
     queryKey: ["customer-outstanding"],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/ar-invoices-summary?excludeCancelled=true"), error: null } : await supabase
+      const data = isApiEnabled() ? await apiGet<any[]>("/api/v1/sales/ar-invoices-summary?excludeCancelled=true") : await allPages<any>((from, to) => supabase
         .from("ar_invoices")
         .select("customer_id, total, amount_paid, status")
-        .neq("status", "cancelled");
-      if (error) throw error;
+        .neq("status", "cancelled").order("id").range(from, to));
       const map = new Map<string, number>();
-      (data ?? []).forEach((inv) => {
+      data.forEach((inv) => {
         if (inv.status === "paid") return;
         const due = Number(inv.total || 0) - Number(inv.amount_paid || 0);
         map.set(inv.customer_id, (map.get(inv.customer_id) ?? 0) + due);

@@ -257,6 +257,7 @@
     "edit": "Modifier le nom",
     "edit_for": "Modifier le nom de {{who}}",
     "prompt": "Nom et prénom de {{who}}",
-    "saved": "Nom enregistré"
+    "saved": "Nom enregistré",
+    "renamed": "Nom modifié"
   }
 }

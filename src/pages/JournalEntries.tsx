@@ -4,6 +4,7 @@ import { ExportMenu } from "@/components/ExportMenu";
 import { DraftEntryActions } from "@/components/DraftEntryActions";
 import { GlEntryList } from "@/components/GlEntryList";
 import { usePostManualEntries } from "@/hooks/use-post-manual-entries";
+import { InsertResult } from "@/components/notes/InsertResult";
 import { appConfirm } from "@/lib/app-dialogs";
 import { entryAmount, isPostableDraft, type GlEntry } from "@/lib/gl-entries";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
@@ -192,8 +193,13 @@ const JournalEntries = () => {
   const addRow = () => setLines([...lines, { id: nextLineId++, account_id: "", label: "", debit: "", credit: "", analytics: {} }]);
   const removeRow = (id: number) => { if (lines.length > 2) setLines(lines.filter((l) => l.id !== id)); };
   const updateLine = (id: number, field: Exclude<keyof FormLine, "id" | "analytics" | "kept">, value: string) => {
-    setLines(lines.map((l) => (l.id === id ? { ...l, [field]: value } : l)));
+    setLines((ls) => ls.map((l) => (l.id === id ? { ...l, [field]: value } : l)));
   };
+
+  // Smart Notes : le résultat va dans la ligne en cours de saisie ; rien n'est enregistré ni comptabilisé.
+  const amountResult = (line: FormLine, index: number, field: "debit" | "credit") => (
+    <InsertResult field={`gl.entry.${field}`} label={tr("gl:journal_entries.montant_de_la_ligne", { field: tr(`gl:journal_entries.${field}`), n: index + 1 })}
+      current={line[field]} suffix={currency} onInsert={(text) => updateLine(line.id, field, text.replace(",", "."))} />);
 
   const totalDebit = lines.reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
   const totalCredit = lines.reduce((s, l) => s + (parseFloat(l.credit) || 0), 0);
@@ -358,7 +364,7 @@ const JournalEntries = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {lines.map((line) => (
+                {lines.map((line, i) => (
                   <TableRow key={line.id} className="border-b border-border/50 hover:bg-muted/20">
                     <TableCell className="py-1.5 px-3">
                       <Select value={line.account_id} onValueChange={(v) => updateLine(line.id, "account_id", v)}>
@@ -367,14 +373,14 @@ const JournalEntries = () => {
                       </Select>
                     </TableCell>
                     <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.libelle_de_la_ligne")} className="border-0 bg-transparent shadow-none h-8 text-xs" placeholder={tr("gl:journal_entries.libelle")} value={line.label} onChange={(e) => updateLine(line.id, "label", e.target.value)} /></TableCell>
-                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.debit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.debit} onChange={(e) => updateLine(line.id, "debit", e.target.value)} /></TableCell>
-                    <TableCell className="py-1.5 px-3"><Input aria-label={tr("gl:journal_entries.credit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.credit} onChange={(e) => updateLine(line.id, "credit", e.target.value)} /></TableCell>
+                    <TableCell className="py-1.5 px-3"><div className="flex items-center gap-1 max-md:flex-col max-md:items-end md:has-[button]:min-w-36"><Input aria-label={tr("gl:journal_entries.debit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.debit} onChange={(e) => updateLine(line.id, "debit", e.target.value)} />{amountResult(line, i, "debit")}</div></TableCell>
+                    <TableCell className="py-1.5 px-3"><div className="flex items-center gap-1 max-md:flex-col max-md:items-end md:has-[button]:min-w-36"><Input aria-label={tr("gl:journal_entries.credit")} className="border-0 bg-transparent shadow-none h-8 text-xs text-right tabular-nums" placeholder="0" type="number" value={line.credit} onChange={(e) => updateLine(line.id, "credit", e.target.value)} />{amountResult(line, i, "credit")}</div></TableCell>
                     {activeAxes.map(axis => {
                       const need = requirementFor(axis, line.account_id);
                       return (
                         <TableCell key={axis.id} className="py-1.5 px-3">
                           <select
-                            aria-label={`${axis.name}, ligne ${line.id}`}
+                            aria-label={tr("gl:journal_entries.axis_line", { axis: axis.name, line: line.id })}
                             data-testid={`je-line-${line.id}-axis-${axis.code}`}
                             value={line.analytics[axis.id] ?? ""}
                             disabled={need === "forbidden"}
@@ -402,7 +408,7 @@ const JournalEntries = () => {
         {/* Validation Footer */}
         <div className="card-elevated p-4">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div className="flex items-center gap-6">
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
               <div><span className="text-[11px] text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.total_debit")}</span><p className="text-base font-semibold tabular-nums">{fmt(totalDebit)}</p></div>
               <div><span className="text-[11px] text-muted-foreground uppercase tracking-wider">{tr("gl:journal_entries.total_credit")}</span><p className="text-base font-semibold tabular-nums">{fmt(totalCredit)}</p></div>
               <div className="flex items-center gap-2">

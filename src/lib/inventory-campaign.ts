@@ -2,6 +2,7 @@ import { lazyValue } from "@/i18n/lazy-value";
 import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 import { invAudit, invRpc } from "@/lib/inventory-api";
+import { formatDateTime } from "@/lib/locale-format";
 
 export type InventoryCampaignItem = { item_id: string; code: string; name: string; unit: string };
 export type InventoryCampaignPolicy = { percent: number | null; value: number | null };
@@ -44,6 +45,9 @@ export const CAMPAIGN_SCOPE_LABEL: Record<CampaignItemScope, string> = lazyValue
 export const CAMPAIGN_STATUS_LABEL: Record<CampaignStatus, string> = lazyValue(() => ({
   counting: tr("inventory:campaign.counting_in_progress"), submitted: tr("inventory:campaign.submitted"), validated: tr("inventory:campaign.validated"), cancelled: tr("inventory:campaign.cancelled"),
 }));
+/** Nom lisible d'une campagne : son numéro, sinon sa date d'ouverture ; jamais l'identifiant technique. */
+export const campaignName = (reference: string | null | undefined, openedAt?: string | null): string =>
+  reference || (openedAt ? tr("inventory:campaign.campaign_of", { date: formatDateTime(openedAt) }) : tr("inventory:campaign.campaign_without_number"));
 export type CampaignCatalogRow = {
   id: string;
   reference: string | null;

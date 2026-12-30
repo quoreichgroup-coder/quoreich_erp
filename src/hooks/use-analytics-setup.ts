@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -28,7 +29,7 @@ async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T>
 async function checkTouched(p: PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<void> {
   const rows = await check(p);
   if (!rows || rows.length === 0) {
-    throw new Error("Modification refusée : élément introuvable ou droits insuffisants dans la société courante");
+    throw new Error(tr("platform:common.update_refused"));
   }
 }
 
@@ -78,14 +79,14 @@ export function useCreateAnalyticAxis() {
   return useSetupMutation(async (a: AxisInput) => {
     if (isApiEnabled()) return apiPost("/api/v1/analytics/axes", a);
     return check(db.from("analytic_axes").insert({ tenant_id: await fetchTenantId(), code: a.code, name: a.name.trim(), sort_order: a.sortOrder ?? 0 }).select("id"));
-  }, "Axe créé");
+  }, tr("platform:analytics.toast.axis_created"));
 }
 
 export function useUpdateAnalyticAxis() {
   return useSetupMutation(async (a: AxisUpdate) => {
     if (isApiEnabled()) return apiPut(`/api/v1/analytics/axes/${a.id}`, { name: a.name, sortOrder: a.sortOrder, active: a.active });
     return checkTouched(db.from("analytic_axes").update({ name: a.name.trim(), is_active: a.active, ...(a.sortOrder !== undefined ? { sort_order: a.sortOrder } : {}) }).eq("id", a.id).select("id"));
-  }, "Axe enregistré");
+  }, tr("platform:analytics.toast.axis_saved"));
 }
 
 export function useCreateAnalyticValue() {
@@ -96,7 +97,7 @@ export function useCreateAnalyticValue() {
       tenant_id: await fetchTenantId(), axis_id: v.axisId, code: body.code, name: body.name,
       parent_id: body.parentId, valid_from: body.validFrom, valid_to: body.validTo,
     }).select("id"));
-  }, "Section créée");
+  }, tr("platform:analytics.toast.section_created"));
 }
 
 export function useUpdateAnalyticValue() {
@@ -106,7 +107,7 @@ export function useUpdateAnalyticValue() {
     return checkTouched(db.from("analytic_values").update({
       name: body.name, parent_id: body.parentId, valid_from: body.validFrom, valid_to: body.validTo, is_active: body.active,
     }).eq("id", v.id).select("id"));
-  }, "Section enregistrée");
+  }, tr("platform:analytics.toast.section_saved"));
 }
 
 export function useSetAnalyticRule() {
@@ -116,14 +117,14 @@ export function useSetAnalyticRule() {
       { tenant_id: await fetchTenantId(), axis_id: r.axisId, account_prefix: r.prefix, requirement: r.requirement },
       { onConflict: "axis_id,account_prefix" },
     ).select("axis_id"));
-  }, "Règle enregistrée");
+  }, tr("platform:analytics.toast.rule_saved"));
 }
 
 export function useDeleteAnalyticRule() {
   return useSetupMutation(async (r: { axisId: string; prefix: string }) => {
     if (isApiEnabled()) return apiDelete(`/api/v1/analytics/axes/${r.axisId}/rules/${encodeURIComponent(r.prefix)}`);
     return checkTouched(db.from("analytic_rules").delete().eq("axis_id", r.axisId).eq("account_prefix", r.prefix).select("axis_id"));
-  }, "Règle retirée");
+  }, tr("platform:analytics.toast.rule_removed"));
 }
 
 // ─── Sections par défaut d'un client ───
@@ -161,7 +162,7 @@ export function useSetCustomerAnalyticDefault() {
     },
     onSuccess: (_r, v) => {
       qc.invalidateQueries({ queryKey: ["customer-analytic-defaults"] });
-      toast.success(v.valueId ? "Section par défaut enregistrée" : "Section par défaut retirée");
+      toast.success(v.valueId ? tr("common:analytic.default_saved") : tr("common:analytic.default_removed"));
     },
     onError: (e: Error) => toast.error(e.message),
   });

@@ -19,9 +19,12 @@ import {
 } from "lucide-react";
 import { useCfoCockpit } from "@/hooks/use-cfo-cockpit";
 import { AgingDrilldownDialog, type AgingKind } from "@/components/AgingDrilldownDialog";
+import { formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 const fmt = (v: number) =>
-  new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v) + " XOF";
+  formatNumber(v, { maximumFractionDigits: 0 }) + " XOF";
 
 function Kpi({
   label,
@@ -62,15 +65,16 @@ function Kpi({
 }
 
 export default function CfoCockpit() {
+  useTranslation("pilotage");
   const { data, isLoading, refetch, isFetching } = useCfoCockpit();
   const [drill, setDrill] = useState<AgingKind | null>(null);
 
   return (
     <PageShell>
-      <PageHeader title="CFO Cockpit" description="Vue consolidée temps réel — Trésorerie, AR/AP, Risques, Projets, Paie." actions={
+      <PageHeader title={tr("pilotage:cockpit.title")} description={tr("pilotage:cockpit.description")} actions={
         <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
           <RefreshCw className={`h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-          Rafraîchir
+          {tr("pilotage:cockpit.refresh")}
         </Button>
       } />
 
@@ -84,32 +88,32 @@ export default function CfoCockpit() {
         <>
           <section>
             <h2 className="text-sm font-semibold text-muted-foreground mb-2 uppercase tracking-wide">
-              Liquidité
+              {tr("pilotage:cockpit.liquidity")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <Kpi
-                label="Trésorerie disponible"
+                label={tr("pilotage:cockpit.cash_available")}
                 value={fmt(data.cashOnHand)}
                 icon={Wallet}
                 tone="positive"
                 to="/treasury"
               />
               <Kpi
-                label="Fonds de roulement"
+                label={tr("pilotage:cockpit.working_capital")}
                 value={fmt(data.workingCapital)}
                 icon={Banknote}
                 tone={data.workingCapital >= 0 ? "positive" : "negative"}
-                hint="Cash + Créances − Dettes"
+                hint={tr("pilotage:cockpit.working_capital_hint")}
               />
               <Kpi
-                label="Cash flow net (mois)"
+                label={tr("pilotage:cockpit.net_cash_flow")}
                 value={fmt(data.netBurnMtd)}
                 icon={data.netBurnMtd >= 0 ? TrendingUp : TrendingDown}
                 tone={data.netBurnMtd >= 0 ? "positive" : "negative"}
-                hint="Encaissements − Décaissements − Paie"
+                hint={tr("pilotage:cockpit.net_cash_flow_hint")}
               />
               <Kpi
-                label="Rapprochements ouverts"
+                label={tr("pilotage:cockpit.open_reconciliations")}
                 value={String(data.unmatchedReconCount)}
                 icon={AlertTriangle}
                 tone={data.unmatchedReconCount > 0 ? "warning" : "default"}
@@ -120,40 +124,40 @@ export default function CfoCockpit() {
 
           <section>
             <h2 className="text-sm font-semibold text-muted-foreground mb-2 uppercase tracking-wide">
-              Cycle client / fournisseur
+              {tr("pilotage:cockpit.cycle")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <Kpi
-                label="Créances clients"
+                label={tr("pilotage:shared.customer_receivables")}
                 value={fmt(data.arOutstanding)}
                 icon={Receipt}
                 to="/receivables"
               />
               <Kpi
-                label="Dettes fournisseurs"
+                label={tr("pilotage:shared.supplier_payables")}
                 value={fmt(data.apOutstanding)}
                 icon={Receipt}
                 to="/payables"
               />
               <Kpi
-                label="DSO (jours)"
+                label={tr("pilotage:cockpit.dso")}
                 value={String(data.dso)}
                 icon={TrendingUp}
                 tone={data.dso > 60 ? "warning" : "default"}
-                hint="Délai moyen d'encaissement"
+                hint={tr("pilotage:cockpit.dso_hint")}
               />
               <Kpi
-                label="DPO (jours)"
+                label={tr("pilotage:cockpit.dpo")}
                 value={String(data.dpo)}
                 icon={TrendingDown}
-                hint="Délai moyen de paiement"
+                hint={tr("pilotage:cockpit.dpo_hint")}
               />
             </div>
           </section>
 
           <section>
             <h2 className="text-sm font-semibold text-muted-foreground mb-2 uppercase tracking-wide">
-              Échus / Aging
+              {tr("pilotage:cockpit.aging")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <Button variant="ghost"
@@ -165,7 +169,7 @@ export default function CfoCockpit() {
                 <Card className="hover:shadow-md transition-shadow">
                   <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Créances en retard
+                      {tr("pilotage:shared.overdue_receivables")}
                     </CardTitle>
                     <AlertTriangle className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
@@ -177,11 +181,11 @@ export default function CfoCockpit() {
                         {fmt(data.arOverdue)}
                       </span>
                       <Badge variant="outline" data-testid="aging-ar-count">
-                        {data.arOverdueCount} fact.
+                        {tr("pilotage:cockpit.invoice_count", { count: data.arOverdueCount })}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Cliquer pour le détail
+                      {tr("pilotage:cockpit.see_detail")}
                     </p>
                   </CardContent>
                 </Card>
@@ -195,7 +199,7 @@ export default function CfoCockpit() {
                 <Card className="hover:shadow-md transition-shadow">
                   <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
                     <CardTitle className="text-sm font-medium text-muted-foreground">
-                      Dettes en retard
+                      {tr("pilotage:shared.overdue_payables")}
                     </CardTitle>
                     <AlertTriangle className="h-4 w-4 text-muted-foreground" />
                   </CardHeader>
@@ -207,11 +211,11 @@ export default function CfoCockpit() {
                         {fmt(data.apOverdue)}
                       </span>
                       <Badge variant="outline" data-testid="aging-ap-count">
-                        {data.apOverdueCount} fact.
+                        {tr("pilotage:cockpit.invoice_count", { count: data.apOverdueCount })}
                       </Badge>
                     </div>
                     <p className="text-xs text-muted-foreground mt-1">
-                      Cliquer pour le détail
+                      {tr("pilotage:cockpit.see_detail")}
                     </p>
                   </CardContent>
                 </Card>
@@ -221,24 +225,24 @@ export default function CfoCockpit() {
 
           <section>
             <h2 className="text-sm font-semibold text-muted-foreground mb-2 uppercase tracking-wide">
-              Opérations & risques
+              {tr("pilotage:cockpit.operations")}
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
               <Kpi
-                label="Projets actifs"
+                label={tr("pilotage:shared.active_projects")}
                 value={String(data.openProjects)}
                 icon={Briefcase}
                 to="/projects"
               />
               <Kpi
-                label="Risques élevés ouverts"
+                label={tr("pilotage:cockpit.high_risks_open")}
                 value={String(data.openRisksHigh)}
                 icon={AlertTriangle}
                 tone={data.openRisksHigh > 0 ? "negative" : "default"}
                 to="/risk"
               />
               <Kpi
-                label="Paie postée (mois)"
+                label={tr("pilotage:cockpit.payroll_posted")}
                 value={fmt(data.payrollPostedMtd)}
                 icon={Banknote}
                 to="/hr/payroll"
@@ -246,19 +250,19 @@ export default function CfoCockpit() {
               <Card>
                 <CardHeader className="flex flex-wrap flex-row items-center justify-between space-y-0 pb-2">
                   <CardTitle className="text-sm font-medium text-muted-foreground">
-                    Dernière clôture
+                    {tr("pilotage:cockpit.last_close")}
                   </CardTitle>
                   <Lock className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent className="space-y-1.5">
                   <div className="flex flex-wrap items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Trésorerie</span>
+                    <span className="text-muted-foreground">{tr("pilotage:shared.treasury")}</span>
                     <Badge variant={data.treasuryClosedPeriod ? "default" : "outline"}>
                       {data.treasuryClosedPeriod ?? "—"}
                     </Badge>
                   </div>
                   <div className="flex flex-wrap items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Stock</span>
+                    <span className="text-muted-foreground">{tr("pilotage:cockpit.stock")}</span>
                     <Badge variant={data.inventoryClosedPeriod ? "default" : "outline"}>
                       {data.inventoryClosedPeriod ?? "—"}
                     </Badge>

@@ -36,10 +36,10 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
   const ytd = usePayrollYearToDate(open && employee ? runId : null, employee?.id ?? null);
   const rows: Row[] = bulletinLines(query.data ?? []).map((line) => ({
     code: line.code_snapshot, label: line.label_snapshot,
-    type: line.kind === "earning" ? "Gain" : line.kind === "deduction" ? "Retenue" : "Charge employeur",
+    type: line.kind === "earning" ? tr("hr:payroll_component_history.gain") : line.kind === "deduction" ? tr("hr:payroll_component_history.retenue") : tr("hr:payroll_component_history.charge_employeur"),
     base: Number(line.calculation_base), rate: line.rate_snapshot == null ? null : Number(line.rate_snapshot),
-    amount: Number(line.amount), source: line.source_type === "base_salary" ? "Salaire de base" : line.source_type === "employee_assignment" ? "Affectation périodique"
-      : line.source_type === "contribution" ? "Cotisation (règles de paie)" : "Variable approuvée",
+    amount: Number(line.amount), source: line.source_type === "base_salary" ? tr("hr:payroll_component_lines_dialog.base_salary") : line.source_type === "employee_assignment" ? tr("hr:payroll_component_lines_dialog.periodic_assignment")
+      : line.source_type === "contribution" ? tr("hr:payroll_component_lines_dialog.contribution_rules") : tr("hr:payroll_component_lines_dialog.approved_variable"),
   }));
   const file = `bulletin-${employee?.id.slice(0, 8)}-${runId.slice(0, 8)}`;
   const currency = run.payroll_currency_code || tr("hr:payroll_component_lines_dialog.devise_non_enregistree");
@@ -54,15 +54,15 @@ export function PayrollComponentLinesDialog({ runId, run, employee, open, onOpen
   const money = (value: number) => `${formatNumber(value, { maximumFractionDigits: 2 })} ${currency}`;
   const summary = employee ? tr("hr:payroll_component_lines_dialog.brut_v_retenues_v2_impot_v3", { v: money(employee.gross), v2: money(employee.deductions), v3: money(employee.taxes), v4: money(employee.net), v5: money(employee.employerCharges) }) : "";
   const exportRows: Row[] = employee ? [
-    { code: "SALARIE", label: employee.name, type: "Identité du salarié", base: "", rate: null, amount: "", source: employee.id },
-    { code: "SOCIÉTÉ", label: employer, type: employerDetails, base: "", rate: null, amount: "", source: "Identité employeur" },
-    { code: "PÉRIODE", label: run.period, type: `Paiement prévu le ${dateFr(run.pay_date ?? "")}`, base: "", rate: null, amount: "", source: currency },
+    { code: "SALARIE", label: employee.name, type: tr("hr:payroll_component_lines_dialog.employee_identity"), base: "", rate: null, amount: "", source: employee.id },
+    { code: "SOCIÉTÉ", label: employer, type: employerDetails, base: "", rate: null, amount: "", source: tr("hr:payroll_component_lines_dialog.employer_identity") },
+    { code: "PÉRIODE", label: run.period, type: tr("hr:payroll_component_lines_dialog.payment_planned_on", { date: dateFr(run.pay_date ?? "") }), base: "", rate: null, amount: "", source: currency },
     { code: "REGLEMENT", label: paymentMethod, type: tr(`${K}.mode_de_reglement`), base: "", rate: null, amount: "", source: "" },
     ...[
       ["TOTAL_BRUT", tr("hr:payroll_component_lines_dialog.brut"), employee.gross], ["TOTAL_RETENUES", tr("hr:payroll_component_lines_dialog.retenues_salariales"), employee.deductions],
       ["TOTAL_IMPOT", tr("hr:payroll_component_lines_dialog.impot"), employee.taxes], ["NET_A_PAYER", tr("hr:payroll_component_lines_dialog.net_a_payer"), employee.net],
       ["CHARGES_EMPLOYEUR", tr("hr:payroll_component_lines_dialog.charges_employeur"), employee.employerCharges],
-    ].map(([code, label, amount]) => ({ code: String(code), label: String(label), type: "Total cycle salarié", base: "", rate: null, amount: Number(amount), source: currency })),
+    ].map(([code, label, amount]) => ({ code: String(code), label: String(label), type: tr("hr:payroll_component_lines_dialog.employee_run_total"), base: "", rate: null, amount: Number(amount), source: currency })),
     ...(ytd.data ? ([
       ["CUMUL_BRUT", tr("hr:payroll_component_lines_dialog.brut"), ytd.data.gross], ["CUMUL_RETENUES", tr("hr:payroll_component_lines_dialog.retenues_salariales"), ytd.data.deductions],
       ["CUMUL_IMPOT", tr("hr:payroll_component_lines_dialog.impot"), ytd.data.taxes], ["CUMUL_NET", tr("hr:payroll_component_lines_dialog.net_paye"), ytd.data.net],

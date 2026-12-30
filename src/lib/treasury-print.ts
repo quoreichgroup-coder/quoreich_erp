@@ -7,6 +7,7 @@
  *   remise à la banque (pratique SYSCOHADA / OHADA : ordre signé par l'ordonnateur et le signataire autorisé).
  */
 import { money } from "@/lib/ar-invoice-print";
+import { tr } from "@/i18n";
 
 export interface PrintableMovement {
   transaction_date: string;
@@ -52,24 +53,24 @@ export function treasurySlip(chosen: PrintableMovement[], accounts: Map<string, 
   };
 
   const header: [string, string][] = order
-    ? [["Compte(s) débité(s)", [...new Set(chosen.filter((m) => m.amount < 0).map((m) => accountLine(m.bank_account_id)))].join(" ; ") || "—"],
-       ["Date d'exécution", frDate(dates[0] ?? today)],
-       ["Compte(s) crédité(s)", [...new Set(chosen.filter((m) => m.amount > 0).map((m) => accountLine(m.bank_account_id)))].join(" ; ") || "—"],
-       ["Références", [...new Set(chosen.map((m) => m.reference).filter(Boolean))].join(", ") || "—"]]
-    : [["Mouvements", String(chosen.length)], ["Du", frDate(dates[0] ?? "—")],
-       ["Comptes", [...new Set(chosen.map((m) => accounts.get(m.bank_account_id)?.name ?? "—"))].join(", ")], ["Au", frDate(dates.at(-1) ?? "—")]];
+    ? [[tr("treasury:print.debited"), [...new Set(chosen.filter((m) => m.amount < 0).map((m) => accountLine(m.bank_account_id)))].join(" ; ") || "—"],
+       [tr("treasury:print.execution_date"), frDate(dates[0] ?? today)],
+       [tr("treasury:print.credited"), [...new Set(chosen.filter((m) => m.amount > 0).map((m) => accountLine(m.bank_account_id)))].join(" ; ") || "—"],
+       [tr("treasury:print.references"), [...new Set(chosen.map((m) => m.reference).filter(Boolean))].join(", ") || "—"]]
+    : [[tr("treasury:print.movements"), String(chosen.length)], [tr("treasury:print.from"), frDate(dates[0] ?? "—")],
+       [tr("treasury:print.accounts"), [...new Set(chosen.map((m) => accounts.get(m.bank_account_id)?.name ?? "—"))].join(", ")], [tr("treasury:print.to"), frDate(dates.at(-1) ?? "—")]];
 
   const columns: TreasuryDoc["columns"] = order
-    ? [{ label: "Date" }, { label: "Compte" }, { label: "Banque · n° de compte" }, { label: "Sens" }, { label: "Libellé" }, { label: "Montant", align: "right" }, { label: "Devise" }]
-    : [{ label: "Date" }, { label: "Compte" }, { label: "Origine" }, { label: "Libellé" }, { label: "Référence" }, { label: "Pièce" },
-       { label: "Entrée", align: "right" }, { label: "Sortie", align: "right" }, { label: "Devise" }];
+    ? [{ label: tr("treasury:print.date") }, { label: tr("treasury:print.account") }, { label: tr("treasury:print.bank_number") }, { label: tr("treasury:print.side") }, { label: tr("treasury:print.label") }, { label: tr("treasury:print.amount"), align: "right" }, { label: tr("treasury:print.currency") }]
+    : [{ label: tr("treasury:print.date") }, { label: tr("treasury:print.account") }, { label: tr("treasury:print.origin") }, { label: tr("treasury:print.label") }, { label: tr("treasury:print.reference") }, { label: tr("treasury:print.piece") },
+       { label: tr("treasury:print.inflow"), align: "right" }, { label: tr("treasury:print.outflow"), align: "right" }, { label: tr("treasury:print.currency") }];
 
   const rows = chosen.map((m) => {
     const a = accounts.get(m.bank_account_id);
     const c = cur(m);
     return order
       ? [frDate(m.transaction_date), a?.name ?? "—", [a?.bank_name, a?.account_number].filter(Boolean).join(" · ") || "—",
-         m.amount < 0 ? "Débit" : "Crédit", m.description ?? "", money(Math.abs(m.amount), c), c]
+         m.amount < 0 ? tr("treasury:print.debit") : tr("treasury:print.credit"), m.description ?? "", money(Math.abs(m.amount), c), c]
       : [frDate(m.transaction_date), a?.name ?? "—", sourceLabel[m.source] ?? m.source, m.description ?? "", m.reference ?? "",
          m.journal_entry?.piece_number ?? "", m.amount > 0 ? money(m.amount, c) : "", m.amount < 0 ? money(-m.amount, c) : "", c];
   });
@@ -80,18 +81,18 @@ export function treasurySlip(chosen: PrintableMovement[], accounts: Map<string, 
     const ins = legs.reduce((t, m) => t + Math.max(0, m.amount), 0);
     const outs = legs.reduce((t, m) => t + Math.max(0, -m.amount), 0);
     const suffix = single ? "" : ` (${c})`;
-    if (order) footer.push([`Montant à virer${suffix}`, `${money(outs, c)} ${c}`, true]);
-    else footer.push([`Total des entrées${suffix}`, `${money(ins, c)} ${c}`], [`Total des sorties${suffix}`, `${money(outs, c)} ${c}`],
-      [`Solde des mouvements${suffix}`, `${money(ins - outs, c)} ${c}`, true]);
+    if (order) footer.push([tr("treasury:print.to_transfer", { suffix }), `${money(outs, c)} ${c}`, true]);
+    else footer.push([tr("treasury:print.total_in", { suffix }), `${money(ins, c)} ${c}`], [tr("treasury:print.total_out", { suffix }), `${money(outs, c)} ${c}`],
+      [tr("treasury:print.balance", { suffix }), `${money(ins - outs, c)} ${c}`, true]);
   }
 
   return {
-    title: order ? "Ordre de virement entre comptes" : "Bordereau des mouvements de trésorerie",
+    title: order ? tr("treasury:print.order_title") : tr("treasury:print.slip_title"),
     fileName: `${order ? "ordre-de-virement" : "bordereau-tresorerie"}-${today}`,
     header, columns, rows, footer,
     currency: single ?? base,
     // En lettres seulement pour un ordre de virement dans une seule devise (la somme a un sens unique).
     amountInWords: order && single !== null,
-    signatures: order ? ["Ordonnateur", "Signataire autorisé (banque)"] : ["Trésorier", "Contrôleur"],
+    signatures: order ? [tr("treasury:print.sign_authoriser"), tr("treasury:print.sign_bank")] : [tr("treasury:print.sign_treasurer"), tr("treasury:print.sign_controller")],
   };
 }

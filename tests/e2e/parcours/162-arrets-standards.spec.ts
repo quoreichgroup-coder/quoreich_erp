@@ -10,7 +10,7 @@ test.skip(!identifiants(), "identifiants du compte de test absents");
 const REGLES = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 const ECRANS = ["/downtime", "/downtime/transactions", "/downtime/shifts", "/downtime/control?tab=points", "/downtime/control?tab=stops", "/downtime/control?tab=shifts",
   ...["lines", "points", "reasons", "shifts"].map((tab) => `/downtime/master-data?tab=${tab}`),
-  ...["availability", "causes", "trend", "official"].map((tab) => `/downtime/reporting?tab=${tab}`), "/downtime/control?tab=oee", "/downtime/settings", "/downtime/settings?tab=entry", "/downtime/settings?tab=approval"];
+  ...["availability", "causes", "trend", "official"].map((tab) => `/downtime/reporting?tab=${tab}`), "/downtime/control?tab=oee", "/downtime/settings", "/downtime/settings?tab=entry", "/downtime/settings?tab=approval", "/downtime/settings?tab=alerts"];
 
 async function verifier(page: Page, chemin: string, trouves: string[]) {
   for (const width of [1280, 390]) {

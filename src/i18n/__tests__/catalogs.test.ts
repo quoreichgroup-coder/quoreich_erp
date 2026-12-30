@@ -41,9 +41,10 @@ describe("catalogues (AC01)", () => {
   it("seuls les écrans du périmètre pilote sont déclarés traduits", () => {
     expect(isI18nReady("/sales")).toBe(true);
     expect(isI18nReady("/settings", "?tab=languages")).toBe(true);
-    expect(isI18nReady("/settings", "?tab=fiscal")).toBe(false);
+    expect(isI18nReady("/settings", "?tab=fiscal")).toBe(true);
     expect(isI18nReady("/sales/transactions")).toBe(true);
-    expect(isI18nReady("/receivables/transactions")).toBe(false);
+    expect(isI18nReady("/receivables/transactions")).toBe(true);
+    expect(isI18nReady("/nouvel-ecran")).toBe(false);
     // Module RH / Paie : toute la route, tous onglets compris.
     expect(isI18nReady("/hr/settings", "?tab=exit")).toBe(true);
     expect(isI18nReady("/hr/payments")).toBe(true);

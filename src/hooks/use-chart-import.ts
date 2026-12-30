@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import type { ColumnMap, ImportRow } from "@/lib/chart-import";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /* Import guidé du plan comptable (V65) : profils, exécutions, lignes contrôlées par la base. */
 export type ImportProfile = { id: string; tenant_id: string | null; code: string; name: string; source: string; delimiter: string; column_map: ColumnMap; notes: string | null };
@@ -80,11 +82,11 @@ export function useImportSettings() {
   });
 }
 
-function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string | ((d: any) => string)) {
+function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: (d: any) => string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: (d) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); toast.success(typeof ok === "string" ? ok : ok(d)); },
+    onSuccess: (d) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); withCatalog("gl", () => toast.success(ok(d))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -96,16 +98,16 @@ const call = async (name: string, args: Record<string, unknown>) => {
 };
 
 export const usePrepareImport = () => useRpc((v: { profileId: string | null; fileName: string; rows: ImportRow[] }) =>
-  call("prepare_chart_import", { _profile_id: v.profileId, _file_name: v.fileName, _rows: v.rows }), "Import préparé : lignes contrôlées");
+  call("prepare_chart_import", { _profile_id: v.profileId, _file_name: v.fileName, _rows: v.rows }), () => tr("gl:messages.import_prepared"));
 export const useUpdateImportRow = () => useRpc((v: { id: string; code: string; name: string; type: string | null; parent: string | null; header: boolean; skip: boolean }) =>
-  call("update_chart_import_row", { _row_id: v.id, _code: v.code, _name: v.name, _type: v.type, _parent: v.parent, _header: v.header, _skip: v.skip }), "Ligne corrigée et recontrôlée");
+  call("update_chart_import_row", { _row_id: v.id, _code: v.code, _name: v.name, _type: v.type, _parent: v.parent, _header: v.header, _skip: v.skip }), () => tr("gl:messages.import_line_fixed"));
 /* Correction groupée (V264) : un seul contrôle pour tout le lot (type imposé ou ligne ignorée). */
 export type ImportRowChange = { id: string; type?: string | null; skip?: boolean };
 export const useUpdateImportRows = () => useRpc((v: { runId: string; changes: ImportRowChange[] }) =>
-  call("update_chart_import_rows", { _run: v.runId, _changes: v.changes }), (d) => `${d?.corrigees ?? 0} ligne(s) corrigée(s) et recontrôlée(s)`);
+  call("update_chart_import_rows", { _run: v.runId, _changes: v.changes }), (d) => tr("gl:messages.import_lines_fixed", { count: Number(d?.corrigees ?? 0) }));
 export const useValidateImport = () => useRpc((runId: string) => call("validate_chart_import", { _run: runId }),
-  (d) => `Import validé : ${d?.crees ?? 0} compte(s) créé(s), ${d?.mis_a_jour ?? 0} mis à jour, ${d?.roles_rattaches ?? 0} rôle(s) rattaché(s)`);
-export const useCancelImport = () => useRpc((v: { runId: string; reason: string }) => call("cancel_chart_import", { _run: v.runId, _reason: v.reason }), "Import annulé");
+  (d) => tr("gl:messages.import_validated", { created: d?.crees ?? 0, updated: d?.mis_a_jour ?? 0, roles: d?.roles_rattaches ?? 0 }));
+export const useCancelImport = () => useRpc((v: { runId: string; reason: string }) => call("cancel_chart_import", { _run: v.runId, _reason: v.reason }), () => tr("gl:messages.import_cancelled"));
 
 export function useSaveImportSettings() {
   const qc = useQueryClient();
@@ -115,9 +117,9 @@ export function useSaveImportSettings() {
       if (isApiEnabled()) { await apiPut("/api/v1/gl/charts/import/settings", s); return; }
       const { data, error } = await db.from("chart_import_settings").upsert({ tenant_id: tenantId, ...s, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Refusé : droit « Administrer les plans comptables et les attributs de compte » requis.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.charts_admin_required"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["chart-import-settings"] }); toast.success("Paramètres d'import enregistrés"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["chart-import-settings"] }); withCatalog("gl", () => toast.success(tr("gl:messages.import_settings_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

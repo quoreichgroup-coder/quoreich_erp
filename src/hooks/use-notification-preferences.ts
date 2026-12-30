@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
@@ -52,8 +53,8 @@ export function useSaveNotificationPreferences() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["notification-preferences"] });
-      toast.success("Préférences enregistrées");
+      toast.success(tr("platform:notifications.toast.saved"));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Échec d'enregistrement"),
+    onError: (e: any) => toast.error(e?.message ?? tr("platform:notifications.toast.failed")),
   });
 }

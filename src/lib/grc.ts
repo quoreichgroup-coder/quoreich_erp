@@ -1,3 +1,5 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
 /*
  * Risques et conformité (V113) : logique pure partagée par les écrans, alignée sur la base.
  * Criticité = probabilité × impact comparée aux seuils de la société (risk_settings) ; résiduel = après contrôles.
@@ -14,23 +16,23 @@ type Tone = "success" | "warning" | "error" | "info" | "neutral";
 export interface RiskSettings { scale_max: number; medium_from: number; high_from: number; critical_from: number; appetite_score: number | null; review_days: number | null }
 export const DEFAULT_RISK_SETTINGS: RiskSettings = { scale_max: 5, medium_from: 5, high_from: 10, critical_from: 15, appetite_score: null, review_days: null };
 
-export const RISK_STATUS: Record<RiskStatus, [Tone, string]> = {
-  identified: ["neutral", "Identifié"], assessed: ["info", "Évalué"], treating: ["warning", "En traitement"], accepted: ["neutral", "Accepté"], closed: ["success", "Clôturé"],
-};
-export const RISK_LEVEL: Record<RiskLevel, [Tone, string]> = {
-  low: ["success", "Faible"], medium: ["info", "Modéré"], high: ["warning", "Élevé"], critical: ["error", "Critique"],
-};
-export const TREATMENT: Record<Treatment, string> = { avoid: "Éviter", reduce: "Réduire", transfer: "Transférer", accept: "Accepter" };
-export const CONTROL_STATUS: Record<ControlStatus, [Tone, string]> = {
-  not_tested: ["neutral", "Non testé"], effective: ["success", "Efficace"], partially_effective: ["warning", "Partiellement efficace"],
-  deficient: ["error", "Déficient"], not_applicable: ["neutral", "Non applicable"],
-};
-export const TEST_RESULT: Record<TestResult, [Tone, string]> = {
-  pass: ["success", "Conforme"], partial: ["warning", "Partiel"], fail: ["error", "Non conforme"], not_applicable: ["neutral", "Non applicable"],
-};
-export const ISSUE_STATUS: Record<IssueStatus, [Tone, string]> = { open: ["error", "Ouvert"], in_progress: ["warning", "En cours"], closed: ["success", "Clôturé"] };
+export const RISK_STATUS = lazyValue((): Record<RiskStatus, [Tone, string]> => ({
+  identified: ["neutral", tr("grc:risk_status.identified")], assessed: ["info", tr("grc:risk_status.assessed")], treating: ["warning", tr("grc:risk_status.treating")], accepted: ["neutral", tr("grc:risk_status.accepted")], closed: ["success", tr("grc:risk_status.closed")],
+}));
+export const RISK_LEVEL = lazyValue((): Record<RiskLevel, [Tone, string]> => ({
+  low: ["success", tr("grc:level.low")], medium: ["info", tr("grc:level.medium")], high: ["warning", tr("grc:level.high")], critical: ["error", tr("grc:level.critical")],
+}));
+export const TREATMENT = lazyValue((): Record<Treatment, string> => ({ avoid: tr("grc:treatment.avoid"), reduce: tr("grc:treatment.reduce"), transfer: tr("grc:treatment.transfer"), accept: tr("grc:treatment.accept") }));
+export const CONTROL_STATUS = lazyValue((): Record<ControlStatus, [Tone, string]> => ({
+  not_tested: ["neutral", tr("grc:control_status.not_tested")], effective: ["success", tr("grc:control_status.effective")], partially_effective: ["warning", tr("grc:control_status.partially_effective")],
+  deficient: ["error", tr("grc:control_status.deficient")], not_applicable: ["neutral", tr("grc:control_status.not_applicable")],
+}));
+export const TEST_RESULT = lazyValue((): Record<TestResult, [Tone, string]> => ({
+  pass: ["success", tr("grc:test_result.pass")], partial: ["warning", tr("grc:test_result.partial")], fail: ["error", tr("grc:test_result.fail")], not_applicable: ["neutral", tr("grc:control_status.not_applicable")],
+}));
+export const ISSUE_STATUS = lazyValue((): Record<IssueStatus, [Tone, string]> => ({ open: ["error", tr("grc:issue_status.open")], in_progress: ["warning", tr("grc:issue_status.in_progress")], closed: ["success", tr("grc:risk_status.closed")] }));
 export const SEVERITY: Record<RiskLevel, [Tone, string]> = RISK_LEVEL;
-export const FREQUENCY: Record<string, string> = { monthly: "Mensuelle", quarterly: "Trimestrielle", semiannual: "Semestrielle", annual: "Annuelle" };
+export const FREQUENCY = lazyValue((): Record<string, string> => ({ monthly: tr("grc:frequency.monthly"), quarterly: tr("grc:frequency.quarterly"), semiannual: tr("grc:frequency.semiannual"), annual: tr("grc:frequency.annual") }));
 
 export function riskLevel(score: number | null | undefined, s: RiskSettings): RiskLevel | null {
   if (score == null) return null;

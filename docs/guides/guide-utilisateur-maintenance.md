@@ -4,7 +4,7 @@ Ce guide suit le travail réel, dans l'ordre : activer et paramétrer le module,
 
 > **À retenir.** Rien n'est prérempli : référentiels (symptômes, causes, motifs), calendriers, gammes et comptes sont saisis par la société. Les équipements ne se créent pas ici : ils viennent du registre **Stocks → Données de base → Matériel**. La maintenance les décrit, les entretient et en suit l'historique.
 
-Un résumé de ce guide est disponible dans l'application : menu **Documentation** (`/docs`), section « 13. Maintenance ».
+Un résumé de ce guide est disponible dans l'application : menu **Documentation** (`/docs`), section « 13. Maintenance », en français et en anglais.
 
 La langue de l'écran se choisit dans **Paramètres → Langues** (français ou anglais). Tout le module Maintenance est traduit.
 
@@ -21,9 +21,9 @@ Menu **Stocks → Maintenance** dans la barre latérale, organisé comme tous le
 | Données de base | `/maintenance/master-data` | Équipements, Emplacements fonctionnels, Postes de travail, Calendriers, Gammes, Classes, Équipes, Garanties, Pièces critiques | Structure technique et référentiels de préparation. |
 | Rapports | `/maintenance/reporting` | Coûts, Conduite du travail, Fiabilité, Techniciens, Garanties, Ordres | Une période, les indicateurs, puis un sujet par onglet avec ses graphes et ses tableaux. |
 | Contrôle | `/maintenance/control` | Ordres en retard, Avis non traités, Écarts d'heures, Séparation des tâches | Un contrôle par onglet, avec son nombre de cas. Chaque liste se trie, se filtre et s'exporte. |
-| Paramètres | `/maintenance/settings` | Données de base, Ordres de travail, Exécution et préventif, Comptabilisation, Planification et équipes, Fiabilité et objectifs, Garanties | Les règles de la société, dans l'ordre où on les règle. |
+| Paramètres | `/maintenance/settings` | Données de base, Ordres de travail, Exécution et préventif, Comptabilisation, Planification et équipes, Permis de travail, Fiabilité et objectifs, Garanties | Les règles de la société, dans l'ordre où on les règle. |
 
-Le module doit être actif pour la société (**Administration → Modules**). Sinon, chaque écran l'indique et aucune opération n'est acceptée.
+Le module doit être actif pour la société (**Administration → Gestion des modules**). Sinon, chaque écran l'indique et aucune opération n'est acceptée.
 
 **Tous les tableaux se lisent de la même façon.** Le menu de chaque en-tête trie, filtre ou masque la colonne. Les en-têtes se déplacent et s'élargissent. Les listes longues ont une recherche et des pages. Sur téléphone, une ligne devient une carte.
 

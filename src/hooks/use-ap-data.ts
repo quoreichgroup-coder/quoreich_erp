@@ -5,6 +5,8 @@ import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { allPages } from "@/lib/all-pages";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /* Sur site (VITE_QERP_API_URL), chaque accès passe par l'API Java /api/v1/ap (lot 3) ; sinon par Supabase. */
 const AP = "/api/v1/ap";
@@ -108,7 +110,7 @@ export function useCreateSupplier() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["suppliers"] });
-      toast.success("Fournisseur créé");
+      withCatalog("payables", () => toast.success(tr("payables:messages.supplier_created")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -121,11 +123,11 @@ export function useUpdateSupplier() {
       if (isApiEnabled()) { await apiPatch(`${AP}/suppliers/${id}`, updates); return; }
       const { data, error } = await (supabase as any).from("suppliers").update(updates).eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : réservée à l'administrateur, au comptable et aux acheteurs.");
+      if (!data?.length) throw await catalogError("payables", () => tr("payables:messages.supplier_change_refused"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["suppliers"] });
-      toast.success("Fournisseur mis à jour");
+      withCatalog("payables", () => toast.success(tr("payables:messages.supplier_updated")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -143,7 +145,7 @@ export function useVerifySupplierBank() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["suppliers"] });
       qc.invalidateQueries({ queryKey: ["supplier-change-log"] });
-      toast.success("Coordonnées bancaires validées");
+      withCatalog("payables", () => toast.success(tr("payables:messages.bank_validated")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -171,11 +173,11 @@ export function useDeleteSupplier() {
       if (isApiEnabled()) { await apiDelete(`${AP}/suppliers/${id}`); return; }
       const { data, error } = await (supabase as any).from("suppliers").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Suppression refusée : réservée à l'administrateur et au comptable (un fournisseur cité par une pièce se désactive).");
+      if (!data?.length) throw await catalogError("payables", () => tr("payables:messages.supplier_delete_refused"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["suppliers"] });
-      toast.success("Fournisseur supprimé");
+      withCatalog("payables", () => toast.success(tr("payables:messages.supplier_deleted")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -235,7 +237,7 @@ export function useCreateAPInvoice() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ap-invoices"] });
-      toast.success("Facture AP créée");
+      withCatalog("payables", () => toast.success(tr("payables:messages.ap_invoice_created")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -279,7 +281,7 @@ export function useRecordAPPayment() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ap-invoices"] });
-      toast.success("Paiement enregistré");
+      withCatalog("payables", () => toast.success(tr("payables:messages.payment_saved")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -342,9 +344,9 @@ export function useUpdateAPGeneralSettings() {
       const tenant_id = await fetchTenantId();
       const { data, error } = await sb.from("ap_general_settings").update({ ...updates, updated_at: new Date().toISOString() }).eq("tenant_id", tenant_id).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « ap.settings » requis.");
+      if (!data?.length) throw await catalogError("payables", () => tr("payables:messages.settings_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-general-settings"] }); toast.success("Paramètres mis à jour"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-general-settings"] }); withCatalog("payables", () => toast.success(tr("payables:messages.settings_updated"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -370,7 +372,7 @@ export function useUpdateAPNumberingSeries() {
       const { error } = await sb.from("ap_numbering_series").update(updates).eq("id", id);
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-numbering-series"] }); toast.success("Série mise à jour"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-numbering-series"] }); withCatalog("payables", () => toast.success(tr("payables:messages.series_updated"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -398,7 +400,7 @@ export function useUpsertAPPaymentMethod() {
       const { error } = await sb.from("ap_payment_methods").upsert({ ...m, tenant_id }, { onConflict: "tenant_id,code" });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-payment-methods"] }); toast.success("Mode de paiement enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-payment-methods"] }); withCatalog("payables", () => toast.success(tr("payables:messages.method_saved"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -426,7 +428,7 @@ export function useUpsertAPWithholdingRate() {
         ? await sb.from("ap_withholding_rates").update(r).eq("id", r.id).select("*")
         : await sb.from("ap_withholding_rates").insert({ ...r, tenant_id }).select("*");
       if (error) throw error;
-      if (!data?.length) throw new Error("Catégorie non enregistrée (droit « Paramètres des comptes fournisseurs » requis)");
+      if (!data?.length) throw await catalogError("payables", () => tr("payables:messages.withholding_refused"));
       return data[0];
     },
     // La ligne enregistrée entre aussitôt dans la liste : un rechargement lancé en même temps peut encore la manquer.
@@ -435,7 +437,7 @@ export function useUpsertAPWithholdingRate() {
       if (saved?.id) qc.setQueryData<any[]>(["ap-withholding-rates"], (old = []) =>
         [...old.filter((x) => x.id !== saved.id), saved].sort((x, y) => String(x.category).localeCompare(String(y.category))));
       qc.invalidateQueries({ queryKey: ["ap-withholding-rates"] });
-      toast.success("Taux enregistré");
+      withCatalog("payables", () => toast.success(tr("payables:messages.rate_saved")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -634,7 +636,7 @@ export function useSubmitAPInvoice() {
       if (error) throw error;
       return data as number;
     },
-    onSuccess: (levels) => { invalidateAP(qc); toast.success(`Facture soumise : ${levels} niveau${levels > 1 ? "x" : ""} d'approbation`); },
+    onSuccess: (levels) => { invalidateAP(qc); withCatalog("payables", () => toast.success(tr("payables:messages.invoice_submitted", { count: Number(levels) }))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -650,7 +652,7 @@ export function useDecideAPInvoice() {
       if (error) throw error;
       return approve;
     },
-    onSuccess: (approve) => { invalidateAP(qc); toast.success(approve ? "Niveau approuvé" : "Facture rejetée"); },
+    onSuccess: (approve) => { invalidateAP(qc); withCatalog("payables", () => toast.success(approve ? tr("payables:messages.level_approved") : tr("payables:messages.invoice_rejected"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -663,9 +665,9 @@ export function useDeleteAPInvoiceDraft() {
       if (isApiEnabled()) { await apiDelete(`${AP}/invoices/${id}`); return; }
       const { data, error } = await (supabase as any).from("ap_invoices").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error("Facture introuvable ou non supprimable.");
+      if (!data || data.length === 0) throw await catalogError("payables", () => tr("payables:messages.invoice_not_deletable"));
     },
-    onSuccess: () => { invalidateAP(qc); toast.success("Facture supprimée"); },
+    onSuccess: () => { invalidateAP(qc); withCatalog("payables", () => toast.success(tr("payables:messages.invoice_deleted"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }

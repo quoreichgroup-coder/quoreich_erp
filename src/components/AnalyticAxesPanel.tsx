@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
 import { useMemo, useState } from "react";
@@ -15,6 +16,8 @@ import {
   type AnalyticAxis, type AnalyticsSetup,
 } from "@/lib/analytics-setup";
 
+const TREE_BRANCH = "└ ";
+
 /**
  * Paramétrage analytique : axes (Département, Centre de coûts, Projet…), leurs sections, et les
  * règles qui rendent un axe obligatoire ou interdit sur une plage de comptes.
@@ -23,21 +26,22 @@ import {
  * « Tester un compte » montre à l'avance ce qu'une écriture devra porter.
  */
 export function AnalyticAxesPanel() {
+  const { t } = useTranslation("platform");
   const setup = useAnalyticsSetup();
   const [selected, setSelected] = useState<string | null>(null);
 
   if (setup.isLoading) {
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground" data-testid="analytics-loading">
-        <Loader2 className="w-4 h-4 animate-spin" /> Chargement de l'analytique…
+        <Loader2 className="w-4 h-4 animate-spin" /> {t("analytics.loading")}
       </div>
     );
   }
   if (setup.isError || !setup.data) {
     return (
       <div className="bg-card border border-destructive/40 rounded-lg p-4 space-y-2" role="alert" data-testid="analytics-error">
-        <p className="text-sm text-destructive">Analytique illisible : {(setup.error as Error)?.message ?? "erreur inconnue"}</p>
-        <Button size="sm" variant="outline" onClick={() => setup.refetch()}>Réessayer</Button>
+        <p className="text-sm text-destructive">{t("analytics.load_error", { message: (setup.error as Error)?.message ?? t("common.unknown_error") })}</p>
+        <Button size="sm" variant="outline" onClick={() => setup.refetch()}>{t("common:actions.retry")}</Button>
       </div>
     );
   }
@@ -49,19 +53,18 @@ export function AnalyticAxesPanel() {
     <Tabs value={axis?.id ?? ""} onValueChange={setSelected} className="min-w-0 space-y-4" data-testid="analytics-panel">
       <div className="bg-card border border-border rounded-lg p-5 space-y-3">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><Layers className="w-4 h-4" /> Axes analytiques</h3>
+          <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><Layers className="w-4 h-4" /> {t("analytics.axes")}</h3>
           <p className="text-xs text-muted-foreground max-w-2xl">
-            Un axe ventile les écritures en dehors du plan de comptes : département, centre de coûts, projet, site…
-            Chaque axe a ses sections ; des règles le rendent obligatoire ou interdit selon le compte.
+            {t("analytics.description")}
           </p>
         </div>
 
         {data.axes.length === 0 ? (
           <p className="text-xs text-muted-foreground" data-testid="analytics-empty">
-            Aucun axe défini : aucune écriture ne demande d'imputation analytique.
+            {t("analytics.no_axis")}
           </p>
         ) : (
-          <TabsList className="max-w-full overflow-x-auto" aria-label="Axes analytiques">
+          <TabsList className="max-w-full overflow-x-auto" aria-label={t("analytics.axes")}>
             {data.axes.map((a) => (
               <TabsTrigger value={a.id}
                 key={a.id}
@@ -72,14 +75,14 @@ export function AnalyticAxesPanel() {
                 )}
               >
                 {a.name} <span className="font-mono opacity-70">{a.code}</span>
-                {!a.active && <span className="ml-1.5 text-muted-foreground">(inactif)</span>}
+                {!a.active && <span className="ml-1.5 text-muted-foreground">{t("analytics.inactive_mark")}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
         )}
 
         {data.canManageAxes ? <NewAxisForm nextOrder={data.axes.length + 1} /> : (
-          <p className="text-xs text-muted-foreground" data-testid="analytics-axes-readonly">Seul l'administrateur de la société crée des axes et des règles.</p>
+          <p className="text-xs text-muted-foreground" data-testid="analytics-axes-readonly">{t("analytics.axes_readonly")}</p>
         )}
       </div>
 
@@ -90,6 +93,7 @@ export function AnalyticAxesPanel() {
 }
 
 function NewAxisForm({ nextOrder }: { nextOrder: number }) {
+  const { t } = useTranslation("platform");
   const create = useCreateAnalyticAxis();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -104,22 +108,23 @@ function NewAxisForm({ nextOrder }: { nextOrder: number }) {
       }}
     >
       <label className="block text-xs space-y-1">
-        <span className="text-muted-foreground">Code</span>
+        <span className="text-muted-foreground">{t("analytics.code")}</span>
         <Input id="new-axis-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="DEPT" className="h-8 w-32 font-mono text-xs" />
       </label>
       <label className="block text-xs space-y-1">
-        <span className="text-muted-foreground">Nom</span>
-        <Input id="new-axis-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Département" className="h-8 w-48 text-xs" />
+        <span className="text-muted-foreground">{t("analytics.name")}</span>
+        <Input id="new-axis-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("analytics.axis_placeholder")} className="h-8 w-48 text-xs" />
       </label>
       <Button type="submit" size="sm" className="text-xs gap-1" disabled={!codeOk || !name.trim() || create.isPending} data-testid="btn-create-axis">
-        <Plus className="w-3.5 h-3.5" /> Créer l'axe
+        <Plus className="w-3.5 h-3.5" /> {t("analytics.create_axis")}
       </Button>
-      {code && !codeOk && <p className="text-xs text-destructive w-full">Code : majuscules, chiffres et _, en commençant par une lettre.</p>}
+      {code && !codeOk && <p className="text-xs text-destructive w-full">{t("analytics.code_format")}</p>}
     </form>
   );
 }
 
 function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup }) {
+  const { t } = useTranslation("platform");
   const updateAxis = useUpdateAnalyticAxis();
   const updateValue = useUpdateAnalyticValue();
   const tree = useMemo(() => valueTree(axis.values), [axis.values]);
@@ -135,39 +140,39 @@ function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup
             onClick={() => updateAxis.mutate({ id: axis.id, name: axis.name, sortOrder: axis.sortOrder, active: !axis.active })}
             data-testid="btn-toggle-axis"
           >
-            {axis.active ? "Désactiver l'axe" : "Réactiver l'axe"}
+            {axis.active ? t("analytics.deactivate_axis") : t("analytics.reactivate_axis")}
           </Button>
         )}
       </div>
       {!axis.active && (
-        <p className="text-xs text-muted-foreground">Axe inactif : il n'est ni contrôlé ni imputé sur les nouvelles écritures.</p>
+        <p className="text-xs text-muted-foreground">{t("analytics.axis_inactive_help")}</p>
       )}
 
       <section className="space-y-2">
-        <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Sections</h5>
+        <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("analytics.sections")}</h5>
         <div className="overflow-x-auto">
-          <Table aria-label="Axes analytiques" className="w-full text-xs">
+          <Table aria-label={t("analytics.axes")} className="w-full text-xs">
             <thead>
               <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">Code</th>
-                <th className="py-2 pr-3 font-medium">Libellé</th>
-                <th className="py-2 pr-3 font-medium">Validité</th>
-                <th className="py-2 pr-3 font-medium">État</th>
-                <th className="py-2 font-medium"><span className="sr-only">Action</span></th>
+                <th className="py-2 pr-3 font-medium">{t("analytics.code")}</th>
+                <th className="py-2 pr-3 font-medium">{t("analytics.label")}</th>
+                <th className="py-2 pr-3 font-medium">{t("analytics.validity")}</th>
+                <th className="py-2 pr-3 font-medium">{t("analytics.state")}</th>
+                <th className="py-2 font-medium"><span className="sr-only">{t("analytics.action")}</span></th>
               </tr>
             </thead>
             <tbody>
               {tree.length === 0 && (
-                <tr><td colSpan={5} className="py-3 text-muted-foreground">Aucune section sur cet axe.</td></tr>
+                <tr><td colSpan={5} className="py-3 text-muted-foreground">{t("analytics.no_section")}</td></tr>
               )}
               {tree.map(({ value, depth }) => (
                 <tr key={value.id} className="border-b border-border last:border-0" data-testid={`value-row-${value.code}`}>
-                  <td className="py-2 pr-3 font-mono" style={{ paddingLeft: `${depth * 16}px` }}>{depth > 0 && "└ "}{value.code}</td>
+                  <td className="py-2 pr-3 font-mono" style={{ paddingLeft: `${depth * 16}px` }}>{depth > 0 && TREE_BRANCH}{value.code}</td>
                   <td className="py-2 pr-3 text-foreground">{value.name}</td>
                   <td className="py-2 pr-3 text-muted-foreground">
-                    {value.validFrom || value.validTo ? `${value.validFrom ?? "…"} → ${value.validTo ?? "…"}` : "Permanente"}
+                    {value.validFrom || value.validTo ? `${value.validFrom ?? "…"} → ${value.validTo ?? "…"}` : t("analytics.permanent")}
                   </td>
-                  <td className="py-2 pr-3"><StatusBadge status={value.active ? "success" : "info"} label={value.active ? "Active" : "Inactive"} /></td>
+                  <td className="py-2 pr-3"><StatusBadge status={value.active ? "success" : "info"} label={value.active ? t("analytics.active") : t("analytics.inactive")} /></td>
                   <td className="py-2 text-right">
                     {setup.canManageValues && (
                       <Button
@@ -175,7 +180,7 @@ function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup
                         disabled={updateValue.isPending}
                         onClick={() => updateValue.mutate({ id: value.id, name: value.name, parentId: value.parentId, validFrom: value.validFrom, validTo: value.validTo, active: !value.active })}
                       >
-                        {value.active ? "Désactiver" : "Réactiver"}
+                        {value.active ? t("analytics.deactivate") : t("analytics.reactivate")}
                       </Button>
                     )}
                   </td>
@@ -185,12 +190,12 @@ function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup
           </Table>
         </div>
         {setup.canManageValues ? <NewValueForm axis={axis} /> : (
-          <p className="text-xs text-muted-foreground">Seuls l'administrateur et le comptable gèrent les sections.</p>
+          <p className="text-xs text-muted-foreground">{t("analytics.sections_readonly")}</p>
         )}
       </section>
 
       <section className="space-y-2">
-        <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Règles par compte</h5>
+        <h5 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("analytics.rules_by_account")}</h5>
         <RulesEditor axis={axis} canEdit={setup.canManageAxes} />
       </section>
     </div>
@@ -198,6 +203,7 @@ function AxisDetail({ axis, setup }: { axis: AnalyticAxis; setup: AnalyticsSetup
 }
 
 function NewValueForm({ axis }: { axis: AnalyticAxis }) {
+  const { t } = useTranslation("platform");
   const create = useCreateAnalyticValue();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -218,28 +224,29 @@ function NewValueForm({ axis }: { axis: AnalyticAxis }) {
         });
       }}
     >
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Code</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.code")}</span>
         <Input id="new-value-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="COM" className="h-8 w-28 font-mono text-xs" /></label>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Libellé</span>
-        <Input id="new-value-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Commercial" className="h-8 w-44 text-xs" /></label>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Parent</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.label")}</span>
+        <Input id="new-value-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("analytics.section_placeholder")} className="h-8 w-44 text-xs" /></label>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.parent")}</span>
         <select id="new-value-parent" value={parentId} onChange={(e) => setParentId(e.target.value)} className="h-8 w-40 rounded-md border border-input bg-background px-2 text-xs">
-          <option value="">— Aucun —</option>
+          <option value="">{t("analytics.no_parent")}</option>
           {axis.values.map((v) => <option key={v.id} value={v.id}>{v.code} {v.name}</option>)}
         </select></label>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Valide du</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.valid_from")}</span>
         <Input id="new-value-from" type="date" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} className="h-8 w-36 text-xs" /></label>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">au</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.valid_to")}</span>
         <Input id="new-value-to" type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} className="h-8 w-36 text-xs" /></label>
       <Button type="submit" size="sm" className="text-xs gap-1" disabled={!ok || create.isPending} data-testid="btn-create-value">
-        <Plus className="w-3.5 h-3.5" /> Ajouter
+        <Plus className="w-3.5 h-3.5" /> {t("analytics.add")}
       </Button>
-      {!datesOk && <p className="text-xs text-destructive w-full">La date de début doit précéder la date de fin.</p>}
+      {!datesOk && <p className="text-xs text-destructive w-full">{t("analytics.dates_invalid")}</p>}
     </form>
   );
 }
 
 function RulesEditor({ axis, canEdit }: { axis: AnalyticAxis; canEdit: boolean }) {
+  const { t } = useTranslation("platform");
   const setRule = useSetAnalyticRule();
   const deleteRule = useDeleteAnalyticRule();
   const [prefix, setPrefix] = useState("");
@@ -248,17 +255,17 @@ function RulesEditor({ axis, canEdit }: { axis: AnalyticAxis; canEdit: boolean }
   return (
     <div className="space-y-2">
       {axis.rules.length === 0 ? (
-        <p className="text-xs text-muted-foreground" data-testid="rules-empty">Aucune règle : l'axe est facultatif sur tous les comptes.</p>
+        <p className="text-xs text-muted-foreground" data-testid="rules-empty">{t("analytics.no_rule")}</p>
       ) : (
         <ul className="space-y-1">
           {axis.rules.map((r) => (
             <li key={r.accountPrefix} className="flex flex-wrap items-center gap-3 text-xs" data-testid={`rule-${r.accountPrefix}`}>
-              <span className="font-mono w-24">Comptes {r.accountPrefix}…</span>
+              <span className="font-mono w-24">{t("analytics.accounts_prefix", { accountPrefix: r.accountPrefix })}</span>
               <StatusBadge status={r.requirement === "required" ? "warning" : "error"} label={REQUIREMENT_LABELS[r.requirement]} />
               {canEdit && (
-                <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" aria-label={`Retirer la règle ${r.accountPrefix}`}
+                <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" aria-label={t("analytics.remove_rule_for", { accountPrefix: r.accountPrefix })}
                   onClick={() => deleteRule.mutate({ axisId: axis.id, prefix: r.accountPrefix })}>
-                  <Trash2 className="w-3.5 h-3.5" /> Retirer
+                  <Trash2 className="w-3.5 h-3.5" /> {t("analytics.remove_rule")}
                 </Button>
               )}
             </li>
@@ -268,42 +275,42 @@ function RulesEditor({ axis, canEdit }: { axis: AnalyticAxis; canEdit: boolean }
       {canEdit && (
         <form className="flex flex-wrap items-end gap-2" data-testid="new-rule-form"
           onSubmit={(e) => { e.preventDefault(); if (prefixOk) setRule.mutate({ axisId: axis.id, prefix, requirement }, { onSuccess: () => setPrefix("") }); }}>
-          <label className="block text-xs space-y-1"><span className="text-muted-foreground">Comptes commençant par</span>
+          <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.accounts_starting_with")}</span>
             <Input id="new-rule-prefix" value={prefix} onChange={(e) => setPrefix(e.target.value.replace(/\D/g, ""))} placeholder="6" inputMode="numeric" className="h-8 w-28 font-mono text-xs" /></label>
-          <label className="block text-xs space-y-1"><span className="text-muted-foreground">L'axe y est</span>
+          <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("analytics.axis_is")}</span>
             <select id="new-rule-requirement" value={requirement} onChange={(e) => setRequirement(e.target.value as "required" | "forbidden")} className="h-8 rounded-md border border-input bg-background px-2 text-xs">
-              <option value="required">Obligatoire</option>
-              <option value="forbidden">Interdit</option>
+              <option value="required">{t("analytics.requirement.required")}</option>
+              <option value="forbidden">{t("analytics.requirement.forbidden")}</option>
             </select></label>
-          <Button type="submit" size="sm" className="text-xs" disabled={!prefixOk || setRule.isPending} data-testid="btn-set-rule">Enregistrer la règle</Button>
+          <Button type="submit" size="sm" className="text-xs" disabled={!prefixOk || setRule.isPending} data-testid="btn-set-rule">{t("analytics.save_rule")}</Button>
         </form>
       )}
       <p className="text-xs text-muted-foreground flex items-start gap-1.5">
         <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-        Une règle « obligatoire » s'applique aux écritures manuelles, aux factures clients et aux encaissements. Les comptabilisations
-        fournisseurs, stock, paie et immobilisations n'en tiennent pas encore compte.
+        {t("analytics.rules_help")}
       </p>
     </div>
   );
 }
 
 function AccountPreview({ setup }: { setup: AnalyticsSetup }) {
+  const { t } = useTranslation("platform");
   const [account, setAccount] = useState("701");
   const result = requirementsFor(setup, account);
   return (
     <label className="block bg-card border border-border rounded-lg p-5 space-y-3" data-testid="analytics-preview">
-      <h4 className="text-sm font-semibold text-foreground">Tester un compte</h4>
-      <span className="text-xs space-y-1 block"><span className="text-muted-foreground">Numéro de compte</span>
+      <h4 className="text-sm font-semibold text-foreground">{t("analytics.test_account")}</h4>
+      <span className="text-xs space-y-1 block"><span className="text-muted-foreground">{t("analytics.account_number")}</span>
         <Input id="preview-account" value={account} onChange={(e) => setAccount(e.target.value.replace(/\D/g, ""))} inputMode="numeric" className="h-8 w-32 font-mono text-xs" /></span>
       {result.length === 0 ? (
-        <p className="text-xs text-muted-foreground">Aucun axe actif.</p>
+        <p className="text-xs text-muted-foreground">{t("analytics.no_active_axis")}</p>
       ) : (
         <ul className="space-y-1">
           {result.map(({ axis, requirement, rule }) => (
             <li key={axis.id} className="flex flex-wrap items-center gap-2 text-xs" data-testid={`preview-${axis.code}`}>
               <span className="w-40 text-foreground">{axis.name}</span>
               <StatusBadge status={requirement === "required" ? "warning" : requirement === "forbidden" ? "error" : "info"} label={REQUIREMENT_LABELS[requirement]} />
-              <span className="text-muted-foreground">{rule ? `règle « comptes ${rule.accountPrefix}… »` : "aucune règle"}</span>
+              <span className="text-muted-foreground">{rule ? t("analytics.matching_rule", { accountPrefix: rule.accountPrefix }) : t("analytics.no_matching_rule")}</span>
             </li>
           ))}
         </ul>

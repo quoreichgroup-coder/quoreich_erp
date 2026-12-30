@@ -43,11 +43,12 @@ export function PayrollVariablesPanel({ runId, status }: { runId: string; status
   const components = preparation.data?.components ?? [];
   const component = components.find(c => c.id === componentId);
   const label = variableValueLabel(component?.calculation_method);
+  const byQuantity = component?.calculation_method === "quantity_rate";
   const names = new Map(employees.map(e => [e.id, `${e.first_name} ${e.last_name} · ${e.matricule}`]));
   const rows = variablesQuery.data ?? [];
   const blocked = preparation.isError || preparation.isLoading || !preparation.data || preparation.data.run_id !== runId || variablesQuery.isError;
   const pending = !!(preview.isPending || confirm.isPending || reading);
-  const lot: PayrollVariableInput[] = mode === "import" ? fileRows : employees.filter(e => collectiveValues[e.id]?.trim()).map((e, i) => ({ line: i + 1, employee_id: e.id, component_id: componentId, [label === "Quantité" ? "quantity" : "amount"]: Number(collectiveValues[e.id]), reason: collectiveReason.trim() }));
+  const lot: PayrollVariableInput[] = mode === "import" ? fileRows : employees.filter(e => collectiveValues[e.id]?.trim()).map((e, i) => ({ line: i + 1, employee_id: e.id, component_id: componentId, [byQuantity ? "quantity" : "amount"]: Number(collectiveValues[e.id]), reason: collectiveReason.trim() }));
   const fingerprint = JSON.stringify({ mode, lot });
   const shownSimulation = simulation?.runId === runId && simulation.fingerprint === fingerprint ? simulation : null;
   const clearSimulation = () => { setSimulation(null); setFeedback(""); setError(""); };
@@ -85,7 +86,7 @@ export function PayrollVariablesPanel({ runId, status }: { runId: string; status
     const templateRows = employees.map(e => ({ matricule: e.matricule, component_code: component.code, amount: "", quantity: "", source_key: "", reason: "" }));
     downloadXlsx(buildXlsx(templateRows, [ { key: "matricule", header: "matricule" }, { key: "component_code", header: "component_code" }, { key: "amount", header: "amount" }, { key: "quantity", header: "quantity" }, { key: "source_key", header: "source_key" }, { key: "reason", header: "reason" } ], tr("hr:payroll_variables_panel.variables")), `variables-${preparation.data?.period}.xlsx`);
   };
-  const componentSelect = (aria: string) => <select id={`${id}-${aria}`} aria-label={aria} value={componentId} onChange={e => changeComponent(e.target.value)} className="h-9 w-full rounded border bg-background px-2 text-xs"><option value="">{tr("hr:payroll_variables_panel.choisir_une_rubrique")}</option>{components.map(c => <option key={c.id} value={c.id}>{c.code} · {c.label}</option>)}</select>;
+  const componentSelect = (aria: string) => <select id={`${id}-component`} aria-label={aria} value={componentId} onChange={e => changeComponent(e.target.value)} className="h-9 w-full rounded border bg-background px-2 text-xs"><option value="">{tr("hr:payroll_variables_panel.choisir_une_rubrique")}</option>{components.map(c => <option key={c.id} value={c.id}>{c.code} · {c.label}</option>)}</select>;
   return <div className="mt-3 space-y-3">
     {preparation.isLoading && <p role="status">{tr("hr:payroll_variables_panel.chargement_de_l_eligibilite_a_la")}</p>}
     {(preparation.isError || variablesQuery.isError) && <div role="alert" className="text-sm text-destructive">{tr("hr:payroll_variables_panel.la_preparation_ou_les_variables_sont")}{" "}<Button size="sm" variant="outline" onClick={() => { void preparation.refetch(); void variablesQuery.refetch(); }}>{tr("hr:payroll_variables_panel.reessayer_la_preparation")}</Button></div>}
@@ -96,20 +97,20 @@ export function PayrollVariablesPanel({ runId, status }: { runId: string; status
       <fieldset disabled={pending} className="space-y-3">
         {mode === "individual" ? <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           <div><Label htmlFor={`${id}-employee`}>{tr("hr:payroll_variables_panel.salarie")}</Label><select id={`${id}-employee`} aria-label={tr("hr:payroll_variables_panel.salarie_de_la_variable")} value={employeeId} onChange={e => setEmployeeId(e.target.value)} className="h-9 w-full rounded border bg-background px-2 text-xs"><option value="">{tr("hr:payroll_variables_panel.choisir")}</option>{employees.map(e => <option key={e.id} value={e.id}>{names.get(e.id)}</option>)}</select></div>
-          <div><Label htmlFor={`${id}-Rubrique variable`}>{tr("hr:payroll_variables_panel.rubrique")}</Label>{componentSelect(tr("hr:payroll_variables_panel.rubrique_variable"))}</div>
+          <div><Label htmlFor={`${id}-component`}>{tr("hr:payroll_variables_panel.rubrique")}</Label>{componentSelect(tr("hr:payroll_variables_panel.rubrique_variable"))}</div>
           <Field label={label} value={value} type="number" onChange={setValue} />
           <Field label={tr("hr:payroll_variables_panel.reference_source_unique")} value={sourceKey} onChange={setSourceKey} />
           <Field label={tr("hr:payroll_variables_panel.motif")} value={reason} onChange={setReason} />
-          <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-5">{tr("hr:payroll_variables_panel.reference_facultative_numerotation_serve")}{" "}{label === "Quantité" ? tr("hr:payroll_variables_panel.saisir_le_nombre_le_taux_de") : tr("hr:payroll_variables_panel.saisir_la_valeur_monetaire_de_la")}</p>
+          <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-5">{tr("hr:payroll_variables_panel.reference_facultative_numerotation_serve")}{" "}{byQuantity ? tr("hr:payroll_variables_panel.saisir_le_nombre_le_taux_de") : tr("hr:payroll_variables_panel.saisir_la_valeur_monetaire_de_la")}</p>
           <div className="sm:col-span-2 lg:col-span-5"><Button size="sm" disabled={blocked || !employeeId || !component || !Number.isFinite(Number(value)) || Number(value) <= 0 || !reason.trim() || create.isPending} onClick={submit}>{create.isPending ? tr("hr:payroll_variables_panel.soumission") : tr("hr:payroll_variables_panel.soumettre_la_variable")}</Button></div>
         </div> : <>
           {mode === "collective" ? <>
-            <div><Label htmlFor={`${id}-Rubrique collective`}>{tr("hr:payroll_variables_panel.rubrique_collective")}</Label>{componentSelect(tr("hr:payroll_variables_panel.rubrique_collective"))}</div>
+            <div><Label htmlFor={`${id}-component`}>{tr("hr:payroll_variables_panel.rubrique_collective")}</Label>{componentSelect(tr("hr:payroll_variables_panel.rubrique_collective"))}</div>
             <Field label={tr("hr:payroll_variables_panel.motif_collectif")} value={collectiveReason} onChange={v => { setCollectiveReason(v); clearSimulation(); }} />
             <p className="text-xs text-muted-foreground">{tr("hr:payroll_variables_panel.laissez_les_salaries_non_concernes_sans")}</p>
             {component && <div className="max-h-80 overflow-auto"><Table aria-label={tr("hr:payroll_variables_panel.grille_collective")}><TableHeader><TableRow><TableHead>{tr("hr:payroll_variables_panel.salarie")}</TableHead><TableHead>{label}</TableHead></TableRow></TableHeader><TableBody>{employees.map(e => <TableRow key={e.id}><TableCell>{names.get(e.id)}</TableCell><TableCell><Input aria-label={`${label} · ${e.matricule}`} type="number" min="0" step="0.01" value={collectiveValues[e.id] ?? ""} onChange={event => { setCollectiveValues(v => ({ ...v, [e.id]: event.target.value })); clearSimulation(); }} /></TableCell></TableRow>)}</TableBody></Table></div>}
           </> : <>
-            <div><Label htmlFor={`${id}-Rubrique du modèle`}>{tr("hr:payroll_variables_panel.rubrique_du_modele_excel")}</Label>{componentSelect(tr("hr:payroll_variables_panel.rubrique_du_modele"))}</div>
+            <div><Label htmlFor={`${id}-component`}>{tr("hr:payroll_variables_panel.rubrique_du_modele_excel")}</Label>{componentSelect(tr("hr:payroll_variables_panel.rubrique_du_modele"))}</div>
             <Button size="sm" variant="outline" onClick={template} disabled={blocked || !component}>{tr("hr:payroll_variables_panel.telecharger_le_modele_excel_prerempli")}</Button>
             <p className="text-xs text-muted-foreground">{tr("hr:payroll_variables_panel.excel_xlsx_ou_csv_utf_8")}</p>
             <Label htmlFor={`${id}-file`}>{tr("hr:payroll_variables_panel.fichier_de_variables")}</Label><Input id={`${id}-file`} aria-label={tr("hr:payroll_variables_panel.fichier_de_variables")} type="file" accept=".csv,.xlsx" onChange={e => void loadFile(e.target.files?.[0])} />

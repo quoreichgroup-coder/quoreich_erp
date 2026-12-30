@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 /**
  * Invitations à rejoindre la société (V31) : un code à usage unique, daté, émis par un
  * administrateur avec le rôle d'arrivée. Logique pure, testée sans réseau.
@@ -23,12 +25,12 @@ export function invitationStatus(row: Pick<InvitationRow, "used_at" | "revoked_a
   return new Date(row.expires_at).getTime() > now.getTime() ? "active" : "expired";
 }
 
-export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
-  active: "Active",
-  used: "Utilisée",
-  revoked: "Révoquée",
-  expired: "Expirée",
-};
+export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = lazyValue(() => ({
+  active: tr("platform:authorizations.invitation_status.active"),
+  used: tr("platform:authorizations.invitation_status.used"),
+  revoked: tr("platform:authorizations.invitation_status.revoked"),
+  expired: tr("platform:authorizations.invitation_status.expired"),
+}));
 
 /** Actives d'abord, puis les plus récentes. */
 export function sortInvitations<T extends InvitationRow>(rows: T[], now: Date = new Date()): T[] {

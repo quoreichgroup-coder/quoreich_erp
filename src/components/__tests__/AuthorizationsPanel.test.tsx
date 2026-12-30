@@ -145,8 +145,8 @@ describe("AuthorizationsPanel", () => {
 
   it("utilisateurs : l'adresse distingue deux comptes sans nom, et le nom se corrige", async () => {
     mocks.view = loaded(base({ users: [
-      { id: "u-1", fullName: "Sans nom", email: "awa@exemple.invalid", roleIds: [] },
-      { id: "u-2", fullName: "Sans nom", email: "zoe@exemple.invalid", roleIds: [] },
+      { id: "u-1", fullName: "", email: "awa@exemple.invalid", roleIds: [] },
+      { id: "u-2", fullName: "", email: "zoe@exemple.invalid", roleIds: [] },
     ] }));
     mocks.prompt.mockResolvedValue("  Zoé Kaboré ");
     render(<AuthorizationsPanel />);

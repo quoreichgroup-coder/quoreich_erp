@@ -1,4 +1,5 @@
 import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,8 +25,8 @@ export interface RoleKind { kind: AccountSetKind; role_code: string; control: bo
 const MEMBER_TABLE: Record<AccountSetKind, string> = { customer: "customers", supplier: "suppliers", item: "items" };
 
 /** Une mise à jour ou suppression filtrée en silence par la RLS est un refus. */
-function touched(data: unknown[] | null, what: string) {
-  if (!data || data.length === 0) throw new Error(`${what} : droit « accounting.account_sets » requis, ou élément introuvable.`);
+async function touched(data: unknown[] | null, what: () => string) {
+  if (!data || data.length === 0) throw await catalogError("gl", () => tr("gl:messages.set_refused", { what: what() }));
 }
 
 export function useRoleKinds() {
@@ -81,7 +82,7 @@ export function useCreateAccountSet() {
       const { error } = await db.from("posting_account_sets").insert({ tenant_id, ...input });
       if (error) throw error;
     },
-    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_created")); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:account_sets.toast_created"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -93,9 +94,9 @@ export function useUpdateAccountSet() {
       if (isApiEnabled()) { await apiPatch(`/api/v1/gl/charts/account-sets/${id}`, patch); return; }
       const { data, error } = await db.from("posting_account_sets").update(patch).eq("id", id).select("id");
       if (error) throw error;
-      touched(data, "Modification du jeu");
+      await touched(data, () => tr("gl:messages.set_change"));
     },
-    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_updated")); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:account_sets.toast_updated"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -106,10 +107,10 @@ export function useDeleteAccountSet() {
     mutationFn: async (id: string) => {
       if (isApiEnabled()) { await apiDelete(`/api/v1/gl/charts/account-sets/${id}`); return; }
       const { data, error } = await db.from("posting_account_sets").delete().eq("id", id).select("id");
-      if (error) throw new Error(/foreign key|violates/i.test(error.message) ? "Jeu utilisé par des fiches : le désactiver, ou retirer d'abord ses fiches." : error.message);
-      touched(data, "Suppression du jeu");
+      if (error) throw /foreign key|violates/i.test(error.message) ? await catalogError("gl", () => tr("gl:messages.set_in_use")) : new Error(error.message);
+      await touched(data, () => tr("gl:messages.set_deletion"));
     },
-    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_deleted")); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:account_sets.toast_deleted"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -125,21 +126,21 @@ export function useSetAccountSetLine() {
         if (!exists) return;
         const { data, error } = await db.from("posting_account_set_lines").delete().eq("set_id", set.id).eq("role_code", role).select("role_code");
         if (error) throw error;
-        touched(data, "Retrait du compte");
+        await touched(data, () => tr("gl:messages.set_account_removal"));
         return;
       }
       if (exists) {
         const { data, error } = await db.from("posting_account_set_lines").update({ gl_account_id: glAccountId })
           .eq("set_id", set.id).eq("role_code", role).select("role_code");
         if (error) throw error;
-        touched(data, "Modification du compte");
+        await touched(data, () => tr("gl:messages.set_account_change"));
       } else {
         const tenant_id = await fetchTenantId();
         const { error } = await db.from("posting_account_set_lines").insert({ set_id: set.id, tenant_id, kind: set.kind, role_code: role, gl_account_id: glAccountId });
         if (error) throw error;
       }
     },
-    onSuccess: () => { invalidate(); toast.success(tr("gl:account_sets.toast_line")); },
+    onSuccess: () => { invalidate(); withCatalog("gl", () => toast.success(tr("gl:account_sets.toast_line"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -166,9 +167,9 @@ export function useSetPostingLock() {
       const tenant_id = await fetchTenantId();
       const { data, error } = await db.from("posting_settings").upsert({ tenant_id, lock_control_accounts: on }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      touched(data, "Paramètre de verrouillage");
+      await touched(data, () => tr("gl:messages.set_lock_setting"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["posting-settings"] }); toast.success(tr("gl:account_sets.toast_setting")); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["posting-settings"] }); withCatalog("gl", () => toast.success(tr("gl:account_sets.toast_setting"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

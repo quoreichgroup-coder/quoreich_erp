@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { fetchPilotageTotals, paymentsOf } from "@/lib/pilotage-totals";
 import { DEFAULT_RISK_SETTINGS, netScore, riskLevel, type RiskSettings } from "@/lib/grc";
 
 export type CfoCockpitKpis = {
@@ -29,7 +30,7 @@ const monthStart = () => {
 };
 
 type Row = Record<string, any>;
-/** Données brutes du cockpit : mêmes champs par l'API (sur site) et par Supabase (nuage). */
+/** Données du cockpit : mêmes champs par l'API (sur site) et par Supabase (nuage). */
 export interface CfoCockpitData {
   ar: Row[]; ap: Row[]; banks: Row[]; arPayments: Row[]; apPayments: Row[]; activeProjects: number;
   risks: Row[]; riskSettings: Row | null; payroll: Row[]; inventoryClose: Row[]; treasuryClose: Row[]; draftReconciliations: number;
@@ -38,12 +39,9 @@ export interface CfoCockpitData {
 async function fetchCockpitData(): Promise<CfoCockpitData> {
   if (isApiEnabled()) return apiGet<CfoCockpitData>("/api/v1/pilotage/cfo");
   const s = supabase as unknown as { from: (t: string) => any };
-  const res = await Promise.all([
-    s.from("ar_invoices").select("total, amount_paid, status, due_date"),
-    s.from("ap_invoices").select("total, amount_paid, status, due_date"),
+  const [t, ...res] = await Promise.all([
+    fetchPilotageTotals(),
     s.from("bank_accounts").select("balance").eq("is_active", true),
-    s.from("payments").select("amount, payment_date").eq("payment_type", "ar_receipt"),
-    s.from("payments").select("amount, payment_date").eq("payment_type", "ap_payment"),
     s.from("projects").select("id", { count: "exact", head: true }).eq("status", "active"),
     s.from("risk_register").select("likelihood, impact, residual_likelihood, residual_impact, status").neq("status", "closed"),
     s.from("risk_settings").select("*").limit(1), // RLS : la ligne de la société
@@ -54,14 +52,16 @@ async function fetchCockpitData(): Promise<CfoCockpitData> {
   ]);
   const failed = res.find((r: any) => r.error);
   if (failed) throw failed.error;
-  const [ar, ap, banks, arPay, apPay, projects, risks, settings, payroll, invClose, trClose, recon] = res as any[];
+  const [banks, projects, risks, settings, payroll, invClose, trClose, recon] = res as any[];
   return {
-    ar: ar.data ?? [], ap: ap.data ?? [], banks: banks.data ?? [], arPayments: arPay.data ?? [], apPayments: apPay.data ?? [],
+    ar: t.ar, ap: t.ap, banks: banks.data ?? [], arPayments: paymentsOf(t, "ar_receipt"), apPayments: paymentsOf(t, "ap_payment"),
     activeProjects: projects.count ?? 0, risks: risks.data ?? [], riskSettings: settings.data?.[0] ?? null, payroll: payroll.data ?? [],
     inventoryClose: invClose.data ?? [], treasuryClose: trClose.data ?? [], draftReconciliations: recon.count ?? 0,
   };
 }
 
+/** Une ligne regroupe toutes les factures d'un même statut et d'une même échéance. */
+const count = (i: Row) => Number(i.count ?? 1);
 const open = (i: Row) => Number(i.total) - Number(i.amount_paid ?? 0);
 
 /** Calcul pur des indicateurs du cockpit (testé). Risques élevés : score net ≥ seuil « élevé » de la société. */
@@ -92,7 +92,7 @@ export function computeCfoCockpit(d: CfoCockpitData, today = new Date().toISOStr
     treasuryClosedPeriod: d.treasuryClose[0]?.period ?? null,
     unmatchedReconCount: d.draftReconciliations,
     arOverdue: sum(arOverdueRows, open), apOverdue: sum(apOverdueRows, open),
-    arOverdueCount: arOverdueRows.length, apOverdueCount: apOverdueRows.length,
+    arOverdueCount: sum(arOverdueRows, count), apOverdueCount: sum(apOverdueRows, count),
   };
 }
 

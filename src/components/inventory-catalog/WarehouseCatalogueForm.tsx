@@ -1,4 +1,5 @@
 ﻿import { useState, type RefObject } from "react";
+import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 import { useCreateWarehouse, useUpdateWarehouse, type InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { useSites } from "@/hooks/use-sites";
@@ -12,7 +13,6 @@ export function WarehouseCatalogueForm({ warehouse, trigger, onClose, onSaved }:
   warehouse?: InventoryWarehouse; trigger: RefObject<HTMLElement | null>; onClose: () => void; onSaved: () => void;
 }) {
   const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
-  const { t: ts } = useTranslation("common", { keyPrefix: "inventorySites" });
   // V372 (ST-31) : seuls les sites actifs se proposent, plus le site actuel du dépôt s'il a été désactivé.
   const { data: sites = [] } = useSites();
   const [initial] = useState(() => ({
@@ -37,7 +37,7 @@ export function WarehouseCatalogueForm({ warehouse, trigger, onClose, onSaved }:
     {(["code", "name", "address", "country"] as const).map((field) => <CatalogueInput key={field} id={`depot-${field}`}
       label={t(field)} value={form[field]} required={field === "code" || field === "name"} maxLength={field === "country" ? 2 : undefined}
       onChange={(event) => set(field, event.target.value)} />)}
-    {(sites.length > 0 || form.site_id) && <CatalogueSelect id="depot-site" label={ts("siteField")} value={form.site_id} blank={ts("noSite")}
+    {(sites.length > 0 || form.site_id) && <CatalogueSelect id="depot-site" label={tr("common:inventorySites.siteField")} value={form.site_id} blank={tr("common:inventorySites.noSite")}
       options={sites.filter((site) => site.active || site.id === form.site_id).map((site) => ({ value: site.id, label: `${site.code} — ${site.name}` }))}
       onChange={(value) => set("site_id", value)} />}
     <CatalogueSelect id="depot-kind" label={t("depotKind")} value={form.kind}

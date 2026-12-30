@@ -1,5 +1,5 @@
 ﻿import Papa from "papaparse";
-import { readXlsx } from "@/lib/xlsx";
+import { readWorkbook } from "@/lib/xlsx-read";
 
 import { tr } from "@/i18n";
 export type PayrollVariableInput = { line?: number; employee_id?: string; matricule?: string; component_id?: string; component_code?: string; amount?: string | number; quantity?: string | number; source_key?: string; reason: string };
@@ -32,7 +32,7 @@ export async function parsePayrollVariableFile(file: File): Promise<PayrollVaria
   const bytes = await readBytes(file);
   let records: Record<string, string>[] = [], lines: number[] = [];
   if (/\.xlsx$/i.test(file.name)) {
-    const parsed = await readXlsx(bytes, { maxEntries: 100, maxUncompressedBytes: 20 * 1024 * 1024, maxRows: MAX_PAYROLL_VARIABLE_ROWS, maxColumns: 8 });
+    const parsed = await readWorkbook(bytes, { maxEntries: 100, maxUncompressedBytes: 20 * 1024 * 1024, maxRows: MAX_PAYROLL_VARIABLE_ROWS, maxColumns: 8 });
     checkHeaders(parsed.headers);
     records = parsed.records; lines = parsed.sources!.map(s => s.line);
   } else if (/\.csv$/i.test(file.name)) {

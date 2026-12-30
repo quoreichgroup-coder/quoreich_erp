@@ -58,7 +58,7 @@ public class AuthorizationQuery {
             });
     List<UserView> users =
         jdbc.query(
-            "SELECT p.id, COALESCE(NULLIF(btrim(p.full_name), ''), 'Sans nom'), e.email"
+            "SELECT p.id, COALESCE(btrim(p.full_name), ''), e.email"
                 + " FROM profiles p LEFT JOIN member_emails() e ON e.user_id = p.id ORDER BY 2, 3",
             (rs, i) -> {
               UUID id = rs.getObject(1, UUID.class);

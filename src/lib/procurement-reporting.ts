@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+
 /*
  * Rapports d'approvisionnement (logique pure, testée) à partir des commandes et réceptions réelles :
  * dépenses engagées par fournisseur et par catégorie de fournisseur, commandes par mois, délai de
@@ -21,7 +23,7 @@ export function engagedOrders(pos: ReportPO[], year: string): ReportPO[] {
 export function spendBy(pos: ReportPO[], key: "supplier" | "category"): { label: string; amount: number; orders: number; pct: number }[] {
   const m = new Map<string, { amount: number; orders: number }>();
   for (const p of pos) {
-    const k = key === "supplier" ? p.supplier || "Fournisseur inconnu" : p.category?.trim() || "Sans catégorie";
+    const k = key === "supplier" ? p.supplier || tr("procurement:reporting.unknown_supplier") : p.category?.trim() || tr("procurement:reporting.no_category");
     const v = m.get(k) ?? { amount: 0, orders: 0 };
     v.amount += Number(p.total) || 0; v.orders += 1; m.set(k, v);
   }

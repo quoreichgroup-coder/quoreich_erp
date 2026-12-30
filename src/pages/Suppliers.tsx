@@ -72,6 +72,9 @@ function Field({ id, label, value, onChange, placeholder, type = "text" }: {
   );
 }
 
+const EMPTY_VALUE = "∅";
+const PHONE_EXAMPLE = "+226 70 00 00 00";
+
 function ChangeLog({ supplierId }: { supplierId: string }) {
   const { data: rows = [] } = useSupplierChangeLog(supplierId);
   if (rows.length === 0) return null;
@@ -80,7 +83,7 @@ function ChangeLog({ supplierId }: { supplierId: string }) {
       <h3 className="text-xs font-semibold">{tr("payables:suppliers.changes")}</h3>
       <ul className="text-[11px] text-muted-foreground space-y-0.5 max-h-28 overflow-auto">
         {rows.map((r) => (
-          <li key={r.id}>{formatDateTime(r.changed_at)} — {SUPPLIER_FIELD_LABELS[r.field] ?? r.field} : {r.old_value || "∅"} → {r.new_value || "∅"}</li>
+          <li key={r.id}>{formatDateTime(r.changed_at)} — {SUPPLIER_FIELD_LABELS[r.field] ?? r.field} : {r.old_value || EMPTY_VALUE} → {r.new_value || EMPTY_VALUE}</li>
         ))}
       </ul>
     </section>
@@ -88,7 +91,7 @@ function ChangeLog({ supplierId }: { supplierId: string }) {
 }
 
 const Suppliers = () => {
-  useTranslation(["payables", "maintenance"]);
+  useTranslation(["payables", "procurement", "maintenance"]);
   const base = useBaseCurrency();
   const { data: suppliers = [], isLoading } = useSuppliers();
   const createSupplier = useCreateSupplier();
@@ -202,7 +205,7 @@ const Suppliers = () => {
             <section aria-label={tr("payables:suppliers.contact_details")} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field id="sup-contact" label={tr("payables:suppliers.contact")} value={form.contact_name} onChange={set("contact_name")} />
               <Field id="sup-email" label={tr("payables:suppliers.email")} type="email" value={form.email} onChange={set("email")} />
-              <Field id="sup-phone" label={tr("payables:suppliers.phone")} value={form.phone} onChange={set("phone")} placeholder="+226 70 00 00 00" />
+              <Field id="sup-phone" label={tr("payables:suppliers.phone")} value={form.phone} onChange={set("phone")} placeholder={PHONE_EXAMPLE} />
               <Field id="sup-address" label={tr("payables:suppliers.address")} value={form.address} onChange={set("address")} />
               <Field id="sup-city" label={tr("payables:suppliers.city")} value={form.city} onChange={set("city")} />
               <Field id="sup-country" label={tr("payables:suppliers.country")} value={form.country} onChange={set("country")} />

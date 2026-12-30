@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -20,6 +21,7 @@ import {
   useResolveAllAlerts,
 } from "@/hooks/use-alerts-data";
 import { useNotificationPreferences } from "@/hooks/use-notification-preferences";
+import { alertLink, alertText } from "@/lib/alert-text";
 
 const sevTone: Record<string, string> = {
   critical: "text-rose-600",
@@ -122,12 +124,13 @@ export function NotificationBell() {
                       aria-hidden="true"
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium truncate">{a.title}</p>
-                      <p className="text-[11px] text-muted-foreground line-clamp-2">{a.message}</p>
+                      <p className="text-xs font-medium truncate">{alertText(a, t).title}</p>
+                      <p className="text-[11px] text-muted-foreground line-clamp-2">{alertText(a, t).message}</p>
                       <div className="flex items-center justify-between mt-1.5 flex-wrap gap-3">
                         <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
                           {a.module}
                         </span>
+                        {alertLink(a) && <DropdownMenuItem asChild className="ml-auto h-6 px-2 text-[10px] text-primary"><Link to={alertLink(a)!} aria-label={`${t("notifications.open")} : ${alertText(a, t).title}`}>{t("notifications.open")}</Link></DropdownMenuItem>}
                         <Button
                           size="sm"
                           variant="ghost"

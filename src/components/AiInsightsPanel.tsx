@@ -23,6 +23,9 @@ import {
   CalendarIcon, ChevronDown, History, ExternalLink,
 } from "lucide-react";
 import type { DateRange } from "react-day-picker";
+import { formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 const severityColor: Record<string, "default" | "secondary" | "destructive" | "outline"> = {
   low: "secondary",
@@ -31,13 +34,15 @@ const severityColor: Record<string, "default" | "secondary" | "destructive" | "o
 };
 
 const fmt = (n: number, currency = "XOF") =>
-  new Intl.NumberFormat("fr-FR", {
-    style: "currency", currency, maximumFractionDigits: 0,
-  }).format(n);
+  formatNumber(n, { style: "currency", currency, maximumFractionDigits: 0 });
+
+const shortDay = (date: Date) => format(date, "dd/MM/yy");
+const RECOMMENDATION_MARK = "💡";
 
 type PeriodMode = "preset" | "custom";
 
 export function AiInsightsPanel() {
+  useTranslation("pilotage");
   const cashflow = useCashflowForecast();
   const anomalies = useGLAnomalyDetection();
 
@@ -56,13 +61,13 @@ export function AiInsightsPanel() {
         ? { from: format(range.from, "yyyy-MM-dd"), to: format(range.to, "yyyy-MM-dd") }
         : { horizons: [30, 60, 90] };
     cashflow.mutate(params, {
-      onError: (e) => toast.error("Prévision impossible", { description: e.message }),
+      onError: (e) => toast.error(tr("pilotage:ai_insights.forecast_failed"), { description: e.message }),
     });
   };
 
   const handleRunAnomalies = () =>
     anomalies.mutate({ days: Number(anomalyDays) }, {
-      onError: (e) => toast.error("Analyse impossible", { description: e.message }),
+      onError: (e) => toast.error(tr("pilotage:ai_insights.analysis_failed"), { description: e.message }),
     });
 
   const currency = (cashflow.data?.inputs?.currency as string) ?? "XOF";
@@ -73,29 +78,29 @@ export function AiInsightsPanel() {
         <div className="flex items-center justify-between flex-wrap gap-2">
           <div className="flex items-center gap-2">
             <Sparkles className="w-5 h-5 text-primary" />
-            <CardTitle>Insights IA</CardTitle>
+            <CardTitle>{tr("pilotage:ai_insights.title")}</CardTitle>
           </div>
           <div className="flex items-center gap-2">
-            <Badge variant="outline">Lovable AI</Badge>
+            <Badge variant="outline">{tr("pilotage:ai_insights.provider")}</Badge>
             <Button asChild variant="ghost" size="sm">
               <Link to="/ai/history">
-                <History className="w-4 h-4 mr-1" /> Historique
+                <History className="w-4 h-4 mr-1" /> {tr("pilotage:ai_insights.history")}
               </Link>
             </Button>
           </div>
         </div>
         <CardDescription>
-          Prévision de trésorerie et détection d'anomalies basées sur vos données.
+          {tr("pilotage:ai_insights.description")}
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="cashflow">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="cashflow">
-              <TrendingUp className="w-4 h-4 mr-2" /> Trésorerie
+              <TrendingUp className="w-4 h-4 mr-2" /> {tr("pilotage:shared.treasury")}
             </TabsTrigger>
             <TabsTrigger value="anomalies">
-              <ShieldAlert className="w-4 h-4 mr-2" /> Anomalies GL
+              <ShieldAlert className="w-4 h-4 mr-2" /> {tr("pilotage:ai_history.gl_anomalies")}
             </TabsTrigger>
           </TabsList>
 
@@ -103,26 +108,26 @@ export function AiInsightsPanel() {
           <TabsContent value="cashflow" className="space-y-4 mt-4">
             <div className="flex items-end gap-2 flex-wrap">
               <Select value={mode} onValueChange={(v) => setMode(v as PeriodMode)}>
-                <SelectTrigger aria-label="Mode de prévision de trésorerie" className="w-[170px]">
+                <SelectTrigger aria-label={tr("pilotage:ai_insights.mode")} className="w-[170px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="preset">Horizons standards</SelectItem>
-                  <SelectItem value="custom">Plage personnalisée</SelectItem>
+                  <SelectItem value="preset">{tr("pilotage:ai_insights.preset")}</SelectItem>
+                  <SelectItem value="custom">{tr("pilotage:ai_insights.custom")}</SelectItem>
                 </SelectContent>
               </Select>
 
               {mode === "preset" ? (
                 <Select value={preset} onValueChange={setPreset}>
-                  <SelectTrigger aria-label="Horizons de prévision" className="w-[200px]">
+                  <SelectTrigger aria-label={tr("pilotage:ai_insights.horizons")} className="w-[200px]">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="30">30 jours</SelectItem>
-                    <SelectItem value="60">60 jours</SelectItem>
-                    <SelectItem value="90">90 jours</SelectItem>
-                    <SelectItem value="30,60,90">30 / 60 / 90 jours</SelectItem>
-                    <SelectItem value="30,60,90,180">30 / 60 / 90 / 180 jours</SelectItem>
+                    <SelectItem value="30">{tr("pilotage:ai_insights.days_30")}</SelectItem>
+                    <SelectItem value="60">{tr("pilotage:ai_insights.days_60")}</SelectItem>
+                    <SelectItem value="90">{tr("pilotage:ai_insights.days_90")}</SelectItem>
+                    <SelectItem value="30,60,90">{tr("pilotage:ai_insights.days_30_90")}</SelectItem>
+                    <SelectItem value="30,60,90,180">{tr("pilotage:ai_insights.days_30_180")}</SelectItem>
                   </SelectContent>
                 </Select>
               ) : (
@@ -132,9 +137,9 @@ export function AiInsightsPanel() {
                       <CalendarIcon className="w-4 h-4 mr-2" />
                       {range?.from
                         ? range.to
-                          ? `${format(range.from, "dd/MM/yy")} → ${format(range.to, "dd/MM/yy")}`
-                          : format(range.from, "dd/MM/yy")
-                        : "Choisir une plage"}
+                          ? `${shortDay(range.from)} → ${shortDay(range.to)}`
+                          : shortDay(range.from)
+                        : tr("pilotage:ai_insights.choose_range")}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0" align="start">
@@ -151,7 +156,7 @@ export function AiInsightsPanel() {
 
               <Button size="sm" onClick={handleRunForecast} disabled={cashflow.isPending} className="ml-auto">
                 <RefreshCw className={`w-4 h-4 mr-2 ${cashflow.isPending ? "animate-spin" : ""}`} />
-                {cashflow.isPending ? "Analyse..." : "Lancer la prévision"}
+                {cashflow.isPending ? tr("pilotage:ai_insights.analysing") : tr("pilotage:ai_insights.run_forecast")}
               </Button>
             </div>
 
@@ -165,14 +170,14 @@ export function AiInsightsPanel() {
                       <div className={`text-xs mt-1 ${p.net_movement >= 0 ? "text-success" : "text-destructive"}`}>
                         {p.net_movement >= 0 ? "+" : ""}{fmt(p.net_movement, currency)}
                       </div>
-                      <Badge variant="outline" className="mt-2 text-[10px]">Confiance: {p.confidence}</Badge>
+                      <Badge variant="outline" className="mt-2 text-[10px]">{tr("pilotage:ai_insights.confidence", { level: p.confidence })}</Badge>
                     </div>
                   ))}
                 </div>
                 <Alert>
                   <Sparkles className="w-4 h-4" />
                   <AlertTitle>
-                    Synthèse — Risque{" "}
+                    {tr("pilotage:ai_insights.summary_risk")}{" "}
                     <Badge variant={severityColor[cashflow.data.forecast.risk_level] ?? "default"}>
                       {cashflow.data.forecast.risk_level}
                     </Badge>
@@ -191,7 +196,7 @@ export function AiInsightsPanel() {
 
             {!cashflow.data && !cashflow.isPending && (
               <p className="text-sm text-muted-foreground text-center py-6">
-                Sélectionnez un horizon ou une plage personnalisée puis lancez la prévision.
+                {tr("pilotage:ai_insights.forecast_hint")}
               </p>
             )}
           </TabsContent>
@@ -204,25 +209,25 @@ export function AiInsightsPanel() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="30">30 derniers jours</SelectItem>
-                  <SelectItem value="60">60 derniers jours</SelectItem>
-                  <SelectItem value="90">90 derniers jours</SelectItem>
-                  <SelectItem value="180">180 derniers jours</SelectItem>
+                  <SelectItem value="30">{tr("pilotage:ai_insights.last_30")}</SelectItem>
+                  <SelectItem value="60">{tr("pilotage:ai_insights.last_60")}</SelectItem>
+                  <SelectItem value="90">{tr("pilotage:ai_insights.last_90")}</SelectItem>
+                  <SelectItem value="180">{tr("pilotage:ai_insights.last_180")}</SelectItem>
                 </SelectContent>
               </Select>
 
               <Button size="sm" onClick={handleRunAnomalies} disabled={anomalies.isPending} className="ml-auto">
                 <RefreshCw className={`w-4 h-4 mr-2 ${anomalies.isPending ? "animate-spin" : ""}`} />
-                {anomalies.isPending ? "Analyse..." : "Analyser les écritures"}
+                {anomalies.isPending ? tr("pilotage:ai_insights.analysing") : tr("pilotage:ai_insights.analyse")}
               </Button>
             </div>
 
             {anomalies.data && (
               <>
                 <div className="text-sm text-muted-foreground">
-                  {anomalies.data.total_reviewed} écriture(s) analysée(s) —{" "}
+                  {tr("pilotage:ai_insights.reviewed", { count: anomalies.data.total_reviewed })} —{" "}
                   <span className="font-medium text-foreground">{anomalies.data.anomalies.length}</span>{" "}
-                  anomalie(s) détectée(s)
+                  {tr("pilotage:ai_insights.detected", { count: anomalies.data.anomalies.length })}
                 </div>
                 {anomalies.data.summary && (
                   <p className="text-sm italic text-muted-foreground">{anomalies.data.summary}</p>
@@ -233,7 +238,7 @@ export function AiInsightsPanel() {
                   ))}
                   {anomalies.data.anomalies.length === 0 && (
                     <p className="text-sm text-success text-center py-4">
-                      ✓ Aucune anomalie significative détectée.
+                      {tr("pilotage:ai_insights.no_anomaly")}
                     </p>
                   )}
                 </div>
@@ -242,7 +247,7 @@ export function AiInsightsPanel() {
 
             {!anomalies.data && !anomalies.isPending && (
               <p className="text-sm text-muted-foreground text-center py-6">
-                Cliquez sur « Analyser les écritures » pour examiner la période sélectionnée.
+                {tr("pilotage:ai_insights.analyse_hint")}
               </p>
             )}
           </TabsContent>
@@ -253,6 +258,7 @@ export function AiInsightsPanel() {
 }
 
 function AnomalyCard({ anomaly, currency }: { anomaly: GLAnomaly; currency: string }) {
+  useTranslation("pilotage");
   const [open, setOpen] = useState(false);
   return (
     <div className="border rounded-lg p-3 bg-card">
@@ -276,30 +282,30 @@ function AnomalyCard({ anomaly, currency }: { anomaly: GLAnomaly; currency: stri
         {anomaly.entry_id && (
           <Button asChild variant="ghost" size="sm" className="h-7 px-2">
             <Link to={`/journal/transactions?entry=${anomaly.entry_id}`}>
-              <ExternalLink className="w-3 h-3 mr-1" /> Ouvrir
+              <ExternalLink className="w-3 h-3 mr-1" /> {tr("pilotage:ai_insights.open")}
             </Link>
           </Button>
         )}
       </div>
       <p className="text-sm mt-2">{anomaly.description}</p>
-      <p className="text-xs text-muted-foreground mt-1">💡 {anomaly.recommendation}</p>
+      <p className="text-xs text-muted-foreground mt-1">{RECOMMENDATION_MARK} {anomaly.recommendation}</p>
 
       {anomaly.lines && anomaly.lines.length > 0 && (
         <Collapsible open={open} onOpenChange={setOpen} className="mt-2">
           <CollapsibleTrigger asChild>
             <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
               <ChevronDown className={`w-3 h-3 mr-1 transition-transform ${open ? "rotate-180" : ""}`} />
-              {anomaly.lines.length} ligne(s) journal
+              {tr("pilotage:ai_insights.journal_lines", { count: anomaly.lines.length })}
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className="mt-2">
-            <Table aria-label="Analyses et recommandations">
+            <Table aria-label={tr("pilotage:ai_insights.table")}>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="h-8 text-xs">Compte</TableHead>
-                  <TableHead className="h-8 text-xs">Libellé</TableHead>
-                  <TableHead className="h-8 text-xs text-right">Débit</TableHead>
-                  <TableHead className="h-8 text-xs text-right">Crédit</TableHead>
+                  <TableHead className="h-8 text-xs">{tr("pilotage:ai_insights.account")}</TableHead>
+                  <TableHead className="h-8 text-xs">{tr("pilotage:ai_insights.label")}</TableHead>
+                  <TableHead className="h-8 text-xs text-right">{tr("pilotage:ai_insights.debit")}</TableHead>
+                  <TableHead className="h-8 text-xs text-right">{tr("pilotage:ai_insights.credit")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

@@ -4,6 +4,8 @@ import { fetchTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { AFTER_POSTING } from "@/hooks/use-journal-data";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 export interface GLAccount {
   id: string;
@@ -142,7 +144,7 @@ export function useCreateGLAccount() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["gl-accounts-full"] });
       qc.invalidateQueries({ queryKey: ["gl-accounts"] });
-      toast.success("Compte créé");
+      withCatalog("gl", () => toast.success(tr("gl:messages.account_created")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -160,12 +162,12 @@ export function useUpdateGLAccount() {
         .eq("id", id)
         .select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error("Modification refusée : droit « Paramétrer le plan comptable » requis.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.account_right"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["gl-accounts-full"] });
       qc.invalidateQueries({ queryKey: ["gl-accounts"] });
-      toast.success("Compte mis à jour");
+      withCatalog("gl", () => toast.success(tr("gl:messages.account_updated")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -271,7 +273,7 @@ export function useCloseGLPeriod() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["gl-periods"] });
       qc.invalidateQueries({ queryKey: ["fiscal-calendar"] });
-      toast.success("Période clôturée");
+      withCatalog("gl", () => toast.success(tr("gl:messages.period_closed")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -291,7 +293,7 @@ export function useReopenGLPeriod() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["gl-periods"] });
       qc.invalidateQueries({ queryKey: ["fiscal-calendar"] });
-      toast.success("Période ré-ouverte");
+      withCatalog("gl", () => toast.success(tr("gl:messages.period_reopened_gl")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -314,7 +316,7 @@ export function useReverseJournalEntry() {
     },
     onSuccess: () => {
       for (const k of AFTER_POSTING) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Écriture contre-passée");
+      withCatalog("gl", () => toast.success(tr("gl:messages.entry_reversed")));
     },
     onError: (e: any) => toast.error(e.message),
   });

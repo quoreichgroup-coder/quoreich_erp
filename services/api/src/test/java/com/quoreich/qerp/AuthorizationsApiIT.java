@@ -187,7 +187,7 @@ class AuthorizationsApiIT {
     String url = "/api/v1/authorizations/members/" + CAISSIER + "/name";
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(ADMIN))))
         .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].email").value("caissier@alpha.invalid"))
-        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].fullName").value("Sans nom"));
+        .andExpect(jsonPath("$.users[?(@.id == '" + CAISSIER + "')].fullName").value(""));
     // Un membre ordinaire lit les noms, jamais les adresses.
     mockMvc.perform(get("/api/v1/authorizations").with(jwt().jwt(b -> b.subject(COMPTABLE))))
         .andExpect(jsonPath("$.users[?(@.email != null)]").isEmpty());

@@ -4,58 +4,62 @@ import { ArrowRight, BarChart3 } from "lucide-react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { lazyValue } from "@/i18n/lazy-value";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 /*
  * Centre de rapports : point d'entrée vers les rapports réels de chaque module (lus dans la base, exportables en
  * Excel / CSV / PDF depuis leur écran). La page affichait auparavant un bilan, un compte de résultat et des rapports
  * planifiés de démonstration.
  */
-const GROUPS: { title: string; reports: { to: string; title: string; text: string }[] }[] = [
+const GROUPS = lazyValue((): { title: string; reports: { to: string; title: string; text: string }[] }[] => [
   {
-    title: "Comptabilité et finance",
+    title: tr("pilotage:reports.finance"),
     reports: [
-      { to: "/journal/reporting", title: "États financiers et grand livre", text: "Bilan et compte de résultat SYSCOHADA par rubriques, balance, grand livre, journaux" },
-      { to: "/treasury/reporting", title: "Trésorerie", text: "Positions, mouvements, rapprochements" },
-      { to: "/budget/reporting", title: "Budget", text: "Budget / réalisé, par section, mensuel, comparaison de versions" },
-      { to: "/assets/reporting", title: "Immobilisations", text: "Registre, amortissements, cessions" },
-      { to: "/cockpit/consolidated", title: "Consolidation", text: "Indicateurs et tendances des sociétés accessibles" },
+      { to: "/journal/reporting", title: tr("pilotage:reports.gl"), text: tr("pilotage:reports.gl_text") },
+      { to: "/treasury/reporting", title: tr("pilotage:shared.treasury"), text: tr("pilotage:reports.treasury_text") },
+      { to: "/budget/reporting", title: tr("pilotage:reports.budget"), text: tr("pilotage:reports.budget_text") },
+      { to: "/assets/reporting", title: tr("pilotage:reports.assets"), text: tr("pilotage:reports.assets_text") },
+      { to: "/cockpit/consolidated", title: tr("pilotage:reports.consolidation"), text: tr("pilotage:reports.consolidation_text") },
     ],
   },
   {
-    title: "Ventes et clients",
+    title: tr("pilotage:reports.sales_group"),
     reports: [
-      { to: "/receivables/aging", title: "Balance âgée clients", text: "Créances par ancienneté" },
-      { to: "/receivables/reporting", title: "Comptes clients", text: "Factures, encaissements, avoirs, relevés" },
-      { to: "/sales/reporting", title: "Ventes", text: "Devis, commandes, livraisons" },
-      { to: "/crm/reporting", title: "CRM", text: "Opportunités et activité commerciale" },
+      { to: "/receivables/aging", title: tr("pilotage:reports.aging"), text: tr("pilotage:reports.aging_text") },
+      { to: "/receivables/reporting", title: tr("pilotage:reports.receivables"), text: tr("pilotage:reports.receivables_text") },
+      { to: "/sales/reporting", title: tr("pilotage:reports.sales"), text: tr("pilotage:reports.sales_text") },
+      { to: "/crm/reporting", title: "CRM", text: tr("pilotage:reports.crm_text") },
     ],
   },
   {
-    title: "Achats et stocks",
+    title: tr("pilotage:reports.purchasing_group"),
     reports: [
-      { to: "/payables/reporting", title: "Comptes fournisseurs", text: "Factures, règlements, balance âgée" },
-      { to: "/procurement/reporting", title: "Achats", text: "Dépenses par fournisseur et catégorie, délais, respect des dates" },
-      { to: "/inventory/reporting", title: "Stocks", text: "Valorisation, mouvements, inventaires" },
-      { to: "/expenses/reporting", title: "Notes de frais", text: "Par salarié, catégorie, projet" },
+      { to: "/payables/reporting", title: tr("pilotage:reports.payables"), text: tr("pilotage:reports.payables_text") },
+      { to: "/procurement/reporting", title: tr("pilotage:reports.purchasing"), text: tr("pilotage:reports.purchasing_text") },
+      { to: "/inventory/reporting", title: tr("pilotage:reports.inventory"), text: tr("pilotage:reports.inventory_text") },
+      { to: "/expenses/reporting", title: tr("pilotage:reports.expenses"), text: tr("pilotage:reports.expenses_text") },
     ],
   },
   {
-    title: "Ressources humaines et gouvernance",
+    title: tr("pilotage:reports.governance_group"),
     reports: [
-      { to: "/hr/reporting", title: "RH et paie", text: "Effectifs, cycles de paie, masse salariale" },
-      { to: "/projects/reporting", title: "Projets", text: "Budget, engagé, réalisé par projet" },
-      { to: "/compliance/reporting", title: "Conformité", text: "Contrôles, tests, constats" },
-      { to: "/risk/reporting", title: "Risques", text: "Registre, cartographie, actions" },
+      { to: "/hr/reporting", title: tr("pilotage:reports.hr"), text: tr("pilotage:reports.hr_text") },
+      { to: "/projects/reporting", title: tr("pilotage:reports.projects"), text: tr("pilotage:reports.projects_text") },
+      { to: "/compliance/reporting", title: tr("pilotage:reports.compliance"), text: tr("pilotage:reports.compliance_text") },
+      { to: "/risk/reporting", title: tr("pilotage:reports.risks"), text: tr("pilotage:reports.risks_text") },
     ],
   },
-];
+]);
 
 export default function Reports() {
+  useTranslation("pilotage");
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: "Pilotage" }, { label: "Centre de rapports" }]} />
-      <GuidanceBanner message="Chaque rapport est calculé à partir des données de la société et s'exporte en Excel, CSV ou PDF depuis son écran." />
-      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2"><BarChart3 className="w-5 h-5" /> Centre de rapports</span>} />
+      <Breadcrumb items={[{ label: tr("pilotage:reports.breadcrumb") }, { label: tr("common:palette.reports") }]} />
+      <GuidanceBanner message={tr("pilotage:reports.description")} />
+      <PageHeader title={<span className="inline-flex flex-wrap items-center gap-2"><BarChart3 className="w-5 h-5" /> {tr("common:palette.reports")}</span>} />
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4" data-testid="reports-hub">
         {GROUPS.map((g) => (
           <div key={g.title} className="bg-card rounded-lg border border-border overflow-hidden">

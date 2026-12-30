@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { moduleRpc } from "@/api/rpc";
+import { formatDate } from "@/lib/locale-format";
 
 export type TrendPoint = {
   month: string; // YYYY-MM
@@ -29,7 +30,7 @@ export function useConsolidatedTrends(tenantIds: string[], months: TrendMonths =
       if (error) throw error;
       return (data ?? []).map((row) => ({
         month: row.month,
-        label: new Date(`${row.month}-01T00:00:00Z`).toLocaleDateString("fr-FR", { month: "short", year: "2-digit", timeZone: "UTC" }),
+        label: formatDate(`${row.month}-01`, undefined, { month: "short", year: "2-digit" }),
         revenue: Number(row.revenue), expenses: Number(row.expenses), netProfit: Number(row.net_profit),
         cashBalance: row.cash_balance == null ? null : Number(row.cash_balance),
       }));

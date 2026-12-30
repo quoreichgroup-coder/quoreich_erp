@@ -16,7 +16,7 @@ import { downtimeStopsKey } from "@/hooks/use-downtime-stops";
 import { notifyDone } from "@/lib/maintenance-feedback";
 import type { DowntimeMaster, DowntimeRules } from "@/lib/downtime-master";
 
-const TABS = ["calculation", "entry", "approval"] as const;
+const TABS = ["calculation", "entry", "approval", "alerts"] as const;
 
 /** Règles de la société : calcul des indicateurs et saisie des arrêts. */
 export function DowntimeRulesCard({ tenant, canEdit }: { tenant: string; canEdit: boolean }) {
@@ -33,7 +33,7 @@ function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit
   const { saved } = useUnsavedZone();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((value) => value === params.get("tab")) ?? "calculation";
-  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? ""), long_stop_hours: String(rules.long_stop_hours ?? "") });
+  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? ""), long_stop_hours: String(rules.long_stop_hours ?? ""), alert_open_stop_hours: String(rules.alert_open_stop_hours ?? ""), alert_shift_hours: String(rules.alert_shift_hours ?? "") });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -87,6 +87,11 @@ function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit
         <div className="max-w-sm"><Label htmlFor="dt-r-long">{t("rules.long_stop_hours")}</Label>
           <Input id="dt-r-long" type="number" min={1} max={8760} placeholder={t("rules.noCheck")} value={form.long_stop_hours} onChange={(event) => setForm({ ...form, long_stop_hours: event.target.value })} /></div>
         {check("publication_second_person")}
+      </TabsContent>
+      <TabsContent value="alerts" className="grid gap-4 sm:grid-cols-2">
+        <p className="text-sm text-muted-foreground sm:col-span-2">{t("rules.alertsHelp")}</p>
+        {(["alert_open_stop_hours", "alert_shift_hours"] as const).map((name) => <div key={name}><Label htmlFor={`dt-r-${name}`}>{t(`rules.${name}`)}</Label>
+          <Input id={`dt-r-${name}`} type="number" min={1} max={8760} placeholder={t("rules.noAlert")} value={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.value })} /></div>)}
       </TabsContent>
     </Tabs>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

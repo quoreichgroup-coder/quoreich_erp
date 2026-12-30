@@ -123,6 +123,7 @@ public final class PostgresFixture {
     registry.add("qerp.rates.bceao-enabled", () -> false);
     // Ni calcul préventif automatique pendant les tests (V401) : les tests l'appellent explicitement.
     registry.add("qerp.maintenance.scheduler-enabled", () -> false);
+    registry.add("qerp.downtime.alerts-enabled", () -> false);
     // Les migrations : rôle propriétaire, distinct. Spring Boot fabrique pour
     // Flyway une seconde source de données à partir de ces trois propriétés.
     registry.add("spring.flyway.url", () -> urlOf(databaseName));
