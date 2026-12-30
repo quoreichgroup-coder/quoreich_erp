@@ -22,7 +22,6 @@ export function ProcurementControlSettings() {
   const update = useUpdateProcurementSettings();
   const { data: access } = useMyAccess();
   const canEdit = (access?.permissions ?? []).includes("procurement.settings");
-  const [dual, setDual] = useState(true);
   const [methods, setMethods] = useState<string[]>(["bank_transfer"]);
   const [grace, setGrace] = useState("0");
   const [lead, setLead] = useState("0");
@@ -37,8 +36,7 @@ export function ProcurementControlSettings() {
   useEffect(() => {
     if (!s || loadedFor.current === s.id) return;
     loadedFor.current = s.id;
-    setDual(s.bank_dual_control ?? true);
-    setMethods(s.bank_control_methods ?? ["bank_transfer"]);
+    setMethods([...new Set(["bank_transfer", ...(s.bank_control_methods ?? [])])]);
     setGrace(String(s.followup_grace_days ?? 0));
     setLead(String(s.default_lead_time_days ?? 0));
     setInclReq(s.replenishment_include_requisitions ?? true);
@@ -51,8 +49,7 @@ export function ProcurementControlSettings() {
   const [grni, setGrni] = useState(false);
   const g = Number(grace), l = Number(lead);
   const error = !Number.isInteger(g) || g < 0 || g > 365 ? t("controls.tolerance_0_365_days")
-    : !Number.isInteger(l) || l < 0 || l > 3650 ? t("controls.default_lead_time_0_3")
-    : dual && methods.length === 0 ? t("controls.select_least_one_controlled_payment") : null;
+    : !Number.isInteger(l) || l < 0 || l > 3650 ? t("controls.default_lead_time_0_3") : null;
 
   const row = (id: string, label: string, help: string, checked: boolean, set: (v: boolean) => void) => (
     <div className="flex items-center justify-between gap-3 p-3 border border-border rounded">
@@ -66,14 +63,18 @@ export function ProcurementControlSettings() {
       <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("shared.controls_and_follow_up")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3">
         {!canEdit && <p className="text-xs text-muted-foreground">{t("controls.read_only_edit_purchasing_settings")}</p>}
-        {row("set-dual", t("controls.dual_control_bank_details"),
-          t("controls.changed_account_bic_validated_another"), dual, setDual)}
-        <fieldset className="p-3 border border-border rounded space-y-2" disabled={!canEdit || !s || !dual}>
+        {/* Obligatoire pour les virements (V613) : la base refuse de le couper. */}
+        <div className="flex items-center justify-between gap-3 p-3 border border-border rounded">
+          <div><Label htmlFor="set-dual" className="text-xs font-medium">{t("controls.dual_control_bank_details")}</Label>
+            <p className="text-[11px] text-muted-foreground">{t("controls.changed_account_bic_validated_another")} {t("controls.dual_control_mandatory")}</p></div>
+          <Switch id="set-dual" checked disabled aria-label={t("controls.dual_control_bank_details")} />
+        </div>
+        <fieldset className="p-3 border border-border rounded space-y-2" disabled={!canEdit || !s}>
           <legend className="text-xs font-medium px-1">{t("controls.payment_methods_subject_dual_control")}</legend>
           <div className="flex flex-wrap gap-4">
             {METHODES.map(([v, lbl]) => (
               <label key={v} className="min-h-11 flex items-center gap-1.5 text-xs">
-                <input type="checkbox" checked={methods.includes(v)}
+                <input type="checkbox" checked={methods.includes(v)} disabled={v === "bank_transfer"}
                   onChange={(e) => setMethods(e.target.checked ? [...methods, v] : methods.filter((m) => m !== v))} />{lbl}
               </label>
             ))}
@@ -99,7 +100,7 @@ export function ProcurementControlSettings() {
         {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
         {canEdit && (
           <Button size="sm" disabled={!!error || update.isPending || !s?.id} onClick={() => update.mutate({
-            id: s.id, bank_dual_control: dual, bank_control_methods: methods, followup_grace_days: g, default_lead_time_days: l,
+            id: s.id, bank_control_methods: methods, followup_grace_days: g, default_lead_time_days: l,
             replenishment_include_requisitions: inclReq, replenishment_include_reservations: inclRes, replenishment_include_production: inclProd, grni_on_receipt: grni,
             service_acceptance_second_person: serviceSecond,
           })}>{t("common:actions.save")}</Button>

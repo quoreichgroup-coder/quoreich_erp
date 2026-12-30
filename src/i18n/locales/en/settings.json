@@ -252,5 +252,13 @@
       "disabled": "Switched off",
       "suspended": "Switched off with the module"
     }
+  },
+  "approval_separation": {
+    "label": "Who cannot approve a document",
+    "author_and_editors": "The author and anyone who edited it",
+    "author": "The author only",
+    "none": "Nobody: authors can approve their own documents",
+    "hint": "Saved as soon as you choose, and recorded in the authorisation journal.",
+    "admin_only": "Only the company administrator changes this rule."
   }
 }

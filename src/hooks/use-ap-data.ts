@@ -1,3 +1,4 @@
+import { moduleRpc } from "@/api/rpc";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -66,6 +67,12 @@ export interface APInvoice {
   approval_status: string;
   created_by: string;
   created_at: string;
+  po_id?: string | null;
+  /** V610 : personnes qui ont modifié la pièce ; V612 : dérogation au rapprochement à trois voies. */
+  edited_by?: string[] | null;
+  match_waived_by?: string | null;
+  match_waived_at?: string | null;
+  match_waiver_reason?: string | null;
   /** V513 : lot de saisie (vide sur les factures antérieures et les dettes reprises). */
   entry_batch_id?: string | null;
   /** V476 : dépassement de budget signalé à la soumission (facture sans commande) et dérogation accordée. */
@@ -346,33 +353,7 @@ export function useUpdateAPGeneralSettings() {
       if (error) throw error;
       if (!data?.length) throw await catalogError("payables", () => tr("payables:messages.settings_refused"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-general-settings"] }); withCatalog("payables", () => toast.success(tr("payables:messages.settings_updated"))); },
-    onError: (e: any) => toast.error(e.message),
-  });
-}
-
-// Numbering
-export function useAPNumberingSeries() {
-  return useQuery({
-    queryKey: ["ap-numbering-series"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`${AP}/settings/numbering`);
-      await ensureAPSeed();
-      const { data, error } = await sb.from("ap_numbering_series").select("*").order("doc_type");
-      if (error) throw error;
-      return data || [];
-    },
-  });
-}
-export function useUpdateAPNumberingSeries() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, ...updates }: any) => {
-      if (isApiEnabled()) { await apiPatch(`${AP}/settings/numbering/${id}`, updates); return; }
-      const { error } = await sb.from("ap_numbering_series").update(updates).eq("id", id);
-      if (error) throw error;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-numbering-series"] }); withCatalog("payables", () => toast.success(tr("payables:messages.series_updated"))); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ap-general-settings"] }); qc.invalidateQueries({ queryKey: ["ap-payment-methods"] }); withCatalog("payables", () => toast.success(tr("payables:messages.settings_updated"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -440,20 +421,6 @@ export function useUpsertAPWithholdingRate() {
       withCatalog("payables", () => toast.success(tr("payables:messages.rate_saved")));
     },
     onError: (e: any) => toast.error(e.message),
-  });
-}
-
-// Notification rules
-export function useAPNotificationRules() {
-  return useQuery({
-    queryKey: ["ap-notification-rules"],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`${AP}/settings/notification-rules`);
-      await ensureAPSeed();
-      const { data, error } = await sb.from("ap_notification_rules").select("*").order("created_at");
-      if (error) throw error;
-      return data || [];
-    },
   });
 }
 
@@ -637,6 +604,36 @@ export function useSubmitAPInvoice() {
       return data as number;
     },
     onSuccess: (levels) => { invalidateAP(qc); withCatalog("payables", () => toast.success(tr("payables:messages.invoice_submitted", { count: Number(levels) }))); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Rappel en brouillon d'une facture soumise, par son auteur (V615). */
+export function useRecallAPInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (isApiEnabled()) { await apiPost(`${AP}/invoices/${id}/recall`, {}); return; }
+      const { error } = await (supabase as any).rpc("ap_invoice_recall", { _id: id });
+      if (error) throw error;
+    },
+    onSuccess: () => { invalidateAP(qc); withCatalog("payables", () => toast.success(tr("payables:messages.invoice_recalled"))); },
+    onError: (e: any) => toast.error(e.message),
+  });
+}
+
+/** Écart de rapprochement accepté sur une facture, avant sa soumission, par une autre personne (V612). */
+export function useWaiveAPMatch() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, reason }: { id: string; reason: string }) => {
+      const { error } = await moduleRpc("ap", "ap_invoice_waive_match", { _id: id, _reason: reason });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      invalidateAP(qc); qc.invalidateQueries({ queryKey: ["match-decisions"] });
+      withCatalog("payables", () => toast.success(tr("payables:messages.variance_accepted")));
+    },
     onError: (e: any) => toast.error(e.message),
   });
 }

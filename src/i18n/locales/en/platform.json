@@ -173,7 +173,8 @@
       "permission_granted": "Right granted",
       "permission_removed": "Right removed",
       "role_assigned": "Role assigned",
-      "role_revoked": "Role removed"
+      "role_revoked": "Role removed",
+      "approval_separation_changed": "Entry / approval separation changed"
     },
     "invitation_status": {
       "active": "Active",

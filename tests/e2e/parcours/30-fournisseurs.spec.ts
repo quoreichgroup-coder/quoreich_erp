@@ -2,7 +2,7 @@ import { test, expect, type Page, type Browser } from "@playwright/test";
 import { identifiants, RUN, surveiller, dernierToast, aujourdhui } from "./outils";
 import { champ, ligne } from "./champs";
 import {
-  creerFournisseur, assurerPlanComptable, pageApprobateur, parametresFournisseurs, approuverFactureFournisseur,
+  creerFournisseur, assurerPlanComptable, assurerRoleApprobateur, pageApprobateur, parametresFournisseurs, approuverFactureFournisseur,
 } from "./actions";
 
 /*
@@ -200,6 +200,61 @@ test("chaîne complète : commande → réception → facture hors tolérance re
     testInfo.annotations.push({ type: "règlement", description: await dernierToast(page) });
     await expect(p).toBeHidden();
     await expect(ligne(page, numero).getByRole("button", { name: /Pay/ })).toHaveCount(0);
+
+    await obs.joindre(testInfo);
+    expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+  });
+
+// V612 et V615 : l'écart accepté par une autre personne laisse passer la facture ; l'auteur la rappelle, puis la soumet à nouveau.
+test("écart de prix accepté par un tiers depuis la facture, soumise, rappelée en brouillon par l'auteur, resoumise puis approuvée",
+  async ({ page, browser }, testInfo) => {
+    const obs = surveiller(page);
+    const base = testInfo.project.use.baseURL;
+    const fournisseur = `${RUN} Fournisseur écart`;
+    const numero = `FF-${RUN}-EC`;
+
+    obs.etape("prérequis : commande réceptionnée, tiers habilité au rapprochement");
+    await assurerPlanComptable(page);
+    await assurerTva18(page);
+    await parametresFournisseurs(page, "mandatory", true);
+    await assurerRoleApprobateur(browser, base, page, "Approbateur rapprochement 3 voies");
+    await creerFournisseur(page, fournisseur);
+    const commande = await commandeReceptionnee(page, browser, base, fournisseur);
+
+    obs.etape("facture à 12 000 au lieu de 10 000 : refusée ; l'auteur ne peut pas accepter son propre écart");
+    obs.refusAttendu(/QG008.*Rapprochement à 3 voies/);
+    await nouvelleFacture(page, fournisseur, numero, "12000", "12960", commande);
+    await ligne(page, numero).getByRole("button", { name: "Soumettre" }).click();
+    const refus = page.locator("[data-sonner-toast]").filter({ hasText: "Rapprochement à 3 voies" });
+    await expect(refus).toBeVisible();
+    await page.mouse.move(0, 0);
+    await refus.waitFor({ state: "hidden" });
+    await ligne(page, numero).locator("td").nth(1).click();
+    const panneau = page.getByRole("dialog", { name: `Facture ${numero}` });
+    await expect(panneau.getByRole("button", { name: "Soumettre à l'approbation" })).toBeVisible();
+    await expect(panneau.getByRole("button", { name: "Accepter l'écart" })).toHaveCount(0);
+
+    obs.etape("le tiers accepte l'écart avec un motif");
+    const { ctx, page: pa } = await pageApprobateur(browser, base);
+    await pa.goto("/payables/transactions");
+    await ligne(pa, numero).locator("td").nth(1).click();
+    const pt = pa.getByRole("dialog", { name: `Facture ${numero}` });
+    await pt.getByRole("button", { name: "Accepter l'écart" }).click();
+    const motif = `Hausse du transport ${RUN}`;
+    await pa.getByLabel(/Motif de l'acceptation de l'écart/).fill(motif);
+    await pa.keyboard.press("Enter");
+    await expect(pt.getByRole("region", { name: "En-tête", exact: true })).toContainText(motif);
+    await expect(pt.getByRole("button", { name: "Accepter l'écart" })).toHaveCount(0);
+    await ctx.close();
+
+    obs.etape("soumise, rappelée en brouillon, puis soumise à nouveau");
+    await page.goto("/payables/transactions");
+    await soumettreParAuteur(page, numero);
+    await ligne(page, numero).getByRole("button", { name: "Rappeler en brouillon" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer" }).click();
+    await expect(ligne(page, numero)).toContainText("Brouillon");
+    await soumettreParAuteur(page, numero);
+    await approuverFactureFournisseur(browser, base, numero);
 
     await obs.joindre(testInfo);
     expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
