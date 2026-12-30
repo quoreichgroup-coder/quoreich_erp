@@ -44,8 +44,10 @@ public class ShipmentTracker {
   private static final Logger log = LoggerFactory.getLogger(ShipmentTracker.class);
   private static final ObjectMapper JSON = new ObjectMapper();
   private static final Pattern CURSOR = Pattern.compile("[?&]cursor=([^&>\\s\"]+)");
-  private static final int MAX_PAGES = 5;
-  private static final int BATCH = 20;
+  private static final int MAX_PAGES = 20;
+  // Peu à la fois : le bail d'un quart d'heure couvre la lecture de tout le lot, même chez une source lente.
+  private static final int BATCH = 5;
+  private static final int MAX_BATCHES = 40;
 
   private final JdbcTemplate jdbc;
   private final TransactionTemplate tx;
@@ -68,23 +70,39 @@ public class ShipmentTracker {
   /** Lit les suivis à échéance, d'un seul dossier si {@code importFile} est donné. À appeler hors du contexte d'un utilisateur. */
   public int run(UUID importFile) {
     TenantContextHolder.clear();
-    List<String> due = tx.execute(s -> jdbc.queryForList("SELECT public.shipment_tracking_claim(?, ?::uuid)::text", String.class, BATCH,
-        importFile == null ? null : importFile.toString()));
     int events = 0;
-    for (String row : due == null ? List.<String>of() : due) {
-      JsonNode job = JSON.readTree(row);
-      Answer a = read(job);
-      ObjectNode result = JSON.createObjectNode().put("outcome", a.outcome()).put("external_id", a.externalId()).put("message", a.message());
-      if (a.payload() != null) result.set("payload", a.payload());
-      try {
-        String stored = tx.execute(s -> jdbc.queryForObject("SELECT public.shipment_tracking_store(?::uuid, ?::jsonb)::text", String.class,
-            job.path("id").asString(), result.toString()));
-        events += JSON.readTree(stored).path("added").asInt(0);
-      } catch (RuntimeException e) {
-        log.warn("Suivi {} non enregistré : {}", job.path("id").asString(), e.getMessage());
-      }
+    for (int batch = 0; batch < MAX_BATCHES; batch++) {
+      List<String> due = tx.execute(s -> jdbc.queryForList("SELECT public.shipment_tracking_claim(?, ?::uuid)::text", String.class, BATCH,
+          importFile == null ? null : importFile.toString()));
+      if (due == null || due.isEmpty()) break;
+      for (String row : due) events += track(JSON.readTree(row));
+      if (due.size() < BATCH) break;
     }
     return events;
+  }
+
+  private int track(JsonNode job) {
+    Answer a = read(job);
+    ObjectNode result = JSON.createObjectNode().put("lease", job.path("lease").asString()).put("outcome", a.outcome()).put("external_id", a.externalId()).put("message", a.message());
+    if (a.payload() != null) result.set("payload", a.payload());
+    try {
+      return store(job, result);
+    } catch (RuntimeException e) {
+      log.warn("Suivi {} non enregistré : {}", job.path("id").asString(), e.getClass().getSimpleName());
+      // La réponse n'entre pas en base : sans cet état, le suivi serait relu tous les quarts d'heure, et l'inscription payante refaite.
+      result.remove("payload");
+      try {
+        return store(job, result.put("outcome", "error").put("message", "Réponse illisible"));
+      } catch (RuntimeException again) {
+        log.warn("Suivi {} : état non enregistré ({})", job.path("id").asString(), again.getClass().getSimpleName());
+        return 0;
+      }
+    }
+  }
+
+  private int store(JsonNode job, ObjectNode result) {
+    String stored = tx.execute(s -> jdbc.queryForObject("SELECT public.shipment_tracking_store(?::uuid, ?::jsonb)::text", String.class, job.path("id").asString(), result.toString()));
+    return JSON.readTree(stored).path("added").asInt(0);
   }
 
   private Answer read(JsonNode job) {
@@ -161,6 +179,8 @@ public class ShipmentTracker {
       Matcher next = CURSOR.matcher(res.headers().firstValue("Next-Page").orElse(""));
       if (!next.find() || next.group(1).equals(cursor)) break;
       cursor = next.group(1);
+      // Une liste tronquée effacerait des étapes connues : mieux vaut ne rien enregistrer.
+      if (page == MAX_PAGES - 1) return Answer.failure("error", "Réponse trop longue");
     }
     if (events.isEmpty()) return Answer.failure("not_found", "Référence inconnue de la source");
     return new Answer("ok", null, null, JSON.createObjectNode().set("events", events));

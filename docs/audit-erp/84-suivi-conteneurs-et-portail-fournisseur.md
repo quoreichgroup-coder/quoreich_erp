@@ -1,6 +1,6 @@
 # 84. Suivi automatique des conteneurs et portail fournisseur
 
-**État : 30/12/2026. Conception des lots 9 et 10. Aucun code écrit.** Périmètre MVP Achats et fournisseurs.
+**État : 30/12/2026. Lot 9 codé (V656), pas en production. Lot 10 : conception seulement.** Périmètre MVP Achats et fournisseurs.
 
 ## Lot 9 : suivi automatique des conteneurs
 
@@ -36,6 +36,41 @@ Sources : [ShipsGo, document de l'API](https://api.shipsgo.com/docs/v2), [ShipsG
 6. **Clé du prestataire** : jamais relue par un utilisateur, comme aujourd'hui.
 
 Le suivi à la main et par fichier reste disponible. Sans abonnement, rien ne change.
+
+### Réalisé (V656)
+
+La conception partait de ShipsGo seul. Le propriétaire a demandé une source non payante. Il n'existe pas de logiciel libre qui fournisse ces données : elles appartiennent aux compagnies. Le lot lit donc aussi les compagnies en direct, au format ouvert DCSA 2.2.
+
+| Source | Accès | Coût connu au 30/12/2026 |
+|---|---|---|
+| Maersk | Clé et code secret, compte client | « Certaines API sont gratuites, d'autres payantes » ([Maersk](https://www.maersk.com/support/faqs/do-i-need-to-pay-to-use-your-api)). Le suivi n'est pas précisé |
+| CMA CGM | Clé | Non confirmé |
+| Hapag-Lloyd | Clé et code secret | Non confirmé |
+| ShipsGo | Clé | 500 crédits pour 1 000 $, soit 2 $ par expédition. Trois crédits offerts, validité un an (capture du propriétaire). Accès API compris ou non : à confirmer |
+
+| Point | Choix |
+|---|---|
+| Adresses | Table de référence `shipment_tracking_providers`, jamais saisies : une société ne peut pas faire appeler une adresse de son choix |
+| Clés | `shipment_tracking_sources`, illisible par tout utilisateur. `shipment_tracking_options()` dit seulement si une clé est posée |
+| Source d'un dossier | Celle de la compagnie du dossier, sinon ShipsGo, sinon la seule raccordée |
+| Référence | Le connaissement, un seul crédit. Sans lui, un suivi par conteneur |
+| Lecture | `shipment_tracking_claim` réserve, le serveur lit, `shipment_tracking_store` interprète. Java et la fonction `shipment-tracking` partagent donc les mêmes règles |
+| Transbordement | Port final annoncé par la source, sinon un départ postérieur. L'arrivée démentie rend le dossier « en transit ». Vaut aussi pour la réception V134 |
+| Estimation remplacée | L'ancienne ligne disparaît, `initial_eta` garde la première date annoncée |
+| Clé refusée | La source se bloque jusqu'à une nouvelle clé : aucun appel inutile |
+| Réception directe ShipsGo | Non retenue : la lecture périodique suffit, sur site comme dans le nuage |
+| Une lecture à la fois | Bail d'un quart d'heure (`lease`) : deux serveurs ou deux clics n'inscrivent pas deux fois, une réponse tardive est ignorée |
+| Relecture | Une étape connue n'est jamais réinsérée : une date corrigée à la main reste. Vaut aussi pour la réception V134 |
+| Fin du suivi | Quand chaque conteneur annoncé est sorti et que plus rien n'est prévu |
+| Transferts de transit automatiques (V132) | Faits au nom de la personne qui a demandé le suivi. Un dossier inscrit sans clic n'en déclenche pas |
+| Connaissement | Saisi ou modifié dans l'onglet Suivi, tant que le suivi ne tourne pas. Un dossier ouvert par l'approbation de la commande n'avait aucun champ pour le recevoir |
+| Réglages | `import_settings.tracking_refresh_hours` (6), `tracking_auto_start` (éteint) |
+
+**Non vérifié :** aucune vraie clé n'a servi. Les formats viennent de la documentation publique ; les adresses de CMA CGM et de Hapag-Lloyd répondent « non autorisé » sans clé, celle de Maersk refuse l'appel. Le préfixe « MAEU » retiré du connaissement Maersk est une hypothèse. Un essai avec un vrai connaissement reste à faire.
+
+**Mise en service :** sur site, rien à régler (`qerp.purchasing.tracking-enabled=false` arrête la lecture). Dans le nuage, publier la fonction `shipment-tracking`, poser `SHIPMENT_TRACKING_SECRET` et programmer un appel toutes les dix minutes ; sans planificateur, seul le bouton lit.
+
+Essais : `SuiviConteneursIT`, `shipment-auto-tracking.test.ts`, `achats-suivi-conteneurs.spec.ts`, parcours 171 (`E2E_SUIVI`, fausse source).
 
 ## Lot 10 : portail fournisseur
 

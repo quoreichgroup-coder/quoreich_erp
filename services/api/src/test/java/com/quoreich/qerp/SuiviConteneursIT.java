@@ -273,6 +273,71 @@ class SuiviConteneursIT {
     assertThat(suivi(a)).as("une réponse tardive ne relance pas un suivi arrêté").isEqualTo("stopped:MSCU1234567 stopped:TGHU7654321");
   }
 
+  private static String conteneur(String numero, String... mouvements) {
+    return "{\"number\":\"" + numero + "\",\"movements\":[" + String.join(",", mouvements) + "]}";
+  }
+
+  private static Reply voyage(String... conteneurs) {
+    return new Reply(200, "{\"shipment\":{\"id\":9,\"status\":\"SAILING\",\"containers\":[" + String.join(",", conteneurs) + "]}}", null);
+  }
+
+  @Test
+  @DisplayName("Relecture sans rejeu, deux conteneurs, réponse illisible, bail, clé remplacée pendant la lecture")
+  void robustesse() throws SQLException {
+    as(U, "SELECT shipment_tracking_source_save('shipsgo', true, 'cle')");
+    String file = dossier("BL-ROBUSTE", null, null);
+    as(U, "SELECT shipment_tracking_start('" + file + "')");
+    REPLIES.put("POST /v2/ocean/shipments", new Reply(200, "{\"shipment\":{\"id\":9}}", null));
+    // Sortie de terminal avant tout trajet : retrait au départ, pas une livraison.
+    String a = mouvement("DEPA", "ACT", "CNNGB", "2031-05-10");
+    REPLIES.put("GET /v2/ocean/shipments/9", voyage(conteneur("CMAU1234567", mouvement("GTOT", "ACT", "CNNGB", "2031-05-01"), a, mouvement("ARRV", "EST", "CIABJ", "2031-06-25")),
+        conteneur("CMAU7654321", mouvement("DEPA", "EST", "CNNGB", "2031-05-20"))));
+    tracker.run(null);
+    assertThat(texte("SELECT status || ' ' || etd || ' ' || eta FROM import_files WHERE id = '" + file + "'")).isEqualTo("in_transit 2031-05-10 2031-06-25");
+    assertThat(etapes(file)).doesNotContain("GATE_OUT");
+    // Une date corrigée à la main survit à une relecture sans nouveauté.
+    owner("UPDATE import_files SET eta = '2031-06-28' WHERE id = '" + file + "'");
+    echeance();
+    assertThat(tracker.run(null)).isZero();
+    assertThat(texte("SELECT eta::text FROM import_files WHERE id = '" + file + "'")).isEqualTo("2031-06-28");
+
+    // Premier conteneur sorti, second encore attendu : le suivi continue, et son départ ne dément pas l'arrivée du premier.
+    echeance();
+    REPLIES.put("GET /v2/ocean/shipments/9", voyage(conteneur("CMAU1234567", a, mouvement("ARRV", "ACT", "CIABJ", "2031-06-24"), mouvement("GTOT", "ACT", "CIABJ", "2031-06-26")),
+        conteneur("CMAU7654321", mouvement("DEPA", "ACT", "CNNGB", "2031-06-25"))));
+    tracker.run(null);
+    assertThat(suivi(file)).isEqualTo("active:BL-ROBUSTE");
+    assertThat(etapes(file)).contains("ARRIVED:actual:06-24:CIABJ");
+
+    // Date impossible et caractère nul : état lisible, prochaine lecture espacée, pas de nouvelle inscription.
+    echeance();
+    REPLIES.put("GET /v2/ocean/shipments/9", voyage(conteneur("CMAU1234567", "{\"event\":\"DEPA\",\"status\":\"ACT\",\"timestamp\":\"2031-13-45T99:99:00\"}")));
+    tracker.run(null);
+    assertThat(suivi(file)).isEqualTo("active:BL-ROBUSTE");
+    echeance();
+    REPLIES.put("GET /v2/ocean/shipments/9", voyage(conteneur("a\\u0000b", a)));
+    tracker.run(null);
+    assertThat(suivi(file)).isEqualTo("error:BL-ROBUSTE");
+    assertThat(texte("SELECT (next_check_at > now() + interval '5 hours' AND lease IS NULL)::text FROM shipment_trackings")).isEqualTo("true");
+    assertThat(CALLS.stream().filter(c -> c.startsWith("POST"))).hasSize(1);
+
+    // Une lecture en cours ne se double pas, et seule celle qui tient le bail enregistre.
+    echeance();
+    String job = texte("SELECT shipment_tracking_claim()::text");
+    owner("UPDATE shipment_trackings SET last_checked_at = NULL");
+    as(U, "SELECT shipment_tracking_refresh('" + file + "')");
+    assertThat(texte("SELECT count(*) FROM shipment_tracking_claim()")).isEqualTo("0");
+    String id = texte("SELECT id::text FROM shipment_trackings");
+    owner("SELECT shipment_tracking_store('" + id + "', '{\"outcome\":\"refused\",\"lease\":\"autre\"}')");
+    assertThat(suivi(file)).isEqualTo("error:BL-ROBUSTE");
+    // Le refus de l'ancienne clé arrive après la nouvelle : la source reste ouverte.
+    as(U, "SELECT shipment_tracking_source_save('shipsgo', true, 'nouvelle')");
+    String bail = job.replaceAll("(?s).*\"lease\": \"([^\"]+)\".*", "$1");
+    owner("SELECT shipment_tracking_store('" + id + "', '{\"outcome\":\"refused\",\"lease\":\"" + bail + "\"}')");
+    assertThat(suivi(file)).isEqualTo("waiting:BL-ROBUSTE");
+    assertThat(texte("SELECT blocked::text FROM shipment_tracking_sources WHERE tenant_id = '" + T + "'")).isEqualTo("false");
+  }
+
   @Test
   @DisplayName("Inscription automatique seulement si la société l'a choisie ; clés et dossiers fermés aux autres")
   void droits() throws Exception {
@@ -281,6 +346,8 @@ class SuiviConteneursIT {
     tracker.run(null);
     assertThat(texte("SELECT count(*) FROM shipment_trackings WHERE import_file_id = '" + file + "'")).isEqualTo("0");
     owner("UPDATE import_files SET status = 'closed' WHERE tenant_id = '" + T + "' AND id <> '" + file + "'");
+    // Cinquante dossiers sans référence utilisable, plus anciens, ne retardent pas celui-ci.
+    owner("INSERT INTO import_files (tenant_id, supplier_id, created_by, containers, created_at) SELECT '" + T + "', '" + F + "', '" + U + "', 'à venir', now() - interval '1 year' FROM generate_series(1, 55)");
     owner("INSERT INTO import_settings (tenant_id, tracking_auto_start) VALUES ('" + T + "', true) ON CONFLICT (tenant_id) DO UPDATE SET tracking_auto_start = true");
     tracker.run(null);
     assertThat(texte("SELECT string_agg(reference, ',') FROM shipment_trackings")).isEqualTo("BL-AUTO");
