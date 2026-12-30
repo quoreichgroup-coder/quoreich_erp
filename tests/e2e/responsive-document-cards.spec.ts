@@ -56,6 +56,8 @@ test("les six listes deviennent des cartes sous 768 px sans perdre leurs lignes"
     await page.goto(path);
     for (const tab of tabs) {
       await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+      // Le compte se prend sur l'onglet demandé, pas sur le précédent encore affiché.
+      await expect(page.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true");
       await expect(list(page).locator("tbody tr").first()).toBeVisible();
       const count = await list(page).locator("tbody tr").count();
       for (const width of [360, 390, 767, 768, 1024, 1440]) {
