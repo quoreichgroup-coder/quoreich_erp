@@ -406,6 +406,24 @@ public class ProcurementController {
     return sql.list("SELECT * FROM public.import_file_cost_report WHERE import_file_id = ? ORDER BY item_code, item_name", id);
   }
 
+  @GetMapping("/import-files/{id}/customs")
+  @Operation(operationId = "getImportFileCustoms", summary = "Douane du dossier : catégorie et taux par ligne, droits estimés, données manquantes (V650)")
+  public JsonNode importFileCustoms(@PathVariable UUID id) {
+    return sql.call("import_file_customs", args("_file", id));
+  }
+
+  @PutMapping("/import-files/{id}/customs/{poLineId}")
+  @Operation(operationId = "setImportLineCustoms", summary = "Catégorie TEC d'une ligne du dossier (vide = celle de l'article)")
+  public void setImportLineCustoms(@PathVariable UUID id, @PathVariable UUID poLineId, @RequestBody Map<String, Object> b) {
+    sql.call("set_import_line_customs", args("_file", id, "_po_line", poLineId, "_tec", b.get("tec")));
+  }
+
+  @PostMapping("/import-files/{id}/customs/estimate")
+  @Operation(operationId = "estimateImportDuties", summary = "Enregistrer les droits du dossier comme estimations (jamais réparties dans le stock)")
+  public JsonNode estimateImportDuties(@PathVariable UUID id) {
+    return sql.call("estimate_import_duties", args("_file", id));
+  }
+
   @GetMapping("/customs-estimate")
   @Operation(operationId = "estimateCustoms", summary = "Droits et taxes à l'importation estimés (taux UEMOA du pays, catégorie TEC)")
   public JsonNode customsEstimate(@RequestParam String country, @RequestParam(required = false) java.math.BigDecimal category, @RequestParam java.math.BigDecimal cif) {
