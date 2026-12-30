@@ -4,7 +4,8 @@
     "source": {
       "supplier_item": "Tarif fournisseur",
       "sales_default": "Prix de vente par défaut",
-      "manual": "Prix manuel"
+      "manual": "Prix manuel",
+      "contract": "Prix du contrat"
     },
     "currency_loading": "Chargement de la devise de la pièce",
     "currency_error": "Devise de la pièce indisponible",

@@ -295,6 +295,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   const rt = page.getByRole("dialog");
   await expect(rt.getByLabel("Quantité à retourner ligne 2"), "ligne 2 non reçue sur cette réception").toHaveCount(0);
   await rt.getByLabel("Motif (obligatoire)").fill(`Article défectueux ${RUN}`);
+  await rt.getByLabel("Cause du retour").selectOption("defect");
   await rt.getByLabel("Quantité à retourner ligne 1").fill("5");
   await expect(rt.getByRole("alert"), "pas plus que le reçu de la réception").toContainText("4 retournable");
   await rt.getByLabel("Quantité à retourner ligne 1").fill("1");

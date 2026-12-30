@@ -80,7 +80,7 @@ export function usePurchaseOrders() {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/purchase-orders`);
       return allPages<any>((from, to) => supabase
         .from("purchase_orders")
-        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text), import_file_orders(import_file:import_files(id, file_number, status, eta)), closures:purchase_order_followup_log(id, event, reason, created_at)")
+        .select("*, supplier:suppliers(name), lines:po_lines(*, base_price_text:unit_cost::text, currency_price_text:fx_unit_cost::text, quantity_text:quantity::text, contract_line:purchase_contract_lines(contract:purchase_contracts(id, contract_number))), import_file_orders(import_file:import_files(id, file_number, status, eta)), closures:purchase_order_followup_log(id, event, reason, created_at)")
         .eq("tenant_id", tenant!).in("closures.event", ["closed", "reopened"]).order("id", { referencedTable: "closures" })
         .order("created_at", { ascending: false }).order("id").order("line_seq", { referencedTable: "lines" })
         .range(from, to));
@@ -106,7 +106,7 @@ export function useCreatePurchaseOrder() {
       total: number | string;
       tenant_id: string;
       created_by: string;
-      lines: (PriceSnapshot & { description: string; quantity: number | string; unit_cost: string | number; requisition_line_id?: string | null; analytics?: LineAnalytics })[];
+      lines: (PriceSnapshot & { description: string; quantity: number | string; unit_cost: string | number; requisition_line_id?: string | null; contract_line_id?: string | null; analytics?: LineAnalytics })[];
       analytics?: Record<string, string>;
     }) => {
       const { lines, analytics, ...header } = input;
@@ -672,12 +672,12 @@ export function useUpdateProcurementDraft() {
   return useMutation({
     mutationFn: async (input: {
       docType: ProcurementDocType; id: string; header: Record<string, unknown>;
-      lines: (PriceSnapshot & { id?: string; description: string; quantity: number | string; unitPrice: string | number; requisition_line_id?: string | null; analytics?: LineAnalytics })[];
+      lines: (PriceSnapshot & { id?: string; description: string; quantity: number | string; unitPrice: string | number; requisition_line_id?: string | null; contract_line_id?: string | null; analytics?: LineAnalytics })[];
       analytics?: Record<string, string>;
     }) => {
       const lines = input.lines.map((l) => ({
         ...priceSnapshot(l), description: l.description, quantity: l.quantity, analytics: l.analytics,
-        ...(input.docType === "PR" ? { id: l.id, estimated_unit_cost: l.unitPrice } : { unit_cost: l.unitPrice, requisition_line_id: l.requisition_line_id }),
+        ...(input.docType === "PR" ? { id: l.id, estimated_unit_cost: l.unitPrice } : { unit_cost: l.unitPrice, requisition_line_id: l.requisition_line_id, contract_line_id: l.contract_line_id }),
       }));
       if (isApiEnabled()) {
         await apiPut(P + "/documents/" + input.docType + "/" + input.id, { ...input.header, tenant_id: tenant, analytics: input.analytics ?? null, lines });

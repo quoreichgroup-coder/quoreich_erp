@@ -134,6 +134,7 @@ test("recette stocks : réception, transfert entre dépôts, livraison depuis le
   await page.getByRole("row").filter({ hasText: fournisseur }).first().getByRole("button", { name: "Retour", exact: true }).click();
   d = page.getByRole("dialog");
   await d.getByLabel("Motif (obligatoire)").fill(`Recette retour ${RUN}`);
+  await d.getByLabel("Cause du retour").selectOption("our_error");
   await d.getByLabel("Quantité à retourner ligne 1").fill("2");
   await d.getByRole("button", { name: "Enregistrer le retour" }).click();
   testInfo.annotations.push({ type: "retour", description: await dernierToast(page) });

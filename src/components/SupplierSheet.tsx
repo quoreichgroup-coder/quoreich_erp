@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
 import { Attachments } from "@/components/Attachments";
 import { amount, day, LedgerList, quantity, text } from "@/components/ledger-grid";
+import { ScoreBadge, SupplierEvaluation } from "@/components/SupplierScores";
 import { trackingLabel } from "@/components/ShipmentTracking";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ import { useSupplierChangeLog, type Supplier } from "@/hooks/use-ap-data";
 import { openAttachment, type Attachment } from "@/hooks/use-attachments";
 import { useSupplierItems } from "@/hooks/use-replenishment";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { useSupplierScores } from "@/hooks/use-purchase-contracts";
 import { useSupplierOverview, type SupplierOverview } from "@/hooks/use-supplier-overview";
 import { DOC_TYPE_LABELS, type AttachmentDocType } from "@/lib/attachments";
 import { apEffectiveStatus } from "@/lib/ap-invoice-defaults";
@@ -31,7 +33,7 @@ import { cn } from "@/lib/utils";
  * Fiche d'un fournisseur (V623) : ce que la société lui a commandé, lui doit et lui a payé, dossiers et documents compris.
  * Consultation seule : la modification garde son propre panneau. Une partie sans droit le dit, elle n'affiche jamais zéro.
  */
-const SECTIONS = ["summary", "items", "orders", "files", "invoices", "payments", "documents", "history"] as const;
+const SECTIONS = ["summary", "evaluation", "items", "orders", "files", "invoices", "payments", "documents", "history"] as const;
 type Section = (typeof SECTIONS)[number];
 type Rows<K extends "purchasing" | "payables", L extends string> = NonNullable<SupplierOverview[K]>[L & keyof NonNullable<SupplierOverview[K]>] extends (infer R)[] ? R : never;
 type Order = Rows<"purchasing", "orders">;
@@ -99,8 +101,9 @@ export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, c
   const overview = useSupplierOverview(supplier.id);
   const buy = overview.data?.purchasing;
   const owe = overview.data?.payables;
+  const score = useSupplierScores(supplier.id, !!buy).data?.[0];
   // Standard EAM : un onglet sans droit n'existe pas ; le résumé dit pourquoi la partie manque.
-  const visible = SECTIONS.filter((s) => (["items", "orders", "files"].includes(s) ? !!buy : ["invoices", "payments"].includes(s) ? !!owe : s !== "history" || canSeeHistory));
+  const visible = SECTIONS.filter((s) => (["evaluation", "items", "orders", "files"].includes(s) ? !!buy : ["invoices", "payments"].includes(s) ? !!owe : s !== "history" || canSeeHistory));
   const tab: Section = visible.find((s) => s === section) ?? "summary";
   const today = localIsoDate();
   const money = (n: number) => `${formatNumber(Number(n), { maximumFractionDigits: 2 })} ${base}`;
@@ -117,6 +120,7 @@ export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, c
         <div className="flex flex-wrap items-center gap-3 pr-10">
           <DialogTitle className="min-w-0 break-words">{supplier.name}</DialogTitle>
           <StatusBadge status={supplier.status === "active" ? "success" : "neutral"} label={t(supplier.status === "active" ? "payables:suppliers.active" : "payables:suppliers.inactive")} />
+          {buy && <ScoreBadge score={score} />}
           {onEdit && <Button size="sm" variant="outline" className="gap-1.5" onClick={onEdit}><Pencil className="size-3.5" aria-hidden />{t("payables:supplier_sheet.edit")}</Button>}
         </div>
         <DialogDescription className="text-xs">{[supplier.legal_name, supplier.city, supplier.country, supplier.tax_id].filter(Boolean).join(" · ") || t("payables:supplier_sheet.description")}</DialogDescription>
@@ -161,6 +165,8 @@ export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, c
             ]} />}
           </div>
         </TabsContent>
+
+        <TabsContent value="evaluation"><SupplierEvaluation supplierId={supplier.id} /></TabsContent>
 
         <TabsContent value="items"><Items supplierId={supplier.id} /></TabsContent>
 

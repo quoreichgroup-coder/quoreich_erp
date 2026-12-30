@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useDocumentItems, useDocumentPrice } from "@/hooks/use-document-item-price";
-import { decimalPrice, manualPrice, priceContextKey, priceNeedsConfirmation, type DocumentItem, type DocumentPriceLine, type PriceContext, type PriceSuggestion, type PurchaseUnit } from "@/lib/document-item-price";
+import { decimalPrice, LISTED_PRICES, manualPrice, priceContextKey, priceNeedsConfirmation, type DocumentItem, type DocumentPriceLine, type PriceContext, type PriceSuggestion, type PurchaseUnit } from "@/lib/document-item-price";
 import { factorLabel, toBaseQuantity, unitFactor } from "@/lib/item-units";
 import { formatNumber } from "@/lib/locale-format";
 
@@ -40,7 +40,7 @@ export function DocumentArticlePicker({ line, index, context, patch }: Props) {
   const choose = (next: DocumentItem | undefined, entryUnit: PurchaseUnit | undefined, description: string) => {
     const nextKey = next ? keyFor(next.id, entryUnit?.id ?? null) : "";
     request(nextKey);
-    const retainedPrice = line.price_source === "supplier_item" || line.price_source === "sales_default" ? "" : line.unitPrice;
+    const retainedPrice = LISTED_PRICES.includes(line.price_source ?? "") ? "" : line.unitPrice;
     patch({ ...manualPrice(retainedPrice, context.currency), item_id: next?.id ?? null, entry_unit_id: entryUnit?.id ?? null, price_unit: entryUnit?.code ?? next?.unit ?? null,
       description, pendingPriceKey: next && !retainedPrice ? nextKey : undefined });
   };
@@ -66,8 +66,8 @@ export function DocumentArticlePicker({ line, index, context, patch }: Props) {
     {shownPrecision != null && <span className="text-xs text-muted-foreground">{t("article.quantityPrecision", { precision: shownPrecision })}</span>}
     {!context.currency && <span role={context.currencyError ? "alert" : "status"}>{t(context.currencyError ? "article.currency_error" : "article.currency_loading")}</span>}
     {items.isError && <span role="alert">{t("article.catalog_error")}</span>}
-    {line.price_amount != null && line.price_source && ["supplier_item", "sales_default", "manual"].includes(line.price_source) &&
-      <span className="text-xs text-muted-foreground">{t(`article.source.${line.price_source}`)} </span>}
+    {line.price_amount != null && line.price_source && [...LISTED_PRICES, "manual"].includes(line.price_source) &&
+      <span className="text-xs text-muted-foreground">{t(`article.source.${line.price_source}`)}{line.price_source === "contract" && result?.contract_number ? ` ${result.contract_number}` : ""} </span>}
     {line.price_unit && <span className="text-xs text-muted-foreground">{line.price_unit} {line.price_currency}</span>}
     {line.item_id && !current && items.data?.some(row => row.id === line.item_id) &&
       <Button type="button" size="sm" variant="ghost" onClick={() => request(key)}>{t("article.lookup")}</Button>}
