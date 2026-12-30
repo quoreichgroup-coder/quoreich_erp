@@ -1,6 +1,6 @@
 # 76. Contrôles des achats et des factures fournisseurs
 
-**État : 29/12/2026. V610 à V614 écrites, branche locale `module/achats-controles`, pas poussées, pas en production.** Lot 1 du périmètre MVP Achats et fournisseurs. Les écrans attendent la fusion de la PR #187, qui modifie les mêmes fichiers.
+**État : 30/12/2026. V610 à V614 écrites, branche `module/achats-controles`, PR ouverte, pas en production.** Lot 1 du périmètre MVP Achats et fournisseurs. Les écrans attendent la fusion de la PR #187, qui modifie les mêmes fichiers.
 
 ## Défauts prouvés, puis corrigés
 
