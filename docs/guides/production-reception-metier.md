@@ -4,6 +4,8 @@ Fiche à dérouler par le propriétaire. Aucun résultat n'est prérempli : ce n
 
 **Où la jouer.** Dans une société d'essai, jamais dans une société réelle : un ordre clôturé ne s'efface pas. Gardez les données après la recette.
 
+Une société d'essai locale, « Savonnerie du Houet », est prête sur le poste du propriétaire. Les parties 2 et 3 y sont faites et les fiches techniques sont approuvées : commencez à l'étape 4. Pour éprouver les étapes 1 à 3, créez une autre nomenclature.
+
 **Comment noter.** Écrivez OK, ou décrivez l'écart. Un montant différent de la fiche est un écart, même petit.
 
 ## 1. Personnes
@@ -107,11 +109,11 @@ Le rebut consomme de la matière : c'est votre décision du 28/12/2026.
 |---|---|---|---|
 | 24 | **Rapports → Traçabilité des lots** : chercher `SAVON-B` | Le second lot de karité, 14 kg, et l'ordre B | À renseigner |
 | 25 | Même écran, premier lot de karité, **Utilisations du lot** | Le lot de savon de l'ordre A | À renseigner |
-| 26 | Tableau de bord Production | Chaque chiffre ouvre la liste des mêmes ordres | À renseigner |
+| 26 | Tableau de bord Production | Chaque chiffre ouvre la liste correspondante. Les chiffres d'approbation n'apparaissent que pour le responsable | À renseigner |
 | 27 | Ordre de 10 créé puis annulé avec un motif | Statut « Annulé », motif dans l'historique | À renseigner |
 | 28 | Règle de réapprovisionnement sur le savon, avec un ordre de 20 lancé | « dont 20 en fabrication » | À renseigner |
-| 29 | **Aperçu PDF** d'un ordre, et une photo en pièce jointe | Fiche d'atelier lisible, photo ouverte depuis l'ordre | À renseigner |
-| 30 | Un composant neuf, sans prix, dans une autre nomenclature | L'ordre signale « Coût moyen absent » avant le lancement | À renseigner |
+| 29 | **Aperçu et impression** d'un ordre, et une photo dans l'onglet **Pièces jointes** | Fiche d'atelier lisible, photo ouverte depuis l'ordre | À renseigner |
+| 30 | Un autre produit fini dont un composant est neuf, sans prix. Il lui faut une nomenclature, une gamme et une version approuvées. Créer un ordre | L'ordre signale « Coût moyen absent » avant le lancement | À renseigner |
 | 31 | Langue anglaise | Écrans en anglais. Les messages de refus restent en français | À renseigner |
 | 32 | Téléphone | Aucun défilement horizontal, bouton principal en bas | À renseigner |
 
