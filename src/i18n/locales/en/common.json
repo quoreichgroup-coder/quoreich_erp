@@ -813,6 +813,7 @@
       "asset_acquisition": "Asset acquisition",
       "maintenance_labour": "Maintenance labour",
       "production_wip": "Work in progress",
+      "production_wip_reversal": "Work in progress reversal",
       "production_variance": "Production variance",
       "stock_price_variance": "Price variance to stock"
     },

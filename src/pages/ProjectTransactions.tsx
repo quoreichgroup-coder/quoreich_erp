@@ -295,7 +295,7 @@ export default function ProjectTransactions() {
             </div>
             {ledger.error && <p className="p-3 text-xs text-destructive" role="alert">{(ledger.error as Error).message}</p>}
             {ledger.isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-4 h-4 animate-spin" /></div> : (
-              <LedgerList<LedgerLine> id="project-ledger" rows={rows} scope={`${p.id}|${period.from}|${period.to}`} rowKey={(r) => r.key} testId="project-ledger" rowTestId="project-ledger-row"
+              <LedgerList<LedgerLine> id="project-ledger" inCard rows={rows} scope={`${p.id}|${period.from}|${period.to}`} rowKey={(r) => r.key} testId="project-ledger" rowTestId="project-ledger-row"
                 label={tr("projects:transactions.ledger_aria")} empty={filtered ? tr("projects:transactions.no_entry_period") : tr("projects:transactions.no_entry")}
                 tools={(shown) => canExport && exportButtons(shown)}
                 columns={[

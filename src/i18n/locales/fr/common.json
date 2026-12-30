@@ -813,6 +813,7 @@
       "asset_acquisition": "Acquisition d'immobilisation",
       "maintenance_labour": "Main-d'œuvre de maintenance",
       "production_wip": "En-cours de production",
+      "production_wip_reversal": "Reprise d'en-cours de production",
       "production_variance": "Écart de production",
       "stock_price_variance": "Écart de prix au stock"
     },

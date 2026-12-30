@@ -141,7 +141,7 @@ function AssetsTransactionsContent() {
       <StatusBadge status={movementStatusStyles[r.status] ?? "info"} label={movementStatusLabel(r.status)} />
       {r.details && <p className="mt-1 max-w-[260px] whitespace-normal text-xs text-muted-foreground">{r.details}</p>}</> }),
   ], rows);
-  const page = useLedgerPage(grid, `${dateFrom}|${dateTo}|${typeFilter}|${statusFilter}`);
+  const page = useLedgerPage(grid, `${dateFrom}|${dateTo}|${typeFilter}|${statusFilter}`, 15);
 
   const canExport = canDo(perms, "export") && !failedQuery && !isLoading && grid.rows.length > 0;
   const handleExport = (f: ExportFormat = "csv") => {

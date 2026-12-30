@@ -390,7 +390,7 @@ export default function ExpenseTransactions() {
           }} />}
         </BulkBar>
         {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <LedgerList<ExpenseReport> id="expense-reports" rows={rows} scope={`${tab}|${status}|${search}`} onFilter={sel.clear} rowKey={reportId}
+          <LedgerList<ExpenseReport> id="expense-reports" inCard rows={rows} scope={`${tab}|${status}|${search}`} onFilter={sel.clear} rowKey={reportId}
             testId="expense-reports" rowTestId="expense-row" label={tr("expenses:shared.module")} empty={tr("expenses:shared.no_report")} onRow={(r) => setViewing(r)}
             heads={(_, page) => ({ select: <SelectAllHead sel={sel} pageIds={page.map(reportId)} label={tr("expenses:transactions.select_all")} /> })}
             tools={(shown) => perms.export && <ExportButtons label={tr("expenses:transactions.export_reports")} rows={exportRows(shown)} columns={exportCols} filename={`notes-de-frais-${today()}`} />}
@@ -454,7 +454,7 @@ function AdvancesTab({ canPay, canCancel }: { canPay: boolean; canCancel: boolea
       )}
       <div className="card-elevated overflow-x-auto">
         {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <LedgerList<ExpenseAdvance> id="expense-advances" rows={advances} rowKey={(a) => a.id} rowTestId="expense-advance-row" label={tr("expenses:transactions.advances_aria")} empty={tr("expenses:transactions.no_advance")}
+          <LedgerList<ExpenseAdvance> id="expense-advances" inCard rows={advances} rowKey={(a) => a.id} rowTestId="expense-advance-row" label={tr("expenses:transactions.advances_aria")} empty={tr("expenses:transactions.no_advance")}
             columns={[
               { key: "number", label: tr("expenses:transactions.col_no"), kind: "primary", cellClassName: "tabular-nums", text: (a) => a.advance_number,
                 cell: (a) => <EntryLink entryId={a.journal_entry_id}>{a.advance_number}</EntryLink> },

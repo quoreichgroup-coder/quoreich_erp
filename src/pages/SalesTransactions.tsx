@@ -355,7 +355,7 @@ function ReturnsTab() {
         {isLoading ? (
           <div className="p-6 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></div>
         ) : (
-          <LedgerList<CustomerReturn> id="sales-returns" rows={returns} rowKey={(r) => r.id} rowTestId="return-row" label={t("transactions.returns_aria")} empty={t("transactions.no_returns")}
+          <LedgerList<CustomerReturn> id="sales-returns" inCard rows={returns} rowKey={(r) => r.id} rowTestId="return-row" label={t("transactions.returns_aria")} empty={t("transactions.no_returns")}
             onRow={(r, trigger) => { returnDetailTrigger.current = trigger; setView(r); }}
             columns={[
               { key: "number", label: t("transactions.col_return_no"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.return_number,
@@ -927,7 +927,7 @@ export default function SalesTransactions() {
                           </div>
                         </div>) },
   ], qtTable.processedData);
-  const qtGridPage = useLedgerPage(qtGrid, `${qtTable.search}|${JSON.stringify(qtTable.filters)}|${dateFrom}|${dateTo}|${customerId}`);
+  const qtGridPage = useLedgerPage(qtGrid, `${qtTable.search}|${JSON.stringify(qtTable.filters)}|${dateFrom}|${dateTo}|${customerId}`, 10);
   const soGrid = useGrid<(typeof soRows)[number]>("sales-orders", [
     { key: "select", label: t("transactions.col_selection"), kind: "selection", pin: "start",
       render: (so) => <SelectBox checked={selSo.has(so.soId)} onChange={() => setSelSo((s) => flip(s, so.soId))} label={t("transactions.select_order", { number: so.id })} /> },
@@ -989,7 +989,7 @@ export default function SalesTransactions() {
                           </div>
                         </div>) },
   ], soTable.processedData);
-  const soGridPage = useLedgerPage(soGrid, `${soTable.search}|${JSON.stringify(soTable.filters)}|${dateFrom}|${dateTo}|${customerId}`);
+  const soGridPage = useLedgerPage(soGrid, `${soTable.search}|${JSON.stringify(soTable.filters)}|${dateFrom}|${dateTo}|${customerId}`, 10);
   const dnGrid = useGrid<(typeof dnRows)[number]>("sales-deliveries", [
     { key: "select", label: t("transactions.col_selection"), kind: "selection", pin: "start",
       render: (d) => <SelectBox checked={selDn.has(d.dnId)} onChange={() => setSelDn((s) => flip(s, d.dnId))} label={t("transactions.select_delivery", { number: d.id })} /> },
@@ -1032,7 +1032,7 @@ export default function SalesTransactions() {
                           </div>
                         </div>) },
   ], dnTable.processedData);
-  const dnGridPage = useLedgerPage(dnGrid, `${dnTable.search}|${JSON.stringify(dnTable.filters)}|${dateFrom}|${dateTo}|${customerId}`);
+  const dnGridPage = useLedgerPage(dnGrid, `${dnTable.search}|${JSON.stringify(dnTable.filters)}|${dateFrom}|${dateTo}|${customerId}`, 10);
   const noSalesRole = perms && !perms.isAdmin && (perms.roles?.length ?? 0) === 0;
   const currentSalesView = salesView && { ...salesView, doc: (salesView.kind === "qt" ? quotations : salesView.kind === "so" ? orders : deliveries).find(doc => doc.id === salesView.doc.id) ?? salesView.doc };
   const renderSalesGuide = (view: NonNullable<SalesView>) => {

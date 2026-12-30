@@ -170,7 +170,7 @@ function AssetsMasterDataContent() {
     text("status", t("master.status"), (a) => a.statusLabel, { filter: "values",
       cell: (a) => <Badge variant={a.status === "active" ? "default" : a.status === "fully_depreciated" ? "outline" : "destructive"} className="text-xs">{a.statusLabel}</Badge> }),
   ], table.processedData);
-  const page = useLedgerPage(grid, `${table.search}|${JSON.stringify(table.filters)}`);
+  const page = useLedgerPage(grid, `${table.search}|${JSON.stringify(table.filters)}`, 15);
 
   const canExport = canDo(perms, "export") && isReady && grid.rows.length > 0;
   const handleExport = (f: ExportFormat = "csv") => {

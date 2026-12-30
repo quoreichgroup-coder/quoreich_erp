@@ -258,10 +258,17 @@ Règles à connaître :
 | P7 | Onglet « Écritures » d'un ordre de fabrication : mouvements de stock et clôture. Réservé au droit de clôture de la production ou aux contrôles du grand livre. |
 | H6, F7, V7, J5, B6 | Index ajoutés sur les clés étrangères lues par ces modules. |
 
-Listes passées au standard commun (tri, filtres par colonne, ordre et largeur des colonnes, pages de 15 lignes) : devis, commandes, livraisons, retours clients, notes de frais, avances, budgets, « Engagé et disponible », écritures d'un projet, cycles de paie, mouvements et fiches d'immobilisations.
+Listes passées au standard commun (tri, filtres par colonne, ordre et largeur des colonnes, pages de 10 lignes aux ventes, 15 ailleurs) : devis, commandes, livraisons, retours clients, notes de frais, avances, budgets, « Engagé et disponible », écritures d'un projet, cycles de paie, mouvements et fiches d'immobilisations.
 
 - Exports et totaux suivent les lignes filtrées, toutes pages confondues.
 - Un montant masqué ne se trie pas et ne se filtre pas : l'ordre des lignes trahirait sa valeur.
 - « Tout sélectionner » prend la page affichée. Un filtre vide la sélection des notes de frais.
 
 Laissé en l'état : les lignes d'un document (paiements de paie, détail d'un ordre) restent un tableau simple. Le numéro technique d'une écriture n'est pas renommé ; les écrans montrent le numéro de pièce.
+
+## 17. Contrôles joués le 30/12/2026
+
+- Parcours à l'écran sur une société neuve, sur site : fournisseurs, achats, ventes, stocks, trésorerie, budget, immobilisations, paie, notes de frais, projets, maintenance. Tous verts.
+- Parcours simulés des écrans convertis : 186, dont deux repris. La liste des devis affichait plus de lignes qu'avant (corrigé) ; le tri passe par le menu de colonne (essai adapté).
+- Téléphone (390 px) : aucune page ne déborde.
+- Le libellé de la reprise d'en-cours (lot A) manquait dans le grand livre : ajouté.

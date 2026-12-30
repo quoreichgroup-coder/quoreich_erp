@@ -95,7 +95,7 @@ function BudgetsTab() {
         {can.manage && <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setCreating(true)}><Plus className="w-3.5 h-3.5" /> {tr("budget:tx.new_budget")}</Button>}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <LedgerList<Budget> id="budgets" rows={budgets} rowKey={(b) => b.id} testId="budgets" rowTestId="budget-row" label={tr("budget:tx.budgets_aria")} empty={tr("budget:tx.none")}
+        <LedgerList<Budget> id="budgets" inCard rows={budgets} rowKey={(b) => b.id} testId="budgets" rowTestId="budget-row" label={tr("budget:tx.budgets_aria")} empty={tr("budget:tx.none")}
           onRow={(b) => setSelected(b.id)} rowClass={(b) => (budget?.id === b.id ? "bg-primary/5" : undefined)}
           columns={[
             { key: "name", label: tr("budget:shared.budget"), kind: "primary", text: (b) => b.name,
@@ -371,7 +371,7 @@ function AvailabilityTab() {
       {closed && <p className="text-xs text-muted-foreground" role="status" data-testid="budget-closed-notice">{tr("budget:shared.closed_notice")}</p>}
       {isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="card-elevated overflow-x-auto">
-          <LedgerList<BudgetStatusRow> id="budget-availability" rows={rows} scope={fy} rowKey={(r) => r.line_id} testId="budget-availability" rowTestId="budget-availability-row"
+          <LedgerList<BudgetStatusRow> id="budget-availability" inCard rows={rows} scope={fy} rowKey={(r) => r.line_id} testId="budget-availability" rowTestId="budget-availability-row"
             label={tr("budget:tx.availability_aria")} empty={tr("budget:shared.no_control_budget", { year: fy })}
             tools={(shown) => canExport && exportButtons(shown)}
             columns={[

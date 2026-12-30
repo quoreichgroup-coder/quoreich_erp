@@ -100,11 +100,13 @@ export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTe
  * Liste comptable complète : colonnes, tri, filtres et pages. `onFilter` : un filtre a changé, une sélection doit se vider.
  * `tools` (export, impression) et `total` reçoivent les lignes filtrées, toutes pages confondues.
  */
-export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total, sortable, pageSize, heads, ...table }: Omit<LedgerRows<T>, "heads"> & {
+export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total, sortable, pageSize, heads, inCard, ...table }: Omit<LedgerRows<T>, "heads"> & {
   id: string; columns: GridColumn<T>[]; rows: readonly T[]; scope?: string; onFilter?: () => void;
   tools?: (rows: T[]) => ReactNode; total?: (rows: T[]) => ReactNode;
   /** Faux quand l'ordre des lignes porte le sens (solde progressif). */
   sortable?: boolean; pageSize?: number;
+  /** Liste posée dans une carte : les outils gardent la marge du bord. */
+  inCard?: boolean;
   heads?: Record<string, ReactElement> | ((shown: T[], page: T[]) => Record<string, ReactElement>);
 }) {
   const grid = useGrid<T>(id, columns, rows, { sortable });
@@ -112,7 +114,7 @@ export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total
   const latest = useRef(onFilter);
   latest.current = onFilter;
   useEffect(() => { latest.current?.(); }, [grid.filterKey]);
-  return <><div className="flex flex-wrap items-center justify-end gap-2 empty:hidden"><ClearGrid grid={grid} />{tools?.(grid.rows)}</div>
+  return <><div className={cn("flex flex-wrap items-center justify-end gap-2 empty:hidden", inCard && "p-3")}><ClearGrid grid={grid} />{tools?.(grid.rows)}</div>
     <LedgerTable {...table} heads={typeof heads === "function" ? heads(grid.rows, page.rows) : heads} grid={grid} page={page} />
     {grid.rows.length > 0 && total?.(grid.rows)}</>;
 }

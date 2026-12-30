@@ -186,7 +186,7 @@ export default function PayrollRuns() {
               {filtered.length} / {kpis.runs.length}{" "}{tr("hr:payroll_runs.cycle_s")}
             </div>
             <div className="overflow-auto">
-              <LedgerList<PayrollRun> id="payroll-runs" rows={filtered} scope={`${q}|${status}|${periodFilter}`} rowKey={(r) => r.id} label={tr("hr:payroll_runs.cycles_de_paie")}
+              <LedgerList<PayrollRun> id="payroll-runs" inCard rows={filtered} scope={`${q}|${status}|${periodFilter}`} rowKey={(r) => r.id} label={tr("hr:payroll_runs.cycles_de_paie")}
                 empty={kpis.runs.length === 0 ? tr("hr:payroll_runs.aucun_cycle_enregistre") : tr("hr:payroll_runs.aucun_cycle_ne_correspond_aux_filtres")}
                 columns={[
                   { key: "period", label: tr("hr:payroll_runs.periode"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.period,
