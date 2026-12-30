@@ -8,7 +8,7 @@ import { tr } from "@/i18n";
  * approuvée, commandée ou partiellement reçue.
  */
 
-export type PoLine = { id: string; description: string; quantity: number; unit_cost: number; item_id?: string | null };
+export type PoLine = { id: string; description: string; quantity: number; unit_cost: number; item_id?: string | null; quantity_closed?: number };
 export type ReceiptLine = { po_line_id: string | null; quantity_received: number };
 export type Receipt = { po_id: string; status: string; lines?: ReceiptLine[] | null };
 
@@ -23,6 +23,7 @@ export type LineToReceive = PoLine & { received: number; remaining: number };
 /**
  * Lignes de la commande avec le déjà-reçu (réceptions validées) et le restant. Un retour
  * fournisseur avec remplacement attendu (V52) redevient à recevoir ; un retour sans remplacement non.
+ * La quantité soldée (V618) n'est plus attendue.
  */
 export function linesToReceive(
   poId: string, poLines: PoLine[], receipts: Receipt[],
@@ -42,7 +43,7 @@ export function linesToReceive(
   }
   return poLines.map((l) => {
     const done = received.get(l.id) ?? 0;
-    return { ...l, received: done, remaining: Math.max(Number(l.quantity) - done, 0) };
+    return { ...l, received: done, remaining: Math.max(Number(l.quantity) - Number(l.quantity_closed ?? 0) - done, 0) };
   });
 }
 

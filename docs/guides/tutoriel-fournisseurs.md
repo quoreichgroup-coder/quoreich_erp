@@ -76,3 +76,17 @@ Pour laisser une facture hors du mois, lui donner une date comptable du mois sui
 1. **Rapports → Balance âgée** : le total doit égaler le compte fournisseurs. Une part « en attente de transfert » est montrée à part.
 2. **Grand livre → Contrôle → Concordance des livres** : lignes Fournisseurs et Avances fournisseurs, écart nul attendu.
 3. **Rapports → Retenues à la source** : montants prélevés à déclarer.
+
+## 8. Solder une commande livrée en partie
+
+Le fournisseur ne livrera pas le reste. Ouvrez **Approvisionnement → Transactions → Suivi des livraisons**.
+
+1. Sur la commande, choisissez **Solder le reliquat**.
+2. Décochez les lignes encore attendues, s'il y en a.
+3. Indiquez le motif, puis validez.
+
+Le reste sort du suivi, du stock prévu et du budget engagé. Ce qui est reçu reste à facturer. Le motif s'affiche dans le détail de la commande.
+
+Le fournisseur livre finalement ? Dans **Commandes fournisseurs**, choisissez **Rouvrir le reliquat**, puis réceptionnez.
+
+Rien n'a été reçu ? Annulez la commande au lieu de la solder.

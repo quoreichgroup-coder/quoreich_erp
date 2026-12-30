@@ -234,6 +234,31 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
   await expect(ligne(page, fournisseur).locator("td").nth(4)).toHaveText(/^(Statut)?Reçue partiellement$/);
 
+  obs.etape("reliquat soldé avec un motif, puis rouvert (V618)");
+  await page.getByRole("tab", { name: "Suivi des livraisons" }).click();
+  await expect(suivi, "reste 4 × 3 500").toContainText(/14\s000/);
+  await suivi.getByRole("button", { name: "Solder le reliquat" }).click();
+  const solde = page.getByRole("dialog");
+  await expect(solde.getByTestId("remainder-lines").locator("li"), "seule la ligne en attente").toHaveCount(1);
+  await expect(solde.getByRole("button", { name: "Solder le reliquat" }), "motif obligatoire").toBeDisabled();
+  await solde.getByLabel(/Motif/).fill(`Rupture chez le fournisseur ${RUN}`);
+  await solde.getByRole("button", { name: "Solder le reliquat" }).click();
+  await expect(solde).toBeHidden();
+  await expect(suivi, "plus rien d'attendu").toHaveCount(0);
+  await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
+  const bcSoldee = ligne(page, fournisseur);
+  await expect(bcSoldee.locator("td").nth(4)).toHaveText(/^(Statut)?Reçue$/);
+  await expect(bcSoldee.getByRole("button", { name: "Réceptionner" })).toHaveCount(0);
+  await bcSoldee.getByRole("button", { name: "Voir" }).click();
+  await expect(page.getByTestId("po-reception-progress")).toContainText(`Rupture chez le fournisseur ${RUN}`);
+  await page.screenshot({ path: testInfo.outputPath("reliquat-solde.png"), fullPage: true });
+  await page.keyboard.press("Escape");
+  await bcSoldee.getByRole("button", { name: "Rouvrir le reliquat" }).click();
+  await page.getByRole("dialog").getByLabel(/Motif/).fill("Le fournisseur livrera finalement");
+  await page.getByRole("dialog").getByRole("button", { name: "Rouvrir le reliquat" }).click();
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(bcSoldee.locator("td").nth(4)).toHaveText(/^(Statut)?Reçue partiellement$/);
+
   obs.etape("réception du solde");
   await page.getByRole("button", { name: "Nouvelle réception" }).click();
   r = page.getByRole("dialog");

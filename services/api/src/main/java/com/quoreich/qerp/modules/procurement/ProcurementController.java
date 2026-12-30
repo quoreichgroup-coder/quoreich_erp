@@ -86,7 +86,10 @@ public class ProcurementController {
         // V188 : dossier d'import de la commande, pour la vue « Commandes import ».
         + " coalesce((SELECT jsonb_agg(jsonb_build_object('import_file', jsonb_build_object('id', f.id, 'file_number', f.file_number,"
         + " 'status', f.status, 'eta', f.eta))) FROM public.import_file_orders io JOIN public.import_files f ON f.id = io.import_file_id"
-        + " WHERE io.po_id = o.id), '[]'::jsonb) AS import_file_orders"
+        + " WHERE io.po_id = o.id), '[]'::jsonb) AS import_file_orders,"
+        // V618 : soldes et réouvertures du reliquat, avec leur motif.
+        + " coalesce((SELECT jsonb_agg(jsonb_build_object('event', e.event, 'reason', e.reason, 'created_at', e.created_at) ORDER BY e.id)"
+        + " FROM public.purchase_order_followup_log e WHERE e.po_id = o.id AND e.event IN ('closed', 'reopened')), '[]'::jsonb) AS closures"
         + " FROM public.purchase_orders o ORDER BY o.created_at DESC");
   }
 
@@ -266,11 +269,25 @@ public class ProcurementController {
     return sql.call("reschedule_purchase_order", args("_po_id", id, "_new_date", b.get("new_date"), "_reason", b.get("reason")));
   }
 
+  @PostMapping("/purchase-orders/{id}/close")
+  @Operation(operationId = "closePurchaseOrder", summary = "Solder le reliquat d'une commande, ou de certaines lignes (motif)")
+  public JsonNode closeRemainder(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("close_purchase_order", args("_po_id", id, "_reason", b.get("reason"), "_line_ids", b.get("line_ids")));
+  }
+
+  @PostMapping("/purchase-orders/{id}/reopen")
+  @Operation(operationId = "reopenPurchaseOrder", summary = "Rouvrir le reliquat soldé d'une commande (motif)")
+  public JsonNode reopenRemainder(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("reopen_purchase_order", args("_po_id", id, "_reason", b.get("reason")));
+  }
+
   @GetMapping("/report")
   @Operation(operationId = "getProcurementReport", summary = "Données des rapports achats : commandes et réceptions")
   public JsonNode report() {
     ObjectNodeBuilder out = new ObjectNodeBuilder();
     out.put("pos", sql.list("SELECT o.id, o.po_number, o.order_date, o.expected_date, o.total, o.status,"
+        + " (SELECT coalesce(jsonb_agg(jsonb_build_object('quantity_closed', l.quantity_closed, 'unit_cost', l.unit_cost)), '[]'::jsonb)"
+        + " FROM public.po_lines l WHERE l.po_id = o.id AND l.quantity_closed > 0) AS closed_lines,"
         + " (SELECT to_jsonb(x) FROM (SELECT name, category FROM public.suppliers WHERE id = o.supplier_id) x) AS supplier FROM public.purchase_orders o ORDER BY o.order_date"));
     out.put("grs", sql.list("SELECT po_id, receipt_date, status FROM public.goods_receipts"));
     return out.build();
