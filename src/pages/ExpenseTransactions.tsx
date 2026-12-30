@@ -2,7 +2,8 @@ import { GlTransferAction } from "@/components/GlTransferPanel";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { BudgetOverrideAction } from "@/components/BudgetOverrideAction";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
-import { Table } from "@/components/ui/table";
+import { LedgerList, amount, day, text } from "@/components/ledger-grid";
+import { EntryLink } from "@/components/AssetLedgerTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -32,7 +33,7 @@ import {
   useCancelExpense, useDecideExpense, useDeleteExpenseDraft, useEmployeesForExpenses, useExpenseCategories, useExpenseReports,
   useExpenseSettings, usePayExpense, usePostExpense, useSaveExpenseDraft, useSubmitExpense, useExpenseRates, useExpenseAdvances, usePayAdvance, useRefundAdvance,
   useAttachReceipt, openReceipt, RATE_UNIT, useCancelExpensePayment, useReopenExpense, useCancelExpenseAdvance, useCancelAdvanceRefund, fetchDefaultPostingDate,
-  type ExpenseLine, type ExpenseReport,
+  type ExpenseAdvance, type ExpenseLine, type ExpenseReport,
 } from "@/hooks/use-expenses";
 import { useProjects } from "@/hooks/use-projects";
 import { EXPENSE_STATUS, convert, policyIssues, splitTtc } from "@/lib/expenses";
@@ -48,6 +49,8 @@ const today = () => new Date().toISOString().slice(0, 10);
 const num = (s: string) => Number(String(s).replace(/\s/g, "").replace(",", ".")) || 0;
 const who = (r: ExpenseReport) => (r.employee ? `${r.employee.first_name} ${r.employee.last_name}` : "—");
 const reportId = (r: ExpenseReport) => r.id;
+/** Étape attendue d'une note soumise, sinon la pièce comptable. */
+const levelOrEntry = (r: ExpenseReport) => (r.status === "submitted" ? r.approvals.find((a) => a.status === "pending")?.level_label : undefined) ?? r.entry?.piece_number ?? "";
 
 function usePerms() {
   const { data } = useMyAccess();
@@ -348,7 +351,7 @@ export default function ExpenseTransactions() {
   const drafts = sel.chosen.filter((r) => ["draft", "rejected"].includes(r.status) && (r.created_by === user?.id || perms.manage)).map((r) => r.id);
   const approved = sel.chosen.filter((r) => r.status === "approved").map((r) => r.id);
   const setTab = (t: string) => setParams((p) => { p.set("tab", t); return p; }, { replace: true });
-  const exportRows = rows.map((r) => ({ numero: r.report_number, salarie: who(r), objet: r.purpose ?? "", statut: EXPENSE_STATUS[r.status][1], ht: r.subtotal, tva: r.tax_amount, ttc: r.total,
+  const exportRows = (shown: ExpenseReport[]) => shown.map((r) => ({ numero: r.report_number, salarie: who(r), objet: r.purpose ?? "", statut: EXPENSE_STATUS[r.status][1], ht: r.subtotal, tva: r.tax_amount, ttc: r.total,
     soumise: r.submitted_at ? r.submitted_at.slice(0, 10) : "", ecriture: r.entry?.piece_number ?? "" }));
   const exportCols = [{ key: "numero" as const, header: tr("expenses:transactions.col_number") }, { key: "salarie" as const, header: tr("expenses:shared.employee") }, { key: "objet" as const, header: tr("expenses:shared.purpose") }, { key: "statut" as const, header: tr("expenses:shared.status") },
     { key: "ht" as const, header: tr("expenses:shared.ht") }, { key: "tva" as const, header: tr("expenses:shared.tva") }, { key: "ttc" as const, header: tr("expenses:shared.ttc") }, { key: "soumise" as const, header: tr("expenses:transactions.col_submitted_on") }, { key: "ecriture" as const, header: tr("expenses:shared.entry") }];
@@ -373,7 +376,6 @@ export default function ExpenseTransactions() {
         <Input aria-label={tr("expenses:transactions.search_aria")} placeholder={tr("expenses:transactions.search_placeholder")} className="h-8 w-56 text-xs max-w-full" value={search} onChange={(e) => setSearch(e.target.value)} />
         <select aria-label={tr("expenses:shared.status")} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{tr("expenses:transactions.all_statuses")}</option>{Object.entries(EXPENSE_STATUS).map(([k, [, l]]) => <option key={k} value={k}>{l}</option>)}</select>
-        {perms.export && <div className="ml-auto"><ExportButtons label={tr("expenses:transactions.export_reports")} rows={exportRows} columns={exportCols} filename={`notes-de-frais-${today()}`} /></div>}
       </div>
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       <div className="card-elevated overflow-x-auto">
@@ -388,28 +390,24 @@ export default function ExpenseTransactions() {
           }} />}
         </BulkBar>
         {isLoading ? <div className="flex justify-center py-10"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <Table aria-label={tr("expenses:shared.module")} className="w-full text-xs min-w-[40rem]" data-testid="expense-reports">
-            <thead><tr className="bg-muted/30 text-muted-foreground">
-              <SelectAllHead sel={sel} pageIds={rows.map((r) => r.id)} label={tr("expenses:transactions.select_all")} />
-              <th className="text-left p-2">{tr("expenses:transactions.col_number")}</th><th className="text-left">{tr("expenses:shared.employee")}</th><th className="text-left">{tr("expenses:shared.purpose")}</th><th className="text-right">{tr("expenses:shared.ttc")}</th>
-              <th className="text-left pl-3">{tr("expenses:shared.status")}</th><th className="text-left">{tr("expenses:transactions.col_level_entry")}</th>
-            </tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">{tr("expenses:shared.no_report")}</td></tr>}
-              {rows.map((r) => {
-                const p = r.approvals.find((a) => a.status === "pending");
-                return (
-                  <tr key={r.id} data-testid="expense-row" className="border-t border-border/50 cursor-pointer hover:bg-muted/30" onClick={() => setViewing(r)}>
-                    <SelectCell sel={sel} id={r.id} label={tr("expenses:transactions.select_row", { number: r.report_number })} />
-                    <td className="p-2 font-mono text-primary"><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); setViewing(r); }}>{r.report_number}</Button></td><td>{who(r)}</td><td className="max-w-[20rem] truncate">{r.purpose}</td>
-                    <td className="text-right tabular-nums">{fmt(r.total)}</td>
-                    <td className="pl-3"><StatusBadge status={EXPENSE_STATUS[r.status][0]} label={EXPENSE_STATUS[r.status][1]} /></td>
-                    <td className="text-muted-foreground">{r.status === "submitted" && p ? p.level_label : r.entry?.piece_number ?? ""}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </Table>
+          <LedgerList<ExpenseReport> id="expense-reports" rows={rows} scope={`${tab}|${status}|${search}`} onFilter={sel.clear} rowKey={reportId}
+            testId="expense-reports" rowTestId="expense-row" label={tr("expenses:shared.module")} empty={tr("expenses:shared.no_report")} onRow={(r) => setViewing(r)}
+            heads={(_, page) => ({ select: <SelectAllHead sel={sel} pageIds={page.map(reportId)} label={tr("expenses:transactions.select_all")} /> })}
+            tools={(shown) => perms.export && <ExportButtons label={tr("expenses:transactions.export_reports")} rows={exportRows(shown)} columns={exportCols} filename={`notes-de-frais-${today()}`} />}
+            columns={[
+              { key: "select", label: tr("expenses:transactions.select_all"), kind: "selection", pin: "start",
+                render: (r) => <SelectCell sel={sel} id={r.id} label={tr("expenses:transactions.select_row", { number: r.report_number })} /> },
+              { key: "number", label: tr("expenses:transactions.col_number"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.report_number,
+                cell: (r) => <Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" onClick={(event) => { event.stopPropagation(); setViewing(r); }}>{r.report_number}</Button> },
+              text("employee", tr("expenses:shared.employee"), who),
+              text("purpose", tr("expenses:shared.purpose"), (r) => r.purpose, { wide: true, cellClassName: "break-words" }),
+              day("submitted", tr("expenses:transactions.col_submitted_on"), (r) => r.submitted_at?.slice(0, 10) ?? null),
+              amount("total", tr("expenses:shared.ttc"), (r) => r.total),
+              { key: "status", label: tr("expenses:shared.status"), filter: "values", text: (r) => EXPENSE_STATUS[r.status][1],
+                cell: (r) => <StatusBadge status={EXPENSE_STATUS[r.status][0]} label={EXPENSE_STATUS[r.status][1]} /> },
+              text("entry", tr("expenses:transactions.col_level_entry"), levelOrEntry, { cell: (r) => (r.status !== "submitted" && r.entry
+                ? <span onClick={(event) => event.stopPropagation()}><EntryLink entryId={r.journal_entry_id}>{r.entry.piece_number}</EntryLink></span> : levelOrEntry(r) || "—") }),
+            ]} />
         )}
       </div>
       {tab === "posting" && <div className="mt-4"><GlTransferAction module="EXPENSES" /></div>}
@@ -456,26 +454,25 @@ function AdvancesTab({ canPay, canCancel }: { canPay: boolean; canCancel: boolea
       )}
       <div className="card-elevated overflow-x-auto">
         {isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-5 h-5 animate-spin" /></div> : (
-          <Table aria-label={tr("expenses:transactions.advances_aria")} className="w-full text-xs min-w-[56rem]">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("expenses:transactions.col_no")}</th><th className="text-left">{tr("expenses:shared.employee")}</th><th className="text-left">{tr("expenses:shared.date")}</th><th className="text-left">{tr("expenses:shared.purpose")}</th>
-              <th className="text-right">{tr("expenses:shared.amount")}</th><th className="text-right">{tr("expenses:transactions.applied")}</th><th className="text-right">{tr("expenses:transactions.refunded")}</th><th className="text-right">{tr("expenses:transactions.balance")}</th><th /></tr></thead>
-            <tbody>
-              {advances.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-muted-foreground">{tr("expenses:transactions.no_advance")}</td></tr>}
-              {advances.map((a) => (
-                <tr key={a.id} className="border-t border-border/50" data-testid="expense-advance-row">
-                  <td className="p-2 font-mono">{a.advance_number}</td><td>{a.employee ? `${a.employee.first_name} ${a.employee.last_name}` : "—"}</td><td>{a.advance_date}</td><td>{a.purpose}{a.cancelled_at && <div className="text-[11px] text-destructive" data-testid="expense-advance-cancelled">{tr("expenses:ledger.advance_cancelled", { date: formatDate(a.cancelled_at), reason: a.cancel_reason ?? "—" })}</div>}</td>
-                  <td className="text-right tabular-nums">{fmt(a.amount)}</td><td className="text-right tabular-nums">{fmt(a.amount_applied)}</td><td className="text-right tabular-nums">{fmt(a.amount_refunded)}
-                    {canCancel && !a.cancelled_at && a.refunds.map((r) => <div key={r.id}><Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" data-testid="cancel-advance-refund"
-                      onClick={() => setRefundToCancel({ id: r.id, number: a.advance_number })}>{tr("expenses:ledger.cancel_refund", { date: formatDate(r.movement_date), amount: fmt(r.amount) })}</Button></div>)}</td>
-                  <td className="text-right tabular-nums font-medium">{fmt(rest(a))}</td>
-                  <td className="text-right pr-2">{canPay && rest(a) > 0 && <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={refund.isPending}
-                    onClick={async () => { const v = (await appPrompt(tr("expenses:transactions.refund_prompt", { balance: fmt(rest(a)) }), String(rest(a)))); if (v && num(v) > 0) refund.mutate({ advance: a.id, date: today(), amount: num(v), method: "cash", bankAccountId: null }); }}>{tr("expenses:transactions.refund")}</Button>}
-                    {canCancel && !a.cancelled_at && a.amount_applied === 0 && a.amount_refunded === 0 && <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive"
-                      onClick={() => setCancelling({ id: a.id, number: a.advance_number })}>{tr("expenses:ledger.cancel_advance")}</Button>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
+          <LedgerList<ExpenseAdvance> id="expense-advances" rows={advances} rowKey={(a) => a.id} rowTestId="expense-advance-row" label={tr("expenses:transactions.advances_aria")} empty={tr("expenses:transactions.no_advance")}
+            columns={[
+              { key: "number", label: tr("expenses:transactions.col_no"), kind: "primary", cellClassName: "tabular-nums", text: (a) => a.advance_number,
+                cell: (a) => <EntryLink entryId={a.journal_entry_id}>{a.advance_number}</EntryLink> },
+              text("employee", tr("expenses:shared.employee"), (a) => (a.employee ? `${a.employee.first_name} ${a.employee.last_name}` : null)),
+              day("date", tr("expenses:shared.date"), (a) => a.advance_date),
+              text("purpose", tr("expenses:shared.purpose"), (a) => a.purpose, { wide: true, cellClassName: "break-words", cell: (a) => <>{a.purpose || "—"}{a.cancelled_at && <div className="text-xs text-destructive" data-testid="expense-advance-cancelled">{tr("expenses:ledger.advance_cancelled", { date: formatDate(a.cancelled_at), reason: a.cancel_reason ?? "—" })}</div>}</> }),
+              amount("amount", tr("expenses:shared.amount"), (a) => a.amount),
+              amount("applied", tr("expenses:transactions.applied"), (a) => a.amount_applied),
+              { ...amount<ExpenseAdvance>("refunded", tr("expenses:transactions.refunded"), (a) => a.amount_refunded), cell: (a) => <>{fmt(a.amount_refunded)}
+                {canCancel && !a.cancelled_at && a.refunds.map((r) => <div key={r.id}><Button size="sm" variant="ghost" className="h-6 text-xs text-destructive" data-testid="cancel-advance-refund"
+                  onClick={() => setRefundToCancel({ id: r.id, number: a.advance_number })}>{tr("expenses:ledger.cancel_refund", { date: formatDate(r.movement_date), amount: fmt(r.amount) })}</Button></div>)}</> },
+              amount("balance", tr("expenses:transactions.balance"), rest),
+              { key: "actions", label: tr("expenses:transactions.col_actions"), kind: "actions", pin: "end", cell: (a) => <div className="flex flex-wrap justify-end gap-1">
+                {canPay && rest(a) > 0 && <Button size="sm" variant="ghost" className="h-6 text-xs" disabled={refund.isPending}
+                  onClick={async () => { const v = (await appPrompt(tr("expenses:transactions.refund_prompt", { balance: fmt(rest(a)) }), String(rest(a)))); if (v && num(v) > 0) refund.mutate({ advance: a.id, date: today(), amount: num(v), method: "cash", bankAccountId: null }); }}>{tr("expenses:transactions.refund")}</Button>}
+                {canCancel && !a.cancelled_at && a.amount_applied === 0 && a.amount_refunded === 0 && <Button size="sm" variant="ghost" className="h-6 text-xs text-destructive"
+                  onClick={() => setCancelling({ id: a.id, number: a.advance_number })}>{tr("expenses:ledger.cancel_advance")}</Button>}</div> },
+            ]} />
         )}
       </div>
       {cancelling && <ExpenseCancelDialog title={tr("expenses:ledger.cancel_advance_title", { number: cancelling.number })} description={tr("expenses:ledger.cancel_advance_desc")}

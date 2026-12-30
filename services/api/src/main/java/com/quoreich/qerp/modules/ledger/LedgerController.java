@@ -626,6 +626,12 @@ public class LedgerController {
     return sql.list("SELECT * FROM public.gl_automation_baseline(?::date, ?::date)", from, to);
   }
 
+  @GetMapping("/production-orders/{id}/entries")
+  @Operation(operationId = "listProductionOrderEntries", summary = "Écritures d'un ordre de fabrication : mouvements de stock et clôture (V636)")
+  public JsonNode productionOrderEntries(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.production_order_entries(?)", id);
+  }
+
   @GetMapping("/cash-flow-details")
   @Operation(operationId = "listCashFlowDetails", summary = "Détail du tableau des flux par compte et par sens (V122) : contrôles (sans effet de trésorerie, non classé), ou la rubrique demandée (V367)")
   public JsonNode cashFlowDetails(@RequestParam String layout, @RequestParam String from, @RequestParam String to,

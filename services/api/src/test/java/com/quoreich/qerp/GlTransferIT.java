@@ -67,6 +67,24 @@ class GlTransferIT {
         + "IF (SELECT status FROM journal_entries WHERE id=e)<>'pending' THEN RAISE EXCEPTION 'ecriture % transferee sans attendre',n; END IF; END LOOP;");
   }
 
+  /** V635 (audit 76, P4) : en-cours de fin de mois face à son compte, écriture manuelle signalée. */
+  @Test void productionWipReconcilesWithItsAccount() {
+    String wip = "(SELECT subledger::int||'/'||ledger::int||'/'||status FROM gl_subledger_reconciliation(date '2040-01-31') WHERE area='WIP')";
+    scenario("DECLARE w uuid; v uuid; k uuid; BEGIN "
+        + "INSERT INTO gl_accounts(tenant_id,code,name,account_type) VALUES ('" + A + "','3419','En-cours atelier','asset'),('" + A + "','7349','Variation en-cours atelier','revenue');"
+        + "SELECT id INTO w FROM gl_accounts WHERE tenant_id='" + A + "' AND code='3419'; SELECT id INTO v FROM gl_accounts WHERE tenant_id='" + A + "' AND code='7349';"
+        + "INSERT INTO tenant_posting_accounts(tenant_id,role_code,gl_account_id) VALUES ('" + A + "','PRODUCTION_WIP',w) ON CONFLICT(tenant_id,role_code) DO UPDATE SET gl_account_id=w;"
+        + "FOR n IN 1..3 LOOP INSERT INTO journal_entries(tenant_id,entry_number,entry_date,source,status,created_by) VALUES ('" + A
+        + "','WIP-'||gen_random_uuid(),CASE n WHEN 2 THEN date '2040-02-01' ELSE date '2040-01-31' END,CASE n WHEN 1 THEN 'production_wip' WHEN 2 THEN 'production_wip_reversal' ELSE 'manual' END,'draft','" + USER + "') RETURNING id INTO k;"
+        + "INSERT INTO journal_lines(entry_id,account_id,debit,credit) VALUES (k,w,CASE n WHEN 1 THEN 500 WHEN 3 THEN 20 ELSE 0 END,CASE n WHEN 2 THEN 500 ELSE 0 END),(k,v,CASE n WHEN 2 THEN 500 ELSE 0 END,CASE n WHEN 1 THEN 500 WHEN 3 THEN 20 ELSE 0 END);"
+        + "IF n=1 THEN e:=k; ELSIF n=2 THEN e2:=k; END IF; IF n<3 THEN UPDATE journal_entries SET status='posted' WHERE id=k; END IF; END LOOP;"
+        + "INSERT INTO production_wip_runs(tenant_id,wip_date,total,lines,entry_id,reversal_entry_id,created_by) VALUES ('" + A + "','2040-01-31',500,'[]',e,e2,'" + USER + "');"
+        + "IF " + wip + " IS DISTINCT FROM '500/500/pass' THEN RAISE EXCEPTION 'concordance : %'," + wip + "; END IF;"
+        + "UPDATE journal_entries SET status='posted' WHERE id=k;"
+        + "IF " + wip + " IS DISTINCT FROM '500/520/warning' THEN RAISE EXCEPTION 'ecart : %'," + wip + "; END IF;"
+        + "IF (SELECT subledger FROM production_ledger_reconciliation(date '2040-02-01'))<>0 THEN RAISE EXCEPTION 'reprise ignoree'; END IF; END;");
+  }
+
   /** V490 (audit 66, E5) : un lot montre ses écritures en attente, sans les compter comme comptabilisées. */
   @Test void batchSummaryShowsPendingEntriesApart() {
     String lot = "(SELECT entry_count||'/'||total_debit::int||'/'||pending_count||'/'||pending_debit::int||'/'||(first_piece IS NULL) FROM journal_batch_summary WHERE tenant_id='" + A

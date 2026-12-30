@@ -1,5 +1,6 @@
 import { GlTransferAction } from "@/components/GlTransferPanel";
-import { Table, TableHeader, TableBody, TableHead, TableRow, TableCell } from "@/components/ui/table";
+import { LedgerList, RIGHT, day } from "@/components/ledger-grid";
+import type { GridColumn } from "@/components/maintenance/common/grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
@@ -18,7 +19,7 @@ import {
 } from "@/components/ui/dialog";
 import {
   Wallet, CalendarClock, Users, TrendingUp, Lock, Plus, ExternalLink, FileText,
-  Search, ArrowUpDown, X,
+  Search, X,
 } from "lucide-react";
 import {
   usePayrollKpis, useMyHrRoles, useCreatePayrollRun, type PayrollRun,
@@ -43,15 +44,9 @@ const STATUS_LABEL: Record<string, string> = {
   get draft() { return tr("hr:payroll_runs.brouillon"); }, get approved() { return tr("hr:payroll_runs.approuve"); }, get posted() { return tr("hr:payroll_runs.comptabilise"); }, get reversed() { return tr("hr:payroll_runs.contrepasse"); },
 };
 
-type SortKey = "period" | "pay_date" | "status" | "gross_total" | "net_total" | "employee_count";
-
-// Flèches de tri : signes, pas du texte à traduire.
-const SORT_ASC = "\u2191";
-const SORT_DESC = "\u2193";
-
 export default function PayrollRuns() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
-  useTranslation("hr");
+  useTranslation(["hr", "maintenance"]);
   const perms = useMyHrRoles();
   const canExport = canDo(perms, "export");
   const canCreate = canDo(perms, "create_payroll_run");
@@ -65,32 +60,21 @@ export default function PayrollRuns() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<string>("all");
   const [periodFilter, setPeriodFilter] = useState<string>(""); // AAAA or AAAA-MM
-  const [sortKey, setSortKey] = useState<SortKey>("pay_date");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const filtered = useMemo(() => {
     const term = q.trim().toLowerCase();
-    let rows = kpis.runs.filter((r) => {
+    return kpis.runs.filter((r) => {
       if (status !== "all" && r.status !== status) return false;
       if (periodFilter && !r.period.startsWith(periodFilter)) return false;
       if (term && !(r.period.toLowerCase().includes(term) || r.pay_date.includes(term) || r.status.includes(term))) return false;
       return true;
-    });
-    rows = [...rows].sort((a, b) => {
-      const va = a[sortKey] as string | number;
-      const vb = b[sortKey] as string | number;
-      const cmp = typeof va === "number" && typeof vb === "number"
-        ? va - vb
-        : String(va).localeCompare(String(vb));
-      return sortDir === "asc" ? cmp : -cmp;
-    });
-    return rows;
-  }, [kpis.runs, q, status, periodFilter, sortKey, sortDir]);
+    }).sort((a, b) => String(b.pay_date).localeCompare(String(a.pay_date)));
+  }, [kpis.runs, q, status, periodFilter]);
 
-  const toggleSort = (k: SortKey) => {
-    if (k === sortKey) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-    else { setSortKey(k); setSortDir("desc"); }
-  };
+  // Montants masqués : ni tri ni filtre, l'ordre des lignes trahirait les valeurs.
+  const canSee = canDo(perms, "view_sensitive");
+  const masked = (key: string, label: string, of: (r: PayrollRun) => number): GridColumn<PayrollRun> => ({ key, label, ...RIGHT, cell: (r) => maskAmount(perms, of(r)),
+    ...(canSee && { text: (r: PayrollRun) => maskAmount(perms, of(r)), sort: of }) });
 
   const resetFilters = () => { setQ(""); setStatus("all"); setPeriodFilter(""); };
 
@@ -202,45 +186,20 @@ export default function PayrollRuns() {
               {filtered.length} / {kpis.runs.length}{" "}{tr("hr:payroll_runs.cycle_s")}
             </div>
             <div className="overflow-auto">
-              <Table aria-label={tr("hr:payroll_runs.cycles_de_paie")} mobileColumns={[{ label: tr("hr:payroll_runs.periode"), kind: "primary", sortable: true }, { label: tr("hr:payroll_runs.date_de_paie"), sortable: true }, { label: tr("hr:payroll_runs.employes"), sortable: true }, { label: tr("hr:payroll_runs.brut"), sortable: true }, { label: tr("hr:payroll_runs.net"), sortable: true }, { label: tr("hr:payroll_runs.statut"), sortable: true }, { label: tr("hr:payroll_runs.actions"), kind: "actions" }]} className="w-full text-xs md:min-w-[40rem]">
-                <TableHeader>
-                  <TableRow className="border-b border-border bg-muted/30">
-                    <SortTh active={sortKey === "period"} dir={sortDir} onClick={() => toggleSort("period")}>{tr("hr:payroll_runs.periode")}</SortTh>
-                    <SortTh active={sortKey === "pay_date"} dir={sortDir} onClick={() => toggleSort("pay_date")}>{tr("hr:payroll_runs.date_paie")}</SortTh>
-                    <SortTh active={sortKey === "employee_count"} dir={sortDir} onClick={() => toggleSort("employee_count")}>{tr("hr:payroll_runs.employes")}</SortTh>
-                    <SortTh active={sortKey === "gross_total"} dir={sortDir} onClick={() => toggleSort("gross_total")} className="text-right">{tr("hr:payroll_runs.brut")}</SortTh>
-                    <SortTh active={sortKey === "net_total"} dir={sortDir} onClick={() => toggleSort("net_total")} className="text-right">{tr("hr:payroll_runs.net")}</SortTh>
-                    <SortTh active={sortKey === "status"} dir={sortDir} onClick={() => toggleSort("status")}>{tr("hr:payroll_runs.statut")}</SortTh>
-                    <Th></Th>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.length === 0 && (
-                    <TableRow><TableCell colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
-                      {kpis.runs.length === 0 ? tr("hr:payroll_runs.aucun_cycle_enregistre") : tr("hr:payroll_runs.aucun_cycle_ne_correspond_aux_filtres")}
-                    </TableCell></TableRow>
-                  )}
-                  {filtered.map((r) => (
-                    <TableRow key={r.id} className="border-b border-border/50 hover:bg-muted/20">
-                      <TableCell className="px-3 py-2 font-mono text-primary">{r.period}{r.run_kind === "regularization" && <span className="ml-1 font-sans text-[10px] text-muted-foreground">{tr("hr:payroll_runs.regularisation")}</span>}</TableCell>
-                      <TableCell className="px-3 py-2 font-mono text-[11px]">{dateFr(r.pay_date ?? "")}</TableCell>
-                      <TableCell className="px-3 py-2">{r.employee_count}</TableCell>
-                      <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.gross_total))}</TableCell>
-                      <TableCell className="px-3 py-2 text-right font-mono">{maskAmount(perms, Number(r.net_total))}</TableCell>
-                      <TableCell className="px-3 py-2">
-                        <Badge variant="outline" className={`text-[10px] ${STATUS_STYLES[r.status] ?? STATUS_STYLES.draft}`}>
-                          {STATUS_LABEL[r.status] ?? r.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="px-3 py-2 text-right">
-                        <Button size="sm" variant="ghost" className="h-7 text-[11px] gap-1" onClick={() => setOpenRun(r)}>
-                          <ExternalLink className="w-3 h-3" />{" "}{tr("hr:payroll_runs.ouvrir")}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <LedgerList<PayrollRun> id="payroll-runs" rows={filtered} scope={`${q}|${status}|${periodFilter}`} rowKey={(r) => r.id} label={tr("hr:payroll_runs.cycles_de_paie")}
+                empty={kpis.runs.length === 0 ? tr("hr:payroll_runs.aucun_cycle_enregistre") : tr("hr:payroll_runs.aucun_cycle_ne_correspond_aux_filtres")}
+                columns={[
+                  { key: "period", label: tr("hr:payroll_runs.periode"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.period,
+                    cell: (r) => <><span className="text-primary">{r.period}</span>{r.run_kind === "regularization" && <span className="ml-1 text-xs text-muted-foreground">{tr("hr:payroll_runs.regularisation")}</span>}</> },
+                  day("pay_date", tr("hr:payroll_runs.date_paie"), (r) => r.pay_date),
+                  { key: "employees", label: tr("hr:payroll_runs.employes"), ...RIGHT, text: (r) => String(r.employee_count), sort: (r) => r.employee_count },
+                  masked("gross", tr("hr:payroll_runs.brut"), (r) => Number(r.gross_total)),
+                  masked("net", tr("hr:payroll_runs.net"), (r) => Number(r.net_total)),
+                  { key: "status", label: tr("hr:payroll_runs.statut"), filter: "values", text: (r) => STATUS_LABEL[r.status] ?? r.status,
+                    cell: (r) => <Badge variant="outline" className={`text-xs ${STATUS_STYLES[r.status] ?? STATUS_STYLES.draft}`}>{STATUS_LABEL[r.status] ?? r.status}</Badge> },
+                  { key: "actions", label: tr("hr:payroll_runs.actions"), kind: "actions", pin: "end",
+                    cell: (r) => <Button size="sm" variant="ghost" className="h-7 text-xs gap-1" onClick={() => setOpenRun(r)}><ExternalLink className="w-3 h-3" />{" "}{tr("hr:payroll_runs.ouvrir")}</Button> },
+                ]} />
             </div>
           </CardContent>
         </Card>
@@ -345,26 +304,5 @@ function Kpi({
         {sub && <div className="text-[11px] text-muted-foreground mt-0.5">{sub}</div>}
       </CardContent>
     </Card>
-  );
-}
-
-function Th({ children, className = "" }: { children?: React.ReactNode; className?: string }) {
-  return <TableHead className={`h-auto text-left px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>{children}</TableHead>;
-}
-
-function SortTh({
-  children, active, dir, onClick, className = "",
-}: { children: React.ReactNode; active: boolean; dir: "asc" | "desc"; onClick: () => void; className?: string }) {
-  return (
-    <TableHead aria-sort={active ? (dir === "asc" ? "ascending" : "descending") : "none"} className={`h-auto px-3 py-2 font-medium text-muted-foreground uppercase tracking-wider ${className}`}>
-      <Button variant="ghost" size="sm"
-        type="button" onClick={onClick}
-        className={`inline-flex items-center gap-1 hover:text-foreground ${active ? "text-foreground" : ""}`}
-      >
-        {children}
-        <ArrowUpDown className={`w-3 h-3 ${active ? "opacity-100" : "opacity-40"}`} />
-        {active && <span className="text-[9px]">{dir === "asc" ? SORT_ASC : SORT_DESC}</span>}
-      </Button>
-    </TableHead>
   );
 }

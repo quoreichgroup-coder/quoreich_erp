@@ -186,11 +186,94 @@ class AssetsAcquisitionIT {
       assertThatThrownBy(() -> query(ADMIN, "SELECT reverse_journal_entry('" + reclass + "', '2042-06-09', 'Hors circuit')::text"))
           .hasMessageContaining("immobilisation");
 
+      // V634 : l'avoir crédite les achats (part réceptionnée) ; la fiche baisse et le compte 2441 suit par reclassement.
+      credit(source, "2042-06-20", 10000);
+      assertThat(query(ADMIN, "SELECT acquisition_cost::int || ' ' || net_book_value::int FROM assets WHERE id = '" + asset + "'")).isEqualTo("40000 40000");
+      String creditReclass = query(ADMIN, "SELECT reclass_entry_id::text FROM asset_cost_adjustments WHERE asset_id = '" + asset + "'");
+      assertThat(lines(creditReclass)).isEqualTo("2441:-10000 601:10000");
+      assertThatThrownBy(() -> query(ADMIN, "SELECT reverse_journal_entry('" + creditReclass + "', '2042-06-21', 'Hors circuit')::text"))
+          .hasMessageContaining("immobilisation");
+
       cancel(asset, "'Erreur de compte'");
+      assertThat(query(ADMIN, "SELECT status FROM journal_entries WHERE id = '" + creditReclass + "'")).isEqualTo("reversed");
       assertThat(query(ADMIN, "SELECT status FROM journal_entries WHERE id = '" + reclass + "'")).isEqualTo("reversed");
+      assertThat(query(ADMIN, "SELECT min(entry_date)::text FROM journal_entries WHERE source IN ('reversal', 'asset_acquisition') AND description LIKE '%Annulation de l''immobilisation : Erreur de compte%'"))
+          .as("contre-passation à la date du reclassement").isEqualTo("2042-06-07");
       assertThat(query(ADMIN, "SELECT count(*)::text FROM assets WHERE source_ap_invoice_line_id = '" + source.line() + "'")).isEqualTo("0");
     } finally {
       owner("UPDATE procurement_settings SET grni_on_receipt = false WHERE tenant_id = '" + TENANT + "'");
+    }
+  }
+
+  /** V634 (E6) : un avoir réduit le coût, la valeur restante s'étale sur la durée restante, l'historique reste exact. */
+  @Test
+  void creditNoteReducesTheCostAndRecomputesWhatFollows() throws Exception {
+    Source source = invoice("2441", false, "1", "120000", "0", null, null);
+    approve(source);
+    String category = linear(category("2441"));
+    String asset = query(ADMIN, "SELECT create_asset_from_ap_line('" + source.line() + "', '" + category + "', DATE '2043-01-01')->>'id'");
+    try {
+      query(ADMIN, "SELECT run_depreciation('2043-01')::text");
+      query(ADMIN, "SELECT run_depreciation('2043-02')::text");
+      String before = gross("2043-02-28");
+      credit(source, "2043-03-15", 24000);
+      assertThat(query(ADMIN, "SELECT acquisition_cost::int || ' ' || accumulated_depreciation::int || ' ' || net_book_value::int FROM assets WHERE id = '" + asset + "'"))
+          .isEqualTo("96000 4000 92000");
+      assertThat(gross("2043-02-28")).as("la situation arrêtée avant l'avoir ne bouge pas").isEqualTo(before);
+      assertThat(Double.parseDouble(before) - Double.parseDouble(gross("2043-03-31"))).isEqualTo(24000);
+      query(ADMIN, "SELECT run_depreciation('2043-03')::text");
+      assertThat(query(ADMIN, "SELECT amount::text FROM depreciation_entries WHERE asset_id = '" + asset + "' AND period_date = '2043-03-01'"))
+          .as("92 000 sur les 58 mois restants").isEqualTo("1586.21");
+      assertThat(query(ADMIN, "SELECT (p->-1->>'closingNBV')::numeric::int || ' ' || jsonb_array_length(p) FROM get_asset_depreciation_plan('" + asset + "') p"))
+          .as("le plan finit à zéro, au terme prévu").isEqualTo("0 60");
+
+      // Avoir du reste : plus de coût, donc plus d'amortissement ; le cumul déjà passé est repris.
+      credit(source, "2043-04-10", 96000);
+      assertThat(query(ADMIN, "SELECT acquisition_cost::int || ' ' || accumulated_depreciation::int || ' ' || net_book_value::int || ' ' || status FROM assets WHERE id = '" + asset + "'"))
+          .isEqualTo("0 0 0 fully_depreciated");
+      assertThat(lines(query(ADMIN, "SELECT depreciation_entry_id::text FROM asset_cost_adjustments WHERE asset_id = '" + asset + "' AND depreciation_amount > 0")))
+          .isEqualTo("2844:5586 6813:-5586");
+      assertThatThrownBy(() -> query(ADMIN, "SELECT reverse_last_depreciation('Reprise')::text")).hasMessageContaining("avoir fournisseur");
+    } finally {
+      owner("UPDATE depreciation_runs SET status = 'reversed' WHERE tenant_id = '" + TENANT + "'");
+    }
+
+    // Fiche créée après l'avoir : le coût est déjà net.
+    Source later = invoice("2441", false, "2", "50000", "0", null, null);
+    approve(later);
+    credit(later, "2042-06-30", 30000);
+    query(ADMIN, "SELECT create_asset_from_ap_line('" + later.line() + "', '" + category + "', NULL, true)::text");
+    assertThat(query(ADMIN, "SELECT string_agg(acquisition_cost::int::text, ' ') FROM assets WHERE source_ap_invoice_line_id = '" + later.line() + "'"))
+        .isEqualTo("35000 35000");
+  }
+
+  /** V634 (E5) : fiche saisie en retard, mois manqués rattrapés au calcul suivant ou à la sortie. */
+  @Test
+  void lateEntryIsCaughtUpOnADistinctLine() throws Exception {
+    String category = linear(category("2442"));
+    manualLate(category, "PONCTUEL");
+    try {
+      query(ADMIN, "SELECT run_depreciation('2044-01')::text");
+      query(ADMIN, "SELECT run_depreciation('2044-02')::text");
+      String late = manualLate(category, "RETARD");
+      var run = JSON.readTree(query(ADMIN, "SELECT run_depreciation('2044-03')::text"));
+      assertThat(run.path("rattrapage").asDouble()).isEqualTo(40000);
+      assertThat(query(ADMIN, "SELECT string_agg(kind || ':' || period_date || ':' || amount::int, ' ' ORDER BY period_date) FROM depreciation_entries WHERE asset_id = '" + late + "'"))
+          .isEqualTo("catch_up:2044-01-01:20000 catch_up:2044-02-01:20000 periodic:2044-03-01:20000");
+      assertThat(query(ADMIN, "SELECT string_agg(debit::int::text, ' ') FROM journal_lines WHERE entry_id = '" + run.path("ecriture").asString()
+          + "' AND description LIKE 'Rattrapage de dotations%'")).as("ligne distincte").isEqualTo("40000");
+
+      // Sortie d'une fiche saisie en retard : les mois déjà calculés pour les autres fiches sont rattrapés avant la sortie.
+      String sold = manualLate(category, "SORTIE");
+      query(ADMIN, "SELECT dispose_asset('" + sold + "', '2044-04-10', 'scrap', 0, 'receivable')::text");
+      assertThat(query(ADMIN, "SELECT accumulated_depreciation::text FROM assets WHERE id = '" + sold + "'")).isEqualTo("66666.67");
+
+      // La contre-passation du calcul retire aussi le rattrapage.
+      query(ADMIN, "UPDATE depreciation_entries SET run_id = NULL WHERE asset_id = '" + sold + "' RETURNING id::text");
+      query(ADMIN, "SELECT reverse_last_depreciation('Vérification')::text");
+      assertThat(query(ADMIN, "SELECT accumulated_depreciation::int::text FROM assets WHERE id = '" + late + "'")).isEqualTo("0");
+    } finally {
+      owner("UPDATE depreciation_runs SET status = 'reversed' WHERE tenant_id = '" + TENANT + "'");
     }
   }
 
@@ -316,6 +399,28 @@ class AssetsAcquisitionIT {
           (SELECT g.id FROM gl_accounts g WHERE g.tenant_id = '%1$s' AND g.code = '6813'))
         RETURNING id::text
         """.formatted(TENANT, account, UUID.randomUUID()));
+  }
+
+  private static String linear(String category) throws SQLException {
+    return query(ADMIN, "UPDATE asset_categories SET depreciation_method = 'straight_line', useful_life_years = 5 WHERE id = '" + category + "' RETURNING id::text");
+  }
+
+  private static String manualLate(String category, String label) throws SQLException {
+    return query(ADMIN, "INSERT INTO assets (tenant_id, name, category_id, acquisition_date, in_service_date, acquisition_cost, created_by) VALUES ('" + TENANT
+        + "', 'Véhicule " + label + "', '" + category + "', '2044-01-01', '2044-01-01', 1200000, auth.uid()) RETURNING id::text");
+  }
+
+  private static void credit(Source source, String date, int amount) throws SQLException {
+    query(ADMIN, "SELECT create_ap_credit_note('" + source.invoice() + "', 'Remise obtenue', DATE '" + date + "', " + amount + ", 0)::text");
+  }
+
+  private static String gross(String date) throws SQLException {
+    return query(ADMIN, "SELECT sum(amount)::text FROM asset_register_accounts(DATE '" + date + "') WHERE kind = 'gross' AND code = '2441'");
+  }
+
+  private static String lines(String entry) throws SQLException {
+    return query(ADMIN, "SELECT string_agg(g.code || ':' || (l.debit - l.credit)::int, ' ' ORDER BY g.code) FROM journal_lines l"
+        + " JOIN gl_accounts g ON g.id = l.account_id WHERE l.entry_id = '" + entry + "'");
   }
 
   private static String manualAsset(String category, String requestedCode) throws SQLException {

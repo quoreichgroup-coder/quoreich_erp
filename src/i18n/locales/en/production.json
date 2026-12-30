@@ -799,7 +799,20 @@
     "withTimes": "Enter start and end times",
     "timesHelp": "Optional, in site time. Minutes are calculated, and you can take out a break.",
     "timesRequired": "Required by the Production settings, in site time. Minutes are calculated, and you can take out a break.",
-    "timesOrder": "The end must follow the start."
+    "timesOrder": "The end must follow the start.",
+    "entries": "Entries",
+    "noEntry": "No entry to show. Costs are reserved for production closing and general ledger control.",
+    "entryPiece": "Voucher",
+    "entryLabel": "Description",
+    "entryStatus": "Status",
+    "entryState": {
+      "posted": "Posted",
+      "pending": "Awaiting transfer",
+      "reversed": "Reversed",
+      "cancelled": "Cancelled",
+      "consolidated": "Grouped",
+      "draft": "Draft"
+    }
   },
   "conversion": {
     "title": "Master schedule to convert",

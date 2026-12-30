@@ -15,7 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
+import { LedgerTable, RIGHT, text, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetFooter } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
@@ -23,7 +24,7 @@ import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Download, Plus, Lock } from "lucide-react";
 import { useTableFeatures } from "@/hooks/use-table-features";
-import { SortableHead, FilterBar, PaginationBar } from "@/components/DataTableControls";
+import { FilterBar } from "@/components/DataTableControls";
 import { useAssets, useCreateAsset } from "@/hooks/use-asset-data";
 import { useAssetCategoriesV75, useAssetDepreciationEntries } from "@/hooks/use-asset-accounting";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -56,7 +57,7 @@ const METHOD_KEYS: Record<string, string> = { straight_line: "master.method_stra
 
 /** Fiche d'immobilisation imprimable : identification, valeurs, amortissements comptabilisés mois par mois. */
 function AssetSheetPrint({ asset, currency }: { asset: AssetListRow; currency: string }) {
-  const { t } = useTranslation("assets");
+  const { t } = useTranslation(["assets", "maintenance"]);
   const entriesQuery = useAssetDepreciationEntries(asset.id);
   const { data: entries = [] } = entriesQuery;
   const f = (n: number) => formatNumber(Number(n));
@@ -71,7 +72,7 @@ function AssetSheetPrint({ asset, currency }: { asset: AssetListRow; currency: s
         [t("master.method"), asset.methodLabel], [t("master.useful_life"), t("master.months", { months: asset.useful_life_months })],
         [t("master.opening_takeover"), asset.opening_accumulated ? t("master.amount_as_of", { amount: f(asset.opening_accumulated), date: formatDate(asset.opening_date) }) : "—"], [t("master.status"), asset.statusLabel]],
       columns: [{ label: t("master.col_month") }, { label: t("master.col_nature") }, { label: t("master.col_charge"), align: "right" }, { label: t("master.col_accumulated"), align: "right" }, { label: t("master.nbv"), align: "right" }, { label: t("master.col_entry") }],
-      rows: entries.map((e) => [String(e.period_date).slice(0, 7), e.kind === "disposal" ? t("master.disposal_charge") : t("master.monthly_charge"),
+      rows: entries.map((e) => [String(e.period_date).slice(0, 7), e.kind === "disposal" ? t("master.disposal_charge") : e.kind === "catch_up" ? t("master.catch_up_charge") : t("master.monthly_charge"),
         f(e.amount), f(e.accumulated), f(e.net_book_value), e.entry?.piece_number ?? ""]),
       footer: [[t("master.acquisition_cost"), f(asset.acquisitionCost)], [t("master.salvage_value"), f(asset.salvageValue ?? 0)], [t("master.depreciable_base"), f(base)],
         [t("master.accumulated_depreciation"), f(asset.accumulatedDepreciation)], [t("master.net_book_value"), f(asset.netBookValue), true],
@@ -88,7 +89,7 @@ export default function AssetsMasterData() {
 }
 
 function AssetsMasterDataContent() {
-  const { t } = useTranslation("assets");
+  const { t } = useTranslation(["assets", "maintenance"]);
   const unknownLocation = t("master.location_unknown");
   const perms = useMyFixedAssetRoles();
   const currency = useTenantCurrency();
@@ -154,13 +155,30 @@ function AssetsMasterDataContent() {
     ],
   });
 
-  const canExport = canDo(perms, "export") && isReady && table.processedData.length > 0;
+  // Montants masqués : ni tri ni filtre, l'ordre des lignes trahirait les valeurs.
+  const masked = (key: string, label: string, of: (a: AssetListRow) => number) => ({ key, label, ...RIGHT, cell: (a: AssetListRow) => maskAmount(perms, of(a)),
+    ...(canDo(perms, "view_sensitive") && { text: (a: AssetListRow) => maskAmount(perms, of(a)), sort: of }) });
+  const grid = useGrid<AssetListRow>("asset-register", [
+    { key: "code", label: t("master.code"), kind: "primary", text: (a) => a.asset_code,
+      cell: (a) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); showDetail(a.id, event.currentTarget); }}>{a.asset_code}</Button> },
+    text("name", t("master.name"), (a) => a.name, { wide: true, cellClassName: "break-words font-medium" }),
+    text("category", t("master.category"), (a) => a.categoryName, { filter: "values" }),
+    text("location", t("master.location"), (a) => a.location),
+    text("method", t("master.method"), (a) => a.methodLabel, { filter: "values", cell: (a) => <Badge variant="outline" className="text-xs">{a.methodLabel}</Badge> }),
+    masked("cost", t("master.cost"), (a) => a.acquisitionCost),
+    masked("nbv", t("master.nbv"), (a) => a.netBookValue),
+    text("status", t("master.status"), (a) => a.statusLabel, { filter: "values",
+      cell: (a) => <Badge variant={a.status === "active" ? "default" : a.status === "fully_depreciated" ? "outline" : "destructive"} className="text-xs">{a.statusLabel}</Badge> }),
+  ], table.processedData);
+  const page = useLedgerPage(grid, `${table.search}|${JSON.stringify(table.filters)}`);
+
+  const canExport = canDo(perms, "export") && isReady && grid.rows.length > 0;
   const handleExport = (f: ExportFormat = "csv") => {
     if (!canExport) return;
     // Montants exportés en nombres, au centime ; masqués sans le droit de lecture des montants.
     const exportAmount = (v: number | string | null | undefined) => !canDo(perms, "view_sensitive") ? "•••••" : v == null || v === "" ? "" : Number(v);
     exportTable(f,
-      table.processedData.map((a) => ({
+      grid.rows.map((a) => ({
         Code: a.asset_code, Nom: a.name, Catégorie: a.categoryName, Localisation: a.location || "",
         Méthode: a.methodLabel, Acquisition: a.acquisition_date,
         Coût: exportAmount(a.acquisitionCost), VNC: exportAmount(a.netBookValue), Cumul: exportAmount(a.accumulatedDepreciation), Statut: a.statusLabel,
@@ -291,39 +309,7 @@ function AssetsMasterDataContent() {
       ) : (
         <Card className="border-border"><CardContent className="p-0">
           <FilterBar search={table.search} onSearch={table.setSearch} filters={table.filters} onFilter={table.setFilter} onClear={table.clearFilters} filterConfigs={table.filterConfigs} activeCount={table.activeFilterCount} searchPlaceholder={t("master.search")} />
-          <Table aria-label={t("master.table_label")}>
-            <TableHeader>
-              <TableRow className="bg-muted/30">
-                <SortableHead label={t("master.code")} sortKey="asset_code" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label={t("master.name")} sortKey="name" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label={t("master.category")} sortKey="categoryName" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label={t("master.location")} sortKey="location" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label={t("master.method")} sortKey="depreciation_method" sort={table.sort} onSort={table.toggleSort} />
-                <SortableHead label={t("master.cost")} sortKey="acquisitionCost" sort={table.sort} onSort={table.toggleSort} className="text-right" />
-                <SortableHead label={t("master.nbv")} sortKey="netBookValue" sort={table.sort} onSort={table.toggleSort} className="text-right" />
-                <SortableHead label={t("master.status")} sortKey="status" sort={table.sort} onSort={table.toggleSort} />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {table.pagedData.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground text-sm">{t("master.empty")}</TableCell></TableRow>
-              ) : table.pagedData.map((a) => (
-                <TableRow key={a.id} data-testid="asset-row" className="text-xs cursor-pointer hover:bg-muted/20" onClick={event => showDetail(a.id, event.currentTarget.querySelector("button"))}>
-                  <TableCell className="font-mono text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); showDetail(a.id, event.currentTarget); }}>{a.asset_code}</Button></TableCell>
-                  <TableCell className="font-medium max-w-[180px] truncate">{a.name}</TableCell>
-                  <TableCell className="text-muted-foreground">{a.categoryName}</TableCell>
-                  <TableCell className="text-muted-foreground">{a.location || "—"}</TableCell>
-                  <TableCell><Badge variant="outline" className="text-[10px]">{a.methodLabel}</Badge></TableCell>
-                  <TableCell className="text-right font-mono">{maskAmount(perms, a.acquisitionCost)}</TableCell>
-                  <TableCell className="text-right font-mono font-medium">{maskAmount(perms, a.netBookValue)}</TableCell>
-                  <TableCell>
-                    <Badge variant={a.status === "active" ? "default" : a.status === "fully_depreciated" ? "outline" : "destructive"} className="text-[10px]">{a.statusLabel}</Badge>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={table.pageSize} onPageChange={table.setPage} />
+          <LedgerTable grid={grid} page={page} rowKey={(a) => a.id} rowTestId="asset-row" label={t("master.table_label")} empty={t("master.empty")} onRow={(a, trigger) => showDetail(a.id, trigger)} />
         </CardContent></Card>
       )}
 

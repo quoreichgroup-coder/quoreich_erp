@@ -65,7 +65,7 @@ export function useLedgerPage<T>(grid: Grid<T>, scope = "", size = PAGE) {
 
 type LedgerRows<T> = {
   label: string; empty: ReactNode; rowKey: (row: T) => string;
-  testId?: string; rowTestId?: string | ((row: T) => string); onRow?: (row: T) => void; rowClass?: (row: T) => string | undefined;
+  testId?: string; rowTestId?: string | ((row: T) => string); onRow?: (row: T, trigger: HTMLButtonElement | null) => void; rowClass?: (row: T) => string | undefined;
   /** Cellules d'en-tête entières (case « tout sélectionner »). */
   heads?: Record<string, ReactElement>;
   /** Détail ouvert sous la ligne ; il garde la largeur visible même si la liste défile. */
@@ -84,7 +84,7 @@ export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTe
           {page.rows.map((row) => {
             const open = detail?.(row);
             return <Fragment key={rowKey(row)}>
-              <TableRow data-testid={idOfRow(row)} className={cn(onRow && "cursor-pointer", rowClass?.(row))} onClick={onRow && (() => onRow(row))}>{grid.cells(row)}</TableRow>
+              <TableRow data-testid={idOfRow(row)} className={cn(onRow && "cursor-pointer", rowClass?.(row))} onClick={onRow && ((event) => onRow(row, event.currentTarget.querySelector("button")))}>{grid.cells(row)}</TableRow>
               {open && <TableRow data-testid={rowTestId && `${idOfRow(row)}-detail`} className="bg-muted/20 hover:bg-muted/20"><TableCell colSpan={grid.span} className="md:!px-0">
                 <div className="md:sticky md:left-0 md:w-[100cqw] md:px-6">{open}</div></TableCell></TableRow>}
             </Fragment>;

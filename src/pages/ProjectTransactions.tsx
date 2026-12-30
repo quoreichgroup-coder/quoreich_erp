@@ -2,6 +2,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appPrompt } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { Table } from "@/components/ui/table";
+import { LedgerList, amount, day, text } from "@/components/ledger-grid";
 import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -207,8 +208,9 @@ export default function ProjectTransactions() {
   const canExport = (access?.permissions ?? []).includes("projects.export");
   const i = p ? projectIndicators(p) : null;
   const language = current.language;
-  const rows = useMemo(() => (ledger.data ?? []).map((r) => ({ entryId: r.entry_id, piece: r.piece_number, date: r.entry_date, journal: r.journal_code, origine: sourceName(r.source),
-    compte: r.account_code, intitule: r.account_name, libelle: r.description, ...ledgerAmounts(r) })),
+  const rows = useMemo(() => (ledger.data ?? []).map((r, k) => ({ key: String(k), entryId: r.entry_id, piece: r.piece_number, date: r.entry_date, journal: r.journal_code, origine: sourceName(r.source),
+    compte: r.account_code, intitule: r.account_name, libelle: r.description,
+    etat: r.entry_status === "pending" ? tr("projects:transactions.entry_pending") : "", ...ledgerAmounts(r) })),
     // Les libellés d'origine suivent la langue courante.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [ledger.data, language]);
@@ -221,6 +223,27 @@ export default function ProjectTransactions() {
     // Porté à l'actif (V472) : distinct du réalisé, affiché seulement s'il existe.
     ...(capitalized !== 0 ? [{ key: "capitalized", label: tr("projects:shared.capitalized"), value: capitalized, testId: "project-capitalized" }] : []),
   ] : [];
+  type LedgerLine = (typeof rows)[number];
+  // Impression et export suivent les lignes filtrées de la liste.
+  const exportButtons = (shown: typeof rows) => p && i && (
+              <div className="flex gap-2 flex-wrap">
+                <DocumentPrintButtons testId="project-statement-print" build={() => ({
+                  title: tr("projects:transactions.print_title", { code: p.project_code }), fileName: `situation-projet-${p.project_code}`, amountInWords: false, orientation: "landscape",
+                  header: [[tr("projects:shared.project"), `${p.project_code} — ${p.name}`], [tr("projects:shared.customer"), p.customer?.name ?? "—"], [tr("projects:shared.status"), PROJECT_STATUS[p.status][1]], [tr("projects:transactions.print_period"), `${p.start_date ?? "—"} → ${p.end_date ?? "—"}`],
+                    ...(filtered ? [[tr("projects:transactions.print_entries_period"), `${period.from || "—"} → ${period.to || "—"}`] as [string, string]] : [])],
+                  columns: [{ label: tr("projects:shared.piece") }, { label: tr("projects:shared.date") }, { label: tr("projects:shared.origin") }, { label: tr("projects:shared.account") }, { label: tr("projects:shared.label") },
+                    { label: tr("projects:shared.expense"), align: "right" }, { label: tr("projects:shared.revenue"), align: "right" }, { label: tr("projects:transactions.other_account"), align: "right" }],
+                  rows: shown.map((r) => [r.piece, r.date, r.origine, `${r.compte} ${r.intitule}`, r.libelle ?? "", r.charge ? fmt(r.charge) : "", r.produit ? fmt(r.produit) : "", r.autre ? fmt(r.autre) : ""]),
+                  footer: [[tr("projects:shared.budget_costs"), fmt(p.budget_costs)], [tr("projects:shared.actual"), fmt(p.actual_costs)], [tr("projects:shared.committed"), fmt(p.committed)], [tr("projects:shared.available"), fmt(i.available), true],
+                    [tr("projects:shared.actual_revenue"), fmt(p.actual_revenue)], [tr("projects:shared.margin"), fmt(i.margin), true],
+                    ...(capitalized !== 0 ? [[tr("projects:shared.capitalized"), fmt(capitalized)] as [string, string]] : [])],
+                  signatures: [tr("projects:transactions.sign_manager"), tr("projects:transactions.sign_controller")],
+                })} />
+                <ExportButtons label={tr("projects:transactions.export")} rows={shown} columns={[{ key: "piece", header: tr("projects:shared.piece") }, { key: "date", header: tr("projects:shared.date") }, { key: "journal", header: tr("projects:transactions.journal") },
+                  { key: "origine", header: tr("projects:shared.origin") }, { key: "compte", header: tr("projects:shared.account") }, { key: "intitule", header: tr("projects:shared.name") }, { key: "libelle", header: tr("projects:shared.label") },
+                  { key: "etat", header: tr("projects:shared.status") }, { key: "charge", header: tr("projects:shared.expense") }, { key: "produit", header: tr("projects:shared.revenue") }, { key: "autre", header: tr("projects:transactions.other_account") }]} filename={`ecritures-projet-${p.project_code}`} />
+              </div>
+  );
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("projects:shared.finance") }, { label: tr("projects:shared.module"), href: "/projects" }, { label: tr("projects:transactions.breadcrumb") }]} />
@@ -269,38 +292,23 @@ export default function ProjectTransactions() {
                   <Input id="pj-ledger-to" type="date" className="h-8 w-36 text-xs max-w-full" value={period.to} min={period.from || undefined} onChange={(e) => setPeriod({ ...period, to: e.target.value })} /></div>
                 {filtered && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setPeriod({ from: "", to: "" })}>{tr("projects:transactions.period_reset")}</Button>}
               </div>
-              {canExport && <div className="flex gap-2 flex-wrap">
-                <DocumentPrintButtons testId="project-statement-print" build={() => ({
-                  title: tr("projects:transactions.print_title", { code: p.project_code }), fileName: `situation-projet-${p.project_code}`, amountInWords: false, orientation: "landscape",
-                  header: [[tr("projects:shared.project"), `${p.project_code} — ${p.name}`], [tr("projects:shared.customer"), p.customer?.name ?? "—"], [tr("projects:shared.status"), PROJECT_STATUS[p.status][1]], [tr("projects:transactions.print_period"), `${p.start_date ?? "—"} → ${p.end_date ?? "—"}`],
-                    ...(filtered ? [[tr("projects:transactions.print_entries_period"), `${period.from || "—"} → ${period.to || "—"}`] as [string, string]] : [])],
-                  columns: [{ label: tr("projects:shared.piece") }, { label: tr("projects:shared.date") }, { label: tr("projects:shared.origin") }, { label: tr("projects:shared.account") }, { label: tr("projects:shared.label") },
-                    { label: tr("projects:shared.expense"), align: "right" }, { label: tr("projects:shared.revenue"), align: "right" }, { label: tr("projects:transactions.other_account"), align: "right" }],
-                  rows: rows.map((r) => [r.piece, r.date, r.origine, `${r.compte} ${r.intitule}`, r.libelle ?? "", r.charge ? fmt(r.charge) : "", r.produit ? fmt(r.produit) : "", r.autre ? fmt(r.autre) : ""]),
-                  footer: [[tr("projects:shared.budget_costs"), fmt(p.budget_costs)], [tr("projects:shared.actual"), fmt(p.actual_costs)], [tr("projects:shared.committed"), fmt(p.committed)], [tr("projects:shared.available"), fmt(i.available), true],
-                    [tr("projects:shared.actual_revenue"), fmt(p.actual_revenue)], [tr("projects:shared.margin"), fmt(i.margin), true],
-                    ...(capitalized !== 0 ? [[tr("projects:shared.capitalized"), fmt(capitalized)] as [string, string]] : [])],
-                  signatures: [tr("projects:transactions.sign_manager"), tr("projects:transactions.sign_controller")],
-                })} />
-                <ExportButtons label={tr("projects:transactions.export")} rows={rows} columns={[{ key: "piece", header: tr("projects:shared.piece") }, { key: "date", header: tr("projects:shared.date") }, { key: "journal", header: tr("projects:transactions.journal") },
-                  { key: "origine", header: tr("projects:shared.origin") }, { key: "compte", header: tr("projects:shared.account") }, { key: "intitule", header: tr("projects:shared.name") }, { key: "libelle", header: tr("projects:shared.label") },
-                  { key: "charge", header: tr("projects:shared.expense") }, { key: "produit", header: tr("projects:shared.revenue") }, { key: "autre", header: tr("projects:transactions.other_account") }]} filename={`ecritures-projet-${p.project_code}`} />
-              </div>}
             </div>
             {ledger.error && <p className="p-3 text-xs text-destructive" role="alert">{(ledger.error as Error).message}</p>}
             {ledger.isLoading ? <div className="flex justify-center py-8"><Loader2 className="w-4 h-4 animate-spin" /></div> : (
-              <Table aria-label={tr("projects:transactions.ledger_aria")} className="w-full text-xs min-w-[44rem]" data-testid="project-ledger">
-                <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("projects:shared.piece")}</th><th className="text-left">{tr("projects:shared.date")}</th><th className="text-left">{tr("projects:shared.origin")}</th><th className="text-left">{tr("projects:shared.account")}</th>
-                  <th className="text-left">{tr("projects:shared.label")}</th><th className="text-right">{tr("projects:shared.expense")}</th><th className="text-right">{tr("projects:shared.revenue")}</th><th className="text-right pr-3">{tr("projects:transactions.other_account")}</th></tr></thead>
-                <tbody>
-                  {rows.length === 0 && <tr><td colSpan={8} className="p-6 text-center text-muted-foreground">{filtered ? tr("projects:transactions.no_entry_period") : tr("projects:transactions.no_entry")}</td></tr>}
-                  {rows.map((r, k) => <tr key={k} className="border-t border-border/50" data-testid="project-ledger-row">
-                    <td className="p-2 font-mono">{r.entryId ? <Link className="text-primary underline" to={`/journal/transactions?entry=${r.entryId}`} data-testid="project-ledger-entry-link">{r.piece}</Link> : r.piece}</td>
-                    <td>{formatDate(r.date)}</td><td>{r.origine}</td>
-                    <td>{r.compte} {r.intitule}</td><td>{r.libelle}</td><td className="text-right tabular-nums">{r.charge ? fmt(r.charge) : ""}</td><td className="text-right tabular-nums">{r.produit ? fmt(r.produit) : ""}</td>
-                    <td className="text-right tabular-nums pr-3">{r.autre ? fmt(r.autre) : ""}</td></tr>)}
-                </tbody>
-              </Table>
+              <LedgerList<LedgerLine> id="project-ledger" rows={rows} scope={`${p.id}|${period.from}|${period.to}`} rowKey={(r) => r.key} testId="project-ledger" rowTestId="project-ledger-row"
+                label={tr("projects:transactions.ledger_aria")} empty={filtered ? tr("projects:transactions.no_entry_period") : tr("projects:transactions.no_entry")}
+                tools={(shown) => canExport && exportButtons(shown)}
+                columns={[
+                  { key: "piece", label: tr("projects:shared.piece"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.piece,
+                    cell: (r) => <>{r.entryId ? <Link className="text-primary underline" to={`/journal/transactions?entry=${r.entryId}`} data-testid="project-ledger-entry-link">{r.piece}</Link> : r.piece}{r.etat && <span className="ml-1 rounded bg-muted px-1 text-xs text-muted-foreground" data-testid="project-ledger-pending">{r.etat}</span>}</> },
+                  day("date", tr("projects:shared.date"), (r) => r.date),
+                  text("origin", tr("projects:shared.origin"), (r) => r.origine, { filter: "values" }),
+                  text("account", tr("projects:shared.account"), (r) => `${r.compte} ${r.intitule}`),
+                  text("label", tr("projects:shared.label"), (r) => r.libelle, { wide: true, cellClassName: "break-words" }),
+                  amount("expense", tr("projects:shared.expense"), (r) => r.charge, true),
+                  amount("revenue", tr("projects:shared.revenue"), (r) => r.produit, true),
+                  amount("other", tr("projects:transactions.other_account"), (r) => r.autre, true),
+                ]} />
             )}
           </section>
         </>

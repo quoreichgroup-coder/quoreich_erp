@@ -212,3 +212,56 @@ Un trop-perçu rendu directement par le salarié ne réduit pas ce reste : la pe
 | B3 (E7) | Un budget ne se clôture qu'après l'exercice. Sans calendrier fiscal, la dernière date de l'année fait foi. |
 | B4 (E8) | Dépense sur un compte sans budget : ignorer, avertir (défaut) ou bloquer. Le réglage couvre aussi un exercice sans budget. |
 | B5 | Le détail d'une ligne lit toutes ses écritures, affichées par pages de 100. |
+
+## 14. Lot D (V633, V634) : ventes, immobilisations, projets
+
+| Constat | Changement |
+|---|---|
+| V1 | Un mois Ventes clos fige la date et les montants d'une pièce. La commande de ce mois se livre et se facture encore. |
+| V2, V6 (E10) | « Livré non facturé » est exact à une date passée. Une livraison entièrement créditée se facture de nouveau. |
+| V3 | Pas de retour client à une date future. |
+| V4 (E10) | Un retour facturé sans avoir est signalé à la clôture, selon le réglage des livraisons non facturées. |
+| V5 | La ligne d'un brouillon né d'une livraison ne se retire pas et ne se réduit pas : elle disparaissait des restes à facturer. |
+| I1 (E5) | Mois manqués rattrapés au calcul suivant ou à la sortie, sur une ligne distincte. |
+| I2 (E6) | Un avoir réduit le coût. La valeur restante s'étale sur la durée restante ; l'amortissement en trop est repris. |
+| I3 | Conservé : une fiche saisie dans une période close est le cas que E5 rattrape. |
+| I4 | L'annulation se passe à la date du reclassement si elle est ouverte, sinon au premier jour ouvert. |
+| I5 | Montants du registre réservés au droit « montants » ou « contrôles du grand livre ». La concordance affiche alors « non comparable ». |
+| I6 | La cession propose « Facture client déjà émise ». |
+| I7 | Les dotations de l'année suivent l'exercice de la société. |
+| J2, J4 | Le réalisé compte les écritures en attente. Un projet dont une sous-section est imputée ne s'annule pas. |
+
+Règles à connaître :
+
+- Le rattrapage ne prend que les mois clos ou déjà calculés. Un mois ouvert et non calculé garde son propre calcul.
+- Un bien repris d'un ancien logiciel n'est pas rattrapé avant le premier exercice : son cumul se saisit à la reprise.
+- Un avoir reçu après la sortie du bien ne change plus la fiche. La concordance des immobilisations signale l'écart.
+
+## 15. Lot E (V635) : concordances et sections
+
+| N° | Correction |
+|---|---|
+| H4 | Les soldes par salarié relisent aussi les comptes remplacés. |
+| H5 | La concordance des organismes sociaux compte les régularisations de cotisations. |
+| F2 (E4) | La charge d'une note prend la section du salarié ; le projet de la ligne l'emporte sur son axe. Une section obligatoire absente arrête la soumission et la comptabilisation. Le budget lit les mêmes sections. |
+| F5 | La concordance des notes de frais et des avances lit le compte du rôle, ses prédécesseurs, et les comptes déjà mouvementés par les pièces. |
+| F6 | Une note à cheval sur deux mois est signalée à la clôture du premier, avec le montant du mois. Information seulement : aucune écriture de charge à payer. |
+| P4 | Nouvelle ligne « Production : en-cours de fin de mois / compte d'en-cours » (`production_ledger_reconciliation`), désactivable (`RECON_WIP`). Lecture seule : aucune fonction de la session Production n'est modifiée. |
+
+## 16. Lot F (V636) : liens, lettrage, index et listes
+
+| N° | Correction |
+|---|---|
+| H6 | Le compte d'avances sur salaire porte le salarié, au versement et à la retenue en paie. Les versements déjà passés sont complétés ; aucun montant ne change. |
+| F7 | Une avance de frais apurée est lettrée. Elle se délettre si une imputation ou une restitution est annulée. La pièce d'une note et celle d'une avance s'ouvrent depuis la liste. |
+| P6 | « Sortie de stock — entrée de production annulée » remplace le code technique. Les écritures déjà passées gardent leur texte. |
+| P7 | Onglet « Écritures » d'un ordre de fabrication : mouvements de stock et clôture. Réservé au droit de clôture de la production ou aux contrôles du grand livre. |
+| H6, F7, V7, J5, B6 | Index ajoutés sur les clés étrangères lues par ces modules. |
+
+Listes passées au standard commun (tri, filtres par colonne, ordre et largeur des colonnes, pages de 15 lignes) : devis, commandes, livraisons, retours clients, notes de frais, avances, budgets, « Engagé et disponible », écritures d'un projet, cycles de paie, mouvements et fiches d'immobilisations.
+
+- Exports et totaux suivent les lignes filtrées, toutes pages confondues.
+- Un montant masqué ne se trie pas et ne se filtre pas : l'ordre des lignes trahirait sa valeur.
+- « Tout sélectionner » prend la page affichée. Un filtre vide la sélection des notes de frais.
+
+Laissé en l'état : les lignes d'un document (paiements de paie, détail d'un ordre) restent un tableau simple. Le numéro technique d'une écriture n'est pas renommé ; les écrans montrent le numéro de pièce.

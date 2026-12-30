@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
@@ -290,6 +291,7 @@ export function useSaveExpenseRate() {
 
 export interface ExpenseAdvance { id: string; advance_number: string; employee_id: string; advance_date: string; amount: number; amount_applied: number; amount_refunded: number;
   purpose: string | null; payment_method: string; cancelled_at: string | null; cancel_reason: string | null; employee?: { first_name: string; last_name: string } | null;
+  journal_entry_id: string | null;
   /** V631 — restitutions encore en vigueur : chacune s'annule séparément. */
   refunds: { id: string; movement_date: string; amount: number }[] }
 
@@ -299,8 +301,9 @@ export function useExpenseAdvances() {
     queryKey: ["expense-advances", tenantId],
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<ExpenseAdvance[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/expenses/advances"), error: null } : await db.from("expense_advances").select("*, employee:employees(first_name, last_name), movements:expense_advance_movements(id, kind, movement_date, amount, reversed_at)").eq("tenant_id", tenantId).order("advance_date", { ascending: false });
-      if (error) throw error;
+      const data = isApiEnabled() ? await apiGet<any[]>("/api/v1/expenses/advances")
+        : await allPages<any>((from, to) => db.from("expense_advances").select("*, employee:employees(first_name, last_name), movements:expense_advance_movements(id, kind, movement_date, amount, reversed_at)")
+          .eq("tenant_id", tenantId).order("advance_date", { ascending: false }).order("id").range(from, to));
       return (data ?? []).map((a: any) => ({ ...a, amount: Number(a.amount), amount_applied: Number(a.amount_applied), amount_refunded: Number(a.amount_refunded),
         refunds: (a.movements ?? []).filter((m: any) => m.kind === "refund" && !m.reversed_at).map((m: any) => ({ id: m.id, movement_date: m.movement_date, amount: Number(m.amount) })) }));
     },
@@ -420,7 +423,7 @@ export function useExpenseLedgerReconciliation(asOf: string) {
   });
 }
 
-export interface ExpenseCloseIssue { code: "UNPOSTED_NOTE" | "UNPAID_NOTE" | "STALE_ADVANCE"; issues: number; amount: number | null; detail: string | null; control: "off" | "info" | "warning" | "block" }
+export interface ExpenseCloseIssue { code: "UNPOSTED_NOTE" | "STRADDLING_NOTE" | "UNPAID_NOTE" | "STALE_ADVANCE"; issues: number; amount: number | null; detail: string | null; control: "off" | "info" | "warning" | "block" }
 
 /** Contrôle avant la clôture d'une période AAAA-MM. */
 export function useExpenseCloseIssues(period: string) {

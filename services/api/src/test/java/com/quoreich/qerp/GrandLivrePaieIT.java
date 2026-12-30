@@ -452,6 +452,40 @@ class GrandLivrePaieIT {
     assertThat(proposition(initial, un)).as("la reprise annulée redevient à proposer").isEqualTo("90000 95000 90000");
   }
 
+  @Test
+  @DisplayName("V635 H4, H5 — soldes par salarié conservés au remplacement du compte ; régularisation de cotisations concordante")
+  void soldesApresRemplacementEtRegularisationSociale() throws SQLException {
+    String un = salarie(100000);
+    String initial = cycle("2047-01");
+    asUser("SELECT generate_payroll_lines('" + initial + "')::text");
+    approuverEtComptabiliser(initial);
+    String social = "SELECT difference::bigint || ' ' || status FROM gl_subledger_reconciliation('2047-12-31') WHERE area = 'PAY_SOCIAL'";
+    String avant = asUser(social);
+    owner("UPDATE employees SET base_salary = 150000 WHERE id = '" + un + "'");
+    String regul = asUser("SELECT create_payroll_regularization('" + initial + "', '2047-02-15', 'Augmentation oubliée')::text");
+    asUser("SELECT generate_payroll_lines('" + regul + "')::text");
+    assertThat(texte("SELECT sum(amount)::bigint::text FROM payroll_component_lines WHERE run_id = '" + regul + "' AND source_type = 'regularization' AND kind = 'deduction'"))
+        .as("10 % de 50 000 de plus").isEqualTo("5000");
+    approuverEtComptabiliser(regul);
+    assertThat(asUser(social)).as("la cotisation régularisée entre des deux côtés").isEqualTo(avant);
+
+    String solde = "SELECT COALESCE((SELECT balance::bigint::text FROM payroll_employee_payable_balances('2047-12-31') WHERE employee_id = '" + un + "'), 'rien')";
+    String du = asUser(solde);
+    assertThat(du).isEqualTo("135000");
+    owner("INSERT INTO gl_accounts (tenant_id, code, name, account_type) VALUES ('" + A + "', '4229', 'Personnel, rémunérations dues', 'liability') ON CONFLICT DO NOTHING;"
+        + "SET session_replication_role = replica;"
+        + "UPDATE tenant_posting_accounts SET gl_account_id = (SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '4229') WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_NET_PAYABLE';"
+        + "UPDATE gl_accounts SET replaced_by = (SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '4229') WHERE tenant_id = '" + A + "' AND code = '422';"
+        + "SET session_replication_role = DEFAULT");
+    try {
+      assertThat(asUser(solde)).as("le nouveau compte relit l'ancien").isEqualTo(du);
+    } finally {
+      owner("SET session_replication_role = replica;"
+          + "UPDATE tenant_posting_accounts SET gl_account_id = (SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '422') WHERE tenant_id = '" + A + "' AND role_code = 'PAYROLL_NET_PAYABLE';"
+          + "UPDATE gl_accounts SET replaced_by = NULL WHERE tenant_id = '" + A + "' AND code = '422'; SET session_replication_role = DEFAULT");
+    }
+  }
+
   private static String lot(String run, String banque, String date, String reprises) throws SQLException {
     return asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', NULL, '" + date + "', NULL, " + reprises + "::jsonb)::text");
   }

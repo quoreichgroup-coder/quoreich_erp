@@ -94,6 +94,8 @@ class PayrollSalaryAdvanceIT {
     // V459 : la liste rend la pièce du versement.
     assertThat(user("SELECT x->>'entry_piece' FROM jsonb_array_elements(public.payroll_salary_advance_list()) x WHERE x->>'id'='"+id+"'"))
         .isEqualTo(ownerText("SELECT je.piece_number FROM payroll_salary_advances a JOIN journal_entries je ON je.id=a.journal_entry_id WHERE a.id='"+id+"'"));
+    assertThat(ownerText("SELECT l.employee_id::text FROM payroll_salary_advances a JOIN journal_lines l ON l.entry_id=a.journal_entry_id JOIN gl_accounts g ON g.id=l.account_id WHERE a.id='"+id+"' AND g.code='4211'"))
+        .as("V636 : le compte d'avances porte le salarié").isEqualTo(EMPLOYEE);
     String run=user("SELECT public.create_payroll_run(to_char(CURRENT_DATE,'YYYY-MM'),CURRENT_DATE)::text");
     String variable=user("SELECT public.propose_payroll_salary_advance_recovery('"+id+"','"+run+"',40000,'Premiere retenue')::text");
     assertThat(user("SELECT public.propose_payroll_salary_advance_recovery('"+id+"','"+run+"',40000,'Rejeu')::text")).isEqualTo(variable);
@@ -107,6 +109,15 @@ class PayrollSalaryAdvanceIT {
     assertThatThrownBy(()->owner("UPDATE hr_payroll_components SET gl_account_code='661' WHERE id='"+COMPONENT+"'"))
         .as("la rubrique de récupération garde la même imputation").isInstanceOf(Exception.class);
     assertThat(ownerText("SELECT gl_account_code FROM hr_payroll_components WHERE id='"+COMPONENT+"'")).isEqualTo("4211");
+    // V636 : la retenue passée en paie porte le même salarié sur le compte d'avances ; les autres retenues restent groupées.
+    owner("SET session_replication_role = replica;"
+        + "UPDATE payroll_runs SET payroll_rules_snapshot='{\"engine\":\"v149\"}' WHERE id='"+run+"';"
+        + "INSERT INTO payroll_component_lines(tenant_id,run_id,employee_id,code_snapshot,label_snapshot,kind,calculation_method,amount,source_type,definition_snapshot)"
+        + " SELECT '"+T+"','"+run+"','"+EMPLOYEE+"',x.c,x.c,'deduction','fixed',x.a,'payroll_variable',jsonb_build_object('gl_account_code',x.g) FROM (VALUES ('Avance',40000,'4211'),('Mutuelle',5000,'431')) x(c,a,g);"
+        + "SET session_replication_role = origin");
+    assertThat(ownerText("WITH c AS MATERIALIZED (SELECT set_config('request.jwt.claims','{\"sub\":\""+ADMIN+"\",\"role\":\"authenticated\"}',false) AS x)"
+        + " SELECT string_agg(g.code||':'||r.credit::int||':'||coalesce(r.employee_id::text,'-'),' ' ORDER BY g.code) FROM c, LATERAL qerp_module_internal.payroll_posting_rows(CASE WHEN c.x<>'' THEN '"+run+"'::uuid END) r"
+        + " JOIN gl_accounts g ON g.id=r.account_id")).isEqualTo("4211:40000:"+EMPLOYEE+" 431:5000:-");
   }
 
   @Test

@@ -855,7 +855,8 @@
       "RECON_PAY_SOCIAL": "Concordance organismes sociaux",
       "RECON_PAY_TAX": "Concordance impôt sur salaires",
       "RECON_EXP_PAYABLE": "Concordance notes de frais à rembourser",
-      "RECON_EXP_ADVANCES": "Concordance avances de frais"
+      "RECON_EXP_ADVANCES": "Concordance avances de frais",
+      "RECON_WIP": "Concordance en-cours de production"
     }
   },
   "hide_help": "Masquer l'aide",

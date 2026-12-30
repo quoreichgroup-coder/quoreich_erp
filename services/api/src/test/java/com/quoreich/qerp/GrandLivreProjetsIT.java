@@ -126,6 +126,22 @@ class GrandLivreProjetsIT {
   }
 
   @Test
+  @DisplayName("V633 : le réalisé compte les écritures en attente ; un projet dont une sous-section est imputée ne s'annule pas")
+  void attenteEtSousSection() throws SQLException {
+    String p = projet("P633A", "active", null);
+    ecriture(section(p), "601", "521", 7000);
+    owner("ALTER TABLE journal_entries DISABLE TRIGGER USER; UPDATE journal_entries SET status = 'pending' WHERE id IN (SELECT l.entry_id FROM journal_lines l"
+        + " JOIN journal_line_analytics a ON a.line_id = l.id WHERE a.value_id = '" + section(p) + "'); ALTER TABLE journal_entries ENABLE TRIGGER USER");
+    assertThat(chiffres(p)).as("en attente de transfert : déjà une dépense").isEqualTo("7000 0 0");
+    assertThat(asUser(CHEF, "SELECT entry_status || ' ' || debit::int FROM project_ledger('" + p + "')")).isEqualTo("pending 7000");
+
+    String q = projet("P633B", "active", null), sous = UUID.randomUUID().toString();
+    owner("INSERT INTO analytic_values (id, tenant_id, axis_id, code, name, parent_id) VALUES ('" + sous + "', '" + A + "', '" + AXE + "', 'P633B-LOT1', 'Terrassement', '" + section(q) + "')");
+    ecriture(sous, "601", "521", 900);
+    assertThatThrownBy(() -> asUser(CHEF, "SELECT project_set_status('" + q + "', 'cancelled', 'Abandon')::text")).hasMessageContaining("déjà imputé");
+  }
+
+  @Test
   @DisplayName("la section d'un projet ne se modifie que par le projet ; un projet supprimé emporte sa section ; axe figé")
   void sectionProtegee() throws SQLException {
     String p = projet("P472B", "planned", null);

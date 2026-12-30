@@ -848,6 +848,18 @@
             {
               "type": "p",
               "text": "The disposal posts the month's depreciation, removes the asset and calculates the gain or loss."
+            },
+            {
+              "type": "p",
+              "text": "An asset entered late is caught up in the next run, or when it is disposed of. Missed months, closed or already run, form a separate “Catch-up” line."
+            },
+            {
+              "type": "p",
+              "text": "A supplier credit note on a capitalised invoice reduces the asset cost. The remaining value is spread over the remaining life."
+            },
+            {
+              "type": "p",
+              "text": "Already invoiced to the customer? Choose “Customer invoice already issued”: the date and price come from the invoice."
             }
           ]
         },
@@ -1032,6 +1044,10 @@
                 "“Budget by account” sets the planned expenses and income.",
                 "“Project ledger” lists the entries behind it."
               ]
+            },
+            {
+              "type": "p",
+              "text": "Actuals also include entries waiting for transfer to the general ledger, marked “Pending”."
             }
           ]
         },
@@ -2094,6 +2110,10 @@
             {
               "type": "p",
               "text": "To work step by step, use “Issue all”, “Confirm an operation”, then “Receive into stock”. A mistake is cancelled with a reason."
+            },
+            {
+              "type": "p",
+              "text": "The “Entries” tab of the order shows the journal entries created by its movements and its closing. It requires the closing right or the ledger controls right."
             }
           ]
         },
@@ -2367,6 +2387,14 @@
             {
               "type": "p",
               "text": "A return on a completed delivery brings the items back into stock. If the delivery was invoiced, the credit note can be created at the same time. The “Delivered, not invoiced” tab in Control shows what remains to be invoiced."
+            },
+            {
+              "type": "p",
+              "text": "A return of invoiced goods without a credit note stays flagged at closing until the credit note is issued. A fully credited delivery can be invoiced again."
+            },
+            {
+              "type": "p",
+              "text": "Closing a Sales month freezes the date and amounts of its documents. An order from that month can still be delivered and invoiced."
             }
           ]
         }
@@ -2436,6 +2464,18 @@
             {
               "type": "p",
               "text": "A refund recorded by mistake is cancelled in the Advances tab, with a reason and by another person."
+            },
+            {
+              "type": "p",
+              "text": "A fully cleared advance is reconciled automatically. Its number opens the payment entry."
+            },
+            {
+              "type": "p",
+              "text": "The expense takes the analytic section of the employee record. If the line names a project, the project counts on its axis. A missing mandatory section stops the report at submission."
+            },
+            {
+              "type": "p",
+              "text": "A report that covers two months is posted after its last expense. Closing the first month points it out, with the amount concerned."
             }
           ]
         }
