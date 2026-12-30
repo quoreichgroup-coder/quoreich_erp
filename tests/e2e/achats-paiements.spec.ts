@@ -226,3 +226,13 @@ test("paiements groupés et réglages en anglais", async ({ page }) => {
   await page.getByRole("button", { name: "New layout" }).click();
   await clean("modèle");
 });
+
+test("brouillon enregistré avant la condition du fournisseur : sa relecture n'ajoute pas de condition", async ({ page }) => {
+  await stub(page, { ap_invoices: [{ id: "i9", invoice_number: "FF-ANCIENNE", supplier_id: "s1", supplier: { id: "s1", name: supplier.name }, invoice_date: "2026-12-01", due_date: "2026-12-31", subtotal: 1000, tax_amount: 0, total: 1000,
+    amount_paid: 0, status: "draft", approval_status: "draft", currency: null, payment_term_id: null, created_at: "2026-12-01T08:00:00Z" }] });
+  await page.goto("/payables/transactions");
+  await page.getByRole("row").filter({ hasText: "FF-ANCIENNE" }).getByRole("button", { name: /Modifier/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("#ap-payment-term")).toHaveValue("");
+  await expect(dialog.locator("#ap-invoice-field-4")).toHaveValue("2026-12-31");
+});
