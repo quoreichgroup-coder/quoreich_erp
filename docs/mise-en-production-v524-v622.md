@@ -1,6 +1,6 @@
-# Mise en production V524 à V622 (préparée, NON appliquée)
+# Mise en production V524 à V622 (appliquée le 30/12/2026)
 
-Préparée le 30/12/2026, accord du propriétaire pour la préparation seulement. Cible : projet Supabase de production.
+Préparée puis appliquée le 30/12/2026, sur deux accords distincts du propriétaire. Cible : projet Supabase de production.
 Source : `main` au commit `a0728b56`, CI verte. Registre de production lu ce jour : 437. En attente : 19. Après : 456.
 
 | Module | Versions | Nombre |
@@ -61,3 +61,17 @@ Copie locale restaurée depuis la sauvegarde du 29/12/2026 à 15:33 (empreinte v
 - Une migration qui échoue est annulée entière et le script s'arrête. Les précédentes restent.
 - Un défaut trouvé après se corrige par une nouvelle migration.
 - Restaurer la sauvegarde est le dernier recours : ce qui a été saisi depuis est perdu.
+
+## Résultat du 30/12/2026
+
+- Sauvegarde `supabase-prod-avant-v524-v622-20261230-1200.dump` (dossier des sauvegardes, hors dépôt) : 33 minutes, relue en entier sans erreur.
+- 19 migrations appliquées, fin à 12:53. Registre : 456.
+- Nombres de pièces inchangés. Empreintes de 39 tables : seule la table des fournisseurs change (masque des comptes).
+- 40 comptes complets identiques à ceux d'avant, dans la table fermée.
+- 75 lignes de contrôles comptables identiques avant et après.
+- Droits conformes : 2 542 objets comparés.
+- Lecture sous un compte administrateur de la société de test : droits, affaires du CRM, fournisseurs et totaux répondent.
+- Tâche `qerp-arrets-alertes` active, premier passage réussi à 13:00.
+- Un fournisseur de la société de test a des coordonnées bancaires non vérifiées : un virement vers lui sera refusé.
+- Avis techniques des sessions GL et Achats : aucune réserve.
+- Non fait : parcours Arrêts en nuage (accord séparé).
