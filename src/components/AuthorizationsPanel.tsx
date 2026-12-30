@@ -1,8 +1,8 @@
 import { useTranslation } from "react-i18next";
-import { appConfirm } from "@/lib/app-dialogs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useState } from "react";
-import { Copy, History, KeyRound, Loader2, Lock, MailPlus, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Copy, History, KeyRound, Loader2, Lock, MailPlus, Pencil, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { apiPost, isApiEnabled } from "@/api/client";
@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { getFormatLocale } from "@/lib/locale-format";
 import {
   useAssignRole, useAuthorizationAudit, useAuthorizations, useCreateRole, useDeleteRole,
-  useRevokeRole, useSetRolePermissions, useUpdateRole,
+  useRenameMember, useRevokeRole, useSetRolePermissions, useUpdateRole,
 } from "@/hooks/use-authorizations";
 import { AUDIT_LABELS, MODULE_LABELS, catalogByModule, isLastAdmin, type Authorizations, type Role } from "@/lib/authorizations";
 import { useCreateInvitation, useInvitations, useRevokeInvitation } from "@/hooks/use-invitations";
@@ -314,6 +314,12 @@ function UsersTab({ view }: { view: Authorizations }) {
   const { t } = useTranslation("platform");
   const assign = useAssignRole();
   const revoke = useRevokeRole();
+  const rename = useRenameMember();
+  const nameOf = (u: Authorizations["users"][number]) => u.fullName || t("authorizations.unnamed_user");
+  const editName = async (u: Authorizations["users"][number]) => {
+    const next = (await appPrompt(t("settings:members.prompt", { who: u.email ?? nameOf(u) }), u.fullName))?.trim();
+    if (next && next !== u.fullName) rename.mutate({ userId: u.id, fullName: next });
+  };
   const roleById = new Map(view.roles.map((r) => [r.id, r]));
   return (
     <div className="bg-card border border-border rounded-lg overflow-x-auto" data-testid="users-tab">
@@ -331,7 +337,16 @@ function UsersTab({ view }: { view: Authorizations }) {
             const assignable = view.roles.filter((r) => !u.roleIds.includes(r.id) && !r.needsReview);
             return (
               <tr key={u.id} className="border-b border-border last:border-0 align-top" data-testid={`user-row-${u.id}`}>
-                <td className="py-2 px-4 text-foreground font-medium">{u.fullName}</td>
+                <td className="py-2 px-4 text-foreground font-medium">
+                  <div className="flex items-center gap-1">
+                    <span>{nameOf(u)}</span>
+                    {view.canManage && (
+                      <Button variant="ghost" size="sm" className="h-7 w-7 p-0" disabled={rename.isPending} onClick={() => void editName(u)}
+                        title={t("settings:members.edit")} aria-label={t("settings:members.edit_for", { who: u.email ?? nameOf(u) })}><Pencil className="w-3 h-3" /></Button>
+                    )}
+                  </div>
+                  {u.email && <div className="font-normal text-muted-foreground break-all">{u.email}</div>}
+                </td>
                 <td className="py-2 px-4">
                   <div className="flex flex-wrap gap-1">
                     {u.roleIds.length === 0 && <span className="text-muted-foreground">{t("authorizations.no_role")}</span>}
@@ -342,7 +357,7 @@ function UsersTab({ view }: { view: Authorizations }) {
                         <span key={rid} className="inline-flex items-center gap-1 rounded bg-primary/10 text-primary px-1.5 py-0.5 text-[11px]">
                           {r?.name ?? t("authorizations.unknown_role")}
                           {view.canManage && (
-                            <Button variant="ghost" aria-label={t("authorizations.revoke_role_from", { name: r?.name ?? t("authorizations.this_role"), fullName: u.fullName })} disabled={last || revoke.isPending}
+                            <Button variant="ghost" aria-label={t("authorizations.revoke_role_from", { name: r?.name ?? t("authorizations.this_role"), fullName: nameOf(u) })} disabled={last || revoke.isPending}
                               title={last ? t("authorizations.last_admin") : undefined}
                               onClick={() => revoke.mutate({ userId: u.id, roleId: rid })}
                               className="hover:text-destructive disabled:opacity-40">×</Button>
@@ -354,13 +369,13 @@ function UsersTab({ view }: { view: Authorizations }) {
                 </td>
                 {view.canManage && (
                   <td className="py-2 px-4">
-                    <select aria-label={t("authorizations.assign_role_to", { fullName: u.fullName })} value="" disabled={assign.isPending}
+                    <select aria-label={t("authorizations.assign_role_to", { fullName: nameOf(u) })} value="" disabled={assign.isPending}
                       onChange={(e) => e.target.value && assign.mutate({ userId: u.id, roleId: e.target.value })}
                       className="h-8 w-56 rounded-md border border-input bg-background px-2 text-xs">
                       <option value="">{t("authorizations.choose_role")}</option>
                       {assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
                     </select>
-                    {isApiEnabled() && <TemporaryPassword userId={u.id} name={u.fullName} />}
+                    {isApiEnabled() && <TemporaryPassword userId={u.id} name={nameOf(u)} />}
                   </td>
                 )}
               </tr>
@@ -395,7 +410,7 @@ function AuditTab() {
               <td className="py-2 px-4 text-foreground">{r.actor ?? t("authorizations.system_actor")}</td>
               <td className="py-2 px-4">{AUDIT_LABELS[r.action] ?? r.action}</td>
               <td className="py-2 px-4 text-muted-foreground">
-                {[r.roleName, r.targetUser && `→ ${r.targetUser}`, r.permission].filter(Boolean).join(" ")}
+                {[r.roleName, r.targetUser && `→ ${r.targetUser}`, r.permission, r.detail && `: ${r.detail}`].filter(Boolean).join(" ")}
               </td>
             </tr>
           ))}

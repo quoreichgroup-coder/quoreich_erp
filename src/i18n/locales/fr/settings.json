@@ -253,6 +253,13 @@
       "suspended": "Éteinte avec le module"
     }
   },
+  "members": {
+    "edit": "Modifier le nom",
+    "edit_for": "Modifier le nom de {{who}}",
+    "prompt": "Nom et prénom de {{who}}",
+    "saved": "Nom enregistré",
+    "renamed": "Nom modifié"
+  },
   "approval_separation": {
     "label": "Qui ne peut pas approuver une pièce",
     "author_and_editors": "L'auteur et toute personne qui l'a modifiée",
