@@ -38,6 +38,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await page.getByRole("button", { name: "Nouvelle", exact: true }).click();
   const createDialog = page.getByRole("dialog");
   await createDialog.locator("#crm-opportunity-name").fill(opportunity);
+  await createDialog.locator("#crm-opportunity-amount").fill("150000");
   await createDialog.getByRole("button", { name: "Créer l’opportunité" }).click();
   await expect(createDialog).toBeHidden();
   await expect(page.getByText(opportunity, { exact: true })).toBeVisible();
@@ -51,13 +52,9 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   obs.etape("convertir l'opportunité en devis puis en commande");
   await page.getByText(opportunity, { exact: true }).click();
   const crmDialog = page.getByRole("dialog");
-  await crmDialog.getByRole("tab", { name: "Détails" }).click();
-  await crmDialog.getByRole("combobox").nth(1).click();
-  await page.getByRole("option", { name: "Gagné" }).click();
-  await crmDialog.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(crmDialog.getByText("Gagné", { exact: true }).first()).toBeVisible();
+  // V622 : le devis se crée depuis l'affaire ouverte ; la commande confirmée la gagnera.
   await crmDialog.getByRole("tab", { name: "Conversion" }).click();
-  await crmDialog.getByRole("combobox").click();
+  await crmDialog.locator("#crm-quote-customer").click();
   await page.getByRole("option", { name: crmClient }).click();
   await crmDialog.getByRole("button", { name: "Convertir en devis" }).click();
   await expect(crmDialog.getByText(/Devis créé/)).toBeVisible();
@@ -66,6 +63,19 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   const convertedOrder = await convertQuoteResponse;
   expect(convertedOrder.ok(), await convertedOrder.text()).toBeTruthy();
   await expect(crmDialog.getByText(/Bon de commande SO-/)).toBeVisible();
+
+  // V622 : la commande confirmée gagne l'affaire, sans saisie dans le CRM ; l'affaire close est verrouillée.
+  obs.etape("confirmer la commande issue du CRM : affaire gagnée");
+  await page.goto("/sales/transactions");
+  await page.getByRole("tab", { name: /^Commandes/ }).click();
+  const crmOrder = page.getByRole("row").filter({ hasText: crmClient });
+  await crmOrder.getByRole("button", { name: "Confirmer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer", exact: true }).click();
+  await expect(crmOrder).toContainText("Confirmée");
+  await page.goto("/crm/opportunities");
+  await page.getByText(opportunity, { exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Gagné", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("dialog").getByTestId("crm-closed-notice")).toBeVisible();
 
   obs.etape("créer un devis numéroté par la base");
   await page.goto("/sales/transactions");

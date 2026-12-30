@@ -1,16 +1,17 @@
--- V525 : dans « Rôles et autorisations », l'administrateur voit l'adresse de chaque utilisateur et corrige son nom.
+-- V680 : dans « Rôles et autorisations », l'administrateur voit l'adresse de chaque utilisateur et corrige son nom.
 -- Avant, un compte créé sans nom restait « Sans nom » : rien ne disait à qui on donnait un rôle.
+-- Rejouable : une base d'essai l'a déjà reçue sous le numéro V525, avant que V610 réécrive la liste des actions.
 
-ALTER TABLE public.erp_authorization_audit ADD COLUMN detail text;
+ALTER TABLE public.erp_authorization_audit ADD COLUMN IF NOT EXISTS detail text;
 ALTER TABLE public.erp_authorization_audit DROP CONSTRAINT erp_authorization_audit_action_check;
 ALTER TABLE public.erp_authorization_audit ADD CONSTRAINT erp_authorization_audit_action_check CHECK (action = ANY (ARRAY[
   'role_created', 'role_updated', 'role_activated', 'role_deleted', 'permission_granted', 'permission_removed',
-  'role_assigned', 'role_revoked', 'user_renamed']));
+  'role_assigned', 'role_revoked', 'approval_separation_changed', 'user_renamed']));
 
 -- Adresses des membres de la société de l'appelant. Aucune ligne pour qui n'est pas administrateur.
 -- Sur site, l'adresse est dans qerp_identity.accounts ; au nuage, dans auth.users (sur site cette table n'a pas de
 -- colonne email, d'où la lecture par to_jsonb).
-CREATE FUNCTION public.member_emails() RETURNS TABLE (user_id uuid, email text)
+CREATE OR REPLACE FUNCTION public.member_emails() RETURNS TABLE (user_id uuid, email text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT p.id, COALESCE(a.email, to_jsonb(u) ->> 'email')
     FROM public.profiles p
@@ -19,7 +20,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
    WHERE p.tenant_id = public.get_user_tenant_id(auth.uid()) AND public.is_tenant_admin();
 $$;
 
-CREATE FUNCTION public.set_member_name(_user uuid, _name text) RETURNS void
+CREATE OR REPLACE FUNCTION public.set_member_name(_user uuid, _name text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE _tenant uuid := public.get_user_tenant_id(auth.uid()); _new text := btrim(_name); _old text;
 BEGIN

@@ -1,6 +1,5 @@
 {
   "control": {
-    "member": "Company member",
     "h_period": "Period",
     "h_closed_at": "Closed on",
     "h_by": "By",

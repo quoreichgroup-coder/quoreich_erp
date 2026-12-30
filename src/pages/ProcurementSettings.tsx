@@ -5,6 +5,8 @@ import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { useState, useEffect, useRef } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
+import { DelegationSetting } from "@/components/ApprovalDelegations";
+import { ProcurementSeparationSetting } from "@/components/ApprovalSeparationSetting";
 import { ApprovalThresholdsEditor } from "@/components/ApprovalThresholdsEditor";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -64,11 +66,6 @@ export default function ProcurementSettings() {
   const [slaPRPO, setSlaPRPO] = useState<number>(24);
   const [slaPOGR, setSlaPOGR] = useState<number>(14);
   const [slaGRAP, setSlaGRAP] = useState<number>(7);
-  const [warnPct, setWarnPct] = useState<number>(80);
-  const [critPct, setCritPct] = useState<number>(100);
-  const [colorOk, setColorOk] = useState<string>("#16a34a");
-  const [colorWarn, setColorWarn] = useState<string>("#f59e0b");
-  const [colorCrit, setColorCrit] = useState<string>("#dc2626");
 
 
   // Une seule copie par ligne de réglages : une relecture en arrière-plan n'efface pas une saisie en cours.
@@ -84,11 +81,6 @@ export default function ProcurementSettings() {
       setSlaPRPO(Number(settings.sla_pr_to_po_hours ?? 24));
       setSlaPOGR(Number(settings.sla_po_to_gr_days ?? 14));
       setSlaGRAP(Number(settings.sla_gr_to_ap_days ?? 7));
-      setWarnPct(Number(settings.sla_warning_pct ?? 80));
-      setCritPct(Number(settings.sla_critical_pct ?? 100));
-      setColorOk(settings.sla_color_ok ?? "#16a34a");
-      setColorWarn(settings.sla_color_warning ?? "#f59e0b");
-      setColorCrit(settings.sla_color_critical ?? "#dc2626");
     }
   }, [settings]);
 
@@ -105,20 +97,12 @@ export default function ProcurementSettings() {
 
   const saveSLA = () => {
     if (!settings?.id) return;
-    if (warnPct < 0 || warnPct > 100 || critPct < 0 || critPct > 200) {
-      return; // basic guard
-    }
     update.mutate({
       id: settings.id,
       sla_pr_hours: slaPR,
       sla_pr_to_po_hours: slaPRPO,
       sla_po_to_gr_days: slaPOGR,
       sla_gr_to_ap_days: slaGRAP,
-      sla_warning_pct: warnPct,
-      sla_critical_pct: critPct,
-      sla_color_ok: colorOk,
-      sla_color_warning: colorWarn,
-      sla_color_critical: colorCrit,
     });
   };
 
@@ -194,55 +178,11 @@ export default function ProcurementSettings() {
               </div>
             </div>
 
-            <div className="border-t border-border pt-3">
-              <p className="text-xs font-medium mb-2">{t("settings.colour_thresholds")}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <Label className="text-xs">{t("settings.warning_threshold_pct_target_time")}</Label>
-                  <Input aria-label={t("settings.warning_threshold_pct_target_time")} type="number" min={0} max={100} value={warnPct} onChange={(e) => setWarnPct(Number(e.target.value))} className="h-8 text-xs" />
-                </div>
-                <div>
-                  <Label className="text-xs">{t("settings.critical_threshold_pct_target_time")}</Label>
-                  <Input aria-label={t("settings.critical_threshold_pct_target_time")} type="number" min={0} max={200} value={critPct} onChange={(e) => setCritPct(Number(e.target.value))} className="h-8 text-xs" />
-                </div>
-              </div>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                {t("settings.green_pct_orange_between_pct", { warn_pct: warnPct, crit_pct: critPct })}
-              </p>
-            </div>
-
-            <div className="border-t border-border pt-3">
-              <p className="text-xs font-medium mb-2">{t("settings.colours")}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <Label className="text-xs">{t("shared.ok")}</Label>
-                  <div className="flex items-center gap-2">
-                    <Input aria-label={t("settings.colour_ok_status")} type="color" value={colorOk} onChange={(e) => setColorOk(e.target.value)} className="h-8 w-12 p-1" />
-                    <span className="text-[11px] font-mono">{colorOk}</span>
-                  </div>
-                </div>
-                <div>
-                  <Label className="text-xs">{t("settings.warning")}</Label>
-                  <div className="flex items-center gap-2">
-                    <Input aria-label={t("settings.colour_warning_status")} type="color" value={colorWarn} onChange={(e) => setColorWarn(e.target.value)} className="h-8 w-12 p-1" />
-                    <span className="text-[11px] font-mono">{colorWarn}</span>
-                  </div>
-                </div>
-                <div>
-                  <Label className="text-xs">{t("settings.critical")}</Label>
-                  <div className="flex items-center gap-2">
-                    <Input aria-label={t("settings.colour_critical_status")} type="color" value={colorCrit} onChange={(e) => setColorCrit(e.target.value)} className="h-8 w-12 p-1" />
-                    <span className="text-[11px] font-mono">{colorCrit}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <Button size="sm" onClick={saveSLA} disabled={update.isPending}>{t("settings.save_sla")}</Button>
           </CardContent>
         </Card></TabsContent>
 
-      <TabsContent value="approval"><ApprovalThresholdsEditor kind="procurement" /></TabsContent>
+      <TabsContent value="approval"><ProcurementSeparationSetting /><DelegationSetting /><ApprovalThresholdsEditor kind="procurement" /></TabsContent>
 
       <TabsContent value="printing"><PurchasePrintSettings scope="procurement" /></TabsContent>
 

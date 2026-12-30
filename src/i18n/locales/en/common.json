@@ -4,6 +4,7 @@
     "open": "Open",
     "closed": "Closed"
   },
+  "company_member": "Company member",
   "breadcrumb": "Breadcrumb",
   "inventoryCatalogue": {
     "categoryDefaultsTitle": "Category defaults",

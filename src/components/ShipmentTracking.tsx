@@ -53,6 +53,8 @@ export function useTrackingStatus() {
   });
 }
 
+export const trackingLabel = (state?: string | null): string | null => TRACKING_STATES[state ?? ""]?.label ?? null;
+
 export function TrackingBadge({ state, delay }: { state?: string | null; delay?: number | null }) {
   const { t } = useTranslation("procurement");
   const s = TRACKING_STATES[state ?? ""];
@@ -120,7 +122,7 @@ export function ShipmentTracking({ file, canEdit }: { file: any; canEdit: boolea
   const eventIds = new Map((events.data ?? []).map((e) => [`${e.event_code}|${String(e.event_at).slice(0, 10)}|${e.event_class}`, e.id]));
 
   return (
-    <section className="space-y-3 border-t border-border pt-3" data-testid="shipment-tracking">
+    <section className="space-y-3" data-testid="shipment-tracking">
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <p className="font-medium">{t("tracking.shipment_tracking")}</p>
         <TrackingBadge state={st?.tracking_state} delay={st?.delay_days} />

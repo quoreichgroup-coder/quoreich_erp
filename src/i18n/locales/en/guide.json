@@ -2259,7 +2259,7 @@
             {
               "path": "/crm/settings",
               "name": "Settings",
-              "desc": "CRM role assignment"
+              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity) and roles"
             }
           ]
         }
@@ -2273,13 +2273,23 @@
               "type": "steps",
               "items": [
                 "Create the contact, or import a CSV file.",
-                "“New opportunity”: contact, amount, probability and expected closing date.",
-                "Drag the card from one stage to the next as the deal moves forward."
+                "“New opportunity”: contact, amount, currency, probability and expected close date.",
+                "Drag the card from one stage to the next as the deal progresses.",
+                "In the record, “Conversion” tab: choose the customer, check the lines and VAT, then convert to a quotation. The quotation keeps the opportunity's currency, and the opportunity amount then follows the quotation.",
+                "The confirmed order moves the opportunity to “Won”. A lost opportunity requires a reason."
               ]
             },
             {
               "type": "p",
               "text": "“Reminders and activities” lists what is to do and overdue."
+            },
+            {
+              "type": "p",
+              "text": "A won or lost opportunity is locked. “Reopen the opportunity”, with a reason, returns it to an open stage, unless its order is confirmed. An opportunity with a quotation is archived, not deleted."
+            },
+            {
+              "type": "p",
+              "text": "An agent sees the amount of their own opportunities. Totals are in the company currency and state how many amounts were not counted."
             }
           ]
         }

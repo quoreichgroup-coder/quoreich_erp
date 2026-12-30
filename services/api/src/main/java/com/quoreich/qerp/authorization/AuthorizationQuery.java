@@ -195,7 +195,7 @@ public class AuthorizationQuery {
     return view();
   }
 
-  /** Le nom est une donnée du profil : l'ancien et le nouveau sont tracés par set_member_name (V525). */
+  /** Le nom est une donnée du profil : l'ancien et le nouveau sont tracés par set_member_name (V680). */
   @Transactional
   public AuthorizationsView renameMember(UUID user, RenameMember in) {
     requireAdmin();

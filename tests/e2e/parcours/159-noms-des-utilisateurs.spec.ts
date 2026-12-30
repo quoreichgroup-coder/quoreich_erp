@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { identifiants, repondreAction, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
- * V525 : l'administrateur voit l'adresse de chaque utilisateur et corrige son nom ; le journal garde l'ancien et le
+ * V680 : l'administrateur voit l'adresse de chaque utilisateur et corrige son nom ; le journal garde l'ancien et le
  * nouveau. Le nom reste sur le compte de test.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");

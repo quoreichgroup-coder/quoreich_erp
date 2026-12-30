@@ -2,6 +2,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { Attachments } from "@/components/Attachments";
+import { SupplierAccountField } from "@/components/SupplierAccountField";
 import { AccountSetSelect } from "@/components/AccountSets";
 import { WithholdingSelect } from "@/components/Withholding";
 import { PageShell } from "@/components/PageShell";
@@ -105,11 +106,13 @@ const Suppliers = () => {
   const canManage = perms.has("suppliers.manage");
   const canDelete = perms.has("suppliers.delete");
   const canVerify = perms.has("suppliers.verify_bank");
+  const canSeeAccount = perms.has("suppliers.view_bank");
   const { data: settings } = useProcurementSettings();
   const dualControl = settings?.bank_dual_control ?? true;
 
   const [search, setSearch] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [account, setAccount] = useState<string | null | undefined>(undefined);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [deleting, setDeleting] = useState<Supplier | null>(null);
   const [form, setForm] = useState<Form>(emptyForm);
@@ -121,12 +124,17 @@ const Suppliers = () => {
   const error = validateSupplier(toRow(form, base));
 
   const openCreate = () => { setEditing(null); setForm({ ...emptyForm, currency: base }); setDialogOpen(true); };
-  const openEdit = (s: Supplier) => { setEditing(s); setForm(toForm(s)); setDialogOpen(true); };
+  const openEdit = (s: Supplier) => { setEditing(s); setForm(toForm(s)); setAccount(undefined); setDialogOpen(true); };
   const handleSave = async () => {
     if (error) return;
     // Refus déjà signalé par le toast de la mutation : la fiche reste ouverte, sans rejet non géré.
     try {
-      if (editing) await updateSupplier.mutateAsync({ id: editing.id, ...toRow(form, base) } as any);
+      if (editing) {
+        const { bank_account, ...row } = toRow(form, base);
+        // Fiche sans compte : le champ simple. Sinon, le masque n'est jamais renvoyé ; vide = compte inchangé.
+        const sent = !editing.bank_account ? bank_account : account === null ? null : account?.trim() || undefined;
+        await updateSupplier.mutateAsync({ id: editing.id, ...row, ...(sent === undefined ? {} : { bank_account: sent }) } as any);
+      }
       else await createSupplier.mutateAsync(toRow(form, base) as any);
       setDialogOpen(false);
     } catch { /* déjà affiché */ }
@@ -249,7 +257,9 @@ const Suppliers = () => {
             </section>
             <section aria-label={tr("payables:suppliers.bank_details")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <Field id="sup-bank" label={tr("payables:suppliers.bank")} value={form.bank_name} onChange={set("bank_name")} />
-              <Field id="sup-account" label={tr("payables:suppliers.account")} value={form.bank_account} onChange={set("bank_account")} />
+              {editing?.bank_account
+                ? <SupplierAccountField key={editing.id} supplierId={editing.id} masked={editing.bank_account} value={account} onChange={setAccount} canReveal={canSeeAccount} />
+                : <Field id="sup-account" label={tr("payables:suppliers.account")} value={form.bank_account} onChange={set("bank_account")} />}
               <Field id="sup-swift" label={tr("payables:suppliers.swift")} value={form.bank_swift} onChange={set("bank_swift")} />
             </section>
             {current && bankStatus(current) === "pending" && (

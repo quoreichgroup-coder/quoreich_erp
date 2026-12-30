@@ -53,7 +53,7 @@ export function buildAuthorizations(input: {
   rolePermissions: { role_id: string; permission_code: string }[];
   assignments: { user_id: string; role_id: string }[];
   profiles: { id: string; full_name: string | null }[];
-  /** Vide pour qui n'est pas administrateur (member_emails, V525). */
+  /** Vide pour qui n'est pas administrateur (member_emails, V680). */
   emails?: { user_id: string; email: string | null }[];
 }): Authorizations {
   const moduleOf = new Map(input.systemRoles.map((s) => [s.code, s.module]));
@@ -112,4 +112,5 @@ export const AUDIT_LABELS: Record<string, string> = lazyValue(() => ({
   role_assigned: tr("platform:authorizations.change_type.role_assigned"),
   role_revoked: tr("platform:authorizations.change_type.role_revoked"),
   user_renamed: tr("settings:members.renamed"),
+  approval_separation_changed: tr("platform:authorizations.change_type.approval_separation_changed"),
 }));

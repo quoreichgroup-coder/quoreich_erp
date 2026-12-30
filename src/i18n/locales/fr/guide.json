@@ -2259,7 +2259,7 @@
             {
               "path": "/crm/settings",
               "name": "Paramètres",
-              "desc": "Attribution des rôles du CRM"
+              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis) et rôles"
             }
           ]
         }
@@ -2273,13 +2273,23 @@
               "type": "steps",
               "items": [
                 "Créez le contact, ou importez un fichier CSV.",
-                "« Nouvelle opportunité » : contact, montant, probabilité et date de clôture prévue.",
-                "Glissez la carte d'une étape à l'autre à mesure que l'affaire avance."
+                "« Nouvelle opportunité » : contact, montant, devise, probabilité et date de clôture prévue.",
+                "Glissez la carte d'une étape à l'autre à mesure que l'affaire avance.",
+                "Dans la fiche, onglet « Conversion » : choisissez le client, vérifiez les lignes et la TVA, puis « Convertir en devis ». Le devis garde la devise de l'affaire, et le montant de l'affaire suit ensuite celui du devis.",
+                "La commande confirmée passe l'affaire à « Gagné ». Une affaire perdue demande un motif."
               ]
             },
             {
               "type": "p",
               "text": "« Rappels et activités » liste ce qui est à faire et en retard."
+            },
+            {
+              "type": "p",
+              "text": "Une affaire gagnée ou perdue est verrouillée. « Rouvrir l'affaire », avec un motif, la remet à une étape ouverte, sauf si sa commande est confirmée. Une affaire qui a un devis s'archive, elle ne se supprime pas."
+            },
+            {
+              "type": "p",
+              "text": "Un agent voit le montant de ses propres affaires. Les totaux sont en devise de la société et indiquent combien de montants n'ont pas été comptés."
             }
           ]
         }

@@ -155,7 +155,7 @@ export function useRevokeRole() {
   }, tr("platform:authorizations.toast.role_revoked"));
 }
 
-/** Corrige le nom d'un membre ; la base garde l'ancien et le nouveau dans le journal (V525). */
+/** Corrige le nom d'un membre ; la base garde l'ancien et le nouveau dans le journal (V680). */
 export function useRenameMember() {
   return useMatrixMutation(async (m: { userId: string; fullName: string }) => {
     if (isApiEnabled()) return apiPut(`/api/v1/authorizations/members/${m.userId}/name`, { fullName: m.fullName });

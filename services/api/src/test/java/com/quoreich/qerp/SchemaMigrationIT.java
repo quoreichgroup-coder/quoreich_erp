@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "601";
+  private static final String DERNIERE_MIGRATION = "680";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -83,6 +83,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_RETIREES =
       Set.of(
+          "crm_role_audit/crm_role_audit_insert", // V620 — journal des rôles tenu par la base
           "user_roles/Admins delete roles",
           "user_roles/Admins insert roles",
           "user_roles/Admins update roles",
@@ -163,6 +164,7 @@ class SchemaMigrationIT {
       "expense_reports/expense_reports_employee_id_fkey");
   /** V80 — référence au validateur qui a confirmé les paramètres de paie. */
   private static final Set<String> CLES_AUTH_AJOUTEES = Set.of(
+      "approval_delegations/approval_delegations_delegator_id_fkey", "approval_delegations/approval_delegations_delegate_id_fkey", // V617
       // V492 — auteur du lot de saisie.
       "ar_invoice_batches/ar_invoice_batches_created_by_fkey",
       // V513 — lots de saisie des factures fournisseurs.
@@ -211,6 +213,9 @@ class SchemaMigrationIT {
           "downtime_shift_records", "downtime_shift_revisions", "downtime_shift_frozen", "downtime_shift_history",
           // V564 — Downtime : signal de changement, une ligne par société.
           "downtime_signals",
+          "approval_delegations", "approval_delegation_settings", // V617
+          // V620 — réglages du CRM.
+          "crm_settings",
           // V565 et V566 — Downtime : durées acceptées et rapports officiels.
           "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -457,8 +462,10 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
-          // V525 — nom et adresse des utilisateurs, pour l'administrateur.
+          // V680 — nom et adresse des utilisateurs, pour l'administrateur.
           "member_emails", "set_member_name",
+          // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
+          "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
@@ -499,6 +506,11 @@ class SchemaMigrationIT {
           "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
           "check_availability_on_production_order", // V384
+          "procurement_recall", "ap_invoice_recall", // V615
+          "po_line_open", "close_purchase_order", "reopen_purchase_order", // V618
+          "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
+          "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
+          "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
           "revalue_receipt_layers", // V551
           "stock_account_values", "stock_permanent_at", "stock_account_reconciliation", "guard_stock_accounting_mode",
           "preview_stock_accounting_mode", "set_stock_accounting_mode", // V570
@@ -1076,6 +1088,9 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          "approval_delegation_settings/Lecture société", "approval_delegation_settings/Création administrateur",
+          "approval_delegation_settings/Modification administrateur", "approval_delegations/Lecture des intéressés", // V617
+          "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
           "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",
@@ -1473,6 +1488,16 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "purchase_requisitions/trg_a0_document_author", "purchase_orders/trg_a0_document_author", "ap_invoices/trg_a0_document_author",
+          "suppliers/trg_secure_supplier_bank", // V616
+          "goods_receipts/trg_a0_document_author", "requisition_lines/trg_document_editor", "po_lines/trg_document_editor",
+          "ap_invoice_lines/trg_document_editor", "purchase_requisition_analytics/trg_document_editor", "purchase_order_analytics/trg_document_editor",
+          "ap_invoice_analytics/trg_document_editor", "requisition_line_analytics/trg_document_editor", "po_line_analytics/trg_document_editor",
+          "ap_invoice_line_analytics/trg_document_editor", "procurement_settings/trg_guard_approval_separation", "ap_general_settings/trg_guard_approval_separation", "tenants/trg_seed_ap_general_settings", "procurement_settings/trg_guard_bank_dual_control",
+          "ap_general_settings/trg_sync_ap_default_payment_method", // V610 à V614
+          "crm_activities/guard_crm_activity", "crm_contacts/trg_keep_crm_history", "user_role_assignments/trg_crm_role_separation", // V620
+          "crm_opportunities/guard_crm_opportunity", // V621
+          "quotations/trg_crm_follow_quotation", "sales_orders/trg_crm_win_on_order", // V622
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
           "inventory_settings/trg_guard_stock_accounting_mode", // V570
           "inventory_settings/trg_guard_stock_opening_account", // V571

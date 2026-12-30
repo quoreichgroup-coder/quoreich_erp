@@ -10,6 +10,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { openAttachment, useAttachmentCategories, useAttachments, useDeleteAttachment, useUploadAttachment } from "@/hooks/use-attachments";
 import { canAttachTo, categoriesFor, formatSize, type AttachmentDocType } from "@/lib/attachments";
 import { formatDate, localIsoDate } from "@/lib/locale-format";
+import { cn } from "@/lib/utils";
 
 /*
  * Pièces jointes d'une pièce (V138) : liste, dépôt (catégorie, commentaire), ouverture, suppression avec motif. Une pièce
@@ -30,6 +31,7 @@ export function Attachments({ docType, docId, compact = false }: { docType: Atta
   const [category, setCategory] = useState("");
   const [note, setNote] = useState("");
   const [showDeleted, setShowDeleted] = useState(false);
+  const [dragging, setDragging] = useState(false);
   if (!docId) return null;
   const rows = list.data ?? [];
   const live = rows.filter((a) => !a.deleted_at);
@@ -71,7 +73,10 @@ export function Attachments({ docType, docId, compact = false }: { docType: Atta
         </div>
       )}
       {canAttach && (
-        <div className="flex flex-wrap items-end gap-2">
+        <div data-testid="attachment-drop" className={cn("flex flex-wrap items-end gap-2 rounded-md border border-dashed border-input p-3", dragging && "border-primary bg-primary/5")}
+          onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }} onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); const dropped = e.dataTransfer.files[0]; if (!dropped) return; setFile(dropped); if (fileRef.current) fileRef.current.files = e.dataTransfer.files; }}>
+          <p className="basis-full text-muted-foreground max-md:hidden">{file ? t("attachment.ready", { name: file.name }) : t("attachment.drop_hint")}</p>
           <div className="space-y-1"><Label className="text-xs" htmlFor={`${idp}-file`}>{t("attachment.file")}</Label>
             <Input id={`${idp}-file`} ref={fileRef} type="file" className="h-8 text-xs w-56" data-testid="attachment-file"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></div>

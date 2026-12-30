@@ -13,6 +13,11 @@ import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
 import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
+import { ListSearch, MissingDocument } from "@/components/ListSearch";
+import { ExportMenu } from "@/components/ExportMenu";
+import { rowButton, useAddress } from "@/hooks/use-address";
+import { matchesText } from "@/lib/search-text";
+import { exportTable } from "@/lib/table-export";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
@@ -83,7 +88,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-3xl">
+      <SidePanelContent size="document" returnFocusRef={returnFocusRef}>
         <DialogHeader>
           <DialogTitle className="text-sm">{tr("payables:returns.title_receipt", { number: gr.gr_number })}</DialogTitle>
           <DialogDescription className="text-xs">{tr("payables:returns.intro")}</DialogDescription>
@@ -150,7 +155,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
             {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}{tr("payables:returns.save")}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -215,7 +220,7 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
   const title = tr("payables:returns.title", { number: ret.return_number });
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent returnFocusRef={returnFocusRef} className="max-w-3xl">
+      <SidePanelContent size="document" readOnly returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         <DocumentDetail
           title={title} fileName={documentFileName(title)} attachments={{ docType: "supplier_return", docId: ret.id }}
@@ -227,62 +232,60 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
           rows={ret.lines.map((l) => [l.description ?? tr("payables:returns.line"), fmt(l.quantity), fmt(l.unit_cost), fmt(Math.round(l.quantity * l.unit_cost * 100) / 100)])}
           footer={[[tr("payables:returns.value_net"), `${fmt(ret.total_value)} ${base}`, true]]}
         />
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
 
 /** Onglet « Retours » des achats. */
 export function SupplierReturnsList() {
-  useTranslation(["payables", "maintenance"]);
-  const { data: returns = [], isLoading } = useSupplierReturns();
+  useTranslation(["payables", "procurement", "maintenance"]);
+  const base = useBaseCurrency();
+  const { data: returns = [], isPending: isLoading, isFetching } = useSupplierReturns();
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ap.credit_note");
-  const [view, setView] = useState<SupplierReturn | null>(null);
+  const [address, setAddress] = useAddress();
+  const [search, setSearch] = useState("");
   const [credit, setCredit] = useState<SupplierReturn | null>(null);
   const viewTrigger = useRef<HTMLButtonElement | null>(null);
   const creditTrigger = useRef<HTMLElement | null>(null);
   const creditedReturnTrigger = useRef<HTMLButtonElement | null>(null);
-  const columns: MobileTableColumn[] = [
-    { label: tr("payables:returns.number"), kind: "primary" }, { label: tr("payables:returns.date") }, { label: tr("payables:returns.receipt") }, { label: tr("payables:returns.order") },
-    { label: tr("payables:returns.supplier"), wide: true }, { label: tr("payables:returns.reason"), wide: true }, { label: tr("payables:returns.value_ht"), wide: true }, { label: tr("payables:returns.credit_short"), wide: true },
-  ];
+  const view = returns.find((r) => r.id === address.get("return")) ?? null;
+  const open = (r: SupplierReturn, trigger: HTMLButtonElement | null = null) => { viewTrigger.current = trigger ?? rowButton(r.return_number); setAddress({ return: r.id }); };
+  const reasonOf = (r: SupplierReturn) => `${r.reason}${r.replacement_expected ? ` · ${tr("payables:returns.replacement_note")}` : ""}`;
+  const shown = returns.filter((r) => matchesText(search, [r.return_number, r.gr_number, r.po_number, r.supplier_name, r.credit_note_number]));
   return (
-    <section aria-label={tr("payables:returns.list")} className="space-y-2">
-      {returns.length === 0 ? (
-        <p className="text-xs text-muted-foreground p-4">{isLoading ? tr("payables:returns.loading") : tr("payables:returns.none")}</p>
-      ) : (
-        <Table className="text-xs" mobileColumns={columns} aria-label={tr("payables:returns.list")}>
-          <TableHeader><TableRow>
-            <TableHead>{tr("payables:returns.number")}</TableHead><TableHead>{tr("payables:returns.date")}</TableHead><TableHead>{tr("payables:returns.receipt")}</TableHead>
-            <TableHead>{tr("payables:returns.order")}</TableHead><TableHead>{tr("payables:returns.supplier")}</TableHead><TableHead>{tr("payables:returns.reason")}</TableHead>
-            <TableHead className="text-right">{tr("payables:returns.value_ht")}</TableHead><TableHead>{tr("payables:returns.credit_short")}</TableHead>
-          </TableRow></TableHeader>
-          <TableBody>
-            {returns.map((r) => (
-              <TableRow key={r.id} data-testid="supplier-return-row" className="cursor-pointer" onClick={event => { viewTrigger.current = event.currentTarget.querySelector<HTMLButtonElement>("button"); setView(r); }}>
-                <TableCell className="px-3 py-2 font-mono"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full whitespace-normal p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap" onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(r); }}><span className="min-w-0 break-words">{r.return_number}</span></Button></TableCell>
-                <TableCell className="px-3 py-2 md:whitespace-nowrap">{dateFr(r.return_date)}</TableCell>
-                <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.gr_number}</TableCell>
-                <TableCell className="px-3 py-2 font-mono md:whitespace-nowrap">{r.po_number}</TableCell>
-                <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={r.supplier_name}>{r.supplier_name}</span></TableCell>
-                <TableCell className="px-3 py-2"><span className="block md:max-w-64 md:truncate" title={`${r.reason}${r.replacement_expected ? ` · ${tr("payables:returns.replacement_note")}` : ""}`}>{r.reason}{r.replacement_expected ? ` · ${tr("payables:returns.replacement_note")}` : ""}</span></TableCell>
-                <TableCell className="px-3 py-2 text-right tabular-nums md:whitespace-nowrap">{fmt(r.total_value)}</TableCell>
-                <TableCell className="px-3 py-2 max-md:border-t max-md:pt-3" onClick={(e) => e.stopPropagation()}>
-                  {r.credit_note_number ? <span className="font-mono">{r.credit_note_number}</span>
-                    : canCredit && r.total_value > 0 ? <Button size="sm" variant="outline" className="min-h-11 text-sm md:min-h-0 md:text-xs" onClick={event => {
-                      creditTrigger.current = event.currentTarget;
-                      creditedReturnTrigger.current = event.currentTarget.closest("tr")?.querySelector<HTMLButtonElement>("button") ?? null;
-                      setCredit(r);
-                    }}>{tr("payables:returns.make_credit")}</Button>
-                    : <span className="text-muted-foreground">{tr("payables:returns.awaited")}</span>}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      <SupplierReturnView ret={view} onClose={() => setView(null)} returnFocusRef={viewTrigger} />
+    <section aria-label={tr("payables:returns.list")}>
+      <MissingDocument requested={address.get("return")} found={!!view} reading={isLoading || isFetching} />
+      <ListSearch value={search} onChange={setSearch} label={tr("procurement:lists.search_return")} />
+      <LedgerList<SupplierReturn> id="supplier-returns" rows={shown} scope={search} rowKey={(r) => r.id} rowTestId="supplier-return-row" label={tr("payables:returns.list")} onRow={(r) => open(r)}
+        empty={isLoading ? tr("payables:returns.loading") : returns.length ? tr("procurement:lists.no_match") : tr("payables:returns.none")}
+        columns={[
+          { key: "number", label: tr("payables:returns.number"), kind: "primary", text: (r) => r.return_number,
+            cell: (r) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+              onClick={(event) => { event.stopPropagation(); open(r, event.currentTarget); }}>{r.return_number}</Button> },
+          day("date", tr("payables:returns.date"), (r) => r.return_date),
+          text("receipt", tr("payables:returns.receipt"), (r) => r.gr_number, { cellClassName: "font-mono break-words" }),
+          text("order", tr("payables:returns.order"), (r) => r.po_number, { cellClassName: "font-mono break-words" }),
+          text("supplier", tr("payables:returns.supplier"), (r) => r.supplier_name, { wide: true, cellClassName: "break-words" }),
+          text("reason", tr("payables:returns.reason"), reasonOf, { wide: true, cellClassName: "break-words" }),
+          { ...amount<SupplierReturn>("value", tr("payables:returns.value_ht"), (r) => r.total_value), wide: true },
+          { key: "credit", label: tr("payables:returns.credit_short"), wide: true, text: (r) => r.credit_note_number ?? tr("payables:returns.awaited"), cell: (r) => <div onClick={(event) => event.stopPropagation()}>
+            {r.credit_note_number ? <span className="font-mono">{r.credit_note_number}</span>
+              : canCredit && r.total_value > 0 ? <Button size="sm" variant="outline" className="min-h-11 text-sm md:min-h-0 md:text-xs" onClick={(event) => {
+                creditTrigger.current = event.currentTarget;
+                creditedReturnTrigger.current = event.currentTarget.closest("tr")?.querySelector<HTMLButtonElement>("button") ?? null;
+                setCredit(r);
+              }}>{tr("payables:returns.make_credit")}</Button>
+              : <span className="text-muted-foreground">{tr("payables:returns.awaited")}</span>}</div> },
+        ]}
+        tools={(all) => <ExportMenu size="sm" variant="outline" className="text-xs" data-testid="btn-export-csv" onPick={(f) => exportTable(f, all.map((r) => ({ numero: r.return_number, date: r.return_date, reception: r.gr_number,
+          commande: r.po_number, fournisseur: r.supplier_name, motif: reasonOf(r), valeur_ht: r.total_value, avoir: r.credit_note_number ?? tr("payables:returns.awaited") })),
+          [{ key: "numero", header: tr("payables:returns.number") }, { key: "date", header: tr("payables:returns.date") }, { key: "reception", header: tr("payables:returns.receipt") }, { key: "commande", header: tr("payables:returns.order") },
+            { key: "fournisseur", header: tr("payables:returns.supplier") }, { key: "motif", header: tr("payables:returns.reason") }, { key: "valeur_ht", header: tr("payables:returns.value_ht") }, { key: "avoir", header: tr("payables:returns.credit_short") }],
+          "retours-fournisseurs")}>{tr("procurement:shared.export")}</ExportMenu>}
+        total={(all) => <TotalBar testId="supplier-returns-total" label={tr("procurement:shared.total")} values={[[tr("payables:returns.value_ht"), `${fmt(all.reduce((sum, r) => sum + r.total_value, 0))} ${base}`]]} />} />
+      <SupplierReturnView ret={view} onClose={() => setAddress({ return: null })} returnFocusRef={viewTrigger} />
       {credit && <CreditReturnDialog ret={credit} onClose={() => setCredit(null)} returnFocusRef={creditTrigger} completedFocusRef={creditedReturnTrigger} />}
     </section>
   );
@@ -430,7 +433,7 @@ export function APCreditNotesList({ invoiceId, title: given, onRefund }: { invoi
   const [view, setView] = useState<APCreditNote | null>(null);
   const viewTrigger = useRef<HTMLButtonElement | null>(null);
   const section = useRef<HTMLElement>(null);
-  const { t } = useTranslation(["payables", "maintenance"]);
+  const { t } = useTranslation(["payables", "procurement", "maintenance"]);
   const title = given ?? tr("payables:returns.credits");
   if (invoiceId && (isLoading || notes.length === 0)) return null;
   const free = (n: APCreditNote) => Number(n.total) - Number(n.amount_allocated) - Number(n.amount_refunded);

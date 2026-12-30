@@ -40,12 +40,15 @@ function useProcurementReportData() {
     queryFn: async () => {
       const db = supabase as any;
       const [pos, grs] = isApiEnabled() ? await apiGet<{ pos: any[]; grs: ReportGR[] }>("/api/v1/procurement/report").then((r) => [r.pos, r.grs] as const) : await Promise.all([
-        allPages<any>((f, to) => db.from("purchase_orders").select("id, po_number, order_date, expected_date, total, status, supplier:suppliers(name, category)")
+        allPages<any>((f, to) => db.from("purchase_orders").select("id, po_number, order_date, expected_date, total, status, supplier:suppliers(name, category), closed_lines:po_lines(quantity_closed, unit_cost)")
+          .gt("closed_lines.quantity_closed", 0)
           .eq("tenant_id", tenantId).order("order_date").order("id").range(f, to)),
         allPages<ReportGR>((f, to) => db.from("goods_receipts").select("po_id, receipt_date, status").eq("tenant_id", tenantId).order("id").range(f, to)),
       ]);
       return {
-        pos: pos.map((p): ReportPO => ({ id: p.id, po_number: p.po_number, order_date: p.order_date, expected_date: p.expected_date, total: Number(p.total ?? 0),
+        pos: pos.map((p): ReportPO => ({ id: p.id, po_number: p.po_number, order_date: p.order_date, expected_date: p.expected_date,
+          // V618 : la part soldée ne sera pas livrée, elle n'est plus une dépense engagée.
+          total: Number(p.total ?? 0) - (p.closed_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity_closed) * Number(l.unit_cost), 0),
           status: p.status, supplier: p.supplier?.name ?? "", category: p.supplier?.category ?? null })),
         grs,
       };

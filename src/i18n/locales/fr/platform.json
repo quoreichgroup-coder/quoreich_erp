@@ -173,7 +173,8 @@
       "permission_granted": "Droit accordé",
       "permission_removed": "Droit retiré",
       "role_assigned": "Rôle affecté",
-      "role_revoked": "Rôle retiré"
+      "role_revoked": "Rôle retiré",
+      "approval_separation_changed": "Séparation saisie / approbation modifiée"
     },
     "invitation_status": {
       "active": "Active",

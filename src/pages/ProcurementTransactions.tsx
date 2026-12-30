@@ -1,19 +1,14 @@
 import { useTranslation } from "react-i18next";
-import { tr } from "@/i18n";
-import { lazyValue } from "@/i18n/lazy-value";
 import { formatNumber } from "@/lib/locale-format";
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
-import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
+import { ApprovalDelegations } from "@/components/ApprovalDelegations";
 import { ImportFiles } from "@/components/ImportFiles";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
-import { exportToCSV } from "@/lib/csv-export";
-import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useSelection, type Selection } from "@/components/BulkSelection";
 import { ExportMenu } from "@/components/ExportMenu";
-import { exportTable, type ExportFormat } from "@/lib/table-export";
 import { useEffect, useRef, useState } from "react";
 import type React from "react";
 import { PageShell } from "@/components/PageShell";
@@ -23,17 +18,15 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Plus, ShoppingCart, Package, CheckCircle, Truck, FileSearch, BookOpen, Loader2, Undo2 } from "lucide-react";
+import { Plus, ShoppingCart, Package, CheckCircle, Truck, BookOpen, Loader2, Undo2 } from "lucide-react";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
-import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
@@ -67,77 +60,19 @@ import { ProcurementLifecycleActions } from "@/components/ProcurementLifecycleAc
 import { SupplierReturnDialog, SupplierReturnsList } from "@/components/SupplierReturns";
 import { ReplenishmentProposalsPanel } from "@/components/Replenishment";
 import { PurchaseFollowupPanel } from "@/components/PurchaseFollowup";
+import { PurchaseRemainder } from "@/components/PurchaseRemainder";
+import { RequisitionList, PurchaseOrderList, ReceiptList } from "@/components/procurement/PurchaseLists";
+import { MissingDocument } from "@/components/ListSearch";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { rowButton, useAddress } from "@/hooks/use-address";
+import { countsAsPurchase, purchaseStatus } from "@/lib/purchase-status";
 import { INCOTERMS } from "@/lib/supplier";
 import { useSupplierReturns } from "@/hooks/use-supplier-returns";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { documentFooter, emptyDocLine, toLines, validateDocLines, type DraftDocLine } from "@/lib/document-lines";
-import { apiDelete, apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { apiGet, isApiEnabled } from "@/api/client";
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
-
-type PoScope = "all" | "local" | "import";
-const PO_SCOPE_KEY = "qerp.procurement.po-scope";
-function readPoScope(): PoScope {
-  try { const v = localStorage.getItem(PO_SCOPE_KEY); return v === "local" || v === "import" ? v : "all"; } catch { return "all"; }
-}
-const IMPORT_FILE_STATUS: Record<string, string> = lazyValue(() => ({ open: tr("procurement:shared.open"), in_transit: tr("procurement:shared.in_transit"), arrived: tr("procurement:shared.arrived"), cleared: tr("procurement:shared.cleared"), allocated: tr("procurement:transactions.costs_allocated"), closed: tr("procurement:shared.closed") }));
-
-/** Vue des commandes : toutes, locales ou import (V188). */
-function PoScopeSwitch({ value, counts, onChange }: { value: PoScope; counts: Record<PoScope, number>; onChange: (v: PoScope) => void }) {
-  const { t } = useTranslation("procurement");
-  const options: Array<[PoScope, string]> = [["all", t("transactions.all")], ["local", t("transactions.local")], ["import", t("transactions.import")]];
-  return (
-    <div role="radiogroup" aria-label={t("transactions.order_type")} className="flex flex-wrap gap-1 p-2 border-b border-border" data-testid="po-scope">
-      {options.map(([key, label]) => (
-        <Button key={key} type="button" size="sm" role="radio" aria-checked={value === key} variant={value === key ? "default" : "outline"}
-          className="text-xs" onClick={() => onChange(key)}>{label} ({counts[key]})</Button>
-      ))}
-    </div>
-  );
-}
-
-function ImportOrderCells({ po }: { po: any }) {
-  const { t } = useTranslation("procurement");
-  const file = po.import_file_orders?.[0]?.import_file;
-  return <>
-    <TableCell className="whitespace-nowrap">{po.currency ?? "—"}{po.incoterm ? ` · ${po.incoterm}` : ""}</TableCell>
-    <TableCell className="whitespace-nowrap">{file ? <span><span className="font-mono">{file.file_number}</span> · {IMPORT_FILE_STATUS[file.status] ?? file.status}</span>
-      : <span className="text-muted-foreground">{t("transactions.created_on_approval")}</span>}</TableCell>
-    <TableCell className="whitespace-nowrap">{file?.eta ?? po.expected_date ?? "—"}</TableCell>
-  </>;
-}
-
-const mobileColumns = lazyValue(() => ({
-  requisitions: [
-    { label: tr("procurement:transactions.selection"), kind: "selection" }, { label: tr("procurement:transactions.requisition_no"), kind: "primary" },
-    { label: tr("procurement:shared.subject"), wide: true }, { label: tr("procurement:transactions.estimated_total") }, { label: tr("procurement:shared.status") },
-    { label: tr("procurement:shared.order") }, { label: tr("procurement:shared.date") }, { label: tr("procurement:shared.actions"), kind: "actions" },
-  ],
-  orders: [
-    { label: tr("procurement:transactions.selection"), kind: "selection" }, { label: tr("procurement:shared.order_no"), kind: "primary" },
-    { label: tr("procurement:shared.supplier"), wide: true }, { label: tr("procurement:shared.total") }, { label: tr("procurement:shared.status") },
-    { label: tr("procurement:shared.lines") }, { label: tr("procurement:shared.date") }, { label: tr("procurement:shared.actions"), kind: "actions" },
-  ],
-  ordersImport: [
-    { label: tr("procurement:transactions.selection"), kind: "selection" }, { label: tr("procurement:shared.order_no"), kind: "primary" },
-    { label: tr("procurement:shared.supplier"), wide: true }, { label: tr("procurement:shared.total") }, { label: tr("procurement:shared.status") },
-    { label: tr("procurement:shared.lines") }, { label: tr("procurement:shared.date") }, { label: tr("procurement:transactions.currency_and_incoterm") }, { label: tr("procurement:shared.import_file") }, { label: tr("procurement:transactions.expected_arrival") },
-    { label: tr("procurement:shared.actions"), kind: "actions" },
-  ],
-  receipts: [
-    { label: tr("procurement:transactions.receipt_no"), kind: "primary" }, { label: tr("procurement:shared.order") },
-    { label: tr("procurement:shared.supplier"), wide: true }, { label: tr("procurement:shared.date") }, { label: tr("procurement:shared.lines") }, { label: tr("procurement:shared.status") },
-    { label: tr("procurement:shared.actions"), kind: "actions" },
-  ],
-} satisfies Record<string, MobileTableColumn[]>));
-
-const statusBadge = (s: string) => {
-  switch (s) {
-    case "approved": case "converted": case "completed": return "bg-success/15 text-success border-success/20";
-    case "draft": case "pending": return "bg-muted text-muted-foreground";
-    default: return "bg-warning/15 text-warning border-warning/20";
-  }
-};
 
 // ── Pièces d'achat : en-tête, lignes, pied ─────────────────────────────
 // Le pied (total) est calculé à partir des lignes, jamais saisi ; la base le recalcule de même.
@@ -257,7 +192,8 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
-      <DialogContent className="max-w-3xl" returnFocusRef={returnFocusRef}>
+      {/* Monté à l'ouverture : une saisie déjà enregistrée ne fait pas demander « fermer sans enregistrer ? » la fois suivante. */}
+      {open && <SidePanelContent size="document" returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{edit ? t("transactions.edit_requisition", { pr_number: edit.pr_number }) : t("transactions.new_purchase_requisition")}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -279,7 +215,7 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
             {(createPR.isPending || updateDraft.isPending) && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}{edit ? t("common:actions.save") : t("shared.create_requisition")}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>}
     </Dialog>
   );
 }
@@ -348,7 +284,8 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
-      <DialogContent className="max-w-3xl" returnFocusRef={returnFocusRef}>
+      {/* Monté à l'ouverture : une saisie déjà enregistrée ne fait pas demander « fermer sans enregistrer ? » la fois suivante. */}
+      {open && <SidePanelContent size="document" returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{edit ? t("transactions.edit_order", { po_number: edit.po_number }) : t("transactions.new_purchase_order")}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -406,7 +343,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
             {(createPO.isPending || updateDraft.isPending) && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}{edit ? t("common:actions.save") : t("transactions.create_order")}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>}
     </Dialog>
   );
 }
@@ -512,7 +449,8 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
 
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) reset(); }}>
-      <DialogContent className="max-w-2xl" returnFocusRef={returnFocusRef}>
+      {/* Monté à l'ouverture : une saisie déjà enregistrée ne fait pas demander « fermer sans enregistrer ? » la fois suivante. */}
+      {open && <SidePanelContent size="document" returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{t("transactions.new_goods_receipt")}</DialogTitle></DialogHeader>
         <p className="text-xs text-muted-foreground">{t("transactions.service_quantity_progress_achieved_0")}</p>
         <div className="space-y-3">
@@ -595,71 +533,14 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
             {createGR.isPending && <Loader2 className="w-3 h-3 mr-1 animate-spin" />}{t("transactions.save_and_validate")}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>}
     </Dialog>
   );
 }
 
 // ── Lecture d'une pièce d'achat : en-tête, lignes, pied ───────────────
-
-/* ──────── ACTIONS GROUPÉES (demandes, commandes) ──────── */
-const STATUT_ACHAT: Record<string, string> = lazyValue(() => ({
-  draft: tr("procurement:shared.draft"), pending_approval: tr("procurement:shared.pending_approval"), approved: tr("procurement:shared.approved"), rejected: tr("procurement:shared.rejected"), cancelled: tr("procurement:shared.cancelled"),
-  converted: tr("procurement:shared.converted"), ordered: tr("procurement:shared.ordered"), partially_received: tr("procurement:transactions.partially_received"), received: tr("procurement:shared.received"), closed: tr("procurement:shared.closed_2"),
-}));
-const statutAchat = (s: string) => STATUT_ACHAT[s] ?? s;
-
-function ProcurementBulkBar({ docType, sel, approvals }: { docType: "PR" | "PO"; sel: Selection<any>; approvals: any[] }) {
-  const { t } = useTranslation("procurement");
-  const bulk = useBulkRun();
-  const db = supabase as any;
-  const docs = sel.chosen;
-  const pendingOf = (id: string) => approvals.filter((a) => a.doc_id === id && a.status === "pending").sort((a, b) => a.level_order - b.level_order)[0];
-  const { data: access } = useMyAccess();
-  const peutSaisir = (access?.permissions ?? []).includes(docType === "PR" ? "procurement.requisition" : "procurement.order");
-  const editables = peutSaisir ? docs.filter((d) => d.status === "draft" || d.status === "rejected").map((d) => d.id) : [];
-  const enApprobation = docs.filter((d) => d.status === "pending_approval" && pendingOf(d.id)).map((d) => d.id);
-  const annulables = docs.filter((d) => !["cancelled", "converted", "received", "closed"].includes(d.status)).map((d) => d.id);
-  const invalidate = ["purchase-requisitions", "purchase-orders", "procurement-approvals", "budget-status"];
-  const nom = docType === "PR" ? t("transactions.requisition_s") : t("transactions.order_s");
-  const go = async (ids: string[], question: string, done: string, run: (id: string) => Promise<void>) => {
-    if (ids.length && (await appConfirm(question))) bulk.mutate({ ids, run, done, invalidate }, { onSuccess: sel.clear });
-  };
-  const cols = docType === "PR"
-    ? [{ key: "numero", header: t("transactions.requisition_no") }, { key: "objet", header: t("shared.subject") }, { key: "total", header: t("transactions.estimated_total") }, { key: "statut", header: t("shared.status") }, { key: "date", header: t("shared.date") }]
-    : [{ key: "numero", header: t("shared.order_no") }, { key: "fournisseur", header: t("shared.supplier") }, { key: "total", header: t("shared.total") }, { key: "statut", header: t("shared.status") }, { key: "date", header: t("shared.date") }];
-  const rows = docs.map((d) => docType === "PR"
-    ? { numero: d.pr_number, objet: d.description ?? "", total: Number(d.estimated_total ?? 0), statut: statutAchat(d.status), date: d.request_date }
-    : { numero: d.po_number, fournisseur: d.supplier?.name ?? "", total: Number(d.total ?? 0), statut: statutAchat(d.status), date: d.order_date });
-  return (
-    <BulkBar count={docs.length} onClear={sel.clear} testId={`bulk-bar-${docType.toLowerCase()}`}>
-      <ExportMenu size="sm" variant="outline" className="h-7 text-xs" onPick={(f) => exportTable(f, rows as any[], cols as any, docType === "PR" ? "demandes-achat-selection" : "commandes-selection", docType === "PR" ? t("shared.purchase_requisitions") : t("transactions.purchase_orders"))}>{t("shared.export")}</ExportMenu>
-      <BulkButton count={editables.length} label={t("shared.submit")} disabled={bulk.isPending}
-        onClick={() => go(editables, t("transactions.submit_for_approval", { count: editables.length, noun: nom }), t("transactions.submitted", { noun: nom }),
-          async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/procurement/documents/${docType}/${id}/submit`, {}); return; } check(await db.rpc("procurement_submit", { _doc_type: docType, _doc_id: id })); })} />
-      <BulkButton count={enApprobation.length} label={t("transactions.approve_current_level")} disabled={bulk.isPending}
-        onClick={() => go(enApprobation, t("transactions.approve_current_level_refused_your", { count: enApprobation.length, noun: nom }), t("transactions.step_s_approved"),
-          async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/procurement/approvals/${pendingOf(id).id}/approve`, { comment: "Approbation groupée" }); return; }
-            check(await db.rpc("approve_procurement_step", { _approval_id: pendingOf(id).id, _comment: "Approbation groupée" })); })} />
-      <BulkButton count={annulables.length} label={t("common:actions.cancel")} disabled={bulk.isPending}
-        onClick={async () => {
-          const r = (await appPrompt(t("transactions.reason_for_cancelling", { count: annulables.length, noun: nom })));
-          if (r && r.trim()) bulk.mutate({ ids: annulables, done: t("transactions.cancelled", { noun: nom }), invalidate,
-            run: async (id) => { if (isApiEnabled()) { await apiPost(`/api/v1/procurement/documents/${docType}/${id}/cancel`, { reason: r.trim() }); return; }
-              check(await db.rpc("procurement_cancel", { _doc_type: docType, _doc_id: id, _reason: r.trim() })); } }, { onSuccess: sel.clear });
-        }} />
-      <BulkButton count={editables.length} label={t("shared.delete")} danger disabled={bulk.isPending}
-        onClick={() => go(editables, t("transactions.delete_draft_or_rejected", { count: editables.length, noun: nom }), t("transactions.deleted", { noun: nom }), async (id) => {
-          if (isApiEnabled()) { await apiDelete(`/api/v1/procurement/documents/${docType}/${id}`); return; }
-          const { data, error } = await db.from(docType === "PR" ? "purchase_requisitions" : "purchase_orders").delete().eq("id", id).select("id");
-          if (error) throw new Error(error.message);
-          if (!data?.length) throw new Error(t("shared.document_not_found_cannot_deleted"));
-        })} />
-    </BulkBar>
-  );
-}
-
-const rowId = (r: any) => r.id as string;
+const DOC_KINDS = ["pr", "po", "gr"] as const;
+const TABS = ["requisitions", "rfq", "po", "gr", "returns", "replenishment", "followup", "imports", "workflow", "posting"];
 type DocView = { kind: "pr" | "po" | "gr"; doc: any } | null;
 
 function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers = [], warehouses = [], canIssuePO = false, base = "XOF", guide, returnFocusRef, printSettings = null }: {
@@ -688,7 +569,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
   if (kind === "pr") {
     const lines = doc.lines ?? [];
     title = t("transactions.purchase_requisition", { pr_number: doc.pr_number });
-    header = [[t("shared.subject"), doc.description || "—"], [t("shared.status"), statutAchat(doc.status)], [t("transactions.requisition_date"), d(doc.request_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("shared.order"), doc.po_id ? t("transactions.converted_to_order") : "—"]];
+    header = [[t("shared.subject"), doc.description || "—"], [t("shared.status"), purchaseStatus(doc.status)], [t("transactions.requisition_date"), d(doc.request_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("shared.order"), doc.po_id ? t("transactions.converted_to_order") : "—"]];
     columns = [{ label: t("shared.description") }, { label: t("shared.quantity"), align: "right" }, { label: t("transactions.estimated_unit_cost"), align: "right" }, { label: t("transactions.estimated_amount"), align: "right" }];
     rows = lines.map((l: any) => [l.description, fmt(Number(l.quantity)), fmt(Number(l.estimated_unit_cost ?? l.unit_price ?? 0)), fmt(Number(l.total))]);
     footer = [[t("shared.lines"), String(lines.length)], [t("transactions.estimated_total_excl_vat"), `${fmt(lines.reduce((s: number, l: any) => s + Number(l.total), 0))} ${base}`, true]];
@@ -701,7 +582,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     header = [...identity(sup), [t("shared.order_date"), d(doc.order_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("transactions.expected_delivery"), d(doc.expected_date)],
       [t("shared.incoterm"), doc.incoterm || "—"], [t("transactions.payment_terms"), sup?.payment_terms ? t("transactions.day", { count: sup.payment_terms }) : "—"],
       ...(foreign ? [[t("transactions.currency_and_rate"), `${doc.currency} · 1 ${doc.currency} = ${formatNumber(Number(doc.exchange_rate), { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
-      [t("shared.status"), statutAchat(doc.status)]];
+      [t("shared.status"), purchaseStatus(doc.status)]];
     const pu = (l: any) => foreign ? Number(l.fx_unit_cost ?? Number(l.unit_cost) / Number(doc.exchange_rate || 1)) : Number(l.unit_cost);
     const amount = (l: any) => Math.round(Number(l.quantity) * pu(l) * 100) / 100;
     columns = [{ label: t("shared.description") }, { label: t("shared.quantity"), align: "right" }, { label: t("transactions.unit_price_excl_vat", { currency }), align: "right" }, { label: t("transactions.amount_excl_vat", { currency }), align: "right" }];
@@ -715,7 +596,13 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     // Suivi interne de la réception : affiché à l'écran, jamais imprimé sur la pièce envoyée au fournisseur.
     progress = (
       <p className="text-xs text-muted-foreground" data-testid="po-reception-progress">
-        {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(total - recu), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
+        {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(lines.reduce((s, l) => s + l.remaining * Number(l.unit_cost), 0)), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
+        {lines.some((l) => Number(l.quantity_closed ?? 0) > 0) && <span className="block" data-testid="po-closed-remainder">
+          {t("remainder.closed_lines", { detail: lines.filter((l) => Number(l.quantity_closed ?? 0) > 0).map((l) => `${l.description} : ${fmt(Number(l.quantity_closed))}`).join(" · ") })}
+        </span>}
+        {(doc.closures ?? []).map((c: any, i: number) => <span key={i} className="block">
+          {t(c.event === "closed" ? "remainder.history_closed" : "remainder.history_reopened", { date: d(String(c.created_at).slice(0, 10)), reason: c.reason })}
+        </span>)}
       </p>
     );
   } else {
@@ -726,7 +613,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     title = t("transactions.goods_receipt", { gr_number: doc.gr_number });
     header = [[t("shared.order"), doc.po?.po_number], [t("shared.supplier"), doc.po?.supplier?.name], [t("transactions.receipt_date"), d(doc.receipt_date)],
       [t("transactions.warehouse"), wh ? `${wh.code ? `${wh.code} — ` : ""}${wh.name}` : "—"],
-      [t("shared.status"), doc.status === "completed" ? t("shared.completed") : doc.status === "pending" ? t("shared.pending") : statutAchat(doc.status)]];
+      [t("shared.status"), doc.status === "completed" ? t("shared.completed") : doc.status === "pending" ? t("shared.pending") : purchaseStatus(doc.status)]];
     // V371 : colonne « Emplacement » seulement si une ligne a été rangée dans un emplacement choisi.
     const binned = lines.some((l: any) => l.bin?.code);
     columns = [{ label: t("shared.description") }, ...(binned ? [{ label: t("transactions.bin") }] : []), { label: t("transactions.quantity_received"), align: "right" as const }, { label: t("transactions.quantity_rejected"), align: "right" as const }, { label: t("transactions.value_at_order_cost"), align: "right" as const }];
@@ -740,7 +627,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
   }
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-3xl" returnFocusRef={returnFocusRef}>
+      <SidePanelContent size="document" readOnly returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         {guide}
         <DocumentDetail header={header} columns={columns} rows={rows} footer={footer} title={title}
@@ -750,7 +637,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
             signatures: printSignatures(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt") }} />
         {progress}
         {kind === "po" && <PurchaseOrderEditions poId={doc.id} status={doc.status} canIssue={canIssuePO} />}
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }
@@ -758,9 +645,9 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
 export default function ProcurementTransactions() {
   const { t } = useTranslation("procurement");
   const { user } = useAuth();
-  const { data: requisitions, isLoading: loadingPR } = useRequisitions();
-  const { data: purchaseOrders, isLoading: loadingPO } = usePurchaseOrders();
-  const { data: goodsReceipts, isLoading: loadingGR, isFetching: refreshingGR } = useGoodsReceipts();
+  const { data: requisitions, isPending: loadingPR, isFetching: refreshingPR } = useRequisitions();
+  const { data: purchaseOrders, isPending: loadingPO, isFetching: refreshingPO } = usePurchaseOrders();
+  const { data: goodsReceipts, isPending: loadingGR, isFetching: refreshingGR } = useGoodsReceipts();
   const { data: approvals = [] } = useApprovalQueue(undefined, "all");
   const [editPR, setEditPR] = useState<any | null>(null);
   const [editPO, setEditPO] = useState<any | null>(null);
@@ -782,32 +669,18 @@ export default function ProcurementTransactions() {
   const convertTrigger = useRef<HTMLButtonElement | null>(null);
   const docTrigger = useRef<HTMLButtonElement | null>(null);
   const [receiptPoId, setReceiptPoId] = useState<string | undefined>();
-  const [docView, setDocView] = useState<DocView>(null);
+  // La pièce ouverte est dans l'adresse (`?po=`), indépendante de l'onglet : ouvrir la commande d'une demande garde la liste.
+  const [address, setAddress] = useAddress();
+  const tab = TABS.includes(address.get("tab") ?? "") ? address.get("tab")! : "requisitions";
+  const openKind = DOC_KINDS.find((kind) => address.get(kind));
   const openDoc = (view: NonNullable<DocView>, trigger?: HTMLButtonElement) => {
-    if (trigger) docTrigger.current = trigger;
-    setDocView(view);
+    docTrigger.current = trigger ?? rowButton(view.doc.pr_number ?? view.doc.po_number ?? view.doc.gr_number);
+    setAddress({ pr: null, po: null, gr: null, [view.kind]: view.doc.id });
   };
   const openReceipt = (po: any, trigger: HTMLButtonElement) => {
     createGRTrigger.current = trigger;
     setReceiptPoId(po.id);
     setShowCreateGR(true);
-  };
-  const [tab, setTab] = useState("requisitions");
-  // V188 : commandes locales et commandes import séparées ; la vue choisie est mémorisée sur le poste.
-  const [poScope, setPoScopeState] = useState<PoScope>(() => readPoScope());
-  const setPoScope = (scope: PoScope) => { setPoScopeState(scope); try { localStorage.setItem(PO_SCOPE_KEY, scope); } catch { /* stockage indisponible */ } };
-  // Export de l'onglet affiché, avec les mêmes lignes que l'écran.
-  const exportTab = (f: ExportFormat = "csv") => {
-    if (tab === "po") exportTable(f, scopedPos.map((p: any) => ({ numero: p.po_number, fournisseur: p.supplier?.name ?? "", date: p.order_date, total: p.total, statut: statutAchat(p.status), lignes: p.lines?.length ?? 0 })),
-      [{ key: "numero", header: t("shared.order_no") }, { key: "fournisseur", header: t("shared.supplier") }, { key: "date", header: t("shared.date") }, { key: "total", header: t("shared.total") }, { key: "statut", header: t("shared.status") }, { key: "lignes", header: t("shared.lines") }], "commandes");
-    else if (tab === "gr") exportTable(f, grs.map((g: any) => ({ numero: g.gr_number, commande: g.po?.po_number ?? "", fournisseur: g.po?.supplier?.name ?? "", date: g.receipt_date, statut: g.status === "completed" ? t("shared.completed") : g.status === "pending" ? t("shared.pending") : statutAchat(g.status), lignes: g.lines?.length ?? 0 })),
-      [{ key: "numero", header: t("transactions.receipt_no") }, { key: "commande", header: t("shared.order") }, { key: "fournisseur", header: t("shared.supplier") }, { key: "date", header: t("shared.date") }, { key: "statut", header: t("shared.status") }, { key: "lignes", header: t("shared.lines") }], "receptions");
-    else if (tab === "returns") exportTable(f, supplierReturns.map(r => ({ numero: r.return_number, date: r.return_date, reception: r.gr_number, commande: r.po_number,
-      fournisseur: r.supplier_name, motif: `${r.reason}${r.replacement_expected ? t("transactions.replacement_expected") : ""}`, valeur_ht: r.total_value, avoir: r.credit_note_number ?? t("transactions.to_be_received") })),
-      [{ key: "numero", header: t("transactions.return_no") }, { key: "date", header: t("shared.date") }, { key: "reception", header: t("shared.receipt") }, { key: "commande", header: t("shared.order") },
-        { key: "fournisseur", header: t("shared.supplier") }, { key: "motif", header: t("shared.reason") }, { key: "valeur_ht", header: t("transactions.value_excl_vat") }, { key: "avoir", header: t("transactions.credit_note") }], "retours-fournisseurs");
-    else exportTable(f, prs.map((r: any) => ({ numero: r.pr_number, objet: r.description, total: r.estimated_total, statut: statutAchat(r.status), date: r.request_date, commande: r.po_id ? t("transactions.yes") : "" })),
-      [{ key: "numero", header: t("transactions.requisition_no") }, { key: "objet", header: t("shared.subject") }, { key: "total", header: t("transactions.estimated_total") }, { key: "statut", header: t("shared.status") }, { key: "date", header: t("shared.date") }, { key: "commande", header: t("shared.converted") }], "demandes-achat");
   };
   const [convertPR, setConvertPR] = useState<any | null>(null);
   const { data: suppliers } = useSuppliers();
@@ -819,19 +692,18 @@ export default function ProcurementTransactions() {
   const { data: perms } = useMyProcurementRoles();
 
   const [convertSupplier, setConvertSupplier] = useState<string>("");
+  const openConvert = (doc: any, trigger: HTMLButtonElement) => { convertTrigger.current = trigger; setConvertSupplier(doc.supplier_id ?? ""); setConvertPR(doc); };
 
 
   const prs = requisitions || [];
   const pos = purchaseOrders || [];
-  const scopedPos = poScope === "all" ? pos : pos.filter((p: any) => (p.supply_type ?? "local") === poScope);
-  const poCounts = { all: pos.length, local: pos.filter((p: any) => p.supply_type !== "import").length, import: pos.filter((p: any) => p.supply_type === "import").length };
-  const selPR = useSelection<any>(prs, rowId);
-  const selPO = useSelection<any>(pos, rowId);
   const grs = goodsReceipts || [];
-  const currentView = docView && { ...docView, doc: (docView.kind === "pr" ? prs : docView.kind === "po" ? pos : grs).find((d: any) => d.id === docView.doc.id) ?? docView.doc };
+  const linked = openKind && (openKind === "pr" ? prs : openKind === "po" ? pos : grs).find((d: any) => d.id === address.get(openKind));
+  const currentView: DocView = openKind && linked ? { kind: openKind, doc: linked } : null;
+  const readingLinked = openKind === "pr" ? loadingPR || refreshingPR : openKind === "po" ? loadingPO || refreshingPO : loadingGR || refreshingGR;
   const renderGuide = (view: NonNullable<DocView>) => {
     const { kind, doc } = view;
-    const status = kind === "gr" && doc.status === "completed" ? t("shared.completed") : kind === "gr" && doc.status === "pending" ? t("shared.pending") : statutAchat(doc.status);
+    const status = kind === "gr" && doc.status === "completed" ? t("shared.completed") : kind === "gr" && doc.status === "pending" ? t("shared.pending") : purchaseStatus(doc.status);
     let next = t("transactions.document_can_still_viewed_related");
     let action: React.ReactNode;
     let related: React.ReactNode;
@@ -850,7 +722,7 @@ export default function ProcurementTransactions() {
     } else if (kind === "pr" && doc.status === "approved") {
       next = perms?.canConvert ? t("transactions.select_supplier_prepare_draft_order")
         : t("transactions.authorised_user_can_create_purchase");
-      if (perms?.canConvert) action = <Button size="sm" onClick={event => { convertTrigger.current = event.currentTarget; setConvertSupplier(doc.supplier_id ?? ""); setConvertPR(doc); }}>{t("transactions.create_purchase_order")}</Button>;
+      if (perms?.canConvert) action = <Button size="sm" onClick={event => openConvert(doc, event.currentTarget)}>{t("transactions.create_purchase_order")}</Button>;
     }
     if (kind === "po" && isReceivable(doc.status)) {
       const remaining = linesToReceive(doc.id, doc.lines ?? [], grs, returnLines).some(l => l.remaining > 0);
@@ -879,14 +751,13 @@ export default function ProcurementTransactions() {
           <Button ref={createPRTrigger} size="sm" className="gap-1.5" disabled={!perms?.canRequisition} title={perms && !perms.canRequisition ? t("transactions.right_required_procurement_requisition") : undefined} onClick={() => setShowCreatePR(true)}><Plus className="w-3.5 h-3.5" />{t("shared.new_requisition")}</Button>
           <Button ref={createPOTrigger} size="sm" variant="outline" className="gap-1.5" disabled={!perms?.canOrder} title={perms && !perms.canOrder ? t("transactions.right_required_procurement_order") : undefined} onClick={() => setShowCreatePO(true)}><Package className="w-3.5 h-3.5" />{t("transactions.new_order")}</Button>
           <Button ref={createGRTrigger} size="sm" variant="outline" className="gap-1.5" disabled={!perms?.canReceive} title={perms && !perms.canReceive ? t("transactions.right_required_record_receipts") : undefined} onClick={event => { createGRTrigger.current = event.currentTarget; setReceiptPoId(undefined); setShowCreateGR(true); }}><Truck className="w-3.5 h-3.5" />{t("transactions.new_receipt")}</Button>
-          {!["rfq", "followup", "replenishment"].includes(tab) && <ExportMenu size="sm" variant="outline" className="gap-1.5" data-testid="btn-export-csv" onPick={(f) => void exportTab(f)}><Download className="w-3.5 h-3.5" />{t("shared.export")}</ExportMenu>}
       </>} />
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
         {[
           { label: t("shared.purchase_requisitions"), value: prs.length, sub: t("transactions.draft", { count: prs.filter((r: any) => r.status === "draft").length }) },
-          { label: t("shared.purchase_orders"), value: pos.length, sub: `${fmt(pos.reduce((s: number, p: any) => s + p.total, 0))} ${base}` },
+          { label: t("shared.purchase_orders"), value: pos.length, sub: `${fmt(pos.filter((p: any) => countsAsPurchase(p.status)).reduce((s: number, p: any) => s + p.total, 0))} ${base}` },
           { label: t("shared.receipts"), value: grs.length, sub: t("transactions.validated", { count: grs.filter((g: any) => g.status === "completed").length }) },
           { label: t("shared.pending_approval"), value: prs.filter((r: any) => r.status === "pending_approval").length + pos.filter((p: any) => p.status === "pending_approval").length, sub: t("transactions.requisitions_and_orders_submitted") },
         ].map(k => (
@@ -898,7 +769,9 @@ export default function ProcurementTransactions() {
         ))}
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
+      {openKind && <MissingDocument requested={address.get(openKind)} found={!!linked} reading={readingLinked} />}
+
+      <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next, pr: null, po: null, gr: null, file: null, rfq: null, return: null, view: null, section: null })}>
         <TabsList className="mb-4">
           <TabsTrigger value="requisitions" className="gap-1.5"><ShoppingCart className="w-3.5 h-3.5" />{t("shared.purchase_requisitions_2", { count: prs.length })}</TabsTrigger>
           <TabsTrigger value="rfq">{t("shared.requests_for_quotation")}</TabsTrigger>
@@ -909,158 +782,22 @@ export default function ProcurementTransactions() {
           <TabsTrigger value="followup">{t("shared.delivery_follow_up")}</TabsTrigger>
           <TabsTrigger value="imports">{t("transactions.import_files")}</TabsTrigger>
           <TabsTrigger value="workflow" className="gap-1.5"><CheckCircle className="w-3.5 h-3.5" />{t("shared.approval_workflow")}</TabsTrigger>
+          <TabsTrigger value="posting" className="gap-1.5"><BookOpen className="w-3.5 h-3.5" />{t("transactions.posting")}</TabsTrigger>
         </TabsList>
 
-        {/* Requisitions Tab */}
         <TabsContent value="requisitions">
-          <Card className="border-border"><CardContent className="p-0">
-            {loadingPR ? (
-              <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
-            ) : (
-              <>
-              <ProcurementBulkBar docType="PR" sel={selPR} approvals={approvals} />
-              <Table mobileColumns={mobileColumns.requisitions} aria-label={t("shared.purchase_requisitions")}><TableHeader><TableRow className="bg-muted/30">
-                <SelectAllHead sel={selPR} pageIds={prs.map((r: any) => r.id)} label={t("transactions.select_all_requisitions")} />
-                <TableHead className="text-xs">{t("transactions.requisition_no")}</TableHead>
-                <TableHead className="text-xs">{t("shared.subject")}</TableHead>
-                <TableHead className="text-xs text-right">{t("transactions.estimated_total")}</TableHead>
-                <TableHead className="text-xs">{t("shared.status")}</TableHead>
-                <TableHead className="text-xs">{t("shared.order")}</TableHead>
-                <TableHead className="text-xs">{t("shared.date")}</TableHead>
-                <TableHead className="text-xs">{t("shared.actions")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {prs.length === 0 ? (
-                  <TableRow><TableCell colSpan={8} className="text-center text-xs text-muted-foreground py-8">{t("shared.no_purchase_requisitions")}</TableCell></TableRow>
-                ) : prs.map((pr: any) => (
-                  <TableRow key={pr.id} className="text-xs">
-                    <SelectCell sel={selPR} id={pr.id} label={t("transactions.select", { pr_number: pr.pr_number })} />
-                    <TableCell className="font-mono text-primary">{pr.pr_number}</TableCell>
-                    <TableCell className="font-medium max-w-[200px] truncate">{pr.description}</TableCell>
-                    <TableCell className="text-right font-mono">{fmt(pr.estimated_total)}</TableCell>
-                    <TableCell><Badge className={`text-[10px] ${statusBadge(pr.status)}`} variant="outline">{statutAchat(pr.status)}</Badge></TableCell>
-                    <TableCell className="font-mono text-[10px]">{pr.po_id ? t("transactions.to_order") : "—"}</TableCell>
-                    <TableCell>{pr.request_date}</TableCell>
-                    <TableCell className="space-x-1">
-                      <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={event => openDoc({ kind: "pr", doc: pr }, event.currentTarget)}>{t("transactions.view")}</Button>
-                      <ProcurementLifecycleActions docType="PR" doc={pr} approvals={approvals} onEdit={trigger => { editTrigger.current = trigger; setEditPR(pr); }} />
-                      {pr.status === "approved" && !pr.po_id && (
-                        perms?.canConvert ? (
-                          <Button size="sm" variant="ghost" className="h-6 text-[10px] text-primary"
-                            onClick={event => { convertTrigger.current = event.currentTarget; setConvertSupplier(pr.supplier_id ?? ""); setConvertPR(pr); }}>
-                            {t("transactions.create_purchase_order")}
-                          </Button>
-                        ) : (
-                          <span className="text-[10px] text-muted-foreground" title={t("transactions.controller_l2_role_required")}>
-                            {t("transactions.creation_restricted_authorised_users")}
-                          </span>
-                        )
-                      )}
-
-                    </TableCell>
-
-                  </TableRow>
-                ))}
-              </TableBody></Table>
-              </>
-            )}
-          </CardContent></Card>
+          <RequisitionList rows={prs} loading={loadingPR} approvals={approvals} canConvert={!!perms?.canConvert} onOpen={(doc, trigger) => openDoc({ kind: "pr", doc }, trigger)}
+            onEdit={(doc, trigger) => { editTrigger.current = trigger; setEditPR(doc); }} onConvert={(doc, trigger) => openConvert(doc, trigger)} />
         </TabsContent>
 
-        {/* Purchase Orders Tab */}
         <TabsContent value="po">
-          <Card className="border-border"><CardContent className="p-0">
-            {loadingPO ? (
-              <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
-            ) : (
-              <>
-              <PoScopeSwitch value={poScope} counts={poCounts} onChange={setPoScope} />
-              <ProcurementBulkBar docType="PO" sel={selPO} approvals={approvals} />
-              <Table mobileColumns={poScope === "import" ? mobileColumns.ordersImport : mobileColumns.orders} aria-label={t("transactions.purchase_orders")}><TableHeader><TableRow className="bg-muted/30">
-                <SelectAllHead sel={selPO} pageIds={scopedPos.map((r: any) => r.id)} label={t("transactions.select_all_orders")} />
-                <TableHead className="text-xs">{t("shared.order_no")}</TableHead>
-                <TableHead className="text-xs">{t("shared.supplier")}</TableHead>
-                <TableHead className="text-xs text-right">{t("shared.total")}</TableHead>
-                <TableHead className="text-xs">{t("shared.status")}</TableHead>
-                <TableHead className="text-xs">{t("shared.lines")}</TableHead>
-                <TableHead className="text-xs">{t("shared.date")}</TableHead>
-                {poScope === "import" && <>
-                  <TableHead className="text-xs">{t("transactions.currency_and_incoterm")}</TableHead>
-                  <TableHead className="text-xs">{t("shared.import_file")}</TableHead>
-                  <TableHead className="text-xs">{t("transactions.expected_arrival")}</TableHead>
-                </>}
-                <TableHead className="text-xs">{t("shared.actions")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {scopedPos.length === 0 ? (
-                  <TableRow><TableCell colSpan={poScope === "import" ? 11 : 8} className="text-center text-xs text-muted-foreground py-8">{poScope === "import" ? t("transactions.no_import_orders") : poScope === "local" ? t("transactions.no_local_orders") : t("transactions.no_purchase_orders")}</TableCell></TableRow>
-                ) : scopedPos.map((po: any) => (
-                  <TableRow key={po.id} className="text-xs">
-                    <SelectCell sel={selPO} id={po.id} label={t("transactions.select_2", { po_number: po.po_number })} />
-                    <TableCell className="font-mono text-primary">{po.po_number}</TableCell>
-                    <TableCell className="font-medium">{(po.supplier as any)?.name || "—"}{po.supply_type === "import" && poScope !== "import" && <Badge variant="outline" className="ml-1.5 text-[10px] border-info/40 text-info">{t("transactions.import")}</Badge>}</TableCell>
-                    <TableCell className="text-right font-mono">{fmt(po.total)}</TableCell>
-                    <TableCell><Badge className={`text-[10px] ${statusBadge(po.status)}`} variant="outline">{statutAchat(po.status)}</Badge></TableCell>
-                    <TableCell className="text-[10px]">{t("transactions.line", { count: po.lines?.length || 0 })}</TableCell>
-                    <TableCell>{po.order_date}</TableCell>
-                    {poScope === "import" && <ImportOrderCells po={po} />}
-                    <TableCell className="space-x-1">
-                      <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={event => openDoc({ kind: "po", doc: po }, event.currentTarget)}>{t("transactions.view")}</Button>
-                      <ProcurementLifecycleActions docType="PO" doc={po} approvals={approvals} onEdit={trigger => { editTrigger.current = trigger; setEditPO(po); }} />
-                      {perms?.canReceive && isReceivable(po.status) && linesToReceive(po.id, po.lines ?? [], grs, returnLines).some(l => l.remaining > 0) && <Button size="sm" variant="outline" className="text-xs" onClick={event => openReceipt(po, event.currentTarget)}>{t("transactions.receive")}</Button>}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody></Table>
-              </>
-            )}
-          </CardContent></Card>
+          <PurchaseOrderList rows={pos} loading={loadingPO} approvals={approvals} receipts={grs} returnLines={returnLines} canReceive={!!perms?.canReceive} onOpen={(doc, trigger) => openDoc({ kind: "po", doc }, trigger)}
+            onEdit={(doc, trigger) => { editTrigger.current = trigger; setEditPO(doc); }} onReceive={openReceipt} />
         </TabsContent>
 
-        {/* Goods Receipt Tab */}
         <TabsContent value="gr">
-          <Card className="border-border"><CardContent className="p-0">
-            {loadingGR ? (
-              <div className="flex items-center justify-center py-12"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
-            ) : (
-              <Table mobileColumns={mobileColumns.receipts} aria-label={t("transactions.purchase_receipts")}><TableHeader><TableRow className="bg-muted/30">
-                <TableHead className="text-xs">{t("transactions.gr")}</TableHead>
-                <TableHead className="text-xs">{t("shared.po_ref")}</TableHead>
-                <TableHead className="text-xs">{t("shared.supplier")}</TableHead>
-                <TableHead className="text-xs">{t("shared.date")}</TableHead>
-                <TableHead className="text-xs">{t("shared.lines")}</TableHead>
-                <TableHead className="text-xs">{t("shared.status")}</TableHead>
-                <TableHead className="text-xs">{t("shared.actions")}</TableHead>
-              </TableRow></TableHeader>
-              <TableBody>
-                {grs.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="text-center text-xs text-muted-foreground py-8">{t("transactions.no_receipts")}</TableCell></TableRow>
-                ) : grs.map((gr: any) => (
-                  <TableRow key={gr.id} className="text-xs">
-                    <TableCell className="font-mono text-primary">{gr.gr_number}</TableCell>
-                    <TableCell className="font-mono">{(gr.po as any)?.po_number || "—"}</TableCell>
-                    <TableCell className="font-medium">{(gr.po as any)?.supplier?.name || "—"}</TableCell>
-                    <TableCell>{gr.receipt_date}</TableCell>
-                    <TableCell className="text-[10px]">{t("transactions.line", { count: gr.lines?.length || 0 })}</TableCell>
-                    <TableCell><Badge className={`text-[10px] ${statusBadge(gr.status)}`} variant="outline">{gr.status === "completed" ? t("shared.completed") : gr.status === "pending" ? t("shared.pending") : statutAchat(gr.status)}</Badge></TableCell>
-                    <TableCell className="space-x-1">
-                      <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={event => openDoc({ kind: "gr", doc: gr }, event.currentTarget)}>{t("transactions.view")}</Button>
-                      {gr.status === "completed" && canReturn && (
-                        <Button size="sm" variant="ghost" className="text-xs" onClick={event => { returnTrigger.current = event.currentTarget; setReturnGR(gr); }}>{t("shared.return")}</Button>
-                      )}
-                      {gr.status === "pending" && perms?.canReceive && (
-                        <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
-                          onClick={() => completeGR.mutate(gr.id)}
-                          disabled={completeGR.isPending}>
-                          {t("transactions.validate_receipt")}
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody></Table>
-            )}
-          </CardContent></Card>
+          <ReceiptList rows={grs} loading={loadingGR} canReceive={!!perms?.canReceive} canReturn={canReturn} validating={completeGR.isPending} onOpen={(doc, trigger) => openDoc({ kind: "gr", doc }, trigger)}
+            onReturn={(doc, trigger) => { returnTrigger.current = trigger; setReturnGR(doc); }} onValidate={(id) => completeGR.mutate(id)} />
         </TabsContent>
 
         {/* Retours fournisseurs (V52) */}
@@ -1087,11 +824,15 @@ export default function ProcurementTransactions() {
 
         {/* Suivi des livraisons (V56) */}
         <TabsContent value="followup">
-          <Card className="border-border"><CardContent className="p-4"><PurchaseFollowupPanel /></CardContent></Card>
+          <Card className="border-border"><CardContent className="p-4"><PurchaseFollowupPanel renderActions={(id) => {
+            const po = pos.find((p: any) => p.id === id);
+            return po && <PurchaseRemainder po={po} lines={linesToReceive(po.id, po.lines ?? [], grs, returnLines)} />;
+          }} /></CardContent></Card>
         </TabsContent>
 
         {/* Approval Workflow Tab */}
-        <TabsContent value="workflow">
+        <TabsContent value="workflow" className="space-y-4">
+          <ApprovalDelegations />
           <Card className="border-border"><CardContent className="p-4 space-y-3">
             {/* Niveaux réellement paramétrés par la société (V39 / V108), par plafond croissant. */}
             {thresholdsError && <div className="flex flex-wrap items-center gap-2 text-xs text-destructive" role="alert">{t("transactions.approval_levels_could_not_read")}
@@ -1108,17 +849,13 @@ export default function ProcurementTransactions() {
             <Link to="/procurement/settings" className="inline-flex min-h-11 items-center text-xs text-primary underline md:min-h-0">{t("shared.edit_levels_settings")}</Link>
           </CardContent></Card>
         </TabsContent>
-      </Tabs>
 
-      {/* GL Posting Section */}
-      <div className="space-y-4 mt-6">
-        <div className="flex items-center gap-2">
-          <BookOpen className="w-4 h-4 text-primary" />
+        <TabsContent value="posting" className="space-y-4">
           <h2 className="text-sm font-semibold text-foreground">{t("transactions.posting_purchasing")}</h2>
-        </div>
-        <GLPostingKPIsLive module={t("transactions.procurement")} />
-        <GLBatchHistoryLive module={t("transactions.procurement")} />
-      </div>
+          <GLPostingKPIsLive module="Procurement" />
+          <GLBatchHistoryLive module="Procurement" />
+        </TabsContent>
+      </Tabs>
 
       {/* Dialogs */}
       <CreateRequisitionDialog open={showCreatePR} onOpenChange={setShowCreatePR} returnFocusRef={createPRTrigger} />
@@ -1130,7 +867,7 @@ export default function ProcurementTransactions() {
         <SupplierReturnDialog open gr={returnGR} onClose={() => setReturnGR(null)} returnFocusRef={returnTrigger}
           poLines={(pos.find((p: any) => p.id === returnGR.po_id)?.lines ?? []) as any[]} />
       )}
-      <ProcurementDocDialog view={currentView} guide={currentView ? renderGuide(currentView) : undefined} returnFocusRef={docTrigger} onClose={() => setDocView(null)} pos={pos} grs={grs} returns={returnLines}
+      <ProcurementDocDialog view={currentView} guide={currentView ? renderGuide(currentView) : undefined} returnFocusRef={docTrigger} onClose={() => setAddress({ pr: null, po: null, gr: null })} pos={pos} grs={grs} returns={returnLines}
         suppliers={suppliers ?? []} warehouses={docWarehouses} base={base} printSettings={printSettings}
         canIssuePO={access?.permissions.includes("procurement.order") ?? false} />
 
