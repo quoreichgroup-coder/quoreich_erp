@@ -507,6 +507,19 @@
     "waiting_d": "Waiting (d)",
     "within_the_time_limit": "Within the time limit"
   },
+  "remainder": {
+    "close": "Close remainder",
+    "close_help": "The quantities below are no longer expected: they leave the follow-up, the projected stock and the committed budget. What has been received can still be invoiced.",
+    "close_title": "Close the remainder of order {{po_number}}",
+    "closed_done": "Remainder closed",
+    "closed_lines": "Remainder closed: {{detail}}",
+    "history_closed": "Closed on {{date}}: {{reason}}",
+    "history_reopened": "Reopened on {{date}}: {{reason}}",
+    "reopen": "Reopen remainder",
+    "reopen_help": "The closed quantities are expected again and committed to the budget again.",
+    "reopen_title": "Reopen the remainder of order {{po_number}}",
+    "reopened_done": "Remainder reopened"
+  },
   "reporting": {
     "apr": "Apr",
     "aug": "Aug",

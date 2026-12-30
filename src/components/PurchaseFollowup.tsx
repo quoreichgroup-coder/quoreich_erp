@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatNumber } from "@/lib/locale-format";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,7 +70,7 @@ function useFollowupAction() {
   });
 }
 
-export function PurchaseFollowupPanel() {
+export function PurchaseFollowupPanel({ renderActions }: { renderActions?: (poId: string) => ReactNode }) {
   const { t } = useTranslation("procurement");
   const query = useFollowup();
   const { data: rows = [], isLoading } = query;
@@ -139,6 +139,7 @@ export function PurchaseFollowupPanel() {
                       <>
                         <Button size="sm" variant="ghost"  onClick={event => open("ack", r, event.currentTarget)}>{t("followup.order_acknowledgement")}</Button>
                         <Button size="sm" variant="ghost"  onClick={event => open("reschedule", r, event.currentTarget)}>{t("followup.reschedule")}</Button>
+                        {renderActions?.(r.po_id)}
                       </>
                     </TableCell>}
                   </TableRow>

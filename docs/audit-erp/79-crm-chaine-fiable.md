@@ -1,4 +1,4 @@
-# 78. CRM, lot 1 : chaîne fiable
+# 79. CRM, lot 1 : chaîne fiable
 
 **État : 30/12/2026. V620 à V622 écrites, branche locale `module/crm-chaine-fiable`, PR ouverte, pas en production.** Premier des six lots validés après l'audit du CRM.
 
