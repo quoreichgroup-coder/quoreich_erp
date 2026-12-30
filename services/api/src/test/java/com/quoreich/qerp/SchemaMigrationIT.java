@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "624";
+  private static final String DERNIERE_MIGRATION = "628";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -187,6 +187,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_payment_terms", "ap_payment_term_lines", "ap_invoice_installments", "ap_payment_proposals", "ap_payment_transfers", "ap_payment_proposal_lines", "ap_transfer_formats", "ap_transfer_format_accounts",
           // V372 — sites.
           "sites",
           // V347 — inventaire par emplacement.
@@ -462,6 +464,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_invoice_build_installments", "save_ap_payment_term", "guard_ap_discount_setting", "guard_payment_separation", "guard_ap_payment_reservation", "create_ap_payment_proposal", "set_ap_payment_proposal_line", "ap_payment_proposal_action", "save_ap_transfer_format", "generate_ap_payment_file", "ap_transfer_order", "record_ap_transfer_results",
           // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
@@ -1087,6 +1091,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_payment_terms/Lecture société", "ap_payment_term_lines/Lecture société", "ap_invoice_installments/Lecture société", "ap_payment_proposals/Lecture société", "ap_payment_transfers/Lecture société", "ap_payment_proposal_lines/Lecture société", "ap_transfer_formats/Lecture société", "ap_transfer_format_accounts/Lecture société",
           "approval_delegation_settings/Lecture société", "approval_delegation_settings/Création administrateur",
           "approval_delegation_settings/Modification administrateur", "approval_delegations/Lecture des intéressés", // V617
           "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
@@ -1487,6 +1493,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_invoices/trg_ap_invoice_installments", "ap_general_settings/trg_guard_ap_discount_setting", "ap_general_settings/trg_guard_payment_separation", "payments/trg_ac_ap_payment_reservation",
           "purchase_requisitions/trg_a0_document_author", "purchase_orders/trg_a0_document_author", "ap_invoices/trg_a0_document_author",
           "suppliers/trg_secure_supplier_bank", // V616
           "goods_receipts/trg_a0_document_author", "requisition_lines/trg_document_editor", "po_lines/trg_document_editor",
@@ -1841,6 +1849,8 @@ class SchemaMigrationIT {
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_installment_status",
       // V372 — stock par site.
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.

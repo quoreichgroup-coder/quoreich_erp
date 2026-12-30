@@ -6,7 +6,7 @@ export const rowButton = (number: string): HTMLButtonElement | null =>
   Array.from(document.querySelectorAll<HTMLButtonElement>("main table button")).find((button) => button.textContent?.trim() === number) ?? null;
 
 /** Pièces : les ouvrir ajoute une étape, si bien que le bouton Retour les ferme ; un onglet ou un filtre n'en ajoute pas. */
-const DOCUMENTS = ["pr", "po", "gr", "return", "rfq", "file", "supplier", "invoice"];
+const DOCUMENTS = ["pr", "po", "gr", "return", "rfq", "file", "supplier", "invoice", "proposal"];
 
 /**
  * Vue ouverte portée par l'adresse (onglet, pièce, filtre) : un lien ou un rechargement la retrouve.

@@ -36,6 +36,8 @@ export interface Supplier {
   default_incoterm?: string | null;
   default_forwarder_id?: string | null;
   default_transport_mode?: string | null;
+  /** V625 : condition de paiement (échéances et escompte). */
+  payment_term_id?: string | null;
   lead_time_days?: number;
   bank_name?: string | null;
   bank_account?: string | null;
@@ -73,6 +75,10 @@ export interface APInvoice {
   match_waived_by?: string | null;
   match_waived_at?: string | null;
   match_waiver_reason?: string | null;
+  /** V625, V626 : condition de paiement et escompte figés sur la facture. */
+  payment_term_id?: string | null;
+  discount_pct?: number | null;
+  discount_until?: string | null;
   /** V513 : lot de saisie (vide sur les factures antérieures et les dettes reprises). */
   entry_batch_id?: string | null;
   /** V476 : dépassement de budget signalé à la soumission (facture sans commande) et dérogation accordée. */
@@ -520,7 +526,7 @@ export function useAPAging(asOf: string) {
       const out: APAgingRow[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await sb.rpc("ap_aging_at", { _as_of: asOf })
-          .order("kind").order("document_id").range(from, from + 999);
+          .order("kind").order("document_id").order("due_date").range(from, from + 999);
         if (error) throw error;
         out.push(...((data || []) as APAgingRow[]));
         if (!data || data.length < 1000) return out;

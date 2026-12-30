@@ -121,7 +121,8 @@
       "eam_work_center": "Poste de travail",
       "eam_calendar": "Calendrier de maintenance",
       "eam_crew": "Équipe de maintenance",
-      "eam_rotation": "Cycle d’équipe"
+      "eam_rotation": "Cycle d’équipe",
+      "ap_payment_proposal": "Paiement groupé fournisseurs"
     }
   },
   "structures": {
@@ -255,6 +256,7 @@
   },
   "approval_separation": {
     "label": "Qui ne peut pas approuver une pièce",
+    "payment_label": "Qui ne peut pas approuver un paiement groupé",
     "author_and_editors": "L'auteur et toute personne qui l'a modifiée",
     "author": "L'auteur seulement",
     "none": "Personne : l'auteur peut approuver sa pièce",

@@ -506,6 +506,7 @@
     "SALES_REVENUE": "Sales",
     "VAT_OUTPUT": "Output VAT",
     "BANK": "Bank",
+    "PURCHASE_DISCOUNT": "Discounts received",
     "AP_PAYABLE": "Payables",
     "VAT_INPUT": "Input VAT",
     "PURCHASES": "Purchases"

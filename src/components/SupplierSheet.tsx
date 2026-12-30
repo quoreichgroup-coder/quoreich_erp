@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SidePanelContent } from "@/components/ui/side-panel";
+import { usePaymentTerms } from "@/hooks/use-ap-payments";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useSupplierChangeLog, type Supplier } from "@/hooks/use-ap-data";
 import { openAttachment, type Attachment } from "@/hooks/use-attachments";
@@ -92,6 +93,7 @@ function Facts({ title, testId, facts }: { title: string; testId: string; facts:
 export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, canSeeHistory, returnFocusRef }: {
   supplier: Supplier; section: string | null; onSection: (section: string) => void; onClose: () => void; onEdit?: () => void; canSeeHistory: boolean; returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
+  const { data: terms } = usePaymentTerms();
   const { t } = useTranslation(["payables", "procurement", "platform", "maintenance"]);
   const base = useBaseCurrency();
   const overview = useSupplierOverview(supplier.id);
@@ -129,7 +131,7 @@ export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, c
         <TabsContent value="summary" className="space-y-6">
           <Facts testId="supplier-facts" title={t("payables:supplier_sheet.terms")} facts={[
             [t("payables:suppliers.contact"), [supplier.contact_name, supplier.phone, supplier.email].filter(Boolean).join(" · ") || "—"],
-            [t("payables:suppliers.payment_terms"), supplier.payment_terms ?? "—"],
+            [t("payables:suppliers.payment_terms"), terms?.find((x) => x.id === supplier.payment_term_id)?.label ?? supplier.payment_terms ?? "—"],
             [t("payables:suppliers.incoterm"), supplier.default_incoterm || "—"],
             [t("payables:suppliers.lead_time"), supplier.lead_time_days ?? "—"],
             [t("payables:suppliers.currency"), supplier.currency || base],

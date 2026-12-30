@@ -24,6 +24,8 @@ export type APInvoiceHeader = {
   /** Catégorie de retenue à la source (V136 ; vide à la création = celle du fournisseur). */
   withholding_rate_id?: string | null;
   /** V390 : échéance saisie (sinon la base la calcule depuis la date de base) et dates de réception. */
+  /** V625 : condition de paiement (vide = celle du fournisseur). */
+  payment_term_id?: string | null;
   due_date_manual?: boolean;
   invoice_received_date?: string | null;
   goods_received_date?: string | null;

@@ -20,14 +20,15 @@ export function UpcomingPayments() {
       const today = new Date().toISOString().split("T")[0];
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/pilotage/upcoming-payables");
       const { data, error } = await supabase
-        .from("ap_invoices")
-        .select("id, invoice_number, due_date, total, amount_paid, supplier:suppliers(name)")
+        .from("ap_installment_status" as never)
+        .select("id:invoice_id, installment_no, invoice_number, due_date, total:amount, amount_paid:settled, supplier:suppliers(name)")
         .neq("status", "paid")
+        .gt("outstanding", 0)
         .gte("due_date", today)
         .order("due_date", { ascending: true })
         .limit(5);
       if (error) throw error;
-      return data || [];
+      return (data || []) as any[];
     },
   });
 
@@ -43,7 +44,7 @@ export function UpcomingPayments() {
       ) : (
         <div className="divide-y divide-border">
           {invoices.map((inv) => (
-            <div key={inv.id} className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors flex-wrap gap-3">
+            <div key={`${inv.id}|${inv.installment_no}`} className="flex items-center justify-between px-4 py-3 hover:bg-muted/30 transition-colors flex-wrap gap-3">
               <div className="flex items-center gap-3">
                 <CalendarClock className="w-4 h-4 text-muted-foreground" />
                 <div>

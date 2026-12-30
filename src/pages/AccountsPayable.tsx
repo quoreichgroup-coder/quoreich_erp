@@ -88,7 +88,7 @@ export default function AccountsPayable() {
           </PriorityCard>
           <PriorityCard icon={<CalendarClock className="h-4 w-4 text-primary" />} title={L("upcoming")} count={upcoming.length} empty={L("no_upcoming")} to="/payables/payment-planning" action={L("plan")}>
             {upcoming.slice(0, 5).map((d) => (
-              <div key={d.document_id} className="flex items-center justify-between gap-2 px-3 py-2.5">
+              <div key={`${d.document_id}|${d.due_date}`} className="flex items-center justify-between gap-2 px-3 py-2.5">
                 <div className="min-w-0"><p className="truncate text-sm font-medium">{d.supplier_name ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{d.document_number}</p></div>
                 <div className="text-right"><p className="text-sm font-medium tabular-nums">{fmt(d.outstanding)}</p><p className="text-[10px] text-muted-foreground">{formatDate(d.due_date)}</p></div>
               </div>

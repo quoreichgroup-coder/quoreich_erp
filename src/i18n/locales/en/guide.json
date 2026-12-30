@@ -506,6 +506,10 @@
             {
               "type": "p",
               "text": "The bell announces approved invoices due soon, then overdue ones. The delay is set in Settings."
+            },
+            {
+              "type": "p",
+              "text": "“Grouped payments” proposes the invoices to pay and those to exclude, with the reason. Another person approves. The file goes to the bank, then each transfer is marked paid or rejected: the entry is posted at that time. An invoice can also be paid in several instalments: create the terms in Settings → Payments."
             }
           ]
         },
