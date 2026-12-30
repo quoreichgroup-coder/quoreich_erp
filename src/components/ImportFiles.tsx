@@ -29,7 +29,7 @@ import { ShipmentTracking, TrackingBadge, trackingLabel, useTrackingStatus } fro
 import { ImportCostReports, ImportFileProcess, ImportTransfers } from "@/components/ImportProcess";
 import { ExportMenu } from "@/components/ExportMenu";
 import { day, LedgerList, quantity, text } from "@/components/ledger-grid";
-import { ListSearch } from "@/components/ListSearch";
+import { ListSearch, MissingDocument } from "@/components/ListSearch";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -170,6 +170,7 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
           </div>}
         </div>
       )}
+      <MissingDocument requested={address.get("file")} found={!!current} reading={files.isPending || files.isFetching || files.isError} />
       <div role="group" aria-label={t("import_files.views")} className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" data-testid="import-views">
         {IMPORT_VIEWS.map((key) => { const count = list.filter((f) => inImportView(f, key)).length; return (
           <button key={key} type="button" aria-pressed={view === key} data-testid={`import-view-${key}`} onClick={() => setAddress({ view: key === "all" ? null : key })}

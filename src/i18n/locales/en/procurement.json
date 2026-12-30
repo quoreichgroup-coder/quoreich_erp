@@ -1080,6 +1080,7 @@
   "lists": {
     "search_requisition": "Search requisitions (number, subject)",
     "search_order": "Search orders (number, supplier)",
+    "search_followup": "Search deliveries (order, supplier, reference)",
     "search_receipt": "Search receipts (number, order, supplier)",
     "search_return": "Search returns (number, receipt, supplier)",
     "search_rfq": "Search requests for quotation (number, subject)",

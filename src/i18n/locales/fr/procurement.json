@@ -1080,6 +1080,7 @@
   "lists": {
     "search_requisition": "Rechercher une demande (numéro, objet)",
     "search_order": "Rechercher une commande (numéro, fournisseur)",
+    "search_followup": "Rechercher une livraison (commande, fournisseur, référence)",
     "search_receipt": "Rechercher une réception (numéro, commande, fournisseur)",
     "search_return": "Rechercher un retour (numéro, réception, fournisseur)",
     "search_rfq": "Rechercher une demande de prix (numéro, objet)",

@@ -13,7 +13,7 @@ import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
 import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
-import { ListSearch } from "@/components/ListSearch";
+import { ListSearch, MissingDocument } from "@/components/ListSearch";
 import { ExportMenu } from "@/components/ExportMenu";
 import { rowButton, useAddress } from "@/hooks/use-address";
 import { matchesText } from "@/lib/search-text";
@@ -241,7 +241,7 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
 export function SupplierReturnsList() {
   useTranslation(["payables", "procurement", "maintenance"]);
   const base = useBaseCurrency();
-  const { data: returns = [], isLoading } = useSupplierReturns();
+  const { data: returns = [], isPending: isLoading, isFetching } = useSupplierReturns();
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ap.credit_note");
   const [address, setAddress] = useAddress();
@@ -256,6 +256,7 @@ export function SupplierReturnsList() {
   const shown = returns.filter((r) => matchesText(search, [r.return_number, r.gr_number, r.po_number, r.supplier_name, r.credit_note_number]));
   return (
     <section aria-label={tr("payables:returns.list")}>
+      <MissingDocument requested={address.get("return")} found={!!view} reading={isLoading || isFetching} />
       <ListSearch value={search} onChange={setSearch} label={tr("procurement:lists.search_return")} />
       <LedgerList<SupplierReturn> id="supplier-returns" rows={shown} scope={search} rowKey={(r) => r.id} rowTestId="supplier-return-row" label={tr("payables:returns.list")} onRow={(r) => open(r)}
         empty={isLoading ? tr("payables:returns.loading") : returns.length ? tr("procurement:lists.no_match") : tr("payables:returns.none")}

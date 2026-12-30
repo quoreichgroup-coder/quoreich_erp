@@ -1,6 +1,14 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+
+/** L'adresse cite une pièce que la société ne lit pas (supprimée, autre société) : le dire, une fois la lecture vraiment finie. */
+export function MissingDocument({ requested, found, reading }: { requested: string | null; found: boolean; reading: boolean }) {
+  const { t } = useTranslation("procurement");
+  return requested && !found && !reading
+    ? <p role="status" className="mb-4 rounded-md border border-border p-3 text-sm text-muted-foreground">{t("transactions.related_document_not_available_active")}</p> : null;
+}
 
 /** Barre d'une liste : recherche à gauche, boutons ou filtres à droite. */
 export function ListSearch({ value, onChange, label, children }: { value: string; onChange: (value: string) => void; label: string; children?: ReactNode }) {

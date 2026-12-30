@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { day, LedgerList, quantity, text } from "@/components/ledger-grid";
-import { ListSearch } from "@/components/ListSearch";
+import { ListSearch, MissingDocument } from "@/components/ListSearch";
 import { rowButton, useAddress } from "@/hooks/use-address";
 import { matchesText } from "@/lib/search-text";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -112,6 +112,7 @@ export function RfqPanel({ suppliers, requisitions }: { suppliers: any[]; requis
       <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{t("rfq.consult_several_suppliers_compare_their")}</p>
       {canRfq && <Button ref={createTrigger} size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-2" onClick={() => setCreating(true)} data-testid="rfq-new"><Plus className="size-4 shrink-0" />{t("rfq.new_request_for_quotation")}</Button>}
     </div>
+    <MissingDocument requested={address.get("rfq")} found={!!current} reading={rfqs.isPending || rfqs.isFetching || rfqs.isError} />
     {rfqs.isError ? <ReadFailure error={rfqs.error} label={t("rfq.retry_loading_requests_quotation")} retry={() => void rfqs.refetch()} /> : <div className="rounded-lg border bg-card">
       <ListSearch value={search} onChange={setSearch} label={t("lists.search_rfq")} />
       <LedgerList<any> id="rfqs" rows={shown} scope={search} rowKey={r => r.id} rowTestId="rfq-row" label={t("shared.requests_for_quotation")} onRow={r => open(r.id, rowButton(r.rfq_number))}

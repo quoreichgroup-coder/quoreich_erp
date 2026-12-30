@@ -118,7 +118,7 @@ export function PurchaseFollowupPanel({ renderActions }: { renderActions?: (poId
           { key: "etat", header: t("shared.status_2") }, { key: "ref", header: t("followup.supplier_ref") }], "suivi-livraisons-fournisseurs")}>{t("shared.export")}</ExportMenu>
       </div>
       <div className="min-w-0 rounded-lg border border-border">
-        <ListSearch value={search} onChange={setSearch} label={t("lists.search_order")} />
+        <ListSearch value={search} onChange={setSearch} label={t("lists.search_followup")} />
         <LedgerList<any> id="purchase-followup" rows={shown} scope={`${filtre}|${search}`} rowKey={(r) => r.po_id} rowTestId="po-followup-row" label={t("shared.delivery_follow_up")}
           empty={isLoading ? t("shared.loading") : query.isError ? t("shared.loading_unavailable") : rows.length ? t("lists.no_match") : t("followup.no_open_orders")}
           columns={[

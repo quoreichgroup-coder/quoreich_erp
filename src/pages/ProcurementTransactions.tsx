@@ -62,6 +62,7 @@ import { ReplenishmentProposalsPanel } from "@/components/Replenishment";
 import { PurchaseFollowupPanel } from "@/components/PurchaseFollowup";
 import { PurchaseRemainder } from "@/components/PurchaseRemainder";
 import { RequisitionList, PurchaseOrderList, ReceiptList } from "@/components/procurement/PurchaseLists";
+import { MissingDocument } from "@/components/ListSearch";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { rowButton, useAddress } from "@/hooks/use-address";
 import { countsAsPurchase, purchaseStatus } from "@/lib/purchase-status";
@@ -644,9 +645,9 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
 export default function ProcurementTransactions() {
   const { t } = useTranslation("procurement");
   const { user } = useAuth();
-  const { data: requisitions, isLoading: loadingPR } = useRequisitions();
-  const { data: purchaseOrders, isLoading: loadingPO } = usePurchaseOrders();
-  const { data: goodsReceipts, isLoading: loadingGR, isFetching: refreshingGR } = useGoodsReceipts();
+  const { data: requisitions, isPending: loadingPR, isFetching: refreshingPR } = useRequisitions();
+  const { data: purchaseOrders, isPending: loadingPO, isFetching: refreshingPO } = usePurchaseOrders();
+  const { data: goodsReceipts, isPending: loadingGR, isFetching: refreshingGR } = useGoodsReceipts();
   const { data: approvals = [] } = useApprovalQueue(undefined, "all");
   const [editPR, setEditPR] = useState<any | null>(null);
   const [editPO, setEditPO] = useState<any | null>(null);
@@ -699,7 +700,7 @@ export default function ProcurementTransactions() {
   const grs = goodsReceipts || [];
   const linked = openKind && (openKind === "pr" ? prs : openKind === "po" ? pos : grs).find((d: any) => d.id === address.get(openKind));
   const currentView: DocView = openKind && linked ? { kind: openKind, doc: linked } : null;
-  const loadingLinked = openKind === "pr" ? loadingPR : openKind === "po" ? loadingPO : loadingGR;
+  const readingLinked = openKind === "pr" ? loadingPR || refreshingPR : openKind === "po" ? loadingPO || refreshingPO : loadingGR || refreshingGR;
   const renderGuide = (view: NonNullable<DocView>) => {
     const { kind, doc } = view;
     const status = kind === "gr" && doc.status === "completed" ? t("shared.completed") : kind === "gr" && doc.status === "pending" ? t("shared.pending") : purchaseStatus(doc.status);
@@ -768,7 +769,7 @@ export default function ProcurementTransactions() {
         ))}
       </div>
 
-      {openKind && !linked && !loadingLinked && <p role="status" className="mb-4 rounded-md border border-border p-3 text-sm text-muted-foreground">{t("transactions.related_document_not_available_active")}</p>}
+      {openKind && <MissingDocument requested={address.get(openKind)} found={!!linked} reading={readingLinked} />}
 
       <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next, pr: null, po: null, gr: null, file: null, rfq: null, return: null, view: null, section: null })}>
         <TabsList className="mb-4">

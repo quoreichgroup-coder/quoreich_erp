@@ -35,8 +35,10 @@ test("commandes : recherche sans accent, pages, et pièce ouverte gardée par l'
   await expect(page.getByRole("dialog")).toContainText("BC-2026-00020");
   await page.keyboard.press("Escape");
   await expect(page).not.toHaveURL(/po=po20/);
-  await page.goto("/procurement/transactions?tab=po&po=inconnu");
-  await expect(page.getByText("Pièce associée indisponible dans la société active.")).toBeVisible();
+  for (const adresse of ["tab=po&po=inconnu", "tab=returns&return=inconnu", "tab=rfq&rfq=inconnu", "tab=imports&file=inconnu"]) {
+    await page.goto(`/procurement/transactions?${adresse}`);
+    await expect(page.getByText("Pièce associée indisponible dans la société active."), adresse).toBeVisible();
+  }
   await page.goto("/procurement/transactions?tab=nimporte");
   await expect(page.getByRole("tab", { name: /Demandes d'achat/ })).toHaveAttribute("aria-selected", "true");
 });
