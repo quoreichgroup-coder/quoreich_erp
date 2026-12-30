@@ -1,6 +1,7 @@
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { BudgetOverrideAction } from "@/components/BudgetOverrideAction";
-import { appConfirm } from "@/lib/app-dialogs";
+import { wroteDocument } from "@/lib/approval-separation";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { BusinessProcessGuide } from "@/components/BusinessProcessGuide";
@@ -65,7 +66,7 @@ import { toast } from "sonner";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
 import {
   useAPInvoices, useSuppliers,
-  useAPInvoiceApprovals, useSubmitAPInvoice, useDecideAPInvoice, useDeleteAPInvoiceDraft,
+  useAPInvoiceApprovals, useRecallAPInvoice, useSubmitAPInvoice, useWaiveAPMatch, useDecideAPInvoice, useDeleteAPInvoiceDraft,
   type APInvoice, type APInvoiceApproval,
   useAPGeneralSettings, useAPInvoicePostingDate, useAPPayments,
 } from "@/hooks/use-ap-data";
@@ -424,6 +425,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               [tr("payables:transactions.terms_start"), (inv as any).due_date_manual ? tr("payables:transactions.due_entered")
                 : `${isTermsDateBasis((inv as any).terms_date_basis) ? TERMS_DATE_BASIS_LABELS[(inv as any).terms_date_basis as keyof typeof TERMS_DATE_BASIS_LABELS] : TERMS_DATE_BASIS_LABELS.invoice} : ${dateFr((inv as any).terms_date ?? inv.invoice_date)}${(inv as any).terms_date_basis === "goods_received" && !(inv as any).goods_received_date ? tr("payables:transactions.provisional_suffix") : ""}`],
               ...(apInvoiceDaysOverdue(inv, todayIso()) > 0 ? [[tr("payables:transactions.late"), tr("payables:transactions.days_count", { count: apInvoiceDaysOverdue(inv, todayIso()) })] as [string, string]] : []),
+              ...(inv.match_waived_by ? [[tr("payables:transactions.variance_accepted"), `${inv.match_waived_at ? `${dateFr(inv.match_waived_at.slice(0, 10))} · ` : ""}${inv.match_waiver_reason ?? ""}`] as [string, string]] : []),
               ...((inv as any).currency ? [[tr("payables:transactions.currency_rate"), `${(inv as any).currency} · 1 ${(inv as any).currency} = ${formatNumber(Number((inv as any).exchange_rate), { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
             ]}
             columns={(inv as any).currency
@@ -503,6 +505,9 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
   const { user } = useAuth();
   const { data: access } = useMyAccess();
   const submit = useSubmitAPInvoice();
+  const recall = useRecallAPInvoice();
+  const waive = useWaiveAPMatch();
+  const { data: settings } = useAPGeneralSettings();
   const decide = useDecideAPInvoice();
   const remove = useDeleteAPInvoiceDraft();
   const [rejet, setRejet] = useState(false);
@@ -511,13 +516,24 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
   const isCreator = user?.id === inv.created_by;
   const pending = approvals.filter((a) => a.invoice_id === inv.id && a.status === "pending").sort((a, b) => a.level_order - b.level_order)[0];
   const dejaDecide = approvals.some((a) => a.invoice_id === inv.id && a.status === "approved" && a.decided_by === user?.id);
-  const peutDecider = !!pending && !isCreator && !dejaDecide
+  const aSaisi = wroteDocument(settings?.approval_separation, user?.id, inv.created_by, inv.edited_by);
+  const aModifie = !isCreator && aSaisi;
+  const peutDecider = !!pending && !aSaisi && !dejaDecide
     && (access?.permissions ?? []).includes(`ap.approve_l${Math.min(pending.level_order, 4)}`);
   // Même droit que la base (V416) : sans lui, modifier, soumettre et supprimer seraient refusés.
   const peutSaisir = (access?.permissions ?? []).includes("ap.invoice");
+  // Règle fixe de la base, indépendante du réglage : personne n'accepte l'écart de sa propre saisie.
+  const peutAccepterEcart = guidance && !!inv.po_id && !inv.match_waived_by && settings?.three_way_match !== false
+    && !wroteDocument("author_and_editors", user?.id, inv.created_by, inv.edited_by) && (access?.permissions ?? []).includes("procurement.3wm");
   const b = "h-7 text-[10px]";
   return (
     <>
+      {peutAccepterEcart && (s === "draft" || s === "pending" || s === "rejected") && (
+        <Button size="sm" variant="outline" className={b} disabled={waive.isPending}
+          onClick={async () => { const r = await appPrompt(tr("payables:transactions.accept_variance_q")); if (r?.trim()) waive.mutate({ id: inv.id, reason: r.trim() }); }}>
+          {tr("payables:transactions.accept_variance")}
+        </Button>
+      )}
       {peutSaisir && (s === "draft" || s === "pending" || s === "rejected") && (
         <>
           {(!guidance || s === "rejected") && <Button size="sm" variant={guidance ? "default" : "ghost"} className={b} onClick={event => onEdit(event.currentTarget)}>{guidance ? tr("payables:transactions.correct") : tr("payables:transactions.edit")}</Button>}
@@ -530,8 +546,10 @@ function APInvoiceActions({ inv, approvals, onEdit, guidance = false }: { inv: A
       {s === "submitted" && pending && (
         <>
           <span className="text-[10px] text-muted-foreground" data-testid="ap-approval-level">
-            {pending.level_label}{isCreator ? tr("payables:transactions.you_author") : ""}
+            {pending.level_label}{isCreator ? tr("payables:transactions.you_author") : aModifie ? tr("payables:transactions.you_edited") : ""}
           </span>
+          {isCreator && <Button size="sm" variant="outline" className={b} disabled={recall.isPending}
+            onClick={async () => { if (await appConfirm(tr("payables:transactions.recall_q"))) recall.mutate(inv.id); }}>{tr("payables:transactions.recall")}</Button>}
           {peutDecider && (
             <>
               <Button size="sm" variant={guidance ? "default" : "outline"} className={guidance ? b : `${b} text-success`} disabled={decide.isPending}

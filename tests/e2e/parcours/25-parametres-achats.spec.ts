@@ -24,6 +24,8 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   obs.etape("modification");
   await onglet();
   await expect(page.getByLabel("Double contrôle des coordonnées bancaires")).toBeChecked();
+  await expect(page.getByLabel("Double contrôle des coordonnées bancaires"), "obligatoire pour les virements (V613)").toBeDisabled();
+  await expect(page.getByLabel("Virement", { exact: true })).toBeDisabled();
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("400");
   await expect(page.getByRole("alert")).toContainText("365");
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("3");
@@ -47,6 +49,37 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   await onglet();
   await expect(page.getByLabel("Tolérance avant « en retard » (jours)")).toHaveValue("0");
   await expect(page.getByLabel("Stock prévisionnel : déduire les commandes clients non livrées")).toBeChecked();
+
+  await obs.joindre(testInfo);
+  expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
+});
+
+test("séparation entre saisie et approbation (V610) : réglée par l'administrateur, tracée, rétablie ; réglages sans effet retirés", async ({ page }, testInfo) => {
+  const obs = surveiller(page);
+  const regle = async (route: string) => {
+    await page.goto(route);
+    await page.getByRole("tab", { name: /^(Approbation|Niveaux d'approbation)/ }).click();
+    const champ = page.getByLabel("Qui ne peut pas approuver une pièce");
+    await expect(champ).toBeEnabled();
+    return champ;
+  };
+  for (const route of ["/procurement/settings", "/payables/settings"]) {
+    obs.etape(`${route} : auteur seulement, conservé, rétabli`);
+    await expect(await regle(route)).toHaveValue("author_and_editors");
+    await (await regle(route)).selectOption("author");
+    await dernierToast(page);
+    await expect(await regle(route)).toHaveValue("author");
+    await (await regle(route)).selectOption("author_and_editors");
+    await dernierToast(page);
+    await expect(await regle(route)).toHaveValue("author_and_editors");
+  }
+  await expect(page.getByRole("tab", { name: "Numérotation" })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "Notifications" })).toHaveCount(0);
+
+  obs.etape("changement tracé dans le journal des autorisations");
+  await page.goto("/settings?tab=roles");
+  await page.getByTestId("authz-tab-audit").click();
+  await expect(page.getByText("Séparation saisie / approbation modifiée").first()).toBeVisible();
 
   await obs.joindre(testInfo);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);

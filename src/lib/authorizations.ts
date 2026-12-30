@@ -107,4 +107,5 @@ export const AUDIT_LABELS: Record<string, string> = lazyValue(() => ({
   permission_removed: tr("platform:authorizations.change_type.permission_removed"),
   role_assigned: tr("platform:authorizations.change_type.role_assigned"),
   role_revoked: tr("platform:authorizations.change_type.role_revoked"),
+  approval_separation_changed: tr("platform:authorizations.change_type.approval_separation_changed"),
 }));

@@ -54,6 +54,7 @@ function MatchDecisionDialog({ po, decision, onClose }: { po: any | null; decisi
           <div>{t("control.po_total")} <span className="font-mono">{fmt(po.po_total)}</span></div>
           <div>{t("control.gr_value")} <span className="font-mono">{fmt(po.gr_value)}</span></div>
           <div>{t("control.ap_value")} <span className="font-mono">{fmt(po.ap_value)}</span></div>
+          {decision === "accepted" && <p className="text-muted-foreground">{t("control.acceptance_scope")}</p>}
           <Label className="text-xs mt-2 block">{t("shared.reason")} {decision === "accepted" ? t("control.required") : t("control.details")}</Label>
           <Textarea aria-label={t("control.reason_for_the_decision")} value={reason} onChange={(e) => setReason(e.target.value)} rows={4} placeholder={t("control.justification")} />
         </div>

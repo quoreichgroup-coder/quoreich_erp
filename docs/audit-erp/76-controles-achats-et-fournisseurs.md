@@ -1,6 +1,6 @@
 # 76. Contrôles des achats et des factures fournisseurs
 
-**État : 30/12/2026. V610 à V615 écrites, branche `module/achats-controles`, PR ouverte, pas en production.** Lot 1 du périmètre MVP Achats et fournisseurs. Les écrans attendent la fusion de la PR #187, qui modifie les mêmes fichiers.
+**État : 30/12/2026. V610 à V615 écrites, branche `module/achats-controles`, PR ouverte, pas en production.** Lot 1 du périmètre MVP Achats et fournisseurs. Base, API et écrans.
 
 ## Défauts prouvés, puis corrigés
 
@@ -46,9 +46,16 @@ Limite connue : modifier une demande d'achat n'empêche pas d'approuver la comma
 
 `ControlesAchatsFournisseursIT` (13 cas, écriture comptable comprise).
 
-## Reste à faire dans ce lot, après la PR #187
+## Écrans
 
-1. Boutons « Accepter l'écart » et « Rappeler », réglage de séparation, interrupteur bancaire verrouillé.
-2. Retrait des réglages sans effet : escompte (retour au lot 6), devise par défaut, onglets Numérotation et Notifications, couleurs et seuils de délai.
-3. Textes français et anglais, tutoriel Fournisseurs, parcours de bout en bout.
-4. Libellé du changement de règle dans le journal des autorisations.
+| Où | Ce qui change |
+|---|---|
+| Facture, demande, commande | L'auteur d'une pièce soumise voit « Rappeler en brouillon ». Une personne qui l'a modifiée ne voit plus « Approuver ». |
+| Panneau d'une facture non soumise | « Accepter l'écart », avec motif, pour un tiers habilité au rapprochement. Le motif reste affiché dans l'en-tête. |
+| Paramètres, onglets Approbation | « Qui ne peut pas approuver une pièce » : modifiable par l'administrateur seul, enregistré dès le choix. |
+| Paramètres des achats, Contrôles et suivi | Double contrôle et virement cochés et verrouillés. |
+| Avance fournisseur | Le mode de paiement par défaut est proposé. |
+
+Réglages retirés, car sans effet : escompte et sa fenêtre (retour au lot 6), devise par défaut, onglets Numérotation et Notifications des fournisseurs, seuils et couleurs de délai des achats. Les colonnes et les routes de l'API restent en place.
+
+Parcours : `20-achats`, `25-parametres-achats`, `30-fournisseurs`, rejoués sur une pile sur site neuve.

@@ -21,6 +21,18 @@ A draft or a submitted invoice changes neither the debt, nor the VAT, nor the ge
 Someone other than the author opens the batch, selects the invoices, then **Approve the current level**.
 The entry is created at the last approval. In **General ledger → Transactions**, it quotes its entry batch.
 
+A person who edited the invoice cannot approve it either. The administrator sets this rule in
+**Settings → Approval → Who cannot approve a document**.
+
+**Invoice submitted by mistake.** Its author selects **Recall to draft**, corrects it, then submits it again.
+Approvals already given are lost. The same button exists on purchase requisitions and orders.
+
+**Variance with the order or the receipt.** The submission is refused. Two solutions:
+
+1. Correct the invoice.
+2. Another person, authorised for the 3-way match, opens the invoice and selects **Accept the variance**. The reason is required.
+   The author then submits the invoice. If the invoice is edited, the acceptance is void.
+
 ## 3. Invoice date and posting date
 
 - The **invoice date** sets the due date and the age of the debt.
