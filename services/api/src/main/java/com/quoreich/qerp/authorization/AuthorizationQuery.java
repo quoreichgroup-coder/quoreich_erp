@@ -58,10 +58,11 @@ public class AuthorizationQuery {
             });
     List<UserView> users =
         jdbc.query(
-            "SELECT id, COALESCE(NULLIF(btrim(full_name), ''), 'Sans nom') FROM profiles ORDER BY 2",
+            "SELECT p.id, COALESCE(btrim(p.full_name), ''), e.email"
+                + " FROM profiles p LEFT JOIN member_emails() e ON e.user_id = p.id ORDER BY 2, 3",
             (rs, i) -> {
               UUID id = rs.getObject(1, UUID.class);
-              return new UserView(id, rs.getString(2), List.copyOf(userRoles.getOrDefault(id, List.of())));
+              return new UserView(id, rs.getString(2), rs.getString(3), List.copyOf(userRoles.getOrDefault(id, List.of())));
             });
     return new AuthorizationsView(isAdmin(), catalog, roles, users);
   }
@@ -79,13 +80,13 @@ public class AuthorizationQuery {
   public List<AuthorizationAuditView> audit(int limit) {
     requireAdmin();
     return jdbc.query(
-        "SELECT a.created_at, pa.full_name, a.action, a.role_name, pt.full_name, a.permission_code"
+        "SELECT a.created_at, pa.full_name, a.action, a.role_name, pt.full_name, a.permission_code, a.detail"
             + " FROM erp_authorization_audit a"
             + " LEFT JOIN profiles pa ON pa.id = a.actor_id LEFT JOIN profiles pt ON pt.id = a.target_user_id"
             // seq (V28) : created_at est l'heure de la transaction, commune à tous ses événements.
             + " ORDER BY a.seq DESC LIMIT ?",
         (rs, i) -> new AuthorizationAuditView(rs.getObject(1, OffsetDateTime.class), rs.getString(2), rs.getString(3),
-            rs.getString(4), rs.getString(5), rs.getString(6)),
+            rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7)),
         Math.max(1, Math.min(limit, 500)));
   }
 
@@ -191,6 +192,17 @@ public class AuthorizationQuery {
     }
     int n = jdbc.update("DELETE FROM user_role_assignments WHERE user_id = ? AND role_id = ?", user, role);
     if (n == 0) throw new AuthorizationRefusal(404, "Affectation introuvable");
+    return view();
+  }
+
+  /** Le nom est une donnée du profil : l'ancien et le nouveau sont tracés par set_member_name (V680). */
+  @Transactional
+  public AuthorizationsView renameMember(UUID user, RenameMember in) {
+    requireAdmin();
+    if (!exists("SELECT EXISTS (SELECT 1 FROM profiles WHERE id = ? AND tenant_id = get_user_tenant_id(auth.uid()))", user)) {
+      throw new AuthorizationRefusal(404, "Utilisateur introuvable dans la société");
+    }
+    jdbc.queryForObject("SELECT public.set_member_name(?, ?)", Object.class, user, in.fullName());
     return view();
   }
 

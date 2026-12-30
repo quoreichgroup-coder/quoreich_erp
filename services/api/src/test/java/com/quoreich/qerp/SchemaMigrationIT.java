@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "628";
+  private static final String DERNIERE_MIGRATION = "680";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -466,6 +466,8 @@ class SchemaMigrationIT {
       Set.of(
           // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
           "ap_invoice_build_installments", "save_ap_payment_term", "guard_ap_discount_setting", "guard_payment_separation", "guard_ap_payment_reservation", "create_ap_payment_proposal", "set_ap_payment_proposal_line", "ap_payment_proposal_action", "save_ap_transfer_format", "generate_ap_payment_file", "ap_transfer_order", "record_ap_transfer_results",
+          // V680 — nom et adresse des utilisateurs, pour l'administrateur.
+          "member_emails", "set_member_name",
           // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
