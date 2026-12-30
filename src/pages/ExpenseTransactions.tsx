@@ -31,7 +31,7 @@ import { useTaxCodes } from "@/hooks/use-tax-codes";
 import {
   useCancelExpense, useDecideExpense, useDeleteExpenseDraft, useEmployeesForExpenses, useExpenseCategories, useExpenseReports,
   useExpenseSettings, usePayExpense, usePostExpense, useSaveExpenseDraft, useSubmitExpense, useExpenseRates, useExpenseAdvances, usePayAdvance, useRefundAdvance,
-  useAttachReceipt, openReceipt, RATE_UNIT, useCancelExpensePayment, useReopenExpense, useCancelExpenseAdvance, fetchDefaultPostingDate,
+  useAttachReceipt, openReceipt, RATE_UNIT, useCancelExpensePayment, useReopenExpense, useCancelExpenseAdvance, useCancelAdvanceRefund, fetchDefaultPostingDate,
   type ExpenseLine, type ExpenseReport,
 } from "@/hooks/use-expenses";
 import { useProjects } from "@/hooks/use-projects";
@@ -228,7 +228,9 @@ function ExpenseView({ report, onClose, onEdit }: { report: ExpenseReport; onClo
   const catName = new Map(categories.map((c) => [c.id, c.name]));
   const attach = useAttachReceipt();
   const { data: advances = [] } = useExpenseAdvances();
-  const open = advances.filter((a) => !a.cancelled_at && a.employee_id === report.employee_id && a.amount - a.amount_applied - a.amount_refunded > 0);
+  const open = advances.filter((a) => !a.cancelled_at && a.employee_id === report.employee_id && a.amount - a.amount_applied - a.amount_refunded > 0
+    // Comme la base (V631) : une avance versée après la date du remboursement ne s'y impute pas.
+    && a.advance_date <= payForm.date);
   const openTotal = open.reduce((t, a) => t + a.amount - a.amount_applied - a.amount_refunded, 0);
   const [applyAdvances, setApplyAdvances] = useState(true);
   return (
@@ -422,8 +424,9 @@ export default function ExpenseTransactions() {
 
 function AdvancesTab({ canPay, canCancel }: { canPay: boolean; canCancel: boolean }) {
   useTranslation("expenses");
-  const cancelAdvance = useCancelExpenseAdvance();
+  const cancelAdvance = useCancelExpenseAdvance(), cancelRefund = useCancelAdvanceRefund();
   const [cancelling, setCancelling] = useState<{ id: string; number: string } | null>(null);
+  const [refundToCancel, setRefundToCancel] = useState<{ id: string; number: string } | null>(null);
   const { data: advances = [], isLoading } = useExpenseAdvances();
   const { data: employees = [] } = useEmployeesForExpenses();
   const pay = usePayAdvance(), refund = useRefundAdvance();
@@ -461,7 +464,9 @@ function AdvancesTab({ canPay, canCancel }: { canPay: boolean; canCancel: boolea
               {advances.map((a) => (
                 <tr key={a.id} className="border-t border-border/50" data-testid="expense-advance-row">
                   <td className="p-2 font-mono">{a.advance_number}</td><td>{a.employee ? `${a.employee.first_name} ${a.employee.last_name}` : "—"}</td><td>{a.advance_date}</td><td>{a.purpose}{a.cancelled_at && <div className="text-[11px] text-destructive" data-testid="expense-advance-cancelled">{tr("expenses:ledger.advance_cancelled", { date: formatDate(a.cancelled_at), reason: a.cancel_reason ?? "—" })}</div>}</td>
-                  <td className="text-right tabular-nums">{fmt(a.amount)}</td><td className="text-right tabular-nums">{fmt(a.amount_applied)}</td><td className="text-right tabular-nums">{fmt(a.amount_refunded)}</td>
+                  <td className="text-right tabular-nums">{fmt(a.amount)}</td><td className="text-right tabular-nums">{fmt(a.amount_applied)}</td><td className="text-right tabular-nums">{fmt(a.amount_refunded)}
+                    {canCancel && !a.cancelled_at && a.refunds.map((r) => <div key={r.id}><Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" data-testid="cancel-advance-refund"
+                      onClick={() => setRefundToCancel({ id: r.id, number: a.advance_number })}>{tr("expenses:ledger.cancel_refund", { date: formatDate(r.movement_date), amount: fmt(r.amount) })}</Button></div>)}</td>
                   <td className="text-right tabular-nums font-medium">{fmt(rest(a))}</td>
                   <td className="text-right pr-2">{canPay && rest(a) > 0 && <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={refund.isPending}
                     onClick={async () => { const v = (await appPrompt(tr("expenses:transactions.refund_prompt", { balance: fmt(rest(a)) }), String(rest(a)))); if (v && num(v) > 0) refund.mutate({ advance: a.id, date: today(), amount: num(v), method: "cash", bankAccountId: null }); }}>{tr("expenses:transactions.refund")}</Button>}
@@ -476,6 +481,9 @@ function AdvancesTab({ canPay, canCancel }: { canPay: boolean; canCancel: boolea
       {cancelling && <ExpenseCancelDialog title={tr("expenses:ledger.cancel_advance_title", { number: cancelling.number })} description={tr("expenses:ledger.cancel_advance_desc")}
         pending={cancelAdvance.isPending} onClose={() => setCancelling(null)}
         onConfirm={(v) => cancelAdvance.mutate({ id: cancelling.id, ...v }, { onSuccess: () => setCancelling(null) })} />}
+      {refundToCancel && <ExpenseCancelDialog title={tr("expenses:ledger.cancel_refund_title", { number: refundToCancel.number })} description={tr("expenses:ledger.cancel_refund_desc")}
+        pending={cancelRefund.isPending} onClose={() => setRefundToCancel(null)}
+        onConfirm={(v) => cancelRefund.mutate({ id: refundToCancel.id, ...v }, { onSuccess: () => setRefundToCancel(null) })} />}
     </section>
   );
 }

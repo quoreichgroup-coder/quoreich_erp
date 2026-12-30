@@ -187,3 +187,28 @@ solde de tout compte, regroupement de plusieurs notes au grand livre, TVA d'une 
 | M1 | Une écriture de main-d'œuvre ne se contre-passe plus depuis le grand livre : on annule le temps dans la Maintenance. |
 
 Le contrôle analytique a toujours lieu à la validation de la pièce ; il n'est plus refait au transfert.
+
+## 12. Lot B (V631) : argent de la paie et des notes de frais
+
+| Constat | Changement |
+|---|---|
+| H1 (E1) | Règles, précontrôle, comptabilisation et paiement refusent une devise autre que celle de la société. |
+| H2 (E2) | Le lot de paiement signale le trop-perçu laissé par une régularisation et propose une reprise, modifiable. |
+| H3 | Une avance sur salaire versée s'annule par une autre personne, et jamais si le mouvement est rapproché. |
+| F1 (E3) | Le bénéficiaire n'approuve ni ne paie sa note ou son avance. Un réglage par société existe dans chaque module. |
+| F3 | Une avance de frais ne s'impute que sur un remboursement daté du même jour ou après. |
+| F4 | Une restitution ne précède pas l'avance. Elle s'annule, avec motif, par une autre personne. |
+
+La reprise ne crée pas d'écriture : la régularisation a déjà débité le compte du salarié, et verser le net moins la reprise le solde.
+Le reste à reprendre se calcule sur les régularisations, pas sur le solde du compte, pour ignorer les salaires payés hors de l'application.
+Un trop-perçu rendu directement par le salarié ne réduit pas ce reste : la personne qui prépare le lot met alors la reprise à 0.
+
+## 13. Lot C (V632) : budget
+
+| Constat | Changement |
+|---|---|
+| B1 | Une facture sans commande réserve son montant dès la soumission. Une note de frais aussi, quand son contrôle est actif. |
+| B2 | La facture se contrôle à sa date comptable, celle que suit le réalisé. |
+| B3 (E7) | Un budget ne se clôture qu'après l'exercice. Sans calendrier fiscal, la dernière date de l'année fait foi. |
+| B4 (E8) | Dépense sur un compte sans budget : ignorer, avertir (défaut) ou bloquer. Le réglage couvre aussi un exercice sans budget. |
+| B5 | Le détail d'une ligne lit toutes ses écritures, affichées par pages de 100. |

@@ -148,7 +148,14 @@ class PayrollSalaryAdvanceIT {
     assertThatThrownBy(() -> user("SELECT public.reverse_payroll_salary_advance('" + id + "','  ',CURRENT_DATE)::text"))
         .hasMessageContaining("Motif");
 
-    String reversal = user("SELECT public.reverse_payroll_salary_advance('" + id + "','Paiement en double',CURRENT_DATE)::text");
+    // V631 (H3) : mêmes gardes que l'annulation d'un salaire payé.
+    assertThatThrownBy(() -> user("SELECT public.reverse_payroll_salary_advance('" + id + "','Paiement en double',CURRENT_DATE)::text"))
+        .as("jamais par la personne qui a versé l'avance").hasMessageContaining("Séparation des tâches");
+    owner("UPDATE bank_transactions SET is_reconciled=true WHERE journal_entry_id='" + payment + "'");
+    assertThatThrownBy(() -> userAs(APPROVER, "SELECT public.reverse_payroll_salary_advance('" + id + "','Paiement en double',CURRENT_DATE)::text"))
+        .as("un mouvement rapproché a été exécuté par la banque").hasMessageContaining("rapproché");
+    owner("UPDATE bank_transactions SET is_reconciled=false WHERE journal_entry_id='" + payment + "'");
+    String reversal = userAs(APPROVER, "SELECT public.reverse_payroll_salary_advance('" + id + "','Paiement en double',CURRENT_DATE)::text");
     assertThat(ownerText("SELECT status||'|'||reversal_entry_id::text||'|'||reversal_reason FROM payroll_salary_advances WHERE id='" + id + "'"))
         .isEqualTo("reversed|" + reversal + "|Paiement en double");
     assertThat(ownerText("SELECT status FROM journal_entries WHERE id='" + payment + "'")).isEqualTo("reversed");
@@ -160,6 +167,29 @@ class PayrollSalaryAdvanceIT {
         .hasMessageContaining("Seule une avance payée");
     assertThatThrownBy(() -> user("SELECT public.propose_payroll_salary_advance_recovery('" + id + "','" + run + "',1000,'Après annulation')::text"))
         .hasMessageContaining("avance payée");
+  }
+
+  /** V631 (E3) : le bénéficiaire n'approuve ni ne se verse son avance, sauf si la société lève la règle. */
+  @Test
+  void theBeneficiaryNeitherApprovesNorPaysTheirOwnAdvance() throws Exception {
+    String employee = employee("aaaaaaaa-0631-0000-0000-000000000003", 300000);
+    try {
+      owner("UPDATE employees SET user_id='" + APPROVER + "' WHERE id='" + employee + "'");
+      String id = user("SELECT public.request_payroll_salary_advance('" + employee + "',30000,'Scolarité')::text");
+      assertThatThrownBy(() -> userAs(APPROVER, "SELECT public.decide_payroll_salary_advance('" + id + "',true,NULL)"))
+          .hasMessageContaining("bénéficiaire");
+      owner("INSERT INTO payroll_ledger_settings(tenant_id,beneficiary_separation) VALUES ('" + T + "',false)"
+          + " ON CONFLICT (tenant_id) DO UPDATE SET beneficiary_separation=false");
+      assertThat(userAs(APPROVER, "SELECT public.decide_payroll_salary_advance('" + id + "',true,NULL)")).isEqualTo("approved");
+      owner("UPDATE payroll_ledger_settings SET beneficiary_separation=true WHERE tenant_id='" + T + "';"
+          + "UPDATE employees SET user_id='" + ADMIN + "' WHERE id='" + employee + "'");
+      assertThatThrownBy(() -> user("SELECT public.payroll_salary_advance_pay('" + id + "',CURRENT_DATE,'cash','" + CASH + "',NULL)::text"))
+          .hasMessageContaining("bénéficiaire");
+      owner("UPDATE employees SET user_id=NULL WHERE id='" + employee + "'");
+      assertThat(user("SELECT public.payroll_salary_advance_pay('" + id + "',CURRENT_DATE,'cash','" + CASH + "',NULL)::text")).isNotNull();
+    } finally {
+      owner("UPDATE employees SET user_id=NULL WHERE id='" + employee + "'; UPDATE payroll_ledger_settings SET beneficiary_separation=true WHERE tenant_id='" + T + "'");
+    }
   }
 
   private static String employee(String id, int baseSalary) {

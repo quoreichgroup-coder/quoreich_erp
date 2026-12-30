@@ -408,7 +408,8 @@
     "recall": "Recall to draft",
     "recall_q": "Put this document back to draft? Approvals already given will be lost.",
     "you_edited_it": " · you edited it",
-    "on_behalf_of": " · on behalf of {{name}}"
+    "on_behalf_of": " · on behalf of {{name}}",
+    "budget_missing": "Account without budget"
   },
   "line_accounts": {
     "account": "Account",

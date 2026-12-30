@@ -898,7 +898,8 @@
     "warning": "Over budget",
     "warning_authorized": "Over budget (authorised)",
     "action": "Authorise the overrun",
-    "prompt": "Reason for authorising the budget overrun"
+    "prompt": "Reason for authorising the budget overrun",
+    "missing": "Account without budget"
   },
   "fiscal_year": {
     "current": "Fiscal year {{code}} ({{from}} to {{to}})",

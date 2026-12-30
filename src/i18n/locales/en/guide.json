@@ -926,6 +926,10 @@
             {
               "type": "p",
               "text": "Available = budget minus pending purchase requisitions, committed purchase orders and posted actuals. Depending on the setting, a requisition or order over budget is accepted, flagged or blocked. An authorised person can grant an override with a reason."
+            },
+            {
+              "type": "p",
+              "text": "An invoice without a purchase order reserves the budget as soon as it is submitted, at its posting date. An expense on an account without a budget line is ignored, reported or blocked depending on the setting. The year's budget is closed after the fiscal year."
             }
           ]
         },
@@ -1680,6 +1684,10 @@
             {
               "type": "p",
               "text": "An advance is requested, approved and paid on the same screen. “Propose the deduction” recovers it in a draft run."
+            },
+            {
+              "type": "p",
+              "text": "If a regularisation left an overpayment, the screen proposes to recover it from the salary. You can reduce that amount."
             }
           ]
         },
@@ -2420,6 +2428,14 @@
             {
               "type": "p",
               "text": "Without a specific right, everyone sees only their own reports."
+            },
+            {
+              "type": "p",
+              "text": "The employee concerned neither approves nor pays their own report or advance, even when a colleague entered it. This rule is set in Settings."
+            },
+            {
+              "type": "p",
+              "text": "A refund recorded by mistake is cancelled in the Advances tab, with a reason and by another person."
             }
           ]
         }

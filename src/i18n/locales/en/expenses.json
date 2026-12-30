@@ -78,7 +78,13 @@
     "setting_stale": "Advance is old after (days)",
     "setting_empty_off": "empty = off",
     "settings_save": "Save",
-    "settings_readonly": "Editing requires the right “expenses.settings”."
+    "settings_readonly": "Editing requires the right “expenses.settings”.",
+    "setting_beneficiary_separation": "Separate beneficiary",
+    "setting_beneficiary_separation_hint": "The employee of a report or advance neither approves nor pays it, even when a colleague entered it.",
+    "kind_advance_refund": "Advance refund cancelled",
+    "cancel_refund": "Cancel the refund of {{date}} ({{amount}})",
+    "cancel_refund_title": "Cancel the refund of advance {{number}}",
+    "cancel_refund_desc": "The receipt and its entry are reversed. The advance gets this amount back in its balance."
   },
   "shared": {
     "purchases": "Purchasing and suppliers",
@@ -165,7 +171,8 @@
     "unit_km": "km",
     "unit_day": "day",
     "unit_night": "night",
-    "unit_meal": "meal"
+    "unit_meal": "meal",
+    "refund_cancelled": "Refund cancelled"
   },
   "dashboard": {
     "stage_submitted": "Pending approval",

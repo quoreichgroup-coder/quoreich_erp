@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "630";
+  private static final String DERNIERE_MIGRATION = "632";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -1010,6 +1010,8 @@ class SchemaMigrationIT {
           "payroll_ledger_reconciliation", "payroll_close_issues", "guard_payroll_period_close",
           // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
+          // V631 — reprise d'un trop-perçu au paiement, restitution d'avance de frais annulable.
+          "payroll_payment_proposal", "expense_advance_refund_cancel",
           "guard_payroll_liability_mapping", "payroll_liability_balance",
           "gl_accounts_with_predecessors", "payroll_declaration_dues", "record_payroll_declaration_payment", "cancel_payroll_declaration_payment", "stamp_expense_entry_employee",
           // V470 — notes de frais : annulations, lettrage de la dette, comptes verrouillés et réservés.

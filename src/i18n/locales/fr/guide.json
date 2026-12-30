@@ -926,6 +926,10 @@
             {
               "type": "p",
               "text": "Disponible = budget moins demandes d'achat en cours, commandes engagées et réalisé comptable. Selon le réglage, une demande ou une commande qui dépasse est acceptée, signalée ou bloquée. Une personne autorisée peut accorder une dérogation avec un motif."
+            },
+            {
+              "type": "p",
+              "text": "Une facture sans commande réserve le budget dès sa soumission, à sa date comptable. Une dépense sur un compte sans ligne de budget est ignorée, signalée ou bloquée selon le réglage. Le budget de l'année se clôt après l'exercice."
             }
           ]
         },
@@ -1680,6 +1684,10 @@
             {
               "type": "p",
               "text": "Une avance se demande, s'approuve et se paie dans le même écran. « Proposer la retenue » la récupère dans un cycle brouillon."
+            },
+            {
+              "type": "p",
+              "text": "Si une régularisation a laissé un trop-perçu, l'écran propose de le reprendre sur le salaire. Vous pouvez réduire ce montant."
             }
           ]
         },
@@ -2420,6 +2428,14 @@
             {
               "type": "p",
               "text": "Sans droit particulier, chacun ne voit que ses propres notes."
+            },
+            {
+              "type": "p",
+              "text": "Le salarié concerné n'approuve pas et ne se paie pas sa note ni son avance, même si un collègue l'a saisie. Cette règle se règle dans Paramètres."
+            },
+            {
+              "type": "p",
+              "text": "Une restitution enregistrée par erreur s'annule dans l'onglet Avances, avec un motif et par une autre personne."
             }
           ]
         }

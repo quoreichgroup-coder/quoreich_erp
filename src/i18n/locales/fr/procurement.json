@@ -408,7 +408,8 @@
     "recall": "Rappeler en brouillon",
     "recall_q": "Remettre cette pièce en brouillon ? Les accords déjà donnés seront perdus.",
     "you_edited_it": " · vous l'avez modifiée",
-    "on_behalf_of": " · au nom de {{name}}"
+    "on_behalf_of": " · au nom de {{name}}",
+    "budget_missing": "Compte sans budget"
   },
   "line_accounts": {
     "account": "Compte",

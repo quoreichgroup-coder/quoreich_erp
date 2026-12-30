@@ -798,7 +798,8 @@
     "close_issues_control": "Control level at ledger closing: {{level}}.",
     "close_issue_UNPOSTED_RUN": "Run not posted",
     "close_issue_NO_RUN": "No run",
-    "close_issue_UNPAID_NET": "Net pay outstanding"
+    "close_issue_UNPAID_NET": "Net pay outstanding",
+    "beneficiary_separation": "The beneficiary of a salary advance neither approves it nor pays it to themselves."
   },
   "payroll_run_dialog": {
     "ecriture_de_paie": "Payroll entry",
@@ -1712,7 +1713,15 @@
     "type_caisse": "cash",
     "type_mobile_money": "mobile money",
     "type_banque": "bank",
-    "mouvement_de_tresorerie_enregistre": "treasury movement recorded"
+    "mouvement_de_tresorerie_enregistre": "treasury movement recorded",
+    "trop_percu_titre": "Overpayment to recover",
+    "trop_percu_aide": "A regularisation left an amount to recover. The deduction is proposed: change it, or enter 0 to pay the full salary.",
+    "trop_percu_ligne": "Run net {{net}}, overpayment left {{overpaid}}",
+    "trop_percu_reprise": "Recovery {{matricule}}",
+    "trop_percu_verse": "To pay: {{amount}}",
+    "trop_percu_invalide": "The recovery cannot exceed the overpayment left or the employee's net.",
+    "trop_percu_repris": "Overpayment recovered: {{amount}}",
+    "trop_percu_illisible": "Overpayments could not be read. Reload the page before preparing the batch."
   },
   "hr_reporting": {
     "cycles_non_comptabilises_one": "{{count}} cycle in this period is not posted yet: the register counts posted cycles only.",

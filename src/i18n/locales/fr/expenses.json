@@ -78,7 +78,13 @@
     "setting_stale": "Avance ancienne à partir de (jours)",
     "setting_empty_off": "vide = désactivé",
     "settings_save": "Enregistrer",
-    "settings_readonly": "Modification réservée au droit « expenses.settings »."
+    "settings_readonly": "Modification réservée au droit « expenses.settings ».",
+    "setting_beneficiary_separation": "Bénéficiaire séparé",
+    "setting_beneficiary_separation_hint": "Le salarié d'une note ou d'une avance ne l'approuve pas et ne se la paie pas, même si un collègue l'a saisie.",
+    "kind_advance_refund": "Restitution d'avance annulée",
+    "cancel_refund": "Annuler la restitution du {{date}} ({{amount}})",
+    "cancel_refund_title": "Annuler la restitution de l'avance {{number}}",
+    "cancel_refund_desc": "L'encaissement et son écriture sont contre-passés. L'avance retrouve ce montant dans son solde."
   },
   "shared": {
     "purchases": "Achats et fournisseurs",
@@ -165,7 +171,8 @@
     "unit_km": "km",
     "unit_day": "jour",
     "unit_night": "nuit",
-    "unit_meal": "repas"
+    "unit_meal": "repas",
+    "refund_cancelled": "Restitution annulée"
   },
   "dashboard": {
     "stage_submitted": "En approbation",

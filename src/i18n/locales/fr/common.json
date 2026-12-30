@@ -898,7 +898,8 @@
     "warning": "Budget dépassé",
     "warning_authorized": "Budget dépassé (autorisé)",
     "action": "Autoriser le dépassement",
-    "prompt": "Motif de l'autorisation de dépassement de budget"
+    "prompt": "Motif de l'autorisation de dépassement de budget",
+    "missing": "Compte sans budget"
   },
   "fiscal_year": {
     "current": "Exercice {{code}} ({{from}} au {{to}})",

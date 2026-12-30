@@ -356,6 +356,126 @@ class GrandLivrePaieIT {
   // ─── Outils ───
 
   /** Un seul compte de trésorerie par compte comptable : la banque de paie est créée une fois, puis réutilisée. */
+  @Test
+  @DisplayName("V631 H1 — la paie se tient dans la devise de la société : règles refusées, précontrôle en échec, comptabilisation refusée")
+  void deviseDeLaSociete() throws SQLException {
+    String version = asUser("SELECT save_payroll_rule_version('{\"country_code\":\"BF\",\"currency_code\":\"EUR\","
+        + "\"effective_from\":\"2049-01-01\",\"reference\":\"Texte en euros\",\"income_tax_bands\":[{\"up_to\":null,\"rate_pct\":0}],"
+        + "\"contributions\":[{\"code\":\"SOC\",\"label\":\"Sociale\",\"employee_rate_pct\":10}]}'::jsonb)::text");
+    assertThatThrownBy(() -> asUser("SELECT validate_payroll_rule_version('" + version + "')::text")).hasMessageContaining("comptabilité de la société est en XOF");
+    asUser("SELECT delete_payroll_rule_version('" + version + "')::text");
+
+    // Cycle déjà approuvé en euros avant V631.
+    salarie(100000);
+    String run = cycle("2045-01");
+    asUser("SELECT generate_payroll_lines('" + run + "')::text");
+    owner("ALTER TABLE payroll_runs DISABLE TRIGGER USER; UPDATE payroll_runs SET payroll_currency_code = 'EUR' WHERE id = '" + run + "'; ALTER TABLE payroll_runs ENABLE TRIGGER USER");
+    assertThat(asUser(APPROVER, "SELECT (r->>'passed') || ' ' || (r->>'findings' LIKE '%comptabilité de la société est en XOF%')::text"
+        + " FROM precheck_payroll_run('" + run + "') r")).isEqualTo("false true");
+    owner("ALTER TABLE payroll_runs DISABLE TRIGGER USER; UPDATE payroll_runs SET status = 'approved' WHERE id = '" + run + "'; ALTER TABLE payroll_runs ENABLE TRIGGER USER");
+    assertThatThrownBy(() -> asUser("SELECT post_payroll_run('" + run + "')::text")).hasMessageContaining("comptabilité de la société est en XOF");
+  }
+
+  @Test
+  @DisplayName("V631 H2 — trop-perçu d'une régularisation proposé en reprise, modifiable, soldé sans écriture de plus")
+  void tropPercuRepris() throws SQLException {
+    String banque = banque();
+    String un = salarie(100000);
+    owner("UPDATE employees SET payment_method = 'cheque' WHERE id = '" + un + "'");
+    String initial = cycle("2045-07");
+    asUser("SELECT generate_payroll_lines('" + initial + "')::text");
+    approuverEtComptabiliser(initial);
+    payer(lot(initial, banque, "2045-07-31", "NULL"), "2045-07-31");
+
+    // Retenue oubliée de 100 000 : net de la régularisation -100 000, plus que le net mensuel de 90 000.
+    owner("INSERT INTO hr_payroll_components (tenant_id, code, label, kind, calculation_method, amount, effective_from, active)"
+        + " VALUES ('" + A + "', 'oubli-631', 'Retenue oubliée', 'deduction', 'fixed', 100000, '2045-07-01', true);"
+        + "INSERT INTO hr_employee_payroll_components (tenant_id, employee_id, component_id, effective_from, effective_to)"
+        + " SELECT '" + A + "', '" + un + "', id, '2045-07-01', '2045-07-31' FROM hr_payroll_components WHERE tenant_id = '" + A + "' AND code = 'oubli-631'");
+    String regul = asUser("SELECT create_payroll_regularization('" + initial + "', '2045-08-15', 'Retenue de mars oubliée')::text");
+    asUser("SELECT generate_payroll_lines('" + regul + "')::text");
+    assertThat(texte("SELECT net::bigint::text FROM payroll_lines WHERE run_id = '" + regul + "' AND employee_id = '" + un + "'")).isEqualTo("-100000");
+    approuverEtComptabiliser(regul);
+
+    String avril = cycle("2045-08");
+    asUser("SELECT generate_payroll_lines('" + avril + "')::text");
+    approuverEtComptabiliser(avril);
+    assertThat(proposition(avril, un)).as("net, trop-perçu, reprise proposée").isEqualTo("90000 100000 90000");
+    assertThatThrownBy(() -> lot(avril, banque, "2045-08-30", "'[{\"employee_id\":\"" + un + "\",\"amount\":90001}]'"))
+        .hasMessageContaining("Reprise de trop-perçu supérieure");
+
+    // Montant réduit par la personne qui prépare : 40 000 repris, 50 000 versés.
+    String partiel = lot(avril, banque, "2045-08-30", "'[{\"employee_id\":\"" + un + "\",\"amount\":40000}]'");
+    assertThat(ligneDe(partiel, un)).isEqualTo("50000 40000 pending");
+    payer(partiel, "2045-08-30");
+    assertThat(du(un)).as("reste 60 000 à reprendre").isEqualTo("-60000");
+    assertThatThrownBy(() -> asUser("SELECT reverse_payroll_run('" + regul + "', 'Retenue finalement non due', '2045-08-30')::text"))
+        .hasMessageContaining("déjà repris");
+
+    // Sans choix explicite, la reprise proposée s'applique : elle ne dépasse pas le reste.
+    String mai = cycle("2045-10");
+    asUser("SELECT generate_payroll_lines('" + mai + "')::text");
+    approuverEtComptabiliser(mai);
+    String solde = lot(mai, banque, "2045-10-31", "NULL");
+    assertThat(ligneDe(solde, un)).isEqualTo("30000 60000 pending");
+    payer(solde, "2045-10-31");
+    assertThat(du(un)).as("le compte du salarié est soldé").isEqualTo("0");
+    assertThat(asUser("SELECT difference::bigint || ' ' || status FROM gl_subledger_reconciliation('2045-10-31') WHERE area = 'PAY_NET'")).isEqualTo("0 pass");
+    assertThat(asUser("SELECT payroll_run_payment_status('" + mai + "')->>'recovered'")).isEqualTo("60000.00");
+  }
+
+  @Test
+  @DisplayName("V631 H2 — net entièrement repris : rien à virer ni à comptabiliser, la ligne se clôt et s'annule")
+  void netEntierementRepris() throws SQLException {
+    String banque = banque();
+    String un = salarie(100000);
+    owner("UPDATE employees SET payment_method = 'cheque' WHERE id = '" + un + "'");
+    String initial = cycle("2046-01");
+    asUser("SELECT generate_payroll_lines('" + initial + "')::text");
+    approuverEtComptabiliser(initial);
+    owner("INSERT INTO hr_payroll_components (tenant_id, code, label, kind, calculation_method, amount, effective_from, active)"
+        + " VALUES ('" + A + "', 'oubli-632', 'Retenue oubliée', 'deduction', 'fixed', 95000, '2046-01-01', true);"
+        + "INSERT INTO hr_employee_payroll_components (tenant_id, employee_id, component_id, effective_from, effective_to)"
+        + " SELECT '" + A + "', '" + un + "', id, '2046-01-01', '2046-01-31' FROM hr_payroll_components WHERE tenant_id = '" + A + "' AND code = 'oubli-632'");
+    String regul = asUser("SELECT create_payroll_regularization('" + initial + "', '2046-02-10', 'Retenue de janvier oubliée')::text");
+    asUser("SELECT generate_payroll_lines('" + regul + "')::text");
+    approuverEtComptabiliser(regul);
+
+    String batch = lot(initial, banque, "2046-02-15", "NULL");
+    assertThat(ligneDe(batch, un)).isEqualTo("0 90000 pending");
+    payer(batch, "2046-02-15");
+    assertThat(texte("SELECT status || ' ' || (journal_entry_id IS NULL) FROM payroll_payment_lines WHERE batch_id = '" + batch + "' AND employee_id = '" + un + "'"))
+        .isEqualTo("paid true");
+    assertThat(du(un)).isEqualTo("-5000");
+    String ligne = texte("SELECT id::text FROM payroll_payment_lines WHERE batch_id = '" + batch + "' AND employee_id = '" + un + "'");
+    asUser(APPROVER, "SELECT cancel_payroll_payment('" + ligne + "', 'Reprise contestée', '2046-02-20')::text");
+    assertThat(proposition(initial, un)).as("la reprise annulée redevient à proposer").isEqualTo("90000 95000 90000");
+  }
+
+  private static String lot(String run, String banque, String date, String reprises) throws SQLException {
+    return asUser("SELECT create_payroll_payment_batch('" + run + "', '" + banque + "', NULL, '" + date + "', NULL, " + reprises + "::jsonb)::text");
+  }
+
+  private static void payer(String lot, String date) throws SQLException {
+    asUser(APPROVER, "SELECT approve_payroll_payment_batch('" + lot + "')::text");
+    asUser("SELECT record_payroll_payment_results('" + lot + "', (SELECT jsonb_agg(jsonb_build_object('line_id', l->>'id', 'status', 'paid'))"
+        + " FROM jsonb_array_elements(list_payroll_payment_batches(NULL)) b, jsonb_array_elements(b->'lines') l WHERE b->>'id' = '" + lot + "'), '" + date + "')::text");
+  }
+
+  private static String ligneDe(String lot, String salarie) {
+    return texte("SELECT amount::bigint || ' ' || recovery_amount::bigint || ' ' || status FROM payroll_payment_lines WHERE batch_id = '" + lot + "' AND employee_id = '" + salarie + "'");
+  }
+
+  private static String proposition(String run, String salarie) throws SQLException {
+    return asUser("SELECT net::bigint || ' ' || overpaid::bigint || ' ' || proposed::bigint FROM payroll_payment_proposal('" + run + "') WHERE employee_id = '" + salarie + "'");
+  }
+
+  /** Solde du compte de net à payer du salarié, au grand livre. */
+  private static String du(String salarie) {
+    return texte("SELECT COALESCE(sum(l.credit - l.debit), 0)::bigint::text FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id"
+        + " JOIN gl_accounts g ON g.id = l.account_id WHERE l.employee_id = '" + salarie + "' AND g.code = '422' AND e.status IN ('posted', 'reversed')");
+  }
+
   private static String banque() {
     String existante = texte("SELECT b.id FROM bank_accounts b JOIN gl_accounts g ON g.id = b.gl_account_id WHERE b.tenant_id = '" + A + "' AND g.code = '521'");
     if (existante != null) return existante;
