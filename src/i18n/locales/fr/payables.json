@@ -489,7 +489,8 @@
     "accept_variance_q": "Motif de l'acceptation de l'écart entre la facture, la réception et la commande",
     "variance_accepted": "Écart accepté",
     "on_behalf_of": " · au nom de {{name}}",
-    "col_decided_by": "Décidé par"
+    "col_decided_by": "Décidé par",
+    "tab_deposited": "Factures déposées"
   },
   "suppliers": {
     "breadcrumb_group": "Achats et fournisseurs",

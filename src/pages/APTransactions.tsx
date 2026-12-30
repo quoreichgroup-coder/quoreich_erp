@@ -935,7 +935,7 @@ function APTransactionsContent() {
       <Tabs value={tab} onValueChange={(v) => setAddress({ tab: v, batch: null })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="invoices">{tr("payables:transactions.tab_invoices", { count: invoices.length })}</TabsTrigger>
-          {portal.visible && <TabsTrigger value="portal">{tr("procurement:portal.deposited_invoices")}{portal.pending > 0 && ` (${portal.pending})`}</TabsTrigger>}
+          {portal.visible && <TabsTrigger value="portal">{tr("payables:transactions.tab_deposited")}{portal.pending > 0 && ` (${portal.pending})`}</TabsTrigger>}
           <TabsTrigger value="batches">{tr("payables:batches.tab")}</TabsTrigger>
           <TabsTrigger value="payments">{tr("payables:transactions.tab_payments")}</TabsTrigger>
           {canProposals && <TabsTrigger value="proposals">{tr("payables:proposals.tab")}</TabsTrigger>}

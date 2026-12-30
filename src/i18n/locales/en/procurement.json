@@ -1479,7 +1479,6 @@
     "notify_named": "Notify {{name}} by email",
     "on_portal": "sent on the portal",
     "answers": "Supplier answers",
-    "deposited_invoices": "Submitted invoices",
     "search": "Search a supplier or a document",
     "no_answer": "No answer received on the portal.",
     "document": "Document",

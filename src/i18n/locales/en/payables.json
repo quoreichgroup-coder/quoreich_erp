@@ -489,7 +489,8 @@
     "accept_variance_q": "Reason for accepting the variance between the invoice, the receipt and the order",
     "variance_accepted": "Variance accepted",
     "on_behalf_of": " · on behalf of {{name}}",
-    "col_decided_by": "Decided by"
+    "col_decided_by": "Decided by",
+    "tab_deposited": "Submitted invoices"
   },
   "suppliers": {
     "breadcrumb_group": "Purchasing and suppliers",
