@@ -39,7 +39,7 @@
 - Base : `CrmChaineFiableIT` (scénario `crm-chaine-fiable.sql`), `SchemaMigrationIT`, `IsolationSocietesIT`.
 - API : `StocksCrmAssetsApiIT`.
 - Écrans simulés : `crm-chaine-fiable.spec.ts` (1440, 768, 390 et 320 px), `crm-link-review.spec.ts`.
-- Parcours connectés 60 et 61 : le 60 est adapté. **Ni l'un ni l'autre n'a été rejoué** sur une vraie base.
+- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V622). Le 60 vérifie que la commande confirmée gagne l'affaire. **Pas encore rejoués dans le nuage.**
 
 ## Suite
 

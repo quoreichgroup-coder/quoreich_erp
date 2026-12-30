@@ -64,6 +64,19 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   expect(convertedOrder.ok(), await convertedOrder.text()).toBeTruthy();
   await expect(crmDialog.getByText(/Bon de commande SO-/)).toBeVisible();
 
+  // V622 : la commande confirmée gagne l'affaire, sans saisie dans le CRM ; l'affaire close est verrouillée.
+  obs.etape("confirmer la commande issue du CRM : affaire gagnée");
+  await page.goto("/sales/transactions");
+  await page.getByRole("tab", { name: /^Commandes/ }).click();
+  const crmOrder = page.getByRole("row").filter({ hasText: crmClient });
+  await crmOrder.getByRole("button", { name: "Confirmer" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirmer", exact: true }).click();
+  await expect(crmOrder).toContainText("Confirmée");
+  await page.goto("/crm/opportunities");
+  await page.getByText(opportunity, { exact: true }).click();
+  await expect(page.getByRole("dialog").getByText("Gagné", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("dialog").getByTestId("crm-closed-notice")).toBeVisible();
+
   obs.etape("créer un devis numéroté par la base");
   await page.goto("/sales/transactions");
   await page.getByRole("button", { name: "Nouveau devis" }).click();
