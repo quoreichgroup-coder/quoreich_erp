@@ -90,3 +90,4 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [66 — Lots de saisie : livres auxiliaires et grand livre](66-lots-de-saisie-auxiliaires-et-grand-livre.md) : plan soumis au propriétaire (modèle Sage 300, sans statut), Comptes clients d'abord.
 - [70 — Numérotation des comptes généraux](70-numerotation-des-comptes-generaux.md) : longueur par société, zéros automatiques, complément contrôlé d'un plan existant (V530 à V533).
 - [75 — Vitesse et montée en charge](75-vitesse-et-montee-en-charge.md) : règles d'accès lues une fois par requête, index, essai jusqu'à 200 utilisateurs (V600).
+- [76 — Contrôles des achats et des factures fournisseurs](76-controles-achats-et-fournisseurs.md) : auteur et modificateurs, dérogation au rapprochement, double contrôle bancaire, mode par défaut (V610 à V614).

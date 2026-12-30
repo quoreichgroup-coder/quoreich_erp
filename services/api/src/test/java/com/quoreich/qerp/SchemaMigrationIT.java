@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "601";
+  private static final String DERNIERE_MIGRATION = "614";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -497,6 +497,8 @@ class SchemaMigrationIT {
           "request_company_dump", "request_company_load", "decide_company_load", "cancel_backup_request", "backup_overview", // V413
           "production_order", // V381
           "check_availability_on_production_order", // V384
+          "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
+          "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
           "revalue_receipt_layers", // V551
           "stock_account_values", "stock_permanent_at", "stock_account_reconciliation", "guard_stock_accounting_mode",
           "preview_stock_accounting_mode", "set_stock_accounting_mode", // V570
@@ -1471,6 +1473,12 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          "purchase_requisitions/trg_a0_document_author", "purchase_orders/trg_a0_document_author", "ap_invoices/trg_a0_document_author",
+          "goods_receipts/trg_a0_document_author", "requisition_lines/trg_document_editor", "po_lines/trg_document_editor",
+          "ap_invoice_lines/trg_document_editor", "purchase_requisition_analytics/trg_document_editor", "purchase_order_analytics/trg_document_editor",
+          "ap_invoice_analytics/trg_document_editor", "requisition_line_analytics/trg_document_editor", "po_line_analytics/trg_document_editor",
+          "ap_invoice_line_analytics/trg_document_editor", "procurement_settings/trg_guard_approval_separation", "ap_general_settings/trg_guard_approval_separation", "tenants/trg_seed_ap_general_settings", "procurement_settings/trg_guard_bank_dual_control",
+          "ap_general_settings/trg_sync_ap_default_payment_method", // V610 à V614
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
           "inventory_settings/trg_guard_stock_accounting_mode", // V570
           "inventory_settings/trg_guard_stock_opening_account", // V571
