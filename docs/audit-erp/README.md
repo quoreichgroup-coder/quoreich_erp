@@ -95,3 +95,4 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [77 — Comptes bancaires des fournisseurs et délégation des approbations](77-comptes-bancaires-et-delegation.md) : compte masqué, droit de le voir, remplaçant d'un approbateur (V616 et V617).
 - [76 — Contrôles des achats et des factures fournisseurs](76-controles-achats-et-fournisseurs.md) : auteur et modificateurs, dérogation au rapprochement, double contrôle bancaire, mode par défaut, rappel par l'auteur (V610 à V615).
 - [78 — Solder une commande livrée en partie](78-solder-une-commande.md) : reliquat clos avec un motif, par ligne, réouverture (V618).
+- [79 — Écrans Achats et import](79-ecrans-achats-et-import.md) : listes, adresses, panneaux, dossiers d'import en onglets, date de départ (V619).

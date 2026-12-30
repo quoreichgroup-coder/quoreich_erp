@@ -67,6 +67,15 @@ class SuiviExpeditionsIT {
         + " || ' ' || COALESCE(vessel, '-') FROM import_files WHERE id = '" + file + "'");
   }
 
+  /** V619 : date de départ du dossier et sa nature, lues comme l'écran. */
+  private static String depart(String file) throws SQLException {
+    return asUser("SELECT COALESCE(departure_date::text, '-') || ' ' || COALESCE(departure_class, '-') FROM shipment_tracking_status WHERE import_file_id = '" + file + "'");
+  }
+
+  private static void departEn(String file, String nature, String date) throws SQLException {
+    asUser("INSERT INTO shipment_events (tenant_id, import_file_id, event_code, event_class, event_at) VALUES ('" + T + "', '" + file + "', 'DEPARTED', '" + nature + "', '" + date + "') RETURNING id::text");
+  }
+
   @Test
   @DisplayName("dossier depuis la commande, événements, ETA et retard, import de fichier de suivi, chronologie")
   void suivi() throws SQLException {
@@ -86,12 +95,24 @@ class SuiviExpeditionsIT {
     assertThat(etat(file)).isEqualTo("open 2031-06-30 2031-06-30 - -");
     assertThatThrownBy(() -> asUser("SELECT create_import_file_from_po('" + PO + "')::text")).hasMessageContaining("appartient déjà");
 
+    assertThat(depart(file)).as("aucun départ connu").isEqualTo("- -");
+    owner("UPDATE import_files SET etd = '2031-05-02' WHERE id = '" + file + "'");
+    assertThat(depart(file)).as("sans événement : date du dossier").isEqualTo("2031-05-02 estimated");
+    departEn(file, "planned", "2031-05-06");
+    assertThat(depart(file)).isEqualTo("2031-05-06 planned");
+    departEn(file, "estimated", "2031-05-09");
+    departEn(file, "estimated", "2031-05-08");
+    assertThat(depart(file)).as("dernière estimation, même plus tôt").isEqualTo("2031-05-08 estimated");
+
     asUser("INSERT INTO shipment_events (tenant_id, import_file_id, event_code, event_class, event_at, location, vessel, container_number)"
         + " VALUES ('" + T + "', '" + file + "', 'DEPARTED', 'actual', '2031-05-10', 'CNNGB', 'MSC ANNA', 'mscu 1234567') RETURNING id::text");
     assertThat(etat(file)).as("départ réel : en transit, navire repris").isEqualTo("in_transit 2031-06-30 2031-06-30 - MSC ANNA");
     asUser("INSERT INTO shipment_events (tenant_id, import_file_id, event_code, event_class, event_at) VALUES ('" + T + "', '" + file + "', 'ARRIVED', 'estimated', '2031-07-05') RETURNING id::text");
     assertThat(etat(file)).as("nouvelle ETA, ETA initiale gardée").isEqualTo("in_transit 2031-07-05 2031-06-30 - MSC ANNA");
     assertThat(asUser("SELECT tracking_state || ' ' || delay_days FROM shipment_tracking_status WHERE import_file_id = '" + file + "'")).isEqualTo("delayed 5");
+    assertThat(depart(file)).as("le départ réel l'emporte").isEqualTo("2031-05-10 actual");
+    departEn(file, "actual", "2031-06-02");
+    assertThat(depart(file)).as("le second départ d'un transbordement ne remplace pas le premier").isEqualTo("2031-05-10 actual");
     assertThatThrownBy(() -> asUser("INSERT INTO shipment_events (tenant_id, import_file_id, event_code, event_at, container_number) VALUES ('" + T + "', '" + file + "', 'LOADED', '2031-05-09', 'ABC123') RETURNING id::text"))
         .hasMessageContaining("container_number");
 
@@ -111,6 +132,6 @@ class SuiviExpeditionsIT {
         .isEqualTo("arrived 4 CUSTOMS_RELEASED");
 
     assertThat(asUser("SELECT string_agg(event_code, ' ' ORDER BY event_at, event_code) FROM shipment_timeline('" + file + "')"))
-        .isEqualTo("PO_ORDERED DEPARTED TRANSSHIPMENT DELIVERY_PLANNED ARRIVED ARRIVED CUSTOMS_RELEASED");
+        .isEqualTo("PO_ORDERED DEPARTED DEPARTED DEPARTED DEPARTED TRANSSHIPMENT DEPARTED DELIVERY_PLANNED ARRIVED ARRIVED CUSTOMS_RELEASED");
   }
 }

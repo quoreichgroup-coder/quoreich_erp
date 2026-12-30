@@ -90,3 +90,19 @@ The remainder leaves the follow-up, the projected stock and the committed budget
 Does the supplier deliver after all? In **Purchase orders**, select **Reopen remainder**, then receive the goods.
 
 Nothing was received? Cancel the order instead of closing it.
+
+## 9. Find a document and follow an import
+
+Open **Procurement → Transactions**.
+
+1. Choose the tab, then type a number or a name in the search box. Accents do not matter.
+2. Click the row: the document opens on the right. Copy the page address to come back to it or send it to a colleague.
+
+For an import, open the **Import files** tab.
+
+1. Click a counter, for example **Late** or **To clear customs**: the list shows only those files.
+2. Open a file. The current step and the next action are at the top.
+3. Record departure and arrival in **Tracking**, and costs in **Costs and customs**.
+4. Drop the bill of lading or the invoice in **Documents**, then select **Attach**.
+
+"Estimated" or "Planned" under a departure date means the actual departure is not recorded yet.

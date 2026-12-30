@@ -90,3 +90,19 @@ Le reste sort du suivi, du stock prévu et du budget engagé. Ce qui est reçu r
 Le fournisseur livre finalement ? Dans **Commandes fournisseurs**, choisissez **Rouvrir le reliquat**, puis réceptionnez.
 
 Rien n'a été reçu ? Annulez la commande au lieu de la solder.
+
+## 9. Retrouver une pièce et suivre un import
+
+Ouvrez **Approvisionnement → Transactions**.
+
+1. Choisissez l'onglet, puis tapez un numéro ou un nom dans la recherche. Les accents ne comptent pas.
+2. Cliquez sur la ligne : la pièce s'ouvre à droite. Copiez l'adresse de la page pour y revenir ou l'envoyer à un collègue.
+
+Pour un import, ouvrez l'onglet **Dossiers d'import**.
+
+1. Cliquez sur un compteur, par exemple **En retard** ou **À dédouaner** : la liste ne montre que ces dossiers.
+2. Ouvrez un dossier. L'étape en cours et la prochaine action sont en haut.
+3. Enregistrez le départ et l'arrivée dans **Suivi**, les frais dans **Coûts et douane**.
+4. Glissez le connaissement ou la facture dans **Documents**, puis cliquez sur **Joindre**.
+
+« Estimé » ou « Prévu » sous une date de départ signifie que le départ réel n'est pas encore enregistré.
