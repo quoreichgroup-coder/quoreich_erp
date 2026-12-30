@@ -2281,6 +2281,10 @@
             },
             {
               "type": "p",
+              "text": "In “Contacts”, one email belongs to one person. “Propose as customer” sends the prefilled record to the “Customers to validate” tab, where an authorised person creates it, links it to an existing customer or rejects it. “Merge” combines duplicates and “Anonymize” erases a person without touching their opportunities."
+            },
+            {
+              "type": "p",
               "text": "“Reminders and activities” lists what is to do and overdue."
             },
             {

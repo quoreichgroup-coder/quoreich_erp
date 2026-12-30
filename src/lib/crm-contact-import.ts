@@ -69,6 +69,17 @@ export function markDuplicateContactEmails(rows: ParsedContactRow[]): ParsedCont
   });
 }
 
+/** `existing` : e-mail en minuscules → nom du contact qui le porte déjà dans la société. */
+export function markExistingContactEmails(rows: ParsedContactRow[], existing: ReadonlyMap<string, string>): ParsedContactRow[] {
+  return rows.map((parsed) => {
+    const name = existing.get(parsed.row.email?.trim().toLowerCase() ?? "");
+    return name ? { ...parsed, errors: [...parsed.errors, tr("crm:import.error_existing_email", { name })] } : parsed;
+  });
+}
+
+export const contactEmails = (contacts: { email: string | null; full_name: string }[]) =>
+  new Map(contacts.filter((c) => c.email?.trim()).map((c) => [c.email!.trim().toLowerCase(), c.full_name]));
+
 export function summarizeContactRows(rows: ParsedContactRow[]) {
   const valid = rows.filter((r) => r.errors.length === 0);
   const invalid = rows.filter((r) => r.errors.length > 0);

@@ -30,7 +30,7 @@ test("CRM contacts : CRUD, import, exports et actions groupées", async ({ page 
   let dialog = page.getByRole("dialog");
   await dialog.locator("input").nth(0).fill(original);
   await dialog.locator("input").nth(1).fill(`${RUN.toLowerCase()}@example.com`);
-  await dialog.locator("input").nth(3).fill("Quoreich E2E");
+  await dialog.getByLabel("Société", { exact: true }).fill("Quoreich E2E");
   await dialog.getByRole("combobox", { name: "Source" }).click();
   await page.getByRole("option", { name: "Recommandation" }).click();
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
@@ -63,10 +63,10 @@ test("CRM contacts : CRUD, import, exports et actions groupées", async ({ page 
   const importedRow = page.getByRole("row").filter({ hasText: imported });
   await editedRow.getByRole("checkbox").check();
   await importedRow.getByRole("checkbox").check();
-  await page.getByRole("combobox").last().click();
+  await page.getByRole("combobox", { name: "Changer le statut de la sélection" }).click();
   await page.getByRole("option", { name: "Inactif" }).click();
-  await expect(editedRow).toContainText("inactive");
-  await expect(importedRow).toContainText("inactive");
+  await expect(editedRow).toContainText("Inactif");
+  await expect(importedRow).toContainText("Inactif");
   await importedRow.getByRole("checkbox").check();
   await page.getByTitle("Supprimer la sélection").click();
   await confirmerAction(page);
@@ -74,6 +74,72 @@ test("CRM contacts : CRUD, import, exports et actions groupées", async ({ page 
   await editedRow.getByTitle("Supprimer").click();
   await confirmerAction(page);
   await expect(editedRow).toHaveCount(0);
+  expect(obs.inattendus(), JSON.stringify(obs.incidents, null, 2)).toEqual([]);
+  await obs.joindre(test.info());
+});
+
+test("CRM : e-mail unique, client proposé puis validé, affaire rattachée, fusion et anonymisation", async ({ page }) => {
+  const obs = surveiller(page);
+  const tag = `${RUN}${Date.now().toString(36)}`;
+  const [contact, twin, customer, deal] = [`${tag} Awa`, `${tag} Awa bis`, `${tag} Forages`, `${tag} forage`];
+  const email = `${tag.toLowerCase()}@example.com`;
+  const fiche = page.getByRole("dialog");
+  const creer = async (nom: string, adresse: string, societe = "") => {
+    await page.getByRole("button", { name: "Nouveau", exact: true }).click();
+    await fiche.getByLabel("Nom complet *").fill(nom);
+    await fiche.getByLabel("Email", { exact: true }).fill(adresse);
+    await fiche.getByLabel("Société", { exact: true }).fill(societe);
+    await fiche.getByRole("button", { name: "Enregistrer" }).click();
+  };
+  await page.goto("/crm/contacts");
+  await creer(contact, email, customer);
+  await expect(fiche).toBeHidden();
+  obs.refusAttendu(/est déjà celui du contact/);
+  await creer(twin, email.toUpperCase());
+  await expect(page.getByText(`est déjà celui du contact « ${contact} »`)).toBeVisible();
+  await fiche.getByLabel("Email", { exact: true }).fill("");
+  await fiche.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(fiche).toBeHidden();
+
+  await page.getByRole("button", { name: contact, exact: true }).click();
+  await fiche.getByRole("button", { name: "Proposer comme client" }).click();
+  await expect(fiche.getByLabel("Nom du client *")).toHaveValue(customer);
+  await fiche.getByRole("button", { name: "Envoyer à la validation" }).click();
+  await expect(fiche).toBeHidden();
+  await page.getByRole("tab", { name: /Clients à valider/ }).click();
+  await page.getByRole("button", { name: `Traiter ${customer}` }).click();
+  await fiche.getByRole("button", { name: "Confirmer" }).click();
+  await expect(fiche).toBeHidden();
+  await page.getByRole("tab", { name: "Contacts", exact: true }).click();
+  const row = page.getByRole("row").filter({ has: page.getByRole("button", { name: contact, exact: true }) });
+  await expect(row.getByRole("cell", { name: customer, exact: true })).toHaveCount(2); // société et client
+
+  await page.goto("/crm/opportunities");
+  await page.getByRole("button", { name: "Nouvelle", exact: true }).click();
+  await fiche.locator("#crm-opportunity-name").fill(deal);
+  await fiche.locator("#crm-opportunity-contact").click();
+  await page.getByRole("option", { name: new RegExp(`^${contact} · `) }).click();
+  await fiche.getByRole("button", { name: "Créer l’opportunité" }).click();
+  await expect(fiche).toBeHidden();
+  await page.getByRole("button", { name: deal, exact: true }).click();
+  await fiche.getByRole("tab", { name: "Conversion" }).click();
+  await expect(fiche.locator("#crm-quote-customer")).toHaveText(customer);
+
+  await page.goto("/crm/contacts");
+  await page.getByLabel(/Rechercher nom/).fill(tag);
+  for (const nom of [contact, twin]) await page.getByRole("checkbox", { name: `Sélectionner ${nom}`, exact: true }).check();
+  await page.getByRole("button", { name: "Fusionner" }).click();
+  await expect(fiche.getByRole("radio", { name: new RegExp(customer) })).toBeChecked();
+  await fiche.getByRole("button", { name: "Fusionner" }).click();
+  await expect(page.getByRole("button", { name: twin, exact: true })).toHaveCount(0);
+
+  await page.getByRole("button", { name: contact, exact: true }).click();
+  await fiche.getByRole("button", { name: "Anonymiser" }).click();
+  const motif = page.getByRole("dialog").filter({ hasText: "sans retour possible" });
+  await motif.getByRole("textbox").fill("Essai de bout en bout");
+  await motif.getByRole("button", { name: "Confirmer" }).click();
+  await expect(page.getByText("Contact anonymisé", { exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: contact, exact: true })).toHaveCount(0);
   expect(obs.inattendus(), JSON.stringify(obs.incidents, null, 2)).toEqual([]);
   await obs.joindre(test.info());
 });

@@ -4,7 +4,7 @@ import {
   normalizeContactRow,
   summarizeContactRows,
   ALLOWED_CONTACT_STATUS,
-  markDuplicateContactEmails,
+  contactEmails, markDuplicateContactEmails, markExistingContactEmails,
 } from "@/lib/crm-contact-import";
 
 const CSV_OK = [
@@ -112,5 +112,11 @@ describe("crm-contact-import — récapitulatif avant import", () => {
     const second = normalizeContactRow({ full_name: "Awa bis", email: "AWA@example.com" }, 3, source);
     expect(first.errors).toEqual([]);
     expect(markDuplicateContactEmails([first, second]).every((row) => row.errors.length > 0)).toBe(true);
+  });
+
+  it("signale un e-mail déjà porté par un contact de la société", () => {
+    const existing = contactEmails([{ email: " Awa@Example.com ", full_name: "Awa Diop" }, { email: null, full_name: "Sans e-mail" }]);
+    const rows = [normalizeContactRow({ full_name: "A.", email: "awa@example.COM" }, 2, source), normalizeContactRow({ full_name: "Sans e-mail" }, 3, source)];
+    expect(markExistingContactEmails(rows, existing).map((r) => r.errors)).toEqual([["Email déjà utilisé par Awa Diop"], []]);
   });
 });

@@ -81,7 +81,8 @@
     "line": "Ligne",
     "errors": "Erreurs",
     "create_locked": "Action verrouillée — rôle requis pour créer.",
-    "error_source": "Source inconnue : {{source}}"
+    "error_source": "Source inconnue : {{source}}",
+    "error_existing_email": "Email déjà utilisé par {{name}}"
   },
   "audit": {
     "masked_fields": "Champs masqués (rôle « view_sensitive » requis) : {{fields}}.",
@@ -148,7 +149,12 @@
     "settings_saved": "Réglages du CRM enregistrés",
     "opportunity_closed": "Affaire perdue ou archivée : rouvrez-la avant de créer un devis",
     "valid_until_in_past": "La validité du devis est déjà passée",
-    "list_saved": "Liste enregistrée"
+    "list_saved": "Liste enregistrée",
+    "contact_refused": "Contact introuvable ou droit insuffisant",
+    "customer_proposed": "Client proposé à la validation",
+    "proposal_decided": "Proposition traitée",
+    "contacts_merged": "Contacts fusionnés",
+    "contact_anonymized": "Contact anonymisé"
   },
   "contacts": {
     "pdf_subtitle_one": "{{count}} contact(s) · filtre: {{filter}}",
@@ -162,7 +168,7 @@
     "page_summary_other": "{{count}} contact(s) · page {{page}} / {{total}}",
     "title": "Contacts CRM",
     "breadcrumb": "Contacts",
-    "description": "Recherchez, filtrez et gérez votre base de contacts. Actions soumises à la matrice RBAC CRM.",
+    "description": "Recherchez, complétez et rattachez vos contacts à leurs clients.",
     "search": "Rechercher nom, email, société, téléphone…",
     "filter_status": "Filtrer par statut",
     "all_statuses": "Tous les statuts",
@@ -184,7 +190,15 @@
     "next": "Suiv.",
     "edit_contact": "Modifier le contact",
     "full_name": "Nom complet *",
-    "position": "Fonction"
+    "position": "Fonction",
+    "owner": "Commercial",
+    "filter_owner": "Filtrer par commercial",
+    "all_owners": "Tous les commerciaux",
+    "assign": "Affecter à…",
+    "duplicates_one": "{{count}} e-mail sert à plusieurs contacts.",
+    "duplicates_other": "{{count}} e-mails servent à plusieurs contacts.",
+    "show_duplicates": "Voir les doublons",
+    "show_all": "Voir tous les contacts"
   },
   "status": {
     "active": "Actif",
@@ -272,7 +286,7 @@
     "tab_overdue": "En retard ({{n}})",
     "tab_done": "Terminés ({{n}})",
     "empty": "Aucun rappel.",
-    "table": "Données du module financier",
+    "table": "Rappels et activités du CRM",
     "due": "Échéance",
     "subject": "Sujet",
     "type": "Type",
@@ -459,7 +473,9 @@
     "quote_validity_days": "Validité d'un devis (jours)",
     "days_range": "Entre 1 et 365 jours.",
     "save": "Enregistrer les règles",
-    "unavailable": "Les règles de vente n'ont pas pu être lues."
+    "unavailable": "Les règles de vente n'ont pas pu être lues.",
+    "unique_contact_email": "Un e-mail par contact",
+    "unique_contact_email_help": "Refuse un deuxième contact avec le même e-mail, à la saisie comme à l'import."
   },
   "source": {
     "referral": "Recommandation",
@@ -501,5 +517,54 @@
     "unavailable": "Les listes du CRM ne se chargent pas. Rechargez la page.",
     "numbering": "Le numéro des affaires (AFF-…) se règle dans",
     "numbering_link": "Numérotation des pièces"
+  },
+  "customer": {
+    "label": "Client",
+    "prospect": "Prospect",
+    "search": "Rechercher un client",
+    "none_found": "Aucun client trouvé.",
+    "refine": "{{shown}} clients sur {{n}} : précisez la recherche.",
+    "propose": "Proposer comme client",
+    "propose_again": "Modifier la proposition de client",
+    "propose_title": "Proposer un nouveau client",
+    "propose_help": "Une personne qui gère les fiches clients validera cette proposition.",
+    "send": "Envoyer à la validation",
+    "name": "Nom du client *",
+    "email": "Email",
+    "phone": "Téléphone",
+    "address": "Adresse",
+    "tax_id": "N° fiscal (IFU, NIF)",
+    "note": "Note pour la validation",
+    "payment_terms": "Délai de paiement (jours)",
+    "credit_limit": "Limite de crédit ({{currency}})"
+  },
+  "proposals": {
+    "tab": "Clients à valider ({{n}})",
+    "empty": "Aucun client à valider.",
+    "unavailable": "Les propositions n'ont pas pu être lues.",
+    "right_required": "La validation demande le droit de gérer les fiches clients.",
+    "from": "Contact : {{contact}} · proposé par {{by}} le {{date}}",
+    "matches": "Ressemble à : {{names}}",
+    "process": "Traiter",
+    "process_named": "Traiter {{name}}",
+    "dialog_title": "Client proposé : {{name}}",
+    "dialog_help": "Le contact {{contact}} et ses affaires ouvertes sans client seront rattachés au client retenu.",
+    "decision": "Décision",
+    "create": "Créer la fiche client",
+    "link": "Rattacher à un client existant",
+    "reject": "Refuser",
+    "reason": "Motif du refus *"
+  },
+  "merge": {
+    "action": "Fusionner",
+    "title": "Fusionner {{n}} contacts",
+    "keep": "Fiche à garder",
+    "help": "Choisissez la fiche à garder. Elle reçoit les affaires, les activités et les valeurs qui lui manquent. Les autres fiches sont supprimées.",
+    "submit": "Fusionner"
+  },
+  "anonymize": {
+    "action": "Anonymiser",
+    "ask": "Anonymiser « {{name}} » ? Le nom, les coordonnées, les notes et le texte de ses activités seront effacés, sans retour possible. Les affaires restent. Indiquez le motif :",
+    "done": "Contact anonymisé : sa fiche ne se modifie plus."
   }
 }

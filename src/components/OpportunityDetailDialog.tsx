@@ -1,7 +1,5 @@
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from "@/components/ui/dialog";
@@ -14,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarClock, MessageSquare, Plus, Trash2, CheckCircle2, Download, ArrowRight, Lock, RotateCcw } from "lucide-react";
 import {
-  useCrmOpportunities, useCrmContacts, useCrmActivities,
+  useCrmOpportunities, useCrmContacts, useCrmCustomers, useCrmActivities,
   useUpsertOpportunity, type OpportunityInput, useCreateActivity, useDeleteOpportunity,
   useMyCrmRoles, useCrmLists, useCrmSettings, useReopenOpportunity, useConvertQuoteToSo, useQuoteForOpportunity, useLogCrmExport,
 } from "@/hooks/use-crm-data";
@@ -22,12 +20,10 @@ import { CrmConversionLinkReview } from "@/components/CrmConversionLinkReview";
 import { CrmQuoteForm } from "@/components/crm/CrmQuoteForm";
 import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
 import { useMySalesRoles } from "@/hooks/use-sales-data";
-import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { actionTooltip, opportunityAmount } from "@/lib/crm-roles";
 import { isClosedStage } from "@/lib/crm-lists";
 import { exportQuotePdf, exportQuoteCsv, type QuoteExportData } from "@/lib/crm-quote-export";
-import { apiGet, isApiEnabled } from "@/api/client";
 import { formatDateTime } from "@/lib/locale-format";
 import { Trans, useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -49,7 +45,6 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
   useTranslation("crm");
   const perms = useMyCrmRoles();
   const salesPerms = useMySalesRoles();
-  const { data: tenantId } = useTenantId();
   const { data: opps = [] } = useCrmOpportunities();
   const { data: contacts = [] } = useCrmContacts();
   const { data: activities = [] } = useCrmActivities(opportunityId);
@@ -64,21 +59,7 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
   const { data: settings } = useCrmSettings();
   const { label, options, openStages, probability } = useCrmLists();
 
-  const { data: customers = [] } = useQuery({
-    queryKey: ["crm-conversion-customers", tenantId],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<{ id: string; name: string }[]>("/api/v1/crm/customers"), error: null } : await supabase
-        .from("customers")
-        .select("id,name")
-        .eq("tenant_id", tenantId!)
-        .order("name", { ascending: true })
-        .limit(500);
-      if (error) throw error;
-      return (data ?? []) as { id: string; name: string }[];
-    },
-    enabled: Boolean(open && tenantId),
-  });
-
+  const { data: customers = [] } = useCrmCustomers(open);
 
   const [tab, setTab] = useState("details");
   const [draft, setDraft] = useState<OpportunityInput>({});
@@ -356,7 +337,7 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
               ) : settings === undefined ? (
                 <p className="text-[11px] text-muted-foreground">{tr("crm:shared.loading")}</p>
               ) : (
-                <CrmQuoteForm key={`${opp.currency}-${opp.amount}`} opportunity={opp} customers={customers} validityDays={settings?.quote_validity_days ?? 30} />
+                <CrmQuoteForm key={`${opp.currency}-${opp.amount}-${contact?.customer_id ?? ""}`} opportunity={opp} contactCustomerId={contact?.customer_id ?? null} customers={customers} validityDays={settings?.quote_validity_days ?? 30} />
               )}
             </section>
 

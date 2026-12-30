@@ -2281,6 +2281,10 @@
             },
             {
               "type": "p",
+              "text": "Dans « Contacts », un e-mail ne sert qu'à une personne. « Proposer comme client » envoie la fiche préremplie dans l'onglet « Clients à valider », où une personne habilitée la crée, la rattache à un client existant ou la refuse. « Fusionner » réunit des doublons et « Anonymiser » efface une personne sans toucher à ses affaires."
+            },
+            {
+              "type": "p",
               "text": "« Rappels et activités » liste ce qui est à faire et en retard."
             },
             {

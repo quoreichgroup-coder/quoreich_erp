@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useCrmSettings, useSaveCrmSettings, type CrmSettings } from "@/hooks/use-crm-data";
 
-const SWITCHES = ["win_on_order", "won_requires_quote", "lost_reason_required", "colleagues_visible"] as const;
+const SWITCHES = ["win_on_order", "won_requires_quote", "lost_reason_required", "colleagues_visible", "unique_contact_email"] as const;
 
 /** Règles de vente de la société : lues et appliquées par la base (crm_settings, V620). */
 export function CrmRulesCard() {

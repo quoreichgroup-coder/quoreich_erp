@@ -101,6 +101,18 @@ class StocksCrmAssetsApiIT {
     String ids = PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg('\"' || id || '\"', ',') FROM crm_contacts WHERE full_name LIKE '% API'");
     envoyer("/api/v1/crm/contacts/bulk-update", "{\"ids\":[" + ids + "],\"patch\":{\"status\":\"inactive\"}}", 200);
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name LIKE '% API' AND status = 'inactive'")).isEqualTo(2);
+    // V625, V626 — e-mail unique (tout ou rien), client proposé puis validé, fusion, anonymisation.
+    envoyer("/api/v1/crm/contacts/import", "{\"rows\":[{\"full_name\":\"Jamais API\"},{\"full_name\":\"Double API\",\"email\":\"AWA@exemple.invalid\"}]}", 422);
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name = 'Jamais API'")).isZero();
+    String awa = PostgresFixture.textAsAdmin(DATABASE, "SELECT id FROM crm_contacts WHERE full_name = 'Awa API'");
+    String moussa = PostgresFixture.textAsAdmin(DATABASE, "SELECT id FROM crm_contacts WHERE full_name = 'Moussa API'");
+    String proposition = envoyer("/api/v1/crm/actions/crm_customer_propose", "{\"_contact_id\":\"" + awa + "\",\"_data\":{\"name\":\"Client API\"}}", 200).asString();
+    assertThat(envoyer("/api/v1/crm/actions/crm_customer_proposals_read", "{}", 200).at("/proposals/0/name").asString()).isEqualTo("Client API");
+    String client = envoyer("/api/v1/crm/actions/crm_customer_decide", "{\"_id\":\"" + proposition + "\",\"_decision\":\"create\",\"_data\":{\"payment_terms\":15}}", 200).asString();
+    mvc.perform(patch("/api/v1/crm/contacts/" + moussa).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("{\"customer_id\":\"" + client + "\"}")).andExpect(status().isOk());
+    envoyer("/api/v1/crm/actions/crm_contacts_merge", "{\"_keep\":\"" + awa + "\",\"_others\":[\"" + moussa + "\"]}", 200);
+    envoyer("/api/v1/crm/actions/crm_contact_anonymize", "{\"_id\":\"" + awa + "\",\"_reason\":\"Demande\"}", 200);
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name LIKE '% API'")).isZero();
     String opp = envoyer("/api/v1/crm/opportunities", "{\"name\":\"Affaire API\",\"stage\":\"lead\",\"amount\":500000}", 201).get("id").asString();
     String act = envoyer("/api/v1/crm/activities", "{\"opportunity_id\":\"" + opp + "\",\"type\":\"call\",\"subject\":\"Relance\",\"due_at\":\"2030-01-01T09:00:00Z\"}", 201)
         .get("id").asString();

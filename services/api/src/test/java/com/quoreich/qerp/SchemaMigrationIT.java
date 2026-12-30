@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "624";
+  private static final String DERNIERE_MIGRATION = "626";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -217,6 +217,7 @@ class SchemaMigrationIT {
           // V620 — réglages du CRM.
           "crm_settings",
           "crm_list_values", // V623 — listes du CRM par société
+          "crm_customer_proposals", // V626 — clients proposés par le CRM
           // V565 et V566 — Downtime : durées acceptées et rapports officiels.
           "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -466,6 +467,7 @@ class SchemaMigrationIT {
           // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           "crm_list_defaults", "crm_list_rows", "crm_lists_get", "crm_list_save", // V623
+          "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize", // V626
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
@@ -1092,6 +1094,7 @@ class SchemaMigrationIT {
           "approval_delegation_settings/Modification administrateur", "approval_delegations/Lecture des intéressés", // V617
           "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
           "crm_list_values/crm_list_values_select", // V623
+          "crm_customer_proposals/crm_customer_proposals_select", // V626
           "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",
@@ -1499,6 +1502,8 @@ class SchemaMigrationIT {
           "crm_activities/guard_crm_activity", "crm_contacts/trg_keep_crm_history", "user_role_assignments/trg_crm_role_separation", // V620
           "crm_opportunities/guard_crm_opportunity", // V621
           "crm_contacts/guard_crm_contact_source", "crm_opportunities/trg_crm_opportunity_number", // V623, V624
+          "crm_contacts/guard_crm_contact", "crm_opportunities/a_crm_customer_of_contact", "crm_opportunities/trg_crm_link_contact", // V625
+          "crm_customer_proposals/trg_crm_proposal_decided", "crm_customer_proposals/trg_crm_proposal_removed", "crm_contacts/trg_crm_close_proposal", // V626
           "quotations/trg_crm_follow_quotation", "sales_orders/trg_crm_win_on_order", // V622
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
           "inventory_settings/trg_guard_stock_accounting_mode", // V570

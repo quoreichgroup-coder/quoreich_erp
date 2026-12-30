@@ -9,8 +9,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Upload, AlertTriangle, CheckCircle2, FileText } from "lucide-react";
-import { useBulkInsertContacts, useCrmLists } from "@/hooks/use-crm-data";
-import { markDuplicateContactEmails, normalizeContactRow, type ParsedContactRow } from "@/lib/crm-contact-import";
+import { useBulkInsertContacts, useCrmContacts, useCrmLists, useCrmSettings } from "@/hooks/use-crm-data";
+import { contactEmails, markDuplicateContactEmails, markExistingContactEmails, normalizeContactRow, type ParsedContactRow } from "@/lib/crm-contact-import";
 import { Trans, useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 
@@ -18,11 +18,16 @@ type Props = { open: boolean; onClose: () => void; canCreate: boolean };
 
 export default function CrmContactsImportDialog({ open, onClose, canCreate }: Props) {
   useTranslation("crm");
-  const [rows, setRows] = useState<ParsedContactRow[]>([]);
+  const [parsed, setRows] = useState<ParsedContactRow[]>([]);
   const [filename, setFilename] = useState<string>("");
   const [parseError, setParseError] = useState<string | null>(null);
   const bulk = useBulkInsertContacts();
   const { lists, resolve } = useCrmLists();
+  const { data: contacts } = useCrmContacts();
+  const { data: settings } = useCrmSettings();
+  // La base refuserait tout le fichier : chaque e-mail déjà pris est montré avant l'envoi.
+  const rows = useMemo(() => settings?.unique_contact_email === false ? parsed
+    : markExistingContactEmails(markDuplicateContactEmails(parsed), contactEmails(contacts ?? [])), [parsed, contacts, settings]);
 
   const valid = useMemo(() => rows.filter((r) => r.errors.length === 0), [rows]);
   const invalid = useMemo(() => rows.filter((r) => r.errors.length > 0), [rows]);
@@ -41,7 +46,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
           return;
         }
         setParseError(res.errors.length ? res.errors.map((error) => tr("crm:import.line_error", { line: error.row ?? "?", message: error.message })).join(" · ") : null);
-        setRows(markDuplicateContactEmails(res.data.map((r, i) => normalizeContactRow(r, i + 2, (text) => resolve("source", text)))));
+        setRows(res.data.map((r, i) => normalizeContactRow(r, i + 2, (text) => resolve("source", text))));
       },
     });
   }
@@ -90,7 +95,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
                 type="file"
                 accept=".csv,text/csv"
                 className="hidden"
-                disabled={!lists}
+                disabled={!lists || !contacts || settings === undefined}
                 onChange={(e) => { const file = e.target.files?.[0]; if (file) handleFile(file); e.currentTarget.value = ""; }}
               />
             </label>
@@ -139,7 +144,7 @@ export default function CrmContactsImportDialog({ open, onClose, canCreate }: Pr
                         <TableCell className="text-[10px]">{r.row.full_name || <span className="text-destructive">—</span>}</TableCell>
                         <TableCell className="text-[10px]">{r.row.email ?? "—"}</TableCell>
                         <TableCell className="text-[10px]">{r.row.company ?? "—"}</TableCell>
-                        <TableCell className="text-[10px]">{r.row.status}</TableCell>
+                        <TableCell className="text-[10px]">{tr(`crm:status.${r.row.status}`)}</TableCell>
                         <TableCell className="text-[10px] text-destructive">
                           {r.errors.length ? r.errors.join(", ") : "—"}
                         </TableCell>

@@ -31,6 +31,20 @@
 
 Chaque affaire reçoit un numéro, par exemple AFF-2026-00012. Son format se règle dans **Paramètres → Numérotation des pièces**.
 
+## Contacts et clients
+
+**CRM → Données de base** : chaque contact a un commercial et, s'il en a un, un client. Sans client, c'est un prospect.
+
+- **Même e-mail** : un e-mail ne sert qu'à un contact. Le message indique qui l'utilise déjà. La règle se désactive dans **Règles de vente**.
+- **Doublons** : « Voir les doublons », cochez les fiches d'une même personne, puis **Fusionner**. Choisissez la fiche à garder : elle reçoit les affaires et les activités des autres.
+- **Nouveau client** : ouvrez le contact, **Proposer comme client**, complétez, envoyez. La demande arrive dans l'onglet **Clients à valider**.
+- **Valider** (droit de gérer les fiches clients) : créez la fiche, rattachez à un client existant, ou refusez avec un motif. Les affaires ouvertes du contact reçoivent ce client.
+- **Changer de commercial** : cochez les contacts, puis **Affecter à…**.
+- **Anonymiser** : efface le nom, les coordonnées, les notes et le texte des activités du contact. Sans retour possible. Les affaires restent : relisez leurs notes si la personne y est citée.
+
 ## Importer des contacts
+
+Un e-mail déjà utilisé dans la société est signalé avant l'envoi : la ligne n'est pas importée.
+
 
 La colonne « source » doit contenir une valeur active de la liste. Une source inconnue est signalée ligne par ligne : corrigez le fichier ou ajoutez la source dans les paramètres.

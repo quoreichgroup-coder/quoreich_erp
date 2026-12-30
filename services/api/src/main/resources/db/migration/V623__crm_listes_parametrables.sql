@@ -28,6 +28,9 @@ GRANT SELECT ON public.crm_list_values TO authenticated;
 CREATE POLICY crm_list_values_select ON public.crm_list_values FOR SELECT TO authenticated
   USING (tenant_id = (SELECT public.get_user_tenant_id(auth.uid())) AND (SELECT public.has_permission(auth.uid(), 'crm.view')));
 CREATE POLICY company_module_read ON public.crm_list_values AS RESTRICTIVE FOR SELECT TO authenticated USING ((SELECT public.company_module_active('CRM')));
+CREATE POLICY company_module_insert ON public.crm_list_values AS RESTRICTIVE FOR INSERT TO authenticated WITH CHECK ((SELECT public.company_module_active('CRM')));
+CREATE POLICY company_module_update ON public.crm_list_values AS RESTRICTIVE FOR UPDATE TO authenticated USING ((SELECT public.company_module_active('CRM'))) WITH CHECK ((SELECT public.company_module_active('CRM')));
+CREATE POLICY company_module_delete ON public.crm_list_values AS RESTRICTIVE FOR DELETE TO authenticated USING ((SELECT public.company_module_active('CRM')));
 
 CREATE FUNCTION public.crm_list_defaults() RETURNS TABLE(kind text, code text, label text, "position" integer, probability integer)
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $fn$

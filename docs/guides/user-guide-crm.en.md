@@ -32,6 +32,20 @@
 
 Every opportunity gets a number, for example AFF-2026-00012. Its format is set in **Settings → Document numbering**.
 
+## Contacts and customers
+
+**CRM → Master data**: each contact has a sales rep and, when known, a customer. Without a customer, the contact is a prospect.
+
+- **Same email**: one email belongs to one contact. The message names who already uses it. The rule can be turned off in **Sales rules**.
+- **Duplicates**: “Show duplicates”, tick the records of the same person, then **Merge**. Choose the record to keep: it receives the opportunities and activities of the others.
+- **New customer**: open the contact, **Propose as customer**, complete and send. The request appears in the **Customers to validate** tab.
+- **Validate** (right to manage customer records): create the record, link to an existing customer, or reject with a reason. The contact's open opportunities receive that customer.
+- **Change the sales rep**: tick the contacts, then **Assign to…**.
+- **Anonymize**: erases the contact's name, details, notes and activity text. It cannot be undone. Opportunities remain: check their notes if the person is mentioned.
+
 ## Importing contacts
+
+An email already used in the company is reported before sending: that line is not imported.
+
 
 The “source” column must hold an active value of the list. An unknown source is reported line by line: correct the file or add the source in the settings.

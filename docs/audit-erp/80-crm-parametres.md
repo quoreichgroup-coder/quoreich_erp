@@ -38,4 +38,4 @@
 
 ## Suite
 
-Lot 3 : contacts et clients (doublons, lien avec le client, commercial par nom, anonymisation).
+Lot 3 : contacts et clients, au [document 81](81-crm-contacts-clients.md).

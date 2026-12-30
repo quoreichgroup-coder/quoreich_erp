@@ -4,7 +4,7 @@ import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CustomerPicker } from "@/components/crm/CustomerPicker";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 import { useConvertOpportunityToQuote, type CrmOpportunity } from "@/hooks/use-crm-data";
 import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
@@ -17,15 +17,17 @@ import { localIsoDate } from "@/lib/locale-format";
 const localDay = (days: number, now = new Date()) => localIsoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
 
 /** Devis tiré d'une affaire ouverte : client, validité et lignes ; la devise est celle de l'affaire. */
-export function CrmQuoteForm({ opportunity, customers, validityDays }: {
+export function CrmQuoteForm({ opportunity, contactCustomerId, customers, validityDays }: {
   opportunity: CrmOpportunity;
+  /** Client du contact, proposé quand l'affaire n'en a pas encore. */
+  contactCustomerId: string | null;
   customers: { id: string; name: string }[];
   validityDays: number;
 }) {
   const { t } = useTranslation("crm");
   const convert = useConvertOpportunityToQuote();
   const { data: taxCodes = [] } = useTaxCodes();
-  const [customerId, setCustomerId] = useState(opportunity.customer_id ?? "");
+  const [customerId, setCustomerId] = useState(opportunity.customer_id ?? contactCustomerId ?? "");
   const [validUntil, setValidUntil] = useState(() => localDay(validityDays));
   // L'affaire donne la première ligne : l'utilisateur ne ressaisit ni le libellé ni le montant.
   const [lines, setLines] = useState<DraftLine[]>(() => [{
@@ -52,12 +54,7 @@ export function CrmQuoteForm({ opportunity, customers, validityDays }: {
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <Label htmlFor="crm-quote-customer" className="text-[11px]">{t("detail.target_customer")}</Label>
-          <Select value={customerId} onValueChange={setCustomerId}>
-            <SelectTrigger id="crm-quote-customer" className="h-8 text-xs"><SelectValue placeholder={t("detail.select_customer")} /></SelectTrigger>
-            <SelectContent>
-              {customers.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <CustomerPicker id="crm-quote-customer" customers={customers} value={customerId || null} onChange={(id) => setCustomerId(id ?? "")} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="crm-quote-until" className="text-[11px]">{t("detail.valid_until")}</Label>

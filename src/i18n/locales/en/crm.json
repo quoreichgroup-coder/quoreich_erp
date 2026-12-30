@@ -81,7 +81,8 @@
     "line": "Line",
     "errors": "Errors",
     "create_locked": "Action locked — role required to create.",
-    "error_source": "Unknown source: {{source}}"
+    "error_source": "Unknown source: {{source}}",
+    "error_existing_email": "Email already used by {{name}}"
   },
   "audit": {
     "masked_fields": "Masked fields (“view_sensitive” role required): {{fields}}.",
@@ -148,7 +149,12 @@
     "settings_saved": "CRM settings saved",
     "opportunity_closed": "Lost or archived opportunity: reopen it before creating a quotation",
     "valid_until_in_past": "The quotation validity date has already passed",
-    "list_saved": "List saved"
+    "list_saved": "List saved",
+    "contact_refused": "Contact not found or insufficient right",
+    "customer_proposed": "Customer sent for validation",
+    "proposal_decided": "Proposal processed",
+    "contacts_merged": "Contacts merged",
+    "contact_anonymized": "Contact anonymized"
   },
   "contacts": {
     "pdf_subtitle_one": "{{count}} contact · filter: {{filter}}",
@@ -162,7 +168,7 @@
     "page_summary_other": "{{count}} contacts · page {{page}} / {{total}}",
     "title": "CRM contacts",
     "breadcrumb": "Contacts",
-    "description": "Search, filter and manage your contact base. Actions are subject to the CRM RBAC matrix.",
+    "description": "Search, complete and link your contacts to their customers.",
     "search": "Search name, email, company, phone…",
     "filter_status": "Filter by status",
     "all_statuses": "All statuses",
@@ -184,7 +190,15 @@
     "next": "Next",
     "edit_contact": "Edit contact",
     "full_name": "Full name *",
-    "position": "Job title"
+    "position": "Job title",
+    "owner": "Sales rep",
+    "filter_owner": "Filter by sales rep",
+    "all_owners": "All sales reps",
+    "assign": "Assign to…",
+    "duplicates_one": "{{count}} email is used by several contacts.",
+    "duplicates_other": "{{count}} emails are used by several contacts.",
+    "show_duplicates": "Show duplicates",
+    "show_all": "Show all contacts"
   },
   "status": {
     "active": "Active",
@@ -459,7 +473,9 @@
     "quote_validity_days": "Quotation validity (days)",
     "days_range": "Between 1 and 365 days.",
     "save": "Save the rules",
-    "unavailable": "The sales rules could not be read."
+    "unavailable": "The sales rules could not be read.",
+    "unique_contact_email": "One email per contact",
+    "unique_contact_email_help": "Refuses a second contact with the same email, on entry and on import."
   },
   "source": {
     "referral": "Referral",
@@ -501,5 +517,54 @@
     "unavailable": "CRM lists could not be loaded. Reload the page.",
     "numbering": "Opportunity numbers (AFF-…) are set up in",
     "numbering_link": "Document numbering"
+  },
+  "customer": {
+    "label": "Customer",
+    "prospect": "Prospect",
+    "search": "Search for a customer",
+    "none_found": "No customer found.",
+    "refine": "{{shown}} of {{n}} customers: refine the search.",
+    "propose": "Propose as customer",
+    "propose_again": "Change the customer proposal",
+    "propose_title": "Propose a new customer",
+    "propose_help": "Someone who manages customer records will validate this proposal.",
+    "send": "Send for validation",
+    "name": "Customer name *",
+    "email": "Email",
+    "phone": "Phone",
+    "address": "Address",
+    "tax_id": "Tax number",
+    "note": "Note for validation",
+    "payment_terms": "Payment term (days)",
+    "credit_limit": "Credit limit ({{currency}})"
+  },
+  "proposals": {
+    "tab": "Customers to validate ({{n}})",
+    "empty": "No customer to validate.",
+    "unavailable": "The proposals could not be read.",
+    "right_required": "Validation requires the right to manage customer records.",
+    "from": "Contact: {{contact}} · proposed by {{by}} on {{date}}",
+    "matches": "Looks like: {{names}}",
+    "process": "Process",
+    "process_named": "Process {{name}}",
+    "dialog_title": "Proposed customer: {{name}}",
+    "dialog_help": "The contact {{contact}} and their open opportunities without a customer will be linked to the chosen customer.",
+    "decision": "Decision",
+    "create": "Create the customer record",
+    "link": "Link to an existing customer",
+    "reject": "Reject",
+    "reason": "Reason for rejection *"
+  },
+  "merge": {
+    "action": "Merge",
+    "title": "Merge {{n}} contacts",
+    "keep": "Record to keep",
+    "help": "Choose the record to keep. It receives the opportunities, the activities and any missing values. The other records are deleted.",
+    "submit": "Merge"
+  },
+  "anonymize": {
+    "action": "Anonymize",
+    "ask": "Anonymize “{{name}}”? The name, contact details, notes and activity text will be erased and cannot be recovered. Opportunities remain. Give the reason:",
+    "done": "Anonymized contact: the record can no longer be changed."
   }
 }

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CheckCircle2, Clock, AlertTriangle } from "lucide-react";
-import { useCrmLists, useCrmReminders, useCompleteActivity, useMyCrmRoles } from "@/hooks/use-crm-data";
+import { useCrmLists, useCrmReminders, useMemberName, useCompleteActivity, useMyCrmRoles } from "@/hooks/use-crm-data";
 import { actionTooltip } from "@/lib/crm-roles";
 import { formatDateTime } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -24,6 +24,7 @@ export default function CrmReminders() {
   const { data: items = [], isLoading } = useCrmReminders();
   const complete = useCompleteActivity();
   const { label } = useCrmLists();
+  const memberName = useMemberName();
   const [tab, setTab] = useState<Bucket>("todo");
 
   const buckets = useMemo(() => {
@@ -67,9 +68,7 @@ export default function CrmReminders() {
                 </TableCell>
                 <TableCell>{a.subject}</TableCell>
                 <TableCell><Badge variant="outline" className="text-[10px]">{label("activity_type", a.type)}</Badge></TableCell>
-                <TableCell className="font-mono text-[10px]">
-                  {a.assigned_to ? `${a.assigned_to.slice(0, 8)}…` : "—"}
-                </TableCell>
+                <TableCell>{memberName(a.assigned_to) || "—"}</TableCell>
                 <TableCell>
                   {a.completed_at ? (
                     <Badge className="text-[10px] bg-success">{tr("crm:reminders.done")}</Badge>
