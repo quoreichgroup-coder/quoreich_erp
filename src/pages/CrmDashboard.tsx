@@ -9,8 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, Target, TrendingUp, Trophy, ArrowRight } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { useCrmContacts, useCrmOpportunities, useMyCrmRoles } from "@/hooks/use-crm-data";
-import { CRM_STAGES, maskAmount, type CrmStage } from "@/lib/crm-roles";
+import { useCrmContacts, useCrmOpportunities } from "@/hooks/use-crm-data";
+import { CRM_STAGES, isClosedStage, pipelineTotals } from "@/lib/crm-roles";
+import { PipelineAmount } from "@/components/crm/PipelineAmount";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -19,20 +21,21 @@ const fmt = (n: number) => formatNumber(Math.round(n));
 
 export default function CrmDashboard() {
   const { t } = useTranslation("crm");
-  const perms = useMyCrmRoles();
+  const base = useTenantCurrency();
   const { data: contacts = [] } = useCrmContacts();
-  const { data: opps = [] } = useCrmOpportunities();
+  const { data: all } = useCrmOpportunities();
+  // Les affaires archivées ne comptent ni dans le portefeuille ni dans le taux de gain.
+  const opps = useMemo(() => (all ?? []).filter((o) => o.status !== "archived"), [all]);
 
-  const pipelineValue = opps.filter((o) => o.stage !== "won" && o.stage !== "lost").reduce((s, o) => s + Number(o.amount || 0), 0);
-  const weighted = opps.filter((o) => o.stage !== "won" && o.stage !== "lost").reduce((s, o) => s + Number(o.amount || 0) * Number(o.probability || 0) / 100, 0);
+  const open = pipelineTotals(opps.filter((o) => !isClosedStage(o.stage)));
   const won = opps.filter((o) => o.stage === "won");
-  const closed = opps.filter((o) => o.stage === "won" || o.stage === "lost");
+  const closed = opps.filter((o) => isClosedStage(o.stage));
   const winRate = closed.length === 0 ? 0 : (won.length / closed.length) * 100;
 
   const byStage = useMemo(() => CRM_STAGES.map((stage) => ({
     stage: t(`stage.${stage}`),
     count: opps.filter((o) => o.stage === stage).length,
-    value: opps.filter((o) => o.stage === stage).reduce((s, o) => s + Number(o.amount || 0), 0),
+    value: pipelineTotals(opps.filter((o) => o.stage === stage)).total,
   })), [opps, t]);
 
   return (
@@ -47,8 +50,8 @@ export default function CrmDashboard() {
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <KpiCard icon={Users} label={tr("crm:contacts.breadcrumb")} value={fmt(contacts.length)} />
-          <KpiCard icon={Target} label={tr("crm:dashboard.open_pipeline")} value={maskAmount(perms, pipelineValue)} />
-          <KpiCard icon={TrendingUp} label={tr("crm:dashboard.weighted")} value={maskAmount(perms, weighted)} />
+          <KpiCard icon={Target} label={tr("crm:dashboard.open_pipeline")} value={<PipelineAmount totals={open} amount={open.total} currency={base} />} />
+          <KpiCard icon={TrendingUp} label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
           <KpiCard icon={Trophy} label={tr("crm:dashboard.win_rate")} value={`${winRate.toFixed(0)} %`} />
         </div>
 
@@ -88,7 +91,7 @@ export default function CrmDashboard() {
   );
 }
 
-function KpiCard({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: string }) {
+function KpiCard({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
   return (
     <Card>
       <CardContent className="py-3">
@@ -100,6 +103,3 @@ function KpiCard({ icon: Icon, label, value }: { icon: React.ComponentType<{ cla
     </Card>
   );
 }
-
-// re-export type to satisfy lints
-export type _Stage = CrmStage;

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "619";
+  private static final String DERNIERE_MIGRATION = "622";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -83,6 +83,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_RETIREES =
       Set.of(
+          "crm_role_audit/crm_role_audit_insert", // V620 — journal des rôles tenu par la base
           "user_roles/Admins delete roles",
           "user_roles/Admins insert roles",
           "user_roles/Admins update roles",
@@ -213,6 +214,8 @@ class SchemaMigrationIT {
           // V564 — Downtime : signal de changement, une ligne par société.
           "downtime_signals",
           "approval_delegations", "approval_delegation_settings", // V617
+          // V620 — réglages du CRM.
+          "crm_settings",
           // V565 et V566 — Downtime : durées acceptées et rapports officiels.
           "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -459,6 +462,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
+          "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
@@ -1083,6 +1088,7 @@ class SchemaMigrationIT {
       Set.of(
           "approval_delegation_settings/Lecture société", "approval_delegation_settings/Création administrateur",
           "approval_delegation_settings/Modification administrateur", "approval_delegations/Lecture des intéressés", // V617
+          "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
           "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",
@@ -1487,6 +1493,9 @@ class SchemaMigrationIT {
           "ap_invoice_analytics/trg_document_editor", "requisition_line_analytics/trg_document_editor", "po_line_analytics/trg_document_editor",
           "ap_invoice_line_analytics/trg_document_editor", "procurement_settings/trg_guard_approval_separation", "ap_general_settings/trg_guard_approval_separation", "tenants/trg_seed_ap_general_settings", "procurement_settings/trg_guard_bank_dual_control",
           "ap_general_settings/trg_sync_ap_default_payment_method", // V610 à V614
+          "crm_activities/guard_crm_activity", "crm_contacts/trg_keep_crm_history", "user_role_assignments/trg_crm_role_separation", // V620
+          "crm_opportunities/guard_crm_opportunity", // V621
+          "quotations/trg_crm_follow_quotation", "sales_orders/trg_crm_win_on_order", // V622
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
           "inventory_settings/trg_guard_stock_accounting_mode", // V570
           "inventory_settings/trg_guard_stock_opening_account", // V571
