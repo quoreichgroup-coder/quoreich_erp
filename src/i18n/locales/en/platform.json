@@ -502,7 +502,8 @@
       "eam_work_order": "Work order",
       "eam_task_list": "Maintenance task list",
       "downtime_stop": "Production stop",
-      "production_order": "Production order"
+      "production_order": "Production order",
+      "purchase_contract": "Supplier contract"
     },
     "category_refused": "Category not saved (“Configure attachments” right required)",
     "toast": {

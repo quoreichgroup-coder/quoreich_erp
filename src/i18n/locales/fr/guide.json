@@ -1090,7 +1090,7 @@
             {
               "path": "/procurement/transactions",
               "name": "Transactions",
-              "desc": "Demandes d'achat, demandes de prix, commandes, réceptions, retours, réapprovisionnement, suivi des livraisons, dossiers d'import, circuit d'approbation"
+              "desc": "Demandes d'achat, demandes de prix, commandes, contrats, réceptions, retours, réapprovisionnement, suivi des livraisons, dossiers d'import, circuit d'approbation"
             },
             {
               "path": "/procurement/master-data",
@@ -1156,6 +1156,14 @@
             {
               "type": "p",
               "text": "Pour un import, « Estimer le coût rendu » ajoute au prix le fret, l'assurance, la douane et les autres frais, avant l'enregistrement. Un élément manquant est nommé et l'estimation reste incomplète."
+            },
+            {
+              "type": "p",
+              "text": "« Contrats » garde un prix, une quantité et un plafond pour une période. La commande reprend ce prix et signale un dépassement. Un changement passe par un avenant approuvé."
+            },
+            {
+              "type": "p",
+              "text": "La fiche du fournisseur porte une note sur 100 : délai, quantité, qualité, prix. Un retour demande sa cause. La note ne bloque aucune commande."
             }
           ]
         },

@@ -483,6 +483,14 @@
       "ap_invoice_overdue": {
         "title": "Facture échue : {{number}}",
         "message": "{{supplier}}, échéance dépassée depuis le {{day}}."
+      },
+      "purchase_contract_ending": {
+        "title": "Contrat bientôt terminé : {{number}}",
+        "message": "{{supplier}}, fin le {{day}}. Préparez un avenant ou un nouveau contrat."
+      },
+      "purchase_contract_used": {
+        "title": "Contrat presque consommé : {{number}}",
+        "message": "{{supplier}}, consommé à {{pct}} %."
       }
     }
   },

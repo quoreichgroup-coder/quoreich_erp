@@ -54,9 +54,12 @@ export function priceSnapshot(line: PriceSnapshot): PriceSnapshot {
   return { item_id, price_unit, price_currency, price_source, supplier_item_id, price_amount, ...(entry_unit_id ? { entry_unit_id } : {}) };
 }
 
+/** Prix venus d'un tarif ou d'un contrat : redemandés quand l'article, l'unité ou la quantité change. */
+export const LISTED_PRICES = ["contract", "supplier_item", "sales_default"];
+
 export function restorePriceSnapshot(line: PriceSnapshot, ctx: PriceContext, quantity: string) {
   const snapshot = priceSnapshot(line);
-  if (!line.item_id || !["supplier_item", "sales_default"].includes(line.price_source ?? "")) return snapshot;
+  if (!line.item_id || !LISTED_PRICES.includes(line.price_source ?? "")) return snapshot;
   const original = { ...ctx, currency: line.price_currency || ctx.currency };
   return { ...snapshot, acceptedPriceKey: priceContextKey(original, line.item_id, quantity, line.entry_unit_id) };
 }
@@ -89,7 +92,7 @@ export function documentPricesReady(lines: DocumentPriceLine[], ctx: PriceContex
 }
 
 export type PriceSuggestion = { matched: boolean; amount: string | null; currency: string | null; unit: string | null;
-  source: string | null; supplier_item_id: string | null; reason: string | null };
+  source: string | null; supplier_item_id: string | null; reason: string | null; contract_number?: string | null };
 
 type EntryLine = PriceSnapshot & { entry_quantity?: number | string | null; entry_unit_price?: number | string | null; entry_unit_code?: string | null; base_unit_code?: string | null };
 const plain = (value: number | string) => typeof value === "number" ? numberDecimalText(value) : decimalPrice(value) || value;

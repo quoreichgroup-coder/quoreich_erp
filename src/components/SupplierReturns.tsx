@@ -29,6 +29,7 @@ import {
   useAPCreditNotes, useCreateAPCreditNote, useCreateSupplierReturn, useCreditSupplierReturn, useSupplierReturns,
   useAPCreditNoteDistribution, type APCreditNote, type CreditNoteAccount, type SupplierReturn,
 } from "@/hooks/use-supplier-returns";
+import { RETURN_CAUSES } from "@/lib/purchase-contracts";
 import { creditNoteRoom, creditTax, returnableLines, returnValue, validateSupplierReturn, type PoLineRef } from "@/lib/supplier-return";
 
 /*
@@ -70,6 +71,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
   const create = useCreateSupplierReturn();
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(today());
+  const [cause, setCause] = useState("");
   const [replacement, setReplacement] = useState(false);
   const [invoiceId, setInvoiceId] = useState("");
   const [reference, setReference] = useState("");
@@ -79,12 +81,12 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
   const entries = lines.map((l) => ({ ...l, quantity: num(qtys[l.id]) }));
   const value = returnValue(entries);
   const invoice = invoices.find((i) => i.id === invoiceId);
-  const error = validateSupplierReturn(entries, reason);
+  const error = validateSupplierReturn(entries, reason) ?? (cause ? null : tr("payables:returns.cause_required"));
 
   const submit = () => create.mutate({
-    grId: gr.id, reason: reason.trim(), date, replacement, invoiceId: invoiceId || null, supplierReference: reference.trim(),
+    grId: gr.id, reason: reason.trim(), cause, date, replacement, invoiceId: invoiceId || null, supplierReference: reference.trim(),
     lines: entries.filter((e) => e.quantity > 0).map((e) => ({ gr_line_id: e.id, quantity: e.quantity })),
-  }, { onSuccess: () => { setReason(""); setQtys({}); setInvoiceId(""); setReference(""); onClose(); } });
+  }, { onSuccess: () => { setReason(""); setCause(""); setQtys({}); setInvoiceId(""); setReference(""); onClose(); } });
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -103,6 +105,14 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="return-date">{tr("payables:returns.return_date")}</Label>
               <Input id="return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" min={gr.receipt_date} value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label className="text-xs" htmlFor="return-cause">{tr("payables:returns.cause")}</Label>
+              <select id="return-cause" aria-describedby="return-cause-help" className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:h-8 sm:text-xs" value={cause} onChange={(e) => setCause(e.target.value)}>
+                <option value="">{tr("payables:returns.cause_choose")}</option>
+                {RETURN_CAUSES.map((c) => <option key={c} value={c}>{tr(`payables:returns.cause_${c}`)}</option>)}
+              </select>
+              <p id="return-cause-help" className="text-xs text-muted-foreground">{tr("payables:returns.cause_help")}</p>
             </div>
           </div>
           <div role="region" aria-label={tr("payables:returns.lines_region")} tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">

@@ -159,14 +159,17 @@ test("le formulaire de retour garde les règles, la saisie et le focus après er
   });
   await page.setViewportSize({ width: 320, height: 640 }); await page.goto("/procurement/transactions"); await page.getByRole("tab", { name: /^Réceptions/ }).click();
   const trigger = page.getByRole("button", { name: "Retour", exact: true }); await trigger.click();
-  const dialog = page.getByRole("dialog"); await touchFields(dialog, ["return-reason", "return-date", "return-invoice", "return-reference"]); await contained(page, dialog);
+  const dialog = page.getByRole("dialog"); await touchFields(dialog, ["return-reason", "return-date", "return-cause", "return-invoice", "return-reference"]); await contained(page, dialog);
   const lines = dialog.getByRole("region", { name: "Lignes à retourner", exact: true });
   expect(await lines.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true); await lines.evaluate(e => { e.scrollLeft = e.scrollWidth; });
   const quantity = dialog.getByLabel("Quantité à retourner ligne 1", { exact: true });
   await expect(dialog.getByLabel("Quantité à retourner ligne 2", { exact: true })).toBeDisabled();
   await dialog.locator("#return-reason").fill(` ${reason} `); await quantity.fill("5");
   await expect(dialog.getByRole("alert")).toContainText("4 retournable"); await expect(dialog.getByRole("button", { name: "Enregistrer le retour", exact: true })).toBeDisabled();
-  await quantity.fill("2"); await expect(dialog.getByTestId("return-value")).toContainText(/20\s*000/);
+  await quantity.fill("2");
+  // V655 : la cause est demandée, elle décide si le retour compte dans la note du fournisseur.
+  await expect(dialog.getByRole("alert")).toContainText("Choisissez la cause"); await dialog.locator("#return-cause").selectOption("defect");
+  await expect(dialog.getByTestId("return-value")).toContainText(/20\s*000/);
   const checkbox = dialog.getByRole("checkbox", { name: /Remplacement attendu/ });
   const label = checkbox.locator(".."); expect((await label.boundingBox())!.height).toBeGreaterThanOrEqual(44); await label.click(); await expect(checkbox).toBeChecked();
   await dialog.locator("#return-invoice").selectOption("ap-1"); await expect(dialog.locator('#return-invoice option[value="ap-2"], #return-invoice option[value="ap-3"]')).toHaveCount(0);
@@ -177,7 +180,7 @@ test("le formulaire de retour garde les règles, la saisie et le focus après er
   await expect(page.getByText("Retour indisponible, réessayez", { exact: true })).toBeVisible(); await expect(quantity).toHaveValue("2"); await expect(checkbox).toBeChecked();
   await dialog.getByRole("button", { name: "Enregistrer le retour", exact: true }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused();
   expect(calls).toHaveLength(2); expect(calls[1]).toEqual(calls[0]);
-  expect(calls[1]).toMatchObject({ _gr_id: "gr-1", _reason: reason, _lines: [{ gr_line_id: "gr-line-1", quantity: 2 }], _replacement_expected: true, _ap_invoice_id: "ap-1", _supplier_reference: "AV-RETOUR-003" });
+  expect(calls[1]).toMatchObject({ _gr_id: "gr-1", _reason: reason, _lines: [{ gr_line_id: "gr-line-1", quantity: 2 }], _replacement_expected: true, _ap_invoice_id: "ap-1", _supplier_reference: "AV-RETOUR-003", _cause: "defect" });
 });
 
 test("l'avoir du retour conserve la saisie et revient à la référence quand son bouton disparaît", async ({ page }, info) => {

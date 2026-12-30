@@ -46,7 +46,10 @@ public class ProcurementController {
       "requisition_signatures", "po_signatures", "receipt_signatures", "rfq_signatures", "rfq_comparison_signatures", "return_signatures",
       "import_file_signatures",
       // V624 — alertes d'achat.
-      "alert_late_orders", "alert_late_shipments", "alert_missing_document_days");
+      "alert_late_orders", "alert_late_shipments", "alert_missing_document_days",
+      // V654, V655 — contrats fournisseurs et évaluation.
+      "contract_control", "alert_contract_days", "alert_contract_pct", "score_weight_delay", "score_weight_quantity", "score_weight_quality",
+      "score_weight_price", "score_min_receipts", "score_good", "score_fair");
   static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "unit_id", "currency", "lead_time_days",
       "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
   static final Set<String> RULE = Set.of("item_id", "warehouse_id", "method", "reorder_point", "safety_stock", "order_qty", "max_qty", "active",
@@ -83,7 +86,10 @@ public class ProcurementController {
   @Operation(operationId = "listPurchaseOrders", summary = "Commandes avec le fournisseur et les lignes")
   public JsonNode purchaseOrders() {
     return sql.list("SELECT o.*, (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = o.supplier_id) x) AS supplier,"
-        + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('base_price_text',l.unit_cost::text,'currency_price_text',l.fx_unit_cost::text,'quantity_text',l.quantity::text) ORDER BY l.line_seq)"
+        + " coalesce((SELECT jsonb_agg(to_jsonb(l) || jsonb_build_object('base_price_text',l.unit_cost::text,'currency_price_text',l.fx_unit_cost::text,'quantity_text',l.quantity::text,"
+        // V654 : contrat qui porte la ligne, pour l'afficher sur la commande.
+        + "'contract_line',(SELECT jsonb_build_object('contract', jsonb_build_object('id', c.id, 'contract_number', c.contract_number))"
+        + " FROM public.purchase_contract_lines x JOIN public.purchase_contracts c ON c.id = x.contract_id WHERE x.id = l.contract_line_id)) ORDER BY l.line_seq)"
         + " FROM public.po_lines l WHERE l.po_id = o.id), '[]'::jsonb) AS lines,"
         // V188 : dossier d'import de la commande, pour la vue « Commandes import ».
         + " coalesce((SELECT jsonb_agg(jsonb_build_object('import_file', jsonb_build_object('id', f.id, 'file_number', f.file_number,"
@@ -284,14 +290,14 @@ public class ProcurementController {
   }
 
   @GetMapping("/report")
-  @Operation(operationId = "getProcurementReport", summary = "Données des rapports achats : commandes et réceptions")
+  @Operation(operationId = "getProcurementReport", summary = "Données des rapports achats : commandes et dates de livraison complète")
   public JsonNode report() {
     ObjectNodeBuilder out = new ObjectNodeBuilder();
     out.put("pos", sql.list("SELECT o.id, o.po_number, o.order_date, o.expected_date, o.total, o.status,"
         + " (SELECT coalesce(jsonb_agg(jsonb_build_object('quantity_closed', l.quantity_closed, 'unit_cost', l.unit_cost)), '[]'::jsonb)"
         + " FROM public.po_lines l WHERE l.po_id = o.id AND l.quantity_closed > 0) AS closed_lines,"
         + " (SELECT to_jsonb(x) FROM (SELECT name, category FROM public.suppliers WHERE id = o.supplier_id) x) AS supplier FROM public.purchase_orders o ORDER BY o.order_date"));
-    out.put("grs", sql.list("SELECT po_id, receipt_date, status FROM public.goods_receipts"));
+    out.put("deliveries", sql.list("SELECT po_id, delivered_on FROM public.purchase_order_delivery"));
     return out.build();
   }
 

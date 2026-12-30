@@ -763,7 +763,15 @@
     "quantity_required": "Enter at least one quantity to return.",
     "saved_credited": "Return recorded, supplier credit note posted",
     "saved": "Supplier return recorded",
-    "credited": "Supplier credit note posted and applied to the invoice"
+    "credited": "Supplier credit note posted and applied to the invoice",
+    "cause": "Cause of the return",
+    "cause_choose": "— Choose —",
+    "cause_defect": "Defective goods",
+    "cause_delivery_error": "Supplier delivery error",
+    "cause_our_error": "Our own error",
+    "cause_other": "Other",
+    "cause_help": "Only a defect or a delivery error lowers the supplier's score.",
+    "cause_required": "Choose the cause of the return."
   },
   "batches": {
     "new": "New batch",
@@ -1050,7 +1058,8 @@
     "changed_on": "Date",
     "field": "Field",
     "before": "Before",
-    "after": "After"
+    "after": "After",
+    "evaluation": "Evaluation"
   },
   "proposals": {
     "tab": "Grouped payments",

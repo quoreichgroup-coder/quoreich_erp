@@ -139,7 +139,7 @@ for (const width of [390, 1440]) test(`réglages à ${width}px : les alertes s'e
   let saved: any;
   await page.route("**/rest/v1/procurement_settings*", (r) => {
     if (r.request().method() === "PATCH") { saved = r.request().postDataJSON(); return r.fulfill({ json: [{ id: "ps1" }] }); }
-    const row = { id: "ps1", bank_control_methods: ["bank_transfer"], alert_late_orders: true, alert_late_shipments: true, alert_missing_document_days: 7 };
+    const row = { id: "ps1", bank_control_methods: ["bank_transfer"], alert_late_orders: true, alert_late_shipments: true, alert_missing_document_days: 7, alert_contract_days: 30, alert_contract_pct: 90 };
     return r.fulfill({ json: r.request().headers().accept?.includes("object") ? row : [row] });
   });
   await page.goto("/procurement/settings?tab=controls");
@@ -149,12 +149,15 @@ for (const width of [390, 1440]) test(`réglages à ${width}px : les alertes s'e
   await expect(card.getByRole("alert")).toContainText("de 0 à 365 jours");
   await expect(card.getByRole("button", { name: "Enregistrer les alertes" })).toBeDisabled();
   await card.getByLabel(/Pièce obligatoire manquante/).fill("");
+  await card.getByLabel(/Contrat : prévenir quand il est consommé/).fill("0");
+  await expect(card.getByRole("button", { name: "Enregistrer les alertes" })).toBeDisabled();
+  await card.getByLabel(/Contrat : prévenir quand il est consommé/).fill("");
   await card.getByRole("switch", { name: "Commande en retard" }).click();
   await sansDebordement(page);
   await page.screenshot({ path: info.outputPath("alertes.png"), fullPage: true });
   await card.getByRole("button", { name: "Enregistrer les alertes" }).click();
   // La carte n'enregistre que ses propres réglages.
-  await expect.poll(() => saved).toEqual({ alert_late_orders: false, alert_late_shipments: true, alert_missing_document_days: null });
+  await expect.poll(() => saved).toEqual({ alert_late_orders: false, alert_late_shipments: true, alert_missing_document_days: null, alert_contract_days: 30, alert_contract_pct: null });
 });
 
 const values = (language: string) => ["payables", "procurement"].flatMap((ns) => {

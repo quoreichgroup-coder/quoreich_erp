@@ -763,7 +763,15 @@
     "quantity_required": "Saisissez au moins une quantité à retourner.",
     "saved_credited": "Retour enregistré, avoir fournisseur comptabilisé",
     "saved": "Retour fournisseur enregistré",
-    "credited": "Avoir fournisseur comptabilisé et imputé sur la facture"
+    "credited": "Avoir fournisseur comptabilisé et imputé sur la facture",
+    "cause": "Cause du retour",
+    "cause_choose": "— Choisir —",
+    "cause_defect": "Marchandise défectueuse",
+    "cause_delivery_error": "Erreur de livraison du fournisseur",
+    "cause_our_error": "Erreur de notre part",
+    "cause_other": "Autre",
+    "cause_help": "Seuls un défaut et une erreur de livraison baissent la note du fournisseur.",
+    "cause_required": "Choisissez la cause du retour."
   },
   "batches": {
     "new": "Nouveau lot",
@@ -1050,7 +1058,8 @@
     "changed_on": "Date",
     "field": "Champ",
     "before": "Avant",
-    "after": "Après"
+    "after": "Après",
+    "evaluation": "Évaluation"
   },
   "proposals": {
     "tab": "Paiements groupés",

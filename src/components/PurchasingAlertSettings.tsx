@@ -11,6 +11,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useProcurementSettings, useUpdateProcurementSettings } from "@/hooks/use-procurement-data";
 
 /* Alertes de la cloche (V624) : une carte par module, enregistrée seule ; un délai vide coupe l'alerte. */
+const validPercent = (value: string) => value === "" || (Number(value) >= 1 && Number(value) <= 100);
 const validDays = (value: string) => value === "" || (Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 365);
 const toDays = (value: string) => (value === "" ? null : Number(value));
 const fromDays = (value: number | null | undefined) => (value == null ? "" : String(value));
@@ -29,9 +30,9 @@ function AlertsCard({ canEdit, right, pending, valid, onSave, children }: { canE
   </Card>;
 }
 
-function Days({ id, label, help, value, disabled, onChange }: { id: string; label: string; help: string; value: string; disabled: boolean; onChange: (value: string) => void }) {
+function Days({ id, label, help, value, disabled, onChange, max = 365 }: { max?: number; id: string; label: string; help: string; value: string; disabled: boolean; onChange: (value: string) => void }) {
   return <div className="space-y-1.5"><Label htmlFor={id} className="text-xs">{label}</Label>
-    <Input id={id} type="number" min={0} max={365} aria-describedby={`${id}-help`} className="h-11 text-base sm:h-8 sm:w-40 sm:text-xs" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+    <Input id={id} type="number" min={0} max={max} aria-describedby={`${id}-help`} className="h-11 text-base sm:h-8 sm:w-40 sm:text-xs" value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
     <p id={`${id}-help`} className="text-xs text-muted-foreground">{help}</p></div>;
 }
 
@@ -42,14 +43,18 @@ function PurchasingForm({ settings, canEdit }: { settings: any; canEdit: boolean
   const [orders, setOrders] = useState<boolean>(settings.alert_late_orders ?? true);
   const [shipments, setShipments] = useState<boolean>(settings.alert_late_shipments ?? true);
   const [days, setDays] = useState(fromDays(settings.alert_missing_document_days));
+  const [contractDays, setContractDays] = useState(fromDays(settings.alert_contract_days));
+  const [contractPct, setContractPct] = useState(fromDays(settings.alert_contract_pct));
   const row = (id: string, label: string, help: string, checked: boolean, set: (value: boolean) => void) => <div className="flex items-center justify-between gap-3 rounded border border-border p-3">
     <div><Label htmlFor={id} className="text-xs font-medium">{label}</Label><p className="text-xs text-muted-foreground">{help}</p></div>
     <Switch id={id} checked={checked} onCheckedChange={set} disabled={!canEdit} aria-label={label} /></div>;
-  return <AlertsCard canEdit={canEdit} right="procurement.settings" pending={update.isPending} valid={validDays(days)}
-    onSave={() => update.mutate({ id: settings.id, alert_late_orders: orders, alert_late_shipments: shipments, alert_missing_document_days: toDays(days) }, { onSuccess: zone.saved })}>
+  return <AlertsCard canEdit={canEdit} right="procurement.settings" pending={update.isPending} valid={validDays(days) && validDays(contractDays) && validPercent(contractPct)}
+    onSave={() => update.mutate({ id: settings.id, alert_late_orders: orders, alert_late_shipments: shipments, alert_missing_document_days: toDays(days), alert_contract_days: toDays(contractDays), alert_contract_pct: toDays(contractPct) }, { onSuccess: zone.saved })}>
     {row("set-alert-orders", t("controls.alert_late_orders"), t("controls.alert_late_orders_help"), orders, setOrders)}
     {row("set-alert-shipments", t("controls.alert_late_shipments"), t("controls.alert_late_shipments_help"), shipments, setShipments)}
     <Days id="set-alert-documents" label={t("controls.alert_documents")} help={t("controls.alert_documents_help")} value={days} disabled={!canEdit} onChange={setDays} />
+    <Days id="set-alert-contract-days" label={t("controls.alert_contract_days")} help={t("controls.alert_contract_days_help")} value={contractDays} disabled={!canEdit} onChange={setContractDays} />
+    <Days id="set-alert-contract-pct" max={100} label={t("controls.alert_contract_pct")} help={t("controls.alert_contract_pct_help")} value={contractPct} disabled={!canEdit} onChange={setContractPct} />
   </AlertsCard>;
 }
 
@@ -57,7 +62,7 @@ export function PurchasingAlertsCard() {
   const { data: settings } = useProcurementSettings();
   const { data: access } = useMyAccess();
   if (!settings?.id) return null;
-  return <UnsavedZone className="block" version={`${settings.alert_late_orders}|${settings.alert_late_shipments}|${settings.alert_missing_document_days}`}>
+  return <UnsavedZone className="block" version={`${settings.alert_late_orders}|${settings.alert_late_shipments}|${settings.alert_missing_document_days}|${settings.alert_contract_days}|${settings.alert_contract_pct}`}>
     <PurchasingForm settings={settings} canEdit={(access?.permissions ?? []).includes("procurement.settings")} /></UnsavedZone>;
 }
 
