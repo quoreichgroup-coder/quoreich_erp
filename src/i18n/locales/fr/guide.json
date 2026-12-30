@@ -1093,6 +1093,10 @@
               "desc": "Contrôles et suivi, niveaux d'approbation, achats internationaux, impression, comptabilisation"
             }
           ]
+        },
+        {
+          "type": "p",
+          "text": "Vous pouvez acheter en cartons et stocker en pièces : donnez l'unité du fournisseur dans le catalogue. La commande approuvée s'envoie par courriel depuis son panneau, après relecture, si l'envoi est activé dans Paramètres → Courriel. Dans un dossier d'import, chaque article a sa catégorie de douane."
         }
       ],
       "children": [

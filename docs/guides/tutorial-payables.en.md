@@ -148,3 +148,26 @@ The estimate is not saved. The import file calculates the actual cost later.
 The bell reports a late order, a late shipment, a missing required document and an invoice to pay. Click the alert to open the document. It closes when its cause is gone.
 
 Settings: **Procurement → Settings → Controls and follow-up**, and **Payables → Settings**. A blank delay turns the alert off.
+
+## 13. Buy by the box, store by the piece
+
+1. **Inventory → Master data**: open the item and add the "Box" unit with its number of pieces.
+2. **Procurement → Master data**: choose the **supplier unit** and enter the price per box.
+3. In the order, choose the item. The unit and the box price are filled in. The equivalent in pieces is shown.
+4. On receipt, count in boxes or in pieces.
+5. The invoice takes the boxes and the box price. The total matches the supplier's.
+
+## 14. Classify an import for customs
+
+1. Open the import file, **Costs and customs** tab.
+2. Choose the category of each item. The screen names the items without one.
+3. Add the estimated duties to the file. They stay estimates and never enter stock cost.
+4. When the receipt arrives, choose **Enter actual** and type the total paid.
+
+## 15. Send the order to the supplier
+
+1. Once: **Procurement → Settings → Email**, switch sending on and give the address that receives replies.
+2. Open the approved order, then **Prepare the email**. The PDF is created if it is missing.
+3. Check the recipient and the text, then send.
+
+The history stays under the order. An "uncertain" email may have left: ask the supplier before sending again.

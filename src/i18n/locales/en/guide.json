@@ -1093,6 +1093,10 @@
               "desc": "Controls and follow-up, approval levels, international purchasing, printing, posting"
             }
           ]
+        },
+        {
+          "type": "p",
+          "text": "You can buy by the box and store by the piece: set the supplier unit in the catalogue. An approved order can be emailed from its panel, after you check it, once sending is on in Settings → Email. In an import file, each item has its own customs category."
         }
       ],
       "children": [

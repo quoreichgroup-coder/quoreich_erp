@@ -157,6 +157,6 @@ test("douane du dossier : une catégorie par article, manques nommés, droits es
   await expect(panel.getByTestId("import-customs-gaps")).toContainText("Eau 1,5 L");
   await panel.getByLabel("Catégorie TEC de Eau 1,5 L").selectOption("20");
   await expect.poll(() => set.length).toBe(1);
-  await expect(panel.getByTestId("customs-estimate")).toContainText(/200[\s\u202f]000/);
+  await expect(page.getByTestId("customs-estimate")).toContainText(/200[\s\u202f]000/);
   await accessible(page, '[data-testid="import-customs"]');
 });
