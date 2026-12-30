@@ -63,6 +63,28 @@ A credit note never carries a date earlier than the posting date of its invoice.
 - **Refund**: **Refund** button of the credit note or the advance. The money goes into the chosen treasury account.
 - A payment made before the invoice is entered as a **supplier advance**, not as a payment.
 
+### Pay an invoice in several parts
+
+1. **Settings → Payments → Payment terms**: create the terms, for example 30% at 0 days and 70% at 60 days.
+2. Choose them on the supplier record. New invoices use them.
+3. The invoice shows its instalments. A partial payment settles the oldest one first.
+
+"30% on order" is entered as a supplier advance.
+
+### Pay several suppliers at once
+
+Open **Transactions → Grouped payments**.
+
+1. **Prepare a grouped payment**: due up to, execution date, bank account.
+2. Check the invoices to pay. Excluded invoices show their reason. You can exclude one, or change its amount.
+3. **Submit for approval**. Another person approves or sends it back.
+4. **Create the bank file**, then send it to the bank. Without a bank layout, print the transfer order and mark it as sent.
+5. When the bank answers, choose **Paid** or **Rejected** for each transfer, or read its file. The entry is posted at that time.
+
+A rejected invoice can be paid again. The file layout of each bank is set in **Settings → Payments**.
+
+The discount is off at first. Your accountant first chooses its account and the VAT treatment.
+
 ## 6. Close the month
 
 The general ledger close checklist reports draft invoices and those awaiting approval.

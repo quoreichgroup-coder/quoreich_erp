@@ -507,6 +507,7 @@
     "SALES_REVENUE": "Ventes",
     "VAT_OUTPUT": "TVA collectée",
     "BANK": "Banque",
+    "PURCHASE_DISCOUNT": "Escomptes obtenus",
     "AP_PAYABLE": "Fournisseurs",
     "VAT_INPUT": "TVA déductible",
     "PURCHASES": "Achats"

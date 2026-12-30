@@ -63,6 +63,28 @@ Un avoir ne porte jamais une date antérieure à la date comptable de sa facture
 - **Rembourser** : bouton **Rembourser** de l'avoir ou de l'avance. L'argent entre dans le compte de trésorerie choisi.
 - Un paiement fait avant la facture se saisit comme **avance fournisseur**, pas comme règlement.
 
+### Payer une facture en plusieurs fois
+
+1. **Paramètres → Paiements → Conditions de paiement** : créez la condition, par exemple 30 % à 0 jour et 70 % à 60 jours.
+2. Choisissez-la sur la fiche du fournisseur. Les nouvelles factures la reprennent.
+3. La facture montre ses échéances. Un règlement partiel solde la plus ancienne d'abord.
+
+« 30 % à la commande » se saisit comme avance fournisseur.
+
+### Payer plusieurs fournisseurs en une fois
+
+Ouvrez **Transactions → Paiements groupés**.
+
+1. **Préparer un paiement groupé** : date limite des échéances, date d'exécution, compte bancaire.
+2. Vérifiez les factures à payer. Les factures écartées indiquent leur raison. Vous pouvez en écarter une, ou changer son montant.
+3. **Soumettre à l'approbation**. Une autre personne approuve ou renvoie.
+4. **Créer le fichier bancaire**, puis envoyez-le à la banque. Sans modèle de banque, imprimez l'ordre de virement et marquez-le transmis.
+5. Quand la banque répond, indiquez **Payé** ou **Rejeté** pour chaque virement, ou lisez son fichier. L'écriture naît à ce moment.
+
+Une facture rejetée redevient payable. Le modèle de fichier de chaque banque se règle dans **Paramètres → Paiements**.
+
+L'escompte est éteint au départ. Votre comptable choisit d'abord son compte et le traitement de la TVA.
+
 ## 6. Clôturer le mois
 
 La préparation de clôture du grand livre signale les factures en brouillon et celles en attente d'approbation.

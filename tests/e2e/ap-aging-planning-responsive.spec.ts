@@ -43,6 +43,15 @@ test.beforeEach(async ({ page }) => {
     inv({ id: "i2", invoice_number: "FF-2", total: 50000, due_date: plus(3) }),
     inv({ id: "i4", invoice_number: "FF-BROUILLON", total: 777777, due_date: plus(2), status: "draft", approval_status: "draft" }),
   ] }));
+  // V625 : la planification lit les échéances des factures approuvées, chacune à sa date.
+  const echeance = (o: Record<string, unknown>) => ({ supplier_id: "s1", installment_no: 1, settled: 0, currency: null, status: "open", approval_status: "approved", ...o });
+  await page.route("**/rest/v1/ap_installment_status?*", r => {
+    expect(new URL(r.request().url()).searchParams.get("approval_status"), "les brouillons ne sont pas demandés").toBe("eq.approved");
+    return r.fulfill({ json: [
+      echeance({ invoice_id: "i1", invoice_number: "FF-1", amount: 118000, settled: 18000, outstanding: 100000, due_date: plus(-40) }),
+      echeance({ invoice_id: "i2", invoice_number: "FF-2", amount: 50000, outstanding: 50000, due_date: plus(3) }),
+    ] });
+  });
 });
 
 async function contained(page: Page) {
@@ -122,7 +131,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
     await contained(page);
     await info.attach(`transactions-en-${width}`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
-    await page.getByRole("tab", { name: "Payments" }).click();
+    await page.getByRole("tab", { name: "Payments", exact: true }).click();
     await expect(page.getByRole("table", { name: "Supplier payments" })).toBeVisible();
     await expect(page.locator("main")).not.toContainText(CLE_BRUTE);
 

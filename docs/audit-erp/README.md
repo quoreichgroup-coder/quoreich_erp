@@ -96,3 +96,4 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [78 — Solder une commande livrée en partie](78-solder-une-commande.md) : reliquat clos avec un motif, par ligne, réouverture (V618).
 - [79 — Écrans Achats et import](79-ecrans-achats-et-import.md) : listes, adresses, panneaux, dossiers d'import en onglets, date de départ (V619).
 - [80 — Fiche fournisseur, coût rendu, alertes d'achat](80-fiche-fournisseur-cout-rendu-alertes.md) : vue d'ensemble d'un fournisseur, estimation avant commande, retards et pièces manquantes dans la cloche (V623 et V624).
+- [81 — Paiements groupés des fournisseurs](81-paiements-fournisseurs-groupes.md) : échéances multiples, escompte, paiements groupés, fichier et réponse de la banque (V625 à V628).

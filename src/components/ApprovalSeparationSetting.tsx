@@ -6,13 +6,13 @@ import { useProcurementSettings, useUpdateProcurementSettings } from "@/hooks/us
 import { APPROVAL_SEPARATIONS, approvalSeparation } from "@/lib/approval-separation";
 
 /** Qui ne peut pas approuver une pièce (V610). Seul l'administrateur change la règle ; la base trace le changement. */
-function SeparationField({ id, value, disabled, onChange }: { id: string; value: unknown; disabled: boolean; onChange: (v: string) => void }) {
+function SeparationField({ id, label = "approval_separation.label", value, disabled, onChange }: { id: string; label?: string; value: unknown; disabled: boolean; onChange: (v: string) => void }) {
   const { t } = useTranslation("settings");
   const { data: access } = useMyAccess();
   const isAdmin = (access?.roles ?? []).includes("admin");
   return (
     <div className="mb-4 max-w-2xl space-y-1.5 rounded-lg border border-border bg-card p-4">
-      <Label htmlFor={id} className="text-xs font-medium">{t("approval_separation.label")}</Label>
+      <Label htmlFor={id} className="text-xs font-medium">{t(label)}</Label>
       <select id={id} className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-xs disabled:opacity-60"
         value={approvalSeparation(value)} disabled={disabled || !isAdmin} onChange={(e) => onChange(e.target.value)}>
         {APPROVAL_SEPARATIONS.map((v) => <option key={v} value={v}>{t(`approval_separation.${v}`)}</option>)}
@@ -34,4 +34,12 @@ export function APSeparationSetting() {
   const update = useUpdateAPGeneralSettings();
   return <SeparationField id="ap-approval-separation" value={s?.approval_separation} disabled={!s || update.isPending}
     onChange={(approval_separation) => update.mutate({ approval_separation })} />;
+}
+
+/** Propositions de paiement (V627) : même choix, même garde en base. */
+export function APPaymentSeparationSetting() {
+  const { data: s } = useAPGeneralSettings();
+  const update = useUpdateAPGeneralSettings();
+  return <SeparationField id="ap-payment-separation" label="approval_separation.payment_label" value={s?.payment_separation} disabled={!s || update.isPending}
+    onChange={(payment_separation) => update.mutate({ payment_separation })} />;
 }

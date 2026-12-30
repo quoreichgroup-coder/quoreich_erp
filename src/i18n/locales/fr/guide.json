@@ -506,6 +506,10 @@
             {
               "type": "p",
               "text": "La cloche annonce les factures approuvées bientôt à payer, puis échues. Le délai se règle dans Paramètres."
+            },
+            {
+              "type": "p",
+              "text": "« Paiements groupés » propose les factures à payer et celles à écarter, avec leur raison. Une autre personne approuve. Le fichier part à la banque, puis chaque virement est noté payé ou rejeté : l'écriture naît à ce moment. Une facture peut aussi se payer en plusieurs échéances : créez la condition dans Paramètres → Paiements."
             }
           ]
         },

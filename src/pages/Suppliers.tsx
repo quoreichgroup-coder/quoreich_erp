@@ -26,6 +26,7 @@ import { Plus, Search, Pencil, Trash2, Truck, Loader2, ShieldCheck } from "lucid
 import {
   useSuppliers, useCreateSupplier, useUpdateSupplier, useDeleteSupplier, useVerifySupplierBank, useSupplierChangeLog, type Supplier,
 } from "@/hooks/use-ap-data";
+import { usePaymentTerms } from "@/hooks/use-ap-payments";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { useAuth } from "@/contexts/AuthContext";
@@ -41,7 +42,7 @@ import { TERMS_DATE_BASES, TERMS_DATE_BASIS_LABELS } from "@/lib/ap-invoice-defa
 type Form = Record<string, string>;
 const FIELDS = ["name", "legal_name", "rccm", "tax_id", "tax_regime", "category", "contact_name", "email", "phone", "address", "city",
   "country", "currency", "default_incoterm", "lead_time_days", "payment_terms", "bank_name", "bank_account", "bank_swift", "notes", "status", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
-  "default_forwarder_id", "default_transport_mode", "terms_date_basis"] as const;
+  "default_forwarder_id", "default_transport_mode", "terms_date_basis", "payment_term_id"] as const;
 const SELECT = "h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-base sm:h-8 sm:text-xs";
 const emptyForm: Form = Object.fromEntries(FIELDS.map((f) => [f, ""])) as Form;
 Object.assign(emptyForm, { currency: "", payment_terms: "30", lead_time_days: "0", status: "active" });
@@ -61,7 +62,7 @@ function toRow(f: Form, base: string) {
     status: f.status || "active", account_set_id: nul(f.account_set_id), withholding_rate_id: nul(f.withholding_rate_id),
     withholding_exempt_until: nul(f.withholding_exempt_until), withholding_exempt_ref: nul(f.withholding_exempt_ref),
     default_forwarder_id: nul(f.default_forwarder_id), default_transport_mode: nul(f.default_transport_mode),
-    terms_date_basis: nul(f.terms_date_basis),
+    terms_date_basis: nul(f.terms_date_basis), payment_term_id: nul(f.payment_term_id),
   };
 }
 
@@ -103,6 +104,7 @@ const Suppliers = () => {
   const sheetTrigger = useRef<HTMLButtonElement | null>(null);
   const openSheet = (s: Supplier, trigger: HTMLButtonElement | null) => { sheetTrigger.current = trigger; setAddress({ supplier: s.id, section: null }); };
   const viewed = suppliers.find((s) => s.id === address.get("supplier"));
+  const { data: terms = [] } = usePaymentTerms();
   const createSupplier = useCreateSupplier();
   const updateSupplier = useUpdateSupplier();
   const deleteSupplier = useDeleteSupplier();
@@ -233,6 +235,13 @@ const Suppliers = () => {
               <Field id="sup-country" label={tr("payables:suppliers.country")} value={form.country} onChange={set("country")} />
             </section>
             <section aria-label={tr("payables:suppliers.terms")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {terms.length > 0 && <div className="grid min-w-0 content-start gap-1.5">
+                <Label htmlFor="sup-payment-term" className="text-xs">{tr("payables:payment_settings.term")}</Label>
+                <select id="sup-payment-term" className={SELECT} value={form.payment_term_id} onChange={(e) => set("payment_term_id")(e.target.value)}>
+                  <option value="">{tr("payables:payment_settings.simple_delay")}</option>
+                  {terms.filter((x) => x.is_active || x.id === form.payment_term_id).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+                </select>
+              </div>}
               <Field id="sup-terms" label={tr("payables:suppliers.payment_terms")} type="number" value={form.payment_terms} onChange={set("payment_terms")} />
               <div className="grid min-w-0 content-start gap-1.5">
                 <Label htmlFor="sup-terms-basis" className="text-xs">{tr("payables:suppliers.terms_basis")}</Label>
