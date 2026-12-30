@@ -28,7 +28,7 @@ import { exportTable } from "@/lib/table-export";
  */
 const fmt = (n: number) => formatNumber(Number(n ?? 0), { maximumFractionDigits: 3 });
 const rowId = (r: any) => r.id as string;
-const LINK = "h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0";
+const LINK = "h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap";
 type Open = (doc: any, trigger?: HTMLButtonElement) => void;
 type Edit = (doc: any, trigger: HTMLButtonElement) => void;
 
