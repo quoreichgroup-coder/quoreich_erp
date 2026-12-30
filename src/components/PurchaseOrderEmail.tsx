@@ -29,7 +29,7 @@ export function PurchaseOrderEmail({ poId, status }: { poId: string; status: str
 }
 
 function OrderEmailSection({ poId, status, canSet }: { poId: string; status: string; canSet: boolean }) {
-  const { t } = useTranslation("procurement");
+  const { t } = useTranslation(["procurement", "maintenance"]);
   const [open, setOpen] = useState(false);
   const draft = useOrderEmailDraft(poId, open);
   const edition = useRequestDocumentEdition(poId, "purchase_order");
@@ -70,7 +70,7 @@ function OrderEmailSection({ poId, status, canSet }: { poId: string; status: str
 }
 
 function EmailForm({ poId, draft, onClose, onSent }: { poId: string; draft: OrderEmailDraft; onClose: () => void; onSent: (row: SentOrder) => void }) {
-  const { t } = useTranslation(["procurement", "common"]);
+  const { t } = useTranslation(["procurement", "common", "maintenance"]);
   const zone = useUnsavedZone();
   const send = useSendOrderEmail(poId);
   const [language, setLanguage] = useState<MailLanguage>(draft.language);
@@ -124,7 +124,7 @@ export function PurchaseEmailSettingsCard() {
 }
 
 function SettingsForm({ settings, canEdit }: { settings: PurchaseEmailSettings; canEdit: boolean }) {
-  const { t } = useTranslation(["procurement", "common"]);
+  const { t } = useTranslation(["procurement", "common", "maintenance"]);
   const zone = useUnsavedZone();
   const save = useSavePurchaseEmailSettings();
   const [form, setForm] = useState(settings);
