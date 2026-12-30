@@ -74,4 +74,15 @@ Copie locale restaurée depuis la sauvegarde du 29/12/2026 à 15:33 (empreinte v
 - Tâche `qerp-arrets-alertes` active, premier passage réussi à 13:00.
 - Un fournisseur de la société de test a des coordonnées bancaires non vérifiées : un virement vers lui sera refusé.
 - Avis techniques des sessions GL et Achats : aucune réserve.
-- Non fait : parcours Arrêts en nuage (accord séparé).
+
+## Parcours Arrêts en nuage, 30/12/2026
+
+Accord séparé du propriétaire. Société de test seulement, écran construit depuis `main`.
+
+- 160 à 166 : 7 sur 7 verts, en trois passages (3, puis 2, puis 2). Il n'y a pas eu de passage unique entièrement vert.
+- Corrections de tests seulement : 161, 163, 164 et 165 cliquaient avant la fin d'une actualisation ou d'un filtre.
+- 162 exige un rapport officiel déjà publié : dans une société neuve, jouer 163 avant.
+- Trois attentes de plus de 20 secondes. Serveur mesuré : 0,2 s en médiane, 0,9 s au pire sur 82 appels. Poste : 2 paquets perdus sur 15. Cause probable, non prouvée : la liaison du poste.
+- Données conservées : 15 arrêts, 12 points. Écritures comptables inchangées, aucun contrôle en échec.
+- Module Arrêts actif et TRS allumé dans la société de test.
+- Écart : un filtre trop large a aussi joué 100 (échec) et 101 (vert), hors accord. Ils ont laissé 1 projet, 1 risque, 1 contrôle et 1 constat dans la société de test.
