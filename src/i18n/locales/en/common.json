@@ -491,6 +491,18 @@
       "purchase_contract_used": {
         "title": "Contract almost used up: {{number}}",
         "message": "{{supplier}}, {{pct}}% used."
+      },
+      "purchase_portal_confirmation": {
+        "title": "Date proposed: {{number}}",
+        "message": "{{supplier}} is waiting for your answer on the portal."
+      },
+      "purchase_portal_shipment": {
+        "title": "Shipment announced: {{number}}",
+        "message": "{{supplier}} is waiting for your answer on the portal."
+      },
+      "purchase_portal_invoice": {
+        "title": "Invoice submitted: {{number}}",
+        "message": "{{supplier}} is waiting for your answer on the portal."
       }
     }
   },

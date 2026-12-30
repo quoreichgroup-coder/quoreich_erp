@@ -179,7 +179,7 @@ class CommandeParCourrielIT {
   private static String text(String sql) { return PostgresFixture.textAsAdmin(DB, sql); }
 
   /** Serveur SMTP local : aucun vrai courriel. `mode` : refus du destinataire, message trop gros, ou coupure après le contenu. */
-  private static final class FauxSmtp {
+  static final class FauxSmtp {
     final ServerSocket server;
     final List<String> messages = new CopyOnWriteArrayList<>();
     final List<String> recipients = new CopyOnWriteArrayList<>();

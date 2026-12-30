@@ -131,6 +131,13 @@ BEGIN
   CREATE POLICY "Pièces jointes : lecture" ON storage.objects FOR SELECT TO authenticated
     USING (bucket_id = 'documents' AND (storage.foldername(name))[1] = public.get_user_tenant_id(auth.uid())::text
            AND EXISTS (SELECT 1 FROM public.document_attachments a WHERE a.storage_path = name));
+  -- Facture déposée sur le portail fournisseur (V660), avant décision : lecture sous la RLS de la file.
+  DROP POLICY IF EXISTS "Portail fournisseur : lecture" ON storage.objects;
+  IF to_regclass('public.purchase_portal_submissions') IS NOT NULL THEN
+    CREATE POLICY "Portail fournisseur : lecture" ON storage.objects FOR SELECT TO authenticated
+      USING (bucket_id = 'documents' AND (storage.foldername(name))[1] = public.get_user_tenant_id(auth.uid())::text
+             AND EXISTS (SELECT 1 FROM public.purchase_portal_submissions p WHERE p.storage_path = name));
+  END IF;
   CREATE POLICY "Pièces jointes : dépôt" ON storage.objects FOR INSERT TO authenticated
     WITH CHECK (bucket_id = 'documents' AND (storage.foldername(name))[1] = public.get_user_tenant_id(auth.uid())::text
            AND public.has_permission(auth.uid(), 'documents.attach')

@@ -1,6 +1,6 @@
 # 84. Suivi automatique des conteneurs et portail fournisseur
 
-**État : 30/12/2026. Lot 9 codé (V656), pas en production. Lot 10 : conception seulement.** Périmètre MVP Achats et fournisseurs.
+**État : 30/12/2026. Lot 9 (V656) dans main, lot 10 (V660) codé en local. Rien en production.** Périmètre MVP Achats et fournisseurs.
 
 ## Lot 9 : suivi automatique des conteneurs
 
@@ -102,6 +102,49 @@ SAP Business Network envoie la commande par courriel avec un bouton qui ouvre la
 4. **Coordonnées bancaires : non modifiables par le portail.** Un faux changement de compte détournerait un paiement. Le changement garde le double contrôle (V56).
 5. **Français et anglais**, téléphone compris.
 6. **Éteint à la livraison**, activé par société puis par fournisseur.
+
+### Réalisé (V660)
+
+**Ce que voit le fournisseur** (page `/portail`, sans compte) :
+
+1. Il ouvre son lien personnel, puis demande un code à six chiffres. Le code part à l'adresse de sa fiche.
+2. Il voit ses commandes approuvées, ses demandes de prix et ses factures. Rien d'autre.
+3. Il confirme une date, remet ses prix, annonce une expédition ou dépose une facture.
+4. Il lit la réponse de l'acheteur, avec le motif en cas de refus.
+
+**Ce que fait l'acheteur** :
+
+| Écran | Geste |
+|---|---|
+| Approvisionnement, Paramètres, « Portail fournisseur » | Ouvrir le portail, donner son adresse Internet, choisir ce que le fournisseur peut faire |
+| Fiche fournisseur | Inviter, copier le lien, fermer l'accès, voir la dernière visite |
+| Demande de prix envoyée | « Prévenir par courriel » : le fournisseur chiffre lui-même |
+| Transactions, « Réponses des fournisseurs » | Accepter ou refuser avec un motif |
+| Comptes fournisseurs, « Factures déposées » | Créer le brouillon de facture, fichier joint |
+
+**Règles tenues** :
+
+- Fermé à la livraison. Le portail s'ouvre par société, l'accès par fournisseur.
+- Une confirmation sans changement de date ni message est enregistrée d'office. Ce réglage se coupe.
+- Une autre date attend l'acheteur. Une facture déposée ne comptabilise rien.
+- Si l'adresse de la fiche change, l'ancien lien cesse de fonctionner. Il faut réinviter.
+- Fermer l'accès termine aussi les visites en cours.
+- Les coordonnées bancaires ne sont ni demandées ni modifiables ici.
+- Les refus montrés au fournisseur sont des clés traduites, jamais un message interne.
+
+**Sécurité** (relecture séparée du 30/12/2026, cinq points corrigés) :
+
+- Cinq essais par code, six codes par heure, vingt par jour. Après vingt codes faux, le lien est bloqué : il faut réinviter.
+- Le fichier d'une facture n'est lu qu'après contrôle de la visite et de la taille annoncée.
+- Les notes de l'acheteur et ses factures en brouillon ne sont jamais montrées.
+- Le courriel de commande ne contient le lien que s'il part à l'adresse de la fiche. L'historique garde un repère, pas le lien.
+- Liens fermés, codes et visites sont illisibles par tout utilisateur ; codes et visites sont hachés.
+
+**Droits** : `procurement.portal` pour inviter ; `procurement.settings` pour régler. Chaque réponse demande le droit de son objet : suivi, import ou facture fournisseur.
+
+**Mise en service dans le nuage** (sur accord) : V660, fonction `supplier-portal`, `scripts/schema/supabase-platform.sql` rejoué, secrets SMTP. Sur site : variables `QERP_SMTP_*` et une adresse HTTPS ouverte sur l'extérieur.
+
+Essais : `PortailFournisseurIT`, `supplier-portal.test.ts`, `achats-portail-fournisseur.spec.ts`, parcours 173 (`E2E_BOITE`, fausse boîte de courriel ; `E2E_FILM=1` pour la vidéo).
 
 ### Dépendances du propriétaire
 

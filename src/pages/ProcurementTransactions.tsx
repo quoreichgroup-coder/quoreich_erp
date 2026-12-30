@@ -62,6 +62,7 @@ import { PurchaseOrderEmail } from "@/components/PurchaseOrderEmail";
 import { ProcurementLifecycleActions } from "@/components/ProcurementLifecycleActions";
 import { SupplierReturnDialog, SupplierReturnsList } from "@/components/SupplierReturns";
 import { ReplenishmentProposalsPanel } from "@/components/Replenishment";
+import { PortalSubmissions, usePortalTab } from "@/components/SupplierPortalAccess";
 import { PurchaseFollowupPanel } from "@/components/PurchaseFollowup";
 import { PurchaseRemainder } from "@/components/PurchaseRemainder";
 import { RequisitionList, PurchaseOrderList, ReceiptList } from "@/components/procurement/PurchaseLists";
@@ -568,7 +569,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
 
 // ── Lecture d'une pièce d'achat : en-tête, lignes, pied ───────────────
 const DOC_KINDS = ["pr", "po", "gr"] as const;
-const TABS = ["requisitions", "rfq", "contracts", "po", "gr", "returns", "replenishment", "followup", "imports", "workflow", "posting"];
+const TABS = ["requisitions", "rfq", "contracts", "po", "gr", "returns", "replenishment", "followup", "imports", "portal", "workflow", "posting"];
 type DocView = { kind: "pr" | "po" | "gr"; doc: any } | null;
 
 function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers = [], warehouses = [], canIssuePO = false, base = "XOF", guide, returnFocusRef, printSettings = null }: {
@@ -607,7 +608,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     const foreign = !!doc.currency && doc.currency !== base;
     currency = foreign ? doc.currency : base;
     title = t("transactions.purchase_order", { po_number: doc.po_number });
-    header = [...identity(sup), [t("shared.order_date"), d(doc.order_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("transactions.expected_delivery"), d(doc.expected_date)],
+    header = [...identity(sup), [t("shared.order_date"), d(doc.order_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("transactions.expected_delivery"), d(doc.expected_date)], ...(doc.supplier_confirmed_date ? [[t("portal.fields.confirmed_date"), d(doc.supplier_confirmed_date)] as [string, string]] : []),
       [t("shared.incoterm"), doc.incoterm || "—"], [t("transactions.payment_terms"), sup?.payment_terms ? t("transactions.day", { count: sup.payment_terms }) : "—"],
       ...(foreign ? [[t("transactions.currency_and_rate"), `${doc.currency} · 1 ${doc.currency} = ${formatNumber(Number(doc.exchange_rate), { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
       [t("shared.status"), purchaseStatus(doc.status)]];
@@ -727,6 +728,7 @@ export default function ProcurementTransactions() {
   const { data: thresholds = [], isError: thresholdsError, refetch: refetchThresholds } = useProcurementThresholds();
   const convertMutation = useConvertPRToPO();
   const { data: perms } = useMyProcurementRoles();
+  const portal = usePortalTab();
 
   const [convertSupplier, setConvertSupplier] = useState<string>("");
   const openConvert = (doc: any, trigger: HTMLButtonElement) => { convertTrigger.current = trigger; setConvertSupplier(doc.supplier_id ?? ""); setConvertPR(doc); };
@@ -819,6 +821,7 @@ export default function ProcurementTransactions() {
           <TabsTrigger value="replenishment">{t("transactions.replenishment")}</TabsTrigger>
           <TabsTrigger value="followup">{t("shared.delivery_follow_up")}</TabsTrigger>
           <TabsTrigger value="imports">{t("transactions.import_files")}</TabsTrigger>
+          {portal.visible && <TabsTrigger value="portal">{t("portal.answers")}{portal.pending > 0 && ` (${portal.pending})`}</TabsTrigger>}
           <TabsTrigger value="workflow" className="gap-1.5"><CheckCircle className="w-3.5 h-3.5" />{t("shared.approval_workflow")}</TabsTrigger>
           <TabsTrigger value="posting" className="gap-1.5"><BookOpen className="w-3.5 h-3.5" />{t("transactions.posting")}</TabsTrigger>
         </TabsList>
@@ -864,6 +867,9 @@ export default function ProcurementTransactions() {
         <TabsContent value="imports">
           <ImportFiles suppliers={(suppliers ?? []) as any[]} purchaseOrders={pos as any[]} />
         </TabsContent>
+
+        {/* Réponses déposées sur le portail fournisseur (V660) */}
+        <TabsContent value="portal"><PortalSubmissions /></TabsContent>
 
         {/* Suivi des livraisons (V56) */}
         <TabsContent value="followup">

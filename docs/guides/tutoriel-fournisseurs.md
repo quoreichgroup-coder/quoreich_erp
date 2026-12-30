@@ -209,3 +209,22 @@ Une fois, dans **Approvisionnement → Paramètres → Achats internationaux**, 
 ShipsGo débite un crédit par connaissement suivi, ou par conteneur sans connaissement. Les lectures suivantes sont gratuites. L'option **Suivre chaque nouveau dossier sans clic** est éteinte au départ.
 
 Un arrêt dans un port intermédiaire s'affiche **Transbordement** : le dossier reste en transit.
+
+## 19. Laisser le fournisseur répondre lui-même
+
+Une fois, dans **Approvisionnement → Paramètres → Portail fournisseur** : ouvrez le portail et vérifiez son adresse Internet. Elle doit s'ouvrir depuis l'extérieur de la société.
+
+1. **Inviter** : fiche du fournisseur, **Accès au portail**, puis **Inviter le fournisseur**. Le message part à l'adresse de la fiche.
+2. **Demander un prix** : dans la demande envoyée, **Prévenir par courriel**. L'offre arrive seule dans le comparatif.
+3. **Traiter une réponse** : **Transactions → Réponses des fournisseurs**. Acceptez, ou refusez avec un motif que le fournisseur lira.
+4. **Traiter une facture** : **Comptes fournisseurs → Transactions → Factures déposées**, puis **Créer le brouillon de facture**. Rien n'est comptabilisé à ce stade.
+
+Le fournisseur ouvre son lien, reçoit un code par courriel et entre. Il n'a ni compte ni mot de passe. Il ne voit que ses pièces.
+
+| Situation | Que faire |
+|---|---|
+| Lien égaré | **Renvoyer l'invitation** |
+| Adresse de la fiche changée | Réinviter : l'ancien lien ne fonctionne plus |
+| Fin de la relation | **Fermer l'accès** : les visites en cours s'arrêtent aussi |
+
+Un changement de compte bancaire ne passe jamais par le portail. Appelez le fournisseur, puis suivez le double contrôle.

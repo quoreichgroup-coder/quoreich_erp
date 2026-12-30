@@ -491,6 +491,18 @@
       "purchase_contract_used": {
         "title": "Contrat presque consommé : {{number}}",
         "message": "{{supplier}}, consommé à {{pct}} %."
+      },
+      "purchase_portal_confirmation": {
+        "title": "Date proposée : {{number}}",
+        "message": "{{supplier}} attend votre réponse sur le portail."
+      },
+      "purchase_portal_shipment": {
+        "title": "Expédition annoncée : {{number}}",
+        "message": "{{supplier}} attend votre réponse sur le portail."
+      },
+      "purchase_portal_invoice": {
+        "title": "Facture déposée : {{number}}",
+        "message": "{{supplier}} attend votre réponse sur le portail."
       }
     }
   },

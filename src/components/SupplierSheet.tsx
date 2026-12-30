@@ -1,3 +1,4 @@
+import { SupplierPortalAccess } from "@/components/SupplierPortalAccess";
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -141,6 +142,7 @@ export function SupplierSheet({ supplier, section, onSection, onClose, onEdit, c
             [t("payables:suppliers.currency"), supplier.currency || base],
             [t("payables:suppliers.bank_details"), bank === "none" ? "—" : `${supplier.bank_account ?? ""} ${t(bank === "verified" ? "payables:suppliers.bank_verified" : "payables:suppliers.bank_pending")}`.trim(), bank === "pending" ? "text-destructive" : undefined],
           ]} />
+          <SupplierPortalAccess supplierId={supplier.id} currency={supplier.currency} />
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{t("payables:supplier_sheet.purchasing")}</h3>
             {!buy ? noRight : <Facts testId="supplier-purchasing" title="" facts={[

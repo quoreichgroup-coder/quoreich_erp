@@ -19,7 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PurchaseEmailSettingsCard } from "@/components/PurchaseOrderEmail";
-import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship, Mail } from "lucide-react";
+import { PortalSettingsCard } from "@/components/SupplierPortalAccess";
+import { Settings, BookOpen, Users, Handshake, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship, Mail } from "lucide-react";
 import { ImportSettingsPanel } from "@/components/ImportProcess";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { PurchaseContractSettingsCard, SupplierScoreSettingsCard } from "@/components/PurchaseEvaluationSettings";
@@ -42,6 +43,7 @@ const tabs = lazyValue(() => [
   { id: "glposting", label: tr("procurement:settings.posting"), icon: BookOpen },
   { id: "printing", label: tr("procurement:settings.printing"), icon: Printer },
   { id: "email", label: tr("procurement:settings.email_tab"), icon: Mail },
+  { id: "portal", label: tr("procurement:portal.tab"), icon: Handshake },
   { id: "international", label: tr("procurement:settings.international_purchasing"), icon: Ship },
 ]);
 
@@ -122,6 +124,7 @@ export default function ProcurementSettings() {
 
       <TabsContent value="controls" className="space-y-4"><ProcurementControlSettings /><PurchaseContractSettingsCard /><SupplierScoreSettingsCard /><PurchasingAlertsCard /></TabsContent>
       <TabsContent value="email"><PurchaseEmailSettingsCard /></TabsContent>
+      <TabsContent value="portal"><PortalSettingsCard /></TabsContent>
       <TabsContent value="international"><ImportSettingsPanel embedded /></TabsContent>
 
       <TabsContent value="general"><Card className="border-border max-w-2xl">

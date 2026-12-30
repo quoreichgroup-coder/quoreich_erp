@@ -139,6 +139,7 @@ const CrmSettings = lazy(() => import("./pages/CrmSettings"));
 const CrmReminders = lazy(() => import("./pages/CrmReminders"));
 const CfoCockpit = lazy(() => import("./pages/CfoCockpit"));
 const CfoConsolidated = lazy(() => import("./pages/CfoConsolidated"));
+const SupplierPortal = lazy(() => import("./pages/SupplierPortal"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 
 const P = ({ children }: { children: React.ReactNode }) => (
@@ -174,6 +175,8 @@ const App = () => (
               {/* Public routes */}
               <Route path="/login" element={<Login />} />
               <Route path="/reset-password" element={<ResetPassword />} />
+              {/* Fournisseur sans compte : lien personnel, puis code reçu par courriel (V660). */}
+              <Route path="/portail" element={<SupplierPortal />} />
               <Route path="/onboarding" element={<P><Onboarding /></P>} />
               {/* Protected routes */}
               <Route path="/" element={<P><CompanyHome /></P>} />

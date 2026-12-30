@@ -483,4 +483,7 @@ export const FICHIERS_PILOTES = [
   "src/lib/table-file.ts",
   "src/lib/treasury-print.ts",
   "src/lib/xlsx-read.ts",
+  // Portail fournisseur (30 déc. 2026)
+  "src/pages/SupplierPortal.tsx",
+  "src/components/SupplierPortalAccess.tsx",
 ];

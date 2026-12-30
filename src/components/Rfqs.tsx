@@ -1,3 +1,4 @@
+import { InviteToQuote } from "@/components/SupplierPortalAccess";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
@@ -228,9 +229,10 @@ function RfqDetail({ rfq, suppliers, perms, onContract }: { rfq: any; suppliers:
       {consulted.isError ? <ReadFailure error={consulted.error} label={t("rfq.retry_loading_the_suppliers")} retry={() => void consulted.refetch()} /> : <Table aria-label={t("rfq.suppliers_consulted")} mobileColumns={supplierColumns}>
         <TableHeader><TableRow>{supplierColumns.map(c => <TableHead key={c.label}>{c.label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{consulted.isPending ? <TableRow><TableCell colSpan={3}>{t("rfq.loading_suppliers")}</TableCell></TableRow> : !(consulted.data ?? []).length ? <TableRow><TableCell colSpan={3}>{t("rfq.no_suppliers_consulted")}</TableCell></TableRow> : (consulted.data ?? []).map((s: any) => <TableRow key={s.id} data-testid="rfq-supplier-row">
-          <TableCell className="break-words">{s.supplier_name}</TableCell><TableCell>{s.status === "responded" ? t("rfq.quotation_received") : s.status === "declined" ? t("rfq.declined") : t("rfq.consulted_2")}{s.currency ? ` · ${s.currency}` : ""}{s.valid_until ? t("rfq.valid_until", { valid_until: s.valid_until }) : ""}</TableCell>
+          <TableCell className="break-words">{s.supplier_name}</TableCell><TableCell>{s.status === "responded" ? t("rfq.quotation_received") : s.status === "declined" ? t("rfq.declined") : t("rfq.consulted_2")}{s.from_portal ? ` · ${t("portal.on_portal")}` : ""}{s.currency ? ` · ${s.currency}` : ""}{s.valid_until ? t("rfq.valid_until", { valid_until: s.valid_until }) : ""}</TableCell>
           <TableCell className="md:text-right"><div className="flex flex-wrap gap-2 md:justify-end">
             <Button size="sm" variant="outline" disabled={!lines.isSuccess} aria-label={t("rfq.print_request_quotation", { supplier_name: s.supplier_name })} onClick={() => void exportDocument("pdf", rfqLetter(rfq, s.supplier_name, lines.data ?? [], printSettings))} data-testid="rfq-print-letter">{t("rfq.print")}</Button>
+            {canRfq && rfq.status === "sent" && <InviteToQuote supplierId={s.supplier_id} supplierName={s.supplier_name} rfqId={rfq.id} />}
             {canRfq && rfq.status === "sent" && <Button size="sm" variant="outline" disabled={!offerDataReady} onClick={e => { quoteTrigger.current = e.currentTarget; setQuoting(s); }} data-testid="rfq-enter-quote">{t("rfq.enter_quotation")}</Button>}
             {canContract && offerDataReady && s.status === "responded" && ["sent", "awarded"].includes(rfq.status) && <Button size="sm" variant="outline" aria-label={t("contracts.from_offer_of", { name: s.supplier_name })}
               onClick={() => onContract!(contractFromOffers(rfq, s.supplier_id, s.currency ?? base, lines.data ?? [], offers))}>{t("contracts.from_offer")}</Button>}

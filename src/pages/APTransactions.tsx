@@ -44,6 +44,7 @@ import { Button } from "@/components/ui/button";
 import { SettlementDialog } from "@/components/SettlementDialog";
 import { DocumentDetail, documentFileName, exportDocument } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
+import { PortalSubmissions, usePortalTab } from "@/components/SupplierPortalAccess";
 import { APPriceVariances } from "@/components/APPriceVariances";
 import { JournalEntryPreview } from "@/components/JournalEntryPreview";
 import { APCreditNoteDialog, APCreditNotesList } from "@/components/SupplierReturns";
@@ -804,6 +805,8 @@ function ApprovalsTab({ invoices, approvals, onOpenInvoice, onEdit }: {
   );
 }
 
+const DEPOSITED: ["invoice"] = ["invoice"];
+
 export default function APTransactions() {
   const { data: tenantId } = useTenantId();
   return <APTransactionsContent key={tenantId ?? "pending"} />;
@@ -834,7 +837,7 @@ function APTransactionsContent() {
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [newInvoiceBatch, setNewInvoiceBatch] = useState<string>();
   const [editInv, setEditInv] = useState<APInvoice | null>(null);
-  const TABS = ["invoices", "batches", "payments", "proposals", "credit-notes", "approvals", "opening", "posting"];
+  const TABS = ["invoices", "portal", "batches", "payments", "proposals", "credit-notes", "approvals", "opening", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const { data: approvals = [] } = useAPInvoiceApprovals();
   const { data: myAccess } = useMyAccess();
@@ -842,6 +845,7 @@ function APTransactionsContent() {
   const canPay = (myAccess?.permissions ?? []).includes("ap.pay");
   // V627 : l'onglet n'existe que pour ceux qui préparent ou approuvent des paiements.
   const canProposals = canPay || (myAccess?.permissions ?? []).includes("ap.pay_approve");
+  const portal = usePortalTab(DEPOSITED);
   const [advanceOpen, setAdvanceOpen] = useState(false);
   // Ligne de relevé envoyée par la trésorerie (V515, D4) : le règlement ou l'acompte s'ouvre prérempli.
   const fromBank = useMemo(() => readPrefill(searchParams), [searchParams]);
@@ -931,6 +935,7 @@ function APTransactionsContent() {
       <Tabs value={tab} onValueChange={(v) => setAddress({ tab: v, batch: null })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="invoices">{tr("payables:transactions.tab_invoices", { count: invoices.length })}</TabsTrigger>
+          {portal.visible && <TabsTrigger value="portal">{tr("procurement:portal.deposited_invoices")}{portal.pending > 0 && ` (${portal.pending})`}</TabsTrigger>}
           <TabsTrigger value="batches">{tr("payables:batches.tab")}</TabsTrigger>
           <TabsTrigger value="payments">{tr("payables:transactions.tab_payments")}</TabsTrigger>
           {canProposals && <TabsTrigger value="proposals">{tr("payables:proposals.tab")}</TabsTrigger>}
@@ -940,6 +945,7 @@ function APTransactionsContent() {
           <TabsTrigger value="posting">{tr("payables:transactions.tab_posting")}</TabsTrigger>
         </TabsList>
 
+        <TabsContent value="portal"><PortalSubmissions kinds={DEPOSITED} /></TabsContent>
         <TabsContent value="invoices" className="space-y-3">
       {/* Toolbar */}
       <div className="card-elevated p-3 flex items-center gap-3 flex-wrap">
