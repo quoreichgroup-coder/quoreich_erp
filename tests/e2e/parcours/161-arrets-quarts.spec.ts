@@ -17,7 +17,7 @@ const quarts = (page: Page) => page.getByRole("table", { name: "Quarts" }).locat
 async function ouvrir(page: Page, statut: string | RegExp) {
   await page.goto("/downtime/shifts");
   await choisir(page, "Ligne", `L${S}`);
-  const rangee = quarts(page).filter({ hasText: AFFICHE });
+  const rangee = quarts(page).filter({ hasText: AFFICHE }).filter({ hasText: `L${S}` });
   await expect(rangee).toHaveCount(1);
   await expect(rangee).toContainText(statut);
   await rangee.getByRole("button").click();
@@ -136,6 +136,8 @@ test("quart : soumettre, accuser réception, approuver, rouvrir et approuver de 
   await expect(page.getByText("Motifs enregistrés").first()).toBeVisible();
   await panneau.getByRole("tab", { name: /Historique/ }).click();
   await expect(panneau.getByRole("region", { name: "Historique" })).toContainText("Motifs modifiés");
+  // Le panneau ne se ferme pas tant qu'il s'actualise : au nuage, l'actualisation dure plus que le message.
+  await expect(panneau.getByRole("button", { name: "Corriger les heures" })).toBeEnabled();
   await page.keyboard.press("Escape");
   await expect(panneau).toBeHidden();
   await page.getByRole("button", { name: "Soumettre le quart" }).click();
