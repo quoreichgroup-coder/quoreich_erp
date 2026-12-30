@@ -473,7 +473,7 @@ public class ProcurementController {
   // ─── Processus d'importation sans fichier Excel (V132) ───
   static final Set<String> IMPORT_SETTINGS = Set.of("number_format", "mode_codes", "auto_transit_transfers", "default_consolidation_warehouse_id",
       "default_transit_warehouse_id", "default_destination_warehouse_id", "updated_at", "updated_by",
-      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file", "estimate_follow_incoterm");
+      "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file", "estimate_follow_incoterm", "tracking_refresh_hours", "tracking_auto_start");
   static final Set<String> COST_RULE = Set.of("cost_type_id", "transport_mode", "supplier_id", "method", "value", "is_active");
 
   @GetMapping("/import-files/{id}/cost-comparison")

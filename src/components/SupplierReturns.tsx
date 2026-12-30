@@ -272,7 +272,7 @@ export function SupplierReturnsList() {
         empty={isLoading ? tr("payables:returns.loading") : returns.length ? tr("procurement:lists.no_match") : tr("payables:returns.none")}
         columns={[
           { key: "number", label: tr("payables:returns.number"), kind: "primary", text: (r) => r.return_number,
-            cell: (r) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+            cell: (r) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
               onClick={(event) => { event.stopPropagation(); open(r, event.currentTarget); }}>{r.return_number}</Button> },
           day("date", tr("payables:returns.date"), (r) => r.return_date),
           text("receipt", tr("payables:returns.receipt"), (r) => r.gr_number, { cellClassName: "font-mono break-words" }),
@@ -455,7 +455,7 @@ export function APCreditNotesList({ invoiceId, title: given, onRefund }: { invoi
         onRow={(n) => { viewTrigger.current = section.current?.querySelector<HTMLButtonElement>(`[data-credit-note="${n.id}"]`) ?? null; setView(n); }}
         columns={[
           { key: "number", label: tr("payables:returns.credit_number"), kind: "primary", cellClassName: "font-mono", text: (n) => n.credit_note_number,
-            cell: (n) => <Button type="button" variant="link" data-credit-note={n.id} className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+            cell: (n) => <Button type="button" variant="link" data-credit-note={n.id} className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
               onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(n); }}>{n.credit_note_number}</Button> },
           day("date", tr("payables:returns.date"), (n) => n.credit_date),
           ...(invoiceId ? [] : [

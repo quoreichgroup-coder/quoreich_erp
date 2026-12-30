@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { TrackingSources } from "@/components/AutoTracking";
 import { CustomsClassification } from "@/components/CustomsClassification";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { appConfirm } from "@/lib/app-dialogs";
@@ -207,8 +208,8 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
   const base = isApiEnabled() ? String(import.meta.env.VITE_QERP_API_URL ?? "").replace(/\/$/, "") : String(import.meta.env.VITE_SUPABASE_URL ?? "").replace(/\/$/, "");
   const url = c?.webhook_token ? (isApiEnabled() ? `${base}/api/v1/tracking-webhook/${c.webhook_token}` : `${base}/functions/v1/tracking-webhook?token=${c.webhook_token}`) : null;
   return (
-    <div className="space-y-2 border-t border-border pt-2" data-testid="tracking-connection">
-      <p className="font-medium">{t("import_process.automatic_tracking_provider")}</p>
+    <details className="space-y-2 border-t border-border pt-2" data-testid="tracking-connection">
+      <summary className="font-medium cursor-pointer min-h-11 flex items-center">{t("import_process.automatic_tracking_provider")}</summary>
       <p className="text-muted-foreground">{t("import_process.provider_sends_events_dcsa_format")}</p>
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-2">
         <div className="space-y-1"><Label className="text-xs" htmlFor="trk-provider">{t("import_process.provider")}</Label>
@@ -224,7 +225,7 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
       </div>
       {url && <p className="break-all" data-testid="tracking-webhook-url">{t("import_process.receiving_address")} <code>{url}</code></p>}
       {c?.last_received_at && <p className="text-muted-foreground">{t("import_process.last_received_added_without_file", { last_received_at: formatDateTime(c.last_received_at, undefined, undefined, true), added: c.last_result?.added ?? 0, unmatched: c.last_result?.unmatched ?? 0, ignored: c.last_result?.ignored ?? 0 })}</p>}
-    </div>
+    </details>
   );
 }
 
@@ -301,6 +302,7 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
               onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />{t("import_process.automatic_transfers_departure_delivery_actual")}</label>
           </div>
           <CustomsClassification canEdit={canSettings} />
+          <TrackingSources settings={s} canSettings={canSettings} onSave={(v) => save.mutate(v)} />
           <TrackingConnection canSettings={canSettings} />
           <div className="space-y-1">
             <p className="font-medium">{t("import_process.estimated_cost_rules")}</p>

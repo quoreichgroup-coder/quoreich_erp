@@ -67,6 +67,7 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   }
   // Connecteur de suivi (V134) : adresse de réception propre à la société.
   const connexion = reglages.getByTestId("tracking-connection");
+  await connexion.locator("summary").click();
   await connexion.getByTestId("tracking-connection-save").click();
   await expect(toast("Connexion de suivi enregistrée")).toBeVisible();
   const adresse = (await connexion.getByTestId("tracking-webhook-url").locator("code").innerText()).trim();

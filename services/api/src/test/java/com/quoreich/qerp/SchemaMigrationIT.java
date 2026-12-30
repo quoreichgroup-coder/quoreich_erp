@@ -187,6 +187,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V656 — suivi automatique des conteneurs.
+          "shipment_tracking_providers", "shipment_tracking_sources", "shipment_trackings",
           // V653 à V655 — contrats fournisseurs et évaluation.
           "purchase_contracts", "purchase_contract_lines", "purchase_contract_events", "purchase_supplier_opinions",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
@@ -470,6 +472,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V656 — suivi automatique des conteneurs.
+          "shipment_tracking_options", "shipment_tracking_source_save", "shipment_tracking_start", "shipment_tracking_stop", "shipment_tracking_refresh", "shipment_tracking_claim", "shipment_tracking_store",
           // V653 à V655 — contrats fournisseurs et évaluation.
           "purchase_contract_save", "purchase_contract_submit", "purchase_contract_decide", "purchase_contract_close", "purchase_contract_delete", "purchase_supplier_opinion_add", "purchase_supplier_scores",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
@@ -1111,6 +1115,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V656 — suivi automatique des conteneurs.
+          "shipment_tracking_providers/Lecture commune", "shipment_trackings/Lecture société",
           // V653 à V655 — contrats fournisseurs et évaluation.
           "purchase_contracts/Lecture acheteurs", "purchase_contract_lines/Lecture acheteurs", "purchase_contract_events/Lecture acheteurs", "purchase_supplier_opinions/Lecture acheteurs", "document_attachments/Pièces jointes des contrats fournisseurs : module et droit",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.

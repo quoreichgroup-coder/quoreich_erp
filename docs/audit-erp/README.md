@@ -99,3 +99,4 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [81 — Paiements groupés des fournisseurs](81-paiements-fournisseurs-groupes.md) : échéances multiples, escompte, paiements groupés, fichier et réponse de la banque (V625 à V628).
 - [82 — Douane par article, unités d'achat, commande par courriel](82-douane-unites-courriel-fournisseurs.md) : droits par article, achat en cartons et stock en pièces, bon envoyé depuis l'ERP (V650 à V652).
 - [83 — Contrats fournisseurs et évaluation](83-contrats-et-evaluation-fournisseurs.md) : prix et quantités sur une période, avenants, note sur 100 expliquée (V653 à V655).
+- [84 — Suivi des conteneurs et portail fournisseur](84-suivi-conteneurs-et-portail-fournisseur.md) : conception des lots 9 et 10, aucun code écrit.

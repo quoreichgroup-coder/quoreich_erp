@@ -20,3 +20,7 @@ verify_jwt = false
 [functions.ar-dunning]
 # The handler verifies the end-user token before service-role-only actor RPCs.
 verify_jwt = false
+
+[functions.shipment-tracking]
+# Secret du planificateur, ou jeton utilisateur vérifié avant toute lecture.
+verify_jwt = false

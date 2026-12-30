@@ -189,3 +189,23 @@ La fiche du contrat montre ce qui est commandé et ce qui reste.
 3. Donnez votre avis de 1 à 5 si vous le souhaitez.
 
 Un retour demande maintenant sa cause. Seuls un défaut et une erreur de livraison baissent la note.
+
+## 18. Suivre un conteneur sans ressaisie
+
+Une fois, dans **Approvisionnement → Paramètres → Achats internationaux**, raccordez une source : Maersk, CMA CGM, Hapag-Lloyd ou ShipsGo. Chaque ligne indique où obtenir la clé d'accès. La clé n'est plus jamais affichée.
+
+1. Ouvrez le dossier d'import, onglet **Suivi**. Saisissez le connaissement, ou les numéros de conteneur, puis **Enregistrer les numéros**.
+2. Cliquez sur **Suivre automatiquement**. QERP choisit la source d'après la compagnie du dossier.
+3. Les étapes et l'arrivée prévue se mettent à jour seules, toutes les six heures. **Lire maintenant** force une lecture.
+4. **Arrêter le suivi** garde les étapes déjà reçues.
+
+| État affiché | Que faire |
+|---|---|
+| Référence inconnue | Vérifier le numéro. QERP réessaie seul |
+| Crédit épuisé | Recharger le compte ShipsGo, puis relancer |
+| Clé refusée | Remplacer la clé dans les paramètres |
+| Source injoignable | Rien. QERP réessaie seul |
+
+ShipsGo débite un crédit par connaissement suivi, ou par conteneur sans connaissement. Les lectures suivantes sont gratuites. L'option **Suivre chaque nouveau dossier sans clic** est éteinte au départ.
+
+Un arrêt dans un port intermédiaire s'affiche **Transbordement** : le dossier reste en transit.

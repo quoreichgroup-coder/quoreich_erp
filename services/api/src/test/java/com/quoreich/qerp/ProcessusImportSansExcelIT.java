@@ -145,5 +145,16 @@ class ProcessusImportSansExcelIT {
     asUser("INSERT INTO import_file_orders (import_file_id, po_id) VALUES ('" + file2 + "', '00000000-0000-0000-0000-00000000d232') RETURNING po_id::text");
     asUser("INSERT INTO shipment_events (tenant_id, import_file_id, event_code, event_class, event_at) VALUES ('" + T + "', '" + file2 + "', 'DEPARTED', 'actual', '2031-05-12') RETURNING id::text");
     assertThat(stock(CONSO) + " " + stock(TRANSIT)).as("expédié automatiquement au départ").isEqualTo("0 4");
+
+    // Même transfert quand l'étape vient du suivi automatique (V656) : fait au nom de la personne qui a demandé le suivi.
+    commandeRecue("00000000-0000-0000-0000-00000000d332", "00000000-0000-0000-0000-00000000e332", 3);
+    String file3 = asUser("INSERT INTO import_files (tenant_id, supplier_id, forwarder_id, transport_mode, bill_of_lading) VALUES ('" + T + "', '" + F + "', '" + FW + "', 'sea', 'BL-SUIVI') RETURNING id::text");
+    asUser("INSERT INTO import_file_orders (import_file_id, po_id) VALUES ('" + file3 + "', '00000000-0000-0000-0000-00000000d332') RETURNING po_id::text");
+    asUser("SELECT shipment_tracking_source_save('shipsgo', true, 'cle')::text");
+    asUser("SELECT shipment_tracking_start('" + file3 + "')::text");
+    assertThat(texte("SELECT string_agg(shipment_tracking_store((j ->> 'id')::uuid, jsonb_build_object('lease', j ->> 'lease', 'outcome', 'ok', 'payload',"
+        + " '{\"shipment\":{\"containers\":[{\"movements\":[{\"event\":\"DEPA\",\"status\":\"ACT\",\"timestamp\":\"2031-05-14T08:00:00Z\"}]}]}}'::jsonb))::text, '') FROM shipment_tracking_claim() j"))
+        .contains("\"added\": 1");
+    assertThat(stock(CONSO) + " " + stock(TRANSIT)).as("expédié au départ lu par le suivi").isEqualTo("0 7");
   }
 }
