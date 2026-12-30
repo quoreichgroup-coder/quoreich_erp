@@ -189,3 +189,23 @@ The contract sheet shows what is ordered and what is left.
 3. Give your opinion from 1 to 5 if you wish.
 
 A return now asks for its cause. Only a defect or a delivery error lowers the score.
+
+## 18. Track a container without retyping
+
+Once, in **Procurement → Settings → International purchasing**, connect a source: Maersk, CMA CGM, Hapag-Lloyd or ShipsGo. Each line shows where to get the access key. The key is never displayed again.
+
+1. Open the import file, **Tracking** tab. Enter the bill of lading, or the container numbers, then **Save numbers**.
+2. Click **Track automatically**. QERP picks the source from the carrier on the file.
+3. Steps and the expected arrival update by themselves every six hours. **Read now** forces a read.
+4. **Stop tracking** keeps the steps already received.
+
+| Status shown | What to do |
+|---|---|
+| Unknown reference | Check the number. QERP tries again by itself |
+| Out of credit | Top up the ShipsGo account, then restart |
+| Key refused | Replace the key in the settings |
+| Source unreachable | Nothing. QERP tries again by itself |
+
+ShipsGo charges one credit per tracked bill of lading, or per container without one. Later reads are free. The option **Track every new file without a click** is off at first.
+
+A stop in an intermediate port shows **Transshipment**: the file stays in transit.

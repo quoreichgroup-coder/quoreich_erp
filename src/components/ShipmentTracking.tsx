@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
+import { AutoTrackingBar } from "@/components/AutoTracking";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Trash2, Upload } from "lucide-react";
@@ -13,6 +14,7 @@ import { apiDelete, apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { parseTrackingRows, TRACKING_STATES, type EventCode, type ParsedEvent } from "@/lib/shipment-tracking";
+import { formatDate } from "@/lib/locale-format";
 import { cn } from "@/lib/utils";
 
 const CONTAINER_EXAMPLE = "MSCU1234567";
@@ -126,15 +128,16 @@ export function ShipmentTracking({ file, canEdit }: { file: any; canEdit: boolea
       <div className="flex flex-wrap items-center gap-3 text-xs">
         <p className="font-medium">{t("tracking.shipment_tracking")}</p>
         <TrackingBadge state={st?.tracking_state} delay={st?.delay_days} />
-        <span className="text-muted-foreground">{t("tracking.initial_eta_current_eta", { initial_eta: file.initial_eta ?? "—", eta: file.eta ?? "—", arrival: file.arrival_date ? t("tracking.arrived_on", { arrival_date: file.arrival_date }) : "", last_event: st?.last_event_label ? t("tracking.last_event", { last_event_label: st.last_event_label, location: st.last_event_location ? ` (${st.last_event_location})` : "" }) : "" })}</span>
+        <span className="text-muted-foreground">{t("tracking.initial_eta_current_eta", { initial_eta: file.initial_eta ? formatDate(file.initial_eta) : "—", eta: file.eta ? formatDate(file.eta) : "—", arrival: file.arrival_date ? t("tracking.arrived_on", { arrival_date: formatDate(file.arrival_date) }) : "", last_event: st?.last_event_label ? t("tracking.last_event", { last_event_label: st.last_event_label, location: st.last_event_location ? ` (${st.last_event_location})` : "" }) : "" })}</span>
       </div>
+      <AutoTrackingBar file={file} canEdit={canEdit} />
       <ol className="space-y-1 text-xs" data-testid="shipment-timeline">
         {(timeline.data ?? []).length === 0 && <li className="text-muted-foreground">{t("tracking.no_events")}</li>}
         {(timeline.data ?? []).map((t, i) => {
           const eventId = t.origin !== "erp" ? eventIds.get(`${t.event_code}|${String(t.event_at).slice(0, 10)}|${t.event_class}`) : undefined;
           return (
             <li key={i} className="flex flex-wrap items-center gap-2" data-testid="timeline-row">
-              <span className="tabular-nums w-20 text-muted-foreground">{String(t.event_at).slice(0, 10)}</span>
+              <span className="tabular-nums w-20 text-muted-foreground">{formatDate(String(t.event_at).slice(0, 10))}</span>
               <span className={cn("px-1.5 rounded text-[10px]", t.event_class === "actual" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{CLASS[t.event_class] ?? t.event_class}</span>
               <span className="font-medium">{t.label}</span>
               {t.location && <span className="text-muted-foreground">{t.location}</span>}
@@ -175,7 +178,7 @@ export function ShipmentTracking({ file, canEdit }: { file: any; canEdit: boolea
               <p>{t("tracking.line_recognised_out_unrecognised_lines", { count: recognised.length, total: preview.length })}</p>
               <ul className="max-h-40 overflow-auto space-y-0.5">{preview.map((r) => (
                 <li key={r.line} className={cn((!r.event_code || !r.event_at) && REJECTED_LINE)}>
-                  {t("tracking.preview_line", { line: t("tracking.line", { line: r.line }), date: r.event_at ?? t("tracking.date"), step: (codes.data ?? []).find((c) => c.code === r.event_code)?.label ?? t("tracking.step_not_recognised"), state: CLASS[r.event_class], raw: r.raw })}
+                  {t("tracking.preview_line", { line: t("tracking.line", { line: r.line }), date: r.event_at ? formatDate(r.event_at) : t("tracking.date"), step: (codes.data ?? []).find((c) => c.code === r.event_code)?.label ?? t("tracking.step_not_recognised"), state: CLASS[r.event_class], raw: r.raw })}
                 </li>))}</ul>
               <div className="flex gap-2 flex-wrap">
                 <Button size="sm" className="h-7 text-xs" disabled={recognised.length === 0 || importRows.isPending} onClick={() => importRows.mutate(recognised)} data-testid="shipment-import-confirm">
