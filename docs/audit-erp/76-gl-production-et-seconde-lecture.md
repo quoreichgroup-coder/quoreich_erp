@@ -1,6 +1,6 @@
 # 76. GL + Production, et seconde lecture des modules (30/12/2026)
 
-Statut : audit en cours, aucun code modifié. Le Scope Freeze n'est pas prononcé.
+Statut : audit terminé, plan à accepter, aucun code modifié. Le Scope Freeze n'est pas prononcé.
 
 ## 1. Production : méthode
 
@@ -82,10 +82,97 @@ ils prouvent les règles métier, pas les refus par rôle. L'écran n'a pas ét�
 
 M1 et M2 ne touchent que les sociétés qui comptabilisent la main-d'œuvre (désactivé par défaut).
 
-## 6. Ventes, Immobilisations, Projets, Budget
+## 6. Seconde lecture : Ventes, Immobilisations, Projets, Budget
 
-Relecture en cours.
+Le relecteur a essayé ces cas sur une copie. « Vérifié » : cause retrouvée dans le code, ou cas rejoué, lors du contrôle.
 
-## 7. Non vérifié
+### 6.1 Ventes
 
-Rendu à l'écran, volumes, solde de tout compte, regroupement de plusieurs notes au grand livre, TVA d'une note renvoyée.
+| N° | Gravité | Constat | Contrôle |
+|---|---|---|---|
+| V1 | Haute | Un mois Ventes clos empêche de livrer une commande de ce mois, et de facturer ou défaire ses livraisons. | Vérifié (code) : la garde agit sur toute mise à jour |
+| V2 | Basse | « Livré non facturé » à une date passée change après un retour ultérieur. | Relecteur |
+| V3 | Basse | Retour à une date future accepté. | Relecteur |
+| V4 | Basse | Retour facturé sans avoir : absent de la clôture. | Relecteur |
+| V5 | Basse | Une ligne de livraison retirée du brouillon n'est plus jamais signalée. | Relecteur, par accès direct à la table |
+| V6 | Basse | Livraison entièrement créditée : impossible à refacturer. | Relecteur |
+| V7 | Basse | Index manquants ; écran hors socle commun. | Relecteur |
+
+### 6.2 Immobilisations
+
+| N° | Gravité | Constat | Contrôle |
+|---|---|---|---|
+| I1 | Haute | Fiche saisie en retard : les mois passés ne sont pas rattrapés. | Vérifié (code) : la mensualité ne dépend pas du retard |
+| I2 | Haute | Avoir sur une facture immobilisée : le coût de la fiche ne change pas. | Relecteur : écart 300 000 ; aucun lien dans la fonction d'avoir |
+| I3 | Basse | Immobilisation acceptée dans une période Immobilisations close. | Relecteur |
+| I4 | Basse | Annulation d'une acquisition : contre-passée à la date du jour. | Lu |
+| I5 | Moyenne | Montants lisibles par un Lecteur via `asset_register_accounts`. | Relecteur |
+| I6 | Basse | Cession par facture client sans écran. | Lu |
+| I7 | Basse | Cumul de l'année en année civile, pas en exercice. | Lu |
+| I8 | Basse | Index manquants ; écran hors socle commun. | Relecteur |
+
+### 6.3 Projets
+
+| N° | Gravité | Constat | Contrôle |
+|---|---|---|---|
+| J1 | Haute | Une section fermée bloque tout le transfert du module, y compris les pièces sans projet. | Rejoué : 0 écriture sur 2 ; témoin ouvert : 2 sur 2 |
+| J2 | Haute | Les écritures en attente n'entrent pas dans le réalisé du projet. Le Budget, lui, les compte. | Vérifié (code) |
+| J3 | Haute | Avoir fournisseur refusé après clôture du projet. | Relecteur |
+| J4 | Basse | Annulation acceptée malgré des coûts sur une sous-section. | Relecteur |
+| J5 | Basse | Écran hors socle commun. | Lu |
+
+### 6.4 Budget
+
+| N° | Gravité | Constat | Contrôle |
+|---|---|---|---|
+| B1 | Haute | Deux factures sans commande passent ensemble le blocage. | Vérifié (code) : le pré-engagé ignore les factures, l'approbation ne recontrôle pas |
+| B2 | Haute | Le contrôle lit la date de facture, le réalisé suit la date comptable. | Vérifié (code) |
+| B3 | Haute | Clôturer le budget en cours d'année retire le contrôle, sans motif. | Vérifié (code) |
+| B4 | Basse | Compte sans ligne de budget : aucun avertissement. | Lu |
+| B5 | Basse | Détail d'une ligne limité à 2 000 écritures. | Lu |
+| B6 | Basse | Index manquants ; écran hors socle commun. | Relecteur |
+
+## 7. Couverture
+
+| Module | Première lecture | Seconde lecture |
+|---|---|---|
+| Clients, Fournisseurs, Trésorerie, Stocks | faite | faite et corrigée |
+| Ventes, Immobilisations, Paie, Notes de frais, Projets, Budget, Maintenance | faite et corrigée | faite ici, corrections à décider |
+| Production | faite ici | à faire après les corrections |
+| Approvisionnement | seulement à travers Fournisseurs et Stocks | non auditée comme couple |
+
+## 8. Plan proposé
+
+| Lot | Contenu | Constats |
+|---|---|---|
+| A | Transfert au grand livre et écritures protégées | P1, J1, M1 |
+| B | Paie et notes de frais : argent et séparation des tâches | H1, H2, H3, F1, F3, F4 |
+| C | Budget | B1 à B5 |
+| D | Ventes, Immobilisations, Projets | V1 à V6, I1 à I7, J2 à J4 |
+| E | Concordances et sections | H4, H5, F2, F5, F6, P4 |
+| F | Écrans, liens, libellés, index | H6, F7, V7, I8, J5, B6, P6, P7 |
+
+Chaque lot : migration jumelle, tests d'intégration, API, écran français et anglais, aide à jour.
+P2, P3 et P5 reviennent à la session Production ; M2 et M3 à la session EAM. Accord à prendre avant de toucher à leurs fonctions.
+
+## 9. Décisions demandées
+
+| N° | Question | Proposition |
+|---|---|---|
+| E1 | Paie en devise étrangère (H1) | Refuser |
+| E2 | Trop-perçu de paie (H2) | Avertir et proposer une retenue, modifiable |
+| E3 | Bénéficiaire d'une note ou d'une avance (F1) | Refuser qu'il l'approuve ou la paie ; réglable par société |
+| E4 | Section obligatoire sur une note (F2) | Section du salarié par défaut, refus si elle manque |
+| E5 | Immobilisation saisie en retard (I1) | Rattrapage au calcul suivant, sur une ligne distincte |
+| E6 | Avoir sur une facture immobilisée (I2) | Réduire le coût et recalculer la suite |
+| E7 | Clôture du budget (B3) | Refuser tant que l'exercice est ouvert |
+| E8 | Compte sans budget (B4) | Réglage : ignorer, avertir, bloquer ; « avertir » par défaut |
+| E9 | Avoir sur un projet clôturé (J3) | L'autoriser pour une pièce déjà imputée au projet |
+| E10 | Livraison entièrement créditée (V6) et retour sans avoir (V4) | Permettre une nouvelle facture ; signaler le retour à la clôture |
+
+Ces propositions viennent des constats. Elles n'ont pas été comparées à SAP ou Sage dans cet audit.
+
+## 10. Non vérifié
+
+Rendu à l'écran, API Java, volumes, isolation entre sociétés (une seule société dans la copie du relecteur),
+solde de tout compte, regroupement de plusieurs notes au grand livre, TVA d'une note renvoyée, dégressif, contrôle budgétaire par section.
