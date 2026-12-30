@@ -3,13 +3,18 @@ import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatNumber } from "@/lib/locale-format";
 import { useMemo, useRef, useState, type RefObject } from "react";
-import { Loader2, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { day, LedgerList, quantity, text } from "@/components/ledger-grid";
+import { ListSearch } from "@/components/ListSearch";
+import { rowButton, useAddress } from "@/hooks/use-address";
+import { matchesText } from "@/lib/search-text";
 import { ExportMenu } from "@/components/ExportMenu";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -76,7 +81,6 @@ function rfqComparisonDocument(rfq: any, base: string, lines: any[], consulted: 
   };
 }
 
-const registryColumns: MobileTableColumn[] = lazyValue(() => [{ label: tr("procurement:rfq.no"), kind: "primary" }, { label: tr("procurement:shared.subject"), wide: true }, { label: tr("procurement:shared.purchase_requisition") }, { label: tr("procurement:rfq.reply_due") }, { label: tr("procurement:shared.lines") }, { label: tr("procurement:rfq.quotations_consulted") }, { label: tr("procurement:shared.status") }]);
 const lineColumns: MobileTableColumn[] = lazyValue(() => [{ label: tr("procurement:shared.line") }, { label: tr("procurement:rfq.description"), kind: "primary" }, { label: tr("procurement:shared.quantity") }]);
 const supplierColumns: MobileTableColumn[] = lazyValue(() => [{ label: tr("procurement:shared.supplier"), kind: "primary" }, { label: tr("procurement:rfq.quotation"), wide: true }, { label: tr("procurement:shared.actions"), kind: "actions" }]);
 const offerColumns = (base: string): MobileTableColumn[] => [{ label: tr("procurement:shared.line") }, { label: tr("procurement:shared.supplier"), kind: "primary" }, { label: tr("procurement:rfq.quoted_price") }, { label: tr("procurement:rfq.price_2", { base }) }, { label: tr("procurement:rfq.amount", { base }) }, { label: tr("procurement:rfq.lead_time") }, { label: tr("procurement:rfq.selected"), wide: true }];
@@ -90,42 +94,47 @@ function ReadFailure({ error, label, retry }: { error: unknown; label: string; r
 }
 
 export function RfqPanel({ suppliers, requisitions }: { suppliers: any[]; requisitions: any[] }) {
-  const { t } = useTranslation("procurement");
+  const { t } = useTranslation(["procurement", "maintenance"]);
   const rfqs = useRfqs();
   const perms = useMyAccess().data?.permissions ?? [];
   const canRfq = perms.includes("procurement.rfq");
+  const [address, setAddress] = useAddress();
   const [creating, setCreating] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
   const createTrigger = useRef<HTMLButtonElement>(null);
+  const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const list = rfqs.data ?? [];
-  const current = list.find(r => r.id === selected) ?? null;
+  const current = list.find(r => r.id === address.get("rfq")) ?? null;
+  const open = (id: string, trigger: HTMLButtonElement | null = null) => { detailTrigger.current = trigger; setAddress({ rfq: id }); };
+  const shown = list.filter(r => matchesText(search, [r.rfq_number, r.title, r.pr_number]));
   return <div className="min-w-0 space-y-4" data-testid="rfq-panel">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="min-w-0 basis-full text-sm text-muted-foreground">{t("rfq.consult_several_suppliers_compare_their")}</p>
+      <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{t("rfq.consult_several_suppliers_compare_their")}</p>
       {canRfq && <Button ref={createTrigger} size="sm" className="h-auto min-h-11 max-w-full whitespace-normal gap-2" onClick={() => setCreating(true)} data-testid="rfq-new"><Plus className="size-4 shrink-0" />{t("rfq.new_request_for_quotation")}</Button>}
-      <ExportMenu size="sm" variant="outline" className="px-2 text-xs" aria-label={t("rfq.export_requests_for_quotation")} data-testid="rfq-export-csv" disabled={rfqs.isPending || rfqs.isError || !list.length}
-        onPick={format => exportTable(format, list.map(r => ({ numero: r.rfq_number, objet: r.title, demande_achat: r.pr_number ?? "", reponse_attendue: r.response_due ?? "", lignes: r.line_count, offres: r.response_count, consultes: r.supplier_count, statut: RFQ_STATUS[r.status] ?? r.status })), [
-          { key: "numero", header: t("rfq.no") }, { key: "objet", header: t("shared.subject") }, { key: "demande_achat", header: t("shared.purchase_requisition") }, { key: "reponse_attendue", header: t("rfq.reply_due") },
-          { key: "lignes", header: t("shared.lines") }, { key: "offres", header: t("rfq.quotations") }, { key: "consultes", header: t("rfq.consulted") }, { key: "statut", header: t("shared.status") },
-        ], "demandes-de-prix", t("shared.requests_for_quotation"))}>{t("shared.export")}</ExportMenu>
     </div>
     {rfqs.isError ? <ReadFailure error={rfqs.error} label={t("rfq.retry_loading_requests_quotation")} retry={() => void rfqs.refetch()} /> : <div className="rounded-lg border bg-card">
-      <Table aria-label={t("shared.requests_for_quotation")} mobileColumns={registryColumns}>
-        <TableHeader><TableRow>{registryColumns.map(c => <TableHead key={c.label}>{c.label}</TableHead>)}</TableRow></TableHeader>
-        <TableBody>
-          {rfqs.isPending && <TableRow><TableCell colSpan={7}><span role="status" className="flex items-center gap-2"><Loader2 className="size-4 animate-spin" />{t("rfq.loading_requests_for_quotation")}</span></TableCell></TableRow>}
-          {!rfqs.isPending && !list.length && <TableRow><TableCell colSpan={7} className="py-8 text-center text-muted-foreground">{t("rfq.no_requests_for_quotation")}</TableCell></TableRow>}
-          {list.map(r => <TableRow key={r.id} data-testid="rfq-row" className="cursor-pointer" data-state={selected === r.id ? "selected" : undefined} onClick={() => setSelected(r.id)}>
-            <TableCell><Button variant="link" size="sm" className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-left font-mono md:min-h-9" aria-expanded={selected === r.id} aria-controls={selected === r.id ? `rfq-detail-${r.id}` : undefined} onClick={() => setSelected(r.id)}><span className="min-w-0 break-words">{r.rfq_number}</span></Button></TableCell>
-            <TableCell className="break-words">{r.title || "—"}</TableCell><TableCell>{r.pr_number ?? "—"}</TableCell><TableCell>{r.response_due ?? "—"}</TableCell>
-            <TableCell className="tabular-nums md:text-right">{r.line_count}</TableCell><TableCell className="tabular-nums md:text-right">{r.response_count} / {r.supplier_count}</TableCell>
-            <TableCell><StatusBadge status={r.status} label={RFQ_STATUS[r.status] ?? r.status} /></TableCell>
-          </TableRow>)}
-        </TableBody>
-      </Table>
+      <ListSearch value={search} onChange={setSearch} label={t("lists.search_rfq")} />
+      <LedgerList<any> id="rfqs" rows={shown} scope={search} rowKey={r => r.id} rowTestId="rfq-row" label={t("shared.requests_for_quotation")} onRow={r => open(r.id, rowButton(r.rfq_number))}
+        empty={rfqs.isPending ? t("rfq.loading_requests_for_quotation") : list.length ? t("lists.no_match") : t("rfq.no_requests_for_quotation")}
+        columns={[
+          { key: "number", label: t("rfq.no"), kind: "primary", text: r => r.rfq_number, cell: r => <Button variant="link" size="sm" className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-left font-mono md:min-h-0"
+            onClick={event => { event.stopPropagation(); open(r.id, event.currentTarget); }}><span className="min-w-0 break-words">{r.rfq_number}</span></Button> },
+          text("subject", t("shared.subject"), r => r.title, { wide: true, cellClassName: "break-words" }),
+          text("requisition", t("shared.purchase_requisition"), r => r.pr_number, { cellClassName: "break-words" }),
+          day("due", t("rfq.reply_due"), r => r.response_due),
+          quantity("lines", t("shared.lines"), r => r.line_count),
+          { key: "offers", label: t("rfq.quotations"), headClassName: "text-right", cellClassName: "tabular-nums md:text-right", text: r => `${r.response_count} / ${r.supplier_count}`, sort: r => r.response_count },
+          { key: "status", label: t("shared.status"), filter: "values", text: r => RFQ_STATUS[r.status] ?? r.status, cell: r => <StatusBadge status={r.status} label={RFQ_STATUS[r.status] ?? r.status} /> },
+        ]}
+        tools={all => <ExportMenu size="sm" variant="outline" className="px-2 text-xs" aria-label={t("rfq.export_requests_for_quotation")} data-testid="rfq-export-csv" disabled={rfqs.isPending || !all.length}
+          onPick={format => exportTable(format, all.map(r => ({ numero: r.rfq_number, objet: r.title, demande_achat: r.pr_number ?? "", reponse_attendue: r.response_due ?? "", lignes: r.line_count, offres: r.response_count, consultes: r.supplier_count, statut: RFQ_STATUS[r.status] ?? r.status })), [
+            { key: "numero", header: t("rfq.no") }, { key: "objet", header: t("shared.subject") }, { key: "demande_achat", header: t("shared.purchase_requisition") }, { key: "reponse_attendue", header: t("rfq.reply_due") },
+            { key: "lignes", header: t("shared.lines") }, { key: "offres", header: t("rfq.quotations") }, { key: "consultes", header: t("rfq.consulted") }, { key: "statut", header: t("shared.status") },
+          ], "demandes-de-prix", t("shared.requests_for_quotation"))}>{t("shared.export")}</ExportMenu>} />
     </div>}
-    {current && <RfqDetail key={current.id} rfq={current} suppliers={suppliers} perms={perms} />}
-    {creating && <CreateRfqDialog suppliers={suppliers} requisitions={requisitions} returnFocusRef={createTrigger} onClose={id => { setCreating(false); if (id) setSelected(id); }} />}
+    {current && <Dialog open onOpenChange={o => { if (!o) setAddress({ rfq: null }); }}><SidePanelContent size="wide" readOnly returnFocusRef={detailTrigger}>
+      <RfqDetail key={current.id} rfq={current} suppliers={suppliers} perms={perms} /></SidePanelContent></Dialog>}
+    {creating && <CreateRfqDialog suppliers={suppliers} requisitions={requisitions} returnFocusRef={createTrigger} onClose={id => { setCreating(false); if (id) open(id, createTrigger.current); }} />}
   </div>;
 }
 
@@ -144,7 +153,7 @@ function CreateRfqDialog({ suppliers, requisitions, returnFocusRef, onClose }: {
     _title: title.trim() || null, _requisition: pr || null, _response_due: due || null,
     _lines: pr ? null : free.map(l => ({ description: l.description.trim(), quantity: Number(l.quantity.replace(",", ".")) })), _suppliers: chosen.length ? chosen : null,
   }, { onSuccess: (id: any) => onClose(String(id)) });
-  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><DialogContent className="max-w-2xl" returnFocusRef={returnFocusRef}>
+  return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><SidePanelContent size="document" returnFocusRef={returnFocusRef}>
     <DialogHeader><DialogTitle>{t("rfq.new_request_for_quotation")}</DialogTitle><DialogDescription>{t("rfq.define_requirements_suppliers_consult")}</DialogDescription></DialogHeader>
     <div className="min-w-0 space-y-4 text-sm">
       <div className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -163,7 +172,7 @@ function CreateRfqDialog({ suppliers, requisitions, returnFocusRef, onClose }: {
       </fieldset>
     </div>
     <DialogFooter><Button variant="outline" size="sm" onClick={() => onClose()}>{t("common:actions.cancel")}</Button><Button size="sm" disabled={create.isPending || (!pr && free.length === 0)} onClick={submit} data-testid="rfq-create">{t("shared.create_requisition")}</Button></DialogFooter>
-  </DialogContent></Dialog>;
+  </SidePanelContent></Dialog>;
 }
 
 function RfqDetail({ rfq, suppliers, perms }: { rfq: any; suppliers: any[]; perms: string[] }) {
@@ -196,9 +205,9 @@ function RfqDetail({ rfq, suppliers, perms }: { rfq: any; suppliers: any[]; perm
   const offerDataReady = lines.isSuccess && comparison.isSuccess;
   const focusHeading = () => heading.current?.focus();
   const closeCancel = () => { setCancelling(false); setCancelReason(""); };
-  return <div id={`rfq-detail-${rfq.id}`} className="min-w-0 space-y-6 rounded-lg border bg-card p-3 text-sm sm:p-5" data-testid="rfq-detail">
-    <div className="flex flex-wrap items-center gap-3">
-      <h3 ref={heading} tabIndex={-1} className="min-w-0 basis-full break-words text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{rfq.rfq_number} — {rfq.title} <span className="font-normal text-muted-foreground">· {RFQ_STATUS[rfq.status]}</span></h3>
+  return <div className="min-w-0 space-y-6 pt-4 text-sm" data-testid="rfq-detail">
+    <div className="flex flex-wrap items-center gap-3 pr-10">
+      <DialogTitle asChild><h3 ref={heading} tabIndex={-1} className="min-w-0 basis-full break-words text-base font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{rfq.rfq_number} — {rfq.title} <span className="font-normal text-muted-foreground">· {RFQ_STATUS[rfq.status]}</span></h3></DialogTitle>
       {canRfq && rfq.status === "draft" && <Button size="sm" disabled={send.isPending} onClick={() => send.mutate({ _rfq: rfq.id }, { onSuccess: focusHeading })} data-testid="rfq-send">{t("rfq.send_request")}</Button>}
       {canRfq && editable && <Button size="sm" variant="outline" disabled={cancel.isPending} onClick={e => { cancelReturn.current = e.currentTarget; setCancelling(true); }}>{t("common:actions.cancel")}</Button>}
     </div>
@@ -276,7 +285,7 @@ function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, return
     const p = priceFor(l.id);
     return p.price.trim() !== "" && n(p.price) >= 0 ? [{ line_id: l.id, unit_price: n(p.price), lead_time_days: p.lead.trim() ? Number(p.lead) : null }] : [];
   });
-  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><DialogContent className="max-w-2xl" returnFocusRef={returnFocusRef}>
+  return <Dialog open onOpenChange={open => { if (!open) onClose(); }}><SidePanelContent size="document" returnFocusRef={returnFocusRef}>
     <DialogHeader><DialogTitle className="break-words">{t("rfq.quotation_from", { supplier_name: supplier.supplier_name, rfq_number: rfq.rfq_number })}</DialogTitle><DialogDescription>{t("rfq.enter_terms_prices_received_each")}</DialogDescription></DialogHeader>
     {error ? <ReadFailure error={error} label={t("rfq.retry_refreshing_the_quotation")} retry={retry} /> : !ready && <p role="status" className="text-sm text-muted-foreground">{t("rfq.refreshing_lines_and_quotations")}</p>}
     <fieldset disabled={!ready} className="min-w-0 space-y-4 text-sm"><div className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -295,5 +304,5 @@ function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, return
       </div><p className="text-muted-foreground">{t("rfq.without_any_price_supplier_recorded")}</p>
     </fieldset>
     <DialogFooter><Button variant="outline" size="sm" onClick={onClose}>{t("common:actions.cancel")}</Button><Button size="sm" disabled={!ready || record.isPending} data-testid="rfq-save-quote" onClick={() => record.mutate({ _rfq: rfq.id, _supplier: supplier.supplier_id, _quotes: quotes, _currency: currency.trim() || null, _valid_until: valid || null, _payment_terms: terms.trim() ? Number(terms) : null, _incoterm: incoterm.trim() || null }, { onSuccess: onClose })}>{t("rfq.save_quotation")}</Button></DialogFooter>
-  </DialogContent></Dialog>;
+  </SidePanelContent></Dialog>;
 }

@@ -42,11 +42,9 @@ test("une demande de six lignes reste dans l'écran et restitue le focus à son 
   const dialog = page.getByRole("dialog");
   await expect(dialog).toBeVisible();
   for (let line = 0; line < 5; line++) await dialog.getByTestId("btn-add-doc-line").click();
-  await expect.poll(async () => (await dialog.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(828);
-  const box = await dialog.boundingBox();
-  expect(box!.y).toBeGreaterThanOrEqual(8);
-  expect(box!.x).toBeGreaterThanOrEqual(8);
-  expect(box!.x + box!.width).toBeLessThanOrEqual(382);
+  await expect.poll(async () => (await dialog.boundingBox())?.height ?? Infinity).toBeLessThanOrEqual(844);
+  // La saisie d'une pièce est un panneau : plein écran au téléphone, jamais plus large que lui.
+  await expect.poll(async () => { const box = await dialog.boundingBox(); return [box!.x, box!.y, box!.width]; }).toEqual([0, 0, 390]);
   await dialog.getByRole("button", { name: "Créer la demande", exact: true }).scrollIntoViewIfNeeded();
   await expect(dialog.getByRole("button", { name: "Créer la demande", exact: true })).toBeInViewport();
   await dialog.getByRole("button", { name: "Annuler", exact: true }).click();

@@ -54,27 +54,12 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
   const base = useBaseCurrency();
   const id = file.id as string;
   const { data: warehouses = [] } = useWarehouses();
-  const comparison = useQuery({
-    queryKey: ["cost-comparison", id],
-    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/cost-comparison`)
-      : check<any[]>(db.from("import_file_cost_comparison").select("*").eq("import_file_id", id)),
-  });
-  const transfers = useQuery({
-    queryKey: ["import-transfers", id],
-    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/transfers`)
-      : check<any[]>(db.from("import_file_transfers").select("*, item:items(name)").eq("import_file_id", id).order("created_at")),
-  });
   const setWarehouse = useRun(async (patch: Record<string, string | null>) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, patch)
     : check(db.from("import_files").update(patch).eq("id", id).select("id")), () => t("import_process.file_warehouses_saved"));
   const estimate = useRun(async () => isApiEnabled() ? apiPost(`${P}/import-files/${id}/estimate`, {}) : check(db.rpc("apply_landed_cost_rules", { _file: id })),
     (n) => t("import_process.cost_estimated_companys_rules", { count: n }));
   const transportPo = useRun(async () => isApiEnabled() ? apiPost(`${P}/import-files/${id}/transport-po`, {}) : check(db.rpc("create_transport_po", { _file: id })),
     () => t("import_process.transport_order_created_draft_linked"));
-  const report = useQuery({
-    queryKey: ["import-cost-report", id],
-    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/cost-report`)
-      : check<any[]>(db.from("import_file_cost_report").select("*").eq("import_file_id", id).order("item_code")),
-  });
   const receive = useRun(async () => isApiEnabled() ? apiPost(`${P}/import-files/${id}/receive`, { date })
     : check(db.rpc("receive_import_file", { _file: id, _date: date })), (r) => t("import_process.receipt_validated_file", { count: r.receipts }));
   const [date, setDate] = useState(today());
@@ -89,7 +74,7 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
         <option value="">—</option>{wh(kinds).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></div>
   );
   return (
-    <section className="space-y-3 border-t border-border pt-3" data-testid="import-process">
+    <section className="space-y-3 border-t border-border pt-4" data-testid="import-process">
       <p className="text-xs font-medium">{t("import_process.import_process")}</p>
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
         {select(t("import_process.consolidation_warehouse"), "consolidation_warehouse_id", ["consolidation"])}
@@ -111,6 +96,24 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
           <Button size="sm" className="h-8 text-xs" disabled={transfer.isPending} onClick={() => transfer.mutate("deliver")} data-testid="import-deliver">{t("import_process.arrival_warehouse_transit_destination")}</Button>
         </div>
       )}
+    </section>
+  );
+}
+
+/** Frais estimés face aux réels, puis coût de revient par article une fois les frais répartis. */
+export function ImportCostReports({ fileId: id }: { fileId: string }) {
+  const { t } = useTranslation("procurement");
+  const comparison = useQuery({
+    queryKey: ["cost-comparison", id],
+    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/cost-comparison`)
+      : check<any[]>(db.from("import_file_cost_comparison").select("*").eq("import_file_id", id)),
+  });
+  const report = useQuery({
+    queryKey: ["import-cost-report", id],
+    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/cost-report`)
+      : check<any[]>(db.from("import_file_cost_report").select("*").eq("import_file_id", id).order("item_code")),
+  });
+  return <>
       {(comparison.data ?? []).length > 0 && (
         <Table aria-label={t("import_process.comparison_estimated_actual_costs")} className="w-full text-xs" data-testid="import-cost-comparison">
           <thead className="text-muted-foreground"><tr><th className="text-left">{t("import_process.cost")}</th><th className="text-right">{t("shared.estimated")}</th><th className="text-right">{t("shared.actual")}</th><th className="text-right">{t("shared.variance")}</th></tr></thead>
@@ -130,6 +133,18 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
               <td className="text-right tabular-nums">{fmt(c.landed_costs)}</td><td className="text-right tabular-nums">{fmt(c.unit_landed_cost)}</td></tr>))}</tbody>
         </Table>
       )}
+  </>;
+}
+
+/** Transferts du dossier : consolidation, transit, dépôt de destination. */
+export function ImportTransfers({ fileId: id }: { fileId: string }) {
+  const { t } = useTranslation("procurement");
+  const transfers = useQuery({
+    queryKey: ["import-transfers", id],
+    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/import-files/${id}/transfers`)
+      : check<any[]>(db.from("import_file_transfers").select("*, item:items(name)").eq("import_file_id", id).order("created_at")),
+  });
+  return <>
       {(transfers.data ?? []).length > 0 && (
         <Table aria-label={t("import_process.file_transfers")} className="w-full text-xs" data-testid="import-transfers">
           <thead className="text-muted-foreground"><tr><th className="text-left">{t("shared.date")}</th><th className="text-left">{t("shared.step")}</th><th className="text-left">{t("shared.item")}</th><th className="text-right">{t("shared.quantity")}</th><th className="text-right">{t("shared.value")}</th></tr></thead>
@@ -138,8 +153,7 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
               <td className="text-right tabular-nums">{fmt(t.quantity)}</td><td className="text-right tabular-nums">{fmt(Number(t.quantity) * Number(t.unit_cost))}</td></tr>))}</tbody>
         </Table>
       )}
-    </section>
-  );
+  </>;
 }
 
 /** Stock acheté encore en consolidation ou en transit (381). */

@@ -86,12 +86,14 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   await expect(toast("Dossier d'importation ouvert")).toBeVisible();
   // Le dossier créé s'ouvre seul ; cliquer la première ligne avant le rechargement ouvrirait le dossier précédent.
   const detail = page.getByTestId("import-file-detail");
+  const section = (nom: string) => detail.getByRole("tab", { name: nom, exact: true }).click();
   await expect(detail).toBeVisible();
   await expect(detail).toContainText(`BL-${RUN}`);
   // Frise des étapes : dossier ouvert = première étape en cours, action suivante proposée.
   await expect(detail.getByTestId("import-steps").locator('[aria-current="step"]')).toContainText("Ouvert");
   await expect(detail.getByTestId("import-next-step")).toContainText("connaissement");
   // V205 : la catégorie TEC du dossier se corrige dans le détail.
+  await section("Coûts et douane");
   const tecDossier = detail.getByLabel("Catégorie TEC du dossier");
   await expect(tecDossier).toHaveValue("10");
   for (const valeur of ["20", "10"]) {
@@ -100,7 +102,12 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
     await expect(tecDossier).toHaveValue(valeur);
     await expect(tecDossier).toBeEnabled();
   }
-  await expect(page.getByTestId("import-file-row").first().locator("td").first()).toHaveText(/^\d{4}-[A-Z]{3}-MER-\d{3}$/);
+  await expect(page.getByTestId("import-file-row").first().locator("td").first()).toHaveText(/^(Dossier)?\d{4}-[A-Z]{3}-MER-\d{3}$/);
+  // L'adresse garde le dossier et son onglet : un rechargement les retrouve.
+  await expect(page).toHaveURL(/tab=imports.*file=.*section=costs/);
+  await page.reload();
+  await expect(detail).toContainText(`BL-${RUN}`);
+  await expect(detail.getByRole("tab", { name: "Coûts et douane", exact: true })).toHaveAttribute("aria-selected", "true");
 
   if (process.env.E2E_SUR_SITE) {
     obs.etape("événement DCSA reçu du prestataire");
@@ -111,6 +118,7 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   }
 
   obs.etape("processus : frais estimés, commande de transport");
+  await section("Résumé");
   const processus = detail.getByTestId("import-process");
   await processus.getByTestId("import-estimate").click();
   await expect(toast("frais estimé(s) d'après les règles")).toBeVisible();
@@ -118,6 +126,7 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   await expect(toast("Commande de transport créée")).toBeVisible();
 
   obs.etape("suivi : événement saisi, fichier de suivi importé");
+  await section("Suivi");
   const suivi = detail.getByTestId("shipment-tracking");
   const ev = suivi.getByTestId("shipment-event-form");
   await ev.getByLabel("Étape").selectOption({ label: "Départ" });
@@ -140,11 +149,13 @@ ${jour};Inspection;CIABJ;;
   if (!disponible || !options.includes(fournisseur)) { expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]); return; }
 
   obs.etape("commande rattachée, fret, droits estimés");
+  await section("Commandes et marchandises");
   const rattacher = detail.getByLabel("Rattacher une commande");
   if (await rattacher.count() === 0) { expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]); return; }
   await rattacher.selectOption({ index: 1 });
   await expect(toast("Commande rattachée au dossier")).toBeVisible();
   await expect(detail.getByTestId("import-file-lines").locator("tbody tr").first()).not.toContainText("Aucune réception");
+  await section("Coûts et douane");
   const frais = detail.getByTestId("import-cost-form");
   await frais.getByLabel("Type de frais").selectOption({ label: "Fret international" });
   await frais.getByLabel("Montant HT (XOF)").fill("15000");
@@ -163,5 +174,16 @@ ${jour};Inspection;CIABJ;;
   await expect(detail.getByTestId("import-cost-form"), "dossier figé").toHaveCount(0);
   // V135 : coût de revient unitaire par article (achat + frais répartis).
   await expect(detail.getByTestId("import-cost-report").getByRole("row").nth(1)).toBeVisible();
+
+  obs.etape("liste : recherche, vues et départ");
+  await page.keyboard.press("Escape");
+  await expect(detail).toBeHidden();
+  await page.getByRole("searchbox", { name: /Rechercher un dossier/ }).fill(`bl-${RUN}`);
+  await expect(page.getByTestId("import-file-row")).toHaveCount(1);
+  await expect(page.getByTestId("import-file-row").getByRole("cell").nth(5), "départ réel (V619)").toContainText(new Date().toISOString().slice(0, 10).split("-").reverse().join("/"));
+  await page.getByTestId("import-view-done").click();
+  await expect(page.getByTestId("import-file-row")).toHaveCount(1);
+  await page.getByTestId("import-view-in_transit").click();
+  await expect(page.getByTestId("import-file-row")).toHaveCount(0);
   expect(obs.inattendus(), JSON.stringify(obs.inattendus(), null, 1)).toEqual([]);
 });

@@ -196,6 +196,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   // V56 : suivi des livraisons — commande approuvée « à confirmer », accusé de réception du fournisseur.
   obs.etape("suivi des livraisons : accusé de réception du fournisseur");
   await page.getByRole("tab", { name: "Suivi des livraisons" }).click();
+  await page.getByRole("searchbox", { name: /Rechercher une commande/ }).fill(poNumero);
   const suivi = page.getByTestId("po-followup-row").filter({ hasText: poNumero });
   await expect(suivi).toContainText("À confirmer");
   await suivi.getByRole("button", { name: "Accusé de réception" }).click();
@@ -207,7 +208,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
   await expect(ar).toBeHidden();
   await expect(suivi).toContainText("Dans les délais");
   await expect(suivi).toContainText(`AR-${RUN}`);
-  await expect(suivi).toContainText(`${dans7} (confirmée)`);
+  await expect(suivi).toContainText(`${dans7.split("-").reverse().join("/")} (confirmée)`);
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
   // Les cellules portent leur étiquette mobile (« Statut »), présente dans le texte même masquée.
   await expect(bc.locator("td").nth(4), "accusé de réception : commande « commandée »").toHaveText(/^(Statut)?Commandée$/);
@@ -236,6 +237,7 @@ test("commande directe : refusée tant que la demande est obligatoire, puis appr
 
   obs.etape("reliquat soldé avec un motif, puis rouvert (V618)");
   await page.getByRole("tab", { name: "Suivi des livraisons" }).click();
+  await page.getByRole("searchbox", { name: /Rechercher une commande/ }).fill(poNumero);
   await expect(suivi, "reste 4 × 3 500").toContainText(/14\s000/);
   await suivi.getByRole("button", { name: "Solder le reliquat" }).click();
   const solde = page.getByRole("dialog");

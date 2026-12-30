@@ -12,12 +12,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Table, TableHeader, TableHead, TableBody, TableRow, TableCell, type MobileTableColumn } from "@/components/ui/table";
+import { amount, day, LedgerList, text as textColumn } from "@/components/ledger-grid";
+import { ListSearch } from "@/components/ListSearch";
+import { matchesText } from "@/lib/search-text";
+import { dateFr } from "@/lib/document-pdf";
 import { StatusBadge } from "@/components/StatusBadge";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { exportToCSV } from "@/lib/csv-export";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 
 /*
@@ -26,7 +28,6 @@ import { apiGet, apiPost, isApiEnabled } from "@/api/client";
  * réception (référence et date confirmées par le fournisseur) et replanification motivée, journalisés.
  */
 const fmt = (n: number) => formatNumber(Number(n ?? 0));
-const columns: MobileTableColumn[] = lazyValue(() => [{ label: tr("procurement:shared.order"), kind: "primary" }, { label: tr("procurement:shared.supplier"), wide: true }, { label: tr("procurement:shared.incoterm") }, { label: tr("procurement:followup.ordered_on") }, { label: tr("procurement:followup.promised_delivery"), wide: true }, { label: tr("procurement:followup.delay") }, { label: tr("procurement:followup.still_to_receive") }, { label: tr("procurement:followup.supplier_reference"), wide: true }, { label: tr("procurement:shared.status_2") }]);
 const field = "h-11 min-w-0 w-full text-base sm:h-9 sm:text-sm";
 const today = () => new Date().toISOString().split("T")[0];
 const STATES: Record<string, [string, string]> = lazyValue(() => ({
@@ -82,10 +83,11 @@ export function PurchaseFollowupPanel({ renderActions }: { renderActions?: (poId
   const [dlg, setDlg] = useState<{ kind: "ack" | "reschedule"; row: any } | null>(null);
   const [date, setDate] = useState(today());
   const [text, setText] = useState("");
+  const [search, setSearch] = useState("");
   const [filtre, setFiltre] = useState<string>("");
   const [refreshingAfterSave, setRefreshingAfterSave] = useState(false);
   const [closingAfterRefresh, setClosingAfterRefresh] = useState(false);
-  const shown = rows.filter((r) => !filtre || r.followup_state === filtre);
+  const shown = rows.filter((r) => (!filtre || r.followup_state === filtre) && matchesText(search, [r.po_number, r.supplier_name, r.supplier_reference]));
   const count = (s: string) => rows.filter((r) => r.followup_state === s).length;
   const open = (kind: "ack" | "reschedule", row: any, trigger: HTMLElement) => { returnFocus.current = trigger; setDlg({ kind, row }); setText(""); setDate(row.promised_date ?? today()); };
   useLayoutEffect(() => {
@@ -116,37 +118,26 @@ export function PurchaseFollowupPanel({ renderActions }: { renderActions?: (poId
           { key: "etat", header: t("shared.status_2") }, { key: "ref", header: t("followup.supplier_ref") }], "suivi-livraisons-fournisseurs")}>{t("shared.export")}</ExportMenu>
       </div>
       <div className="min-w-0 rounded-lg border border-border">
-        <Table aria-label={t("shared.delivery_follow_up")} mobileColumns={[...columns, ...(canAct ? [{ label: t("shared.actions"), kind: "actions" as const }] : [])]} className="text-sm">
-          <TableHeader><TableRow className="bg-muted/30 text-muted-foreground">
-            <TableHead className="text-left p-2">{t("shared.order")}</TableHead><TableHead className="text-left">{t("shared.supplier")}</TableHead><TableHead className="text-left">{t("shared.incoterm")}</TableHead>
-            <TableHead className="text-left">{t("followup.ordered_on")}</TableHead><TableHead className="text-left">{t("followup.promised_delivery")}</TableHead><TableHead className="text-right">{t("followup.delay")}</TableHead>
-            <TableHead className="text-right">{t("followup.still_to_receive")}</TableHead><TableHead className="text-left pl-3">{t("followup.supplier_ref")}</TableHead><TableHead className="text-left">{t("shared.status_2")}</TableHead>{canAct && <TableHead>{t("shared.actions")}</TableHead>}
-          </TableRow></TableHeader>
-          <TableBody>
-            {shown.length === 0 ? <TableRow><TableCell colSpan={canAct ? 10 : 9} className="text-center text-muted-foreground py-6">{isLoading ? t("shared.loading") : query.isError ? t("shared.loading_unavailable") : t("followup.no_open_orders")}</TableCell></TableRow>
-              : shown.map((r) => {
-                const [st, lbl] = STATES[r.followup_state] ?? ["neutral", r.followup_state];
-                return (
-                  <TableRow key={r.po_id} data-testid="po-followup-row" className="border-t border-border/50">
-                    <TableCell className="p-2 font-mono">{r.po_number}</TableCell><TableCell>{r.supplier_name}</TableCell><TableCell>{r.incoterm ?? "—"}</TableCell>
-                    <TableCell className="tabular-nums">{r.order_date}</TableCell>
-                    <TableCell className="tabular-nums">{r.promised_date ?? "—"}{r.supplier_confirmed_date ? t("followup.confirmed") : ""}</TableCell>
-                    <TableCell className="tabular-nums md:text-right">{r.days_late > 0 ? t("followup.d", { days_late: r.days_late, tolerance: r.grace_days ? t("followup.tolerance_d", { grace_days: r.grace_days }) : "" }) : "—"}</TableCell>
-                    <TableCell className="tabular-nums md:text-right">{fmt(r.value_remaining)}</TableCell>
-                    <TableCell className="pl-3">{r.supplier_reference ?? "—"}</TableCell>
-                    <TableCell><StatusBadge status={st} label={lbl} /></TableCell>
-                    {canAct && <TableCell>
-                      <>
-                        <Button size="sm" variant="ghost"  onClick={event => open("ack", r, event.currentTarget)}>{t("followup.order_acknowledgement")}</Button>
-                        <Button size="sm" variant="ghost"  onClick={event => open("reschedule", r, event.currentTarget)}>{t("followup.reschedule")}</Button>
-                        {renderActions?.(r.po_id)}
-                      </>
-                    </TableCell>}
-                  </TableRow>
-                );
-              })}
-          </TableBody>
-        </Table>
+        <ListSearch value={search} onChange={setSearch} label={t("lists.search_order")} />
+        <LedgerList<any> id="purchase-followup" rows={shown} scope={`${filtre}|${search}`} rowKey={(r) => r.po_id} rowTestId="po-followup-row" label={t("shared.delivery_follow_up")}
+          empty={isLoading ? t("shared.loading") : query.isError ? t("shared.loading_unavailable") : rows.length ? t("lists.no_match") : t("followup.no_open_orders")}
+          columns={[
+            textColumn("order", t("shared.order"), (r) => r.po_number, { kind: "primary", cellClassName: "font-mono break-words" }),
+            textColumn("supplier", t("shared.supplier"), (r) => r.supplier_name, { wide: true, cellClassName: "break-words" }),
+            textColumn("incoterm", t("shared.incoterm"), (r) => r.incoterm),
+            day("ordered", t("followup.ordered_on"), (r) => r.order_date),
+            { ...day<any>("promised", t("followup.promised_delivery"), (r) => r.promised_date), cell: (r) => (r.promised_date ? `${dateFr(r.promised_date)}${r.supplier_confirmed_date ? t("followup.confirmed") : ""}` : "—") },
+            { key: "delay", label: t("followup.delay"), headClassName: "text-right", cellClassName: "tabular-nums md:text-right", text: (r) => String(Math.max(0, r.days_late ?? 0)), sort: (r) => r.days_late,
+              cell: (r) => (r.days_late > 0 ? t("followup.d", { days_late: r.days_late, tolerance: r.grace_days ? t("followup.tolerance_d", { grace_days: r.grace_days }) : "" }) : "—") },
+            amount("remaining", t("followup.still_to_receive"), (r) => r.value_remaining),
+            textColumn("reference", t("followup.supplier_ref"), (r) => r.supplier_reference, { cellClassName: "break-words" }),
+            { key: "state", label: t("shared.status_2"), filter: "values", text: (r) => STATES[r.followup_state]?.[1] ?? r.followup_state, cell: (r) => { const [tone, label] = STATES[r.followup_state] ?? ["neutral", r.followup_state]; return <StatusBadge status={tone} label={label} />; } },
+            ...(canAct ? [{ key: "actions", label: t("shared.actions"), kind: "actions" as const, pin: "end" as const, cell: (r: any) => <div className="flex flex-wrap items-center gap-1">
+              <Button size="sm" variant="ghost" onClick={(event) => open("ack", r, event.currentTarget)}>{t("followup.order_acknowledgement")}</Button>
+              <Button size="sm" variant="ghost" onClick={(event) => open("reschedule", r, event.currentTarget)}>{t("followup.reschedule")}</Button>
+              {renderActions?.(r.po_id)}
+            </div> }] : []),
+          ]} />
       </div>
       {dlg && (
         <Dialog open onOpenChange={(o) => { if (!o) setDlg(null); }}>

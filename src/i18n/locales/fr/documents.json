@@ -229,7 +229,9 @@
     "missing": "Fichier introuvable",
     "size_b": "{{n}} o",
     "size_kb": "{{n}} Ko",
-    "size_mb": "{{n}} Mo"
+    "size_mb": "{{n}} Mo",
+    "drop_hint": "Glissez un fichier ici, ou choisissez-le.",
+    "ready": "Prêt à joindre : {{name}}"
   },
   "xlsx": {
     "too_large": "Le contenu du classeur dépasse la taille autorisée.",
