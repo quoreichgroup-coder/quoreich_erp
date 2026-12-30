@@ -1,11 +1,11 @@
--- V624 : CRM, lot 2 « Paramètres » (2/2) : chaque affaire porte un numéro du registre commun (V340), réglable dans
+-- V626 : CRM, lot 2 « Paramètres » (2/2) : chaque affaire porte un numéro du registre commun (V340), réglable dans
 -- Paramètres → Numérotation des pièces. Le numéro est attribué par la base à la création et ne change plus.
 
 INSERT INTO public.numbering_document_types(code,module,label,default_prefix,default_format,default_reset,sort_order) VALUES
   ('crm_opportunity','CRM','Affaire commerciale','AFF-','AFF-YYYY-#####','yearly',19);
 
 ALTER TABLE public.crm_opportunities ADD COLUMN opportunity_number text;
-COMMENT ON COLUMN public.crm_opportunities.opportunity_number IS 'Numéro attribué par le registre, immuable (V624)';
+COMMENT ON COLUMN public.crm_opportunities.opportunity_number IS 'Numéro attribué par le registre, immuable (V626)';
 GRANT SELECT (opportunity_number) ON public.crm_opportunities TO authenticated;
 
 -- Affaires existantes : numérotées dans l'ordre de création, sans toucher à leur date de modification ni à leur journal.

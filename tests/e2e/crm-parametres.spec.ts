@@ -3,7 +3,7 @@ import { expect, test, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 import { E2E_USER_ID } from "./fixtures/session";
 import { crmLists } from "../../src/test/crm-lists";
 
-// CRM, lot 2 « Paramètres » : étapes, sources, motifs et types d'activité de la société (V623), numéro d'affaire (V624).
+// CRM, lot 2 « Paramètres » : étapes, sources, motifs et types d'activité de la société (V625), numéro d'affaire (V626).
 const deal = { id: "o1", tenant_id: "t-1", opportunity_number: "AFF-2026-00007", name: "Forage de Kaya", contact_id: null, customer_id: null, converted_quotation_id: null,
   conversion_link_verified: false, stage: "visite", probability: 45, expected_close_date: null, owner_id: E2E_USER_ID, status: "open", notes: null, currency: "XOF", company_currency: "XOF",
   amount: 1000, base_amount: 1000, amount_visible: true, rate_missing: false, lost_reason_code: null, lost_reason: null, closed_at: null, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z" };

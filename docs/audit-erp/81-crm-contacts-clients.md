@@ -1,6 +1,6 @@
 # 81. CRM, lot 3 : contacts et clients
 
-**État : 30/12/2026. V625 et V626 écrites, branche locale `module/crm-contacts-clients`, pas en production.** Troisième des six lots du CRM. Le lot 2 est au [document 80](80-crm-parametres.md).
+**État : 30/12/2026. V627 et V628 écrites, branche `module/crm-contacts-clients`, pas en production.** Troisième des six lots du CRM. Le lot 2 est au [document 80](80-crm-parametres.md).
 
 ## Ce qui change
 
@@ -33,7 +33,7 @@
 
 ## À savoir avant le déploiement
 
-- **Base et écrans ensemble**, après V620 à V624.
+- **Base et écrans ensemble**, après V620 à V626.
 - Rien n'est fusionné ni supprimé par la migration. Les doublons existants sont annoncés en haut de la liste des contacts.
 - Le module Comptes clients doit être actif pour créer une fiche client. Sinon, seul le rattachement est possible.
 
@@ -42,10 +42,10 @@
 - Base : `CrmChaineFiableIT` (scénario `crm-contacts-clients.sql`), `SchemaMigrationIT`, `CompanySetupIT`, `IsolationSocietesIT`, `VitesseGrandLivreIT`.
 - API : `StocksCrmAssetsApiIT` (import en double refusé, client proposé puis validé, fusion, anonymisation).
 - Écrans simulés : `crm-contacts-clients.spec.ts` (1440, 768, 390 et 320 px, français et anglais), et les trois autres spécifications CRM.
-- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V626). **Pas encore rejoués dans le nuage.**
+- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V628). **Pas encore rejoués dans le nuage.**
 - Suite Java complète : à lire dans l'intégration continue, après l'envoi de la branche.
 
-`CompanySetupIT` a aussi montré un oubli du lot 2 : trois règles de module manquaient sur `crm_list_values`. V623, pas encore déployée, est corrigée ici.
+`CompanySetupIT` a aussi montré un oubli du lot 2 : trois règles de module manquaient sur `crm_list_values`. V625, pas encore déployée, est corrigée ici.
 
 ## Suite
 

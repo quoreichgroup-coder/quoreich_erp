@@ -1,6 +1,6 @@
 # 82. CRM, lot 4 : écrans au standard commun
 
-**État : 30/12/2026. Branche locale `module/crm-ecrans`, pas en production. Aucune migration.** Quatrième des six lots du CRM. Le lot 3 est au [document 81](81-crm-contacts-clients.md), le standard des listes et des panneaux au [document 79](79-ecrans-achats-et-import.md).
+**État : 30/12/2026. Branche `module/crm-ecrans`, pas en production. Aucune migration.** Quatrième des six lots du CRM. Le lot 3 est au [document 81](81-crm-contacts-clients.md), le standard des listes et des panneaux au [document 79](79-ecrans-achats-et-import.md).
 
 ## Ce qui change
 
@@ -28,7 +28,7 @@
 
 - Écrans simulés : `crm-ecrans.spec.ts` (neuf vues à 1440, 768, 390 et 320 px, sans débordement ni défaut d'accès WCAG A et AA ; français et anglais), et les quatre autres spécifications qui touchent le CRM.
 - Règles : `crm-lists.test.ts` (états d'une affaire), `crm-audit-export.test.ts` (aucun identifiant technique).
-- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V626). **Pas encore rejoués dans le nuage.**
+- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V628). **Pas encore rejoués dans le nuage.**
 - Suite Java non rejouée : ni l'API ni la base ne changent dans ce lot.
 
 ## Suite

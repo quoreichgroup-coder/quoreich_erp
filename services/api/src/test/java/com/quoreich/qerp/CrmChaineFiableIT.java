@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** CRM, lots 1 à 3 (V620 à V626) : valeurs, montants, journaux, devis en devise, affaire gagnée à la commande, isolation des sociétés. */
+/** CRM, lots 1 à 3 (V620 à V628) : valeurs, montants, journaux, devis en devise, affaire gagnée à la commande, isolation des sociétés. */
 class CrmChaineFiableIT {
   private static final String DB = "qerp_it_crm_chaine_fiable";
 
@@ -28,13 +28,13 @@ class CrmChaineFiableIT {
   }
 
   @Test
-  @DisplayName("listes et numéros propres à chaque société (V623, V624)")
+  @DisplayName("listes et numéros propres à chaque société (V625, V626)")
   void parametres() throws IOException, SQLException {
     play("crm-parametres.sql");
   }
 
   @Test
-  @DisplayName("contacts uniques, client proposé puis validé, fusion et anonymisation (V625, V626)")
+  @DisplayName("contacts uniques, client proposé puis validé, fusion et anonymisation (V627, V628)")
   void contactsEtClients() throws IOException, SQLException {
     play("crm-contacts-clients.sql");
   }

@@ -1,4 +1,4 @@
--- V626 : CRM, lot 3 « Contacts et clients » (2/2) : le CRM propose le client, un titulaire de customers.manage le valide.
+-- V628 : CRM, lot 3 « Contacts et clients » (2/2) : le CRM propose le client, un titulaire de customers.manage le valide.
 --
 -- La proposition est préremplie depuis le contact. À la validation : fiche client créée (avec les valeurs de départ de la société)
 -- ou client existant choisi, puis contact et affaires ouvertes sans client rattachés. Une alerte prévient les valideurs.
@@ -23,7 +23,7 @@ CREATE UNIQUE INDEX crm_customer_proposals_one_pending ON public.crm_customer_pr
 CREATE INDEX crm_customer_proposals_contact_idx ON public.crm_customer_proposals (contact_id);
 CREATE INDEX crm_customer_proposals_customer_idx ON public.crm_customer_proposals (customer_id) WHERE customer_id IS NOT NULL;
 CREATE INDEX crm_customer_proposals_tenant_idx ON public.crm_customer_proposals (tenant_id, status);
-COMMENT ON TABLE public.crm_customer_proposals IS 'Clients proposés par le CRM, écrits par les fonctions crm_customer_propose et crm_customer_decide seulement (V626)';
+COMMENT ON TABLE public.crm_customer_proposals IS 'Clients proposés par le CRM, écrits par les fonctions crm_customer_propose et crm_customer_decide seulement (V628)';
 ALTER TABLE public.crm_customer_proposals ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.crm_customer_proposals FROM anon, authenticated;
 GRANT SELECT ON public.crm_customer_proposals TO authenticated;

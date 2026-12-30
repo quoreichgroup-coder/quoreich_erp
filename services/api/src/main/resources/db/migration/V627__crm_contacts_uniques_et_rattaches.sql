@@ -1,10 +1,10 @@
--- V625 : CRM, lot 3 « Contacts et clients » (1/2) : un e-mail par personne, contact rattaché à son client.
+-- V627 : CRM, lot 3 « Contacts et clients » (1/2) : un e-mail par personne, contact rattaché à son client.
 --
--- 1. Un même e-mail ne sert qu'à un contact (réglable). Les doublons déjà présents restent : ils se fusionnent (V626).
+-- 1. Un même e-mail ne sert qu'à un contact (réglable). Les doublons déjà présents restent : ils se fusionnent (V628).
 -- 2. crm_contacts.customer_id : une affaire créée avec ce contact reçoit son client, et la conversion en devis rattache le contact.
 
 ALTER TABLE public.crm_settings ADD COLUMN unique_contact_email boolean NOT NULL DEFAULT true;
-COMMENT ON COLUMN public.crm_settings.unique_contact_email IS 'Refuser un deuxième contact avec le même e-mail (V625)';
+COMMENT ON COLUMN public.crm_settings.unique_contact_email IS 'Refuser un deuxième contact avec le même e-mail (V627)';
 
 CREATE OR REPLACE FUNCTION public.crm_settings_get() RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
@@ -46,8 +46,8 @@ CREATE INDEX crm_contacts_customer_idx ON public.crm_contacts (customer_id) WHER
 CREATE INDEX crm_contacts_email_idx ON public.crm_contacts (tenant_id, lower(btrim(email))) WHERE email IS NOT NULL;
 CREATE INDEX crm_opportunities_contact_idx ON public.crm_opportunities (contact_id) WHERE contact_id IS NOT NULL;
 CREATE INDEX crm_activities_contact_idx ON public.crm_activities (contact_id) WHERE contact_id IS NOT NULL;
-COMMENT ON COLUMN public.crm_contacts.customer_id IS 'Client de ce contact ; vide = prospect (V625)';
-COMMENT ON COLUMN public.crm_contacts.anonymized_at IS 'Personne effacée à sa demande ou par la société ; la fiche ne se modifie plus (V625)';
+COMMENT ON COLUMN public.crm_contacts.customer_id IS 'Client de ce contact ; vide = prospect (V627)';
+COMMENT ON COLUMN public.crm_contacts.anonymized_at IS 'Personne effacée à sa demande ou par la société ; la fiche ne se modifie plus (V627)';
 
 CREATE FUNCTION qerp_module_internal.guard_crm_contact() RETURNS trigger
 LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$

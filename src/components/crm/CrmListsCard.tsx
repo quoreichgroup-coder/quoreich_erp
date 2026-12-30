@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCrmLists, useSaveCrmList } from "@/hooks/use-crm-data";
 import { addDraft, CRM_LIST_KINDS, draftError, fromDraft, isClosedStage, moveDraft, toDraft, type CrmListDraft, type CrmListKind } from "@/lib/crm-lists";
 
-/** Étapes, sources, motifs de perte et types d'activité de la société (crm_list_values, V623). */
+/** Étapes, sources, motifs de perte et types d'activité de la société (crm_list_values, V625). */
 export function CrmListsCard() {
   const { t } = useTranslation("crm");
   const { lists, isError } = useCrmLists();

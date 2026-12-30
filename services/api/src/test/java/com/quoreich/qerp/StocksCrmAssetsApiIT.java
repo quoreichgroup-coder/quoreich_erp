@@ -101,7 +101,7 @@ class StocksCrmAssetsApiIT {
     String ids = PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg('\"' || id || '\"', ',') FROM crm_contacts WHERE full_name LIKE '% API'");
     envoyer("/api/v1/crm/contacts/bulk-update", "{\"ids\":[" + ids + "],\"patch\":{\"status\":\"inactive\"}}", 200);
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name LIKE '% API' AND status = 'inactive'")).isEqualTo(2);
-    // V625, V626 — e-mail unique (tout ou rien), client proposé puis validé, fusion, anonymisation.
+    // V627, V628 — e-mail unique (tout ou rien), client proposé puis validé, fusion, anonymisation.
     envoyer("/api/v1/crm/contacts/import", "{\"rows\":[{\"full_name\":\"Jamais API\"},{\"full_name\":\"Double API\",\"email\":\"AWA@exemple.invalid\"}]}", 422);
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name = 'Jamais API'")).isZero();
     String awa = PostgresFixture.textAsAdmin(DATABASE, "SELECT id FROM crm_contacts WHERE full_name = 'Awa API'");
