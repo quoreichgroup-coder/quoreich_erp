@@ -5606,6 +5606,71 @@
         }
       }
     },
+    "/api/v1/authorizations/members/{user}/name" : {
+      "put" : {
+        "tags" : [ "Autorisations" ],
+        "summary" : "Corriger le nom d'un utilisateur de la société",
+        "description" : "Administrateur. 404 si l'utilisateur n'est pas de la société. L'ancien nom et le nouveau vont au journal.",
+        "operationId" : "renameMember",
+        "parameters" : [ {
+          "name" : "user",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RenameMember"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/attachments/settings" : {
       "get" : {
         "tags" : [ "Pièces jointes" ],
@@ -48413,6 +48478,14 @@
           }
         }
       },
+      "RenameMember" : {
+        "type" : "object",
+        "properties" : {
+          "fullName" : {
+            "type" : "string"
+          }
+        }
+      },
       "UpdateAnalyticValue" : {
         "type" : "object",
         "properties" : {
@@ -49022,6 +49095,10 @@
           "fullName" : {
             "type" : "string"
           },
+          "email" : {
+            "type" : "string",
+            "description" : "Adresse, pour l'administrateur seulement"
+          },
           "roleIds" : {
             "type" : "array",
             "items" : {
@@ -49070,6 +49147,9 @@
             "type" : "string"
           },
           "permission" : {
+            "type" : "string"
+          },
+          "detail" : {
             "type" : "string"
           }
         },

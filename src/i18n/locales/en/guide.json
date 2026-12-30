@@ -1934,7 +1934,7 @@
               "type": "steps",
               "items": [
                 "“Invitations”: create a code with a role and a validity period. The person enters it when they first sign in.",
-                "“Users”: add or remove roles.",
+                "“Users”: add or remove roles. The administrator sees each person's address there and corrects the name with the pencil.",
                 "“Roles”: standard roles cannot be edited. A new role is created from scratch or from a copy."
               ]
             },

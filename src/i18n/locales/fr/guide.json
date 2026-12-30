@@ -1934,7 +1934,7 @@
               "type": "steps",
               "items": [
                 "« Invitations » : créez un code avec un rôle et une durée. La personne le saisit à sa première connexion.",
-                "« Utilisateurs » : ajoutez ou retirez des rôles.",
+                "« Utilisateurs » : ajoutez ou retirez des rôles. L'administrateur y voit l'adresse de chacun et corrige son nom avec le crayon.",
                 "« Rôles » : les rôles standard ne se modifient pas. « Nouveau rôle » en crée un, en partant de zéro ou d'une copie."
               ]
             },
