@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 /**
  * Règlements par tiers (V36) : on choisit le tiers, on ne voit que SES pièces ouvertes, on répartit
  * le montant (SAP F-28 / F-53, Sage « Règlements »). Mêmes règles que record_settlement en base.
@@ -63,21 +64,21 @@ export function autoAllocate(amount: number, items: OpenItem[]): Record<string, 
 /** amount : montant dans la devise de la société ; fx_amount : montant en devise pour une facture en devise (V124). */
 export type Allocation = { invoice_id: string; amount?: number; fx_amount?: number };
 
-/** Imputations à envoyer (montants > 0) et premier problème rencontré, en français. */
+/** Imputations à envoyer (montants > 0) et premier problème rencontré, dans la langue de l'utilisateur. */
 export function checkAllocations(items: OpenItem[], entered: Record<string, number>, amount: number):
   { allocations: Allocation[]; error: string | null; allocated: number } {
   const allocations: Allocation[] = [];
   for (const i of items) {
     const v = entered[i.id];
     if (v === undefined || v === 0) continue;
-    if (!Number.isFinite(v) || v < 0) return { allocations, allocated: 0, error: `Montant invalide sur ${i.invoice_number}.` };
-    if (cents(v) > i.outstanding) return { allocations, allocated: 0, error: `${i.invoice_number} : imputé au-delà du restant dû.` };
+    if (!Number.isFinite(v) || v < 0) return { allocations, allocated: 0, error: tr("receivables:messages.allocation_invalid", { number: i.invoice_number }) };
+    if (cents(v) > i.outstanding) return { allocations, allocated: 0, error: tr("receivables:messages.allocation_over", { number: i.invoice_number }) };
     allocations.push(i.docCurrency ? { invoice_id: i.id, fx_amount: cents(v) } : { invoice_id: i.id, amount: cents(v) });
   }
   const allocated = cents(allocations.reduce((s, a) => s + (a.fx_amount ?? a.amount ?? 0), 0));
-  if (allocations.length === 0) return { allocations, allocated, error: "Imputez le règlement sur au moins une facture." };
+  if (allocations.length === 0) return { allocations, allocated, error: tr("receivables:messages.allocation_missing") };
   if (cents(amount) !== allocated) {
-    return { allocations, allocated, error: `Montant du règlement (${amount}) différent du total imputé (${allocated}).` };
+    return { allocations, allocated, error: tr("receivables:messages.allocation_mismatch", { amount, allocated }) };
   }
   return { allocations, allocated, error: null };
 }

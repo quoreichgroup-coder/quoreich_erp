@@ -8,6 +8,7 @@
  * Le jeton est celui de la session courante : l'API ne lit jamais la société dans le jeton
  * (elle vient de `profiles`), si bien que ce client n'envoie aucun paramètre de société.
  */
+import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
 
 const RAW_BASE = (import.meta.env.VITE_QERP_API_URL as string | undefined) ?? "";
@@ -38,17 +39,17 @@ export class ApiHttpError extends Error {
 
 /** Message quand le serveur n'en donne pas un à lui : dire à l'utilisateur quoi faire, pas le code. */
 export function defaultMessage(status: number): string {
-  if (status === 401) return "Session non reconnue par le serveur : reconnectez-vous";
-  if (status === 403) return "Accès refusé : droits insuffisants dans la société courante";
-  if (status === 404) return "Élément introuvable, ou non visible dans la société courante";
-  if (status >= 500) return "Le serveur a rencontré une erreur : réessayez, ou contactez l'administrateur";
-  return `Erreur ${status}`;
+  if (status === 401) return tr("common:http_errors.unauthorized", { defaultValue: "Session non reconnue par le serveur : reconnectez-vous" });
+  if (status === 403) return tr("common:http_errors.forbidden", { defaultValue: "Accès refusé : droits insuffisants dans la société courante" });
+  if (status === 404) return tr("common:http_errors.not_found", { defaultValue: "Élément introuvable, ou non visible dans la société courante" });
+  if (status >= 500) return tr("common:http_errors.server", { defaultValue: "Le serveur a rencontré une erreur : réessayez, ou contactez l'administrateur" });
+  return tr("common:http_errors.other", { status, defaultValue: "Erreur {{status}}" });
 }
 
 async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
-  if (!token) throw new ApiHttpError(401, "Session expirée, reconnectez-vous");
+  if (!token) throw new ApiHttpError(401, tr("common:http_errors.expired", { defaultValue: "Session expirée, reconnectez-vous" }));
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -74,7 +75,7 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
       // 404 au format Spring : c'est la ROUTE qui n'existe pas (un élément introuvable renvoie
       // un 404 sans corps). Cas typique : API lancée sur une version plus ancienne que l'écran.
       else if (response.status === 404 && body.path !== undefined) {
-        message = "Service introuvable sur le serveur : l'API est plus ancienne que l'application, redémarrez-la";
+        message = tr("common:http_errors.outdated", { defaultValue: "Service introuvable sur le serveur : l'API est plus ancienne que l'application, redémarrez-la" });
       }
     } catch {
       /* corps absent ou non JSON : on garde le message par défaut */

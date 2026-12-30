@@ -26,6 +26,8 @@ import { formatDate, formatNumber } from "@/lib/locale-format";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
 
+const BATCH_VIEWS = [["invoices", FileText, "receivables:batches.view_invoices"], ["entries", BookOpen, "receivables:batches.view_entries"]] as const;
+
 /*
  * Clients → Transactions → « Lots » (V492). Un lot regroupe plusieurs factures en brouillon ; on comptabilise tout le
  * lot, une sélection ou une seule facture. Une facture refusée reste dans le lot avec son motif, les autres passent.
@@ -215,7 +217,7 @@ function BatchDetail({ batch, batches, invoices, canWrite, onOpenBatch, onNewInv
         <p className="text-xs text-muted-foreground">{tr("receivables:batches.effect")}</p>
       </div>
       {seesAccounts && rows.length > 0 && <div role="group" aria-label={tr("receivables:batches.view")} className="flex flex-wrap gap-2">
-        {([["invoices", FileText, "receivables:batches.view_invoices"], ["entries", BookOpen, "receivables:batches.view_entries"]] as const).map(([id, Icon, label]) =>
+        {BATCH_VIEWS.map(([id, Icon, label]) =>
           <Button key={id} size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} className="gap-1.5 text-xs" onClick={() => setView(id)}><Icon className="h-3.5 w-3.5" /> {tr(label)}</Button>)}
       </div>}
       {view === "entries" && seesAccounts && rows.length > 0 ? <AREntries batch={batch} rows={rows} currency={currency} /> :

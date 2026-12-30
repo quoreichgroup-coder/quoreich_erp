@@ -1,7 +1,7 @@
 import { lazyValue } from "@/i18n/lazy-value";
 import Papa from "papaparse";
 import { i18n, tr } from "@/i18n";
-import { readXlsx } from "@/lib/xlsx";
+import { readWorkbook } from "@/lib/xlsx-read";
 import { normalizeImportDecimal, type ImportNumberFormat } from "../../supabase/functions/_shared/import-numbers";
 
 /** Écritures admises dans l'en-tête d'un fichier, quelle que soit la langue de l'écran : [français, anglais]. */
@@ -111,7 +111,7 @@ export async function readInventoryImportFile(file: File): Promise<InventoryImpo
   let headers: string[];
   let records: SourceRecord[];
   if (/\.xlsx$/i.test(file.name)) {
-    const sheet = await readXlsx(await file.arrayBuffer(), {
+    const sheet = await readWorkbook(await file.arrayBuffer(), {
       maxEntries: 150,
       maxUncompressedBytes: 16 * 1024 * 1024,
       maxRows: MAX_ROWS,

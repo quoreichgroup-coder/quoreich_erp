@@ -1,3 +1,5 @@
+import { tr } from "@/i18n";
+import { lazyValue } from "@/i18n/lazy-value";
 import { i18n } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
 
@@ -16,16 +18,16 @@ export type AttachmentDocType =
   // V555 : ordre de fabrication (dépôt réservé à qui prépare ou exécute les ordres).
   | "production_order";
 
-export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = {
-  purchase_requisition: "Demande d'achat", purchase_order: "Commande fournisseur", goods_receipt: "Réception", ap_invoice: "Facture fournisseur",
-  ap_credit_note: "Avoir fournisseur", supplier_return: "Retour fournisseur", import_file: "Dossier d'importation", supplier: "Fournisseur",
-  customer: "Client", quotation: "Devis", sales_order: "Commande client", delivery_note: "Bon de livraison", ar_invoice: "Facture client",
-  ar_credit_note: "Avoir client", customer_return: "Retour client", payment: "Règlement", bank_statement: "Relevé bancaire",
-  journal_entry: "Écriture comptable", asset: "Immobilisation", project: "Projet",
-  employee: "Dossier salarié", employee_movement: "Mouvement RH",
-  eam_equipment: "Équipement (maintenance)", eam_notification: "Notification de maintenance", eam_work_order: "Ordre de travail",
-  eam_task_list: "Gamme de maintenance", downtime_stop: "Arrêt de production", production_order: "Ordre de fabrication",
-};
+export const DOC_TYPE_LABELS: Record<AttachmentDocType, string> = lazyValue(() => ({
+  purchase_requisition: tr("platform:attachments.doc_type.purchase_requisition"), purchase_order: tr("platform:attachments.doc_type.purchase_order"), goods_receipt: tr("platform:attachments.doc_type.goods_receipt"), ap_invoice: tr("platform:attachments.doc_type.ap_invoice"),
+  ap_credit_note: tr("platform:attachments.doc_type.ap_credit_note"), supplier_return: tr("platform:attachments.doc_type.supplier_return"), import_file: tr("platform:attachments.doc_type.import_file"), supplier: tr("platform:attachments.doc_type.supplier"),
+  customer: tr("platform:attachments.doc_type.customer"), quotation: tr("platform:attachments.doc_type.quotation"), sales_order: tr("platform:attachments.doc_type.sales_order"), delivery_note: tr("platform:attachments.doc_type.delivery_note"), ar_invoice: tr("platform:attachments.doc_type.ar_invoice"),
+  ar_credit_note: tr("platform:attachments.doc_type.ar_credit_note"), customer_return: tr("platform:attachments.doc_type.customer_return"), payment: tr("platform:attachments.doc_type.payment"), bank_statement: tr("platform:attachments.doc_type.bank_statement"),
+  journal_entry: tr("platform:attachments.doc_type.journal_entry"), asset: tr("platform:attachments.doc_type.asset"), project: tr("platform:attachments.doc_type.project"),
+  employee: tr("platform:attachments.doc_type.employee"), employee_movement: tr("platform:attachments.doc_type.employee_movement"),
+  eam_equipment: tr("platform:attachments.doc_type.eam_equipment"), eam_notification: tr("platform:attachments.doc_type.eam_notification"), eam_work_order: tr("platform:attachments.doc_type.eam_work_order"),
+  eam_task_list: tr("platform:attachments.doc_type.eam_task_list"), downtime_stop: tr("platform:attachments.doc_type.downtime_stop"), production_order: tr("platform:attachments.doc_type.production_order"),
+}));
 
 /**
  * V174 — droit métier exigé en plus de documents.attach pour déposer ou retirer (dossier du personnel : données

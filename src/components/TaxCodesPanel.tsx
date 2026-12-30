@@ -9,6 +9,7 @@ import { useCreateTaxCode, useTaxCodes, useUpdateTaxCode } from "@/hooks/use-tax
 import { useAccountingSetup } from "@/hooks/use-accounting-setup";
 import { useGLAccounts } from "@/hooks/use-journal-data";
 import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 
 const CODE = /^[A-Z][A-Z0-9_]*$/;
 
@@ -17,20 +18,20 @@ const CODE = /^[A-Z][A-Z0-9_]*$/;
  * valide localement. Le taux est figé après création ; un nouveau taux = un nouveau code.
  */
 export function TaxCodesPanel() {
-  useTranslation("gl");
+  const { t } = useTranslation(["platform", "gl"]);
   const codes = useTaxCodes();
   const setup = useAccountingSetup();
   const update = useUpdateTaxCode();
   const canEdit = Boolean(setup.data?.canEdit);
 
   if (codes.isLoading) {
-    return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Chargement des codes TVA…</p>;
+    return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> {t("tax_codes.loading")}</p>;
   }
   if (codes.isError) {
     return (
       <div className="bg-card border border-destructive/40 rounded-lg p-4 space-y-2" role="alert">
-        <p className="text-sm text-destructive">Codes TVA illisibles : {(codes.error as Error)?.message}</p>
-        <Button size="sm" variant="outline" onClick={() => codes.refetch()}>Réessayer</Button>
+        <p className="text-sm text-destructive">{t("tax_codes.load_error", { message: (codes.error as Error)?.message })}</p>
+        <Button size="sm" variant="outline" onClick={() => codes.refetch()}>{t("common:actions.retry")}</Button>
       </div>
     );
   }
@@ -39,51 +40,49 @@ export function TaxCodesPanel() {
   return (
     <div className="bg-card border border-border rounded-lg p-5 space-y-4" data-testid="tax-codes-panel">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><Receipt className="w-4 h-4" /> Codes TVA</h3>
+        <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5"><Receipt className="w-4 h-4" /> {t("tax_codes.title")}</h3>
         <p className="text-xs text-muted-foreground max-w-2xl">
-          Chaque ligne de facture porte un code TVA. Le montant de TVA est calculé à la ligne et comptabilisé sur le compte
-          du code, ou à défaut sur le compte du rôle « TVA collectée ».
+          {t("tax_codes.description")}
         </p>
         <p className="text-xs text-muted-foreground flex items-start gap-1.5">
           <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-          Les taux légaux dépendent du pays et de l'activité : faites-les valider par votre expert-comptable. Un taux ne se
-          modifie pas après création ; pour un nouveau taux, créez un nouveau code et désactivez l'ancien.
+          {t("tax_codes.rates_help")}
         </p>
       </div>
 
       <div className="overflow-x-auto">
-        <Table aria-label="Codes TVA" className="w-full text-xs">
+        <Table aria-label={t("tax_codes.title")} className="w-full text-xs">
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
-              <th className="py-2 pr-3 font-medium">Code</th>
-              <th className="py-2 pr-3 font-medium">Libellé</th>
-              <th className="py-2 pr-3 font-medium text-right">Taux</th>
-              <th className="py-2 pr-3 font-medium">Compte</th>
+              <th className="py-2 pr-3 font-medium">{t("tax_codes.code")}</th>
+              <th className="py-2 pr-3 font-medium">{t("tax_codes.label")}</th>
+              <th className="py-2 pr-3 font-medium text-right">{t("tax_codes.rate")}</th>
+              <th className="py-2 pr-3 font-medium">{t("tax_codes.account")}</th>
               <th className="py-2 pr-3 font-medium">{tr("gl:tax_codes.exigibility")}</th>
-              <th className="py-2 pr-3 font-medium">État</th>
-              <th className="py-2"><span className="sr-only">Action</span></th>
+              <th className="py-2 pr-3 font-medium">{t("tax_codes.state")}</th>
+              <th className="py-2"><span className="sr-only">{t("tax_codes.action")}</span></th>
             </tr>
           </thead>
           <tbody>
             {list.length === 0 && (
               <tr><td colSpan={7} className="py-3 text-muted-foreground" data-testid="tax-codes-empty">
-                Aucun code TVA : les factures ne peuvent porter que des lignes sans TVA.
+                {t("tax_codes.none")}
               </td></tr>
             )}
-            {list.map((t) => (
-              <tr key={t.id} className="border-b border-border last:border-0" data-testid={`tax-code-${t.code}`}>
-                <td className="py-2 pr-3 font-mono">{t.code}</td>
-                <td className="py-2 pr-3 text-foreground">{t.name}</td>
-                <td className="py-2 pr-3 text-right tabular-nums">{t.rate.toLocaleString("fr-FR", { minimumFractionDigits: 2 })} %</td>
-                <td className="py-2 pr-3 text-muted-foreground">{t.accountCode ?? "Rôle TVA collectée"}</td>
-                <td className="py-2 pr-3 text-muted-foreground">{t.exigibility === "receipt"
-                  ? tr("gl:tax_codes.receipt_on", { account: t.deferredAccountCode ?? "" }) : tr("gl:tax_codes.debit")}</td>
-                <td className="py-2 pr-3"><StatusBadge status={t.active ? "success" : "info"} label={t.active ? "Actif" : "Inactif"} /></td>
+            {list.map((row) => (
+              <tr key={row.id} className="border-b border-border last:border-0" data-testid={`tax-code-${row.code}`}>
+                <td className="py-2 pr-3 font-mono">{row.code}</td>
+                <td className="py-2 pr-3 text-foreground">{row.name}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">{formatNumber(row.rate, { minimumFractionDigits: 2, maximumFractionDigits: 3 })} %</td>
+                <td className="py-2 pr-3 text-muted-foreground">{row.accountCode ?? t("tax_codes.output_vat_role")}</td>
+                <td className="py-2 pr-3 text-muted-foreground">{row.exigibility === "receipt"
+                  ? tr("gl:tax_codes.receipt_on", { account: row.deferredAccountCode ?? "" }) : tr("gl:tax_codes.debit")}</td>
+                <td className="py-2 pr-3"><StatusBadge status={row.active ? "success" : "info"} label={row.active ? t("tax_codes.active") : t("tax_codes.inactive")} /></td>
                 <td className="py-2 text-right">
                   {canEdit && (
                     <Button size="sm" variant="ghost" className="h-7 text-xs" disabled={update.isPending}
-                      onClick={() => update.mutate({ id: t.id, name: t.name, active: !t.active, glAccountId: t.glAccountId })}>
-                      {t.active ? "Désactiver" : "Réactiver"}
+                      onClick={() => update.mutate({ id: row.id, name: row.name, active: !row.active, glAccountId: row.glAccountId })}>
+                      {row.active ? t("tax_codes.deactivate") : t("tax_codes.reactivate")}
                     </Button>
                   )}
                 </td>
@@ -93,14 +92,15 @@ export function TaxCodesPanel() {
         </Table>
       </div>
 
-      {canEdit ? <NewTaxCodeForm existing={list.map((t) => t.code)} /> : (
-        <p className="text-xs text-muted-foreground" data-testid="tax-codes-readonly">Seul l'administrateur de la société gère les codes TVA.</p>
+      {canEdit ? <NewTaxCodeForm existing={list.map((row) => row.code)} /> : (
+        <p className="text-xs text-muted-foreground" data-testid="tax-codes-readonly">{t("tax_codes.readonly")}</p>
       )}
     </div>
   );
 }
 
 function NewTaxCodeForm({ existing }: { existing: string[] }) {
+  const { t } = useTranslation(["platform", "gl"]);
   const create = useCreateTaxCode();
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -118,11 +118,11 @@ function NewTaxCodeForm({ existing }: { existing: string[] }) {
         if (ok) create.mutate({ code, name, rate: rateNum, ...(onReceipt ? { exigibility: "receipt" as const, deferredAccountId: deferred } : {}) },
           { onSuccess: () => { setCode(""); setName(""); setRate(""); setOnReceipt(false); setDeferred(""); } });
       }}>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Code</span>
-        <Input id="new-tax-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="TVA18" className="h-8 w-28 font-mono text-xs" /></label>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Libellé</span>
-        <Input id="new-tax-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="TVA 18 %" className="h-8 w-44 text-xs" /></label>
-      <label className="block text-xs space-y-1"><span className="text-muted-foreground">Taux (%)</span>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("tax_codes.code")}</span>
+        <Input id="new-tax-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder={t("tax_codes.code_placeholder")} className="h-8 w-28 font-mono text-xs" /></label>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("tax_codes.label")}</span>
+        <Input id="new-tax-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("tax_codes.name_placeholder")} className="h-8 w-44 text-xs" /></label>
+      <label className="block text-xs space-y-1"><span className="text-muted-foreground">{t("tax_codes.rate_percent")}</span>
         <Input id="new-tax-rate" value={rate} onChange={(e) => setRate(e.target.value)} placeholder="18" inputMode="decimal" className="h-8 w-24 text-xs text-right" /></label>
       <label className="block text-xs space-y-1"><span className="text-muted-foreground">{tr("gl:tax_codes.exigibility")}</span>
         <select id="new-tax-exigibility" value={onReceipt ? "receipt" : "debit"} onChange={(e) => setOnReceipt(e.target.value === "receipt")}
@@ -131,10 +131,10 @@ function NewTaxCodeForm({ existing }: { existing: string[] }) {
         </select></label>
       {onReceipt && <DeferredAccountSelect value={deferred} onChange={setDeferred} />}
       <Button type="submit" size="sm" className="text-xs gap-1" disabled={!ok || create.isPending} data-testid="btn-create-tax-code">
-        <Plus className="w-3.5 h-3.5" /> Créer le code
+        <Plus className="w-3.5 h-3.5" /> {t("tax_codes.create")}
       </Button>
-      {code && existing.includes(code) && <p className="text-xs text-destructive w-full">Ce code existe déjà.</p>}
-      {rate !== "" && !rateOk && <p className="text-xs text-destructive w-full">Taux entre 0 et 100, deux décimales au plus.</p>}
+      {code && existing.includes(code) && <p className="text-xs text-destructive w-full">{t("tax_codes.code_exists")}</p>}
+      {rate !== "" && !rateOk && <p className="text-xs text-destructive w-full">{t("tax_codes.rate_format")}</p>}
       {onReceipt && <p className="text-xs text-muted-foreground w-full">{tr("gl:tax_codes.receipt_hint")}</p>}
     </form>
   );

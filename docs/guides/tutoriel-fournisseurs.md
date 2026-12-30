@@ -1,5 +1,7 @@
 # Tutoriel Fournisseurs et Grand livre
 
+English version: [tutorial-payables.en.md](tutorial-payables.en.md).
+
 Pour le comptable. Chaque étape se fait à l'écran. Les montants sont des exemples ; aucun taux légal n'est proposé.
 Parcours automatisé équivalent : `tests/e2e/parcours/152-lots-saisie-fournisseurs.spec.ts`.
 
@@ -52,5 +54,5 @@ Pour laisser une facture hors du mois, lui donner une date comptable du mois sui
 ## 7. Contrôler
 
 1. **Rapports → Balance âgée** : le total doit égaler le compte fournisseurs. Une part « en attente de transfert » est montrée à part.
-2. **Grand livre → Contrôle → Concordance** : lignes Fournisseurs et Avances fournisseurs, écart nul attendu.
-3. **Rapports → État des retenues** : montants prélevés à déclarer.
+2. **Grand livre → Contrôle → Concordance des livres** : lignes Fournisseurs et Avances fournisseurs, écart nul attendu.
+3. **Rapports → Retenues à la source** : montants prélevés à déclarer.

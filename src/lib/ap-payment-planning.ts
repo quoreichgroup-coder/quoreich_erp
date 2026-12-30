@@ -6,14 +6,18 @@
 // - Les modes de paiement proposés sont ceux activés dans les paramètres AP ; chaque code paramétré est rattaché
 //   au mode de règlement enregistré par la base (virement, chèque, espèces, mobile money), qui choisit le compte
 //   de trésorerie et le contrôle des coordonnées bancaires.
-import { tr } from "@/i18n";
+import { i18n, tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 
 export type SettlementMethod = "bank_transfer" | "check" | "cash" | "mobile_money";
 
-export const SETTLEMENT_METHOD_LABELS: Record<SettlementMethod, string> = {
-  bank_transfer: "Virement", check: "Chèque", cash: "Espèces", mobile_money: "Mobile money",
-};
+// Lus par la planification (catalogue « payables ») et par le règlement d'un client (« receivables ») : celui qui est chargé.
+const methodLabel = (method: SettlementMethod) =>
+  i18n.hasLoadedNamespace("payables") ? tr(`payables:transactions.method_${method}`) : tr(`receivables:common.method_${method}`);
+
+export const SETTLEMENT_METHOD_LABELS: Record<SettlementMethod, string> = lazyValue(() => ({
+  bank_transfer: methodLabel("bank_transfer"), check: methodLabel("check"), cash: methodLabel("cash"), mobile_money: methodLabel("mobile_money"),
+}));
 
 /** Mode de règlement de la base pour un code paramétré (WIRE, CHECK, CASH, MOMO…). Inconnu = règlement bancaire. */
 export function settlementMethodFor(code: string): SettlementMethod {
@@ -32,7 +36,7 @@ export function methodOptions(configured: ConfiguredMethod[] | undefined): Metho
   const active = (configured ?? []).filter((m) => m.is_active !== false);
   if (active.length === 0) {
     return (Object.keys(SETTLEMENT_METHOD_LABELS) as SettlementMethod[])
-      .map((m, i) => ({ value: m, label: SETTLEMENT_METHOD_LABELS[m], method: m, isDefault: i === 0 }));
+      .map((m, i) => ({ value: m, get label() { return SETTLEMENT_METHOD_LABELS[m]; }, method: m, isDefault: i === 0 }));
   }
   return active
     .map((m) => ({ value: m.code, label: m.label, method: settlementMethodFor(m.code), isDefault: !!m.is_default }))

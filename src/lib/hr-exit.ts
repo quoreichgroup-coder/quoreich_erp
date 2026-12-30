@@ -89,7 +89,7 @@ export function bandsIssue(bands: HrExitBand[]): string | null {
   for (let i = 0; i < bands.length; i += 1) {
     const b = bands[i];
     const last = i === bands.length - 1;
-    if (previous == null || b.from_years !== previous) return tr("hr:hr_exit.tranche_v_elle_doit_commencer_a", { v: i + 1, v2: previous ?? "la fin de la précédente" });
+    if (previous == null || b.from_years !== previous) return tr("hr:hr_exit.tranche_v_elle_doit_commencer_a", { v: i + 1, v2: previous ?? tr("hr:hr_exit.end_of_previous_band") });
     if (!Number.isFinite(b.rate_pct) || b.rate_pct < 0 || b.rate_pct > 1000) return tr("hr:hr_exit.tranche_v_taux_entre_0_et", { v: i + 1 });
     if (b.to_years == null && !last) return tr("hr:hr_exit.tranche_v_seule_la_derniere_tranche", { v: i + 1 });
     if (b.to_years != null && b.to_years <= b.from_years) return tr("hr:hr_exit.tranche_v_la_fin_doit_depasser", { v: i + 1 });
@@ -137,7 +137,7 @@ export function settlementState(s: HrExitSettlement): { label: string; final: bo
 
 const money = (amount: number, currency: string | null) =>
   `${formatNumber(Number(amount), { minimumFractionDigits: 0, maximumFractionDigits: 2 })} ${currency ?? ""}`.trim();
-const days = (n: number) => `${formatNumber(Number(n), { maximumFractionDigits: 3 })} j`;
+const days = (n: number) => tr("hr:hr_exit.days_short", { n: formatNumber(Number(n), { maximumFractionDigits: 3 }) });
 
 /** Reçu pour solde de tout compte : rubriques de sortie de la dernière paie, signé par les deux parties. */
 export function settlementDocument(s: HrExitSettlement): Omit<DocumentPdf, "company"> {
@@ -157,7 +157,7 @@ export function settlementDocument(s: HrExitSettlement): Omit<DocumentPdf, "comp
     } else {
       for (const b of s.severance_detail) rows.push([
         tr("hr:hr_exit.indemnite_de_depart_anciennete_from_year", { from_years: b.from_years, v: b.to_years ?? "+", v2: formatNumber(Number(b.rate_pct)) }),
-        `${formatNumber(Number(b.years), { maximumFractionDigits: 2 })} an(s)`, "", money(b.amount, s.currency)]);
+        tr("hr:hr_exit.years_short", { n: formatNumber(Number(b.years), { maximumFractionDigits: 2 }) }), "", money(b.amount, s.currency)]);
     }
   }
   return {
@@ -175,7 +175,7 @@ export function settlementDocument(s: HrExitSettlement): Omit<DocumentPdf, "comp
       [tr("hr:hr_exit.salaire_de_base"), money(s.base_salary, s.currency)],
       [tr("hr:hr_exit.jours_par_mois_retenus"), s.daily_divisor == null ? tr("hr:hr_exit.non_parametre") : String(s.daily_divisor)],
       [tr("hr:hr_exit.assiette_de_l_indemnite_de_depart"), s.severance_base == null ? tr("hr:hr_exit.non_calculee") : money(s.severance_base, s.currency)],
-      [tr("hr:hr_exit.regles_appliquees"), s.rules_reference || "saisie manuelle"],
+      [tr("hr:hr_exit.regles_appliquees"), s.rules_reference || tr("hr:hr_exit.manual_entry")],
       [tr("hr:hr_exit.etat"), state.label]],
     columns: [{ label: tr("hr:hr_exit.element") }, { label: tr("hr:hr_exit.quantite"), align: "right" }, { label: tenth ? "" : tr("hr:hr_exit.taux_journalier"), align: "right" }, { label: tr("hr:hr_exit.montant"), align: "right" }],
     rows,
@@ -200,8 +200,8 @@ export function workCertificateDocument(s: HrExitSettlement, companyName: string
       [tr("hr:hr_exit.emploi_occupe"), s.job_title || tr("hr:hr_exit.non_renseigne")],
       [tr("hr:hr_exit.date_d_entree"), s.hire_date ? dateFr(s.hire_date) : tr("hr:hr_exit.non_renseignee")], [tr("hr:hr_exit.date_de_sortie"), dateFr(s.exit_date)]],
     columns: [{ label: tr("hr:hr_exit.attestation") }],
-    rows: [[tr("hr:hr_exit.v_certifie_avoir_employe_employee_name", { v: companyName || "La société", employee_name: s.employee_name, v2: s.hire_date ? dateFr(s.hire_date) : "(date d'entrée non renseignée)" })
-      + `au ${dateFr(s.exit_date)}${s.job_title ? tr("hr:hr_exit.en_qualite_de_job_title", { job_title: s.job_title }) : ""}.`],
+    rows: [[tr("hr:hr_exit.v_certifie_avoir_employe_employee_name", { v: companyName || tr("hr:hr_exit.the_company"), employee_name: s.employee_name, v2: s.hire_date ? dateFr(s.hire_date) : tr("hr:hr_exit.hire_date_missing") })
+      + tr("hr:hr_exit.employed_until", { date: dateFr(s.exit_date), role: s.job_title ? tr("hr:hr_exit.en_qualite_de_job_title", { job_title: s.job_title }) : "" })],
       [tr("hr:hr_exit.ce_certificat_est_delivre_a_l")]],
     footer: [],
     signatures: [tr("hr:hr_exit.l_employeur_nom_qualite_cachet")],

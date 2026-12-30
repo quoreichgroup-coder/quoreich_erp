@@ -1,5 +1,6 @@
 import Papa from "papaparse";
-import { readXlsx } from "@/lib/xlsx";
+import { tr } from "@/i18n";
+import { readWorkbook } from "@/lib/xlsx-read";
 
 /*
  * Lecture d'un fichier tabulaire choisi par l'utilisateur : Excel (.xlsx) ou CSV (séparateur « ; »,
@@ -11,15 +12,15 @@ export const TABLE_FILE_ACCEPT = ".xlsx,.csv,.txt,text/csv,application/vnd.openx
 
 export async function readTableFile(file: File): Promise<TableFile> {
   if (/\.xlsx$/i.test(file.name)) {
-    const { headers, records } = await readXlsx(await file.arrayBuffer());
+    const { headers, records } = await readWorkbook(await file.arrayBuffer());
     return { name: file.name, headers, records };
   }
-  if (/\.xls$/i.test(file.name)) throw new Error("Ancien format Excel (.xls) : enregistrer le fichier en .xlsx ou en CSV");
+  if (/\.xls$/i.test(file.name)) throw new Error(tr("documents:table_file.old_excel"));
   return new Promise((resolve, reject) => {
     Papa.parse<Record<string, string>>(file, {
       header: true, skipEmptyLines: "greedy", transformHeader: (h) => h.replace(/^\uFEFF/, "").trim(),
       complete: (res) => resolve({ name: file.name, headers: (res.meta.fields ?? []).filter((h) => h !== ""), records: res.data }),
-      error: (e) => reject(new Error(`Fichier illisible : ${e.message}`)),
+      error: (e) => reject(new Error(tr("documents:table_file.unreadable", { message: e.message }))),
     });
   });
 }

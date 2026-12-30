@@ -972,5 +972,30 @@
     "note_stock": "Stock cost cannot change: kept in expense",
     "note_gone": "Nothing left in stock",
     "note_periodic": "Periodic inventory: cost only"
+  },
+  "messages": {
+    "supplier_created": "Supplier created",
+    "supplier_change_refused": "Change refused: reserved for the administrator, the accountant and the buyers.",
+    "supplier_updated": "Supplier updated",
+    "bank_validated": "Bank details validated",
+    "supplier_delete_refused": "Deletion refused: reserved for the administrator and the accountant (a supplier used on a document must be deactivated instead).",
+    "supplier_deleted": "Supplier deleted",
+    "ap_invoice_created": "AP invoice created",
+    "payment_saved": "Payment recorded",
+    "settings_refused": "Change refused: the “ap.settings” permission is required.",
+    "settings_updated": "Settings updated",
+    "series_updated": "Number series updated",
+    "method_saved": "Payment method saved",
+    "withholding_refused": "Category not saved (the “Accounts payable settings” permission is required)",
+    "rate_saved": "Rate saved",
+    "invoice_not_deletable": "Invoice not found or cannot be deleted.",
+    "invoice_deleted": "Invoice deleted",
+    "invoice_submitted_one": "Invoice submitted: {{count}} approval level",
+    "invoice_submitted_other": "Invoice submitted: {{count}} approval levels",
+    "level_approved": "Level approved",
+    "invoice_rejected": "Invoice rejected",
+    "line_required": "At least one invoice line is required",
+    "supplier_invoice_updated": "Supplier invoice updated",
+    "supplier_invoice_created": "Supplier invoice created"
   }
 }

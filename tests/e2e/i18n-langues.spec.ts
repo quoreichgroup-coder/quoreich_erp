@@ -5,6 +5,7 @@
  * captures téléphone / bureau, clair / sombre (AC11).
  */
 import { test, expect, type Page, type Route } from "./fixtures/test";
+import { I18N_READY_PAGES } from "../../src/i18n/ready-routes";
 
 const json = (route: Route, body: unknown, status = 200) =>
   route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
@@ -70,7 +71,7 @@ test.describe("PoC langues (V155)", () => {
   });
 });
 
-test("connecté en anglais : coquille, ventes et réglages traduits ; écran non traduit annoncé ; bascule FR à chaud", async ({ page }, info) => {
+test("connecté en anglais : coquille, ventes, clients et réglages traduits ; bascule FR à chaud", async ({ page }, info) => {
   test.setTimeout(120_000);
   const saved = await stubLanguage(page, { language: "en", locale: "en-GB" });
 
@@ -82,7 +83,8 @@ test("connecté en anglais : coquille, ventes et réglages traduits ; écran non
   await noRawKeys(page);
 
   await page.goto("/receivables/transactions");
-  await expect(page.getByTestId("untranslated-notice")).toHaveText("This screen is not available in English yet: it is shown in French.");
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByTestId("untranslated-notice")).toHaveCount(0);
 
   await page.goto("/settings?tab=languages");
   await expect(page.getByText("My preferences", { exact: true })).toBeVisible();
@@ -113,3 +115,30 @@ test("connecté en anglais : coquille, ventes et réglages traduits ; écran non
   expect(saved).toContainEqual({ _language: "fr", _locale: "en-GB" });
   await page.screenshot({ path: info.outputPath("langues-fr-apres-bascule-1440.png"), fullPage: true });
 });
+
+/** Mots français qui n'existent pas en anglais : un seul trahit un texte oublié. Les noms propres et codes sont exclus. */
+const FRANCAIS = /\b(aucune?|chargement|enregistrer|annuler|société|écritures?|période|clôture|créer|modifier|rechercher|données|factures|règlement|fournisseurs?|trésorerie|paramètres|réessayer|échéance|montant|libellé)\b/i;
+const LOTS = 8;
+const ECRANS = I18N_READY_PAGES.filter((r) => !r.includes("?"));
+for (let lot = 0; lot < LOTS; lot++) {
+  test(`chaque écran en anglais, sans clé brute ni texte français (${lot + 1}/${LOTS})`, async ({ page }) => {
+    test.setTimeout(300_000);
+    await stubLanguage(page, { language: "en", locale: "en-GB" });
+    // La réponse réelle est un objet, jamais vide comme celle de la simulation commune.
+    await page.route(/\/rest\/v1\/rpc\/my_hr_self_service/, (r) => json(r, {
+      employee: { id: "e-1", matricule: "M-001", name: "Awa Traore", approver_name: null }, types: [], requests: [], to_approve: [],
+      balances: [{ type_id: "t-1", type_label: "Annual leave", unit: "day", balance: 12 }] }));
+    const defauts: string[] = [];
+    for (const ecran of ECRANS.filter((_, i) => i % LOTS === lot)) {
+      await page.goto(ecran);
+      const zone = page.getByRole("main");
+      await expect(zone, ecran).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState("networkidle");
+      if (await page.getByTestId("untranslated-notice").count()) defauts.push(`${ecran} : annoncé non traduit`);
+      for (const ligne of (await zone.innerText()).split("\n")) {
+        if (FRANCAIS.test(ligne) || /^[a-z_]+(\.[a-z_0-9]+){2,}$/.test(ligne.trim())) defauts.push(`${ecran} : ${ligne.trim().slice(0, 120)}`);
+      }
+    }
+    expect(defauts, defauts.join("\n")).toEqual([]);
+  });
+}

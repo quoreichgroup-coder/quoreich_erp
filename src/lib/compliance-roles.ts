@@ -1,3 +1,6 @@
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
+import { formatNumber } from "@/lib/locale-format";
 // RBAC mapping for Compliance — mirrors expense-roles / project-roles.
 
 export type ComplianceRole =
@@ -26,16 +29,16 @@ export const REQUIRED_ROLES: Record<ComplianceAction, ComplianceRole[]> = {
   view_sensitive:   ["compliance_officer", "compliance_auditor", "compliance_admin"],
 };
 
-export const ACTION_LABELS: Record<ComplianceAction, string> = {
-  create_control:   "Créer un contrôle",
-  edit_control:     "Modifier un contrôle",
-  run_test:         "Exécuter un test",
-  review_test:      "Réviser un test",
-  manage_framework: "Gérer les référentiels",
-  manage_settings:  "Configurer les paramètres",
-  export:           "Exporter (CSV/PDF)",
-  view_sensitive:   "Voir les données sensibles",
-};
+export const ACTION_LABELS = lazyValue((): Record<ComplianceAction, string> => ({
+  create_control:   tr("grc:role_action.create_control"),
+  edit_control:     tr("grc:role_action.edit_control"),
+  run_test:         tr("grc:role_action.run_test"),
+  review_test:      tr("grc:role_action.review_test"),
+  manage_framework: tr("grc:role_action.manage_framework"),
+  manage_settings:  tr("grc:role_action.manage_settings"),
+  export:           tr("grc:role_action.export"),
+  view_sensitive:   tr("grc:role_action.view_sensitive"),
+}));
 
 export const ALL_COMPLIANCE_ACTIONS: ComplianceAction[] = [
   "create_control", "edit_control", "run_test", "review_test",
@@ -46,11 +49,11 @@ export const ALL_COMPLIANCE_ROLES: ComplianceRole[] = [
   "compliance_officer", "compliance_auditor", "compliance_admin",
 ];
 
-export const ROLE_LABELS: Record<ComplianceRole, string> = {
-  compliance_officer: "Officier Conformité",
-  compliance_auditor: "Auditeur Conformité",
-  compliance_admin:   "Administrateur Conformité",
-};
+export const ROLE_LABELS = lazyValue((): Record<ComplianceRole, string> => ({
+  compliance_officer: tr("grc:role.compliance_officer"),
+  compliance_auditor: tr("grc:role.compliance_auditor"),
+  compliance_admin:   tr("grc:role.compliance_admin"),
+}));
 
 // SoD: Officer ⇄ Auditor mutually exclusive
 const SOD_CONFLICTS: Record<ComplianceRole, ComplianceRole | null> = {
@@ -91,7 +94,7 @@ export function canDo(perms: CompliancePerms | undefined, action: ComplianceActi
 
 export function missingRoleHint(action: ComplianceAction): string {
   const roles = REQUIRED_ROLES[action].map((r) => ROLE_LABELS[r]).join(", ");
-  return `Action verrouillée — rôle requis : ${roles}.`;
+  return tr("grc:roles.locked", { roles });
 }
 
 export function actionTooltip(
@@ -104,7 +107,7 @@ export function actionTooltip(
 
 export function maskAmount(perms: CompliancePerms | undefined, value: number | string): string {
   if (canDo(perms, "view_sensitive")) {
-    return typeof value === "number" ? Math.round(value).toLocaleString("fr-FR") : String(value);
+    return typeof value === "number" ? formatNumber(Math.round(value)) : String(value);
   }
   return "•••••";
 }

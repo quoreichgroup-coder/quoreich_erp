@@ -533,7 +533,15 @@
     "chargement": "Chargement…",
     "excel": "Excel",
     "detail_des_rubriques_du_bulletin": "Détail des rubriques du bulletin",
-    "aucun_detail_de_paie_conserve_pour": "Aucun détail de paie conservé pour cette ligne."
+    "aucun_detail_de_paie_conserve_pour": "Aucun détail de paie conservé pour cette ligne.",
+    "base_salary": "Salaire de base",
+    "periodic_assignment": "Affectation périodique",
+    "contribution_rules": "Cotisation (règles de paie)",
+    "approved_variable": "Variable approuvée",
+    "employee_identity": "Identité du salarié",
+    "employer_identity": "Identité employeur",
+    "employee_run_total": "Total cycle salarié",
+    "payment_planned_on": "Paiement prévu le {{date}}"
   },
   "payroll_declarations": {
     "organisme_non_renseigne": "Organisme non renseigné",
@@ -644,6 +652,10 @@
     "un_solde_negatif_est_un_trop": "Un solde négatif est un trop-perçu à récupérer. Les écritures antérieures à la ventilation par salarié apparaissent sur la ligne « non ventilées »."
   },
   "payroll_rule_versions_panel": {
+    "add_contribution": "Ajouter une cotisation",
+    "add_bracket": "Ajouter une tranche",
+    "add_abatement": "Ajouter un abattement",
+    "add_step": "Ajouter un palier",
     "cotisations_sociales": "Cotisations sociales",
     "versions_des_regles_de_paie": "Versions des règles de paie",
     "regles_legales_de_paie_versions_datees": "Règles légales de paie — versions datées",
@@ -941,7 +953,10 @@
     "precontrole_reussi": "Précontrôle réussi",
     "precontrole_bloquant_n": "Précontrôle bloquant : {{count}} anomalie(s) à corriger",
     "piece_comptable": "Pièce comptable",
-    "precontrole_perime": "Le cycle a changé depuis ce précontrôle : il sera refait à l'approbation."
+    "precontrole_perime": "Le cycle a changé depuis ce précontrôle : il sera refait à l'approbation.",
+    "lines_sheet": "Lignes de paie",
+    "employee_not_found": "Salarié historique introuvable",
+    "unknown_currency": "inconnue"
   },
   "payroll_salary_advance_settings_card": {
     "recuperation_des_avances_sur_salaire": "Récupération des avances sur salaire",
@@ -1200,7 +1215,10 @@
     "label_value_absent_du_referentiel_de": "{{label}} « {{value}} » absent du référentiel de la société (Paramètres RH → Référentiels)",
     "contrat": "Contrat",
     "service": "Service",
-    "poste": "Poste"
+    "poste": "Poste",
+    "too_long": "{{field}} trop long",
+    "accepted_by_database": "Accepté par la base",
+    "refused_by_database": "Refusé par la base"
   },
   "hr_error_message": {
     "v84_rubriques_de_paie": "V84 (rubriques de paie)",
@@ -1266,7 +1284,14 @@
     "ce_certificat_est_delivre_a_l": "Ce certificat est délivré à l'intéressé(e) pour servir et valoir ce que de droit. Il est libre de tout engagement.",
     "l_employeur_nom_qualite_cachet": "L'employeur (nom, qualité, cachet)",
     "anciennete_minimale_invalide": "Ancienneté minimale : plus de 0 et au plus 50 ans, ou vide.",
-    "seuil_et_decompte_sans_bareme": "Ancienneté minimale et décompte des années : définir d’abord le barème de l’indemnité de départ."
+    "seuil_et_decompte_sans_bareme": "Ancienneté minimale et décompte des années : définir d’abord le barème de l’indemnité de départ.",
+    "end_of_previous_band": "la fin de la précédente",
+    "days_short": "{{n}} j",
+    "years_short": "{{n}} an(s)",
+    "manual_entry": "saisie manuelle",
+    "the_company": "La société",
+    "hire_date_missing": "(date d'entrée non renseignée)",
+    "employed_until": "au {{date}}{{role}}."
   },
   "hr_periods": {
     "periode_invalide_aaaa_mm": "Période invalide (AAAA-MM).",
@@ -1280,6 +1305,9 @@
     "cumuls_toyear_v": "Cumuls {{toYear}} ({{v}})"
   },
   "payroll_component_history": {
+    "code": "Code",
+    "kind": "Nature",
+    "calculation_method": "Mode de calcul",
     "libelle": "Libellé",
     "montant_taux": "Montant / taux",
     "plafond": "Plafond",
@@ -1388,7 +1416,10 @@
     "n_libelle_obligatoire": "{{n}} : libellé obligatoire",
     "n_taux_salarie_entre_0_et": "{{n}} : taux salarié entre 0 et 100 %",
     "n_plafond_part_salariale_superieur_a": "{{n}} : plafond part salariale supérieur à 0 ou vide",
-    "n_plafond_part_patronale_superieur_a": "{{n}} : plafond part patronale supérieur à 0 ou vide"
+    "n_plafond_part_patronale_superieur_a": "{{n}} : plafond part patronale supérieur à 0 ou vide",
+    "n_code_required": "{{n}} : code obligatoire (lettres, chiffres, . _ -, sans espace)",
+    "n_employer_rate": "{{n}} : taux employeur entre 0 et 100 %",
+    "n_base_floor": "{{n}} : plancher de base positif ou vide"
   },
   "employees": {
     "creer_un_employe": "Créer un employé",
@@ -1463,7 +1494,11 @@
     "suspendu": "Suspendu",
     "sorti": "Sorti",
     "choisir": "— Choisir —",
-    "aucune_valeur_parametres_rh_referentiels": "Aucune valeur : Paramètres RH → Référentiels"
+    "aucune_valeur_parametres_rh_referentiels": "Aucune valeur : Paramètres RH → Référentiels",
+    "generated_on_save": "Généré à l’enregistrement",
+    "status_from_settings": "Selon Paramètres RH · Matricules",
+    "currency_not_set": "devise non configurée",
+    "directory_sheet": "Annuaire RH"
   },
   "hr_control": {
     "rh_paie": "RH / Paie",
@@ -1751,7 +1786,8 @@
     "kpi_dont_charges": "dont charges patronales {{v}}",
     "cout_employeur": "Coût employeur",
     "variation_net": "Variation du net",
-    "devise_non_enregistree": "Devise non enregistrée"
+    "devise_non_enregistree": "Devise non enregistrée",
+    "register_sheet": "Registre paie"
   },
   "hr_self_service": {
     "rh_et_paie": "RH et paie",
@@ -1922,7 +1958,15 @@
     "types_et_parametrage": "Types et paramétrage",
     "jours_feries": "Jours fériés",
     "comptes_libre_service": "Comptes libre-service",
-    "rechercher_matricule_nom_type": "Rechercher (matricule, nom, type)…"
+    "rechercher_matricule_nom_type": "Rechercher (matricule, nom, type)…",
+    "working_days": "ouvrés",
+    "calendar_days": "calendaires",
+    "accrual_per_month": " · {{n}} / mois",
+    "accrual_from": " · auto depuis {{date}}{{prorata}}",
+    "prorata_suffix": " (prorata)",
+    "negative_allowed": " · négatif admis",
+    "unit_days": "jour(s)",
+    "unit_hours": "heure(s)"
   },
   "hr_transactions": {
     "brouillon": "Brouillon",
@@ -2057,5 +2101,8 @@
     "credit": "Crédit",
     "accounts_note_piece": "Lignes produites par le serveur avec le paramétrage du jour. La pièce {{piece}} enregistrée au grand livre fait foi.",
     "accounts_note": "Lignes produites par le serveur avec le paramétrage du jour."
+  },
+  "roles": {
+    "locked": "Action verrouillée — le droit correspondant doit être attribué dans Paramètres d’administration > Rôles et autorisations."
   }
 }

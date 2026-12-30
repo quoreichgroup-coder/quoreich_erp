@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -122,11 +123,11 @@ export function useApplyAccountingFramework() {
     },
     onSuccess: (r) => {
       invalidate();
-      toast.success(
+      withCatalog("gl", () => toast.success(
         r.rolesAssigned === 0 && r.accountsCreated === 0
           ? tr("gl:posting_panel.already_applied")
           : tr("gl:posting_panel.applied", { accounts: r.accountsCreated, roles: r.rolesAssigned }),
-      );
+      ));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -143,12 +144,12 @@ export function useClearPostingAccount() {
         db.from("tenant_posting_accounts").delete().eq("tenant_id", tenant_id).eq("role_code", role).select("role_code"),
       );
       // La RLS filtre sans erreur : aucune ligne retirée = refus.
-      if (!rows?.length) throw new Error(tr("gl:posting_panel.clear_refused"));
+      if (!rows?.length) throw await catalogError("gl", () => tr("gl:posting_panel.clear_refused"));
       return rows;
     },
     onSuccess: () => {
       invalidate();
-      toast.success(tr("gl:posting_panel.saved"));
+      withCatalog("gl", () => toast.success(tr("gl:posting_panel.saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -176,7 +177,7 @@ export function useAssignPostingAccount() {
     },
     onSuccess: () => {
       invalidate();
-      toast.success(tr("gl:posting_panel.saved"));
+      withCatalog("gl", () => toast.success(tr("gl:posting_panel.saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });

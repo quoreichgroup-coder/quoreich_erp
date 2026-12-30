@@ -4,6 +4,8 @@
 // with a clear reason BEFORE any network call.
 
 import { canDo, type CrmAction, type CrmPerms } from "@/lib/crm-roles";
+import { lazyValue } from "@/i18n/lazy-value";
+import { tr } from "@/i18n";
 
 export type CrmBulkAction = "change_stage" | "assign" | "archive";
 
@@ -14,11 +16,11 @@ export const BULK_ACTION_REQUIRED: Record<CrmBulkAction, CrmAction> = {
   archive: "edit",
 };
 
-export const BULK_ACTION_LABEL: Record<CrmBulkAction, string> = {
-  change_stage: "Changer d'étape",
-  assign: "Assigner",
-  archive: "Archiver",
-};
+export const BULK_ACTION_LABEL = lazyValue((): Record<CrmBulkAction, string> => ({
+  change_stage: tr("crm:bulk.change_stage"),
+  assign: tr("crm:bulk.assign"),
+  archive: tr("crm:bulk.archive"),
+}));
 
 export type BulkCheck =
   | { ok: true }
@@ -34,13 +36,13 @@ export function assertBulkAllowed(
   ids: string[],
 ): BulkCheck {
   if (!Array.isArray(ids) || ids.length === 0) {
-    return { ok: false, reason: "no_selection", message: "Sélection vide." };
+    return { ok: false, reason: "no_selection", message: tr("crm:bulk.no_selection") };
   }
   if (!canPerformBulk(perms, action)) {
     return {
       ok: false,
       reason: "forbidden",
-      message: `Action « ${BULK_ACTION_LABEL[action]} » verrouillée par le RBAC.`,
+      message: tr("crm:bulk.forbidden", { action: BULK_ACTION_LABEL[action] }),
     };
   }
   return { ok: true };

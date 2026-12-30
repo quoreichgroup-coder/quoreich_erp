@@ -6,6 +6,7 @@ import type { BudgetImportRow } from "@/lib/budget-import";
 import type { AnnualSpread, BudgetNature, ForecastMethod } from "@/lib/budget-forecast";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { useMemo } from "react";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { sectionParents, type SectionParents } from "@/lib/budget-forecast";
@@ -93,9 +94,9 @@ export function useSaveBudgetControlSettings() {
       const tenantId = await fetchTenantId();
       const { data, error } = await db.from("budget_settings").upsert({ tenant_id: tenantId, ...v, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("budget:hooks.settings_right"));
+      if (!data?.length) throw await catalogError("budget", () => tr("budget:hooks.settings_right"));
     },
-    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.settings_saved")); },
+    onSuccess: () => { invalidate(qc); withCatalog("budget", () => toast.success(tr("budget:hooks.settings_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -113,7 +114,7 @@ export function useCreateBudgetV73() {
       if (error) throw error;
       return data.id as string;
     },
-    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.budget_created")); },
+    onSuccess: () => { invalidate(qc); withCatalog("budget", () => toast.success(tr("budget:hooks.budget_created"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -132,10 +133,10 @@ export function useSaveBudgetLine() {
         : db.from("budget_lines").insert({ budget_id: v.budget_id, tenant_id: await fetchTenantId(), ...fields, actual_amount: 0 });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("budget:hooks.manage_right"));
+      if (!data?.length) throw await catalogError("budget", () => tr("budget:hooks.manage_right"));
     },
-    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.line_saved")); },
-    onError: (e: Error) => toast.error(/budget_lines_unique/.test(e.message) ? tr("budget:hooks.line_exists") : e.message),
+    onSuccess: () => { invalidate(qc); withCatalog("budget", () => toast.success(tr("budget:hooks.line_saved"))); },
+    onError: (e: Error) => withCatalog("budget", () => toast.error(/budget_lines_unique/.test(e.message) ? tr("budget:hooks.line_exists") : e.message)),
   });
 }
 
@@ -146,9 +147,9 @@ export function useDeleteBudgetLine() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/budget/lines/${id}`); return; }
       const { data, error } = await db.from("budget_lines").delete().eq("id", id).select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("budget:hooks.manage_right"));
+      if (!data?.length) throw await catalogError("budget", () => tr("budget:hooks.manage_right"));
     },
-    onSuccess: () => { invalidate(qc); toast.success(tr("budget:hooks.line_deleted")); },
+    onSuccess: () => { invalidate(qc); withCatalog("budget", () => toast.success(tr("budget:hooks.line_deleted"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -162,7 +163,7 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 /** `ok` : clé du message de réussite, traduite au moment de l'afficher (langue courante). */
 function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string, alsoInvalidate: string[] = []) {
   const qc = useQueryClient();
-  return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); for (const k of ["purchase-orders", ...alsoInvalidate]) qc.invalidateQueries({ queryKey: [k] }); toast.success(tr(ok)); },
+  return useMutation({ mutationFn: fn, onSuccess: () => { invalidate(qc); for (const k of ["purchase-orders", ...alsoInvalidate]) qc.invalidateQueries({ queryKey: [k] }); withCatalog("budget", () => toast.success(tr(ok))); },
     onError: (e: Error) => toast.error(e.message) });
 }
 export const useBudgetSubmit = () => useRpc((id: string) => rpc("budget_submit", { _budget: id }), "budget:hooks.budget_submitted");
@@ -174,7 +175,7 @@ export function useBudgetReviseLine() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (v: { line: string; amount: number; reason: string }) => rpc("budget_revise_line", { _line: v.line, _amount: v.amount, _reason: v.reason }),
-    onSuccess: (r) => { invalidate(qc); toast.success(r === "pending" ? tr("budget:hooks.revision_pending") : tr("budget:hooks.line_revised")); },
+    onSuccess: (r) => { invalidate(qc); withCatalog("budget", () => toast.success(r === "pending" ? tr("budget:hooks.revision_pending") : tr("budget:hooks.line_revised"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -201,7 +202,7 @@ export function useImportBudgetLines() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: { budget: string; rows: BudgetImportRow[] }) => Number(await rpc("import_budget_lines", { _budget: v.budget, _rows: v.rows })),
-    onSuccess: (n) => { invalidate(qc); toast.success(tr("budget:hooks.budget_imported", { n })); },
+    onSuccess: (n) => { invalidate(qc); withCatalog("budget", () => toast.success(tr("budget:hooks.budget_imported", { n }))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -330,11 +331,11 @@ export function useSaveBudgetScenario() {
       const fields = { code: v.code.trim().toLowerCase(), name: v.name.trim(), description: v.description?.trim() || null, is_active: v.is_active ?? true, sort_order: v.sort_order ?? 0 };
       const q = v.id ? db.from("budget_scenarios").update(fields).eq("id", v.id) : db.from("budget_scenarios").insert({ tenant_id: tenantId, ...fields });
       const { data, error } = isApiEnabled() ? { data: (v.id ? await apiPatch<any>(`/api/v1/budget/scenarios/${v.id}`, fields) : await apiPost<any>("/api/v1/budget/scenarios", fields)) && [{ id: v.id ?? "nouveau" }], error: null } : await q.select("id");
-      if (error) throw new Error(/budget_scenarios_tenant_id_code_key/.test(error.message) ? tr("budget:hooks.scenario_code_exists")
+      if (error) throw await catalogError("budget", () => /budget_scenarios_tenant_id_code_key/.test(error.message) ? tr("budget:hooks.scenario_code_exists")
         : /code_check/.test(error.message) ? tr("budget:hooks.scenario_code_format") : error.message);
-      if (!data?.length) throw new Error(tr("budget:hooks.settings_right"));
+      if (!data?.length) throw await catalogError("budget", () => tr("budget:hooks.settings_right"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["budget-scenarios"] }); toast.success(tr("budget:hooks.scenario_saved")); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["budget-scenarios"] }); withCatalog("budget", () => toast.success(tr("budget:hooks.scenario_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -344,10 +345,10 @@ export function useDeleteBudgetScenario() {
   return useMutation({
     mutationFn: async (id: string) => {
       const { data, error } = isApiEnabled() ? { data: (await apiDelete(`/api/v1/budget/scenarios/${id}`), [{ id }]), error: null } : await db.from("budget_scenarios").delete().eq("id", id).select("id");
-      if (error) throw new Error(/budgets_scenario_fkey/.test(error.message) ? tr("budget:hooks.scenario_in_use") : error.message);
-      if (!data?.length) throw new Error(tr("budget:hooks.settings_right"));
+      if (error) throw await catalogError("budget", () => /budgets_scenario_fkey/.test(error.message) ? tr("budget:hooks.scenario_in_use") : error.message);
+      if (!data?.length) throw await catalogError("budget", () => tr("budget:hooks.settings_right"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["budget-scenarios"] }); toast.success(tr("budget:hooks.scenario_deleted")); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["budget-scenarios"] }); withCatalog("budget", () => toast.success(tr("budget:hooks.scenario_deleted"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

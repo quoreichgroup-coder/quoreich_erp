@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { formatNumber } from "@/lib/locale-format";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
@@ -32,9 +33,9 @@ export function useRunDepreciation() {
     onSuccess: (d: any, period) => {
       invalidate(qc);
       const values = { period: period.slice(0, 7), assets: d?.immobilisations };
-      toast.success(!d?.immobilisations ? tr("assets:hooks.depreciation_none", values)
+      withCatalog("assets", () => toast.success(!d?.immobilisations ? tr("assets:hooks.depreciation_none", values)
         : d.total == null ? tr("assets:hooks.depreciation_posted", values)
-          : tr("assets:hooks.depreciation_posted_total", { ...values, total: formatNumber(Number(d.total), { maximumFractionDigits: 3 }), currency }));
+          : tr("assets:hooks.depreciation_posted_total", { ...values, total: formatNumber(Number(d.total), { maximumFractionDigits: 3 }), currency })));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -44,7 +45,7 @@ export function useReverseLastDepreciation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (reason: string) => rpc("reverse_last_depreciation", { _reason: reason }),
-    onSuccess: (period: any) => { invalidate(qc); toast.success(tr("assets:hooks.run_reversed", { period })); },
+    onSuccess: (period: any) => { invalidate(qc); withCatalog("assets", () => toast.success(tr("assets:hooks.run_reversed", { period }))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -58,11 +59,11 @@ export function useDisposeAsset() {
         _bank_account: v.proceeds === "bank" && v.bankAccount ? v.bankAccount : null }),
     onSuccess: (d: any) => {
       invalidate(qc);
-      if (d?.plus_ou_moins_value == null) toast.success(tr("assets:hooks.disposal_posted"));
+      if (d?.plus_ou_moins_value == null) withCatalog("assets", () => toast.success(tr("assets:hooks.disposal_posted")));
       else {
         const r = Number(d.plus_ou_moins_value);
         const values = { amount: formatNumber(Math.abs(r), { maximumFractionDigits: 3 }), currency };
-        toast.success(r >= 0 ? tr("assets:hooks.disposal_posted_gain", values) : tr("assets:hooks.disposal_posted_loss", values));
+        withCatalog("assets", () => toast.success(r >= 0 ? tr("assets:hooks.disposal_posted_gain", values) : tr("assets:hooks.disposal_posted_loss", values)));
       }
     },
     onError: (e: Error) => toast.error(e.message),
@@ -74,7 +75,7 @@ export function useCancelAssetDisposal() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (v: { disposal: string; reason: string }) => rpc("cancel_asset_disposal", { _disposal: v.disposal, _reason: v.reason }),
-    onSuccess: (d: any) => { invalidate(qc); toast.success(d?.immobilisation ? tr("assets:hooks.disposal_cancelled_asset", { asset: d.immobilisation }) : tr("assets:hooks.disposal_cancelled")); },
+    onSuccess: (d: any) => { invalidate(qc); withCatalog("assets", () => toast.success(d?.immobilisation ? tr("assets:hooks.disposal_cancelled_asset", { asset: d.immobilisation }) : tr("assets:hooks.disposal_cancelled"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -141,9 +142,9 @@ export function useSaveAssetCategory() {
       const q = id ? db.from("asset_categories").update(row).eq("id", id) : db.from("asset_categories").insert({ ...row, tenant_id: tenantId });
       const { data, error } = await q.select("id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("assets:hooks.settings_right_required"));
+      if (!data?.length) throw await catalogError("assets", () => tr("assets:hooks.settings_right_required"));
     },
-    onSuccess: (_d, v) => { invalidate(qc); toast.success(v.id ? tr("assets:hooks.category_updated") : tr("assets:hooks.category_created")); },
+    onSuccess: (_d, v) => { invalidate(qc); withCatalog("assets", () => toast.success(v.id ? tr("assets:hooks.category_updated") : tr("assets:hooks.category_created"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -181,9 +182,9 @@ export function useSaveAssetSettings() {
       const tenantId = await fetchTenantId();
       const { data, error } = await db.from("asset_settings").upsert({ tenant_id: tenantId, ...fields, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id");
       if (error) throw error;
-      if (!data?.length) throw new Error(tr("assets:hooks.settings_right_required"));
+      if (!data?.length) throw await catalogError("assets", () => tr("assets:hooks.settings_right_required"));
     },
-    onSuccess: () => { invalidate(qc); toast.success(tr("assets:hooks.settings_saved")); },
+    onSuccess: () => { invalidate(qc); withCatalog("assets", () => toast.success(tr("assets:hooks.settings_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

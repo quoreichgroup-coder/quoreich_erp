@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -88,7 +89,7 @@ export function useAssignExpenseRole() {
       toast.error(e.message);
     },
     onSuccess: (_d, vars) => {
-      toast.success(vars.action === "grant" ? "Rôle Notes de frais attribué" : "Rôle Notes de frais révoqué");
+      toast.success(vars.action === "grant" ? tr("grc:messages.expense_role_granted") : tr("grc:messages.expense_role_revoked"));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["tenant-expense-roles"] });

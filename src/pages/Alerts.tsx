@@ -1,4 +1,4 @@
-import { LEGACY_LOCALE } from "@/lib/locale-format";
+import { formatDateTime } from "@/lib/locale-format";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
@@ -26,6 +26,7 @@ import { alertLink, alertText } from "@/lib/alert-text";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { NotificationPreferencesPanel } from "@/components/NotificationPreferencesPanel";
+import { tr } from "@/i18n";
 
 const sevVariant: Record<string, "destructive" | "default" | "secondary" | "outline"> = {
   critical: "destructive",
@@ -34,10 +35,15 @@ const sevVariant: Record<string, "destructive" | "default" | "secondary" | "outl
   info: "secondary",
 };
 
+/** Codes de module tels que la base les enregistre dans les alertes. */
+const ALERT_MODULES = [
+  "ar", "ap", "gl", "treasury", "procurement", "sales", "inventory", "hr", "payroll",
+  "fixed_assets", "projects", "compliance", "risk", "crm", "budget", "Downtime",
+];
 const PAGE_SIZE = 25;
 
 export default function Alerts() {
-  const { t } = useTranslation();
+  const { t } = useTranslation(["common", "pilotage"]);
   useRealtimeAlerts();
   const { data: prefs } = useNotificationPreferences();
 
@@ -99,17 +105,17 @@ export default function Alerts() {
     <PageShell>
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <PageHeader className="mb-4" title={<>Alertes & Notifications</>} />
+          <PageHeader className="mb-4" title={<>{tr("pilotage:alerts.title")}</>} />
           <p className="text-sm text-muted-foreground">
-            Centre de notifications temps réel — AR/AP, Trésorerie, Procurement, HR, Compliance.
+            {tr("pilotage:alerts.description")}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Badge variant={total > 0 ? "destructive" : "secondary"}>
-            {total} résultat{total > 1 ? "s" : ""}
+            {tr("pilotage:alerts.results", { count: total })}
           </Badge>
           <Button size="sm" variant="outline" onClick={() => setShowPrefs((v) => !v)}>
-            {showPrefs ? "Masquer préférences" : "Préférences"}
+            {showPrefs ? tr("pilotage:alerts.hide_preferences") : tr("pilotage:alerts.preferences")}
           </Button>
         </div>
       </div>
@@ -118,7 +124,7 @@ export default function Alerts() {
 
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">Filtres & actions</CardTitle>
+          <CardTitle className="text-base">{tr("pilotage:alerts.filters")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <div className="relative flex-1 min-w-[200px]">
@@ -126,35 +132,32 @@ export default function Alerts() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Rechercher…"
+              placeholder={tr("common:table.search")}
               className="h-9 pl-8"
-              aria-label="Rechercher dans les alertes"
+              aria-label={tr("pilotage:alerts.search")}
             />
           </div>
           <Select value={module} onValueChange={setModule}>
-            <SelectTrigger className="h-9 w-[180px]" aria-label="Module">
-              <SelectValue placeholder="Module" />
+            <SelectTrigger className="h-9 w-[180px]" aria-label={tr("pilotage:alerts.module")}>
+              <SelectValue placeholder={tr("pilotage:alerts.module")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Tous les modules</SelectItem>
-              {(allowedModules.length > 0 ? allowedModules : [
-                "ar","ap","gl","treasury","procurement","sales","inventory","hr","payroll",
-                "fixed_assets","projects","compliance","risk","crm","budget","Downtime",
-              ]).map((m) => (
+              <SelectItem value="all">{tr("pilotage:alerts.all_modules")}</SelectItem>
+              {(allowedModules.length > 0 ? allowedModules : ALERT_MODULES).map((m) => (
                 <SelectItem key={m} value={m}>{m}</SelectItem>
               ))}
             </SelectContent>
           </Select>
           <Select value={severity} onValueChange={setSeverity}>
-            <SelectTrigger className="h-9 w-[160px]" aria-label="Sévérité">
-              <SelectValue placeholder="Sévérité" />
+            <SelectTrigger className="h-9 w-[160px]" aria-label={tr("pilotage:alerts.severity")}>
+              <SelectValue placeholder={tr("pilotage:alerts.severity")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">Toutes</SelectItem>
-              <SelectItem value="critical">Critique</SelectItem>
-              <SelectItem value="error">Erreur</SelectItem>
-              <SelectItem value="warning">Avertissement</SelectItem>
-              <SelectItem value="info">Information</SelectItem>
+              <SelectItem value="all">{tr("pilotage:alerts.all_severities")}</SelectItem>
+              <SelectItem value="critical">{tr("pilotage:alerts.critical")}</SelectItem>
+              <SelectItem value="error">{tr("pilotage:alerts.error")}</SelectItem>
+              <SelectItem value="warning">{tr("pilotage:alerts.warning")}</SelectItem>
+              <SelectItem value="info">{tr("pilotage:alerts.information")}</SelectItem>
             </SelectContent>
           </Select>
           <Button
@@ -162,7 +165,7 @@ export default function Alerts() {
             size="sm"
             onClick={() => setIncludeResolved((v) => !v)}
           >
-            {includeResolved ? "Masquer résolues" : "Inclure résolues"}
+            {includeResolved ? tr("pilotage:alerts.hide_resolved") : tr("pilotage:alerts.include_resolved")}
           </Button>
 
           <div className="ml-auto flex items-center gap-2">
@@ -173,17 +176,17 @@ export default function Alerts() {
               disabled={markAllRead.isPending}
             >
               <MailOpen className="h-3.5 w-3.5 mr-1.5" />
-              Tout marquer lu
+              {tr("common:notifications.mark_all_read")}
             </Button>
             <Button
               size="sm"
               variant="destructive"
               onClick={() => resolveAll.mutate({ module, severity })}
               disabled={resolveAll.isPending}
-              title="Réservé aux administrateurs"
+              title={tr("common:notifications.admins_only")}
             >
               <CheckCheck className="h-3.5 w-3.5 mr-1.5" />
-              Tout résoudre
+              {tr("common:notifications.resolve_all")}
             </Button>
           </div>
         </CardContent>
@@ -200,21 +203,21 @@ export default function Alerts() {
           ) : isError ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
               <AlertCircle className="h-10 w-10 mb-2 text-destructive" aria-hidden="true" />
-              <p className="text-sm font-medium">Erreur de chargement</p>
-              <p className="text-xs mt-1 mb-3">La liste des alertes n'a pas pu être récupérée.</p>
+              <p className="text-sm font-medium">{tr("pilotage:alerts.load_error")}</p>
+              <p className="text-xs mt-1 mb-3">{tr("pilotage:alerts.load_error_detail")}</p>
               <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}>
-                <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Réessayer
+                <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> {tr("common:actions.retry")}
               </Button>
             </div>
           ) : rows.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
               <Inbox className="h-10 w-10 mb-2 opacity-50" aria-hidden="true" />
-              <p className="text-sm font-medium">Aucune alerte</p>
-              <p className="text-xs mt-1">Tout est sous contrôle pour les filtres sélectionnés.</p>
+              <p className="text-sm font-medium">{tr("pilotage:alerts.empty")}</p>
+              <p className="text-xs mt-1">{tr("pilotage:alerts.empty_detail")}</p>
             </div>
           ) : (
 
-            <Table aria-label="Alertes">
+            <Table aria-label={tr("pilotage:alerts.table")}>
               <TableHeader>
                 <TableRow>
                   <TableHead aria-sort={sortBy === "severity" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
@@ -222,7 +225,7 @@ export default function Alerts() {
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       onClick={() => toggleSort("severity")}
                     >
-                      Sévérité <ArrowUpDown className="h-3 w-3" />
+                      {tr("pilotage:alerts.severity")} <ArrowUpDown className="h-3 w-3" />
                     </Button>
                   </TableHead>
                   <TableHead aria-sort={sortBy === "module" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
@@ -230,21 +233,21 @@ export default function Alerts() {
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       onClick={() => toggleSort("module")}
                     >
-                      Module <ArrowUpDown className="h-3 w-3" />
+                      {tr("pilotage:alerts.module")} <ArrowUpDown className="h-3 w-3" />
                     </Button>
                   </TableHead>
-                  <TableHead>Titre</TableHead>
-                  <TableHead>Message</TableHead>
+                  <TableHead>{tr("pilotage:alerts.alert_title")}</TableHead>
+                  <TableHead>{tr("pilotage:alerts.message")}</TableHead>
                   <TableHead aria-sort={sortBy === "created_at" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}>
                     <Button variant="ghost"
                       className="inline-flex items-center gap-1 hover:text-foreground"
                       onClick={() => toggleSort("created_at")}
                     >
-                      Date <ArrowUpDown className="h-3 w-3" />
+                      {tr("pilotage:shared.date")} <ArrowUpDown className="h-3 w-3" />
                     </Button>
                   </TableHead>
-                  <TableHead>Statut</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>{tr("pilotage:shared.status")}</TableHead>
+                  <TableHead className="text-right">{tr("pilotage:alerts.action")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -262,16 +265,16 @@ export default function Alerts() {
                       {alertText(a, t).message}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(a.created_at).toLocaleString(LEGACY_LOCALE)}
+                      {formatDateTime(a.created_at, undefined, undefined, true)}
                     </TableCell>
                     <TableCell>
                       {a.is_resolved ? (
                         <Badge variant="outline" className="gap-1">
                           <CheckCircle2 className="h-3 w-3 text-success" />
-                          Résolue
+                          {tr("pilotage:alerts.resolved")}
                         </Badge>
                       ) : (
-                        <Badge variant="secondary">Actif</Badge>
+                        <Badge variant="secondary">{tr("pilotage:alerts.active")}</Badge>
                       )}
                     </TableCell>
                     <TableCell className="text-right">
@@ -282,7 +285,7 @@ export default function Alerts() {
                           onClick={() => resolve.mutate(a.id)}
                           disabled={resolve.isPending}
                         >
-                          Résoudre
+                          {tr("common:notifications.resolve")}
                         </Button>
                       )}
                     </TableCell>
@@ -296,8 +299,8 @@ export default function Alerts() {
           {total > 0 && (
             <div className="flex items-center justify-between px-4 py-3 border-t text-xs text-muted-foreground flex-wrap gap-3">
               <span>
-                Page {page + 1} / {pageCount} — {total} résultat{total > 1 ? "s" : ""}
-                {isFetching ? " (chargement…)" : ""}
+                {tr("pilotage:alerts.page_summary", { count: total, page: page + 1, pages: pageCount })}
+                {isFetching ? tr("pilotage:alerts.loading_suffix") : ""}
               </span>
               <div className="flex gap-2">
                 <Button
@@ -306,7 +309,7 @@ export default function Alerts() {
                   disabled={page === 0 || isFetching}
                   onClick={() => setPage((p) => Math.max(0, p - 1))}
                 >
-                  Précédent
+                  {tr("pilotage:shared.previous")}
                 </Button>
                 <Button
                   size="sm"
@@ -314,7 +317,7 @@ export default function Alerts() {
                   disabled={page + 1 >= pageCount || isFetching}
                   onClick={() => setPage((p) => p + 1)}
                 >
-                  Suivant
+                  {tr("pilotage:shared.next")}
                 </Button>
               </div>
             </div>

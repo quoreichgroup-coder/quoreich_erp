@@ -1,5 +1,6 @@
 import type { TableFile } from "@/lib/table-file";
 import { parseDate } from "@/lib/bank-statement";
+import { tr } from "@/i18n";
 
 /**
  * V420 (WP32) — import d'écritures courantes : lecture d'un fichier (Excel ou CSV) sans profil à choisir.
@@ -34,8 +35,7 @@ export function detectEntryImportColumns(headers: string[]): EntryImportColumns 
 export function missingEntryImportColumns(c: EntryImportColumns): string | null {
   const missing = (["piece", "date", "code", "debit", "credit"] as const).filter((k) => !c[k]);
   if (missing.length === 0) return null;
-  const names: Record<string, string> = { piece: "Pièce", date: "Date", code: "Compte", debit: "Débit", credit: "Crédit" };
-  return `Colonne(s) introuvable(s) : ${missing.map((k) => `« ${names[k]} »`).join(", ")}`;
+  return tr("gl:messages.columns_missing", { columns: missing.map((k) => tr("gl:messages.column_quoted", { name: tr(`gl:labels.column_${k}`) })).join(", ") });
 }
 
 export function entryImportRowsFromFile(file: TableFile): EntryImportRow[] {

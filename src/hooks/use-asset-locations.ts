@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { tr } from "@/i18n";
+import { catalogError } from "@/lib/catalog-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useAssetRows } from "@/hooks/use-asset-read";
 
@@ -29,7 +30,7 @@ export function useAssetLocations() {
         if (error) throw new Error(error.message);
         result = data;
       }
-      if (result?.tenant_id !== tenantId) throw new Error(tr("assets:hooks.locations_company_mismatch"));
+      if (result?.tenant_id !== tenantId) throw await catalogError("assets", () => tr("assets:hooks.locations_company_mismatch"));
       return result;
     },
   });
@@ -44,7 +45,7 @@ export function useSetAssetLocation() {
   return useMutation({
     retry: false,
     mutationFn: async ({ assetId, location, assignedTo, movementDate, reason }: { assetId: string; location: string; assignedTo?: string; movementDate: string; reason: string }) => {
-      if (!tenantId) throw new Error(tr("assets:hooks.no_company"));
+      if (!tenantId) throw await catalogError("assets", () => tr("assets:hooks.no_company"));
       const args = { _asset: assetId, _movement_date: movementDate, _to_location: location.trim() || null, _to_assigned_to: assignedTo?.trim() ?? null, _reason: reason.trim(), _expected_tenant: tenantId };
       let result: { asset_id: string; tenant_id: string; location: string | null };
       if (isApiEnabled()) result = await apiPost("/api/v1/assets/actions/record_asset_movement", args);
@@ -53,7 +54,7 @@ export function useSetAssetLocation() {
         if (error) throw new Error(error.message);
         result = data;
       }
-      if (result?.tenant_id !== tenantId || result.asset_id !== assetId) throw new Error(tr("assets:hooks.movement_asset_mismatch"));
+      if (result?.tenant_id !== tenantId || result.asset_id !== assetId) throw await catalogError("assets", () => tr("assets:hooks.movement_asset_mismatch"));
       return result;
     },
     onMutate: () => tenantId,

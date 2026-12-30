@@ -5,6 +5,13 @@ import { toast } from "sonner";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { subscribeRealtime } from "@/api/realtime";
+import { i18n, tr } from "@/i18n";
+
+/** La cloche émet ces messages sur toutes les pages : le catalogue est chargé avant l'affichage. */
+const withLabels = (show: () => void) => {
+  if (i18n.hasLoadedNamespace("pilotage")) show();
+  else void i18n.loadNamespaces("pilotage").then(show, show);
+};
 
 export interface ERPAlertRow {
   id: string;
@@ -170,10 +177,10 @@ export function useRealtimeAlerts() {
             const row = payload.new as ERPAlertRow;
             const variant =
               row.severity === "critical" || row.severity === "error" ? "error" : "info";
-            (toast as any)[variant === "error" ? "error" : "message"](
-              row.title || "Nouvelle alerte",
+            withLabels(() => (toast as any)[variant === "error" ? "error" : "message"](
+              row.title || tr("pilotage:alerts.new_alert"),
               { description: row.message, id: `alert-${row.id}` },
-            );
+            ));
           }
         },
       )
@@ -199,9 +206,9 @@ export function useResolveAlert() {
     },
     onSuccess: () => {
       invalidateAll(qc);
-      toast.success("Alerte marquée comme résolue");
+      withLabels(() => toast.success(tr("pilotage:alerts.resolved_done")));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Échec de la résolution"),
+    onError: (e: any) => withLabels(() => toast.error(e?.message ?? tr("pilotage:alerts.resolve_failed"))),
   });
 }
 
@@ -216,9 +223,9 @@ export function useMarkAllAlertsRead() {
     },
     onSuccess: (n) => {
       invalidateAll(qc);
-      toast.success(`${n ?? 0} alerte(s) marquée(s) comme lue(s)`);
+      withLabels(() => toast.success(tr("pilotage:alerts.read_done", { count: n ?? 0 })));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Échec"),
+    onError: (e: any) => withLabels(() => toast.error(e?.message ?? tr("pilotage:alerts.failed"))),
   });
 }
 
@@ -237,8 +244,8 @@ export function useResolveAllAlerts() {
     },
     onSuccess: (n) => {
       invalidateAll(qc);
-      toast.success(`${n ?? 0} alerte(s) résolue(s)`);
+      withLabels(() => toast.success(tr("pilotage:alerts.resolve_all_done", { count: n ?? 0 })));
     },
-    onError: (e: any) => toast.error(e?.message ?? "Échec — droit administrateur requis"),
+    onError: (e: any) => withLabels(() => toast.error(e?.message ?? tr("pilotage:alerts.resolve_all_failed"))),
   });
 }

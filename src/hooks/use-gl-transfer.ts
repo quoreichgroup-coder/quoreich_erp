@@ -3,6 +3,8 @@ import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { tr } from "@/i18n";
+import { catalogError } from "@/lib/catalog-message";
 
 export type TransferModule = "AR" | "AP" | "PURCHASING" | "INVENTORY" | "TREASURY" | "EXPENSES" | "PAYROLL" | "ASSETS" | "MAINTENANCE" | "PRODUCTION";
 export interface TransferSettings {
@@ -35,7 +37,7 @@ const db = supabase as unknown as { rpc: (name: string, args: Record<string, unk
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
   const { data, error } = await db.rpc(name, args);
   if (error) throw error;
-  if (data == null) throw new Error("Réponse du serveur indisponible");
+  if (data == null) throw await catalogError("gl", () => tr("gl:messages.server_unavailable"));
   return data as T;
 }
 
@@ -56,23 +58,23 @@ export function useGlTransferWorkflow(module: TransferModule) {
   const client = useQueryClient();
   const key = ["gl-transfer", tenantId, isApiEnabled() ? "api" : "supabase", module];
   const path = `/api/v1/gl/transfers/${module}`;
-  const requireScope = () => { if (!can) throw new Error("Accès refusé au passage au grand livre"); };
+  const requireScope = async () => { if (!can) throw await catalogError("gl", () => tr("gl:messages.transfer_denied")); };
   const settings = useQuery({
     queryKey: key, enabled: can, retry: false,
-    queryFn: () => { requireScope(); return isApiEnabled() ? apiGet<TransferSettings>(`${path}/settings`) : rpc<TransferSettings>("gl_transfer_configuration", { _module: module }); },
+    queryFn: async () => { await requireScope(); return isApiEnabled() ? apiGet<TransferSettings>(`${path}/settings`) : rpc<TransferSettings>("gl_transfer_configuration", { _module: module }); },
   });
   const save = useMutation({
     retry: false,
-    mutationFn: (values: TransferSettings) => { requireScope(); return isApiEnabled() ? apiPut<TransferSettings>(`${path}/settings`, values) : rpc<TransferSettings>("save_gl_transfer_configuration", { _module: module, _values: values }); },
+    mutationFn: async (values: TransferSettings) => { await requireScope(); return isApiEnabled() ? apiPut<TransferSettings>(`${path}/settings`, values) : rpc<TransferSettings>("save_gl_transfer_configuration", { _module: module, _values: values }); },
     onSuccess: (saved) => client.setQueryData(key, saved),
   });
   const simulate = useMutation({
     retry: false,
-    mutationFn: (to: string) => { requireScope(); return isApiEnabled() ? apiGet<TransferPreview>(`${path}/preview?to=${encodeURIComponent(to)}`) : rpc<TransferPreview>("gl_transfer_snapshot", { _module: module, _to: to }); },
+    mutationFn: async (to: string) => { await requireScope(); return isApiEnabled() ? apiGet<TransferPreview>(`${path}/preview?to=${encodeURIComponent(to)}`) : rpc<TransferPreview>("gl_transfer_snapshot", { _module: module, _to: to }); },
   });
   const transfer = useMutation({
     retry: false,
-    mutationFn: ({ to, token }: { to: string; token: string }) => { requireScope(); return isApiEnabled() ? apiPost<TransferResult>(`${path}/post`, { to, token }) : rpc<TransferResult>("transfer_gl_snapshot", { _module: module, _to: to, _token: token }); },
+    mutationFn: async ({ to, token }: { to: string; token: string }) => { await requireScope(); return isApiEnabled() ? apiPost<TransferResult>(`${path}/post`, { to, token }) : rpc<TransferResult>("transfer_gl_snapshot", { _module: module, _to: to, _token: token }); },
     onSuccess: async () => {
       // Existing ledger consumers have different key prefixes; refresh active readers after posting.
       await client.invalidateQueries({ refetchType: "active" });

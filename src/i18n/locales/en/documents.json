@@ -230,5 +230,38 @@
     "size_b": "{{n}} B",
     "size_kb": "{{n}} KB",
     "size_mb": "{{n}} MB"
+  },
+  "xlsx": {
+    "too_large": "The workbook content exceeds the allowed size.",
+    "unreadable_archive": "Unreadable Excel file (invalid archive)",
+    "too_many_files": "This workbook contains too many files or uses a split archive.",
+    "bad_directory": "Invalid Excel directory.",
+    "bad_entry": "Invalid Excel entry.",
+    "truncated_entry": "Truncated Excel entry.",
+    "too_large_or_duplicate": "The workbook content exceeds the allowed size or contains a duplicate entry.",
+    "bad_compression": "Invalid or unsupported Excel compression.",
+    "xml_definition": "The workbook contains an XML definition that is not allowed.",
+    "unreadable_xml": "The workbook XML is unreadable.",
+    "no_sheet": "Excel file without a readable sheet",
+    "too_many_rows": "The first sheet contains too many rows or an invalid row.",
+    "too_many_columns": "The first sheet contains too many columns or an invalid cell.",
+    "duplicate_headers": "The first sheet contains duplicate headers.",
+    "missing_header": "A column with data has no header.",
+    "formula_cell": "Cell {{cell}}: replace formulas with values."
+  },
+  "export": {
+    "unexpected_error": "Unexpected error — please try again.",
+    "cancelled": "Export cancelled",
+    "generated_on": "Generated on {{date}}",
+    "list": "List",
+    "yes": "Yes",
+    "no": "No"
+  },
+  "draft": {
+    "no_active_company": "No active company found"
+  },
+  "table_file": {
+    "old_excel": "Old Excel format (.xls): save the file as .xlsx or CSV",
+    "unreadable": "Unreadable file: {{message}}"
   }
 }

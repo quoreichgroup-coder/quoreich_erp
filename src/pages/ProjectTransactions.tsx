@@ -33,6 +33,8 @@ const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 /** Libellé du catalogue commun du grand livre (toutes les origines d'écriture), sinon le code brut. */
 const known = (key: string, code: string) => (i18n.exists(`${key}.${code}`) ? tr(`${key}.${code}`) : code);
 const sourceName = (code: string) => known("common:gl_labels.sources", code);
+const kindName = (code: string) => known("projects:close.kinds", code);
+const openStatusName = (code: string) => known("projects:close.statuses", code);
 
 function CloseDialog({ p, onClose, onClosed }: { p: Project; onClose: () => void; onClosed: () => void }) {
   useTranslation("projects");
@@ -65,7 +67,7 @@ function CloseDialog({ p, onClose, onClosed }: { p: Project; onClose: () => void
                     <tbody>
                       {rows.map((d) => (
                         <tr key={`${d.kind}-${d.doc_id}`} className="border-t border-border/50" data-testid="project-open-document">
-                          <td className="p-2">{known("projects:close.kinds", d.kind)}</td><td className="font-mono">{d.doc_number ?? "—"}</td><td>{known("projects:close.statuses", d.doc_status)}</td>
+                          <td className="p-2">{kindName(d.kind)}</td><td className="font-mono">{d.doc_number ?? "—"}</td><td>{openStatusName(d.doc_status)}</td>
                           <td className="tabular-nums">{formatDate(d.doc_date)}</td><td className="text-right tabular-nums pr-3">{fmt(d.amount)}</td>
                         </tr>
                       ))}

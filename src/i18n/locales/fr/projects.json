@@ -108,6 +108,7 @@
     "dialog_title_edit": "Projet {{code}}",
     "dialog_desc": "Le code devient la section analytique du projet et ne change plus.",
     "code_label": "Code *",
+    "code_example": "CHANTIER-01",
     "name_label": "Intitulé *",
     "internal": "— projet interne —",
     "department": "Département",

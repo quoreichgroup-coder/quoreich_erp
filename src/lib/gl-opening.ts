@@ -1,5 +1,6 @@
 import { parseAmount } from "@/lib/budget-import";
 import type { TableFile } from "@/lib/table-file";
+import { tr } from "@/i18n";
 
 /**
  * V362 — reprise des soldes d'ouverture : lecture d'une balance (Excel ou CSV) sans profil à choisir.
@@ -29,8 +30,8 @@ export function detectOpeningColumns(headers: string[]): OpeningColumns {
 
 /** Erreur à montrer avant l'envoi quand le fichier n'a pas les colonnes nécessaires ; sinon null. */
 export function missingOpeningColumns(c: OpeningColumns): string | null {
-  if (!c.code) return "Colonne « Compte » introuvable";
-  if (!(c.debit && c.credit) && !c.balance) return "Colonnes « Débit » et « Crédit » (ou « Solde ») introuvables";
+  if (!c.code) return tr("gl:messages.opening_no_account");
+  if (!(c.debit && c.credit) && !c.balance) return tr("gl:messages.opening_no_amounts");
   return null;
 }
 

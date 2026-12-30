@@ -9,6 +9,8 @@ import { ApiHttpError, apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnable
 import type { ApiSchemas } from "@/api";
 import { toARInvoice } from "@/lib/ar-api-mapping";
 import type { ARAgingDocument, ARLedger } from "@/lib/ar-aging";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError, loadCatalog } from "@/lib/catalog-message";
 
 // ============================================================
 //  AR CONFIG HOOKS — DB-driven (no mocks)
@@ -28,8 +30,8 @@ export interface ARPaymentTerm {
 }
 
 /** Supabase ne signale pas une écriture filtrée par les droits : zéro ligne touchée est un refus, pas un succès. */
-function assertTouched(rows: unknown[] | null) {
-  if (!rows?.length) throw new Error("Droit insuffisant, ou ligne modifiée entre-temps : rien n'a été enregistré.");
+async function assertTouched(rows: unknown[] | null) {
+  if (!rows?.length) throw await catalogError("receivables", () => tr("receivables:messages.write_refused"));
 }
 
 export function useARPaymentTerms() {
@@ -52,35 +54,35 @@ export function useUpsertARPaymentTerm() {
       const { error } = await sb.from("ar_payment_terms").upsert({ ...term, tenant_id }, { onConflict: "tenant_id,code" });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-payment-terms"] }); toast.success("Terme enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-payment-terms"] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.term_saved"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
 
 /** Suppression d'un paramètre AR (V48 : administrateur ou comptable ; zéro ligne touchée = refus). */
-function useDeleteARSetting(table: string, key: string, label: string) {
+function useDeleteARSetting(table: string, key: string, label: () => string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (id: string) => {
       if (isApiEnabled()) {
         const kind = table === "ar_payment_terms" ? "payment-terms" : table === "ar_dunning_rules" ? "dunning-rules" : "notification-rules";
-        try { await apiDelete(`/api/v1/ar/settings/${kind}/${id}`); } catch (e) { if (e instanceof ApiHttpError && e.code === "23503") throw new Error(`${label} est utilisé par des pièces : désactivez-le plutôt.`); throw e; }
+        try { await apiDelete(`/api/v1/ar/settings/${kind}/${id}`); } catch (e) { if (e instanceof ApiHttpError && e.code === "23503") throw await catalogError("receivables", () => tr("receivables:messages.setting_in_use", { label: label() })); throw e; }
         return;
       }
       const { data, error } = await sb.from(table).delete().eq("id", id).select("id");
       if (error) {
-        if (error.code === "23503") throw new Error(`${label} est utilisé par des pièces : désactivez-le plutôt.`);
+        if (error.code === "23503") throw await catalogError("receivables", () => tr("receivables:messages.setting_in_use", { label: label() }));
         throw error;
       }
-      if (!data || data.length === 0) throw new Error("Droit insuffisant : seuls l'administrateur et le comptable gèrent ces paramètres.");
+      if (!data || data.length === 0) throw await catalogError("receivables", () => tr("receivables:messages.settings_right"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: [key] }); toast.success(`${label} supprimé`); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: [key] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.setting_deleted", { label: label() }))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
-export const useDeleteARPaymentTerm = () => useDeleteARSetting("ar_payment_terms", "ar-payment-terms", "Terme de paiement");
-export const useDeleteARDunningRule = () => useDeleteARSetting("ar_dunning_rules", "ar-dunning-rules", "Niveau de relance");
-export const useDeleteARNotificationRule = () => useDeleteARSetting("ar_notification_rules", "ar-notification-rules", "Règle de notification");
+export const useDeleteARPaymentTerm = () => useDeleteARSetting("ar_payment_terms", "ar-payment-terms", () => tr("receivables:messages.payment_term"));
+export const useDeleteARDunningRule = () => useDeleteARSetting("ar_dunning_rules", "ar-dunning-rules", () => tr("receivables:messages.dunning_level"));
+export const useDeleteARNotificationRule = () => useDeleteARSetting("ar_notification_rules", "ar-notification-rules", () => tr("receivables:messages.notification_rule"));
 
 // ─── Numbering Series ───
 export interface ARNumberingSeries {
@@ -111,9 +113,9 @@ export function useUpdateARNumberingSeries() {
       if (isApiEnabled()) { await apiPatch(`/api/v1/ar/numbering/${id}`, updates); return; }
       const { data: touched, error } = await sb.from("ar_numbering_series").update(updates).eq("id", id).select("id");
       if (error) throw error;
-      assertTouched(touched);
+      await assertTouched(touched);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-numbering-series"] }); toast.success("Série mise à jour"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-numbering-series"] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.series_updated"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -150,7 +152,7 @@ export function useUpsertARDunningRule() {
       const { error } = await sb.from("ar_dunning_rules").upsert({ ...rule, tenant_id }, { onConflict: "tenant_id,level" });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-dunning-rules"] }); toast.success("Niveau de relance enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-dunning-rules"] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.dunning_saved"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -187,7 +189,7 @@ export function useUpsertARNotificationRule() {
       const { error } = await sb.from("ar_notification_rules").upsert({ ...rule, tenant_id });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-notification-rules"] }); toast.success("Règle enregistrée"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-notification-rules"] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.rule_saved"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -199,7 +201,7 @@ export function useToggleARNotificationRule() {
       if (isApiEnabled()) { await apiPut("/api/v1/ar/settings/notification-rules", { id, is_active }); return; }
       const { data: touched, error } = await sb.from("ar_notification_rules").update({ is_active }).eq("id", id).select("id");
       if (error) throw error;
-      assertTouched(touched);
+      await assertTouched(touched);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["ar-notification-rules"] }),
     onError: (e: any) => toast.error(e.message),
@@ -274,7 +276,7 @@ export function useTogglePeriodLock() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["period-locks"] });
       qc.invalidateQueries({ queryKey: ["fiscal-calendar"] });
-      toast.success("Période mise à jour");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.period_updated")));
     },
     onError: (e: any) => toast.error(e.message),
   });
@@ -323,7 +325,7 @@ export function useUpdateARGeneralSettings() {
       const { error } = await sb.from("ar_general_settings").upsert({ tenant_id, ...updates });
       if (error) throw error;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-general-settings"] }); toast.success("Paramètres enregistrés"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["ar-general-settings"] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.settings_saved"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -406,7 +408,7 @@ export function useSaveReportTemplate() {
       const { error } = await sb.from("report_templates").insert({ ...tpl, tenant_id, created_by: user?.id });
       if (error) throw error;
     },
-    onSuccess: (_, vars) => { qc.invalidateQueries({ queryKey: ["report-templates", vars.module] }); toast.success("Modèle sauvegardé"); },
+    onSuccess: (_, vars) => { qc.invalidateQueries({ queryKey: ["report-templates", vars.module] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.template_saved"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -418,9 +420,9 @@ export function useDeleteReportTemplate() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/report-templates/${id}`); return; }
       const { data: touched, error } = await sb.from("report_templates").delete().eq("id", id).select("id");
       if (error) throw error;
-      assertTouched(touched);
+      await assertTouched(touched);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["report-templates"] }); toast.success("Modèle supprimé"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["report-templates"] }); withCatalog("receivables", () => toast.success(tr("receivables:messages.template_deleted"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -626,7 +628,7 @@ export function useCreateARInvoice() {
     },
     onSuccess: (_data, inv) => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
-      toast.success(inv.draft ? "Brouillon enregistré dans le lot" : "Facture créée");
+      withCatalog("receivables", () => toast.success(inv.draft ? tr("receivables:messages.draft_in_batch") : tr("receivables:messages.invoice_created")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -640,12 +642,12 @@ export function useEmitARInvoice() {
       if (isApiEnabled()) { await apiPost(`/api/v1/ar/drafts/${id}/emit`, {}); return; }
       const { data: touched, error } = await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", id).eq("status", "draft").select("id");
       if (error) throw error;
-      assertTouched(touched);
+      await assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
       qc.invalidateQueries({ queryKey: ["ar-invoice-lines"] });
-      toast.success("Facture émise et comptabilisée");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.invoice_issued")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -658,11 +660,11 @@ export function useDeleteARDraft() {
       if (isApiEnabled()) { await apiDelete(`/api/v1/ar/drafts/${id}`); return; }
       const { data: touched, error } = await supabase.from("ar_invoices").delete().eq("id", id).eq("status", "draft").select("id");
       if (error) throw error;
-      assertTouched(touched);
+      await assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
-      toast.success("Brouillon supprimé");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.draft_deleted")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -688,15 +690,17 @@ export function useBulkARDrafts() {
           ? await supabase.from("ar_invoices").update({ status: "sent" }).eq("id", id).eq("status", "draft").select("invoice_number")
           : await supabase.from("ar_invoices").delete().eq("id", id).eq("status", "draft").select("invoice_number");
         if (error) echecs.push(error.message);
-        else if (!data || data.length === 0) echecs.push("brouillon introuvable ou droit insuffisant");
+        else if (!data || data.length === 0) { await loadCatalog("receivables"); echecs.push(tr("receivables:messages.draft_missing")); }
         else ok++;
       }
       return { ok, echecs };
     },
     onSuccess: ({ ok, echecs }, v) => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
-      if (ok) toast.success(`${ok} facture(s) ${v.action === "emit" ? "émise(s)" : "supprimée(s)"}`);
-      if (echecs.length) toast.error(`${echecs.length} refus`, { description: [...new Set(echecs)].join(" · ") });
+      withCatalog("receivables", () => {
+        if (ok) toast.success(v.action === "emit" ? tr("receivables:messages.bulk_issued", { count: ok }) : tr("receivables:messages.bulk_deleted", { count: ok }));
+        if (echecs.length) toast.error(tr("receivables:messages.refusals", { count: echecs.length }), { description: [...new Set(echecs)].join(" · ") });
+      });
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -710,7 +714,7 @@ export function useSetARDraftLineTax() {
       if (isApiEnabled()) { await apiPatch(`/api/v1/ar/draft-lines/${lineId}/tax`, { tax_code_id: taxCodeId }); return; }
       const { data: touched, error } = await (supabase as any).from("ar_invoice_lines").update({ tax_code_id: taxCodeId }).eq("id", lineId).select("id");
       if (error) throw error;
-      assertTouched(touched);
+      await assertTouched(touched);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
@@ -779,7 +783,7 @@ export function useReverseARReceipt() {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
       qc.invalidateQueries({ queryKey: ["ar-payments"] });
       invalidateTreasury(qc);
-      toast.success("Encaissement annulé (écriture contre-passée)");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.receipt_cancelled")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -868,7 +872,7 @@ export function useCreateARCreditNote() {
     },
     onSuccess: () => {
       for (const k of ["ar-invoices", "ar-payments", "ar-credit-notes", "ar-invoice-lines"]) qc.invalidateQueries({ queryKey: [k] });
-      toast.success("Avoir émis et comptabilisé");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.credit_note_issued")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -909,7 +913,7 @@ export function useRecordARPayment() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["ar-invoices"] });
       qc.invalidateQueries({ queryKey: ["ar-payments"] });
-      toast.success("Paiement enregistré");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.payment_saved")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -968,7 +972,7 @@ export function useCreateCustomer() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["customers"] });
-      toast.success("Client créé");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.customer_created")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -986,11 +990,11 @@ export function useUpdateCustomer() {
       const { data, error } = await (supabase as any).from("customers").update(updates).eq("id", id).select("id");
       if (error) throw error;
       // RLS (V48) : une modification sans droit ne touche aucune ligne, sans erreur.
-      if (!data || data.length === 0) throw new Error("Droit insuffisant : modification de la fiche client refusée.");
+      if (!data || data.length === 0) throw await catalogError("receivables", () => tr("receivables:messages.customer_change_refused"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["customers"] });
-      toast.success("Client mis à jour");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.customer_updated")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -1004,12 +1008,12 @@ export function useSetCustomersStatus() {
       if (isApiEnabled()) return ((await apiPost<any>("/api/v1/customers/status", { ids, status })) as unknown[] | object, ids.length);
       const { data, error } = await supabase.from("customers").update({ status }).in("id", ids).select("id");
       if (error) throw error;
-      if (!data || data.length === 0) throw new Error("Droit insuffisant : modification des fiches clients refusée.");
+      if (!data || data.length === 0) throw await catalogError("receivables", () => tr("receivables:messages.customers_change_refused"));
       return data.length;
     },
     onSuccess: (n, v) => {
       qc.invalidateQueries({ queryKey: ["customers"] });
-      toast.success(`${n} fiche(s) ${v.status === "active" ? "activée(s)" : "désactivée(s)"}`);
+      withCatalog("receivables", () => toast.success(v.status === "active" ? tr("receivables:messages.customers_activated", { count: n }) : tr("receivables:messages.customers_deactivated", { count: n })));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -1021,21 +1025,21 @@ export function useDeleteCustomer() {
     mutationFn: async (id: string) => {
       if (isApiEnabled()) {
         try { await apiDelete(`/api/v1/customers/${id}`); } catch (e) {
-          if (e instanceof ApiHttpError && e.code === "23503") throw new Error("Ce client a des pièces (devis, commandes, factures) : désactivez-le au lieu de le supprimer.");
+          if (e instanceof ApiHttpError && e.code === "23503") throw await catalogError("receivables", () => tr("receivables:messages.customer_in_use"));
           throw e;
         }
         return;
       }
       const { data, error } = await supabase.from("customers").delete().eq("id", id).select("id");
       if (error) {
-        if (error.code === "23503") throw new Error("Ce client a des pièces (devis, commandes, factures) : désactivez-le au lieu de le supprimer.");
+        if (error.code === "23503") throw await catalogError("receivables", () => tr("receivables:messages.customer_in_use"));
         throw error;
       }
-      if (!data || data.length === 0) throw new Error("Droit insuffisant : seuls l'administrateur et le comptable suppriment une fiche client.");
+      if (!data || data.length === 0) throw await catalogError("receivables", () => tr("receivables:messages.customer_delete_right"));
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["customers"] });
-      toast.success("Client supprimé");
+      withCatalog("receivables", () => toast.success(tr("receivables:messages.customer_deleted")));
     },
     onError: (err: any) => toast.error(err.message),
   });

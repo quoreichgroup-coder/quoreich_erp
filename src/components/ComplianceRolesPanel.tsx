@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { GenericRolesPanel } from "@/components/GenericRolesPanel";
 import {
   useMyComplianceRoles, useTenantComplianceRoles, useComplianceRoleAudit, useAssignComplianceRole,
@@ -9,12 +10,13 @@ import {
 } from "@/lib/compliance-roles";
 
 export function ComplianceRolesPanel() {
+  const { t } = useTranslation("grc");
   const perms = useMyComplianceRoles();
   return (
     <GenericRolesPanel
-      moduleLabel="Conformité"
+      moduleLabel={t("roles.module_compliance")}
       filePrefix="compliance-role-audit"
-      sodHint="Officier et Auditeur sont mutuellement exclusifs."
+      sodHint={t("roles.sod_compliance")}
       roles={ALL_COMPLIANCE_ROLES}
       actions={ALL_COMPLIANCE_ACTIONS}
       roleLabels={ROLE_LABELS}
@@ -22,7 +24,7 @@ export function ComplianceRolesPanel() {
       requiredRoles={REQUIRED_ROLES}
       violatesSoD={violatesComplianceSoD}
       canExport={canDo(perms, "export")}
-      exportTooltip={actionTooltip(perms, "export", "Exporter l'audit")}
+      exportTooltip={actionTooltip(perms, "export", t("roles.export_audit"))}
       useTenantRoles={useTenantComplianceRoles}
       useAudit={useComplianceRoleAudit}
       useAssign={useAssignComplianceRole}

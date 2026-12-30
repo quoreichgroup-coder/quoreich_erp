@@ -241,7 +241,7 @@ export default function HrReporting() {
               <Input id={`${designFieldId}-1`} type="month" value={reportTo} onChange={(e) => setTo(e.target.value)} className="h-7 text-xs w-36 max-w-full" />
             </div>
             <div className="ml-auto flex flex-wrap gap-2">
-              <ExportButtons pdf={false} label={tr("hr:hr_reporting.registre")} rows={monthlyExportRows} columns={[...monthlyExportColumns]} filename={`hr-register-${reportFrom}-to-${reportTo}`} sheetName="Registre paie" disabled={!canExport || !!rangeError || hasDataError || lr || register.isLoading} />
+              <ExportButtons pdf={false} label={tr("hr:hr_reporting.registre")} rows={monthlyExportRows} columns={[...monthlyExportColumns]} filename={`hr-register-${reportFrom}-to-${reportTo}`} sheetName={tr("hr:hr_reporting.register_sheet")} disabled={!canExport || !!rangeError || hasDataError || lr || register.isLoading} />
               <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!canExport || !!rangeError || hasDataError || monthly.length === 0 || lr} title={exportTip} onClick={onExportPdf}>
                 {canExport ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />}{" "}{tr("hr:hr_reporting.registre_pdf")}
               </Button>
@@ -335,7 +335,7 @@ export default function HrReporting() {
           <CardHeader className="py-2 flex flex-row flex-wrap items-center justify-between gap-2">
             <CardTitle className="text-xs">{tr("hr:hr_reporting.brut_comptabilise_par_departement_et_dev")}</CardTitle>
             <div className="flex gap-2 flex-wrap">
-              <ExportButtons pdf={false} label={tr("hr:hr_reporting.departements")} rows={departmentExportRows} columns={[...departmentExportColumns]} filename={`hr-departments-${reportFrom}-to-${reportTo}`} sheetName="Départements" disabled={!canExport || !canViewAmounts || !!rangeError || hasDataError || register.isLoading} />
+              <ExportButtons pdf={false} label={tr("hr:hr_reporting.departements")} rows={departmentExportRows} columns={[...departmentExportColumns]} filename={`hr-departments-${reportFrom}-to-${reportTo}`} sheetName={tr("hr:hr_reporting.departements")} disabled={!canExport || !canViewAmounts || !!rangeError || hasDataError || register.isLoading} />
               <Button size="sm" variant="outline" className="h-8 text-xs gap-1" disabled={!canExport || !canViewAmounts || !!rangeError || hasDataError || departmentExportRows.length === 0 || register.isLoading} title={exportTip} onClick={onExportDepartmentPdf}>
                 {canExport ? <FileText className="w-3.5 h-3.5" /> : <Lock className="w-3.5 h-3.5" />} PDF
               </Button>

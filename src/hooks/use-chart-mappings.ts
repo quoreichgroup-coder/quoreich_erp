@@ -3,6 +3,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 
 /* Correspondances entre plans et plans secondaires (V66, lot PC-5). Écritures par RPC uniquement. */
 export type SecondaryChart = { id: string; code: string; name: string; framework_code: string | null; framework_version: string | null; status: string };
@@ -25,11 +27,11 @@ const call = async (name: string, args: Record<string, unknown>) => {
   if (error) throw error;
   return data;
 };
-function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: string | ((d: any) => string)) {
+function useRpc<V>(fn: (v: V) => Promise<unknown>, ok: (d: any) => string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
-    onSuccess: (d) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); toast.success(typeof ok === "string" ? ok : ok(d)); },
+    onSuccess: (d) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); withCatalog("gl", () => toast.success(ok(d))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -97,17 +99,17 @@ export function useMappedTrialBalance(mappingId: string | null, from: string, to
 }
 
 export const useCreateSecondaryChart = () => useRpc((v: { code: string; name: string; framework: string | null }) =>
-  call("create_secondary_chart", { _code: v.code, _name: v.name, _framework: v.framework }), "Plan secondaire créé");
+  call("create_secondary_chart", { _code: v.code, _name: v.name, _framework: v.framework }), () => tr("gl:messages.secondary_chart_created"));
 export const useCreateMapping = () => useRpc((v: { name: string; framework: string | null; chart: string | null }) =>
-  call("create_chart_mapping", { _name: v.name, _target_framework: v.framework, _target_chart: v.chart }), "Correspondance créée");
-export const useProposeMapping = () => useRpc((id: string) => call("propose_chart_mapping", { _mapping: id }), (n) => `${n} correspondance(s) proposée(s), à valider`);
+  call("create_chart_mapping", { _name: v.name, _target_framework: v.framework, _target_chart: v.chart }), () => tr("gl:messages.mapping_created"));
+export const useProposeMapping = () => useRpc((id: string) => call("propose_chart_mapping", { _mapping: id }), (n) => tr("gl:messages.mapping_proposed", { count: Number(n) }));
 export const useSetMappingLines = () => useRpc((v: { mapping: string; source: string; targets: { code: string; ratio: number }[]; comment: string }) =>
-  call("set_chart_mapping_lines", { _mapping: v.mapping, _source_account: v.source, _targets: v.targets, _comment: v.comment }), "Correspondance enregistrée (proposée)");
+  call("set_chart_mapping_lines", { _mapping: v.mapping, _source_account: v.source, _targets: v.targets, _comment: v.comment }), () => tr("gl:messages.mapping_saved"));
 export const useDecideMappingLines = () => useRpc((v: { mapping: string; lines: string[]; approve: boolean; comment?: string }) =>
   call("decide_chart_mapping_lines", { _mapping: v.mapping, _lines: v.lines, _approve: v.approve, _comment: v.comment ?? null }),
-  (n) => `${n} ligne(s) traitée(s)`);
-export const useValidateMapping = () => useRpc((id: string) => call("validate_chart_mapping", { _mapping: id }), "Correspondance validée");
-export const useArchiveMapping = () => useRpc((id: string) => call("archive_chart_mapping", { _mapping: id }), "Correspondance archivée");
+  (n) => tr("gl:messages.mapping_lines_done", { count: Number(n) }));
+export const useValidateMapping = () => useRpc((id: string) => call("validate_chart_mapping", { _mapping: id }), () => tr("gl:messages.mapping_validated"));
+export const useArchiveMapping = () => useRpc((id: string) => call("archive_chart_mapping", { _mapping: id }), () => tr("gl:messages.mapping_archived"));
 export const useImportMappingLines = () => useRpc((v: { mapping: string; rows: { line: number; source: string; target: string; ratio: string; comment: string }[] }) =>
   call("import_chart_mapping_lines", { _mapping: v.mapping, _rows: v.rows }),
-  (d) => `Modèle importé : ${d?.comptes ?? 0} compte(s), ${d?.lignes ?? 0} ligne(s) proposée(s), à valider`);
+  (d) => tr("gl:messages.mapping_template_imported", { accounts: d?.comptes ?? 0, lines: d?.lignes ?? 0 }));

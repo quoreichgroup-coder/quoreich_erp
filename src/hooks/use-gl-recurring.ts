@@ -5,6 +5,8 @@ import { fetchTenantId, useTenantId } from "@/hooks/use-tenant";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { AFTER_POSTING } from "@/hooks/use-journal-data";
 import type { Frequency, RecurringLine } from "@/lib/gl-recurring";
+import { tr } from "@/i18n";
+import { withCatalog, catalogError } from "@/lib/catalog-message";
 
 /*
  * V365 — écritures d'abonnement et extournes. Modèles : table sous RLS (droit accounting.recurring), validés par
@@ -69,9 +71,9 @@ export function useSaveRecurringEntry() {
       const { data, error } = await q.select("id");
       if (error) throw error;
       // La RLS filtre sans erreur : zéro ligne touchée = droit manquant.
-      if (!data?.length) throw new Error("Droit « accounting.recurring » requis pour gérer les abonnements.");
+      if (!data?.length) throw await catalogError("gl", () => tr("gl:messages.recurring_right"));
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gl-recurring"] }); toast.success("Modèle enregistré"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["gl-recurring"] }); withCatalog("gl", () => toast.success(tr("gl:messages.template_saved"))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }
@@ -90,7 +92,7 @@ export function useRunRecurring() {
       for (const k of ["gl-recurring", ...AFTER_POSTING]) qc.invalidateQueries({ queryKey: [k] });
       const generated = rows.filter((r) => r.action === "generate").length;
       const reversed = rows.filter((r) => r.action === "reverse").length;
-      toast.success(`${generated} écriture(s) générée(s), ${reversed} extourne(s) passée(s)`);
+      withCatalog("gl", () => toast.success(tr("gl:messages.recurring_run", { generated, reversed })));
     },
     onError: (e: Error) => toast.error(e.message),
   });

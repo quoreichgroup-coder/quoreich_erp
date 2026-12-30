@@ -4,6 +4,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
 import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 import { readEntries } from "@/hooks/use-gl-entry-list";
 import { RECENT_LIMIT, scopeQuery, type EntryScope } from "@/lib/gl-entry-scope";
 
@@ -110,8 +111,8 @@ export function useCreateJournalEntry() {
     },
     onSuccess: (data: any) => {
       for (const k of [...AFTER_DECISION, "gl-batches"]) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(data?.replayed ? `Écriture ${data.entry_number} déjà enregistrée : aucun doublon créé`
-        : data?.approval_status === "submitted" ? `Écriture ${data.entry_number} soumise à approbation` : "Écriture comptable créée");
+      withCatalog("gl", () => toast.success(data?.replayed ? tr("gl:messages.entry_replayed", { number: data.entry_number })
+        : data?.approval_status === "submitted" ? tr("gl:messages.entry_number_submitted", { number: data.entry_number }) : tr("gl:messages.entry_created")));
     },
     onError: (err: any) => toast.error(err.message),
   });
@@ -160,7 +161,7 @@ export function useUpdateJournalEntry() {
     },
     onSuccess: (data: any) => {
       refreshDrafts(qc);
-      toast.success(tr(data?.status === "posted" ? "gl:entries.draft_posted" : data?.approval_status === "submitted" ? "gl:entries.draft_submitted" : "gl:entries.draft_saved", { number: data?.piece_number }));
+      withCatalog("gl", () => toast.success(tr(data?.status === "posted" ? "gl:entries.draft_posted" : data?.approval_status === "submitted" ? "gl:entries.draft_submitted" : "gl:entries.draft_saved", { number: data?.piece_number })));
     },
     onError: (e: Error) => { toast.error(e.message); },
   });
@@ -174,7 +175,7 @@ export function useDeleteJournalEntry() {
       const { error } = await (supabase as any).rpc("delete_journal_entry", { _id: id });
       if (error) throw new Error(error.message);
     },
-    onSuccess: () => { refreshDrafts(qc); toast.success(tr("gl:entries.draft_deleted")); },
+    onSuccess: () => { refreshDrafts(qc); withCatalog("gl", () => toast.success(tr("gl:entries.draft_deleted"))); },
     onError: (e: Error) => { toast.error(e.message); },
   });
 }
@@ -189,7 +190,7 @@ export function useSubmitJournalEntry() {
       if (error) throw error;
       return data;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["journal-entries"] }); toast.success("Écriture soumise à approbation"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["journal-entries"] }); withCatalog("gl", () => toast.success(tr("gl:messages.entry_submitted"))); },
     onError: (e: any) => toast.error(e.message),
   });
 }
@@ -215,7 +216,7 @@ export function useDecideJournalEntry() {
     mutationFn: decideJournalEntry,
     onSuccess: (_d, v) => {
       for (const k of AFTER_DECISION) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(v.approve ? "Écriture approuvée et comptabilisée" : "Écriture rejetée");
+      withCatalog("gl", () => toast.success(v.approve ? tr("gl:messages.entry_approved") : tr("gl:messages.entry_rejected")));
     },
     onError: (e: any) => toast.error(e.message),
   });

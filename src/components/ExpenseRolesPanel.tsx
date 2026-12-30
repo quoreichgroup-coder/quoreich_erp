@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { formatDateTime } from "@/lib/locale-format";
 import { Table } from "@/components/ui/table";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
 import { useId, useMemo, useState } from "react";
@@ -25,6 +27,7 @@ import { exportToPDF } from "@/lib/pdf-export";
 const PAGE_SIZE = 15;
 
 export function ExpenseRolesPanel() {
+  const { t } = useTranslation("grc");
   const designFieldId = useId();
   const { data: users = [] } = useTenantProfiles();
   const { data: rolesByUser } = useTenantExpenseRoles();
@@ -32,7 +35,7 @@ export function ExpenseRolesPanel() {
   const assign = useAssignExpenseRole();
   const perms = useMyExpenseRoles();
   const canExport = canDo(perms, "export");
-  const exportTip = actionTooltip(perms, "export", "Exporter l'audit");
+  const exportTip = actionTooltip(perms, "export", t("roles.export_audit"));
 
   const [pending, setPending] = useState<{
     target_user: string; role: ExpenseRole; action: "grant" | "revoke";
@@ -78,14 +81,14 @@ export function ExpenseRolesPanel() {
     if (!canExport) return;
     exportToPDF({
       filename: `expense-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
-      title: "Audit — Rôles Notes de frais",
-      subtitle: `${filteredAudit.length} ligne(s)`,
+      title: t("roles.audit_title", { module: t("roles.module_expenses") }),
+      subtitle: t("shared.lines", { count: filteredAudit.length }),
       columns: [
-        { key: "date", header: "Date", format: (r: any) => new Date(r.created_at).toLocaleString("fr-FR") },
-        { key: "action", header: "Action", format: (r: any) => r.action },
-        { key: "role", header: "Rôle", format: (r: any) => r.role ?? "" },
-        { key: "user", header: "Utilisateur cible", format: (r: any) => users.find((u) => u.id === r.target_user_id)?.full_name || r.target_user_id || "" },
-        { key: "reason", header: "Motif", format: (r: any) => r.reason ?? "" },
+        { key: "date", header: t("shared.date"), format: (r: any) => formatDateTime(r.created_at, undefined, undefined, true) },
+        { key: "action", header: t("shared.action"), format: (r: any) => (r.action === "grant" ? t("roles.grant") : t("roles.revoke")) },
+        { key: "role", header: t("roles.role"), format: (r: any) => (ROLE_LABELS as Record<string, string>)[r.role] ?? r.role ?? "" },
+        { key: "user", header: t("roles.target_user"), format: (r: any) => users.find((u) => u.id === r.target_user_id)?.full_name || r.target_user_id || "" },
+        { key: "reason", header: t("shared.reason"), format: (r: any) => r.reason ?? "" },
       ],
       rows: filteredAudit as any[],
     });
@@ -99,24 +102,24 @@ export function ExpenseRolesPanel() {
         <div className="px-4 py-3 border-b border-border flex items-center justify-between flex-wrap">
           <div className="flex items-center gap-2">
             <Receipt className="w-4 h-4 text-primary" />
-            <h3 className="text-sm font-medium text-foreground">Attribution des rôles Notes de frais</h3>
+            <h3 className="text-sm font-medium text-foreground">{t("roles.assignment", { module: t("roles.module_expenses") })}</h3>
           </div>
           <Button variant="outline" size="sm" className="h-7 text-[11px] gap-1" onClick={() => setShowAudit(true)}>
-            <History className="w-3 h-3" /> Audit ({audit.length})
+            <History className="w-3 h-3" /> {t("roles.audit_button", { n: audit.length })}
           </Button>
         </div>
 
-        <Table aria-label="Attributions des rôles Notes de frais" className="w-full text-xs">
+        <Table aria-label={t("roles.assignments_module", { module: t("roles.module_expenses") })} className="w-full text-xs">
           <thead>
             <tr className="border-b border-border bg-muted/50">
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Utilisateur</th>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Rôles</th>
-              <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">Ajouter</th>
+              <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">{t("roles.user")}</th>
+              <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">{t("shared.roles")}</th>
+              <th className="text-left px-4 py-2 font-medium text-muted-foreground uppercase tracking-wider">{t("roles.add")}</th>
             </tr>
           </thead>
           <tbody>
             {users.length === 0 && (
-              <tr><td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">Aucun utilisateur dans l'organisation</td></tr>
+              <tr><td colSpan={3} className="px-4 py-6 text-center text-muted-foreground">{t("roles.no_user")}</td></tr>
             )}
             {users.map((u) => {
               const userRoles = (rolesByUser?.get(u.id) ?? []) as ExpenseRole[];
@@ -125,7 +128,7 @@ export function ExpenseRolesPanel() {
               const pendingRole = isRowPending ? assign.variables?.role : undefined;
               return (
                 <tr key={u.id} className={`border-b border-border/50 hover:bg-muted/20 ${isRowPending ? "opacity-70" : ""}`}>
-                  <td className="px-4 py-2.5 font-medium text-foreground">{u.full_name || "Sans nom"}</td>
+                  <td className="px-4 py-2.5 font-medium text-foreground">{u.full_name || t("roles.unnamed")}</td>
                   <td className="px-4 py-2.5">
                     <div className="flex flex-wrap gap-1">
                       {userRoles.length === 0 && <span className="text-muted-foreground italic">—</span>}
@@ -141,19 +144,19 @@ export function ExpenseRolesPanel() {
                                 userName: u.full_name || "", roleLabel: ROLE_LABELS[r] ?? r,
                               })}
                               className="hover:text-destructive disabled:opacity-50"
-                              aria-label={`Révoquer ${ROLE_LABELS[r] ?? r}`}
+                              aria-label={t("roles.revoke_named", { role: ROLE_LABELS[r] ?? r })}
                             ><X className="w-2.5 h-2.5" /></Button>
                           </Badge>
                         );
                       })}
                       {isRowPending && (
-                        <span className="text-[10px] text-muted-foreground italic" role="status">Enregistrement…</span>
+                        <span className="text-[10px] text-muted-foreground italic" role="status">{t("roles.saving")}</span>
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-2.5">
                     {available.length > 0 && (
-                      <select aria-label={`Attribuer un rôle à ${u.full_name || u.id}`}
+                      <select aria-label={t("roles.assign_to", { user: u.full_name || u.id })}
                         className="h-7 text-xs rounded border border-input bg-background px-2 disabled:opacity-50"
                         defaultValue=""
                         disabled={isRowPending}
@@ -164,7 +167,7 @@ export function ExpenseRolesPanel() {
                             e.target.value = "";
                             return setPending({
                               target_user: u.id, role: val, action: "grant",
-                              userName: u.full_name || "", roleLabel: `${ROLE_LABELS[val]} (⚠ SoD)`,
+                              userName: u.full_name || "", roleLabel: t("roles.sod_warning", { role: ROLE_LABELS[val] }),
                             });
                           }
                           setPending({
@@ -174,12 +177,12 @@ export function ExpenseRolesPanel() {
                           e.target.value = "";
                         }}
                       >
-                        <option value="">+ Attribuer…</option>
+                        <option value="">{t("roles.choose")}</option>
                         {available.map((r) => {
                           const conflict = violatesExpenseSoD(userRoles, r);
                           return (
                             <option key={r} value={r} disabled={conflict}>
-                              {ROLE_LABELS[r]}{conflict ? " — bloqué SoD" : ""}
+                              {conflict ? t("roles.sod_blocked", { role: ROLE_LABELS[r] }) : ROLE_LABELS[r]}
                             </option>
                           );
                         })}
@@ -196,22 +199,22 @@ export function ExpenseRolesPanel() {
       <Dialog open={!!pending} onOpenChange={(o) => { if (!o) { setPending(null); setReason(""); } }}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{pending?.action === "grant" ? "Attribuer le rôle" : "Révoquer le rôle"}</DialogTitle>
+            <DialogTitle>{pending?.action === "grant" ? t("roles.assign_title") : t("roles.revoke_title")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 text-xs">
-            <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || "utilisateur"}</strong></p>
+            <p><strong>{pending?.roleLabel}</strong> → <strong>{pending?.userName || t("roles.user_fallback")}</strong></p>
             <div>
-              <Label htmlFor={`${designFieldId}-0`} className="text-xs">Motif {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
-              <Input id={`${designFieldId}-0`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif / contexte (audit)" className="h-8 text-xs" />
+              <Label htmlFor={`${designFieldId}-0`} className="text-xs">{t("shared.reason")} {pending?.action === "revoke" && <span className="text-destructive">*</span>}</Label>
+              <Input id={`${designFieldId}-0`} value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t("roles.reason_placeholder")} className="h-8 text-xs" />
             </div>
             <p className="text-[11px] text-muted-foreground">
-              SoD : Saisie et Approbateur sont mutuellement exclusifs.
+              {t("roles.sod", { hint: t("roles.sod_expenses") })}
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => { setPending(null); setReason(""); }}>Annuler</Button>
+            <Button variant="outline" size="sm" onClick={() => { setPending(null); setReason(""); }}>{t("common:actions.cancel")}</Button>
             <Button size="sm" onClick={submit} disabled={assign.isPending || (pending?.action === "revoke" && !reason.trim())}>
-              {assign.isPending ? "Enregistrement…" : "Confirmer"}
+              {assign.isPending ? t("roles.saving") : t("roles.confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -219,40 +222,40 @@ export function ExpenseRolesPanel() {
 
       <Dialog open={showAudit} onOpenChange={(o) => { setShowAudit(o); if (!o) setPage(0); }}>
         <DialogContent className="max-w-3xl">
-          <DialogHeader><DialogTitle>Audit — Rôles Notes de frais</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{t("roles.audit_title", { module: t("roles.module_expenses") })}</DialogTitle></DialogHeader>
           <div className="flex flex-wrap items-end gap-2 pb-2 border-b border-border">
             <div className="space-y-1">
-              <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">Utilisateur</Label>
+              <Label htmlFor={`${designFieldId}-1`} className="text-[10px] uppercase text-muted-foreground">{t("roles.user")}</Label>
               <Select value={fUser} onValueChange={(v) => { setFUser(v); setPage(0); }}>
                 <SelectTrigger id={`${designFieldId}-1`} className="h-8 text-xs w-[180px] max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Tous</SelectItem>
+                  <SelectItem value="all">{t("common:table.all")}</SelectItem>
                   {users.map((u) => <SelectItem key={u.id} value={u.id}>{u.full_name || u.id.slice(0, 8)}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${designFieldId}-2`} className="text-[10px] uppercase text-muted-foreground">Action</Label>
+              <Label htmlFor={`${designFieldId}-2`} className="text-[10px] uppercase text-muted-foreground">{t("shared.action")}</Label>
               <Select value={fAction} onValueChange={(v) => { setFAction(v); setPage(0); }}>
                 <SelectTrigger id={`${designFieldId}-2`} className="h-8 text-xs w-[140px] max-w-full"><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">Toutes</SelectItem>
-                  <SelectItem value="grant">Attribution</SelectItem>
-                  <SelectItem value="revoke">Révocation</SelectItem>
+                  <SelectItem value="all">{t("roles.all_actions")}</SelectItem>
+                  <SelectItem value="grant">{t("roles.grant")}</SelectItem>
+                  <SelectItem value="revoke">{t("roles.revoke")}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${designFieldId}-3`} className="text-[10px] uppercase text-muted-foreground">Du</Label>
+              <Label htmlFor={`${designFieldId}-3`} className="text-[10px] uppercase text-muted-foreground">{t("roles.from")}</Label>
               <Input id={`${designFieldId}-3`} type="date" value={fFrom} onChange={(e) => { setFFrom(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
             </div>
             <div className="space-y-1">
-              <Label htmlFor={`${designFieldId}-4`} className="text-[10px] uppercase text-muted-foreground">Au</Label>
+              <Label htmlFor={`${designFieldId}-4`} className="text-[10px] uppercase text-muted-foreground">{t("roles.to")}</Label>
               <Input id={`${designFieldId}-4`} type="date" value={fTo} onChange={(e) => { setFTo(e.target.value); setPage(0); }} className="h-8 text-xs w-[140px] max-w-full" />
             </div>
             {activeCount > 0 && (
               <Button variant="ghost" size="sm" className="h-8 text-xs gap-1" onClick={resetFilters}>
-                <X className="w-3 h-3" /> Effacer ({activeCount})
+                <X className="w-3 h-3" /> {t("roles.clear", { n: activeCount })}
               </Button>
             )}
             <Button
@@ -264,20 +267,20 @@ export function ExpenseRolesPanel() {
                 exportToCSV(
                   filteredAudit.map((r) => ({
                     date: new Date(r.created_at).toISOString(),
-                    action: r.action, role: r.role,
+                    action: r.action === "grant" ? t("roles.grant") : t("roles.revoke"), role: (ROLE_LABELS as Record<string, string>)[r.role] ?? r.role,
                     target_user: users.find((u) => u.id === r.target_user_id)?.full_name || r.target_user_id || "",
                     reason: r.reason ?? "",
                   })),
                   [
-                    { key: "date", header: "Date" }, { key: "action", header: "Action" },
-                    { key: "role", header: "Rôle" }, { key: "target_user", header: "Utilisateur cible" },
-                    { key: "reason", header: "Motif" },
+                    { key: "date", header: t("shared.date") }, { key: "action", header: t("shared.action") },
+                    { key: "role", header: t("roles.role") }, { key: "target_user", header: t("roles.target_user") },
+                    { key: "reason", header: t("shared.reason") },
                   ],
                   `expense-role-audit-${new Date().toISOString().slice(0, 10)}`,
                 );
               }}
             >
-              {canExport ? <Download className="w-3 h-3" /> : <Lock className="w-3 h-3" />} Exporter (CSV)
+              {canExport ? <Download className="w-3 h-3" /> : <Lock className="w-3 h-3" />} {t("roles.export_csv")}
             </Button>
             <Button
               variant="outline" size="sm" className="h-8 text-xs gap-1"
@@ -285,36 +288,36 @@ export function ExpenseRolesPanel() {
               aria-label={exportTip} title={exportTip}
               onClick={exportAuditPDF}
             >
-              {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} Export PDF
+              {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} {t("roles.export_pdf")}
             </Button>
           </div>
           <div className="max-h-[55vh] overflow-auto">
-            <Table aria-label="Historique des rôles Notes de frais" className="w-full text-xs min-w-[28rem]">
+            <Table aria-label={t("roles.history_module", { module: t("roles.module_expenses") })} className="w-full text-xs min-w-[28rem]">
               <thead>
                 <tr className="border-b border-border bg-muted/50">
-                  <th className="text-left px-3 py-2">Date</th>
-                  <th className="text-left px-3 py-2">Action</th>
-                  <th className="text-left px-3 py-2">Rôle</th>
-                  <th className="text-left px-3 py-2">Utilisateur cible</th>
-                  <th className="text-left px-3 py-2">Motif</th>
+                  <th className="text-left px-3 py-2">{t("shared.date")}</th>
+                  <th className="text-left px-3 py-2">{t("shared.action")}</th>
+                  <th className="text-left px-3 py-2">{t("roles.role")}</th>
+                  <th className="text-left px-3 py-2">{t("roles.target_user")}</th>
+                  <th className="text-left px-3 py-2">{t("shared.reason")}</th>
                 </tr>
               </thead>
               <tbody>
                 {pageRows.length === 0 && (
                   <tr><td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
                     {filteredAudit.length === 0 && audit.length > 0
-                      ? "Aucune action ne correspond aux filtres"
-                      : "Aucune action enregistrée"}
+                      ? t("roles.no_match")
+                      : t("roles.no_action")}
                   </td></tr>
                 )}
                 {pageRows.map((row) => {
                   const u = users.find((x) => x.id === row.target_user_id);
                   return (
                     <tr key={row.id} className="border-b border-border/50">
-                      <td className="px-3 py-2 whitespace-nowrap">{new Date(row.created_at).toLocaleString("fr-FR")}</td>
+                      <td className="px-3 py-2 whitespace-nowrap">{formatDateTime(row.created_at, undefined, undefined, true)}</td>
                       <td className="px-3 py-2">
                         <Badge variant={row.action === "grant" ? "default" : "destructive"} className="text-[10px]">
-                          {row.action === "grant" ? "Attribution" : "Révocation"}
+                          {row.action === "grant" ? t("roles.grant") : t("roles.revoke")}
                         </Badge>
                       </td>
                       <td className="px-3 py-2">{ROLE_LABELS[row.role as ExpenseRole] ?? row.role}</td>
@@ -329,11 +332,11 @@ export function ExpenseRolesPanel() {
           {totalPages > 1 && (
             <div className="flex items-center justify-between pt-2 border-t border-border text-xs flex-wrap">
               <span className="text-muted-foreground">
-                Page {safePage + 1} / {totalPages} — {filteredAudit.length} ligne(s)
+                {t("roles.page_lines", { page: safePage + 1, total: totalPages, count: filteredAudit.length })}
               </span>
               <div className="flex gap-1 flex-wrap">
-                <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Précédent</Button>
-                <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>Suivant</Button>
+                <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>{t("roles.previous")}</Button>
+                <Button variant="outline" size="sm" className="h-7 text-xs" disabled={safePage >= totalPages - 1} onClick={() => setPage(safePage + 1)}>{t("roles.next")}</Button>
               </div>
             </div>
           )}

@@ -1,5 +1,7 @@
 # Contrats et échéances RH
 
+English version: [hr-contract-expiry.en.md](hr-contract-expiry.en.md).
+
 Dans Employés, ouvrir **Contrats et échéances**. Le registre est documentaire : enregistrer un contrat ne modifie ni la date de sortie du salarié ni son calcul de paie. Les changements d'emploi restent des mouvements datés soumis à approbation.
 
 1. Choisir le salarié : la date d'embauche préremplit le début ; la corriger selon le document signé.

@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,7 +70,7 @@ export function useSaveRfqSettings() {
   return useMutation({
     mutationFn: async (s: any) => isApiEnabled() ? apiPut(`${P}/rfq-settings`, s)
       : check(db.from("rfq_settings").upsert({ tenant_id: await fetchTenantId(), ...s, updated_at: new Date().toISOString() })),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["rfq-settings"] }); toast.success("Réglages des demandes de prix enregistrés"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["rfq-settings"] }); toast.success(tr("procurement:rfq.request_quotation_settings_saved")); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

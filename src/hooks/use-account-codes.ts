@@ -5,6 +5,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { supabase } from "@/integrations/supabase/client";
 import { FREE_CODES, type CodeSettings } from "@/lib/account-code";
 import { tr } from "@/i18n";
+import { withCatalog } from "@/lib/catalog-message";
 
 /* Numérotation des comptes généraux (V531 à V533) : longueur de la société, complément contrôlé d'un plan existant. */
 export type CompletionRow = { account_id: string; old_code: string; new_code: string; name: string; action: "same" | "complete"; problem: string | null };
@@ -44,7 +45,7 @@ export function useSaveCodeSettings() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["gl-code-settings"] });
       qc.invalidateQueries({ queryKey: ["chart-issues"] });
-      toast.success(tr("gl:numbering.saved"));
+      withCatalog("gl", () => toast.success(tr("gl:numbering.saved")));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -69,7 +70,7 @@ export function useCompletionAction<V>(name: string, args: (v: V) => Record<stri
   return useMutation({
     mutationFn: (v: V) => codeRpc<any>(name, args(v)),
     // Un numéro de compte s'affiche dans tous les modules : tout ce qui est en mémoire est relu.
-    onSuccess: (d) => { qc.invalidateQueries(); toast.success(ok(d)); },
+    onSuccess: (d) => { qc.invalidateQueries(); withCatalog("gl", () => toast.success(ok(d))); },
     onError: (e: Error) => toast.error(e.message),
   });
 }

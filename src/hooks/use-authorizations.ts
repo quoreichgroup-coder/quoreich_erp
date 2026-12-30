@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,7 +28,7 @@ async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T>
 async function checkTouched(p: PromiseLike<{ data: unknown[] | null; error: unknown }>): Promise<void> {
   const rows = await check(p);
   if (!rows || rows.length === 0) {
-    throw new Error("Modification refusée : élément introuvable ou droits insuffisants dans la société courante");
+    throw new Error(tr("platform:common.update_refused"));
   }
 }
 
@@ -109,7 +110,7 @@ export function useCreateRole() {
       }
     }
     return created;
-  }, "Rôle créé");
+  }, tr("platform:authorizations.toast.role_created"));
 }
 
 export function useUpdateRole() {
@@ -118,7 +119,7 @@ export function useUpdateRole() {
     return checkTouched(db.from("erp_roles")
       .update({ name: r.name.trim(), description: r.description?.trim() || null, ...(r.active ? { needs_review: false } : {}) })
       .eq("id", r.id).eq("is_system", false).select("id"));
-  }, "Rôle enregistré");
+  }, tr("platform:authorizations.toast.role_saved"));
 }
 
 /** Fixe atomiquement la liste complète des droits d'un rôle, sauf Administrateur. */
@@ -126,14 +127,14 @@ export function useSetRolePermissions() {
   return useMatrixMutation(async (r: { id: string; permissions: string[]; current: string[] }) => {
     if (isApiEnabled()) return apiPut(`/api/v1/authorizations/roles/${r.id}/permissions`, { permissions: r.permissions });
     return check(db.rpc("set_erp_role_permissions", { _role: r.id, _permissions: r.permissions }));
-  }, "Droits enregistrés");
+  }, tr("platform:authorizations.toast.rights_saved"));
 }
 
 export function useDeleteRole() {
   return useMatrixMutation(async (id: string) => {
     if (isApiEnabled()) return apiDelete(`/api/v1/authorizations/roles/${id}`);
     return checkTouched(db.from("erp_roles").delete().eq("id", id).eq("is_system", false).select("id"));
-  }, "Rôle supprimé");
+  }, tr("platform:authorizations.toast.role_deleted"));
 }
 
 export function useAssignRole() {
@@ -142,12 +143,12 @@ export function useAssignRole() {
     const { data: auth } = await supabase.auth.getUser();
     return check(db.from("user_role_assignments")
       .insert({ user_id: a.userId, role_id: a.roleId, tenant_id: await fetchTenantId(), assigned_by: auth.user?.id }).select("id"));
-  }, "Rôle affecté");
+  }, tr("platform:authorizations.toast.role_assigned"));
 }
 
 export function useRevokeRole() {
   return useMatrixMutation(async (a: { userId: string; roleId: string }) => {
     if (isApiEnabled()) return apiDelete(`/api/v1/authorizations/assignments/${a.userId}/${a.roleId}`);
     return checkTouched(db.from("user_role_assignments").delete().eq("user_id", a.userId).eq("role_id", a.roleId).select("id"));
-  }, "Rôle retiré");
+  }, tr("platform:authorizations.toast.role_revoked"));
 }

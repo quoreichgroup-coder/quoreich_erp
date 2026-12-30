@@ -5,6 +5,9 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import type { ConsolidatedKpiRow } from "@/hooks/use-consolidated-cfo";
+import { formatNumber } from "@/lib/locale-format";
+import { useTranslation } from "react-i18next";
+import { tr } from "@/i18n";
 
 type Props = {
   open: boolean;
@@ -19,12 +22,13 @@ type Props = {
 
 const fmt = (v: number, ccy: string, money: boolean) =>
   money
-    ? `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(v)} ${ccy}`
-    : new Intl.NumberFormat("fr-FR").format(v);
+    ? `${formatNumber(v, { maximumFractionDigits: 0 })} ${ccy}`
+    : formatNumber(v, { maximumFractionDigits: 3 });
 
 export function KpiDrilldownDialog({
   open, onOpenChange, kpiKey, kpiLabel, isMoney, rows, source, onCloseAutoFocus,
 }: Props) {
+  useTranslation("pilotage");
   const total = kpiKey ? rows.reduce((s, r) => s + Number(r[kpiKey] ?? 0), 0) : 0;
   const currencies = Array.from(new Set(rows.map((r) => r.currency)));
   const ccy = currencies.length === 1 ? currencies[0] : "MIX";
@@ -33,20 +37,20 @@ export function KpiDrilldownDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl" data-testid="kpi-drilldown" aria-modal="true" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
-          <DialogTitle>Décomposition — {kpiLabel}</DialogTitle>
+          <DialogTitle>{tr("pilotage:breakdown.title", { kpi: kpiLabel })}</DialogTitle>
           <DialogDescription>
-            Source de données&nbsp;: <span className="font-mono text-xs">{source}</span>
+            {tr("pilotage:breakdown.source")} <span className="font-mono text-xs">{source}</span>
           </DialogDescription>
         </DialogHeader>
         {kpiKey && (
           <div className="overflow-x-auto">
-            <Table aria-label="Détail de l’indicateur">
+            <Table aria-label={tr("pilotage:breakdown.table")}>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Société</TableHead>
-                  <TableHead>Devise</TableHead>
+                  <TableHead>{tr("pilotage:shared.company")}</TableHead>
+                  <TableHead>{tr("pilotage:shared.currency")}</TableHead>
                   <TableHead className="text-right">{kpiLabel}</TableHead>
-                  <TableHead className="text-right">Part</TableHead>
+                  <TableHead className="text-right">{tr("pilotage:breakdown.share")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -67,7 +71,7 @@ export function KpiDrilldownDialog({
                   );
                 })}
                 <TableRow className="bg-muted/40 font-semibold">
-                  <TableCell colSpan={2}>Total consolidé</TableCell>
+                  <TableCell colSpan={2}>{tr("pilotage:shared.consolidated_total")}</TableCell>
                   <TableCell className="text-right tabular-nums">{fmt(total, ccy, isMoney)}</TableCell>
                   <TableCell className="text-right">100%</TableCell>
                 </TableRow>
