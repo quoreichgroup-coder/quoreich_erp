@@ -18,6 +18,8 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   await page.goto("/procurement/transactions");
   await verifierSocieteE2E(page);
   await page.getByRole("tab", { name: /Commandes fournisseurs/ }).click();
+  // La liste se lit une fois chargée : comptée trop tôt, elle faisait finir le parcours avant la répartition des frais.
+  await expect(page.getByTestId("purchase-order-row").first()).toBeVisible();
   const recue = page.locator("tr").filter({ hasText: "Reçue" }).filter({ hasNotText: "partiellement" }).first();
   const disponible = await recue.count();
   const fournisseur = disponible ? (await recue.locator("td").nth(2).innerText()).trim() : "";

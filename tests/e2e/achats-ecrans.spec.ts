@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 
 /*
@@ -93,4 +94,36 @@ test("tableau de bord : la commande s'ouvre dans Transactions, les brouillons ne
   await page.getByRole("button", { name: "BC-2026-00002", exact: true }).click();
   await expect(page).toHaveURL(/procurement\/transactions\?tab=po&po=po2$/);
   await expect(page.getByRole("dialog")).toContainText("BC-2026-00002");
+});
+
+/** Valeurs d'un fichier de traduction, à plat. */
+const valeurs = (langue: string): string[] => ["procurement", "documents", "common", "maintenance", "payables"].flatMap((ns) => {
+  const lire = (o: unknown): string[] => typeof o === "string" ? [o] : Object.values(o as object).flatMap(lire);
+  return lire(JSON.parse(readFileSync(`src/i18n/locales/${langue}/${ns}.json`, "utf8")));
+});
+
+for (const largeur of [390, 1440]) test(`écrans d'achat en anglais à ${largeur}px`, async ({ page }) => {
+  test.setTimeout(120_000);
+  const anglais = new Set(valeurs("en"));
+  const francais = new Set(valeurs("fr").filter((v) => !anglais.has(v) && /\p{L}{3}/u.test(v)));
+  await page.setViewportSize({ width: largeur, height: 900 });
+  await page.route(/\/rest\/v1\/rpc\/my_language_context/, (r) => r.fulfill({ json: { language: "en", locale: "en-GB", timezone: "Africa/Ouagadougou", source_language: "fr", user_language: "en", user_locale: "en-GB",
+    tenant_language: "fr", tenant_locale: "fr-BF", allowed_languages: ["fr", "en"], tenant_languages: [] } }));
+  const chemins = ["/procurement", ...["requisitions", "rfq", "po&po=po2", "gr", "returns", "followup", "imports", "posting"].map((t) => `/procurement/transactions?tab=${t}`),
+    ...["summary", "goods", "tracking", "costs", "documents"].map((s) => `/procurement/transactions?tab=imports&file=f1&section=${s}`)];
+  for (const chemin of chemins) {
+    await page.goto(chemin);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator(chemin.includes("file=") ? "[data-testid=import-file-detail]" : "h1").first()).toBeVisible();
+    await expect(page.getByText(/^(Chargement|Loading)…$/)).toHaveCount(0);
+    await sansDebordement(page);
+    const lus = await page.evaluate(() => {
+      const vus = new Set<string>(), w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) if (!/^(SCRIPT|STYLE)$/.test(w.currentNode.parentElement!.tagName)) vus.add(w.currentNode.textContent!.trim());
+      for (const e of document.querySelectorAll("[aria-label],[placeholder],[title]")) for (const a of ["aria-label", "placeholder", "title"]) vus.add(e.getAttribute(a)?.trim() ?? "");
+      return [...vus].filter(Boolean);
+    });
+    expect.soft(lus.filter((t) => francais.has(t)), `${chemin} : textes restés en français`).toEqual([]);
+    expect.soft(lus.filter((t) => /^(procurement|maintenance|common|documents|payables)[:.][a-z_.]+$/.test(t)), `${chemin} : clés brutes`).toEqual([]);
+  }
 });
