@@ -1,4 +1,4 @@
-import { appConfirm } from "@/lib/app-dialogs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useRef, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
@@ -17,16 +17,21 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Plus, Download, FileDown, X, Archive, UserCog, MoveRight } from "lucide-react";
 import {
   useCrmOpportunities, useUpsertOpportunity, useUpdateOpportunityStage,
-  useMyCrmRoles, useCrmContacts, useBulkUpdateOpportunities, useConvertedQuotationIds,
+  useMyCrmRoles, useCrmContacts, useBulkUpdateOpportunities, useConvertedQuotationIds, useCrmSettings,
   type CrmOpportunity,
 } from "@/hooks/use-crm-data";
 import {
   CRM_STAGES, STAGE_LABELS, STAGE_DEFAULT_PROBABILITY,
-  actionTooltip, maskAmount, type CrmStage,
+  actionTooltip, isClosedStage, opportunityAmount, pipelineTotals, type CrmStage,
 } from "@/lib/crm-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { assertBulkAllowed, type CrmBulkAction } from "@/lib/crm-bulk-actions";
+import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
+import { PipelineAmount } from "@/components/crm/PipelineAmount";
+import { currencyChoices, useExchangeRates } from "@/hooks/use-exchange-rates";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { formatDate } from "@/lib/locale-format";
 import { toast } from "sonner";
 import OpportunityDetailDialog from "@/components/OpportunityDetailDialog";
 import { useTranslation } from "react-i18next";
@@ -40,17 +45,20 @@ export default function CrmOpportunities() {
   const upsert = useUpsertOpportunity();
   const updateStage = useUpdateOpportunityStage();
   const bulk = useBulkUpdateOpportunities();
+  const { data: settings } = useCrmSettings();
+  const base = useTenantCurrency();
+  const { data: rates = [] } = useExchangeRates();
 
   const [detailId, setDetailId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkAssignTo, setBulkAssignTo] = useState("");
+  const [bulkAssignTo, setBulkAssignTo] = useState<string | null>(null);
   const [filterConv, setFilterConv] = useState<"all" | "quote" | "so" | "none">("all");
   const [createOpen, setCreateOpen] = useState(false);
   const createTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [createDraft, setCreateDraft] = useState({
-    name: "", contactId: "none", stage: "lead" as CrmStage, amount: "0", currency: "XOF",
-    probability: STAGE_DEFAULT_PROBABILITY.lead, expectedCloseDate: "", notes: "",
+    name: "", contactId: "none", stage: "lead" as CrmStage, amount: "", currency: "",
+    probability: String(STAGE_DEFAULT_PROBABILITY.lead), expectedCloseDate: "", notes: "",
   });
 
   function toggleSelect(id: string) {
@@ -92,45 +100,48 @@ export default function CrmOpportunities() {
     return map;
   }, [visibleOpps]);
 
-  function handleDrop(stage: CrmStage) {
-    if (!draggedId || !perms.canEdit) { setDraggedId(null); return; }
-    const opp = opps.find((o) => o.id === draggedId);
-    if (opp && opp.stage !== stage) {
-      updateStage.mutate({ id: draggedId, stage, probability: STAGE_DEFAULT_PROBABILITY[stage] });
-    }
+  /** Motif de perte demandé seulement quand la société l'exige ; null = l'utilisateur renonce. */
+  async function lostReason(stage: CrmStage): Promise<{ lost_reason?: string } | null> {
+    if (stage !== "lost" || !(settings?.lost_reason_required ?? true)) return {};
+    const lost_reason = (await appPrompt(tr("crm:opportunities.lost_reason_prompt")))?.trim();
+    return lost_reason ? { lost_reason } : null;
+  }
+
+  async function handleDrop(stage: CrmStage) {
+    const opp = perms.canEdit ? opps.find((o) => o.id === draggedId) : undefined;
     setDraggedId(null);
+    if (!opp || opp.stage === stage) return;
+    if (isClosedStage(opp.stage)) { toast.error(tr("crm:opportunities.closed_locked")); return; }
+    const reason = await lostReason(stage);
+    if (reason) updateStage.mutate({ id: opp.id, stage, ...reason });
   }
 
   function handleCreate() {
     if (!perms.canCreate) return;
-    setCreateDraft({ name: "", contactId: "none", stage: "lead", amount: "0", currency: "XOF", probability: STAGE_DEFAULT_PROBABILITY.lead, expectedCloseDate: "", notes: "" });
+    setCreateDraft({ name: "", contactId: "none", stage: "lead", amount: "", currency: "", probability: String(STAGE_DEFAULT_PROBABILITY.lead), expectedCloseDate: "", notes: "" });
     setCreateOpen(true);
   }
 
   function handleCreateSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const amount = Number(createDraft.amount);
-    const currency = createDraft.currency.trim().toUpperCase();
+    const probability = Number(createDraft.probability);
     if (!perms.canCreate || !createDraft.name.trim()) return;
-    if (perms.canViewSensitive && (!Number.isFinite(amount) || amount < 0)) {
+    if (!Number.isFinite(amount) || amount < 0) {
       toast.error(tr("crm:opportunities.error_amount"));
       return;
     }
-    if (!Number.isInteger(createDraft.probability) || createDraft.probability < 0 || createDraft.probability > 100) {
+    if (createDraft.probability === "" || !Number.isInteger(probability) || probability < 0 || probability > 100) {
       toast.error(tr("crm:opportunities.error_probability"));
-      return;
-    }
-    if (!/^[A-Z]{3}$/.test(currency)) {
-      toast.error(tr("crm:opportunities.error_currency"));
       return;
     }
     upsert.mutate({
       name: createDraft.name.trim(),
       contact_id: createDraft.contactId === "none" ? null : createDraft.contactId,
       stage: createDraft.stage,
-      amount: perms.canViewSensitive ? amount : 0,
-      currency,
-      probability: createDraft.probability,
+      amount,
+      ...(createDraft.currency ? { currency: createDraft.currency } : {}),
+      probability,
       expected_close_date: createDraft.expectedCloseDate || null,
       notes: createDraft.notes.trim() || null,
     }, { onSuccess: () => setCreateOpen(false) });
@@ -142,7 +153,7 @@ export default function CrmOpportunities() {
       visibleOpps.map((o) => ({
         name: o.name,
         stage: STAGE_LABELS[o.stage as CrmStage] ?? o.stage,
-        amount: perms.canViewSensitive ? o.amount : "•••",
+        amount: o.amount_visible ? o.amount : opportunityAmount(o),
         currency: o.currency, probability: o.probability,
         expected_close_date: o.expected_close_date ?? "",
         status: o.status,
@@ -166,7 +177,7 @@ export default function CrmOpportunities() {
       columns: [
         { key: "name", header: tr("crm:shared.name") },
         { key: "stage", header: tr("crm:shared.stage"), format: (r) => STAGE_LABELS[(r as CrmOpportunity).stage as CrmStage] ?? (r as CrmOpportunity).stage },
-        { key: "amount", header: tr("crm:shared.amount"), format: (r) => maskAmount(perms, Number((r as CrmOpportunity).amount)) },
+        { key: "amount", header: tr("crm:shared.amount"), format: (r) => opportunityAmount(r as CrmOpportunity) },
         { key: "currency", header: tr("crm:opportunities.currency_short") },
         { key: "probability", header: "%" },
         { key: "expected_close_date", header: tr("crm:opportunities.close_short") },
@@ -224,7 +235,7 @@ export default function CrmOpportunities() {
                   onValueChange={(v) => {
                     if (!perms.canEdit) return;
                     const stage = v as CrmStage;
-                    runBulk("change_stage", { stage, probability: STAGE_DEFAULT_PROBABILITY[stage] }, clearSelection);
+                    void lostReason(stage).then((reason) => { if (reason) runBulk("change_stage", { stage, ...reason }, clearSelection); });
                   }}
                 >
                 <SelectTrigger aria-label={tr("crm:opportunities.change_stage_label")} className="h-7 w-full text-[11px] sm:w-40" disabled={!perms.canEdit || bulk.isPending} title={actionTooltip(perms, "edit", tr("crm:opportunities.change_stage"))}>
@@ -240,18 +251,19 @@ export default function CrmOpportunities() {
 
               <div className="flex w-full flex-wrap items-center gap-1 sm:ml-2 sm:w-auto">
                 <UserCog className="w-3.5 h-3.5 text-muted-foreground" />
-                <Input aria-label={tr("crm:opportunities.user_uuid")}
-                  placeholder={tr("crm:opportunities.user_uuid")}
+                <TeamMemberSelect
+                  label={tr("crm:opportunities.new_owner")}
                   value={bulkAssignTo}
-                  onChange={(e) => setBulkAssignTo(e.target.value)}
+                  onChange={setBulkAssignTo}
+                  disabled={!perms.canEdit}
                   className="h-7 w-full text-[11px] sm:w-56"
                 />
                 <Button
                   size="sm" variant="outline" className="h-7 text-[11px]"
-                  disabled={!perms.canEdit || !bulkAssignTo.trim() || bulk.isPending}
+                  disabled={!perms.canEdit || !bulkAssignTo || bulk.isPending}
                   title={actionTooltip(perms, "edit", tr("crm:bulk.assign"))}
                   onClick={() => {
-                    runBulk("assign", { owner_id: bulkAssignTo.trim() }, () => { clearSelection(); setBulkAssignTo(""); });
+                    runBulk("assign", { owner_id: bulkAssignTo }, () => { clearSelection(); setBulkAssignTo(null); });
                   }}
                 >
                   {tr("crm:bulk.assign")}
@@ -280,7 +292,8 @@ export default function CrmOpportunities() {
           <div className="grid w-max grid-flow-col auto-cols-[240px] gap-2 md:w-full md:grid-flow-row md:grid-cols-3 md:auto-cols-auto lg:grid-cols-6">
             {CRM_STAGES.map((stage) => {
               const list = grouped.get(stage) ?? [];
-              const total = list.reduce((s, o) => s + Number(o.amount || 0), 0);
+              // Une affaire archivée reste visible mais ne compte plus dans les totaux.
+              const totals = pipelineTotals(list.filter((o) => o.status !== "archived"));
               return (
                 <div
                   key={stage}
@@ -292,7 +305,7 @@ export default function CrmOpportunities() {
                     <span className="text-[11px] font-semibold uppercase tracking-wide">{STAGE_LABELS[stage]}</span>
                     <Badge variant="outline" className="text-[10px]">{list.length}</Badge>
                   </div>
-                  <div className="text-[10px] text-muted-foreground mb-2">{maskAmount(perms, total)} XOF</div>
+                  <PipelineAmount totals={totals} amount={totals.total} currency={base} className="mb-2 text-[10px] text-muted-foreground" />
                   <div className="space-y-1.5">
                     {list.map((o) => {
                       const contact = contacts.find((c) => c.id === o.contact_id);
@@ -300,7 +313,7 @@ export default function CrmOpportunities() {
                       return (
                         <Card
                           key={o.id}
-                          draggable={perms.canEdit}
+                          draggable={perms.canEdit && !isClosedStage(o.stage)}
                           onDragStart={() => setDraggedId(o.id)}
                           onClick={() => setDetailId(o.id)}
                           className={`cursor-pointer hover:border-primary transition ${isSel ? "border-primary ring-1 ring-primary" : ""}`}
@@ -319,10 +332,10 @@ export default function CrmOpportunities() {
                               </div>
                             </div>
                             <div className="flex flex-wrap items-center justify-between text-[10px]">
-                              <span className="font-mono">{maskAmount(perms, Number(o.amount))}</span>
+                              <span className="font-mono">{opportunityAmount(o)} {o.currency}</span>
                               <Badge variant="secondary" className="text-[9px]">{o.probability}%</Badge>
                             </div>
-                            {o.expected_close_date && <div className="text-[10px] text-muted-foreground">→ {o.expected_close_date}</div>}
+                            {o.expected_close_date && <div className="text-[10px] text-muted-foreground">→ {formatDate(o.expected_close_date)}</div>}
                             <div className="flex flex-wrap gap-1">
                               {o.status === "archived" && <Badge variant="outline" className="text-[9px]">{tr("crm:opportunities.archived")}</Badge>}
                               {o.converted_quotation_id && !o.conversion_link_verified && <Badge variant="outline">{tr("crm:opportunities.link_to_check")}</Badge>}
@@ -378,22 +391,25 @@ export default function CrmOpportunities() {
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="crm-opportunity-stage">{tr("crm:shared.stage")}</Label>
-                <Select value={createDraft.stage} onValueChange={(value) => { const stage = value as CrmStage; setCreateDraft((d) => ({ ...d, stage, probability: STAGE_DEFAULT_PROBABILITY[stage] })); }}>
+                <Select value={createDraft.stage} onValueChange={(value) => { const stage = value as CrmStage; setCreateDraft((d) => ({ ...d, stage, probability: String(STAGE_DEFAULT_PROBABILITY[stage]) })); }}>
                   <SelectTrigger id="crm-opportunity-stage"><SelectValue /></SelectTrigger>
-                  <SelectContent>{CRM_STAGES.map((stage) => <SelectItem key={stage} value={stage}>{STAGE_LABELS[stage]}</SelectItem>)}</SelectContent>
+                  <SelectContent>{CRM_STAGES.filter((stage) => !isClosedStage(stage)).map((stage) => <SelectItem key={stage} value={stage}>{STAGE_LABELS[stage]}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
 
-              {perms.canViewSensitive && <div className="space-y-1.5">
+              <div className="space-y-1.5">
                 <Label htmlFor="crm-opportunity-amount">{tr("crm:opportunities.estimated_amount")}</Label>
                 <div className="flex gap-2">
                   <Input id="crm-opportunity-amount" type="number" min="0" step="0.01" value={createDraft.amount} onChange={(e) => setCreateDraft((d) => ({ ...d, amount: e.target.value }))} className="min-w-0 flex-1" />
-                  <Input aria-label={tr("crm:shared.currency")} value={createDraft.currency} onChange={(e) => setCreateDraft((d) => ({ ...d, currency: e.target.value.toUpperCase().slice(0, 3) }))} maxLength={3} className="w-20" />
+                  <Select value={createDraft.currency || base} onValueChange={(currency) => setCreateDraft((d) => ({ ...d, currency }))}>
+                    <SelectTrigger aria-label={tr("crm:shared.currency")} className="w-24 shrink-0"><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>{currencyChoices(base, rates).filter(Boolean).map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}</SelectContent>
+                  </Select>
                 </div>
-              </div>}
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="crm-opportunity-probability">{tr("crm:opportunities.probability")}</Label>
-                <Input id="crm-opportunity-probability" type="number" min="0" max="100" value={createDraft.probability} onChange={(e) => setCreateDraft((d) => ({ ...d, probability: Number(e.target.value) }))} />
+                <Input id="crm-opportunity-probability" type="number" min="0" max="100" value={createDraft.probability} onChange={(e) => setCreateDraft((d) => ({ ...d, probability: e.target.value }))} />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="crm-opportunity-close-date">{tr("crm:opportunities.close_date")}</Label>

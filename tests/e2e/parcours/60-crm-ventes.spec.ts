@@ -38,6 +38,7 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   await page.getByRole("button", { name: "Nouvelle", exact: true }).click();
   const createDialog = page.getByRole("dialog");
   await createDialog.locator("#crm-opportunity-name").fill(opportunity);
+  await createDialog.locator("#crm-opportunity-amount").fill("150000");
   await createDialog.getByRole("button", { name: "Créer l’opportunité" }).click();
   await expect(createDialog).toBeHidden();
   await expect(page.getByText(opportunity, { exact: true })).toBeVisible();
@@ -51,13 +52,9 @@ test("CRM et ventes : opportunité, devis, commande, références et exports", a
   obs.etape("convertir l'opportunité en devis puis en commande");
   await page.getByText(opportunity, { exact: true }).click();
   const crmDialog = page.getByRole("dialog");
-  await crmDialog.getByRole("tab", { name: "Détails" }).click();
-  await crmDialog.getByRole("combobox").nth(1).click();
-  await page.getByRole("option", { name: "Gagné" }).click();
-  await crmDialog.getByRole("button", { name: "Enregistrer" }).click();
-  await expect(crmDialog.getByText("Gagné", { exact: true }).first()).toBeVisible();
+  // V622 : le devis se crée depuis l'affaire ouverte ; la commande confirmée la gagnera.
   await crmDialog.getByRole("tab", { name: "Conversion" }).click();
-  await crmDialog.getByRole("combobox").click();
+  await crmDialog.locator("#crm-quote-customer").click();
   await page.getByRole("option", { name: crmClient }).click();
   await crmDialog.getByRole("button", { name: "Convertir en devis" }).click();
   await expect(crmDialog.getByText(/Devis créé/)).toBeVisible();

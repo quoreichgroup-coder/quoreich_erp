@@ -1,6 +1,8 @@
 import { PageHeader } from "@/components/PageHeader";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
 import { useState } from "react";
+import { CrmRulesCard } from "@/components/crm/CrmRulesCard";
+import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
@@ -55,14 +57,16 @@ export default function CrmSettings() {
         <PageHeader title={tr("crm:settings.title")} />
       <GuidanceBanner title={tr("crm:settings.title")} description={tr("crm:settings.description")} />
 
+        <CrmRulesCard />
+
         <Card>
           <CardHeader className="py-2"><CardTitle className="text-xs">{tr("crm:settings.grant_revoke")}</CardTitle></CardHeader>
           <CardContent className="space-y-2 text-xs">
             <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-              <label className="block md:col-span-2 space-y-1">
-                <span className="text-[11px]">{tr("crm:settings.user_id")}</span>
-                <Input value={userId} onChange={(e) => setUserId(e.target.value)} placeholder={tr("crm:settings.uuid")} className="h-8 text-xs font-mono" />
-              </label>
+              <div className="md:col-span-2 space-y-1">
+                <span className="block text-[11px]">{tr("crm:settings.member")}</span>
+                <TeamMemberSelect label={tr("crm:settings.member")} value={userId || null} onChange={(id) => setUserId(id ?? "")} className="h-8 text-xs" />
+              </div>
               <label className="block space-y-1">
                 <span className="text-[11px]">{tr("crm:shared.role")}</span>
                 <Select value={role} onValueChange={(v) => setRole(v as CrmRole)}>
