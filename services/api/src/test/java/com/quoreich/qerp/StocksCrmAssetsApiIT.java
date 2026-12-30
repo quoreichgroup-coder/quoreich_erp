@@ -3,6 +3,7 @@ package com.quoreich.qerp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -106,6 +107,19 @@ class StocksCrmAssetsApiIT {
     envoyer("/api/v1/crm/activities/" + act + "/complete", "{}", 200);
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_activities WHERE id = '" + act + "' AND completed_at IS NOT NULL")).isEqualTo(1);
     envoyer("/api/v1/crm/actions/delete_all", "{}", 404);
+
+    // V620 à V622 : la base contrôle les valeurs ; un refus métier est un 422 avec son message.
+    envoyer("/api/v1/crm/opportunities", "{\"name\":\"Refusée\",\"amount\":-1}", 422);
+    envoyer("/api/v1/crm/opportunities", "{\"name\":\"Refusée\",\"stage\":\"inconnue\"}", 422);
+    mvc.perform(patch("/api/v1/crm/opportunities/" + opp).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("{\"stage\":\"qualified\"}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.probability").value(30)).andExpect(jsonPath("$.amount").value(500000))
+        .andExpect(jsonPath("$.base_amount").value(500000)).andExpect(jsonPath("$.amount_visible").value(true));
+    assertThat(envoyer("/api/v1/crm/opportunities/bulk-update", "{\"ids\":[\"" + opp + "\"],\"patch\":{\"stage\":\"proposal\"}}", 200).asInt()).isEqualTo(1);
+    envoyer("/api/v1/crm/opportunities/bulk-update", "{\"ids\":[\"" + opp + "\"],\"patch\":{\"stage\":\"lost\"}}", 422);
+    envoyer("/api/v1/crm/actions/crm_opportunity_save", "{\"_data\":{\"id\":\"" + opp + "\",\"stage\":\"lost\",\"lost_reason\":\"Prix\"}}", 200);
+    envoyer("/api/v1/crm/actions/crm_opportunity_reopen", "{\"_id\":\"" + opp + "\",\"_stage\":\"lead\",\"_reason\":\"Erreur\"}", 200);
+    mvc.perform(get("/api/v1/crm/opportunities").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + opp + "')].stage").value("lead"));
+    assertThat(envoyer("/api/v1/crm/actions/crm_settings_save", "{\"_data\":{\"quote_validity_days\":15}}", 200).get("quote_validity_days").asInt()).isEqualTo(15);
 
     mvc.perform(put("/api/v1/ar/settings/payment-terms").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
         .content("{\"code\":\"N45\",\"label\":\"45 jours\",\"days\":45}")).andExpect(status().isOk()).andExpect(jsonPath("$.days").value(45));

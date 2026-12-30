@@ -100,6 +100,28 @@ export function maskAmount(perms: CrmPerms | undefined, value: number | string):
   return "•••••";
 }
 
+/** Montant d'une affaire : la base dit, affaire par affaire, s'il est visible (V621). */
+export function opportunityAmount(o: { amount: number | null; amount_visible: boolean }): string {
+  return o.amount_visible ? formatNumber(Number(o.amount ?? 0), { maximumFractionDigits: 2 }) : "•••••";
+}
+
+export const isClosedStage = (stage: string) => stage === "won" || stage === "lost";
+
+type Summable = { base_amount: number | null; amount_visible: boolean; rate_missing: boolean; probability: number };
+/**
+ * Totaux dans la devise de la société. Un montant masqué ou sans cours n'est jamais compté pour zéro en silence :
+ * `hidden` et `withoutRate` disent combien d'affaires manquent au total.
+ */
+export function pipelineTotals(rows: readonly Summable[]) {
+  const counted = rows.filter((o) => o.amount_visible && !o.rate_missing);
+  return {
+    total: counted.reduce((s, o) => s + Number(o.base_amount ?? 0), 0),
+    weighted: counted.reduce((s, o) => s + Number(o.base_amount ?? 0) * Number(o.probability ?? 0) / 100, 0),
+    hidden: rows.filter((o) => !o.amount_visible).length,
+    withoutRate: rows.filter((o) => o.amount_visible && o.rate_missing).length,
+  };
+}
+
 // SoD — agent commercial ⇄ manager commercial (qui saisit ≠ qui approuve)
 export const SOD_CONFLICTS: Record<CrmRole, CrmRole[]> = {
   crm_agent:   ["crm_manager"],

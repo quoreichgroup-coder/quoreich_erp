@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Download, FileDown } from "lucide-react";
 import { useCrmOpportunities, useMyCrmRoles } from "@/hooks/use-crm-data";
-import { CRM_STAGES, actionTooltip, maskAmount } from "@/lib/crm-roles";
+import { CRM_STAGES, actionTooltip, pipelineTotals } from "@/lib/crm-roles";
+import { PipelineAmount } from "@/components/crm/PipelineAmount";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
+import { formatNumber } from "@/lib/locale-format";
 import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { useTranslation } from "react-i18next";
@@ -17,24 +20,31 @@ import { tr } from "@/i18n";
 export default function CrmReporting() {
   const { t } = useTranslation("crm");
   const perms = useMyCrmRoles();
-  const { data: opps = [] } = useCrmOpportunities();
+  const base = useTenantCurrency();
+  const { data: all } = useCrmOpportunities();
+  const opps = useMemo(() => (all ?? []).filter((o) => o.status !== "archived"), [all]);
+  const amount = (n: number) => formatNumber(Math.round(n));
 
-  const funnel = useMemo(() => CRM_STAGES.map((s) => ({
-    stage: t(`stage.${s}`),
-    count: opps.filter((o) => o.stage === s).length,
-    value: opps.filter((o) => o.stage === s).reduce((acc, o) => acc + Number(o.amount || 0), 0),
-    weighted: opps.filter((o) => o.stage === s).reduce((acc, o) => acc + Number(o.amount || 0) * Number(o.probability || 0) / 100, 0),
-  })), [opps, t]);
-
-  const totals = funnel.reduce((a, b) => ({ count: a.count + b.count, value: a.value + b.value, weighted: a.weighted + b.weighted }), { count: 0, value: 0, weighted: 0 });
+  const funnel = useMemo(() => CRM_STAGES.map((s) => {
+    const rows = opps.filter((o) => o.stage === s);
+    const sums = pipelineTotals(rows);
+    return { stage: t(`stage.${s}`), count: rows.length, value: sums.total, weighted: sums.weighted, sums };
+  }), [opps, t]);
+  const totals = useMemo(() => ({ count: opps.length, ...pipelineTotals(opps) }), [opps]);
+  // Un export dit aussi ce qui manque à ses totaux.
+  const missing = [
+    totals.hidden > 0 ? t("totals.hidden", { count: totals.hidden }) : "",
+    totals.withoutRate > 0 ? t("totals.without_rate", { count: totals.withoutRate }) : "",
+  ].filter(Boolean).join(" · ");
 
   function exportCsv() {
     if (!perms.canExport) return;
     exportToCSV(
-      funnel.map((f) => ({ stage: f.stage, count: f.count, value: f.value, weighted: Math.round(f.weighted) })),
+      funnel.map((f) => ({ stage: f.stage, count: f.count, value: Math.round(f.value), weighted: Math.round(f.weighted), currency: base, missing: f.sums.hidden + f.sums.withoutRate })),
       [
         { key: "stage", header: tr("crm:shared.stage") }, { key: "count", header: tr("crm:reporting.count") },
         { key: "value", header: tr("crm:reporting.total_value") }, { key: "weighted", header: tr("crm:reporting.weighted_value") },
+        { key: "currency", header: tr("crm:shared.currency") }, { key: "missing", header: tr("crm:totals.not_counted") },
       ],
       `crm-funnel-${new Date().toISOString().slice(0, 10)}.csv`,
     );
@@ -45,11 +55,11 @@ export default function CrmReporting() {
     exportToPDF({
       filename: `crm-funnel-${new Date().toISOString().slice(0, 10)}.pdf`,
       title: tr("crm:reporting.pdf_title"),
-      subtitle: tr("crm:reporting.pdf_subtitle", { count: totals.count, amount: maskAmount(perms, totals.value) }),
+      subtitle: [tr("crm:reporting.pdf_subtitle", { count: totals.count, amount: amount(totals.total), currency: base }), missing].filter(Boolean).join(" · "),
       columns: [
         { key: "stage", header: tr("crm:shared.stage") }, { key: "count", header: tr("crm:reporting.count") },
-        { key: "value", header: tr("crm:reporting.value"), format: (r) => maskAmount(perms, Number((r as { value: number }).value)) },
-        { key: "weighted", header: tr("crm:reporting.weighted"), format: (r) => maskAmount(perms, Math.round(Number((r as { weighted: number }).weighted))) },
+        { key: "value", header: tr("crm:reporting.value"), format: (r) => amount(Number((r as { value: number }).value)) },
+        { key: "weighted", header: tr("crm:reporting.weighted"), format: (r) => amount(Number((r as { weighted: number }).weighted)) },
       ],
       rows: funnel as unknown as Record<string, unknown>[],
     });
@@ -89,15 +99,15 @@ export default function CrmReporting() {
                   <TableRow key={f.stage} className="text-xs">
                     <TableCell>{f.stage}</TableCell>
                     <TableCell className="text-right">{f.count}</TableCell>
-                    <TableCell className="text-right font-mono">{maskAmount(perms, f.value)}</TableCell>
-                    <TableCell className="text-right font-mono">{maskAmount(perms, Math.round(f.weighted))}</TableCell>
+                    <TableCell className="text-right font-mono"><PipelineAmount totals={f.sums} amount={f.value} currency={base} /></TableCell>
+                    <TableCell className="text-right font-mono">{amount(f.weighted)} {base}</TableCell>
                   </TableRow>
                 ))}
                 <TableRow className="text-xs font-semibold border-t-2">
                   <TableCell>{tr("crm:shared.total")}</TableCell>
                   <TableCell className="text-right">{totals.count}</TableCell>
-                  <TableCell className="text-right font-mono">{maskAmount(perms, totals.value)}</TableCell>
-                  <TableCell className="text-right font-mono">{maskAmount(perms, Math.round(totals.weighted))}</TableCell>
+                  <TableCell className="text-right font-mono"><PipelineAmount totals={totals} amount={totals.total} currency={base} /></TableCell>
+                  <TableCell className="text-right font-mono">{amount(totals.weighted)} {base}</TableCell>
                 </TableRow>
               </TableBody>
             </Table>

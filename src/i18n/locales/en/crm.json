@@ -123,6 +123,7 @@
     "no_company": "Active company not found",
     "opportunity_saved": "Opportunity saved",
     "opportunity_deleted": "Opportunity deleted",
+    "delete_refused": "Opportunity not found or insufficient right to delete it",
     "activity_saved": "Activity saved",
     "reminder_done": "Reminder marked as done",
     "role_granted": "Role granted",
@@ -131,7 +132,6 @@
     "admins_only": "CRM administrators only",
     "role_error": "Error while granting the role",
     "converted_to_quote": "Opportunity converted to a quotation",
-    "not_won": "The opportunity must be at the “Won” stage",
     "customer_required": "Select a customer for the conversion",
     "customer_invalid": "Customer not valid for this company",
     "manager_only": "Action restricted to CRM Managers/Admins",
@@ -141,7 +141,11 @@
     "quote_status_invalid": "Quotation status not valid for conversion",
     "sales_permission": "Sales permission required (confirm)",
     "quote_not_found": "Quotation not found",
-    "tenant_invalid": "Invalid company"
+    "tenant_invalid": "Invalid company",
+    "opportunity_reopened": "Opportunity reopened",
+    "settings_saved": "CRM settings saved",
+    "opportunity_closed": "Lost or archived opportunity: reopen it before creating a quotation",
+    "valid_until_in_past": "The quotation validity date has already passed"
   },
   "contacts": {
     "pdf_subtitle_one": "{{count}} contact · filter: {{filter}}",
@@ -224,13 +228,12 @@
     "confirm_archive_other": "Archive {{count}} opportunities?",
     "error_amount": "The amount must be zero or a positive number.",
     "error_probability": "The probability must be a whole number between 0 and 100.",
-    "error_currency": "Enter a 3-letter ISO currency code, for example XOF.",
     "pdf_title": "CRM pipeline",
     "currency_short": "Cur.",
     "close_short": "Close",
     "breadcrumb": "Opportunities",
     "title": "Opportunity pipeline",
-    "description": "Drag and drop a card to change its stage (subject to RBAC). Click to see the details.",
+    "description": "Drag a card to change its stage, subject to your rights. Click to see the details. Totals are in the company currency.",
     "filter_label": "Filter by conversion",
     "filter_placeholder": "Filter by conversion…",
     "all": "All opportunities",
@@ -242,7 +245,6 @@
     "change_stage_label": "Change stage of selection",
     "change_stage": "Change the stage",
     "change_stage_placeholder": "Change stage…",
-    "user_uuid": "User UUID",
     "loading": "Loading pipeline…",
     "archived": "Archived",
     "link_to_check": "Link to verify",
@@ -257,7 +259,10 @@
     "probability": "Probability (%)",
     "close_date": "Expected close date",
     "creating": "Creating…",
-    "create": "Create opportunity"
+    "create": "Create opportunity",
+    "new_owner": "New owner",
+    "lost_reason_prompt": "Why was the opportunity lost?",
+    "closed_locked": "Closed opportunity: reopen it from its record before changing the stage."
   },
   "reminders": {
     "tab_todo": "To do ({{n}})",
@@ -279,8 +284,8 @@
     "done_plural": "Done"
   },
   "reporting": {
-    "pdf_subtitle_one": "Total: {{count}} opportunity · {{amount}} XOF",
-    "pdf_subtitle_other": "Total: {{count}} opportunities · {{amount}} XOF",
+    "pdf_subtitle_one": "Total: {{count}} opportunity · {{amount}} {{currency}}",
+    "pdf_subtitle_other": "Total: {{count}} opportunities · {{amount}} {{currency}}",
     "count": "No.",
     "total_value": "Total value",
     "weighted_value": "Weighted value",
@@ -288,25 +293,23 @@
     "value": "Value",
     "weighted": "Weighted",
     "title": "CRM reports",
-    "description": "Sales funnel, weighted forecasts, CSV/PDF exports gated by RBAC.",
+    "description": "Pipeline by stage and weighted forecast, in the company currency. Archived opportunities are not counted.",
     "funnel": "Sales funnel"
   },
   "settings": {
     "restricted": "“CRM administrator” only.",
     "title": "CRM settings",
-    "description": "CRM role assignment with SoD check (Agent ⇄ Manager mutually exclusive).",
+    "description": "Company sales rules and CRM roles. The same person cannot be both Agent and Manager.",
     "grant_revoke": "Grant / revoke a role",
-    "uuid": "UUID…",
-    "user_id": "User ID",
     "optional": "Optional",
     "sod_conflict": "SoD conflict: this role is incompatible with a role already granted to this user.",
     "grant": "Grant",
-    "revoke": "Revoke"
+    "revoke": "Revoke",
+    "member": "Member"
   },
   "detail": {
     "linked_contact": "Linked contact: {{name}} ({{email}})",
     "quote_created": "Quotation created <b>{{number}}</b> — status <b>{{status}}</b>.",
-    "available_at_won": "Available at the <b>Won</b> stage. Current: {{stage}}.",
     "order_created": "Sales order <b>{{number}}</b> — status {{status}}.",
     "export_blocked": "🔒 Export blocked — CRM permission <c>export</c> required (Manager / Auditor / Admin roles).",
     "sensitive_masked": "⚠ Sensitive data masked: permission <c>view_sensitive</c> required to show the actual amounts.",
@@ -333,8 +336,7 @@
     "reminder_due": "Reminder due date (optional)",
     "notes_optional": "Notes (optional)…",
     "no_activity": "No activity.",
-    "owner": "Owner (user ID)",
-    "user_uuid": "User UUID…",
+    "owner": "Owner",
     "no_linked_contact": "No linked contact.",
     "step_1": "Step 1",
     "to_quote": "Opportunity → Quotation",
@@ -350,7 +352,19 @@
     "confirm_right": "Sales `confirm` right required to convert the quotation to an order.",
     "convert_to_order": "Convert to sales order",
     "exports": "Exports",
-    "export_blocked_toast": "Export blocked: `export` permission required."
+    "export_blocked_toast": "Export blocked: `export` permission required.",
+    "valid_until": "Quotation valid until",
+    "quote_currency": "Quotation in {{currency}}, the currency of the opportunity.",
+    "closed_notice": "Closed opportunity: {{stage}}, on {{date}}. It is locked.",
+    "lost_reason": "Loss reason",
+    "lost_reason_value": "Reason: {{reason}}",
+    "reopen": "Reopen the opportunity",
+    "reopen_stage": "Stage after reopening",
+    "reopen_reason": "Reason for reopening",
+    "quoted_notice": "A quotation exists: the amount and currency come from it.",
+    "reassign_right": "Only the opportunity owner or a sales manager can reassign it.",
+    "not_convertible": "A lost or archived opportunity cannot be converted.",
+    "delete_quoted": "This opportunity has a quotation: archive it, it cannot be deleted."
   },
   "preview": {
     "rows_one": "{{count}} row",
@@ -405,5 +419,46 @@
     "audit_title": "Audit — Sales roles",
     "audit_table": "Sales role audit",
     "audit_empty": "No actions recorded"
+  },
+  "team": {
+    "choose": "Choose a member",
+    "nobody": "Nobody",
+    "former_member": "Former member",
+    "unnamed": "Unnamed member",
+    "unavailable": "The member list could not be read."
+  },
+  "totals": {
+    "hidden_one": "{{count}} hidden amount, not counted",
+    "hidden_other": "{{count}} hidden amounts, not counted",
+    "without_rate_one": "{{count}} amount without an exchange rate, not counted",
+    "without_rate_other": "{{count}} amounts without an exchange rate, not counted",
+    "not_counted": "Amounts not counted"
+  },
+  "activity_type": {
+    "task": "Task",
+    "call": "Call",
+    "email": "Email",
+    "meeting": "Meeting",
+    "note": "Note",
+    "stage_change": "Stage",
+    "assignment": "Assignment",
+    "conversion": "Quotation",
+    "so_conversion": "Order",
+    "export": "Export"
+  },
+  "rules": {
+    "title": "Sales rules",
+    "win_on_order": "Win the opportunity on order",
+    "win_on_order_help": "The opportunity moves to “Won” when the order from its quotation is confirmed.",
+    "won_requires_quote": "Require a quotation to win",
+    "won_requires_quote_help": "An opportunity without a quotation cannot move to “Won”.",
+    "lost_reason_required": "Loss reason required",
+    "lost_reason_required_help": "The reason is requested when moving to “Lost”.",
+    "colleagues_visible": "Colleagues' opportunities visible",
+    "colleagues_visible_help": "An agent sees other people's opportunities, without their amounts. When off, they only see their own.",
+    "quote_validity_days": "Quotation validity (days)",
+    "days_range": "Between 1 and 365 days.",
+    "save": "Save the rules",
+    "unavailable": "The sales rules could not be read."
   }
 }

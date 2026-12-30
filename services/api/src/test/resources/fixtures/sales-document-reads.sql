@@ -41,7 +41,7 @@ BEGIN
   ASSERT public.crm_opportunity_quote(b.opportunity) IS NULL;
   ASSERT (SELECT array_agg(quotation_id) FROM public.crm_converted_quotations())=ARRAY[a.quote];
   INSERT INTO public.crm_opportunities(tenant_id,name,stage,customer_id,amount)
-    VALUES(a.tenant,'New conversion','won',a.customer,22) RETURNING id INTO new_opp;
+    VALUES(a.tenant,'New conversion','proposal',a.customer,22) RETURNING id INTO new_opp;
   new_quote:=public.convert_opportunity_to_quote(new_opp,a.customer,current_date+7);
   ASSERT public.crm_opportunity_quote(new_opp)#>>'{quote,id}'=new_quote::text;
   PERFORM test_support.sales_act(1,'crm_agent');
