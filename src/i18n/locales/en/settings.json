@@ -254,6 +254,13 @@
       "suspended": "Switched off with the module"
     }
   },
+  "members": {
+    "edit": "Edit name",
+    "edit_for": "Edit the name of {{who}}",
+    "prompt": "Full name of {{who}}",
+    "saved": "Name saved",
+    "renamed": "Name changed"
+  },
   "approval_separation": {
     "label": "Who cannot approve a document",
     "payment_label": "Who cannot approve a grouped payment",

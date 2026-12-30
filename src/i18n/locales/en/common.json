@@ -380,7 +380,8 @@
   },
   "smart_notes": {
     "failed": "Notes could not be opened. Save your work, then reload the page.",
-    "open": "My notes"
+    "open": "My notes",
+    "short": "Notes"
   },
   "account": {
     "menu": "User account",

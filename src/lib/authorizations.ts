@@ -53,6 +53,8 @@ export function buildAuthorizations(input: {
   rolePermissions: { role_id: string; permission_code: string }[];
   assignments: { user_id: string; role_id: string }[];
   profiles: { id: string; full_name: string | null }[];
+  /** Vide pour qui n'est pas administrateur (member_emails, V680). */
+  emails?: { user_id: string; email: string | null }[];
 }): Authorizations {
   const moduleOf = new Map(input.systemRoles.map((s) => [s.code, s.module]));
   const perms = new Map<string, string[]>();
@@ -63,12 +65,13 @@ export function buildAuthorizations(input: {
     members.set(a.role_id, (members.get(a.role_id) ?? 0) + 1);
     byUser.set(a.user_id, [...(byUser.get(a.user_id) ?? []), a.role_id]);
   }
+  const emails = new Map((input.emails ?? []).map((e) => [e.user_id, e.email ?? undefined]));
   // Même ordre que l'API : rôles sur mesure d'abord, puis système par module, puis nom.
   const roles = [...input.roles].sort((a, b) =>
     Number(a.is_system) - Number(b.is_system)
     || (moduleOf.get(a.code ?? "") ?? "").localeCompare(moduleOf.get(b.code ?? "") ?? "")
     || a.name.localeCompare(b.name));
-  const name = (p: { full_name: string | null }) => (p.full_name ?? "").trim() || tr("platform:authorizations.unnamed_user");
+  const name = (p: { full_name: string | null }) => (p.full_name ?? "").trim();
   return {
     canManage: input.canManage,
     catalog: [...input.catalog].sort((a, b) => a.module.localeCompare(b.module) || a.code.localeCompare(b.code)),
@@ -77,8 +80,9 @@ export function buildAuthorizations(input: {
       system: r.is_system, needsReview: r.needs_review,
       permissions: [...(perms.get(r.id) ?? [])].sort(), memberCount: members.get(r.id) ?? 0,
     })),
-    users: [...input.profiles].sort((a, b) => name(a).localeCompare(name(b)))
-      .map((p) => ({ id: p.id, fullName: name(p), roleIds: byUser.get(p.id) ?? [] })),
+    users: [...input.profiles].sort((a, b) => name(a).localeCompare(name(b))
+      || (emails.get(a.id) ?? "").localeCompare(emails.get(b.id) ?? ""))
+      .map((p) => ({ id: p.id, fullName: name(p), email: emails.get(p.id), roleIds: byUser.get(p.id) ?? [] })),
   };
 }
 
@@ -107,5 +111,6 @@ export const AUDIT_LABELS: Record<string, string> = lazyValue(() => ({
   permission_removed: tr("platform:authorizations.change_type.permission_removed"),
   role_assigned: tr("platform:authorizations.change_type.role_assigned"),
   role_revoked: tr("platform:authorizations.change_type.role_revoked"),
+  user_renamed: tr("settings:members.renamed"),
   approval_separation_changed: tr("platform:authorizations.change_type.approval_separation_changed"),
 }));

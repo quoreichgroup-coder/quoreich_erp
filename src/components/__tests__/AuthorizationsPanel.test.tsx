@@ -4,7 +4,7 @@ import type { Authorizations } from "@/lib/authorizations";
 
 const mocks = vi.hoisted(() => ({
   view: null as unknown,
-  create: vi.fn(), update: vi.fn(), setPerms: vi.fn(), remove: vi.fn(), assign: vi.fn(), revoke: vi.fn(),
+  create: vi.fn(), update: vi.fn(), setPerms: vi.fn(), remove: vi.fn(), assign: vi.fn(), revoke: vi.fn(), rename: vi.fn(), prompt: vi.fn(),
 }));
 const m = (fn: unknown) => ({ mutate: fn, isPending: false });
 vi.mock("@/hooks/use-authorizations", () => ({
@@ -18,7 +18,10 @@ vi.mock("@/hooks/use-authorizations", () => ({
   useDeleteRole: () => m(mocks.remove),
   useAssignRole: () => m(mocks.assign),
   useRevokeRole: () => m(mocks.revoke),
+  useRenameMember: () => m(mocks.rename),
 }));
+
+vi.mock("@/lib/app-dialogs", async (original) => ({ ...(await original<object>()), appPrompt: mocks.prompt }));
 
 import { AuthorizationsPanel } from "../AuthorizationsPanel";
 
@@ -138,5 +141,26 @@ describe("AuthorizationsPanel", () => {
     fireEvent.click(screen.getByTestId("authz-tab-audit"));
     expect(screen.getByTestId("audit-tab")).toHaveTextContent("Rôle affecté");
     expect(screen.getByTestId("audit-tab")).toHaveTextContent("Caissier → Zoé");
+  });
+
+  it("utilisateurs : l'adresse distingue deux comptes sans nom, et le nom se corrige", async () => {
+    mocks.view = loaded(base({ users: [
+      { id: "u-1", fullName: "", email: "awa@exemple.invalid", roleIds: [] },
+      { id: "u-2", fullName: "", email: "zoe@exemple.invalid", roleIds: [] },
+    ] }));
+    mocks.prompt.mockResolvedValue("  Zoé Kaboré ");
+    render(<AuthorizationsPanel />);
+    fireEvent.click(screen.getByTestId("authz-tab-users"));
+    expect(screen.getByText("awa@exemple.invalid")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Modifier le nom de zoe@exemple.invalid" }));
+    await vi.waitFor(() => expect(mocks.rename).toHaveBeenCalledWith({ userId: "u-2", fullName: "Zoé Kaboré" }));
+    expect(mocks.prompt).toHaveBeenCalledWith("Nom et prénom de zoe@exemple.invalid", "");
+  });
+
+  it("utilisateurs : sans droit de gestion, ni adresse ni correction du nom", () => {
+    mocks.view = loaded(base({ canManage: false }));
+    render(<AuthorizationsPanel />);
+    fireEvent.click(screen.getByTestId("authz-tab-users"));
+    expect(screen.queryByRole("button", { name: /Modifier le nom/ })).toBeNull();
   });
 });
