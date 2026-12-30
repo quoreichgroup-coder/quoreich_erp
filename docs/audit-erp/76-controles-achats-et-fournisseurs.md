@@ -25,9 +25,9 @@ Chaque défaut a été reproduit sur une base jetable à V577, avec un utilisate
 | `author` | L'auteur seul (règle d'avant V610) |
 | `none` | Personne : réservé aux sociétés d'une seule personne |
 
-Soumettre une pièce ou l'enregistrer sans rien changer ne fait pas un modificateur. Un modificateur ancien, d'avant V610, n'est pas connu. Seul l'administrateur de la société change ce réglage, et le changement est inscrit au journal des autorisations : un comptable, qui approuve aussi, ne lève pas la règle qui le vise.
+Soumettre une pièce ne fait pas un modificateur. « Enregistrer » depuis l'écran en fait un, même sans changement : l'écran remplace toutes les lignes. Un modificateur ancien, d'avant V610, n'est pas connu. Seul l'administrateur de la société change ce réglage, et le changement est inscrit au journal des autorisations : un comptable, qui approuve aussi, ne lève pas la règle qui le vise.
 
-Limite connue : modifier une demande d'achat n'empêche pas d'approuver la commande qui en est issue. La demande a déjà été approuvée par un tiers.
+Limite connue : modifier une demande d'achat n'empêche pas d'approuver la commande qui en est issue. La demande a déjà été approuvée par un tiers. L'auteur d'une dérogation peut aussi approuver la facture.
 
 **Dérogation (V612).** Droit `procurement.3wm`, motif obligatoire. Elle se donne avant la soumission, par une personne qui n'a ni saisi ni modifié la facture. Cette règle ne dépend pas du réglage ci-dessus. Elle lève le seul contrôle de quantité et de prix : la commande et la réception exigées le restent. Modifier la facture l'annule. Depuis une commande, « Accepter » vise sa facture en préparation. Sans facture, ou avec plusieurs, la base refuse et l'explique : on accepte alors facture par facture. Trace : `procurement_match_decisions.invoice_id`.
 
@@ -37,7 +37,8 @@ Limite connue : modifier une demande d'achat n'empêche pas d'approuver la comma
 
 1. Une société sans réglages fournisseurs reçoit les valeurs par défaut : commande exigée et rapprochement actif.
 2. Une société qui avait coupé le double contrôle des virements le retrouve actif.
-3. Un mode par défaut déjà choisi dans Paramètres prend effet.
+3. Une petite équipe peut se bloquer : si l'un saisit, l'autre corrige, et qu'ils sont les seuls approbateurs, personne ne décide la pièce soumise. Issue actuelle : donner le droit d'approbation à une troisième personne, ou passer le réglage à « auteur seul ». Proposition : rappel en brouillon par l'auteur (V615).
+4. Un mode par défaut déjà choisi dans Paramètres prend effet.
 
 ## Preuves
 
