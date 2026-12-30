@@ -55,8 +55,11 @@ test("les quatre listes gardent leurs lignes et valeurs sur téléphone et burea
   const registry = page.getByRole("table", { name: "Demandes de prix", exact: true });
   await expect(registry.locator("tbody tr")).toHaveCount(3);
   const reference = registry.getByRole("button", { name: "DP-MOBILE-001", exact: true }); await reference.focus(); await page.keyboard.press("Enter");
-  await expect(reference).toHaveAttribute("aria-expanded", "true");
+  // Le détail est un panneau : le registre se contrôle fermé, les trois autres listes dans le panneau.
+  await expect(page.getByTestId("rfq-detail")).toBeVisible(); await expect(page).toHaveURL(/rfq=rfq-1/);
+  await page.keyboard.press("Escape"); await expect(reference).toBeFocused();
   for (const [label, count] of [["Demandes de prix", 3], ["Lignes demandées", 2], ["Fournisseurs consultés", 3], ["Comparatif des offres", 6]] as const) {
+    if (label === "Lignes demandées") { await page.setViewportSize({ width: 1440, height: 900 }); await reference.click(); }
     const list = page.getByRole("table", { name: label, exact: true }); await expect(list.locator("tbody tr")).toHaveCount(count);
     for (const width of [320, 390, 767, 768, 1440]) {
       await page.setViewportSize({ width, height: 900 });
@@ -85,14 +88,16 @@ test("la création reste tactile, conserve la saisie après erreur et rend le fo
   await page.route("**/rest/v1/rfqs?*", route => route.fulfill({ json: [...records(), ...(created ? [{ ...records()[1], id: "rfq-created", rfq_number: "DP-NEW-001", title: "Nouvelle consultation" }] : [])] }));
   await page.route("**/rest/v1/rpc/create_rfq", route => { calls.push(route.request().postDataJSON()); if (calls.length === 1) return route.fulfill({ status: 400, json: { message: "Création indisponible, réessayez" } }); created = true; return route.fulfill({ json: "rfq-created" }); });
   await page.setViewportSize({ width: 320, height: 700 }); await openPanel(page); const trigger = page.getByTestId("rfq-new"); await trigger.click();
-  const dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Nouvelle demande de prix", exact: true });
   await touchFields(dialog, [dialog.getByLabel("Objet", { exact: true }), dialog.getByLabel("Réponse attendue le", { exact: true }), dialog.locator("#rfq-pr"), dialog.getByLabel("Désignation ligne 1", { exact: true }), dialog.getByLabel("Quantité ligne 1", { exact: true })]);
   await contained(page, dialog); await expect(dialog.locator('#rfq-pr option[value="pr-converted"], #rfq-pr option[value="pr-draft"]')).toHaveCount(0); await expect(dialog.getByRole("checkbox", { name: party("INACTIF"), exact: true })).toHaveCount(0);
   const checkbox = dialog.getByRole("checkbox", { name: party("A"), exact: true }); expect((await checkbox.locator("..").boundingBox())!.height).toBeGreaterThanOrEqual(44); await checkbox.check();
   await dialog.getByLabel("Objet", { exact: true }).fill(" Nouvelle consultation "); await dialog.getByLabel("Réponse attendue le", { exact: true }).fill(date(10)); await dialog.getByLabel("Désignation ligne 1", { exact: true }).fill(` ${article} `); await dialog.getByLabel("Quantité ligne 1", { exact: true }).fill("2,5");
   await page.setViewportSize({ width: 1440, height: 900 }); await expect(checkbox).toBeChecked(); await page.setViewportSize({ width: 390, height: 720 }); await dialog.screenshot({ path: info.outputPath("creation-rfq-390.png") });
   await dialog.getByTestId("rfq-create").click(); await expect(page.getByText("Création indisponible, réessayez", { exact: true })).toBeVisible(); await expect(dialog.getByLabel("Quantité ligne 1", { exact: true })).toHaveValue("2,5");
-  await dialog.getByTestId("rfq-create").click(); await expect(dialog).toHaveCount(0); await expect(trigger).toBeFocused(); expect(calls[1]).toEqual(calls[0]);
+  await dialog.getByTestId("rfq-create").click(); await expect(dialog).toHaveCount(0); expect(calls[1]).toEqual(calls[0]);
+  // La demande créée s'ouvre seule ; la fermer rend le focus au bouton de création.
+  await expect(page.getByTestId("rfq-detail")).toContainText("DP-NEW-001"); await page.keyboard.press("Escape"); await expect(trigger).toBeFocused();
   expect(calls[1]).toMatchObject({ _title: "Nouvelle consultation", _requisition: null, _response_due: date(10), _lines: [{ description: article, quantity: 2.5 }], _suppliers: ["s-a"] });
 });
 
@@ -102,7 +107,7 @@ test("l'offre attend les lignes puis garde ses prix et paramètres après erreur
   const calls: Record<string, unknown>[] = []; await page.route("**/rest/v1/rpc/record_rfq_quote", route => { calls.push(route.request().postDataJSON()); return calls.length === 1 ? route.fulfill({ status: 400, json: { message: "Offre indisponible, réessayez" } }) : route.fulfill({ json: 1 }); });
   await page.setViewportSize({ width: 320, height: 700 }); await openDetail(page);
   const trigger = page.getByTestId("rfq-supplier-row").filter({ hasText: party("A") }).getByTestId("rfq-enter-quote"); await expect(trigger).toBeDisabled(); release(); await expect(trigger).toBeEnabled(); await trigger.click();
-  const dialog = page.getByRole("dialog"); await touchFields(dialog, ["q-cur", "q-valid", "q-terms", "q-inco"].map(id => dialog.locator(`#${id}`))); await contained(page, dialog);
+  const dialog = page.getByRole("dialog", { name: /^Offre de/ }); await touchFields(dialog, ["q-cur", "q-valid", "q-terms", "q-inco"].map(id => dialog.locator(`#${id}`))); await contained(page, dialog);
   const grid = dialog.getByRole("region", { name: "Prix et délais de l'offre", exact: true }); expect(await grid.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
   await dialog.locator("#q-cur").fill("EUR"); await dialog.locator("#q-valid").fill(date(10)); await dialog.locator("#q-terms").fill("30"); await dialog.locator("#q-inco").fill(" CIP ");
   await dialog.getByLabel("Prix unitaire ligne 1", { exact: true }).fill("12,5"); await dialog.getByLabel("Délai ligne 1", { exact: true }).fill("4"); await dialog.getByLabel("Prix unitaire ligne 2", { exact: true }).fill("");
@@ -121,7 +126,7 @@ test("une ligne déjà chiffrée arrivée pendant la saisie conserve son offre",
   await page.route("**/rest/v1/rfq_comparison?*", async route => { if (refreshed) await offerGate; return route.fulfill({ json: refreshed ? [...offers, extraOffer] : offers }); });
   await page.route("**/rest/v1/rpc/record_rfq_quote", route => { calls.push(route.request().postDataJSON()); return route.fulfill({ json: 3 }); });
   await openDetail(page); await page.getByTestId("rfq-supplier-row").filter({ hasText: party("A") }).getByTestId("rfq-enter-quote").click();
-  const dialog = page.getByRole("dialog"); await dialog.getByLabel("Prix unitaire ligne 1", { exact: true }).fill("12000");
+  const dialog = page.getByRole("dialog", { name: /^Offre de/ }); await dialog.getByLabel("Prix unitaire ligne 1", { exact: true }).fill("12000");
   refreshed = true; await page.clock.setFixedTime(new Date(Date.now() + 31_000));
   await page.evaluate(() => { window.dispatchEvent(new Event("offline")); window.dispatchEvent(new Event("online")); });
   await expect(dialog.getByLabel("Prix unitaire ligne 3", { exact: true })).toBeVisible();
@@ -154,7 +159,7 @@ test("l'annulation utilise le dialogue du design system et conserve le motif apr
   await page.route("**/rest/v1/rfqs?*", route => route.fulfill({ json: records(cancelled ? "cancelled" : "sent") }));
   await page.route("**/rest/v1/rpc/rfq_cancel", route => { calls.push(route.request().postDataJSON()); if (calls.length === 1) return route.fulfill({ status: 400, json: { message: "Annulation indisponible, réessayez" } }); cancelled = true; return route.fulfill({ json: null }); });
   await page.setViewportSize({ width: 320, height: 700 }); await openDetail(page); const detail = page.getByTestId("rfq-detail"); const trigger = detail.getByRole("button", { name: "Annuler", exact: true }); await trigger.click();
-  let dialog = page.getByRole("dialog"); await expect(dialog).toBeVisible(); await expect(dialog.getByRole("button", { name: "Confirmer l'annulation", exact: true })).toBeDisabled(); await page.keyboard.press("Escape"); await expect(trigger).toBeFocused(); await trigger.click(); dialog = page.getByRole("dialog");
+  const dialog = page.getByRole("dialog", { name: "Annuler la demande de prix", exact: true }); await expect(dialog).toBeVisible(); await expect(dialog.getByRole("button", { name: "Confirmer l'annulation", exact: true })).toBeDisabled(); await page.keyboard.press("Escape"); await expect(trigger).toBeFocused(); await trigger.click();
   await touchFields(dialog, [dialog.getByLabel("Motif (obligatoire)", { exact: true })]); await dialog.getByLabel("Motif (obligatoire)", { exact: true }).fill(" Motif conservé et justifié "); await page.setViewportSize({ width: 1440, height: 900 }); await page.setViewportSize({ width: 390, height: 720 }); await dialog.screenshot({ path: info.outputPath("annulation-rfq-390.png") });
   await dialog.getByRole("button", { name: "Confirmer l'annulation", exact: true }).click(); await expect(page.getByText("Annulation indisponible, réessayez", { exact: true })).toBeVisible(); await expect(dialog.getByLabel("Motif (obligatoire)", { exact: true })).toHaveValue(" Motif conservé et justifié ");
   await dialog.getByRole("button", { name: "Confirmer l'annulation", exact: true }).click(); await expect(dialog).toHaveCount(0); await expect(trigger).toHaveCount(0); await expect(detail.getByRole("heading", { level: 3 })).toBeFocused(); expect(native).toEqual([]); expect(calls).toEqual([{ _rfq: "rfq-1", _reason: "Motif conservé et justifié" }, { _rfq: "rfq-1", _reason: "Motif conservé et justifié" }]);
@@ -164,7 +169,7 @@ test("changer de demande réinitialise son brouillon et l'envoi rend un focus st
   let sent = false; await page.route("**/rest/v1/rfqs?*", route => { const data = records(); data[1].status = sent ? "sent" : "draft"; return route.fulfill({ json: data }); });
   await page.route("**/rest/v1/rpc/rfq_send", route => { expect(route.request().postDataJSON()).toEqual({ _rfq: "rfq-2" }); sent = true; return route.fulfill({ json: null }); });
   await openDetail(page); const detail = page.getByTestId("rfq-detail"); await detail.getByLabel("Ajouter un fournisseur à consulter", { exact: true }).selectOption("s-d");
-  await page.getByTestId("rfq-row").filter({ hasText: "DP-MOBILE-002" }).click(); await expect(detail.getByLabel("Ajouter un fournisseur à consulter", { exact: true })).toHaveValue(""); await expect(detail.getByRole("button", { name: "Ajouter", exact: true })).toBeDisabled();
+  await page.keyboard.press("Escape"); await page.getByTestId("rfq-row").filter({ hasText: "DP-MOBILE-002" }).click(); await expect(detail.getByLabel("Ajouter un fournisseur à consulter", { exact: true })).toHaveValue(""); await expect(detail.getByRole("button", { name: "Ajouter", exact: true })).toBeDisabled();
   await detail.getByTestId("rfq-send").click(); await expect(detail.getByTestId("rfq-send")).toHaveCount(0); await expect(detail.getByRole("heading", { level: 3 })).toBeFocused();
 });
 

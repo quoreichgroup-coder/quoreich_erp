@@ -121,8 +121,8 @@
     "unclassified_2": "Unclassified"
   },
   "dashboard": {
-    "across_pr_po": "across PR & PO",
-    "active": "active",
+    "across_pr_po": "requisitions and orders",
+    "active": "on file",
     "approval_levels": "Approval levels",
     "completed": "{{count}} completed",
     "date": "Date:",
@@ -135,23 +135,23 @@
     "item_other": "{{count}} items",
     "lines": "Lines:",
     "no_data_yet": "No data yet",
-    "no_pending_requisitions": "No pending requisitions",
+    "no_pending_requisitions": "No requisitions pending approval",
     "no_purchase_orders": "No purchase orders",
     "partially_received": "Partially received",
-    "pending_requisitions": "Pending requisitions",
+    "pending_requisitions": "Requisitions pending approval",
     "po": "PO #",
-    "po_value": "PO value",
+    "po_value": "Order value",
     "pr": "PR #",
-    "purchase_requisitions_po_tracking_multi": "Purchase requisitions, PO tracking, multi-level approvals, supplier performance, and spend analytics — all from live data.",
+    "purchase_requisitions_po_tracking_multi": "Your company's requisitions, orders, receipts and approvals. Values exclude draft, rejected and cancelled documents.",
     "recent_purchase_orders": "Recent purchase orders",
     "recent_purchase_requisitions": "Recent purchase requisitions",
     "requisition_value": "Requisition value",
-    "spend_by_supplier": "Spend by supplier",
+    "spend_by_supplier": "Purchases by supplier",
     "status": "Status:",
     "to_po": "→ PO",
-    "top_suppliers_po_value": "Top suppliers by PO value",
+    "top_suppliers_po_value": "Top suppliers by order value",
     "total": "Total:",
-    "unknown": "Unknown"
+    "unknown": "Not specified"
   },
   "followup": {
     "all": "All ({{count}})",
@@ -228,7 +228,7 @@
     "estimate_customs_declaration_forwarders_invoice": "Estimate: the customs declaration (and the forwarder's invoice) prevails. Import VAT is not allocated: it is recovered.",
     "estimated_costs_never_allocated_only": "Estimated costs are never allocated: only actual costs are included in the stock cost.",
     "estimated_duties_taxes_cet_category": "Estimated duties and taxes ({{destination_country}}, CET category {{tec_category}}%) on a CIF value of {{cif}} {{base}}",
-    "eta": "ETA",
+    "eta": "Arrival (ETA)",
     "eta_order_one": "ETA {{eta}} · {{count}} order",
     "eta_order_other": "ETA {{eta}} · {{count}} orders",
     "expected_arrival_eta": "Expected arrival (ETA)",
@@ -294,7 +294,21 @@
     "volume_m": "Volume (m³)",
     "weight": "Weight",
     "weight_kg": "Weight (kg)",
-    "which_included_stock_cost": "of which included in the stock cost"
+    "which_included_stock_cost": "of which included in the stock cost",
+    "views": "Import file views",
+    "view_all": "All files",
+    "view_late": "Late",
+    "view_customs": "To clear customs",
+    "view_to_allocate": "Costs to allocate",
+    "view_done": "Completed",
+    "origin": "Origin",
+    "etd": "Departure (ETD)",
+    "delay_days": "Delay (d)",
+    "vessel_containers": "Vessel and containers",
+    "section_summary": "Summary",
+    "section_goods": "Orders and goods",
+    "section_costs": "Costs and customs",
+    "section_documents": "Documents"
   },
   "import_process": {
     "2026_bol_mer_012_sage": "2026-BOL-MER-012 (Sage 300 procedure)",
@@ -1060,6 +1074,17 @@
     "view_supplier_invoices": "View supplier invoices",
     "warehouse": "Warehouse",
     "warehouse_stated_order": "Warehouse stated on the order",
-    "yes": "yes"
+    "yes": "yes",
+    "posting": "Posting"
+  },
+  "lists": {
+    "search_requisition": "Search requisitions (number, subject)",
+    "search_order": "Search orders (number, supplier)",
+    "search_followup": "Search deliveries (order, supplier, reference)",
+    "search_receipt": "Search receipts (number, order, supplier)",
+    "search_return": "Search returns (number, receipt, supplier)",
+    "search_rfq": "Search requests for quotation (number, subject)",
+    "search_import": "Search files (number, supplier, bill of lading, container, order)",
+    "no_match": "No results for this search."
   }
 }

@@ -51,7 +51,9 @@ test("réceptionner une commande reprend le fournisseur et le restant sans ressa
   await dialog.getByLabel("Quantité reçue ligne 1", { exact: true }).fill("2");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(dialog.getByLabel("Quantité reçue ligne 1", { exact: true })).toHaveValue("2");
+  // Le panneau ne perd pas une saisie sans prévenir.
   await page.keyboard.press("Escape");
+  await page.getByRole("alertdialog", { name: "Confirmer l’action" }).getByRole("button", { name: "Confirmer", exact: true }).click();
   await expect(trigger).toBeFocused();
 });
 

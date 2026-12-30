@@ -229,7 +229,9 @@
     "missing": "File not found",
     "size_b": "{{n}} B",
     "size_kb": "{{n}} KB",
-    "size_mb": "{{n}} MB"
+    "size_mb": "{{n}} MB",
+    "drop_hint": "Drop a file here, or choose one.",
+    "ready": "Ready to attach: {{name}}"
   },
   "xlsx": {
     "too_large": "The workbook content exceeds the allowed size.",
