@@ -11,6 +11,7 @@ import { Users, Target, TrendingUp, Trophy, ArrowRight } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useCrmContacts, useCrmLists, useCrmOpportunities } from "@/hooks/use-crm-data";
 import { pipelineTotals } from "@/lib/crm-roles";
+import { winRate } from "@/lib/crm-forecast";
 import { isClosedStage } from "@/lib/crm-lists";
 import { PipelineAmount } from "@/components/crm/PipelineAmount";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -32,7 +33,7 @@ export default function CrmDashboard() {
   const open = pipelineTotals(opps.filter((o) => !isClosedStage(o.stage)));
   const won = opps.filter((o) => o.stage === "won");
   const closed = opps.filter((o) => isClosedStage(o.stage));
-  const winRate = closed.length === 0 ? 0 : (won.length / closed.length) * 100;
+  const gained = winRate(won.length, closed.length - won.length);
 
   const byStage = useMemo(() => stageColumns(opps.map((o) => o.stage)).map((stage) => ({
     code: stage,
@@ -54,8 +55,8 @@ export default function CrmDashboard() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <KpiCard icon={Users} label={tr("crm:contacts.breadcrumb")} to="/crm/contacts" value={fmt(contacts.length)} />
           <KpiCard icon={Target} to="/crm/opportunities?state=open" label={tr("crm:dashboard.open_pipeline")} value={<PipelineAmount totals={open} amount={open.total} currency={base} />} />
-          <KpiCard icon={TrendingUp} to="/crm/opportunities?state=open" label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
-          <KpiCard icon={Trophy} to="/crm/opportunities?state=closed" label={tr("crm:dashboard.win_rate")} value={`${winRate.toFixed(0)} %`} />
+          <KpiCard icon={TrendingUp} to="/crm/reporting" label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
+          <KpiCard icon={Trophy} to="/crm/reporting?tab=results&period=all" label={tr("crm:dashboard.win_rate")} value={gained === null ? "—" : `${formatNumber(gained, { maximumFractionDigits: 0 })} %`} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
