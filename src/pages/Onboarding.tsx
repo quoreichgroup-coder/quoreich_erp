@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { BarChart3, Building2, Loader2, Users } from "lucide-react";
 import { toast } from "sonner";
-import { apiGet, apiPost, isApiEnabled } from "@/api/client";
+import { apiPost, isApiEnabled } from "@/api/client";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCompanySetup } from "@/hooks/use-company-setup";
@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { ownProfileQuery } from "@/lib/profile-query";
 import { pendingInvitation, setPendingInvitation } from "@/lib/pending-invitation";
 
 export default function Onboarding() {
@@ -32,17 +33,7 @@ export default function Onboarding() {
   const [created, setCreated] = useState(false);
   const [error, setError] = useState("");
   const joinLock = useRef(false);
-  const profile = useQuery({
-    queryKey: ["profile", user?.id],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<{ tenant_id: string | null } | null>("/api/v1/me");
-      const { data, error: readError } = await supabase.from("profiles").select("tenant_id").eq("id", user!.id).single();
-      if (readError) throw readError;
-      return data;
-    },
-    enabled: Boolean(user),
-    retry: false,
-  });
+  const profile = useQuery({ ...ownProfileQuery(user?.id), enabled: Boolean(user) });
   const hasTenant = Boolean(profile.data?.tenant_id || tenant.data || setup.data);
 
   async function refreshProfile() {

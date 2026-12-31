@@ -4,12 +4,13 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ModuleAccessGate } from "@/components/ModuleAccessGate";
 import { CompanySetupGate } from "@/components/CompanySetupGate";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { ApiHttpError, apiGet, isApiEnabled } from "@/api/client";
+import { ApiHttpError } from "@/api/client";
+import { ownProfileQuery } from "@/lib/profile-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
 // Chargé à la demande : écran rare, hors du premier chargement.
+const MfaScreen = lazy(() => import("@/components/MfaScreen"));
 const ProvisionalPasswordScreen = lazy(() => import("@/components/ProvisionalPasswordScreen"));
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -18,17 +19,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { t } = useTranslation();
 
-  const profileQuery = useQuery({
-    queryKey: ["profile", user?.id],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<{ tenant_id: string | null } | null>("/api/v1/me");
-      const { data, error } = await supabase.from("profiles").select("tenant_id").eq("id", user!.id).single();
-      if (error) throw error;
-      return data;
-    },
-    enabled: !!user && !recovery && !mustChangePassword,
-    retry: false,
-  });
+  const profileQuery = useQuery({ ...ownProfileQuery(user?.id), enabled: !!user && !recovery && !mustChangePassword });
   const { data: profile, isLoading: profileLoading } = profileQuery;
   const expired = profileQuery.error instanceof ApiHttpError && profileQuery.error.status === 401;
 
@@ -60,6 +51,10 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     {expired ? <Button onClick={reconnect}>{t("workspace.reconnect")}</Button>
       : <Button variant="outline" onClick={() => void profileQuery.refetch()}>{t("actions.retry")}</Button>}
   </main>;
+
+  // Second facteur dû : aucune page n'est montée, et le serveur ne rend rien (V701).
+  if (profile.mfa?.blocked || (profile.mfa?.enabled && profile.mfa.required && !profile.mfa.enrolled))
+    return <Suspense fallback={null}><MfaScreen status={profile.mfa} /></Suspense>;
 
   // Redirect to onboarding if no tenant assigned
   if (!profileLoading && profile && !profile.tenant_id && location.pathname !== "/onboarding") {

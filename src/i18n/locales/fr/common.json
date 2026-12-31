@@ -385,7 +385,7 @@
   },
   "account": {
     "menu": "Compte utilisateur",
-    "password": "Mot de passe",
+    "password": "Sécurité du compte",
     "appearance": "Apparence",
     "sign_out": "Déconnexion",
     "admin": "Admin"

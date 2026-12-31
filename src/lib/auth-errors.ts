@@ -14,10 +14,14 @@ const ALIASES: Record<string, string> = {
   over_email_send_rate_limit: "over_request_rate_limit",
   email_address_not_authorized: "email_unavailable",
   email_provider_disabled: "email_unavailable",
+  mfa_challenge_expired: "mfa_verification_failed",
+  mfa_totp_enroll_not_enabled: "mfa_unavailable",
+  mfa_totp_verify_not_enabled: "mfa_unavailable",
 };
 const KNOWN = new Set([
   "invalid_credentials", "email_not_confirmed", "user_banned", "over_request_rate_limit", "user_already_exists", "signup_disabled",
   "same_password", "current_password_required", "current_password_invalid", "session_expired", "invalid_input", "email_unavailable", "reauthentication_needed",
+  "mfa_verification_failed", "insufficient_aal", "mfa_unavailable", "mfa_locked",
 ]);
 
 interface AuthErrorLike { code?: string; name?: string; status?: number; message?: string; reasons?: string[] }

@@ -67,6 +67,41 @@ sait faire. `infra/compose.dev.yml` garde l'inscription libre et 10 caractères 
 **Serveur frontal (HTTPS) :** définir `QERP_FORWARD_HEADERS=native`, sinon tous les visiteurs ont l'adresse du serveur frontal et
 partagent la même limite de tentatives. Laisser `none` quand l'API est jointe directement.
 
+## 2 bis. Double authentification (V701, lot B, 31 décembre 2026) — nuage et sur site
+
+**Qui.** Règle par société (`qerp_identity.tenant_security.mfa_policy`, Paramètres → Sécurité des accès, droit
+`security.settings`) : `privileged` (défaut : administrateurs, titulaires d'un droit marqué `requires_mfa` dans le catalogue,
+délégataires d'approbation), `everyone`, `off`. Un compte qui a enregistré une application doit toujours donner son code.
+
+**Où le contrôle se fait.** Dans `get_user_tenant_id` : pour l'appelant, elle ne rend pas de société tant que
+`qerp_identity.mfa_blocked()` est vrai (jeton `aal1` et second facteur dû). Politiques RLS, RPC, API Java, temps réel et
+stockage échouent donc fermés, sans contrôle à répéter. L'écran ne fait que guider (`mfa_status()`). Un jeton sans `aal` est une
+exécution interne (tâches planifiées) ou une installation où la fonction est éteinte.
+
+**Protocole.** Nuage : celui de Supabase (`supabase.auth.mfa`). Sur site : le même, servi par `MfaController`
+(`/auth/v1/factors…`) ; TOTP RFC 6238, un code ne sert qu'une fois (`last_step`), demande liée à la session, cinq essais par
+compte puis attente, secret chiffré AES-256-GCM hors de portée de la base (`QERP_IDENTITY_MFA_KEY_FILE`, défaut
+`./data/identity/mfa.key` : **à sauvegarder avec la clé de signature** ; la perdre oblige à enregistrer de nouveau les applications,
+les codes de secours restent valables).
+
+**Téléphone perdu.** Dix codes de secours à usage unique (empreintes seulement) ouvrent la session en cours ; sinon un autre
+administrateur réinitialise le membre (Paramètres → Sécurité des accès) ; dernier administrateur bloqué :
+`scripts/identite/double-authentification.sql` par l'exploitant. Deux administrateurs par société restent conseillés.
+
+**Limites posées après relecture.** Remplacer l'application ou les codes exige un code donné depuis moins de dix minutes
+(`mfa_fresh()`). Une session ouverte par un code de secours redemande une preuve après douze heures, ou dès que de nouveaux codes
+sont créés ailleurs. Sur site, 50 codes faux consécutifs (`qerp.identity.mfa-max-failures`) refusent l'application jusqu'à un code
+de secours suivi d'un remplacement, ou une réinitialisation.
+
+**Réglages.** `QERP_IDENTITY_MFA_ENABLED` (`true` par défaut, `false` dans `infra/compose.dev.yml` : les parcours automatiques n'ont pas
+de téléphone). Dans le nuage, mettre la société des parcours sur `off` avec le même script, après sa création.
+
+**À savoir.** Dans le nuage, après un retrait, un jeton d'accès déjà émis reste valable jusqu'à son expiration (une heure au plus).
+L'usage unique d'un code d'application y dépend de Supabase (non vérifié) ; sur site il est garanti par `last_step`.
+Tant qu'un compte n'a pas enregistré d'application, celui qui connaît son mot de passe peut enregistrer la sienne : faire enregistrer les
+administrateurs dès la mise en ligne.
+Coût mesuré : 0,13 ms par appel pour une session `aal1` autorisée, inchangé (0,01 ms) avec le second facteur.
+
 ## 3. Reprise des comptes
 
 ```bash
@@ -86,6 +121,5 @@ changements de mot de passe faits entre-temps sont repris).
 - Messagerie (SMTP, décision « plus tard ») : réinitialisation par e-mail et confirmation d'adresse. D'ici là, le
   mot de passe provisoire par un administrateur est la voie de secours, et les comptes créés sur site sont
   considérés comme confirmés.
-- Double authentification (TOTP) : non disponible ; à prévoir avant une exposition sur Internet.
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.

@@ -48,9 +48,10 @@ public class ShellController {
   }
 
   @GetMapping("/me")
-  @Operation(operationId = "getMe", summary = "Profil de l'utilisateur connecté et sa société (tenant_id null = pas encore de société)")
+  @Operation(operationId = "getMe", summary = "Profil de l'utilisateur connecté et sa société (tenant_id null = pas encore de société) ; mfa : état de son second facteur")
   public JsonNode me() {
-    return sql.one("SELECT p.id, p.full_name, p.tenant_id, (SELECT to_jsonb(t) FROM (SELECT id, name, currency FROM public.tenants WHERE id = p.tenant_id) t) AS tenant"
+    return sql.one("SELECT p.id, p.full_name, p.tenant_id, (SELECT to_jsonb(t) FROM (SELECT id, name, currency FROM public.tenants WHERE id = p.tenant_id) t) AS tenant,"
+        + " public.mfa_status() AS mfa"
         + " FROM public.profiles p WHERE p.id = auth.uid()");
   }
 

@@ -82,6 +82,8 @@ public class SecurityConfig {
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/user").authenticated();
               auth.requestMatchers(HttpMethod.PUT, "/auth/v1/user").authenticated();
               auth.requestMatchers(HttpMethod.POST, "/auth/v1/logout").authenticated();
+              // Second facteur (V701) : utilisable avec un mot de passe provisoire, dont le remplacement peut l'exiger.
+              auth.requestMatchers("/auth/v1/factors", "/auth/v1/factors/**", "/api/v1/identity/mfa/**").authenticated();
               // Temps réel (V118) : la poignée de main WebSocket ne porte pas de jeton ; il arrive dans le premier
               // message et y est vérifié (RealtimeSocketHandler), faute de quoi la connexion est fermée.
               auth.requestMatchers(HttpMethod.GET, "/api/v1/realtime").permitAll();
