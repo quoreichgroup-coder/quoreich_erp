@@ -27,7 +27,7 @@ export function useImportMutation<I>(run: (i: I) => Promise<unknown>, success: s
     mutationFn: run,
     onSuccess: () => {
       for (const k of [...INVENTORY_QUERY_KEYS, "import-files", "import-file-costs", "import-file-lines", "import-file-allocations", "import-file-customs", "items",
-        "journal-entries", "tracking-status", "shipment-timeline", "import-cost-report", "cost-comparison", "import-transfers", "consolidation-stock"]) qc.invalidateQueries({ queryKey: [k] });
+        "journal-entries", "tracking-status", "shipment-timeline", "import-cost-report", "cost-comparison", "import-transfers", "consolidation-stock", "landed-cost-types", "customs-tariffs"]) qc.invalidateQueries({ queryKey: [k] });
       toast.success(success);
     },
     onError: (e: Error) => toast.error(e.message),

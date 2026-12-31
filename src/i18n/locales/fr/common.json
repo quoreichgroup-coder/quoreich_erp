@@ -1028,5 +1028,9 @@
     "expired": "Session expirée, reconnectez-vous",
     "outdated": "Service introuvable sur le serveur : l'API est plus ancienne que l'application, redémarrez-la",
     "other": "Erreur {{status}}"
+  },
+  "countries": {
+    "cfa_zone": "Zone franc CFA",
+    "others": "Autres pays"
   }
 }

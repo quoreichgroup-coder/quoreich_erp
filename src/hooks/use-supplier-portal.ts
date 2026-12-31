@@ -9,7 +9,10 @@ import { supabase } from "@/integrations/supabase/client";
 const db = supabase as any;
 const API = "/api/v1/procurement";
 
-export type PortalSettings = { enabled: boolean; portal_url: string | null; link_days: number; session_minutes: number; allow_confirmations: boolean; allow_quotes: boolean; allow_shipments: boolean;
+/** Textes des courriels (V661) : la base rend le texte standard quand la société n'a pas écrit le sien. */
+export const PORTAL_TEXTS = ["invite_subject", "invite_message", "rfq_subject", "rfq_message"] as const;
+type PortalTexts = { [K in `${(typeof PORTAL_TEXTS)[number]}_${"fr" | "en"}`]?: string };
+export type PortalSettings = PortalTexts & { enabled: boolean; portal_url: string | null; link_days: number; session_minutes: number; allow_confirmations: boolean; allow_quotes: boolean; allow_shipments: boolean;
   allow_invoices: boolean; show_payments: boolean; auto_confirm: boolean; mail_configured: boolean };
 export type PortalAccess = { enabled: boolean; supplier_email: string | null; state: "none" | "revoked" | "closed" | "supplier_inactive" | "email_changed" | "expired" | "blocked" | "active"; email: string | null; language: "fr" | "en" | null;
   expires_at: string | null; invited_at: string | null; last_visit_at: string | null; link: string | null; mail_configured: boolean; sent?: boolean };

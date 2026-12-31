@@ -1,3 +1,4 @@
+import { CurrencySelect } from "@/components/ReferenceSelects";
 import { lazyValue } from "@/i18n/lazy-value";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
@@ -81,7 +82,7 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
     setLoaded(key);
     setF({
       supplier_id: row?.supplier_id ?? "", item_id: row?.item_id ?? "", supplier_ref: row?.supplier_ref ?? "",
-      unit_price: unconfirmedPrice ? "" : String(row?.unit_price_text ?? row?.unit_price ?? ""), currency: row?.currency ?? "", lead_time_days: String(row?.lead_time_days ?? ""),
+      unit_price: unconfirmedPrice ? "" : String(row?.unit_price_text ?? row?.unit_price ?? "").replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, ""), currency: row?.currency ?? "", lead_time_days: String(row?.lead_time_days ?? ""),
       min_order_qty: String(row?.min_order_qty_text ?? row?.min_order_qty ?? ""), order_multiple: String(row?.order_multiple_text ?? row?.order_multiple ?? ""), is_preferred: row?.is_preferred ?? false, unit_id: row?.unit_id ?? "",
     });
   }
@@ -92,7 +93,7 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
   const unitCode = units.find((u) => u.id === f.unit_id)?.code ?? (f.unit_id ? row?.purchase_unit?.code : baseCode);
   const close = () => { setLoaded(null); onClose(); };
   const s = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
-  const currency = String(f.currency || company.data?.currency || "").toUpperCase();
+  const currency = String(f.currency || suppliers.find((x: any) => x.id === f.supplier_id)?.currency || company.data?.currency || "").toUpperCase();
   const price = decimalPrice(String(f.unit_price ?? ""));
   const quantityText = (key: string) => String(f[key] ?? "").trim().replace(",", ".") || "0";
   const minimum = quantityText("min_order_qty");
@@ -134,7 +135,8 @@ function SupplierItemDialog({ row, onClose, returnFocusRef }: { row: any | null 
           {([["supplier_ref", tr("inventory:replenishment.supplier_reference")], ["unit_price", tr("inventory:replenishment.unit_price")], ["currency", tr("inventory:replenishment.currency")], ["lead_time_days", tr("inventory:replenishment.lead_time_days")],
             ["min_order_qty", tr("inventory:replenishment.minimum_order")], ["order_multiple", tr("inventory:replenishment.order_multiple")]] as const).map(([k, l]) => (
             <div key={k} className="space-y-1.5"><Label className="text-xs" htmlFor={`si-${k}`}>{l}</Label>
-              <Input id={`si-${k}`} className={field} value={k === "currency" ? currency : String(f[k] ?? "")} onChange={s(k)} /></div>
+              {k === "currency" ? <CurrencySelect id="si-currency" className={sel} value={currency} onChange={(v) => setF({ ...f, currency: v })} />
+                : <Input id={`si-${k}`} className={field} value={String(f[k] ?? "")} onChange={s(k)} />}</div>
           ))}
           <label className="col-span-1 flex min-h-11 items-center gap-3 text-sm sm:col-span-2">
             <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={!!f.is_preferred} onChange={(e) => setF({ ...f, is_preferred: e.target.checked })} />{tr("inventory:replenishment.preferred_supplier_for_this_item")}

@@ -228,3 +228,19 @@ The supplier opens the link, gets a code by email and enters. There is no accoun
 | End of the relationship | **Close access**: current visits stop too |
 
 A change of bank account never goes through the portal. Call the supplier, then follow the dual control.
+
+## 20. Set up purchasing once
+
+| Need | Where |
+|---|---|
+| Customs rates confirmed by your forwarder | **Purchasing → Settings → International purchasing → Customs rates by country** |
+| Allocation of freight, insurance and forwarding | same tab, **Landed cost types** |
+| Last shipment number already used and transport codes | same tab, **Transport mode codes** |
+| Minimum number of quotations and proposed validity | **Controls and follow-up → Requests for quotation** |
+| Texts of the portal invitations | **Supplier portal → Email texts** |
+| Colours of the "Supplier performance" report | **Accounts payable → Settings → General** |
+
+A company rate replaces the reference rate. Remove it and the reference applies again.
+A blank email text restores the standard text. The word `{lien}` must stay in the message.
+
+Country, currency and Incoterm are chosen from a list. The default warehouse, the supplier's terms and the account's usual VAT code are proposed: correct only what changes.

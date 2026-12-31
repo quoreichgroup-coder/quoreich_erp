@@ -10,7 +10,7 @@ import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
  * d'immobilisation (classes 20 à 27) est ce qui permet ensuite de créer la fiche depuis la facture
  * (Immobilisations → « Créer depuis une facture fournisseur ») sans ressaisie.
  */
-type WithAccount = { description: string; accountId?: string | null };
+type WithAccount = { description: string; accountId?: string | null; taxCodeId?: string };
 
 export function LineAccountEditor<L extends WithAccount>({ lines, onChange, idPrefix, disabled = false }: {
   lines: L[]; onChange: (lines: L[]) => void; idPrefix: string; disabled?: boolean;
@@ -20,7 +20,11 @@ export function LineAccountEditor<L extends WithAccount>({ lines, onChange, idPr
   const choices = lineAccountChoices(accounts);
   const used = lines.some((l) => !!l.accountId);
   const [open, setOpen] = useState(used);
-  const set = (i: number, value: string) => onChange(lines.map((l, j) => (j === i ? { ...l, accountId: value || null } : l)));
+  // Le code TVA habituel du compte est proposé sur une ligne qui n'en a pas : un code déjà choisi ne change jamais.
+  const set = (i: number, value: string) => {
+    const usual = (accounts as { id: string; default_tax_code_id?: string | null }[]).find((a) => a.id === value)?.default_tax_code_id;
+    onChange(lines.map((l, j) => (j === i ? { ...l, accountId: value || null, ...(usual && !l.taxCodeId && "taxCodeId" in l ? { taxCodeId: usual } : {}) } : l)));
+  };
   return (
     <div className="space-y-2 text-xs" data-testid={`${idPrefix}-line-accounts`}>
       <label className="inline-flex flex-wrap items-center gap-2 cursor-pointer">

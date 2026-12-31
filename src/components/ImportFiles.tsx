@@ -23,6 +23,8 @@ import { apiDelete, apiGet, apiPatch, apiPost, isApiEnabled } from "@/api/client
 import { useTenantId } from "@/hooks/use-tenant";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { cn } from "@/lib/utils";
+import { CountrySelect, IncotermSelect } from "@/components/ReferenceSelects";
+import { countryName } from "@/lib/countries";
 import { ShipmentTracking, TrackingBadge, trackingLabel, useTrackingStatus } from "@/components/ShipmentTracking";
 import { ImportCostReports, ImportFileProcess, ImportTransfers } from "@/components/ImportProcess";
 import { TEC } from "@/lib/customs-tec";
@@ -49,6 +51,7 @@ import { exportTable } from "@/lib/table-export";
 const db = supabase as any;
 const P = "/api/v1/procurement";
 const fmt = (n: number) => formatNumber(Number(n || 0));
+const PICK = "min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]";
 const today = () => new Date().toISOString().slice(0, 10);
 const TRANSPORT: Record<string, string> = lazyValue(() => ({ sea: tr("procurement:shared.sea"), air: tr("procurement:shared.air"), road: tr("procurement:shared.road"), rail: tr("procurement:shared.rail"), multimodal: tr("procurement:import_files.multimodal") }));
 const BASIS: Record<string, string> = lazyValue(() => ({ value: tr("procurement:shared.value"), quantity: tr("procurement:shared.quantity"), weight: tr("procurement:import_files.weight"), volume: tr("procurement:import_files.volume"), duty: tr("procurement:import_customs.basis_duty") }));
@@ -128,15 +131,14 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
             <select id="imp-forwarder" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.forwarder_id} onChange={(e) => setForm((f) => ({ ...f, forwarder_id: e.target.value }))}>
               <option value="">—</option>{suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="block text-xs" htmlFor="imp-incoterm">{t("shared.incoterm")}</Label>
-            <Input id="imp-incoterm" className="h-11 text-base sm:h-8 sm:text-xs w-full sm:w-20 uppercase" value={form.incoterm} onChange={(e) => setForm((f) => ({ ...f, incoterm: e.target.value.toUpperCase() }))} /></div>
+            <IncotermSelect id="imp-incoterm" className={PICK} value={form.incoterm} onChange={(incoterm) => setForm((f) => ({ ...f, incoterm }))} /></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="block text-xs" htmlFor="imp-transport">{t("import_files.transport")}</Label>
             <select id="imp-transport" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.transport_mode} onChange={(e) => setForm((f) => ({ ...f, transport_mode: e.target.value }))}>
               <option value="">—</option>{Object.entries(TRANSPORT).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="block text-xs" htmlFor="imp-bl">{t("import_files.bill_of_lading_awb")}</Label>
             <Input id="imp-bl" className="h-11 text-base sm:h-8 sm:text-xs w-full sm:w-36" value={form.bill_of_lading} onChange={(e) => setForm((f) => ({ ...f, bill_of_lading: e.target.value }))} /></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="block text-xs" htmlFor="imp-country">{t("import_files.customs_clearance_country")}</Label>
-            <select id="imp-country" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.destination_country} onChange={(e) => setForm((f) => ({ ...f, destination_country: e.target.value }))}>
-              <option value="">{homeCountry ? t("import_files.company_country", { home_country: homeCountry }) : "—"}</option><option value="BF">{t("import_files.burkina_faso")}</option><option value="CI">{t("import_files.cote_divoire")}</option></select></div>
+            <CountrySelect id="imp-country" className={PICK} blank={homeCountry ? t("import_files.company_country", { home_country: countryName(homeCountry) }) : "—"} value={form.destination_country} onChange={(destination_country) => setForm((f) => ({ ...f, destination_country }))} /></div>
           <div className="min-w-0 max-w-full space-y-1"><Label className="block text-xs" htmlFor="imp-tec">{t("import_files.cet_category")}</Label>
             <select id="imp-tec" className="min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]" value={form.tec_category} onChange={(e) => setForm((f) => ({ ...f, tec_category: e.target.value }))}>
               <option value="">{t("import_files.to_be_specified")}</option>{TEC.map((t) => <option key={t} value={t}>{t} %</option>)}</select></div>
@@ -182,7 +184,7 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
               { key: "retard", header: t("import_files.delay_days") }, { key: "commandes", header: t("shared.orders") }, { key: "statut", header: t("shared.status") }], "dossiers-import")}>{t("shared.export")}</ExportMenu>} />
       </div>)}
       {current && <Dialog open onOpenChange={(o) => { if (!o) setAddress({ file: null, section: null }); }}><SidePanelContent size="wide" readOnly returnFocusRef={detailTrigger}>
-        <ImportFileDetail key={current.id} file={current} canEdit={canEdit} purchaseOrders={purchaseOrders} linked={linked} section={address.get("section")} onSection={(section) => setAddress({ section })} /></SidePanelContent></Dialog>}
+        <ImportFileDetail key={current.id} file={current} suppliers={suppliers} canEdit={canEdit} purchaseOrders={purchaseOrders} linked={linked} section={address.get("section")} onSection={(section) => setAddress({ section })} /></SidePanelContent></Dialog>}
     </div>
   );
 }
@@ -220,7 +222,7 @@ function ImportStepper({ status }: { status: string }) {
 
 const SECTIONS = ["summary", "goods", "tracking", "costs", "documents"];
 
-function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSection }: { file: any; canEdit: boolean; purchaseOrders: any[]; linked: Set<string>; section: string | null; onSection: (section: string) => void }) {
+function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, section, onSection }: { file: any; suppliers: any[]; canEdit: boolean; purchaseOrders: any[]; linked: Set<string>; section: string | null; onSection: (section: string) => void }) {
   const { t } = useTranslation("procurement");
   const base = useBaseCurrency();
   const { data: printSettings } = useProcurementSettings();
@@ -284,7 +286,7 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
   const costTotal = costRows.reduce((sum, c) => sum + Number(c.amount), 0);
   const facts: [string, React.ReactNode][] = [
     [t("shared.supplier"), file.supplier_name ?? "—"], [t("import_files.forwarder"), file.forwarder_name ?? file.forwarder?.name ?? "—"],
-    [t("import_files.origin"), file.origin ?? "—"], [t("import_files.country_of_destination"), file.destination_country ?? "—"],
+    [t("import_files.origin"), countryName(file.origin)], [t("import_files.country_of_destination"), countryName(file.destination_country)],
     [t("import_files.transport"), TRANSPORT[file.transport_mode] ?? file.transport_mode ?? "—"], [t("shared.incoterm"), file.incoterm || "—"],
     [t("import_files.bill_of_lading_awb"), file.bill_of_lading || "—"], [t("import_files.vessel_containers"), [file.vessel, file.containers].filter(Boolean).join(" · ") || "—"],
     [t("import_files.etd"), <Departure key="etd" file={file} />], [t("import_files.eta"), file.eta ? dateFr(file.eta) : "—"],
@@ -324,7 +326,7 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-4" data-testid="import-facts">
             {facts.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words font-medium">{value}</dd></div>)}
           </dl>
-          <ImportFileProcess file={file} editable={canEdit && file.status !== "closed"} />
+          <ImportFileProcess file={file} suppliers={suppliers} editable={canEdit && file.status !== "closed"} />
         </TabsContent>
 
         <TabsContent forceMount value="goods" className={pane}>

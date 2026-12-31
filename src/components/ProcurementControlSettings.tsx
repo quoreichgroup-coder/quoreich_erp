@@ -59,7 +59,7 @@ export function ProcurementControlSettings() {
   );
 
   return (
-    <Card className="border-border max-w-2xl">
+    <Card className="border-border max-w-2xl" data-testid="purchasing-controls">
       <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("shared.controls_and_follow_up")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3">
         {!canEdit && <p className="text-xs text-muted-foreground">{t("controls.read_only_edit_purchasing_settings")}</p>}

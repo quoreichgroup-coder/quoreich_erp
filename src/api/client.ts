@@ -103,8 +103,9 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 
 export async function apiDelete<T>(path: string): Promise<T> {
   const response = await authorizedFetch(path, { method: "DELETE" });
-  // 204 : pas de corps (suppressions des modules portés aux lots 3 à 5).
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  // Une suppression peut répondre sans corps (204, ou 200 vide) : ce n'est pas une erreur.
+  const body = response.status === 204 ? "" : await response.text();
+  return (body ? JSON.parse(body) : undefined) as T;
 }
 
 /** Télécharge un fichier servi par l'API (un simple lien ne porte pas le jeton de session). */

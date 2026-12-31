@@ -228,3 +228,19 @@ Le fournisseur ouvre son lien, reçoit un code par courriel et entre. Il n'a ni 
 | Fin de la relation | **Fermer l'accès** : les visites en cours s'arrêtent aussi |
 
 Un changement de compte bancaire ne passe jamais par le portail. Appelez le fournisseur, puis suivez le double contrôle.
+
+## 20. Régler les achats une fois pour toutes
+
+| Besoin | Où |
+|---|---|
+| Taux de douane confirmés par votre transitaire | **Approvisionnement → Paramètres → Achats internationaux → Taux de douane par pays** |
+| Répartition du fret, de l'assurance, du transit | même onglet, **Types de frais d'approche** |
+| Dernier numéro d'expédition déjà utilisé et codes des transports | même onglet, **Codes du mode de transport** |
+| Nombre d'offres minimum et validité proposée | **Contrôles et suivi → Demandes de prix** |
+| Textes des invitations du portail | **Portail fournisseur → Textes des courriels** |
+| Couleurs du rapport « Performance fournisseurs » | **Comptes fournisseurs → Paramètres → Général** |
+
+Un taux de la société remplace le taux de référence. Retirez-le : la référence s'applique de nouveau.
+Un texte de courriel vide redonne le texte standard. Le mot `{lien}` doit rester dans le message.
+
+Pays, devise et Incoterm se choisissent dans une liste. Le dépôt par défaut, les conditions du fournisseur et le code TVA habituel du compte sont proposés : corrigez seulement ce qui change.

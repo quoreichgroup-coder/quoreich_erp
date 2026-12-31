@@ -897,7 +897,8 @@ function APTransactionsContent() {
   const { clear } = selAP, view = `${grid.filterKey}|${search}|${statusFilter}|${approvalFilter}`;
   useEffect(() => { clear(); }, [view, clear]);
 
-  const totalPayable = grid.rows.filter(i => i.status !== "paid").reduce((s, i) => s + outstandingOf(i), 0);
+  // Une facture non approuvée n'est pas encore une dette : même règle que la balance âgée et le tableau de bord.
+  const totalPayable = grid.rows.filter(i => i.approval_status === "approved").reduce((s, i) => s + outstandingOf(i), 0);
 
   return (
     <PageShell>
@@ -916,7 +917,7 @@ function APTransactionsContent() {
              { key: "statut", header: tr("payables:transactions.col_status") }, { key: "approbation", header: tr("payables:transactions.col_approval") }], "factures-fournisseurs")}><Download className="w-3.5 h-3.5" /> {tr("payables:transactions.export")}</ExportMenu></>} />
 
       {/* KPI Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
           { key: "payable", label: tr("payables:transactions.outstanding"), value: fmtCurrency(totalPayable), color: "text-foreground" },
           { key: "waiting", label: tr("payables:transactions.kpi_waiting"), value: invoices.filter(i => i.approval_status === "submitted").length.toString(), color: "text-warning" },

@@ -1,3 +1,4 @@
+import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
@@ -93,6 +94,8 @@ export function WithholdingRatesPanel() {
   const save = useUpsertAPWithholdingRate();
   const [form, setForm] = useState<Record<string, string>>(blank);
   const [editing, setEditing] = useState<string | null>(null);
+  const { data: accounts = [] } = useGLAccounts();
+  const postable = (accounts as any[]).filter((a) => a.is_active && !a.is_header && a.account_type === "liability");
   const submit = () => {
     const row = { category: form.category.trim(), rate_pct: Number(String(form.rate_pct).replace(",", ".")), base: form.base, gl_account: form.gl_account.trim() || null,
       min_base: num(form.min_base), valid_from: form.valid_from || null, valid_to: form.valid_to || null };
@@ -133,7 +136,9 @@ export function WithholdingRatesPanel() {
         <div className="space-y-1"><Label className="text-xs" htmlFor="wh-valid-to">{tr("payables:withholding.valid_to")}</Label>
           <Input id="wh-valid-to" type="date" className="h-8 text-xs" value={form.valid_to} onChange={(e) => setForm({ ...form, valid_to: e.target.value })} /></div>
         <div className="space-y-1"><Label className="text-xs" htmlFor="wh-account">{tr("payables:withholding.account_field")}</Label>
-          <Input id="wh-account" className="h-8 text-xs w-24 font-mono" value={form.gl_account} onChange={(e) => setForm({ ...form, gl_account: e.target.value })} /></div>
+          <select id="wh-account" className="h-11 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-base sm:h-8 sm:w-64 sm:text-xs" value={form.gl_account} onChange={(e) => setForm({ ...form, gl_account: e.target.value })}>
+            <option value="">—</option>{form.gl_account && !postable.some((a) => a.code === form.gl_account) && <option value={form.gl_account}>{form.gl_account}</option>}
+            {postable.map((a) => <option key={a.id} value={a.code}>{a.code} — {a.name}</option>)}</select></div>
         <Button size="sm" className="h-8 text-xs" disabled={save.isPending || !form.category.trim() || !(Number(String(form.rate_pct).replace(",", ".")) >= 0)} onClick={submit}
           data-testid="withholding-save">{editing ? tr("payables:withholding.save") : tr("payables:withholding.add")}</Button>
         {editing && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setEditing(null); setForm(blank); }}>{tr("payables:withholding.cancel")}</Button>}

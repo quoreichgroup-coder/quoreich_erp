@@ -3,8 +3,10 @@ package com.quoreich.qerp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -126,6 +128,42 @@ class PortailFournisseurIT {
         + "||has_function_privilege('anon','purchase_portal_open(text,text)','EXECUTE')||has_table_privilege('authenticated','purchase_portal_submissions','INSERT,UPDATE,DELETE')"
         + "||has_table_privilege('authenticated','qerp_module_internal.purchase_portal_accesses','SELECT')||has_table_privilege('qerp_api','qerp_module_internal.purchase_portal_accesses','SELECT')"))
         .isEqualTo("falsefalsefalsefalsefalsefalse");
+  }
+
+  @Test
+  @DisplayName("textes des courriels et taux de douane (V661) : réglés par la société, droits, lien obligatoire, référence intacte")
+  void reglagesSansCodeEnDur() throws Exception {
+    JsonNode avant = corps(as(get("/api/v1/procurement/portal-settings"), U));
+    assertThat(avant.path("invite_message_fr").asString()).contains("{lien}").contains("coordonnées bancaires");
+    as(put("/api/v1/procurement/portal-settings"), U, Map.of("invite_message_fr", "Bonjour, sans lien")).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("QG096"));
+    as(put("/api/v1/procurement/portal-settings"), LECTEUR, Map.of("invite_subject_fr", "Pirate")).andExpect(status().isForbidden());
+    // Un nom qui ressemble à un mot remplacé ne l'est jamais une seconde fois.
+    owner("UPDATE suppliers SET name='Brasserie {lien}' WHERE id='" + F + "'");
+    regler(Map.of("enabled", true, "portal_url", "https://achats.sahel.test/", "invite_subject_fr", "Bienvenue {fournisseur}", "invite_message_fr", "Cher {fournisseur}, votre acces : {lien}"));
+    int n = SMTP.messages.size();
+    String lien = corps(as(post(acces(F)), U, Map.of("send", true, "language", "fr"))).path("link").asString();
+    owner("UPDATE suppliers SET name='Brasserie du Faso' WHERE id='" + F + "'");
+    assertThat(SMTP.messages).hasSize(n + 1);
+    assertThat(texte("SELECT qerp_module_internal.portal_mail_fill('Cher {fournisseur} : {lien}','Sahel','Brasserie {lien}',NULL,NULL,'" + lien + "')")).isEqualTo("Cher Brasserie {lien} : " + lien);
+    // Vider un texte rend le texte standard ; l'autre société n'est jamais touchée.
+    regler(Map.of("invite_subject_fr", "", "invite_message_fr", ""));
+    assertThat(corps(as(get("/api/v1/procurement/portal-settings"), U)).path("invite_message_fr").asString()).isEqualTo(avant.path("invite_message_fr").asString());
+
+    Map<String, Object> taux = Map.of("country", "BF", "code", "RS", "label", "Redevance de la société", "rate", 2, "base", "cif", "sort_order", 20);
+    as(post("/api/v1/procurement/customs-tariffs"), LECTEUR, taux).andExpect(status().isForbidden());
+    JsonNode propre = corps(as(post("/api/v1/procurement/customs-tariffs"), U, taux));
+    String id = (propre.isArray() ? propre.get(0) : propre).path("id").asString();
+    assertThat(redevance(U)).as("le taux de la société remplace la référence").isEqualTo(2);
+    assertThat(redevance(AUTRE)).as("l'autre société garde la référence").isEqualTo(1);
+    assertThat(corps(as(get("/api/v1/procurement/customs-tariffs"), AUTRE)).toString()).doesNotContain("Redevance de la société");
+    String reference = texte("SELECT id::text FROM customs_tariffs WHERE tenant_id IS NULL AND country='BF' AND code='RS'");
+    as(patch("/api/v1/procurement/customs-tariffs/" + reference), U, Map.of("rate", 9)).andExpect(status().isForbidden());
+    as(delete("/api/v1/procurement/customs-tariffs/" + id), AUTRE).andExpect(status().isForbidden());
+    as(delete("/api/v1/procurement/customs-tariffs/" + id), U).andExpect(status().isOk());
+    assertThat(redevance(U)).isEqualTo(1);
+
+    // Paiement à temps : l'alerte ne dépasse jamais le seuil « bon ».
+    assertThatThrownBy(() -> owner("INSERT INTO ap_general_settings(tenant_id,on_time_good_pct,on_time_alert_pct) VALUES ('" + T + "',50,80) ON CONFLICT (tenant_id) DO UPDATE SET on_time_good_pct=50,on_time_alert_pct=80")).hasMessageContaining("on_time_ok");
   }
 
   @Test
@@ -353,6 +391,10 @@ class PortailFournisseurIT {
     return id;
   }
   private void regler(Map<String, Object> r) throws Exception { as(put("/api/v1/procurement/portal-settings"), U, r).andExpect(status().isOk()); }
+  private double redevance(String qui) throws Exception {
+    for (JsonNode l : corps(as(get("/api/v1/procurement/customs-estimate").param("country", "BF").param("category", "20").param("cif", "1000000"), qui))) if ("RS".equals(l.path("code").asString())) return l.path("rate").asDouble();
+    return -1;
+  }
   private static String acces(String fournisseur) { return "/api/v1/procurement/suppliers/" + fournisseur + "/portal"; }
   private static String jeton(JsonNode acces) { return acces.path("link").asString().replaceAll(".*#", ""); }
   private String entrer(String lien) throws Exception {

@@ -471,7 +471,7 @@ public class ProcurementController {
       "container_number", "notes");
 
   // ─── Processus d'importation sans fichier Excel (V132) ───
-  static final Set<String> IMPORT_SETTINGS = Set.of("number_format", "mode_codes", "auto_transit_transfers", "default_consolidation_warehouse_id",
+  static final Set<String> IMPORT_SETTINGS = Set.of("number_format", "mode_codes", "last_sequence", "auto_transit_transfers", "default_consolidation_warehouse_id",
       "default_transit_warehouse_id", "default_destination_warehouse_id", "updated_at", "updated_by",
       "home_country", "auto_detect_import", "uemoa_as_local", "auto_create_file", "estimate_follow_incoterm", "tracking_refresh_hours", "tracking_auto_start");
   static final Set<String> COST_RULE = Set.of("cost_type_id", "transport_mode", "supplier_id", "method", "value", "is_active");
@@ -605,6 +605,32 @@ public class ProcurementController {
   @Operation(operationId = "updateLandedCostType", summary = "Modifier un type de frais d'approche")
   public JsonNode updateLandedCostType(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
     return sql.update("landed_cost_types", id, b, COST_TYPE);
+  }
+
+  static final Set<String> CUSTOMS_TARIFF = Set.of("country", "code", "label", "tec_category", "rate", "base", "capitalize", "sort_order", "is_validated", "source");
+
+  @GetMapping("/customs-tariffs")
+  @Operation(operationId = "listCustomsTariffs", summary = "Droits et taxes à l'importation : lignes de référence (sans société) et lignes propres, qui les remplacent")
+  public JsonNode customsTariffs() {
+    return sql.list("SELECT * FROM public.customs_tariffs ORDER BY country, sort_order, code, tec_category NULLS FIRST");
+  }
+
+  @PostMapping("/customs-tariffs")
+  @Operation(operationId = "createCustomsTariff", summary = "Ajouter un taux propre à la société (V661)")
+  public JsonNode createCustomsTariff(@RequestBody Map<String, Object> b) {
+    return sql.insert("customs_tariffs", b, CUSTOMS_TARIFF);
+  }
+
+  @PatchMapping("/customs-tariffs/{id}")
+  @Operation(operationId = "updateCustomsTariff", summary = "Modifier un taux propre à la société")
+  public JsonNode updateCustomsTariff(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.update("customs_tariffs", id, b, CUSTOMS_TARIFF);
+  }
+
+  @DeleteMapping("/customs-tariffs/{id}")
+  @Operation(operationId = "deleteCustomsTariff", summary = "Retirer un taux propre : la ligne de référence s'applique de nouveau")
+  public void deleteCustomsTariff(@PathVariable UUID id) {
+    sql.delete("customs_tariffs", id);
   }
 
   @GetMapping("/supplier-items")

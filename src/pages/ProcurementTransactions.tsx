@@ -71,6 +71,8 @@ import { SidePanelContent } from "@/components/ui/side-panel";
 import { rowButton, useAddress } from "@/hooks/use-address";
 import { countsAsPurchase, purchaseStatus } from "@/lib/purchase-status";
 import { INCOTERMS } from "@/lib/supplier";
+import { usePaymentTerms } from "@/hooks/use-ap-payments";
+import { countryName } from "@/lib/countries";
 import { useSupplierReturns } from "@/hooks/use-supplier-returns";
 import { useMyAccess } from "@/hooks/use-my-access";
 import type { DraftContract } from "@/lib/purchase-contracts";
@@ -158,7 +160,10 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
   const updateDraft = useUpdateProcurementDraft();
   const [desc, setDesc] = useState(edit?.description ?? "");
   const [reqDate, setReqDate] = useState<string>(() => edit?.request_date ?? new Date().toISOString().slice(0, 10));
-  const [warehouseId, setWarehouseId] = useState(edit?.warehouse_id ?? "");
+  // Pièce neuve : le dépôt marqué « par défaut » est proposé, « Non affecté » reste possible.
+  const [chosenWarehouse, setWarehouseId] = useState<string | null>(edit ? edit.warehouse_id ?? "" : null);
+  const { data: depots = [] } = useWarehouses();
+  const warehouseId = chosenWarehouse ?? depots.find((w) => w.is_default && w.status === "active" && w.purpose === "stock")?.id ?? "";
   const [requiredDate, setRequiredDate] = useState(edit?.required_date ?? "");
   const scope = { warehouse_id: warehouseId || null, required_date: requiredDate || null };
   const priceContext = useDocumentPriceContext("procurement", reqDate, null, edit?.supplier_id ?? undefined);
@@ -168,7 +173,7 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
   const saved = useDocumentAnalytics("PR", edit?.id);
   useEffect(() => { if (saved.data) setAnalytics(saved.data); }, [saved.data]);
   useEditLineAnalytics("PR", edit?.lines, setLines);
-  const reset = () => { setDesc(""); setWarehouseId(""); setRequiredDate(""); setReqDate(new Date().toISOString().slice(0, 10)); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
+  const reset = () => { setDesc(""); setWarehouseId(null); setRequiredDate(""); setReqDate(new Date().toISOString().slice(0, 10)); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
 
   const handleSubmit = () => {
     if (!desc.trim()) { setError(t("transactions.subject_requisition_required")); return; }
@@ -230,12 +235,16 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const { user } = useAuth();
   const tenantId = useMyTenantId();
   const createPO = useCreatePurchaseOrder();
+  const { data: purchaseSettings } = useProcurementSettings();
   const updateDraft = useUpdateProcurementDraft();
   const { data: suppliers } = useSuppliers();
   const [supplierId, setSupplierId] = useState(edit?.supplier_id ?? "");
   const [orderDate, setOrderDate] = useState(() => edit?.order_date ?? new Date().toISOString().slice(0, 10));
   const [expectedDate, setExpectedDate] = useState<string>(edit?.expected_date ?? "");
-  const [warehouseId, setWarehouseId] = useState(edit?.warehouse_id ?? "");
+  // Pièce neuve : le dépôt marqué « par défaut » est proposé, « Non affecté » reste possible.
+  const [chosenWarehouse, setWarehouseId] = useState<string | null>(edit ? edit.warehouse_id ?? "" : null);
+  const { data: depots = [] } = useWarehouses();
+  const warehouseId = chosenWarehouse ?? depots.find((w) => w.is_default && w.status === "active" && w.purpose === "stock")?.id ?? "";
   const [requiredDate, setRequiredDate] = useState(edit?.required_date ?? "");
   const scope = { warehouse_id: warehouseId || null, required_date: requiredDate || null };
   const [incoterm, setIncoterm] = useState<string>(edit?.incoterm ?? "");
@@ -258,7 +267,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const saved = useDocumentAnalytics("PO", edit?.id);
   useEffect(() => { if (saved.data) setAnalytics(saved.data); }, [saved.data]);
   useEditLineAnalytics("PO", edit?.lines, setLines);
-  const reset = () => { setSupplierId(""); setWarehouseId(""); setRequiredDate(""); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
+  const reset = () => { setSupplierId(""); setWarehouseId(null); setRequiredDate(""); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
 
   const handleSubmit = () => {
     if (!supplierId) { setError(t("transactions.select_the_supplier")); return; }
@@ -310,7 +319,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
               <Input id="po-date" type="date" value={orderDate} onChange={(e) => setOrderDate(e.target.value)} /></div>
             <div><Label className="text-xs" htmlFor="po-expected">{t("transactions.expected_delivery")}</Label>
               <Input id="po-expected" type="date" min={orderDate} value={expectedDate} onChange={(e) => setExpectedDate(e.target.value)} />
-              {!expectedDate && <p className="text-[10px] text-muted-foreground mt-0.5">{t("transactions.blank_order_date_day_supplier", { count: supplier?.lead_time_days ?? 0 })}</p>}</div>
+              {!expectedDate && <p className="text-[10px] text-muted-foreground mt-0.5">{t("transactions.blank_order_date_day_supplier", { count: Number(supplier?.lead_time_days) || Number(purchaseSettings?.default_lead_time_days) || 0 })}</p>}</div>
             <div><Label className="text-xs" htmlFor="po-incoterm">{t("shared.incoterm")}</Label>
               <select id="po-incoterm" className="min-w-0 max-w-full w-full h-9 px-3 rounded-md border border-input bg-background text-sm" value={incoterm} onChange={(e) => setIncoterm(e.target.value)}>
                 <option value="">{supplier?.default_incoterm ? t("transactions.supplier_default", { default_incoterm: supplier.default_incoterm }) : "—"}</option>
@@ -581,6 +590,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
   returnFocusRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   const { t } = useTranslation("procurement");
+  const { data: paymentTerms = [] } = usePaymentTerms();
   if (!view) return null;
   const { kind, doc } = view;
   // Pièce non approuvée : filigrane « brouillon, sans valeur » pour qu'elle ne parte pas comme définitive.
@@ -588,7 +598,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
   const d = (v?: string | null) => (v ? dateFr(v) : "—");
   const identity = (s: any): [string, string][] => s ? [
     [t("shared.supplier"), s.legal_name || s.name],
-    [t("transactions.address"), [s.address, s.city, s.country].filter(Boolean).join(", ") || "—"],
+    [t("transactions.address"), [s.address, s.city, s.country && countryName(s.country)].filter(Boolean).join(", ") || "—"],
     [t("transactions.ifu_nif_rccm"), [s.tax_id, s.rccm].filter(Boolean).join(" · ") || "—"],
   ] : [];
   let title = "", header: [string, React.ReactNode][] = [], columns: { label: string; align?: "right" }[] = [],
@@ -609,7 +619,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     currency = foreign ? doc.currency : base;
     title = t("transactions.purchase_order", { po_number: doc.po_number });
     header = [...identity(sup), [t("shared.order_date"), d(doc.order_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("transactions.expected_delivery"), d(doc.expected_date)], ...(doc.supplier_confirmed_date ? [[t("portal.fields.confirmed_date"), d(doc.supplier_confirmed_date)] as [string, string]] : []),
-      [t("shared.incoterm"), doc.incoterm || "—"], [t("transactions.payment_terms"), sup?.payment_terms ? t("transactions.day", { count: sup.payment_terms }) : "—"],
+      [t("shared.incoterm"), doc.incoterm || "—"], [t("transactions.payment_terms"), paymentTerms.find((x) => x.id === sup?.payment_term_id)?.label ?? (sup?.payment_terms ? t("transactions.day", { count: sup.payment_terms }) : "—")],
       ...(foreign ? [[t("transactions.currency_and_rate"), `${doc.currency} · 1 ${doc.currency} = ${formatNumber(Number(doc.exchange_rate), { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
       [t("shared.status"), purchaseStatus(doc.status)]];
     const pu = (l: any) => foreign ? Number(l.fx_unit_cost ?? Number(l.unit_cost) / Number(doc.exchange_rate || 1)) : Number(l.unit_cost);

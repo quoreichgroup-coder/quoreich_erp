@@ -1028,5 +1028,9 @@
     "expired": "Session expired, sign in again",
     "outdated": "Service not found on the server: the API is older than the application, restart it",
     "other": "Error {{status}}"
+  },
+  "countries": {
+    "cfa_zone": "CFA franc zone",
+    "others": "Other countries"
   }
 }

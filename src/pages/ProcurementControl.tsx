@@ -3,6 +3,8 @@ import { tr } from "@/i18n";
 import { formatDateTime, formatNumber } from "@/lib/locale-format";
 import { PageHeader } from "@/components/PageHeader";
 import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useMemberName } from "@/hooks/use-member-name";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -11,15 +13,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { amount, LedgerList, quantity, text } from "@/components/ledger-grid";
+import { StatusBadge } from "@/components/StatusBadge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { AlertTriangle, CheckCircle2, Clock, ThumbsUp, ThumbsDown, MessageSquare, Loader2, Download, History, Lock } from "lucide-react";
 import {
   useThreeWayMatch, useProcurementKpis, useApprovalQueue, useApproveStep, useRejectStep,
-  useRecordMatchDecision, useProcurementSLA, useProcurementAudit, useMyProcurementRoles, useReceivedNotInvoiced,
+  useRecordMatchDecision, useProcurementSLA, useProcurementAudit, useMyProcurementRoles, useReceivedNotInvoiced, useRequisitions, usePurchaseOrders, type ThreeWayMatchRow,
 } from "@/hooks/use-procurement-data";
 import { useMyDelegatedApprovals } from "@/hooks/use-approval-delegations";
 import { levelPermission } from "@/lib/approval-separation";
@@ -32,6 +34,7 @@ import { exportTable, type ExportFormat } from "@/lib/table-export";
 
 const fmt = (n: number) => formatNumber(n ?? 0, { maximumFractionDigits: 0 });
 
+const matchLabel = (s: string) => tr(s === "matched" ? "procurement:control.matched" : s === "discrepancy" ? "procurement:shared.variance" : "procurement:shared.pending");
 const statusBadge = (s: string) => {
   if (s === "matched") return <Badge className="bg-success text-success-foreground"><CheckCircle2 className="w-3 h-3 mr-1" />{tr("procurement:control.matched")}</Badge>;
   if (s === "discrepancy") return <Badge variant="destructive"><AlertTriangle className="w-3 h-3 mr-1" />{tr("procurement:shared.variance")}</Badge>;
@@ -85,7 +88,7 @@ function ApprovalDialog({ row, action, onClose }: { row: any | null; action: "ap
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isReject ? t("shared.reject") : t("shared.approve")} {row.doc_type} — {row.level_label}</DialogTitle>
+          <DialogTitle>{isReject ? t("shared.reject") : t("shared.approve")} {row.number ?? ""} — {row.level_label}</DialogTitle>
         </DialogHeader>
         <div className="space-y-2 text-xs">
           <div>{t("control.amount")} <span className="font-mono">{fmt(row.amount)} {base}</span></div>
@@ -140,15 +143,26 @@ export default function ProcurementControl() {
 
   const { data: received } = useReceivedNotInvoiced();
   const awaitingInvoice = new Set((received ?? []).filter((r) => r.overdue).map((r) => r.po_id));
+  const memberName = useMemberName();
+  const requisitions = useRequisitions().data as any[] | undefined, orders = usePurchaseOrders().data as any[] | undefined;
+  // La file dit quelle pièce approuver : son numéro et son fournisseur, pas seulement un montant.
+  const documentOf = (a: any): { number: string; supplier: string } => {
+    const doc = (a.doc_type === "PO" ? orders : requisitions)?.find((d) => d.id === a.doc_id);
+    return { number: doc?.po_number ?? doc?.pr_number ?? "—", supplier: doc?.supplier?.name ?? doc?.description ?? "" };
+  };
+  const EVENTS: Record<string, string> = { approval_approved: t("shared.approved"), approval_rejected: t("shared.rejected"), approval_assigned: t("control.assigned"), approval_skipped: t("control.skipped"), match_accepted: t("control.3wm_accepted"),
+    match_revision_requested: t("control.3wm_revision"), pr_converted_to_po: t("control.pr_to_po") };
+  const duration = (key: string, label: string, of: (r: any) => number | null, target: number) => ({ ...quantity<any>(key, label, (r) => of(r) ?? ""), sort: (r: any) => of(r),
+    cell: (r: any) => { const value = of(r); return value == null ? "—" : <span className={value > target ? "font-semibold text-destructive" : ""}>{formatNumber(value, { maximumFractionDigits: 1 })}</span>; } });
   // Une commande reçue sans facture n'a pas de délai mesuré : elle est signalée tant que la facture est attendue.
   const breachesOf = (r: any): string[] => [
-    r.pr_cycle_hours > SLA_PR_HOURS && "PR", r.pr_to_po_hours > SLA_PO_HOURS && t("control.pr_to_po"), r.po_to_gr_days > SLA_GR_DAYS && t("control.po_to_gr"),
+    r.pr_cycle_hours > SLA_PR_HOURS && t("control.approval_time"), r.pr_to_po_hours > SLA_PO_HOURS && t("control.pr_to_po"), r.po_to_gr_days > SLA_GR_DAYS && t("control.po_to_gr"),
     (r.gr_to_ap_days > SLA_AP_DAYS || awaitingInvoice.has(r.po_id)) && t("control.gr_to_ap"),
   ].filter(Boolean) as string[];
   const exportSLA = (format: ExportFormat) => exportTable(format, (sla ?? []).map((r: any) => ({
     pr: r.pr_number ?? "", po: r.po_number ?? "", h1: r.pr_cycle_hours, h2: r.pr_to_po_hours, j1: r.po_to_gr_days, j2: r.gr_to_ap_days,
     alertes: breachesOf(r).join(", ") || "OK",
-  })), [{ key: "pr", header: "PR" }, { key: "po", header: "PO" }, { key: "h1", header: t("control.pr_cycle_h_threshold", { sla_pr_hours: SLA_PR_HOURS }) },
+  })), [{ key: "pr", header: t("control.pr") }, { key: "po", header: t("control.po") }, { key: "h1", header: t("control.pr_cycle_h_threshold", { sla_pr_hours: SLA_PR_HOURS }) },
     { key: "h2", header: t("control.pr_po_h_threshold", { sla_po_hours: SLA_PO_HOURS }) }, { key: "j1", header: t("control.po_gr_d_threshold", { sla_gr_days: SLA_GR_DAYS }) },
     { key: "j2", header: t("control.gr_ap_d_threshold", { sla_ap_days: SLA_AP_DAYS }) }, { key: "alertes", header: t("control.alerts") }], "delais-du-cycle-achats", t("control.purchasing_cycle_times"));
 
@@ -204,54 +218,21 @@ export default function ProcurementControl() {
               </Tabs>
             </CardHeader>
             <CardContent className="p-4 pt-2">
-              {isLoading ? (
-                <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
-              ) : !rows || rows.length === 0 ? (
-                <div className="text-center text-sm text-muted-foreground py-8">{t("control.no_lines")}</div>
-              ) : (
-                <Table aria-label={t("control.order_receipt_invoice_matching")}>
-                  <TableHeader><TableRow>
-                    <TableHead>{t("control.po")}</TableHead><TableHead>{t("shared.supplier")}</TableHead>
-                    <TableHead className="text-right">{t("control.po")}</TableHead><TableHead className="text-right">{t("control.gr")}</TableHead>
-                    <TableHead className="text-right">{t("control.ap")}</TableHead><TableHead className="text-right">{t("control.gr_ap_variance")}</TableHead>
-                    <TableHead>{t("shared.status")}</TableHead><TableHead>{t("shared.actions")}</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {rows.map((r) => (
-                      <TableRow key={r.po_id}>
-                        <TableCell className="font-mono text-xs">{r.po_number}</TableCell>
-                        <TableCell className="text-xs">{r.supplier_name ?? "—"}</TableCell>
-                        <TableCell className="text-right text-xs">{fmt(r.po_total)}</TableCell>
-                        <TableCell className="text-right text-xs">{fmt(r.gr_value)}</TableCell>
-                        <TableCell className="text-right text-xs">{fmt(r.ap_value)}</TableCell>
-                        <TableCell className={`text-right text-xs ${Math.abs(r.gr_vs_ap_diff) > 0 ? "text-destructive" : ""}`}>{fmt(r.gr_vs_ap_diff)}</TableCell>
-                        <TableCell>{statusBadge(r.match_status)}</TableCell>
-                        <TableCell>
-                          {r.match_status === "discrepancy" && (
-                            perms?.can3WM ? (
-                              <div className="flex gap-1 flex-wrap">
-                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
-                                  onClick={() => setMatchAction({ po: r, decision: "accepted" })}>
-                                  <ThumbsUp className="w-3 h-3 mr-1" />{t("control.accept")}
-                                </Button>
-                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-warning"
-                                  onClick={() => setMatchAction({ po: r, decision: "revision_requested" })}>
-                                  <MessageSquare className="w-3 h-3 mr-1" />{t("control.revision")}
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground inline-flex items-center gap-1">
-                                <Lock className="w-3 h-3" />{t("control.3wm_role_required")}
-                              </span>
-                            )
-                          )}
-                        </TableCell>
-
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+              <LedgerList<ThreeWayMatchRow> id="three-way-match" rows={rows ?? []} scope={filter} rowKey={(r) => r.po_id} rowTestId="match-row" label={t("control.order_receipt_invoice_matching")}
+                empty={isLoading ? t("shared.loading") : t("control.no_lines")} columns={[
+                  text("order", t("control.po"), (r) => r.po_number, { kind: "primary", cellClassName: "font-mono" }),
+                  text("supplier", t("shared.supplier"), (r) => r.supplier_name, { wide: true }),
+                  amount("ordered", t("control.ordered"), (r) => Number(r.po_total)), amount("received", t("control.gr"), (r) => Number(r.gr_value)),
+                  amount("invoiced", t("control.ap"), (r) => Number(r.ap_value)),
+                  { ...amount<ThreeWayMatchRow>("variance", t("control.gr_ap_variance"), (r) => Number(r.gr_vs_ap_diff)),
+                    cell: (r) => <span className={Math.abs(r.gr_vs_ap_diff) > 0 ? "text-destructive" : ""}>{fmt(r.gr_vs_ap_diff)}</span> },
+                  { key: "status", label: t("shared.status"), filter: "values", text: (r) => matchLabel(r.match_status), cell: (r) => statusBadge(r.match_status) },
+                  { key: "actions", label: t("shared.actions"), kind: "actions", pin: "end", cell: (r) => r.match_status !== "discrepancy" ? null : perms?.can3WM ? (
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="outline" className="max-md:min-h-11" onClick={() => setMatchAction({ po: r, decision: "accepted" })}><ThumbsUp className="mr-1 h-3 w-3" />{t("control.accept")}</Button>
+                      <Button size="sm" variant="outline" className="max-md:min-h-11" onClick={() => setMatchAction({ po: r, decision: "revision_requested" })}><MessageSquare className="mr-1 h-3 w-3" />{t("control.revision")}</Button>
+                    </div>) : <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" />{t("control.3wm_role_required")}</span> },
+                ]} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -261,54 +242,21 @@ export default function ProcurementControl() {
           <Card className="border-border">
             <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("control.pr_po_approval_queue")}</CardTitle></CardHeader>
             <CardContent className="p-4 pt-2">
-              {loadingAppr ? (
-                <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
-              ) : !approvals || approvals.length === 0 ? (
-                <div className="text-center text-sm text-muted-foreground py-8">{t("control.no_pending_approvals")}</div>
-              ) : (
-                <Table aria-label={t("control.purchasing_approval_queue")}>
-                  <TableHeader><TableRow>
-                    <TableHead>{t("shared.type")}</TableHead><TableHead>{t("control.level")}</TableHead><TableHead>{t("control.approver")}</TableHead>
-                    <TableHead className="text-right">{t("shared.amount")}</TableHead><TableHead>{t("control.sla")}</TableHead>
-                    <TableHead>{t("shared.actions")}</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {approvals.map((a: any) => {
-                      const overdue = new Date(a.sla_due_at) < new Date();
-                      return (
-                        <TableRow key={a.id}>
-                          <TableCell><Badge variant="outline" className="text-[10px]">{a.doc_type}</Badge></TableCell>
-                          <TableCell className="text-xs font-medium">{a.level_label}</TableCell>
-                          <TableCell className="text-xs">{a.approver_role}</TableCell>
-                          <TableCell className="text-right text-xs font-mono">{fmt(a.amount)}</TableCell>
-                          <TableCell className={`text-xs ${overdue ? "text-destructive font-medium" : "text-muted-foreground"}`}>
-                            {formatDateTime(a.sla_due_at)}
-                          </TableCell>
-                          <TableCell>
-                            {canApproveLevel(a.level_order, a.doc_type) ? (
-                              <div className="flex gap-1 flex-wrap">
-                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-success"
-                                  onClick={() => setApprovalAction({ row: a, action: "approve" })}>
-                                  <ThumbsUp className="w-3 h-3 mr-1" />{t("shared.approve")}
-                                </Button>
-                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive"
-                                  onClick={() => setApprovalAction({ row: a, action: "reject" })}>
-                                  <ThumbsDown className="w-3 h-3 mr-1" />{t("shared.reject")}
-                                </Button>
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground inline-flex items-center gap-1">
-                                <Lock className="w-3 h-3" />{t("control.l_role_required", { level_order: a.level_order })}
-                              </span>
-                            )}
-                          </TableCell>
-
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
+              <LedgerList<any> id="purchase-approvals" rows={approvals ?? []} rowKey={(a) => a.id} rowTestId="approval-row" label={t("control.purchasing_approval_queue")}
+                empty={loadingAppr ? t("shared.loading") : t("control.no_pending_approvals")} columns={[
+                  text("document", t("control.document"), (a) => documentOf(a).number, { kind: "primary", cellClassName: "font-mono" }),
+                  text("type", t("shared.type"), (a) => t(a.doc_type === "PO" ? "control.po" : "control.pr"), { filter: "values" }),
+                  text("subject", t("shared.supplier"), (a) => documentOf(a).supplier || t("control.no_supplier"), { wide: true }),
+                  amount("amount", t("shared.amount"), (a) => Number(a.amount)),
+                  text("level", t("control.level"), (a) => a.level_label, { filter: "values" }), text("approver", t("control.approver"), (a) => a.approver_role),
+                  { key: "due", label: t("control.sla"), text: (a) => formatDateTime(a.sla_due_at), sort: (a) => a.sla_due_at,
+                    cell: (a) => { const late = new Date(a.sla_due_at) < new Date(); return <span className={late ? "font-medium text-destructive" : "text-muted-foreground"}>{formatDateTime(a.sla_due_at)}{late && ` · ${t("control.too_long")}`}</span>; } },
+                  { key: "actions", label: t("shared.actions"), kind: "actions", pin: "end", cell: (a) => canApproveLevel(a.level_order, a.doc_type) ? (
+                    <div className="flex flex-wrap gap-1">
+                      <Button size="sm" variant="outline" className="text-success max-md:min-h-11" onClick={() => setApprovalAction({ row: { ...a, number: documentOf(a).number }, action: "approve" })}><ThumbsUp className="mr-1 h-3 w-3" />{t("shared.approve")}</Button>
+                      <Button size="sm" variant="outline" className="text-destructive max-md:min-h-11" onClick={() => setApprovalAction({ row: { ...a, number: documentOf(a).number }, action: "reject" })}><ThumbsDown className="mr-1 h-3 w-3" />{t("shared.reject")}</Button>
+                    </div>) : <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Lock className="h-3 w-3" />{t("control.l_role_required", { level_order: a.level_order })}</span> },
+                ]} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -327,7 +275,7 @@ export default function ProcurementControl() {
               </div>
               <div className="flex min-w-0 max-w-full items-center gap-2 flex-wrap">
                 <Button asChild size="sm" variant="ghost" className="h-7 text-[11px]">
-                  <a href="/procurement/settings">{t("control.configure_sla")}</a>
+                  <Link to="/procurement/settings?tab=sla">{t("control.configure_sla")}</Link>
                 </Button>
                 <ExportMenu size="sm" variant="outline" onPick={exportSLA} disabled={!sla || sla.length === 0}>
                   <Download className="w-3 h-3 mr-1" />{t("control.export_csv")}
@@ -337,46 +285,14 @@ export default function ProcurementControl() {
             </CardHeader>
 
             <CardContent className="p-4 pt-2">
-              {loadingSLA ? (
-                <div className="space-y-2">{[1,2,3].map(i => <Skeleton key={i} className="h-10 w-full" />)}</div>
-              ) : !sla || sla.length === 0 ? (
-                <div className="text-center text-sm text-muted-foreground py-8">{t("control.no_data")}</div>
-              ) : (
-                <Table aria-label={t("control.purchasing_cycle_times")}>
-                  <TableHeader><TableRow>
-                    <TableHead>{t("control.pr")}</TableHead><TableHead>{t("control.po")}</TableHead>
-                    <TableHead className="text-right">{t("control.pr_cycle_h")}</TableHead>
-                    <TableHead className="text-right">{t("control.pr_to_po_h")}</TableHead>
-                    <TableHead className="text-right">{t("control.po_to_gr_d")}</TableHead>
-                    <TableHead className="text-right">{t("control.gr_to_ap_d")}</TableHead>
-                    <TableHead>{t("control.alert")}</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {sla.map((r: any) => {
-                      const breaches = breachesOf(r);
-                      const cell = (val: number | null, breach: boolean) =>
-                        <TableCell className={`text-right text-xs font-mono ${breach ? "text-destructive font-semibold" : ""}`}>
-                          {val == null ? "—" : Number(val).toFixed(1)}
-                        </TableCell>;
-                      return (
-                        <TableRow key={r.po_id}>
-                          <TableCell className="font-mono text-xs">{r.pr_number ?? "—"}</TableCell>
-                          <TableCell className="font-mono text-xs">{r.po_number}</TableCell>
-                          {cell(r.pr_cycle_hours, r.pr_cycle_hours > SLA_PR_HOURS)}
-                          {cell(r.pr_to_po_hours, r.pr_to_po_hours > SLA_PO_HOURS)}
-                          {cell(r.po_to_gr_days, r.po_to_gr_days > SLA_GR_DAYS)}
-                          {cell(r.gr_to_ap_days, r.gr_to_ap_days > SLA_AP_DAYS)}
-                          <TableCell>
-                            {breaches.length > 0
-                              ? <Badge variant="destructive" className="text-[10px]"><AlertTriangle className="w-3 h-3 mr-1" />{breaches.join(", ")}</Badge>
-                              : <Badge className="bg-success text-success-foreground text-[10px]">{t("shared.ok")}</Badge>}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              )}
+              <LedgerList<any> id="purchase-cycle-times" rows={sla ?? []} rowKey={(r) => r.po_id} label={t("control.purchasing_cycle_times")} empty={loadingSLA ? t("shared.loading") : t("control.no_data")} columns={[
+                text("order", t("control.po"), (r) => r.po_number, { kind: "primary", cellClassName: "font-mono" }),
+                text("requisition", t("control.pr"), (r) => r.pr_number, { cellClassName: "font-mono" }),
+                duration("approval", t("control.pr_cycle_h"), (r) => r.pr_cycle_hours, SLA_PR_HOURS), duration("ordering", t("control.pr_to_po_h"), (r) => r.pr_to_po_hours, SLA_PO_HOURS),
+                duration("delivery", t("control.po_to_gr_d"), (r) => r.po_to_gr_days, SLA_GR_DAYS), duration("invoicing", t("control.gr_to_ap_d"), (r) => r.gr_to_ap_days, SLA_AP_DAYS),
+                { key: "alert", label: t("control.alert"), wide: true, text: (r) => breachesOf(r).join(", ") || t("shared.ok"), cell: (r) => { const late = breachesOf(r);
+                  return <StatusBadge status={late.length ? "error" : "success"} label={late.join(", ") || t("shared.ok")} />; } },
+              ]} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -392,17 +308,17 @@ export default function ProcurementControl() {
               <div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:flex sm:w-auto sm:flex-wrap sm:items-end">
                 <div>
                   <Label className="text-[10px]">{t("control.from")}</Label>
-                  <Input aria-label={t("control.from")} type="date" className="h-7 text-xs" value={auditFilters.dateFrom ?? ""}
+                  <Input aria-label={t("control.from")} type="date" className="h-11 text-base sm:h-7 sm:text-xs" value={auditFilters.dateFrom ?? ""}
                     onChange={(e) => setAuditFilters((f) => ({ ...f, dateFrom: e.target.value || undefined }))} />
                 </div>
                 <div>
                   <Label className="text-[10px]">{t("control.to")}</Label>
-                  <Input aria-label={t("control.to")} type="date" className="h-7 text-xs" value={auditFilters.dateTo ?? ""}
+                  <Input aria-label={t("control.to")} type="date" className="h-11 text-base sm:h-7 sm:text-xs" value={auditFilters.dateTo ?? ""}
                     onChange={(e) => setAuditFilters((f) => ({ ...f, dateTo: e.target.value || undefined }))} />
                 </div>
                 <div>
                   <Label className="text-[10px]">{t("control.event")}</Label>
-                  <select aria-label={t("control.event")} className="min-w-0 max-w-full w-full h-7 text-xs border rounded px-2 bg-background sm:w-auto"
+                  <select aria-label={t("control.event")} className="min-w-0 max-w-full w-full h-11 text-base border rounded px-2 bg-background sm:h-7 sm:text-xs sm:w-auto"
                     value={auditFilters.eventType ?? "all"}
                     onChange={(e) => setAuditFilters((f) => ({ ...f, eventType: e.target.value }))}>
                     <option value="all">{t("control.all")}</option>
@@ -417,38 +333,14 @@ export default function ProcurementControl() {
               </div>
             </CardHeader>
             <CardContent className="p-4 pt-2">
-              {loadingAudit ? (
-                <div className="space-y-2">{[1,2,3,4].map(i => <Skeleton key={i} className="h-9 w-full" />)}</div>
-              ) : !audit || audit.length === 0 ? (
-                <div className="text-center text-sm text-muted-foreground py-8">{t("control.no_events")}</div>
-              ) : (
-                <Table aria-label={t("control.purchasing_audit_log")}>
-                  <TableHeader><TableRow>
-                    <TableHead>{t("shared.date")}</TableHead><TableHead>{t("control.event")}</TableHead><TableHead>{t("control.document")}</TableHead>
-                    <TableHead>{t("control.level")}</TableHead><TableHead className="text-right">{t("shared.amount")}</TableHead>
-                    <TableHead>{t("shared.user")}</TableHead><TableHead>{t("shared.comment")}</TableHead>
-                  </TableRow></TableHeader>
-                  <TableBody>
-                    {audit.map((e: any) => (
-                      <TableRow key={`${e.event_type}-${e.id}-${e.event_at}`}>
-                        <TableCell className="text-xs whitespace-nowrap">
-                          {formatDateTime(e.event_at)}
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className="text-[10px]">{e.event_type}</Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-xs">{e.doc_number ?? "—"}</TableCell>
-                        <TableCell className="text-xs">{e.level_label}</TableCell>
-                        <TableCell className="text-right text-xs font-mono">{fmt(e.amount)}</TableCell>
-                        <TableCell className="text-xs">{e.actor_name || "—"}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground max-w-[280px] truncate" title={e.comment ?? ""}>
-                          {e.comment ?? "—"}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+              <LedgerList<any> id="purchase-audit" rows={audit ?? []} scope={JSON.stringify(auditFilters)} rowKey={(e) => `${e.event_type}-${e.id}-${e.event_at}`} label={t("control.purchasing_audit_log")}
+                empty={loadingAudit ? t("shared.loading") : t("control.no_events")} columns={[
+                  { key: "date", label: t("shared.date"), text: (e) => formatDateTime(e.event_at), sort: (e) => e.event_at },
+                  text("event", t("control.event"), (e) => EVENTS[e.event_type] ?? e.event_type, { filter: "values" }),
+                  text("document", t("control.document"), (e) => e.doc_number, { kind: "primary", cellClassName: "font-mono" }),
+                  text("level", t("control.level"), (e) => (e.event_type.startsWith("match_") ? t("control.three_way") : e.event_type === "pr_converted_to_po" ? t("control.conversion") : e.level_label)), amount("amount", t("shared.amount"), (e) => Number(e.amount ?? 0)),
+                  text("user", t("shared.user"), (e) => memberName(e.actor_id), { filter: "values" }), text("comment", t("shared.comment"), (e) => e.comment, { wide: true, cellClassName: "[overflow-wrap:anywhere] text-muted-foreground" }),
+                ]} />
             </CardContent>
           </Card>
         </TabsContent>

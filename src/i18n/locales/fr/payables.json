@@ -4,7 +4,7 @@
     "tab_budget": "Alertes budget",
     "tab_audit": "Piste d'audit",
     "tab_thresholds": "Seuils d'approbation",
-    "crumb_finance": "Finance",
+    "crumb_finance": "Achats et fournisseurs",
     "crumb_ap": "Comptes fournisseurs",
     "crumb_control": "Contrôle et validation",
     "title": "Contrôle des comptes fournisseurs",
@@ -50,7 +50,7 @@
     "delay_ratio": "{{elapsed}} h / {{target}} h"
   },
   "planning": {
-    "breadcrumb_finance": "Finance",
+    "breadcrumb_finance": "Achats et fournisseurs",
     "breadcrumb_payables": "Comptes fournisseurs",
     "title": "Planification des paiements",
     "banner": "Factures fournisseurs approuvées restant dues, par échéance, face à la trésorerie des comptes actifs. « Payer » ouvre le règlement du fournisseur.",
@@ -100,7 +100,7 @@
     "tab_withholding": "Retenue à la source",
     "tab_currency": "Devises",
     "tab_printing": "Impression",
-    "breadcrumb_finance": "Finance",
+    "breadcrumb_finance": "Achats et fournisseurs",
     "breadcrumb_payables": "Comptes fournisseurs",
     "breadcrumb_settings": "Paramètres",
     "title": "Paramètres des comptes fournisseurs",
@@ -146,7 +146,10 @@
     "terms_entry": "Date d'enregistrement",
     "no_method": "Aucun mode de paiement.",
     "alert_days": "Alerter avant l'échéance (jours)",
-    "alert_days_hint": "La cloche annonce les factures approuvées à payer, puis échues. Vide : aucune alerte."
+    "alert_days_hint": "La cloche annonce les factures approuvées à payer, puis échues. Vide : aucune alerte.",
+    "on_time_good": "Paiement à temps : bon à partir de (%)",
+    "on_time_alert": "Paiement à temps : alerte sous (%)",
+    "on_time_hint": "Couleurs du rapport « Performance fournisseurs ». Le seuil bon doit dépasser le seuil d’alerte."
   },
   "reporting": {
     "tab_aging": "Balance âgée",
@@ -155,7 +158,7 @@
     "tab_forecast": "Prévision paiements",
     "tab_withholding": "Retenues à la source",
     "tab_templates": "Modèles sauvegardés",
-    "breadcrumb_finance": "Finance",
+    "breadcrumb_finance": "Achats et fournisseurs",
     "breadcrumb_payables": "Comptes fournisseurs",
     "breadcrumb_reports": "Rapports",
     "title": "Rapports fournisseurs",
@@ -540,7 +543,7 @@
     "phone": "Téléphone",
     "address": "Adresse",
     "city": "Ville",
-    "country": "Pays (code ISO, ex. BF, CI, FR)",
+    "country": "Pays",
     "terms": "Conditions d'achat",
     "payment_terms": "Délai de paiement (jours)",
     "terms_basis": "Départ du délai de paiement",

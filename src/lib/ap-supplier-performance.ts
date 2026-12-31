@@ -52,7 +52,12 @@ function dueDateOf(inv: PerformanceInvoice): string | null {
   return new Date(Date.parse(`${inv.invoice_date.slice(0, 10)}T00:00:00Z`) + terms * DAY).toISOString().slice(0, 10);
 }
 
-export function supplierPaymentPerformance(invoices: PerformanceInvoice[]): SupplierPerformance[] {
+/** Seuils de couleur de la société (V661) : part des factures payées à temps, en %. */
+export const ON_TIME_THRESHOLDS = { good: 90, alert: 70 };
+export const onTimeThresholds = (s?: { on_time_good_pct?: number | null; on_time_alert_pct?: number | null } | null) =>
+  ({ good: Number(s?.on_time_good_pct ?? ON_TIME_THRESHOLDS.good), alert: Number(s?.on_time_alert_pct ?? ON_TIME_THRESHOLDS.alert) });
+
+export function supplierPaymentPerformance(invoices: PerformanceInvoice[], limits = ON_TIME_THRESHOLDS): SupplierPerformance[] {
   const acc = new Map<string, SupplierPerformance & { daysToPay: number; daysLate: number }>();
   for (const inv of invoices) {
     const sid = inv.supplier_id;
@@ -85,7 +90,7 @@ export function supplierPaymentPerformance(invoices: PerformanceInvoice[]): Supp
         avgDaysToPay: e.paidCount > 0 ? Math.round(daysToPay / e.paidCount) : null,
         avgDaysLate: e.paidLate > 0 ? Math.round(daysLate / e.paidLate) : null,
         onTimeRate,
-        status: onTimeRate === null ? "none" : onTimeRate < 70 ? "overdue" : onTimeRate < 90 ? "warning" : "good",
+        status: onTimeRate === null ? "none" : onTimeRate < limits.alert ? "overdue" : onTimeRate < limits.good ? "warning" : "good",
       } satisfies SupplierPerformance;
     })
     .sort((a, b) => b.total - a.total);

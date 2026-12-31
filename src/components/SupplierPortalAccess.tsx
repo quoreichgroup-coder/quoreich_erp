@@ -15,7 +15,7 @@ import { SidePanelContent } from "@/components/ui/side-panel";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { openSubmissionFile, useDecideSubmission, useInviteSupplier, usePortalAccess, usePortalSettings, usePortalSubmissions, useRevokePortalAccess, useSavePortalSettings, type PortalAccess, type PortalSettings, type Submission, type SubmissionKind } from "@/hooks/use-supplier-portal";
+import { openSubmissionFile, useDecideSubmission, useInviteSupplier, usePortalAccess, usePortalSettings, usePortalSubmissions, useRevokePortalAccess, useSavePortalSettings, type PortalAccess, PORTAL_TEXTS, type PortalSettings, type Submission, type SubmissionKind } from "@/hooks/use-supplier-portal";
 import { errorText } from "@/i18n/errors";
 import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/locale-format";
 import { matchesText } from "@/lib/search-text";
@@ -46,6 +46,8 @@ function SettingsForm({ settings, canEdit }: { settings: PortalSettings; canEdit
   const [minutes, setMinutes] = useState(String(settings.session_minutes));
   const urlOk = /^(https:\/\/[A-Za-z0-9.-]+|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?(\/[A-Za-z0-9._~/-]*)?$/.test(form.portal_url.trim());
   const valid = (!form.enabled || urlOk) && Number(days) >= 1 && Number(days) <= 730 && Number(minutes) >= 10 && Number(minutes) <= 480;
+  const missingLink = (key: string) => { const text = String(form[key as keyof PortalSettings] ?? "").trim(); return text !== "" && !text.includes("{lien}"); };
+  const textsWrong = PORTAL_TEXTS.filter((name) => name.endsWith("message")).some((name) => missingLink(`${name}_fr`) || missingLink(`${name}_en`));
   return <Card className="max-w-3xl border-border" data-testid="portal-settings">
     <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("portal.settings_title")}</CardTitle></CardHeader>
     <CardContent className="space-y-4 p-4 pt-0">
@@ -64,8 +66,17 @@ function SettingsForm({ settings, canEdit }: { settings: PortalSettings; canEdit
         {SWITCHES.map((name) => <div key={name} className="flex items-center justify-between gap-3 py-1"><Label htmlFor={`portal-${name}`} className="text-xs font-normal">{t(`portal.${name}`)}</Label>
           <Switch id={`portal-${name}`} checked={form[name]} disabled={!canEdit || (name === "auto_confirm" && !form.allow_confirmations)} onCheckedChange={(value) => setForm({ ...form, [name]: value })} /></div>)}
       </fieldset>
+      <details className="rounded border border-border p-3" data-testid="portal-texts"><summary className="flex min-h-11 cursor-pointer items-center text-xs font-semibold sm:min-h-0">{t("portal.texts")}</summary>
+        <p className="py-2 text-xs text-muted-foreground">{t("portal.texts_help")}</p>
+        <div className="grid gap-4 lg:grid-cols-2">{(["fr", "en"] as const).map((lang) => <fieldset key={lang} className="min-w-0 space-y-3"><legend className="text-xs font-semibold">{t(`portal.text_${lang}`)}</legend>
+          {PORTAL_TEXTS.map((name) => { const key = `${name}_${lang}` as const, id = `portal-${name}-${lang}`, message = name.endsWith("message");
+            return <div key={name} className="space-y-1"><Label htmlFor={id} className="text-xs">{t(`portal.${name}`)}</Label>
+              {message ? <Textarea id={id} className="min-h-40 text-base sm:text-sm" maxLength={4000} disabled={!canEdit} value={form[key] ?? ""} aria-invalid={missingLink(key)} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+                : <Input id={id} className={field} maxLength={200} disabled={!canEdit} value={form[key] ?? ""} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />}
+              {message && missingLink(key) && <p className="text-xs text-destructive">{t("portal.link_missing")}</p>}</div>; })}
+        </fieldset>)}</div></details>
       {save.error && <p role="alert" className="text-xs text-destructive">{errorText(save.error)}</p>}
-      {canEdit && <Button size="sm" className="max-md:min-h-11" disabled={!valid || save.isPending} onClick={() => save.mutate({ ...form, portal_url: urlOk ? form.portal_url.trim() : null, link_days: Number(days), session_minutes: Number(minutes) }, { onSuccess: zone.saved })}>{t("common:actions.save")}</Button>}
+      {canEdit && <Button size="sm" className="max-md:min-h-11" disabled={!valid || textsWrong || save.isPending} onClick={() => save.mutate({ ...form, portal_url: urlOk ? form.portal_url.trim() : null, link_days: Number(days), session_minutes: Number(minutes) }, { onSuccess: zone.saved })}>{t("common:actions.save")}</Button>}
     </CardContent>
   </Card>;
 }
