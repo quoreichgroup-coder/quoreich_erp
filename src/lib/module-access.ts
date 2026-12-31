@@ -14,7 +14,7 @@ export function canAccessPage(url: string, access: MyAccess | undefined): boolea
   if (!access) return false;
   const parsed = new URL(url, "https://qerp.invalid");
   const path = parsed.pathname;
-  if (path === "/docs" || path === "/onboarding") return true;
+  if (path === "/docs" || path === "/onboarding" || path === "/account/password") return true;
   const allowed = (rule: typeof rules[number]) => access.roles.includes("admin")
     || rule.permissions.some((prefix) => access.permissions.some((p) => p.startsWith(prefix)));
   if (path === "/settings" && !parsed.searchParams.get("tab")) {

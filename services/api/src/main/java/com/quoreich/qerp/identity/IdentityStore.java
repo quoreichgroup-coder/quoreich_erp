@@ -63,6 +63,10 @@ public class IdentityStore {
     return rows.isEmpty() ? null : rows.get(0);
   }
 
+  public boolean signupAllowed(String invitationCode) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.signup_allowed(?)", Boolean.class, invitationCode));
+  }
+
   public void setPassword(UUID userId, String hash, UUID keepSession) {
     jdbc.queryForList("SELECT qerp_identity.account_set_password(?, ?, ?)", userId, hash, keepSession);
   }

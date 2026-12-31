@@ -1,5 +1,6 @@
 package com.quoreich.qerp.modules.realtime;
 
+import com.quoreich.qerp.identity.IdentityConfig;
 import com.quoreich.qerp.platform.Sql;
 import com.quoreich.qerp.tenant.TenantContextHolder;
 import com.quoreich.qerp.tenant.TenantPrincipal;
@@ -84,6 +85,10 @@ public class RealtimeSocketHandler extends TextWebSocketHandler {
       user = UUID.fromString(jwt.getSubject());
     } catch (JwtException | IllegalArgumentException e) {
       session.close(CloseStatus.POLICY_VIOLATION.withReason("jeton refusé"));
+      return;
+    }
+    if (Boolean.TRUE.equals(jwt.getClaims().get(IdentityConfig.PASSWORD_CHANGE))) {
+      session.close(CloseStatus.POLICY_VIOLATION.withReason("mot de passe provisoire"));
       return;
     }
     String tenant;

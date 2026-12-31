@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { pendingInvitation, setPendingInvitation } from "@/lib/pending-invitation";
 
 export default function Onboarding() {
   const { t } = useTranslation("setup");
@@ -25,8 +26,8 @@ export default function Onboarding() {
   const client = useQueryClient();
   const tenant = useTenantId();
   const setup = useCompanySetup();
-  const [mode, setMode] = useState<"choose" | "create" | "join">("choose");
-  const [joinCode, setJoinCode] = useState("");
+  const [mode, setMode] = useState<"choose" | "create" | "join">(() => pendingInvitation() ? "join" : "choose");
+  const [joinCode, setJoinCode] = useState(pendingInvitation);
   const [loading, setLoading] = useState(false);
   const [created, setCreated] = useState(false);
   const [error, setError] = useState("");
@@ -79,6 +80,7 @@ export default function Onboarding() {
         const { error: joinError } = await supabase.rpc("join_tenant", { _tenant_name: joinCode.trim() });
         if (joinError) throw joinError;
       }
+      setPendingInvitation("");
       await refreshProfile();
       toast.success(t("join_success"));
       navigate("/", { replace: true });
