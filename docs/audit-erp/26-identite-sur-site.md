@@ -131,6 +131,24 @@ de 32 minutes redemandent le mot de passe.
 
 Tests : `ComptesEtAppareilsIT`, `SessionSecurity.test.tsx`, `verrouillage-inactivite.spec.ts`.
 
+## 2 quater. Connexion d'entreprise : base commune (V720, lot F étape 1, 31 décembre 2026)
+
+Cette étape prépare LDAP / Active Directory puis le SSO. **Les connexions actuelles ne changent pas** et aucune connexion
+d'entreprise ne peut encore être activée : la vérification auprès de l'annuaire vient à l'étape 2.
+
+- **Connexions** (`qerp_identity.enterprise_connections`) : type `ldap`, `oidc` ou `saml`, nom, active ou non. Chacune appartient à
+  une seule société. **La société d'une personne vient de la connexion**, jamais d'une information envoyée par l'annuaire.
+- **Identités** (`qerp_identity.enterprise_identities`) : un membre est reconnu par l'identifiant permanent de l'annuaire
+  (objectGUID, `tid` et `oid`, `iss` et `sub`, NameID), **jamais par son adresse**. Un identifiant ou un membre déjà rattaché n'est
+  jamais remplacé en silence. Le rattachement est réservé au serveur d'identité.
+- **Compte sans mot de passe QERP** (`accounts.password_hash` nul, sur site) : aucun mot de passe local ne l'ouvre, et ni le membre ni
+  un administrateur ne peut lui en donner un (`password_managed_by_company`). Il ne peut pas être détaché tant qu'il n'en a pas.
+- **Droit** `security.enterprise_login` (administrateur, second facteur demandé) : lister, créer, supprimer une connexion. La
+  suppression est refusée tant que des membres y sont rattachés.
+- **Journal** : connexion ajoutée ou supprimée, compte rattaché ou détaché.
+
+Tests : `ConnexionsEntrepriseIT`.
+
 ## 3. Reprise des comptes
 
 ```bash
@@ -152,3 +170,5 @@ changements de mot de passe faits entre-temps sont repris).
   considérés comme confirmés.
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.
+  Étape 1 faite (§ 2 quater). À suivre : connexion LDAP / Active Directory sur site, écran de réglage, départs, SSO.
+  `scripts/sauvegarde/dump-societe.sh` exporte les comptes mais pas encore les identités d'entreprise : à traiter avec l'étape 2.

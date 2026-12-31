@@ -20,7 +20,7 @@ const ALIASES: Record<string, string> = {
 };
 const KNOWN = new Set([
   "invalid_credentials", "email_not_confirmed", "user_banned", "over_request_rate_limit", "user_already_exists", "signup_disabled",
-  "same_password", "current_password_required", "current_password_invalid", "session_expired", "invalid_input", "email_unavailable", "reauthentication_needed",
+  "same_password", "current_password_required", "current_password_invalid", "password_managed_by_company", "session_expired", "invalid_input", "email_unavailable", "reauthentication_needed",
   "mfa_verification_failed", "insufficient_aal", "mfa_unavailable", "mfa_locked", "mfa_ip_address_mismatch",
 ]);
 

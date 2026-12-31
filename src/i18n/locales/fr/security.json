@@ -208,7 +208,11 @@
       "member_reactivated": "Accès réactivé",
       "member_signed_out": "Appareils déconnectés",
       "idle_policy": "Délai d’inactivité",
-      "alerts_policy": "Alertes aux administrateurs"
+      "alerts_policy": "Alertes aux administrateurs",
+      "connection_created": "Connexion d’entreprise ajoutée",
+      "connection_deleted": "Connexion d’entreprise supprimée",
+      "identity_linked": "Compte rattaché à l’entreprise",
+      "identity_unlinked": "Compte détaché de l’entreprise"
     }
   }
 }

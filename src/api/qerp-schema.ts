@@ -3166,7 +3166,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Société : réglages (security_settings, set_mfa_policy, set_idle_timeout, set_security_alerts), membres (mfa_admin_reset, member_suspend, member_reactivate, member_close_sessions), journal (security_log) */
+        /** Société : réglages (security_settings, set_mfa_policy, set_idle_timeout, set_security_alerts), membres (mfa_admin_reset, member_suspend, member_reactivate, member_close_sessions), journal (security_log), connexions d'entreprise (enterprise_connections, enterprise_connection_create, enterprise_connection_delete) */
         post: operations["runSecurityAction"];
         delete?: never;
         options?: never;

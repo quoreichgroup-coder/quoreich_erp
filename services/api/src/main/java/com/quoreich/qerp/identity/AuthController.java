@@ -115,6 +115,13 @@ public class AuthController {
     return v == null ? null : String.valueOf(v);
   }
 
+  /** Toujours une comparaison bcrypt, compte inconnu, verrouillé ou sans mot de passe compris : même durée, même réponse. */
+  private boolean matches(String password, IdentityStore.Login l) {
+    String hash = l == null ? null : l.passwordHash();
+    boolean same = bcrypt.matches(password.getBytes(StandardCharsets.UTF_8).length > 72 ? "" : password, hash == null ? DUMMY_HASH : hash);
+    return hash != null && same;
+  }
+
   private Map<String, Object> user(UUID userId) {
     Map<String, Object> a = store.account(userId);
     if (a == null) return null;
@@ -206,8 +213,7 @@ public class AuthController {
     if (wait > 0) return tooMany(wait);
 
     IdentityStore.Login l = store.lookup(email);
-    // Toujours une comparaison bcrypt, compte inconnu ou verrouillé compris : même durée, même réponse.
-    boolean matches = bcrypt.matches(password.getBytes(StandardCharsets.UTF_8).length > 72 ? "" : password, l == null ? DUMMY_HASH : l.passwordHash());
+    boolean matches = matches(password, l);
     String outcome = l == null ? "login_unknown"
         : l.lockedUntil() != null && l.lockedUntil().isAfter(Instant.now()) ? "login_locked"
         : !matches ? "login_failed"
@@ -292,7 +298,11 @@ public class AuthController {
       long wait = limiter.acquire(key, settings.attemptsPerAccountAndAddress(), settings.lockMinutes());
       if (wait > 0) return tooMany(wait);
       IdentityStore.Login l = store.lookup(jwt.getClaimAsString("email"));
-      if (l == null || !userId.equals(l.userId()) || current.getBytes(StandardCharsets.UTF_8).length > 72 || !bcrypt.matches(current, l.passwordHash())) {
+      if (l != null && userId.equals(l.userId()) && l.passwordHash() == null) {
+        limiter.release(key);
+        return refus(HttpStatus.UNPROCESSABLE_ENTITY, "password_managed_by_company", "Le mot de passe de ce compte se change dans l'annuaire de l'entreprise");
+      }
+      if (l == null || !userId.equals(l.userId()) || current.getBytes(StandardCharsets.UTF_8).length > 72 || !matches(current, l)) {
         return refus(HttpStatus.BAD_REQUEST, "current_password_invalid", "Mot de passe actuel incorrect");
       }
       limiter.reset(key);

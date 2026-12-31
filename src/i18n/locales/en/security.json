@@ -208,7 +208,11 @@
       "member_reactivated": "Access restored",
       "member_signed_out": "Devices signed out",
       "idle_policy": "Inactivity delay",
-      "alerts_policy": "Administrator alerts"
+      "alerts_policy": "Administrator alerts",
+      "connection_created": "Company sign-in added",
+      "connection_deleted": "Company sign-in deleted",
+      "identity_linked": "Account linked to the company",
+      "identity_unlinked": "Account unlinked from the company"
     }
   }
 }
