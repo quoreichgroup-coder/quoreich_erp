@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ModuleAccessGate } from "@/components/ModuleAccessGate";
@@ -6,11 +7,10 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { ApiHttpError, apiGet, isApiEnabled } from "@/api/client";
 import { useTranslation } from "react-i18next";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { AuthShell } from "@/components/AuthShell";
-import { ChangePasswordForm } from "@/components/ChangePasswordForm";
-import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+
+// Chargé à la demande : écran rare, hors du premier chargement.
+const ProvisionalPasswordScreen = lazy(() => import("@/components/ProvisionalPasswordScreen"));
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading, recovery, mustChangePassword, signOut } = useAuth();
@@ -54,14 +54,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace state={{ from: `${location.pathname}${location.search}` }} />;
   }
   if (recovery) return <Navigate to="/reset-password" replace />;
-  // Mot de passe provisoire (sur site) : le serveur refuse toute donnée tant qu'il n'est pas remplacé.
-  if (mustChangePassword) return <AuthShell><Card>
-    <CardHeader className="p-6 sm:p-8"><h1 className="text-2xl font-semibold">{t("auth:change.required_title")}</h1><CardDescription>{t("auth:change.required_description")}</CardDescription></CardHeader>
-    <CardContent className="grid gap-3 px-6 pb-6 sm:px-8 sm:pb-8">
-      <ChangePasswordForm provisional onDone={() => toast.success(t("password.updated"))} />
-      <Button type="button" variant="ghost" className="min-h-11" onClick={() => void signOut()}>{t("workspace.signOut")}</Button>
-    </CardContent>
-  </Card></AuthShell>;
+  if (mustChangePassword) return <Suspense fallback={null}><ProvisionalPasswordScreen /></Suspense>;
   if (!profileQuery.isSuccess || !profile) return <main className="mx-auto max-w-xl space-y-3 p-6">
     <p role="alert">{t(expired ? "workspace.sessionExpired" : "workspace.setupError")}</p>
     {expired ? <Button onClick={reconnect}>{t("workspace.reconnect")}</Button>

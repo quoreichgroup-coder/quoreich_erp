@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiBaseUrl, isApiEnabled } from "@/api/client";
-import { PASSWORD_MIN_LENGTH } from "@/lib/password-policy";
+
+/** Même valeur que l'API sur site (qerp.identity.password-min-length). */
+export const PASSWORD_MIN_LENGTH = 12;
 
 export interface AuthSettings {
   /** Faux : l'inscription demande un code d'invitation. */

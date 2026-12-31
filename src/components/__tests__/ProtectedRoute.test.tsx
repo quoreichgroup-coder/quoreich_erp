@@ -44,7 +44,7 @@ it("opens nothing but the password form after a recovery link or with a provisio
   state.auth.recovery = true; show();
   await waitFor(() => expect(screen.getByText("Reset destination")).toBeInTheDocument());
   state.auth.recovery = false; state.auth.mustChangePassword = true; show();
-  expect(screen.getByRole("heading", { name: "Choisissez votre mot de passe" })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Choisissez votre mot de passe" })).toBeInTheDocument();
   expect(screen.getByText("Change form")).toBeInTheDocument();
   expect(state.business).not.toHaveBeenCalled();
 });

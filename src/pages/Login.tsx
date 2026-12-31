@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -10,12 +10,13 @@ import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardHeader, CardContent, CardDescription, CardFooter } from "@/components/ui/card";
 import { useTranslation } from "react-i18next";
-import { PasswordHint } from "@/components/PasswordHint";
 import { useAuthSettings } from "@/hooks/use-auth-settings";
-import { authErrorMessage } from "@/lib/auth-errors";
 import { clearLinkError, linkError } from "@/lib/auth-link";
-import { passwordRefusal } from "@/lib/password-policy";
 import { setPendingInvitation } from "@/lib/pending-invitation";
+
+// Règle et liste de mots courants : utiles à l'inscription seulement, hors du premier chargement.
+const explain = async (error: unknown, minLength?: number) => (await import("@/lib/auth-errors")).authErrorMessage(error, minLength);
+const PasswordHint = lazy(() => import("@/components/PasswordHint").then(m => ({ default: m.PasswordHint })));
 
 type AuthMode = "login" | "signup" | "forgot";
 
@@ -57,10 +58,6 @@ export default function Login() {
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (loading) return;
-    if (mode === "signup") {
-      const refusal = passwordRefusal(password, email, settings.passwordMinLength);
-      if (refusal) { setErrorMessage(t(`policy.${refusal}`, { min: settings.passwordMinLength })); return; }
-    }
     setExpiredLink(false);
     setLoading(true);
     setErrorMessage(null);
@@ -68,15 +65,18 @@ export default function Login() {
     try {
       if (mode === "forgot") {
         const { error } = await resetPassword(email);
-        if (error) setErrorMessage(authErrorMessage(error));
+        if (error) setErrorMessage(await explain(error));
         else {
           setNotice(t("reset_sent"));
           setMode("login");
           setPassword("");
         }
       } else if (mode === "signup") {
+        const { passwordRefusal } = await import("@/lib/password-policy");
+        const refusal = passwordRefusal(password, email, settings.passwordMinLength);
+        if (refusal) return setErrorMessage(t(`policy.${refusal}`, { min: settings.passwordMinLength }));
         const { error, signedIn } = await (settings.openSignup ? signUp(email, password, fullName) : signUp(email, password, fullName, invitation.trim()));
-        if (error) setErrorMessage(authErrorMessage(error, settings.passwordMinLength));
+        if (error) setErrorMessage(await explain(error, settings.passwordMinLength));
         // Account usable at once (no confirmation e-mail): go straight to company setup.
         else if (signedIn) {
           if (!settings.openSignup) setPendingInvitation(invitation.trim());
@@ -92,7 +92,7 @@ export default function Login() {
           const attempts = failures + 1;
           setFailures(attempts);
           // Le serveur ne dit pas qu'un compte est verrouillé (cela révélerait qu'il existe) : l'attente est rappelée à tous.
-          setErrorMessage(authErrorMessage(error) + (error.code === "invalid_credentials" && attempts >= 3 ? ` ${t("wrong_login_again")}` : ""));
+          setErrorMessage(await explain(error) + (error.code === "invalid_credentials" && attempts >= 3 ? ` ${t("wrong_login_again")}` : ""));
         } else navigate(destination, { replace: true });
       }
     } catch {
@@ -138,7 +138,7 @@ export default function Login() {
                 <PasswordInput key={mode} id="auth-password" name="password" autoComplete={mode === "signup" ? "new-password" : "current-password"}
                   value={password} onChange={event => setPassword(event.target.value)} required
                   aria-describedby={mode === "signup" ? "password-help" : undefined} />
-                {mode === "signup" && <PasswordHint id="password-help" password={password} email={email} minLength={settings.passwordMinLength} />}
+                {mode === "signup" && <Suspense fallback={null}><PasswordHint id="password-help" password={password} email={email} minLength={settings.passwordMinLength} /></Suspense>}
               </div>}
               {mode === "login" && <Button type="button" variant="link" className="h-auto min-h-11 justify-self-end whitespace-normal p-0 text-right"
                 onClick={() => changeMode("forgot")}>{t("forgot_link")}</Button>}

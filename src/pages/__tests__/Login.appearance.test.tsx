@@ -38,7 +38,7 @@ it("conserve les champs d’inscription quand on change la présentation puis ut
   await user.type(screen.getByLabelText("Email professionnel"), "aicha@example.test");
   await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "mangue-baobab-7");
   await user.click(screen.getByRole("button", { name: "Apparence" }));
-  const dialog = screen.getByRole("dialog");
+  const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("radio", { name: /Entreprise/ }));
   await user.click(within(dialog).getByRole("button", { name: "Terminer" }));
   expect(screen.getByLabelText("Nom complet")).toHaveValue("Aïcha Diallo");
@@ -84,7 +84,7 @@ it("restaure le thème et la présentation après un nouveau montage sans stocke
   const user = userEvent.setup();
   const view = showLogin();
   await user.click(screen.getByRole("button", { name: "Apparence" }));
-  const dialog = screen.getByRole("dialog");
+  const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("radio", { name: "Sombre" }));
   await user.click(within(dialog).getByRole("radio", { name: /Entreprise/ }));
   await user.click(within(dialog).getByRole("button", { name: "Terminer" }));
@@ -92,7 +92,7 @@ it("restaure le thème et la présentation après un nouveau montage sans stocke
   view.unmount();
   showLogin();
   await user.click(screen.getByRole("button", { name: "Apparence" }));
-  expect(screen.getByRole("radio", { name: "Sombre" })).toBeChecked();
+  expect(await screen.findByRole("radio", { name: "Sombre" })).toBeChecked();
   expect(screen.getByRole("radio", { name: /Entreprise/ })).toBeChecked();
   expect(Object.keys(localStorage).sort()).toEqual(["qerp-auth-layout", "qerp-theme"]);
 });

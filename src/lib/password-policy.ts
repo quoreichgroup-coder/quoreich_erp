@@ -5,8 +5,6 @@
  */
 import rules from "../../services/api/src/main/resources/password-policy.json";
 
-export const PASSWORD_MIN_LENGTH = 12;
-
 export type PasswordRefusal = "too_short" | "too_long" | "contains_email" | "too_common";
 
 function repeats(s: string): boolean {
@@ -40,7 +38,7 @@ function onlyCommonWords(s: string): boolean {
 
 const LEET: Record<string, string> = { "@": "a", "0": "o", "1": "i", "3": "e", "$": "s", "5": "s" };
 
-export function passwordRefusal(password: string, email?: string | null, minLength = PASSWORD_MIN_LENGTH): PasswordRefusal | null {
+export function passwordRefusal(password: string, email?: string | null, minLength = 12): PasswordRefusal | null {
   if ([...password].length < minLength) return "too_short";
   if (new TextEncoder().encode(password).length > rules.maxBytes) return "too_long";
   const lower = password.toLowerCase();
