@@ -10,6 +10,7 @@
  */
 import { tr } from "@/i18n";
 import { supabase } from "@/integrations/supabase/client";
+import { queryClient } from "@/lib/query-client";
 
 const RAW_BASE = (import.meta.env.VITE_QERP_API_URL as string | undefined) ?? "";
 
@@ -20,6 +21,9 @@ export function apiBaseUrl(): string {
 export function isApiEnabled(): boolean {
   return apiBaseUrl() !== "";
 }
+
+/** Lecture du profil (`ownProfileQuery`) : c'est elle qui dit si le serveur reconnaît encore la session. */
+const OWN_PROFILE_PATH = "/api/v1/me";
 
 /** Erreur HTTP de l'API : `message` est le texte générique renvoyé par le serveur. */
 export class ApiHttpError extends Error {
@@ -57,6 +61,9 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
 
   const response = await fetch(`${apiBaseUrl()}${path}`, { ...init, headers });
   if (!response.ok) {
+    // Session refusée en cours de travail (membre désactivé, appareil déconnecté) : relire le profil fait dire à la garde des
+    // pages pourquoi, au lieu de listes vides. Le profil lui-même est exclu : son refus est déjà la réponse attendue.
+    if (response.status === 401 && path !== OWN_PROFILE_PATH) void queryClient.invalidateQueries({ queryKey: ["profile"] });
     // Message par défaut quand le serveur n'en donne pas (401 et 403 de la couche sécurité
     // arrivent sans corps) : dire à l'utilisateur quoi faire, pas seulement le code.
     let message = defaultMessage(response.status);

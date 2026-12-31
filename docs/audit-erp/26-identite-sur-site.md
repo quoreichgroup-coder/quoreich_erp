@@ -115,6 +115,9 @@ posé par l'exploitant (`accounts.disabled_at` ou `banned_until` antérieurs).
 **Appareils** (menu utilisateur → Sécurité du compte) : liste, déconnexion d'un appareil ou de tous les autres. Dans le nuage, le jeton
 d'une session fermée est refusé sans attendre son expiration.
 
+**Page déjà ouverte quand l'accès est coupé.** Sur site, l'API répond 401 ; `src/api/client.ts` fait alors relire le profil, et la garde
+des pages affiche « Votre session n'est plus reconnue par le serveur » avec « Se reconnecter », au lieu de listes vides.
+
 **Inactivité** : 30 minutes par défaut, 5 à 480 ou jamais, par société. L'écran avertit une minute avant, puis se verrouille ; la page
 reste en place dessous, avec la saisie. La base refuse la session au même délai, plus deux minutes (l'activité n'est signalée qu'une
 fois par minute, `session_touch`). Un jeton sans `aal` n'est pas concerné : tâches du serveur, et installations où

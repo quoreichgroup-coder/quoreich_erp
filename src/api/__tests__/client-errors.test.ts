@@ -6,6 +6,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 vi.hoisted(() => { vi.stubEnv("VITE_QERP_API_URL", "http://api.test"); });
 
 import { apiDownloadFile, apiGet } from "../client";
+import { queryClient } from "@/lib/query-client";
+import { ownProfileQuery } from "@/lib/profile-query";
 
 const respond = (status: number, body?: unknown) =>
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -39,6 +41,21 @@ describe("client API — messages d'erreur", () => {
     respond(500, { status: 500, error: "Internal Server Error", path: "/x" });
     await expect(apiGet("/x")).rejects.toMatchObject({ message: "Le serveur a rencontré une erreur : réessayez, ou contactez l'administrateur" });
   });
+});
+
+it("session refusée pendant une lecture : relit le profil une seule fois, pour que la garde des pages l'explique", async () => {
+  queryClient.setQueryData(["profile", "u1"], { tenant_id: "t1" });
+  const reread = vi.spyOn(queryClient, "invalidateQueries");
+  respond(403);
+  await expect(apiGet("/api/v1/customers")).rejects.toMatchObject({ status: 403 });
+  expect(reread).not.toHaveBeenCalled();
+  respond(401);
+  await expect(apiGet("/api/v1/customers")).rejects.toMatchObject({ status: 401 });
+  expect(reread).toHaveBeenCalledExactlyOnceWith({ queryKey: ["profile"] });
+  // Le refus du profil lui-même ne relance rien : sinon la lecture tournerait en boucle.
+  await expect(ownProfileQuery("u1").queryFn()).rejects.toMatchObject({ status: 401 });
+  expect(reread).toHaveBeenCalledOnce();
+  queryClient.clear();
 });
 
 it("downloads a PDF with the session authorization and the requested filename", async () => {

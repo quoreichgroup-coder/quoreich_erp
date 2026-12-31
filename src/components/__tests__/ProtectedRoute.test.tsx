@@ -7,7 +7,7 @@ import { ApiHttpError } from "@/api/client";
 const state = vi.hoisted(() => ({ error: null as Error | null, profile: null as Record<string, unknown> | null, refetch: vi.fn(), business: vi.fn(), signOut: vi.fn(),
   auth: { user: { id: "test-user" } as { id: string } | null, loading: false, recovery: false, mustChangePassword: false } }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ ...state.auth, signOut: state.signOut }) }));
-vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: state.profile, isSuccess: state.profile !== null, isLoading: false, error: state.error, refetch: state.refetch }) }));
+vi.mock("@tanstack/react-query", async importOriginal => ({ ...await importOriginal<object>(), useQuery: () => ({ data: state.profile, isSuccess: state.profile !== null, isLoading: false, error: state.error, refetch: state.refetch }) }));
 vi.mock("@/components/CompanySetupGate", () => ({ CompanySetupGate: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/components/ModuleAccessGate", () => ({ ModuleAccessGate: ({ children }: { children: React.ReactNode }) => children }));
 function Business() { state.business(); return <p>Business</p>; }
