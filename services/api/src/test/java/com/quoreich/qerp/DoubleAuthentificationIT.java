@@ -204,6 +204,9 @@ class DoubleAuthentificationIT {
         "SELECT security_settings()::text", "SELECT set_mfa_policy('off')::text", "SELECT mfa_admin_reset('" + ADMIN + "')::text", "SELECT request_company_dump('essai')::text"}) {
       assertThatThrownBy(() -> enBase(admin, "aal1", q)).as(q).isInstanceOf(SQLException.class);
     }
+    // Ni ses propres lignes : le nom affiché aux collègues ne se change pas avec le seul mot de passe.
+    assertThat(enBase(admin, "aal1", "UPDATE profiles SET full_name = 'Autre' WHERE id = '" + admin + "' RETURNING id::text")).isEmpty();
+    assertThat(enBase(admin, "aal2", "UPDATE profiles SET full_name = 'Autre' WHERE id = '" + admin + "' RETURNING id::text")).hasSize(1);
     // Ni changer de société, ni en créer une pour contourner la règle.
     assertThatThrownBy(() -> enBase(admin, "aal1", "SELECT create_tenant_for_user('Autre')::text")).hasMessageContaining("déjà rattaché");
   }
@@ -317,6 +320,89 @@ class DoubleAuthentificationIT {
     assertThat(ok(get("/api/v1/profiles"), j, null).toString()).doesNotContain(ADMIN);
     Application neuve = enregistrer(j);
     assertThat(ok(get("/api/v1/profiles"), jeton(acceptee(verifier(j, neuve, neuve.code(0)))), null).toString()).contains(ADMIN);
+  }
+
+  /** Fait vieillir la preuve : le jeton est renouvelé avec l'heure enregistrée. */
+  private JsonNode vieillir(String membre, JsonNode session) throws Exception {
+    sql("UPDATE qerp_identity.sessions SET mfa_at = now() - interval '11 minutes' WHERE user_id = '" + membre + "' AND mfa_at IS NOT NULL");
+    return ok(post("/auth/v1/token").param("grant_type", "refresh_token"), null, "{\"refresh_token\":\"" + session.get("refresh_token").asString() + "\"}");
+  }
+
+  @Test
+  @DisplayName("session laissée ouverte : ni application ni codes ne se remplacent sans nouvelle preuve ; un ancien renouvellement ne monte pas de niveau")
+  void preuveRecente() throws Exception {
+    String admin = membre("admin");
+    JsonNode avant = connexion(admin);
+    Application app = enregistrer(jeton(avant));
+    JsonNode s = acceptee(verifier(jeton(avant), app, app.code(0)));
+    PostgresFixture.execute(URL, "UPDATE qerp_identity.refresh_tokens SET used_at = used_at - interval '1 minute' WHERE used_at IS NOT NULL");
+    String j = jeton(vieillir(admin, s));
+    assertThat(ok(get("/api/v1/profiles"), j, null).toString()).as("le travail continue").contains(ADMIN);
+    assertThat(mfa("mfa_status", j, "{}").get("fresh").asBoolean()).isFalse();
+    assertThat(appel(post("/api/v1/identity/mfa/actions/mfa_disable"), j, "{}").getStatus()).isEqualTo(403);
+    assertThat(appel(post("/api/v1/identity/mfa/actions/mfa_generate_recovery_codes"), j, "{}").getStatus()).isEqualTo(403);
+    String prouve = jeton(acceptee(verifier(j, app, app.code(1))));
+    assertThat(mfa("mfa_generate_recovery_codes", prouve, "{}")).hasSize(10);
+    PostgresFixture.execute(URL, "UPDATE qerp_identity.refresh_tokens SET used_at = used_at - interval '1 minute' WHERE used_at IS NOT NULL");
+    assertThat(appel(post("/auth/v1/token").param("grant_type", "refresh_token"), null, "{\"refresh_token\":\"" + avant.get("refresh_token").asString() + "\"}").getStatus())
+        .as("jeton émis avant le code").isEqualTo(400);
+  }
+
+  @Test
+  @DisplayName("session de secours : bloquée après douze heures, ou dès que de nouveaux codes sont créés ailleurs")
+  void sessionDeSecoursLimitee() throws Exception {
+    String admin = membre("admin");
+    Ouverte o = avecApplication(admin);
+    JsonNode codes = mfa("mfa_generate_recovery_codes", o.jeton(), "{}");
+    String vole = jeton(connexion(admin));
+    assertThat(mfa("mfa_use_recovery_code", vole, "{\"_code\":\"" + codes.get(0).asString() + "\"}").asBoolean()).isTrue();
+    sql("UPDATE qerp_identity.mfa_recovered_sessions SET created_at = now() - interval '13 hours' WHERE user_id = '" + admin + "'");
+    assertThat(ok(get("/api/v1/profiles"), vole, null).toString()).doesNotContain(ADMIN);
+    assertThat(mfa("mfa_use_recovery_code", vole, "{\"_code\":\"" + codes.get(1).asString() + "\"}").asBoolean()).isTrue();
+    assertThat(ok(get("/api/v1/profiles"), vole, null).toString()).contains(ADMIN);
+    mfa("mfa_generate_recovery_codes", o.jeton(), "{}");
+    assertThat(ok(get("/api/v1/profiles"), vole, null).toString()).doesNotContain(ADMIN);
+  }
+
+  @Test
+  @DisplayName("échecs cumulés : l'application est refusée au seuil, même avec le bon code ; un code de secours reste possible")
+  void seuilDEchecs() throws Exception {
+    String admin = membre("admin");
+    Ouverte o = avecApplication(admin);
+    JsonNode codes = mfa("mfa_generate_recovery_codes", o.jeton(), "{}");
+    String j = jeton(connexion(admin));
+    assertThat(verifier(j, o.app(), "abc").getStatus()).isEqualTo(422);
+    assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT failures::text FROM qerp_identity.mfa_secrets WHERE user_id = '" + admin + "'")).isEqualTo("1");
+    sql("UPDATE qerp_identity.mfa_secrets SET failures = 50 WHERE user_id = '" + admin + "'");
+    assertThat(verifier(j, o.app(), o.app().code(1)).getContentAsString()).contains("mfa_locked");
+    assertThat(mfa("mfa_use_recovery_code", j, "{\"_code\":\"" + codes.get(0).asString() + "\"}").asBoolean()).isTrue();
+  }
+
+  @Test
+  @DisplayName("nuage : le retrait ferme les autres sessions de Supabase et ramène la session en cours au premier niveau")
+  void retraitDansLeNuage() throws Exception {
+    String admin = membre("admin");
+    Ouverte o = avecApplication(admin);
+    String courante = revendications(o.jeton()).get("session_id").asString();
+    // Preuve datée dans le jeton de Supabase : récente, ancienne, ou d'un simple mot de passe.
+    for (String[] cas : new String[][] {{"totp", "60", "true"}, {"totp", "700", "false"}, {"password", "5", "false"}}) {
+      long quand = System.currentTimeMillis() / 1000 - Long.parseLong(cas[1]);
+      assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT CASE WHEN set_config('request.jwt.claims', '{\"sub\":\"" + ADMIN + "\",\"aal\":\"aal2\",\"amr\":[{\"method\":\""
+          + cas[0] + "\",\"timestamp\":" + quand + "}]}', true) IS NOT NULL THEN qerp_identity.mfa_fresh()::text END")).as(String.join(" ", cas)).isEqualTo(cas[2]);
+    }
+    // Tables de Supabase, réduites aux colonnes utiles.
+    sql("CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid, aal text, factor_id uuid);"
+        + " CREATE TABLE auth.mfa_amr_claims (session_id uuid REFERENCES auth.sessions (id) ON DELETE CASCADE, authentication_method text)");
+    try {
+      sql("INSERT INTO auth.sessions VALUES ('" + courante + "', '" + admin + "', 'aal2', gen_random_uuid()), (gen_random_uuid(), '" + admin + "', 'aal2', NULL), (gen_random_uuid(), '" + ADMIN + "', 'aal2', NULL)");
+      sql("INSERT INTO auth.mfa_amr_claims VALUES ('" + courante + "', 'totp'), ('" + courante + "', 'password')");
+      mfa("mfa_disable", o.jeton(), "{}");
+      assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg(id::text || aal, ',') FROM auth.sessions WHERE user_id = '" + admin + "'")).isEqualTo(courante + "aal1");
+      assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg(authentication_method, ',') FROM auth.mfa_amr_claims")).isEqualTo("password");
+      assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT count(*)::text FROM auth.sessions WHERE user_id = '" + ADMIN + "'")).isEqualTo("1");
+    } finally {
+      sql("DROP TABLE auth.mfa_amr_claims; DROP TABLE auth.sessions");
+    }
   }
 
   @Test

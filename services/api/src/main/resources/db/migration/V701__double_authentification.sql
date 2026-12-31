@@ -68,7 +68,9 @@ CREATE TABLE qerp_identity.mfa_secrets (
   factor_id uuid PRIMARY KEY,
   user_id uuid NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
   secret_enc text NOT NULL,
-  last_step bigint NOT NULL DEFAULT 0
+  last_step bigint NOT NULL DEFAULT 0,
+  -- Échecs consécutifs, gardés au redémarrage : au-delà du seuil, l'application ne suffit plus (NIST SP 800-63B §5.2.2).
+  failures integer NOT NULL DEFAULT 0
 );
 CREATE INDEX mfa_secrets_user_idx ON qerp_identity.mfa_secrets (user_id);
 
@@ -161,8 +163,23 @@ BEGIN
   IF _user IS NULL THEN RETURN false; END IF;
   IF NOT qerp_identity.mfa_has_factor(_user) AND NOT qerp_identity.mfa_required(_user) THEN RETURN false; END IF;
   RETURN NOT EXISTS (SELECT 1 FROM qerp_identity.mfa_recovered_sessions r
-                      WHERE r.session_id::text = auth.jwt() ->> 'session_id' AND r.user_id = _user);
+                      WHERE r.session_id::text = auth.jwt() ->> 'session_id' AND r.user_id = _user
+                        AND r.created_at > now() - interval '12 hours');
 END;
+$$;
+
+-- Second facteur prouvé il y a moins de dix minutes : exigé pour toucher au second facteur lui-même, qu'une session laissée
+-- ouverte ne doit pas permettre de remplacer. Nuage : preuve datée dans le jeton ; sur site : dans la session.
+CREATE FUNCTION qerp_identity.mfa_fresh()
+RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT EXISTS (SELECT 1 FROM jsonb_array_elements(CASE jsonb_typeof(auth.jwt() -> 'amr') WHEN 'array' THEN auth.jwt() -> 'amr' ELSE '[]' END) m
+                  WHERE m ->> 'method' IN ('totp', 'mfa/totp') AND to_timestamp((m ->> 'timestamp')::bigint) > now() - interval '10 minutes')
+      OR EXISTS (SELECT 1 FROM qerp_identity.sessions s
+                  WHERE s.id::text = auth.jwt() ->> 'session_id' AND s.user_id = auth.uid() AND s.mfa_at > now() - interval '10 minutes')
+      OR EXISTS (SELECT 1 FROM qerp_identity.mfa_recovered_sessions r
+                  WHERE r.session_id::text = auth.jwt() ->> 'session_id' AND r.user_id = auth.uid() AND r.created_at > now() - interval '10 minutes')
 $$;
 
 -- Le contrôle ne porte que sur l'appelant : la société d'un autre membre (destinataire, délégant) reste lisible par le code.
@@ -224,6 +241,7 @@ AS $$
     'enrolled', qerp_identity.mfa_has_factor(auth.uid()),
     'required', qerp_identity.mfa_required(auth.uid()),
     'blocked', qerp_identity.mfa_blocked(),
+    'fresh', qerp_identity.mfa_fresh(),
     'factor_id', (SELECT f.id FROM auth.mfa_factors f WHERE f.user_id = auth.uid() AND f.status::text = 'verified'
                    ORDER BY f.created_at DESC LIMIT 1),
     'codes_left', (SELECT count(*) FROM qerp_identity.mfa_recovery_codes c WHERE c.user_id = auth.uid() AND c.used_at IS NULL))
@@ -244,8 +262,13 @@ BEGIN
   IF _user IS NULL OR qerp_identity.mfa_blocked() OR NOT qerp_identity.mfa_has_factor(_user) THEN
     RAISE EXCEPTION 'Activez d''abord la double authentification' USING ERRCODE = '42501';
   END IF;
+  IF NOT qerp_identity.mfa_fresh() THEN
+    RAISE EXCEPTION 'Confirmez d''abord votre identité avec un code' USING ERRCODE = '42501';
+  END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('qerp.mfa:' || _user::text, 0));
   DELETE FROM qerp_identity.mfa_recovery_codes WHERE user_id = _user;
+  -- Des codes peut-être volés : les autres sessions qu'ils ont ouvertes redemandent une preuve.
+  DELETE FROM qerp_identity.mfa_recovered_sessions WHERE user_id = _user AND session_id::text IS DISTINCT FROM auth.jwt() ->> 'session_id';
   FOR _i IN 1..10 LOOP
     -- gen_random_uuid tire son aléa du générateur cryptographique de PostgreSQL ; 16 caractères parmi 32 = 80 bits.
     _bytes := sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8'));
@@ -278,7 +301,8 @@ BEGIN
     INSERT INTO qerp_identity.events (user_id, event) VALUES (_user, 'mfa_code_failed');
     RETURN false;
   END IF;
-  INSERT INTO qerp_identity.mfa_recovered_sessions (session_id, user_id) VALUES (_session, _user) ON CONFLICT (session_id) DO NOTHING;
+  INSERT INTO qerp_identity.mfa_recovered_sessions (session_id, user_id) VALUES (_session, _user)
+  ON CONFLICT (session_id) DO UPDATE SET created_at = now();
   INSERT INTO qerp_identity.events (user_id, event) VALUES (_user, 'mfa_code_used');
   RETURN true;
 END;
@@ -306,13 +330,13 @@ BEGIN
 END;
 $$;
 
--- Retrait par l'intéressé (changement de téléphone) : seulement depuis une session qui a prouvé son second facteur.
+-- Retrait par l'intéressé (changement de téléphone) : seulement juste après avoir prouvé son second facteur.
 CREATE FUNCTION public.mfa_disable()
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 BEGIN
-  IF auth.uid() IS NULL OR qerp_identity.mfa_blocked() THEN
+  IF auth.uid() IS NULL OR qerp_identity.mfa_blocked() OR NOT qerp_identity.mfa_fresh() THEN
     RAISE EXCEPTION 'Confirmez d''abord votre identité avec un code' USING ERRCODE = '42501';
   END IF;
   PERFORM qerp_identity.mfa_clear(auth.uid(), NULLIF(auth.jwt() ->> 'session_id', '')::uuid, 'logout_global');
@@ -429,10 +453,18 @@ AS $$
   SELECT s.secret_enc FROM qerp_identity.mfa_secrets s WHERE s.factor_id = _factor_id AND s.user_id = _user_id
 $$;
 
-CREATE FUNCTION qerp_identity.mfa_failed(_user_id uuid, _ip text)
+CREATE FUNCTION qerp_identity.mfa_failures(_user_id uuid, _factor_id uuid)
+RETURNS integer
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT s.failures FROM qerp_identity.mfa_secrets s WHERE s.factor_id = _factor_id AND s.user_id = _user_id
+$$;
+
+CREATE FUNCTION qerp_identity.mfa_failed(_user_id uuid, _factor_id uuid, _ip text)
 RETURNS void
 LANGUAGE sql SECURITY DEFINER SET search_path = ''
 AS $$
+  UPDATE qerp_identity.mfa_secrets SET failures = failures + 1 WHERE factor_id = _factor_id AND user_id = _user_id;
   INSERT INTO qerp_identity.events (user_id, event, ip) VALUES (_user_id, 'mfa_failed', left(_ip, 64))
 $$;
 
@@ -449,7 +481,7 @@ BEGIN
   UPDATE qerp_identity.mfa_challenges c SET used_at = now()
    WHERE c.id = _challenge_id AND c.factor_id = _factor_id AND c.session_id = _session_id AND c.used_at IS NULL AND c.expires_at > now();
   IF NOT FOUND THEN RETURN false; END IF;
-  UPDATE qerp_identity.mfa_secrets s SET last_step = _step
+  UPDATE qerp_identity.mfa_secrets s SET last_step = _step, failures = 0
    WHERE s.factor_id = _factor_id AND s.user_id = _user_id AND s.last_step < _step;
   IF NOT FOUND THEN RETURN false; END IF;
   UPDATE auth.mfa_factors f SET status = 'verified', updated_at = now()
@@ -457,6 +489,8 @@ BEGIN
   _new := FOUND;
   UPDATE qerp_identity.sessions s SET mfa_at = now() WHERE s.id = _session_id AND s.user_id = _user_id AND s.revoked_at IS NULL;
   IF NOT FOUND THEN RAISE EXCEPTION 'Session fermée' USING ERRCODE = '42501'; END IF;
+  -- Un jeton de renouvellement émis avant le second facteur ne doit pas en profiter.
+  UPDATE qerp_identity.refresh_tokens SET used_at = now() WHERE session_id = _session_id AND used_at IS NULL;
   INSERT INTO qerp_identity.refresh_tokens (token_hash, session_id, expires_at) VALUES (_token_hash, _session_id, _expires_at);
   INSERT INTO qerp_identity.events (user_id, event, ip) VALUES (_user_id, CASE WHEN _new THEN 'mfa_enrolled' ELSE 'mfa_verified' END, left(_ip, 64));
   RETURN true;
@@ -484,7 +518,14 @@ AS $$
   SELECT s.mfa_at FROM qerp_identity.sessions s WHERE s.id = _session_id
 $$;
 
--- ─── 7. Droits ──────────────────────────────────────────────────────────────────────────────────────────────
+-- ─── 7. Ses propres lignes ──────────────────────────────────────────────────────────────────────────────────
+-- Profil et préférences ne dépendent pas de la société : même règle, sans quoi le mot de passe seul permettrait de les modifier.
+CREATE POLICY "Second facteur donné" ON public.profiles AS RESTRICTIVE FOR UPDATE TO authenticated
+  USING ((SELECT public.mfa_status() ->> 'blocked') = 'false');
+CREATE POLICY "Second facteur donné" ON public.notification_preferences AS RESTRICTIVE FOR ALL TO authenticated
+  USING ((SELECT public.mfa_status() ->> 'blocked') = 'false');
+
+-- ─── 8. Droits ──────────────────────────────────────────────────────────────────────────────────────────────
 REVOKE ALL ON ALL TABLES IN SCHEMA qerp_identity FROM PUBLIC;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA qerp_identity FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.mfa_status(), public.mfa_generate_recovery_codes(), public.mfa_use_recovery_code(text),

@@ -9,6 +9,8 @@ export interface MfaStatus {
   required: boolean;
   /** Le serveur ne rend aucune donnée tant qu'un code n'est pas donné. */
   blocked: boolean;
+  /** Code donné il y a moins de dix minutes : exigé pour changer d'application ou de codes de secours. */
+  fresh: boolean;
   factor_id: string | null;
   codes_left: number;
 }

@@ -22,7 +22,7 @@ vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { roles: [
 vi.mock("qrcode", () => ({ default: { toDataURL: async () => "data:image/png;base64,AAAA" } }));
 
 const CODES = Array.from({ length: 10 }, (_, i) => `AAAA-BBBB-CCCC-DDD${"ABCDEFGHJK"[i]}`);
-const status = (s: Partial<MfaStatus>): MfaStatus => ({ enabled: true, enrolled: false, required: true, blocked: true, factor_id: null, codes_left: 0, ...s });
+const status = (s: Partial<MfaStatus>): MfaStatus => ({ enabled: true, enrolled: false, required: true, blocked: true, fresh: true, factor_id: null, codes_left: 0, ...s });
 const replies: Record<string, unknown> = {};
 const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
 const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -151,10 +151,20 @@ describe("écrans", () => {
     expect(await screen.findByText("2 codes de secours restants")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Changer de téléphone" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Désactiver" })).not.toBeInTheDocument();
+    // Code donné il y a longtemps : il est redemandé avant de créer de nouveaux codes.
+    replies.mfa_status = status({ enrolled: true, blocked: false, fresh: false, factor_id: "f1", codes_left: 2 });
+    replies.mfa_generate_recovery_codes = CODES;
+    fireEvent.click(screen.getByRole("button", { name: "Nouveaux codes de secours" }));
+    await screen.findByText(/Confirmez que c’est bien vous/);
+    expect(rpc).not.toHaveBeenCalledWith("identity/mfa", "mfa_generate_recovery_codes", undefined);
+    type("Code à 6 chiffres", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    expect(await screen.findByTestId("mfa-recovery-codes")).toBeInTheDocument();
     unmount();
+    rpc.mockClear();
     replies.mfa_status = status({ enabled: false });
     const { container } = wrap(<MfaSection />);
-    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(rpc).toHaveBeenCalled());
     expect(container).toBeEmptyDOMElement();
   });
 

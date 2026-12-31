@@ -47,6 +47,7 @@
     "enabled": "Double authentification activée",
     "codes_left_one": "{{count}} code de secours restant",
     "codes_left_other": "{{count}} codes de secours restants",
+    "confirm_first": "Confirmez que c’est bien vous, puis l’opération se terminera.",
     "renew": "Nouveaux codes de secours",
     "renew_confirm": "Créer dix nouveaux codes ? Les anciens ne fonctionneront plus.",
     "replace": "Changer de téléphone",

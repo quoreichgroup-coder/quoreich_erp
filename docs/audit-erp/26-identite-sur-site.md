@@ -88,10 +88,18 @@ les codes de secours restent valables).
 administrateur réinitialise le membre (Paramètres → Sécurité des accès) ; dernier administrateur bloqué :
 `scripts/identite/double-authentification.sql` par l'exploitant. Deux administrateurs par société restent conseillés.
 
+**Limites posées après relecture.** Remplacer l'application ou les codes exige un code donné depuis moins de dix minutes
+(`mfa_fresh()`). Une session ouverte par un code de secours redemande une preuve après douze heures, ou dès que de nouveaux codes
+sont créés ailleurs. Sur site, 50 codes faux consécutifs (`qerp.identity.mfa-max-failures`) refusent l'application jusqu'à un code
+de secours suivi d'un remplacement, ou une réinitialisation.
+
 **Réglages.** `QERP_IDENTITY_MFA_ENABLED` (`true` par défaut, `false` dans `infra/compose.dev.yml` : les parcours automatiques n'ont pas
 de téléphone). Dans le nuage, mettre la société des parcours sur `off` avec le même script, après sa création.
 
 **À savoir.** Dans le nuage, après un retrait, un jeton d'accès déjà émis reste valable jusqu'à son expiration (une heure au plus).
+L'usage unique d'un code d'application y dépend de Supabase (non vérifié) ; sur site il est garanti par `last_step`.
+Tant qu'un compte n'a pas enregistré d'application, celui qui connaît son mot de passe peut enregistrer la sienne : faire enregistrer les
+administrateurs dès la mise en ligne.
 Coût mesuré : 0,13 ms par appel pour une session `aal1` autorisée, inchangé (0,01 ms) avec le second facteur.
 
 ## 3. Reprise des comptes

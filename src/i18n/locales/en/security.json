@@ -47,6 +47,7 @@
     "enabled": "Two-factor authentication turned on",
     "codes_left_one": "{{count}} recovery code left",
     "codes_left_other": "{{count}} recovery codes left",
+    "confirm_first": "Confirm that it is really you, then the operation will complete.",
     "renew": "New recovery codes",
     "renew_confirm": "Create ten new codes? The old ones will stop working.",
     "replace": "Change phone",

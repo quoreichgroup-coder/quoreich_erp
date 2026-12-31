@@ -26,6 +26,7 @@ public class IdentitySettings {
   private final int signupsPerAddress;
   private final boolean mfaEnabled;
   private final String mfaKeyFile;
+  private final int mfaMaxFailures;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -42,7 +43,8 @@ public class IdentitySettings {
       @Value("${qerp.identity.attempts-per-account-and-address:5}") int attemptsPerAccountAndAddress,
       @Value("${qerp.identity.signups-per-address:10}") int signupsPerAddress,
       @Value("${qerp.identity.mfa-enabled:true}") boolean mfaEnabled,
-      @Value("${qerp.identity.mfa-key-file:./data/identity/mfa.key}") String mfaKeyFile) {
+      @Value("${qerp.identity.mfa-key-file:./data/identity/mfa.key}") String mfaKeyFile,
+      @Value("${qerp.identity.mfa-max-failures:50}") int mfaMaxFailures) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -58,6 +60,7 @@ public class IdentitySettings {
     this.signupsPerAddress = Math.max(1, signupsPerAddress);
     this.mfaEnabled = mfaEnabled;
     this.mfaKeyFile = mfaKeyFile;
+    this.mfaMaxFailures = Math.max(5, mfaMaxFailures);
   }
 
   public boolean local() {
@@ -124,6 +127,11 @@ public class IdentitySettings {
    */
   public boolean mfaEnabled() {
     return mfaEnabled;
+  }
+
+  /** Codes faux consécutifs, sans limite de temps, avant que l'application d'un compte soit refusée. */
+  public int mfaMaxFailures() {
+    return mfaMaxFailures;
   }
 
   public String mfaKeyFile() {

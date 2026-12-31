@@ -98,8 +98,14 @@ public class IdentityStore {
         userId, sessionId, factorId, challengeId, step, tokenHash, Timestamp.from(expiresAt), ip));
   }
 
-  public void factorFailed(UUID userId, String ip) {
-    jdbc.queryForList("SELECT qerp_identity.mfa_failed(?, ?)", userId, ip);
+  /** Échecs consécutifs de cette application, ou 0. */
+  public int factorFailures(UUID userId, UUID factorId) {
+    Integer n = jdbc.queryForObject("SELECT qerp_identity.mfa_failures(?, ?)", Integer.class, userId, factorId);
+    return n == null ? 0 : n;
+  }
+
+  public void factorFailed(UUID userId, UUID factorId, String ip) {
+    jdbc.queryForList("SELECT qerp_identity.mfa_failed(?, ?, ?)", userId, factorId, ip);
   }
 
   public boolean discardFactor(UUID userId, UUID factorId) {

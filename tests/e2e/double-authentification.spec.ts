@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { test, expect, type Page } from "./fixtures/test";
 
 /** Double authentification (V701), serveur simulé : aucune donnée de la société n’est lue avant le code (la langue d’affichage l’est) ; écrans accessibles. */
-interface Status { enabled: boolean; enrolled: boolean; required: boolean; blocked: boolean; factor_id: string | null; codes_left: number }
+interface Status { enabled: boolean; enrolled: boolean; required: boolean; blocked: boolean; fresh?: boolean; factor_id: string | null; codes_left: number }
 
 async function serve(page: Page, state: Status) {
   const business: string[] = [];

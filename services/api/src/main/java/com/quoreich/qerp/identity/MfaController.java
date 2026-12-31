@@ -109,13 +109,17 @@ public class MfaController {
     if (wait > 0) return AuthController.tooMany(wait);
     String sealed = store.sealedSecret(user, factorId);
     if (sealed == null) return unknownFactor();
+    // Sans ce seuil, cinq essais par quart d'heure finiraient par tomber juste ; un code de secours ou un administrateur débloque.
+    if (store.factorFailures(user, factorId) >= settings.mfaMaxFailures()) {
+      return AuthController.refus(HttpStatus.FORBIDDEN, "mfa_locked", "Trop d'échecs : utilisez un code de secours ou demandez une réinitialisation à un administrateur");
+    }
     String code = AuthController.str(b, "code");
     long step = Totp.matchingStep(Totp.decrypt(key(), factorId, sealed), code == null ? null : code.replaceAll("\\s", ""), Instant.now().getEpochSecond());
     UUID challenge = IdentityConfig.uuid(AuthController.str(b, "challenge_id"));
     String refresh = AuthController.randomToken();
     if (step < 0 || challenge == null || !store.acceptFactor(user, session, factorId, challenge, step, AuthController.sha256(refresh),
         Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS), request.getRemoteAddr())) {
-      store.factorFailed(user, request.getRemoteAddr());
+      store.factorFailed(user, factorId, request.getRemoteAddr());
       return AuthController.refus(HttpStatus.UNPROCESSABLE_ENTITY, "mfa_verification_failed", "Code incorrect, expiré ou déjà utilisé");
     }
     limiter.reset(attempts);

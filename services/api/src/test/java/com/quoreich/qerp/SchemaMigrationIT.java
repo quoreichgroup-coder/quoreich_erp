@@ -1106,6 +1106,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          "profiles/Second facteur donné", "notification_preferences/Second facteur donné", // V701
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_providers/Lecture commune", "shipment_trackings/Lecture société",
           // V653 à V655 — contrats fournisseurs et évaluation.
