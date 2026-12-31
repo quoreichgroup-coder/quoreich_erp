@@ -5,6 +5,8 @@
 --     psql … -v utilisateur=<uuid> [-v appliquer=oui] -f scripts/identite/double-authentification.sql
 --   Règle d'une société (off, privileged ou everyone). Pour la société des parcours automatiques, qui n'ont pas de téléphone :
 --     psql … -v societe=<uuid> -v politique=off [-v appliquer=oui] -f scripts/identite/double-authentification.sql
+--     Avec politique=off, les parcours automatiques veulent aussi « inactivite=0 » (jamais), sinon un délai en minutes (5 à 480).
+--   Administrateur unique désactivé par erreur ou société sans administrateur actif : -v reactiver=<uuid>.
 --
 -- Vérifiez l'identité de la personne avant de retirer son second facteur : après ce geste, son mot de passe suffit pour
 -- en enregistrer un nouveau.
@@ -27,6 +29,19 @@ BEGIN;
   ON CONFLICT (tenant_id) DO UPDATE SET mfa_policy = EXCLUDED.mfa_policy, updated_at = now(), updated_by = NULL;
   SELECT t.name AS societe, s.mfa_policy AS regle FROM qerp_identity.tenant_security s JOIN public.tenants t ON t.id = s.tenant_id
    WHERE s.tenant_id = :'societe'::uuid;
+\endif
+\if :{?inactivite}
+  UPDATE qerp_identity.tenant_security SET idle_minutes = NULLIF(:'inactivite'::integer, 0), updated_at = now(), updated_by = NULL
+   WHERE tenant_id = :'societe'::uuid RETURNING idle_minutes AS inactivite_minutes;
+\endif
+\if :{?reactiver}
+  WITH m AS (DELETE FROM qerp_identity.suspended_members WHERE user_id = :'reactiver'::uuid RETURNING user_id)
+  INSERT INTO qerp_identity.events (user_id, event, detail) SELECT user_id, 'member_reactivated', 'exploitant' FROM m RETURNING user_id AS reactive;
+  UPDATE qerp_identity.accounts SET disabled_at = NULL WHERE user_id = :'reactiver'::uuid;
+  SELECT to_regclass('auth.sessions') IS NOT NULL AS nuage \gset
+  \if :nuage
+    UPDATE auth.users SET banned_until = NULL WHERE id = :'reactiver'::uuid;
+  \endif
 \endif
 \if :enregistrer
   COMMIT;

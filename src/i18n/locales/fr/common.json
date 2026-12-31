@@ -492,6 +492,26 @@
       "purchase_contract_used": {
         "title": "Contrat presque consommé : {{number}}",
         "message": "{{supplier}}, consommé à {{pct}} %."
+      },
+      "security_login_locked": {
+        "title": "Connexions bloquées : {{name}}",
+        "message": "Plusieurs mots de passe faux. Demandez à ce membre s'il s'agit bien de lui."
+      },
+      "security_refresh_reuse": {
+        "title": "Session fermée par sécurité : {{name}}",
+        "message": "Une même session a servi à deux endroits. Vérifiez les appareils de ce membre."
+      },
+      "security_mfa_admin_reset": {
+        "title": "Double authentification réinitialisée : {{name}}",
+        "message": "Vérifiez que ce membre l'a bien demandé."
+      },
+      "security_member_suspended": {
+        "title": "Accès désactivé : {{name}}",
+        "message": "Ses appareils sont déconnectés ; ses rôles sont gardés."
+      },
+      "security_policy_relaxed": {
+        "title": "Règle de sécurité assouplie par {{name}}",
+        "message": "Un contrôle d'accès de la société vient d'être arrêté."
       }
     }
   },

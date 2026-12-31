@@ -58,6 +58,11 @@ public class MfaController {
     return IdentityConfig.uuid(jwt.getClaimAsString("session_id"));
   }
 
+  /** Une session laissée ouverte ne doit pas permettre d'enregistrer le téléphone d'un autre. */
+  private static ResponseEntity<Object> refused() {
+    return AuthController.refus(HttpStatus.UNAUTHORIZED, "session_expired", "Session inactive : reconnectez-vous");
+  }
+
   private static ResponseEntity<Object> unknownFactor() {
     return AuthController.refus(HttpStatus.NOT_FOUND, "mfa_factor_not_found", "Application introuvable : recommencez l'enregistrement");
   }
@@ -66,6 +71,7 @@ public class MfaController {
   @Operation(operationId = "authMfaEnroll", summary = "Enregistrer une application d'authentification (secret rendu une seule fois, à confirmer par un code)")
   public ResponseEntity<Object> enroll(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> b) {
     if (!settings.mfaEnabled()) return AuthController.refus(HttpStatus.UNPROCESSABLE_ENTITY, "mfa_totp_enroll_not_enabled", "Double authentification désactivée sur cette installation");
+    if (store.accessRefusal() != null) return refused();
     if (!"totp".equals(AuthController.str(b, "factor_type"))) return AuthController.refus(HttpStatus.BAD_REQUEST, "validation_failed", "Type de second facteur non pris en charge");
     UUID factor = UUID.randomUUID();
     byte[] secret = Totp.newSecret();
@@ -103,6 +109,7 @@ public class MfaController {
       HttpServletRequest request) {
     UUID user = user(jwt);
     UUID session = session(jwt);
+    if (store.accessRefusal() != null) return refused();
     // Par compte, quelle que soit l'adresse : qui arrive ici connaît déjà le mot de passe.
     String attempts = "second-facteur:" + user;
     long wait = limiter.acquire(attempts, settings.attemptsPerAccountAndAddress(), settings.lockMinutes());
