@@ -256,6 +256,7 @@ Pour la période choisie, 7 contrôles sont **calculés**, jamais cochés à la 
 
 - **Bloquant** (anomalie critique, intégrité en échec, balance déséquilibrée) : la clôture est refusée.
 - **Avertissement** : cliquez **Justifier les exceptions** (droit `periods.close`, texte obligatoire), puis **Clôturer le grand livre**. Une justification sert à une seule clôture.
+- S'ajoutent selon les modules : réceptions non facturées et frais d'import non répartis (ignorer, informer, avertir ou bloquer, dans les paramètres d'Approvisionnement).
 - Chaque clôture garde une **photographie** des contrôles, avec la justification, l'auteur et l'heure (*Preuves de clôture*).
 
 Ordre imposé : les modules auxiliaires d'abord, le grand livre en dernier.

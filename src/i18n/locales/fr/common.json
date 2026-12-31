@@ -892,7 +892,9 @@
       "RECON_PAY_TAX": "Concordance impôt sur salaires",
       "RECON_EXP_PAYABLE": "Concordance notes de frais à rembourser",
       "RECON_EXP_ADVANCES": "Concordance avances de frais",
-      "RECON_WIP": "Concordance en-cours de production"
+      "RECON_WIP": "Concordance en-cours de production",
+      "RECON_GRNI": "Concordance factures non parvenues",
+      "MISSING_SECTION": "Section analytique obligatoire absente"
     }
   },
   "hide_help": "Masquer l'aide",

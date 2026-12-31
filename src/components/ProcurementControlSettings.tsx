@@ -43,10 +43,16 @@ export function ProcurementControlSettings() {
     setInclRes(s.replenishment_include_reservations ?? true);
     setInclProd(s.replenishment_include_production ?? true);
     setGrni(s.grni_on_receipt ?? false);
+    setReceiptControl(s.uninvoiced_receipt_control ?? "warning");
+    setImportControl(s.import_cost_close_control ?? "warning");
+    setRateBasis(s.receipt_rate_basis ?? "receipt");
     setServiceSecond(s.service_acceptance_second_person ?? false);
   }, [s]);
 
   const [grni, setGrni] = useState(false);
+  const [receiptControl, setReceiptControl] = useState("warning");
+  const [importControl, setImportControl] = useState("warning");
+  const [rateBasis, setRateBasis] = useState("receipt");
   const g = Number(grace), l = Number(lead);
   const error = !Number.isInteger(g) || g < 0 || g > 365 ? t("controls.tolerance_0_365_days")
     : !Number.isInteger(l) || l < 0 || l > 3650 ? t("controls.default_lead_time_0_3") : null;
@@ -58,8 +64,18 @@ export function ProcurementControlSettings() {
     </div>
   );
 
+  const levels: [string, string][] = [["off", t("controls.level_off")], ["info", t("controls.level_info")], ["warning", t("controls.level_warning")], ["block", t("controls.level_block")]];
+  const choice = (id: string, label: string, help: string, value: string, set: (v: string) => void, options: [string, string][]) => (
+    <div className="flex flex-wrap items-center justify-between gap-3 p-3 border border-border rounded">
+      <div className="min-w-0 flex-1 basis-60"><Label htmlFor={id} className="text-xs font-medium">{label}</Label><p className="text-[11px] text-muted-foreground">{help}</p></div>
+      <select id={id} className="h-8 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs" value={value} disabled={!canEdit || !s} onChange={(e) => set(e.target.value)}>
+        {options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+      </select>
+    </div>
+  );
+
   return (
-    <Card className="border-border max-w-2xl">
+    <Card data-testid="procurement-controls" className="border-border max-w-2xl">
       <CardHeader className="p-4 pb-2"><CardTitle className="text-sm">{t("shared.controls_and_follow_up")}</CardTitle></CardHeader>
       <CardContent className="p-4 pt-0 space-y-3">
         {!canEdit && <p className="text-xs text-muted-foreground">{t("controls.read_only_edit_purchasing_settings")}</p>}
@@ -95,6 +111,10 @@ export function ProcurementControlSettings() {
           t("controls.adds_expected_products_reserves_components"), inclProd, setInclProd)}
         {row("set-grni", t("controls.post_receipts_as_goods_received"),
           t("controls.receipt_purchases_408_order_price"), grni, setGrni)}
+        {choice("set-uninvoiced", t("controls.uninvoiced_receipts"), t("controls.uninvoiced_receipts_help"), receiptControl, setReceiptControl, levels)}
+        {choice("set-import-costs", t("controls.import_costs_close"), t("controls.import_costs_close_help"), importControl, setImportControl, levels)}
+        {choice("set-receipt-rate", t("controls.receipt_rate"), t("controls.receipt_rate_help"), rateBasis, setRateBasis,
+          [["receipt", t("controls.receipt_rate_receipt")], ["order", t("controls.receipt_rate_order")]])}
         {row("set-service-second", t("controls.service_completion_attested_another_person"),
           t("controls.receipt_service_validated_authorised_person"), serviceSecond, setServiceSecond)}
         {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
@@ -102,6 +122,7 @@ export function ProcurementControlSettings() {
           <Button size="sm" disabled={!!error || update.isPending || !s?.id} onClick={() => update.mutate({
             id: s.id, bank_control_methods: methods, followup_grace_days: g, default_lead_time_days: l,
             replenishment_include_requisitions: inclReq, replenishment_include_reservations: inclRes, replenishment_include_production: inclProd, grni_on_receipt: grni,
+            uninvoiced_receipt_control: receiptControl, import_cost_close_control: importControl, receipt_rate_basis: rateBasis,
             service_acceptance_second_person: serviceSecond,
           })}>{t("common:actions.save")}</Button>
         )}

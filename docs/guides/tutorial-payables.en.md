@@ -209,3 +209,28 @@ Once, in **Procurement → Settings → International purchasing**, connect a so
 ShipsGo charges one credit per tracked bill of lading, or per container without one. Later reads are free. The option **Track every new file without a click** is off at first.
 
 A stop in an intermediate port shows **Transshipment**: the file stays in transit.
+
+## 19. Import costs and month end
+
+**Settings, once**: **Procurement → Settings → Controls and follow-up**.
+
+| Setting | At first | Effect |
+|---|---|---|
+| Closing: receipts not invoiced | Warn | Shows goods received whose purchase is missing from expenses |
+| Closing: import costs not allocated | Warn | Shows files with invoiced costs still waiting |
+| Exchange rate of foreign currency receipts | Receipt date | Value of stock and of goods received not invoiced |
+
+Ask your accountant to confirm the chosen rate before the first foreign currency receipt.
+
+**In an import file**, **Costs and customs** tab:
+
+1. A cost marked **no invoice** was entered by hand. Stock will go up, but no expense exists yet.
+2. When the forwarder's invoice arrives, QERP asks whether it is the same cost. **Yes, keep the invoice** replaces the manual entry. Allocation waits for your answer.
+3. A credit note from the forwarder lowers the cost by itself, as long as the file is not allocated.
+4. **Allocate**: the date cannot be earlier than the last receipt.
+5. An invoice or credit note received later appears under **Invoices and credit notes received after allocation**. Click **Allocate the adjustment**. The share still in stock goes to cost, the rest stays in expenses.
+6. Closing a file with unallocated costs asks for a reason. **Reopen the file** remains possible.
+
+**Required section**: an invoice without the required section is refused on submission, with the line number. A receipt is never blocked: it appears in **General ledger → Control → Anomalies**.
+
+**See the entry**: open a receipt, a return or an import file. The **Journal entries** list leads to each document.

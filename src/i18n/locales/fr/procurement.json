@@ -116,7 +116,19 @@
     "alert_contract_days": "Contrat : prévenir avant la fin (jours)",
     "alert_contract_days_help": "Vide : pas d'alerte.",
     "alert_contract_pct": "Contrat : prévenir quand il est consommé à (%)",
-    "alert_contract_pct_help": "De 1 à 100. Vide : pas d'alerte."
+    "alert_contract_pct_help": "De 1 à 100. Vide : pas d'alerte.",
+    "level_off": "Ignorer",
+    "level_info": "Informer",
+    "level_warning": "Avertir",
+    "level_block": "Bloquer la clôture",
+    "uninvoiced_receipts": "Clôture : réceptions non facturées",
+    "uninvoiced_receipts_help": "Marchandise reçue dont l'achat n'est ni facturé ni engagé au compte 408 à la fin du mois.",
+    "import_costs_close": "Clôture : frais d'import non répartis",
+    "import_costs_close_help": "Dossiers dont des frais facturés attendent leur répartition au coût du stock.",
+    "receipt_rate": "Cours des réceptions en devise",
+    "receipt_rate_help": "Valeur du stock et des factures non parvenues. S'applique aux prochaines réceptions.",
+    "receipt_rate_receipt": "Cours du jour de réception",
+    "receipt_rate_order": "Cours de la commande"
   },
   "customs": {
     "category_pct": "Catégorie ({{inherited}} %)",
@@ -1428,5 +1440,31 @@
     "status_waiting": "En attente de lecture",
     "stop": "Arrêter le suivi",
     "title": "Suivi automatique des conteneurs"
+  },
+  "entries": {
+    "title": "Écritures comptables",
+    "none": "Aucune écriture pour cette pièce.",
+    "piece": "Pièce",
+    "date": "Date",
+    "amount": "Montant",
+    "pending": "En attente"
+  },
+  "import_costs": {
+    "duplicate": "{{type}} : {{manual}} {{base}} saisis à la main et {{invoiced}} {{base}} facturés. S'agit-il du même frais ?",
+    "replace": "Oui, garder la facture",
+    "keep_both": "Non, garder les deux",
+    "choice_saved": "Choix enregistré",
+    "adjustments": "Factures et avoirs arrivés après la répartition",
+    "adjustments_help": "La part de marchandise encore en stock entre au coût. Le reste demeure en charge.",
+    "to_allocate": "À répartir",
+    "allocated_on": "Réparti le {{date}}",
+    "allocate_adjustments": "Répartir le complément",
+    "adjustments_allocated": "Complément réparti",
+    "confirm_allocate": "Répartir ces compléments au coût du stock ? L'écriture sera comptabilisée.",
+    "close_reason": "Des frais ne sont pas répartis. Motif de clôture du dossier :",
+    "closed_because": "Clos sans répartir tous les frais : {{reason}}",
+    "reopen": "Rouvrir le dossier",
+    "no_invoice": "sans facture",
+    "credited": "avoir de {{amount}} déduit"
   }
 }

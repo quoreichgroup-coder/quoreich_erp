@@ -36,7 +36,9 @@ export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED
   // V471 : concordances des notes de frais.
   "RECON_EXP_PAYABLE", "RECON_EXP_ADVANCES",
   // V635 : en-cours de production.
-  "RECON_WIP"] as const;
+  "RECON_WIP",
+  // V690 et V693 : factures non parvenues, sections obligatoires sur les achats.
+  "RECON_GRNI", "MISSING_SECTION"] as const;
 
 export function useGlFindings(from: string, to: string) {
   const { data: tenantId } = useTenantId();

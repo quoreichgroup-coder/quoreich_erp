@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type Mob
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
+import { PurchaseEntries } from "@/components/PurchaseEntries";
 import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
@@ -242,6 +243,7 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
           rows={ret.lines.map((l) => [l.description ?? tr("payables:returns.line"), fmt(l.quantity), fmt(l.unit_cost), fmt(Math.round(l.quantity * l.unit_cost * 100) / 100)])}
           footer={[[tr("payables:returns.value_net"), `${fmt(ret.total_value)} ${base}`, true]]}
         />
+        <PurchaseEntries kind="return" id={ret.id} />
       </SidePanelContent>
     </Dialog>
   );

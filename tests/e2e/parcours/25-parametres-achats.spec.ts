@@ -32,7 +32,7 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("3");
   await page.getByLabel("Chèque").check();
   await reservations(false);
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page.getByTestId("procurement-controls").getByRole("button", { name: "Enregistrer", exact: true }).click();
   testInfo.annotations.push({ type: "enregistrement", description: await dernierToast(page) });
 
   obs.etape("valeurs conservées après rechargement");
@@ -45,7 +45,7 @@ test("paramètres des achats : contrôles et suivi modifiables, conservés, rét
   await page.getByLabel("Tolérance avant « en retard » (jours)").fill("0");
   await page.getByLabel("Chèque").uncheck();
   await reservations(true);
-  await page.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await page.getByTestId("procurement-controls").getByRole("button", { name: "Enregistrer", exact: true }).click();
   await dernierToast(page);
   await onglet();
   await expect(page.getByLabel("Tolérance avant « en retard » (jours)")).toHaveValue("0");
