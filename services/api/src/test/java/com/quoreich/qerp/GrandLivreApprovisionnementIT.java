@@ -172,6 +172,11 @@ class GrandLivreApprovisionnementIT {
       assertThat(e.val("SELECT status || ' ' || blocking FROM gl_close_checklist('2026-10') WHERE code = 'UNINVOICED_RECEIPTS'")).isEqualTo("fail true");
       e.facture(F, PO, "F-1", "2026-10-20", new Object[] {10, 1000, PLA}, new Object[] {5, 2000, PLB});
       assertThat(e.cloture("UNINVOICED_RECEIPTS")).startsWith("pass");
+      // Module inactif : l'étape disparaît, la clôture ne tombe pas en erreur.
+      e.sql("UPDATE tenant_modules SET status = 'inactive' WHERE tenant_id = '" + T + "' AND module_name = 'Procurement'");
+      assertThat(e.val("SELECT company_module_active('Procurement')::text")).isEqualTo("false");
+      assertThat(e.val("SELECT count(*)::text FROM gl_close_checklist('2026-10') WHERE code = 'UNINVOICED_RECEIPTS'")).isEqualTo("0");
+      assertThat(e.val("SELECT (count(*) > 0)::text FROM gl_close_checklist('2026-10')")).isEqualTo("true");
     }
     // Engagée au 408 : la charge est déjà dans le mois, la clôture n'avertit pas.
     try (Essai e = new Essai(true)) {

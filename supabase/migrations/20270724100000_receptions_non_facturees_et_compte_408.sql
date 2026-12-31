@@ -16,10 +16,10 @@ $n$_s.approval_separation := 'author_and_editors'; _s.uninvoiced_receipt_control
 -- Par commande et à une date : reçu net des retours, moins facturé approuvé ; « engaged » est déjà au compte 408.
 -- Droits du propriétaire, société de l'appelant seulement : la RLS ligne à ligne coûtait 6 ms par réception.
 -- Une facture entièrement créditée ne compte plus. Les factures sans ligne de commande se déduisent du total.
-CREATE FUNCTION public.purchase_receipts_uninvoiced(_as_of date)
+CREATE FUNCTION qerp_module_internal.purchase_receipts_uninvoiced(_as_of date)
 RETURNS TABLE(po_id uuid, po_number text, supplier_id uuid, supplier_name text, amount numeric, engaged numeric, uncharged numeric)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
-  WITH t AS (SELECT public.get_user_tenant_id(auth.uid()) AS id WHERE public.company_module_active('Procurement')),
+  WITH t AS (SELECT public.get_user_tenant_id(auth.uid()) AS id),
   received AS (
     SELECT gl.po_line_id, sum(gl.quantity_received) AS qty, sum(gl.quantity_received * COALESCE(pl.unit_cost, 0)) AS value,
            COALESCE(sum(gl.quantity_received) FILTER (WHERE NOT EXISTS (SELECT 1 FROM public.grni_ledger k WHERE k.source = 'receipt' AND k.source_id = g.id AND k.po_line_id = gl.po_line_id)), 0) AS unbooked
@@ -57,6 +57,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
    WHERE o.amount > COALESCE(h.net, 0)
    ORDER BY po.po_number
 $function$;
+CREATE FUNCTION public.purchase_receipts_uninvoiced(_as_of date)
+RETURNS TABLE(po_id uuid, po_number text, supplier_id uuid, supplier_name text, amount numeric, engaged numeric, uncharged numeric)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'pg_catalog', 'public'
+AS $function$BEGIN /* company_module_guard */ PERFORM public.require_company_module('Procurement'); RETURN QUERY SELECT * FROM qerp_module_internal.purchase_receipts_uninvoiced($1); END;$function$;
+REVOKE ALL ON FUNCTION qerp_module_internal.purchase_receipts_uninvoiced(date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.purchase_receipts_uninvoiced(date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.purchase_receipts_uninvoiced(date) TO authenticated;
 

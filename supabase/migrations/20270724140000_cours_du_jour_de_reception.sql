@@ -85,7 +85,7 @@ SELECT qerp_module_internal.patch_function('public.import_file_customs_lines(uui
 $o$sum(round(g.quantity_received * l.unit_cost, 2)) AS value$o$, $n$sum(round(g.quantity_received * COALESCE(g.receipt_unit_cost, l.unit_cost), 2)) AS value$n$);
 SELECT qerp_module_internal.patch_function('qerp_module_internal.ap_missing_sections(uuid)',
 $o$round(l.quantity * COALESCE(pl.unit_cost, 0), 2)$o$, $n$round(l.quantity * COALESCE(public.po_line_receipt_cost(pl.id), 0), 2)$n$);
-SELECT qerp_module_internal.patch_function('public.purchase_receipts_uninvoiced(date)',
+SELECT qerp_module_internal.patch_function('qerp_module_internal.purchase_receipts_uninvoiced(date)',
 $o$sum(gl.quantity_received * COALESCE(pl.unit_cost, 0)) AS value$o$, $n$sum(gl.quantity_received * COALESCE(gl.receipt_unit_cost, pl.unit_cost, 0)) AS value$n$);
 
 DO $do$
