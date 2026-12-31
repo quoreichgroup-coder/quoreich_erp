@@ -71,9 +71,9 @@ describe("Projets — Transactions", () => {
     expect(rows[0].textContent).toContain("Paiement de note de frais");
     expect(rows[0].textContent).toContain("05/03/2041");
     const cells = within(rows[0]).getAllByRole("cell");
-    expect(cells.map((c) => c.textContent).slice(5)).toEqual(["", "", "750"]);
+    expect(cells.map((c) => c.textContent).slice(5)).toEqual(["Charge", "Produit", "Autre compte750"]);
     expect(rows[1].textContent).toContain("origine_inconnue");
-    expect(within(rows[1]).getAllByRole("cell").map((c) => c.textContent).slice(5)).toEqual(["100", "", ""]);
+    expect(within(rows[1]).getAllByRole("cell").map((c) => c.textContent).slice(5)).toEqual(["Charge100", "Produit", "Autre compte"]);
     fireEvent.change(document.getElementById("pj-ledger-from")!, { target: { value: "2041-03-01" } });
     fireEvent.change(document.getElementById("pj-ledger-to")!, { target: { value: "2041-03-31" } });
     expect(h.ledgerArgs.at(-1)).toEqual(["p1", "2041-03-01", "2041-03-31"]);

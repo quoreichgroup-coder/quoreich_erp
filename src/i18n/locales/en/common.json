@@ -848,6 +848,7 @@
       "asset_acquisition": "Asset acquisition",
       "maintenance_labour": "Maintenance labour",
       "production_wip": "Work in progress",
+      "production_wip_reversal": "Work in progress reversal",
       "production_variance": "Production variance",
       "stock_price_variance": "Price variance to stock"
     },
@@ -890,7 +891,8 @@
       "RECON_PAY_SOCIAL": "Social bodies reconciliation",
       "RECON_PAY_TAX": "Payroll tax reconciliation",
       "RECON_EXP_PAYABLE": "Expense reports payable reconciliation",
-      "RECON_EXP_ADVANCES": "Expense advances reconciliation"
+      "RECON_EXP_ADVANCES": "Expense advances reconciliation",
+      "RECON_WIP": "Production work in progress reconciliation"
     }
   },
   "hide_help": "Hide help",
@@ -933,7 +935,8 @@
     "warning": "Over budget",
     "warning_authorized": "Over budget (authorised)",
     "action": "Authorise the overrun",
-    "prompt": "Reason for authorising the budget overrun"
+    "prompt": "Reason for authorising the budget overrun",
+    "missing": "Account without budget"
   },
   "fiscal_year": {
     "current": "Fiscal year {{code}} ({{from}} to {{to}})",

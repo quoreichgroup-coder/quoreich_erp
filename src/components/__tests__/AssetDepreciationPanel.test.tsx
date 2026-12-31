@@ -5,7 +5,7 @@ import { AssetDepreciationPanel } from "../AssetDepreciationPanel";
 
 const mocks = vi.hoisted(() => ({
   loading: false, error: false, fetching: false, refetch: vi.fn(), requestedAsset: undefined as string | undefined,
-  rows: [] as AssetPlanRow[],
+  rows: [] as AssetPlanRow[], adjustments: [] as unknown[],
 }));
 
 // The external read is replaced; the real panel, controls, error and table render normally.
@@ -17,6 +17,8 @@ vi.mock("@/hooks/use-asset-read", () => ({
       isFetching: mocks.fetching, refetch: mocks.refetch };
   },
 }));
+
+vi.mock("@/hooks/use-asset-accounting", () => ({ useAssetCostAdjustments: (id?: string) => ({ data: id ? mocks.adjustments : undefined }) }));
 
 const asset = {
   id: "asset-1", asset_code: "IMM-001", acquisition_cost: 1200.5,
@@ -31,7 +33,7 @@ function panel(canViewAmounts = true) {
 afterEach(cleanup);
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.loading = false; mocks.error = false; mocks.fetching = false; mocks.requestedAsset = undefined;
+  mocks.loading = false; mocks.error = false; mocks.fetching = false; mocks.requestedAsset = undefined; mocks.adjustments = [];
   mocks.rows = [
     { period: "2026-11", openingNBV: 1000, depreciationCharge: 100.25, accumulatedDep: 300.25, closingNBV: 899.75, origin: "posted" },
     { period: "2026-12", openingNBV: 899.75, depreciationCharge: 100.25, accumulatedDep: 400.5, closingNBV: 799.5, origin: "posted" },
@@ -40,6 +42,15 @@ beforeEach(() => {
 });
 
 describe("Suivi individuel des immobilisations", () => {
+  it("montre l'avoir qui a réduit le coût, seulement aux personnes habilitées", () => {
+    mocks.adjustments = [{ id: "1", adjustment_date: "2026-11-15", amount: 240, depreciation_amount: 12, credit_note: { credit_note_number: "AVF-2026-0001" } }];
+    panel();
+    expect(screen.getByTestId("asset-cost-adjustments")).toHaveTextContent(/Avoir AVF-2026-0001 du 15\/11\/2026 : coût réduit de 240,00 XOF\. Amortissements repris : 12,00 XOF\./);
+    cleanup();
+    panel(false);
+    expect(screen.queryByTestId("asset-cost-adjustments")).toBeNull();
+  });
+
   it("affiche les valeurs du registre avec deux décimales et les paramètres explicatifs", () => {
     panel();
     expect(screen.getByText(/1\s200,50 XOF/)).toBeInTheDocument();

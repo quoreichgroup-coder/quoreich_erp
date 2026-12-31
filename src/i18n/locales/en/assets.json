@@ -166,7 +166,8 @@
     "table_label": "Fixed asset register",
     "empty": "No assets found.",
     "sheet_description": "Identification and carrying amounts of the asset.",
-    "edit_locked": "Editing locked"
+    "edit_locked": "Editing locked",
+    "catch_up_charge": "Catch-up"
   },
   "depreciation": {
     "col_period": "Period",
@@ -203,7 +204,9 @@
     "table_yearly": "Annual depreciation schedule ({{currency}})",
     "posted": "Recorded",
     "forecast": "Forecast",
-    "posted_note": "“Recorded” means a depreciation charge present in the register; it does not confirm the status of its journal entry. A forecast remains indicative."
+    "posted_note": "“Recorded” means a depreciation charge present in the register; it does not confirm the status of its journal entry. A forecast remains indicative.",
+    "cost_adjustment": "Credit note {{number}} of {{date}}: cost reduced by {{amount}} {{currency}}.",
+    "cost_adjustment_reversed": "Depreciation reversed: {{amount}} {{currency}}."
   },
   "location": {
     "label": "Location",
@@ -433,7 +436,8 @@
     "read_incomplete": "Fixed assets were not read completely. Try again.",
     "pagination_stuck": "Fixed asset pagination did not advance. Try again.",
     "role_assigned": "Role assigned",
-    "role_revoked": "Role revoked"
+    "role_revoked": "Role revoked",
+    "depreciation_catch_up": "Including {{amount}} {{currency}} of catch-up: months missed by assets entered late."
   },
   "control": {
     "bc_finance": "Finance",
@@ -646,7 +650,10 @@
     "close_note": "A fixed asset in service, depreciable and not fully depreciated must have its charge for the month before the close.",
     "reserve_label": "Fixed asset accounts reserved for the module",
     "reserve_text": "Reserve the categories' fixed asset and accumulated depreciation accounts for the module (manual entries refused)",
-    "reserve_note": "When enabled, a manual entry can no longer make the general ledger and the register diverge. Opening balances and module entries remain allowed."
+    "reserve_note": "When enabled, a manual entry can no longer make the general ledger and the register diverge. Opening balances and module entries remain allowed.",
+    "proceeds_invoice": "Customer invoice already issued",
+    "invoice_line": "Customer invoice line",
+    "no_invoice_line": "No line available: the invoice must be issued, with quantity 1, no credit note, on the disposal proceeds account."
   },
   "roles": {
     "action_create_asset": "Create a fixed asset",

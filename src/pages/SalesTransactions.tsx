@@ -17,7 +17,6 @@ import { TableHead,
   TableCell,
   TableHeader,
   TableRow,
-  type MobileTableColumn,
  } from "@/components/ui/table";
 import {
   Dialog,
@@ -52,7 +51,9 @@ import {
   Lock,
 } from "lucide-react";
 import { useTableFeatures } from "@/hooks/use-table-features";
-import { SortableHead, FilterBar, PaginationBar } from "@/components/DataTableControls";
+import { FilterBar } from "@/components/DataTableControls";
+import { LedgerList, LedgerTable, amount, day, text, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import {
   useQuotations,
@@ -129,27 +130,6 @@ const salesStatusLabel = lazyValue((): Record<string, string> => ({
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 3 });
 
 // Construit dans le composant : la devise est celle de la société et les libellés suivent la langue.
-const buildMobileColumns = (currency: string) => ({
-  quotations: [
-    { label: tr("sales:transactions.col_selection"), kind: "selection" }, { label: tr("sales:transactions.col_quote_no"), kind: "primary", sortable: true },
-    { label: tr("sales:transactions.date"), sortable: true }, { label: tr("sales:transactions.customer"), wide: true, sortable: true },
-    { label: tr("sales:transactions.col_total_ttc", { currency }), sortable: true }, { label: tr("sales:transactions.col_valid_until"), sortable: true },
-    { label: tr("sales:transactions.status"), sortable: true }, { label: tr("sales:transactions.actions"), kind: "actions" },
-  ],
-  orders: [
-    { label: tr("sales:transactions.col_selection"), kind: "selection" }, { label: tr("sales:transactions.col_order_no"), kind: "primary", sortable: true },
-    { label: tr("sales:transactions.date"), sortable: true }, { label: tr("sales:transactions.customer"), wide: true, sortable: true },
-    { label: tr("sales:transactions.col_quote_ref"), sortable: true }, { label: tr("sales:transactions.col_total_ttc", { currency }), sortable: true },
-    { label: tr("sales:transactions.status"), sortable: true }, { label: tr("sales:transactions.actions"), kind: "actions" },
-  ],
-  deliveries: [
-    { label: tr("sales:transactions.col_selection"), kind: "selection" }, { label: tr("sales:transactions.col_delivery_no"), kind: "primary", sortable: true },
-    { label: tr("sales:transactions.order"), sortable: true }, { label: tr("sales:transactions.date"), sortable: true },
-    { label: tr("sales:transactions.customer"), wide: true, sortable: true }, { label: tr("sales:transactions.status"), sortable: true },
-    { label: tr("sales:transactions.actions"), kind: "actions" },
-  ],
-} satisfies Record<string, MobileTableColumn[]>);
-
 const EXPORT_HINT_ID = "sales-tx-export-hint";
 
 const statusStyle = (s: string) => {
@@ -374,39 +354,23 @@ function ReturnsTab() {
       <CardContent className="p-0">
         {isLoading ? (
           <div className="p-6 text-center"><Loader2 className="w-4 h-4 animate-spin inline" /></div>
-        ) : returns.length === 0 ? (
-          <p className="p-6 text-center text-xs text-muted-foreground">{t("transactions.no_returns")}</p>
         ) : (
-          <Table aria-label={t("transactions.returns_aria")}>
-            <TableHeader>
-              <TableRow className="bg-muted/30">
-                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.col_return_no")}</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.date")}</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.customer")}</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.delivery")}</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.reason")}</TableHead>
-                <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.credit_note")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {returns.map((r) => (
-                <TableRow key={r.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="return-row" onClick={event => { returnDetailTrigger.current = event.currentTarget.querySelector("button"); setView(r); }}>
-                  <TableCell className="font-mono text-primary"><Button variant="link" size="sm" className="h-auto whitespace-normal px-0 text-left" onClick={event => { event.stopPropagation(); returnDetailTrigger.current = event.currentTarget; setView(r); }}>{r.return_number}</Button></TableCell>
-                  <TableCell>{r.return_date}</TableCell>
-                  <TableCell className="font-medium">{r.customer?.name}</TableCell>
-                  <TableCell className="font-mono text-muted-foreground">{r.delivery?.dn_number}</TableCell>
-                  <TableCell className="truncate max-w-[16rem]">{r.reason}</TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    {r.credit_note ? <span className="font-mono">{r.credit_note.credit_note_number}</span>
-                      : r.deducted_from_invoice ? <span className="text-muted-foreground">{t("transactions.deducted_from_invoice")}</span>
-                      : r.delivery?.ar_invoice_id && canCredit ? (
-                        <Button size="sm" variant="ghost" className="h-6 text-[10px]" disabled={credit.isPending} onClick={() => credit.mutate(r.id)}>{t("transactions.issue_credit_note")}</Button>
-                      ) : <span className="text-muted-foreground">{r.delivery?.ar_invoice_id ? t("transactions.credit_to_issue") : t("transactions.not_invoiced")}</span>}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <LedgerList<CustomerReturn> id="sales-returns" inCard rows={returns} rowKey={(r) => r.id} rowTestId="return-row" label={t("transactions.returns_aria")} empty={t("transactions.no_returns")}
+            onRow={(r, trigger) => { returnDetailTrigger.current = trigger; setView(r); }}
+            columns={[
+              { key: "number", label: t("transactions.col_return_no"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.return_number,
+                cell: (r) => <Button variant="link" size="sm" className="h-auto whitespace-normal px-0 text-left" onClick={event => { event.stopPropagation(); returnDetailTrigger.current = event.currentTarget; setView(r); }}>{r.return_number}</Button> },
+              day("date", t("transactions.date"), (r) => r.return_date),
+              text("customer", t("transactions.customer"), (r) => r.customer?.name, { cellClassName: "break-words font-medium" }),
+              text("delivery", t("transactions.delivery"), (r) => r.delivery?.dn_number),
+              text("reason", t("transactions.reason"), (r) => r.reason, { wide: true, cellClassName: "break-words" }),
+              text("credit", t("transactions.credit_note"), (r) => r.credit_note?.credit_note_number, { cell: (r) => <span onClick={(e) => e.stopPropagation()}>
+                {r.credit_note ? <span className="tabular-nums">{r.credit_note.credit_note_number}</span>
+                  : r.deducted_from_invoice ? <span className="text-muted-foreground">{t("transactions.deducted_from_invoice")}</span>
+                  : r.delivery?.ar_invoice_id && canCredit ? (
+                    <Button size="sm" variant="ghost" className="h-6 text-xs" disabled={credit.isPending} onClick={() => credit.mutate(r.id)}>{t("transactions.issue_credit_note")}</Button>
+                  ) : <span className="text-muted-foreground">{r.delivery?.ar_invoice_id ? t("transactions.credit_to_issue") : t("transactions.not_invoiced")}</span>}</span> }),
+            ]} />
         )}
       </CardContent>
       {view && (
@@ -780,9 +744,8 @@ export { SalesDeliveryDialog as DeliverDialog } from "@/components/SalesDelivery
 
 export default function SalesTransactions() {
   const navigate = useNavigate();
-  const { t } = useTranslation("sales");
+  const { t } = useTranslation(["sales", "maintenance"]);
   const base = useBaseCurrency();
-  const mobileColumns = buildMobileColumns(base);
   const { data: quotations = [], isLoading: loadingQt } = useQuotations();
   const { data: orders = [], isLoading: loadingSo } = useSalesOrders();
   const { data: deliveries = [], isLoading: loadingDn } = useDeliveryNotes();
@@ -919,6 +882,157 @@ export default function SalesTransactions() {
   const canConfirm = perms?.canConfirm;
   const canDeliver = perms?.canDeliver;
   const canInvoice = perms?.canInvoice;
+  const qtGrid = useGrid<(typeof qtRows)[number]>("sales-quotations", [
+    { key: "select", label: t("transactions.col_selection"), kind: "selection", pin: "start",
+      render: (q) => <SelectBox checked={selQt.has(q.quoteId)} onChange={() => setSelQt((s) => flip(s, q.quoteId))} label={t("transactions.select_quote", { number: q.id })} /> },
+    { key: "number", label: t("transactions.col_quote_no"), kind: "primary", cellClassName: "tabular-nums", text: (q) => q.id,
+      cell: (q) => <Button type="button" variant="link" size="compact" className="h-auto max-w-full whitespace-normal p-0 text-left max-md:min-h-11 max-md:text-base"
+        onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "qt", doc: q.raw }, event.currentTarget); }}>{q.id}</Button> },
+    day("date", t("transactions.date"), (q) => q.date),
+    text("customer", t("transactions.customer"), (q) => q.customer, { wide: true, cellClassName: "break-words font-medium" }),
+    amount("total", t("transactions.col_total_ttc", { currency: base }), (q) => q.total),
+    day("valid", t("transactions.col_valid_until"), (q) => q.raw.valid_until ?? null),
+    { key: "status", label: t("transactions.status"), filter: "values", text: (q) => salesStatusLabel[q.status] ?? q.status,
+      cell: (q) => <Badge className={`text-xs ${statusStyle(q.status)}`} variant="outline">{salesStatusLabel[q.status] ?? q.status}</Badge> },
+    { key: "actions", label: t("transactions.actions"), kind: "actions", pin: "end", cell: (q) => (
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <div className="flex gap-1">
+                          {perms?.canCreate && ["draft", "sent", "accepted"].includes(q.status) && (
+                            <>
+                              <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "qt", doc: q.raw })}>{t("transactions.edit")}</Button>
+                              <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteQuote.isPending}
+                                onClick={async () => { if ((await appConfirm(t("transactions.confirm_delete_quote", { number: q.id })))) deleteQuote.mutate(q.quoteId); }}>{t("transactions.delete")}</Button>
+                            </>
+                          )}
+                          {OPEN_QUOTE.has(q.status) ? (
+                            canConfirm ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 text-[10px] gap-1"
+                                onClick={() => setConfirmConvertId(q.quoteId)}
+                              >
+                                <ArrowRight className="w-3 h-3" />
+                                {t("transactions.create_sales_order")}
+                              </Button>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.confirm })} title={SALES_ROLE_HINTS.confirm}>
+                                <Lock className="w-3 h-3" />
+                                {t("transactions.confirmation_reserved")}
+                              </Badge>
+                            )
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground">—</span>
+                          )}
+                          </div>
+                        </div>) },
+  ], qtTable.processedData);
+  const qtGridPage = useLedgerPage(qtGrid, `${qtTable.search}|${JSON.stringify(qtTable.filters)}|${dateFrom}|${dateTo}|${customerId}`, 10);
+  const soGrid = useGrid<(typeof soRows)[number]>("sales-orders", [
+    { key: "select", label: t("transactions.col_selection"), kind: "selection", pin: "start",
+      render: (so) => <SelectBox checked={selSo.has(so.soId)} onChange={() => setSelSo((s) => flip(s, so.soId))} label={t("transactions.select_order", { number: so.id })} /> },
+    { key: "number", label: t("transactions.col_order_no"), kind: "primary", cellClassName: "tabular-nums", text: (so) => so.id,
+      cell: (so) => <Button type="button" variant="link" size="compact" className="h-auto max-w-full whitespace-normal p-0 text-left max-md:min-h-11 max-md:text-base"
+        onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "so", doc: so.raw }, event.currentTarget); }}>{so.id}</Button> },
+    day("date", t("transactions.date"), (so) => so.date),
+    text("customer", t("transactions.customer"), (so) => so.customer, { wide: true, cellClassName: "break-words font-medium" }),
+    text("quote", t("transactions.col_quote_ref"), (so) => so.qtRef),
+    amount("total", t("transactions.col_total_ttc", { currency: base }), (so) => so.total),
+    { key: "status", label: t("transactions.status"), filter: "values", text: (so) => salesStatusLabel[so.status] ?? so.status,
+      cell: (so) => <Badge className={`text-xs ${statusStyle(so.status)}`} variant="outline">{salesStatusLabel[so.status] ?? so.status}</Badge> },
+    { key: "actions", label: t("transactions.actions"), kind: "actions", pin: "end", cell: (so) => (
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <div className="flex gap-1">
+                            {so.status === "draft" && perms?.canCreate && (
+                              <>
+                                {!so.raw.quotation_id && (
+                                  <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "so", doc: so.raw })}>{t("transactions.edit")}</Button>
+                                )}
+                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteOrder.isPending}
+                                  onClick={async () => { if ((await appConfirm(t(so.raw.quotation_id ? "transactions.confirm_delete_order_from_quote" : "transactions.confirm_delete_order", { number: so.id })))) deleteOrder.mutate(so.soId); }}>{t("transactions.delete")}</Button>
+                              </>
+                            )}
+                            {so.status === "draft" &&
+                              (canConfirm ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-6 text-[10px] gap-1"
+                                  onClick={() => setConfirmSoId(so.soId)}
+                                >
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  {t("transactions.confirm")}
+                                </Button>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.confirm })} title={SALES_ROLE_HINTS.confirm}>
+                                  <Lock className="w-3 h-3" />
+                                  {t("transactions.confirmation_reserved")}
+                                </Badge>
+                              ))}
+                            {(so.status === "confirmed" || so.status === "partially_delivered") &&
+                              (canDeliver ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-6 text-[10px] gap-1"
+                                  onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(so.soId); }}
+                                >
+                                  <Truck className="w-3 h-3" />
+                                  {t("transactions.deliver")}
+                                </Button>
+                              ) : (
+                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.deliver })} title={SALES_ROLE_HINTS.deliver}>
+                                  <Lock className="w-3 h-3" />
+                                  {t("transactions.delivery_reserved")}
+                                </Badge>
+                              ))}
+                          </div>
+                        </div>) },
+  ], soTable.processedData);
+  const soGridPage = useLedgerPage(soGrid, `${soTable.search}|${JSON.stringify(soTable.filters)}|${dateFrom}|${dateTo}|${customerId}`, 10);
+  const dnGrid = useGrid<(typeof dnRows)[number]>("sales-deliveries", [
+    { key: "select", label: t("transactions.col_selection"), kind: "selection", pin: "start",
+      render: (d) => <SelectBox checked={selDn.has(d.dnId)} onChange={() => setSelDn((s) => flip(s, d.dnId))} label={t("transactions.select_delivery", { number: d.id })} /> },
+    { key: "number", label: t("transactions.col_delivery_no"), kind: "primary", cellClassName: "tabular-nums", text: (d) => d.id,
+      cell: (d) => <Button type="button" variant="link" size="compact" className="h-auto max-w-full whitespace-normal p-0 text-left max-md:min-h-11 max-md:text-base"
+        onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "dn", doc: d.raw }, event.currentTarget); }}>{d.id}</Button> },
+    text("order", t("transactions.order"), (d) => d.soRef),
+    day("date", t("transactions.date"), (d) => d.date),
+    text("customer", t("transactions.customer"), (d) => d.customer, { wide: true, cellClassName: "break-words font-medium" }),
+    { key: "status", label: t("transactions.status"), filter: "values", text: (d) => salesStatusLabel[d.status] ?? d.status,
+      cell: (d) => <Badge className={`text-xs ${statusStyle(d.status)}`} variant="outline">{salesStatusLabel[d.status] ?? d.status}</Badge> },
+    { key: "actions", label: t("transactions.actions"), kind: "actions", pin: "end", cell: (d) => (
+                        <div onClick={(e) => e.stopPropagation()}>
+                          <div className="flex gap-1 items-center">
+                          {d.status === "completed" && canDeliver && (
+                            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setReturnDn(d.raw)}>{t("transactions.return_action")}</Button>
+                          )}
+                          {d.invoiced ? (
+                            <Button asChild size="sm" variant="outline" className="h-auto text-xs"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(d.raw.ar_invoice_id!)}`}>{t("transactions.open_invoice")}</Link></Button>
+                          ) : d.status === "completed" ? (
+                            canInvoice ? (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 text-[10px] gap-1"
+                                onClick={() => setConfirmInvoiceDnId(d.dnId)}
+                              >
+                                <Receipt className="w-3 h-3" />
+                                {t("transactions.prepare_invoice")}
+                              </Button>
+                            ) : (
+                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.invoice })} title={SALES_ROLE_HINTS.invoice}>
+                                <Lock className="w-3 h-3" />
+                                {t("transactions.preparation_reserved")}
+                              </Badge>
+                            )
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground">—</span>
+                          )}
+                          </div>
+                        </div>) },
+  ], dnTable.processedData);
+  const dnGridPage = useLedgerPage(dnGrid, `${dnTable.search}|${JSON.stringify(dnTable.filters)}|${dateFrom}|${dateTo}|${customerId}`, 10);
   const noSalesRole = perms && !perms.isAdmin && (perms.roles?.length ?? 0) === 0;
   const currentSalesView = salesView && { ...salesView, doc: (salesView.kind === "qt" ? quotations : salesView.kind === "so" ? orders : deliveries).find(doc => doc.id === salesView.doc.id) ?? salesView.doc };
   const renderSalesGuide = (view: NonNullable<SalesView>) => {
@@ -974,9 +1088,9 @@ export default function SalesTransactions() {
       return;
     }
     const rowsByTab = {
-      quotations: qtTable.processedData,
-      orders: soTable.processedData,
-      deliveries: dnTable.processedData,
+      quotations: qtGrid.rows,
+      orders: soGrid.rows,
+      deliveries: dnGrid.rows,
     } as const;
     if (rowsByTab[activeTab].length === 0) {
       toast.info(t("transactions.nothing_to_export"));
@@ -985,7 +1099,7 @@ export default function SalesTransactions() {
     if (activeTab === "quotations") {
 
       exportToCSV(
-        qtTable.processedData,
+        qtGrid.rows,
         [
           { key: "id", header: t("transactions.quote") },
           { key: "date", header: t("transactions.date") },
@@ -998,7 +1112,7 @@ export default function SalesTransactions() {
       );
     } else if (activeTab === "orders") {
       exportToCSV(
-        soTable.processedData,
+        soGrid.rows,
         [
           { key: "id", header: t("transactions.order") },
           { key: "date", header: t("transactions.date") },
@@ -1011,7 +1125,7 @@ export default function SalesTransactions() {
       );
     } else {
       exportToCSV(
-        dnTable.processedData,
+        dnGrid.rows,
         [
           { key: "id", header: t("transactions.col_dn_short") },
           { key: "date", header: t("transactions.date") },
@@ -1031,9 +1145,9 @@ export default function SalesTransactions() {
       return;
     }
     const rowsByTab = {
-      quotations: qtTable.processedData,
-      orders: soTable.processedData,
-      deliveries: dnTable.processedData,
+      quotations: qtGrid.rows,
+      orders: soGrid.rows,
+      deliveries: dnGrid.rows,
     } as const;
     const columnsByTab = {
       quotations: [
@@ -1254,7 +1368,7 @@ export default function SalesTransactions() {
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
-              ) : qtTable.pagedData.length === 0 ? (
+              ) : qtTable.processedData.length === 0 ? (
                 <div className="p-4">
                   <SalesEmptyState
                     title={
@@ -1274,80 +1388,11 @@ export default function SalesTransactions() {
 
 
               ) : (
-                <Table mobileColumns={mobileColumns.quotations} aria-label={t("transactions.quotes_aria")}>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_quotes")} className="rounded border-input"
-                        checked={qtTable.pagedData.length > 0 && qtTable.pagedData.every((q) => selQt.has(q.quoteId))}
-                        onChange={(e) => setSelQt(e.target.checked ? new Set(qtTable.pagedData.map((q) => q.quoteId)) : new Set())} /></TableHead>
-                      <SortableHead label={t("transactions.col_quote_no")} sortKey="id" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label={t("transactions.date")} sortKey="date" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label={t("transactions.customer")} sortKey="customer" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label={t("transactions.col_total_ttc", { currency: base })} sortKey="total" sort={qtTable.sort} onSort={qtTable.toggleSort} className="text-right" />
-                      <SortableHead label={t("transactions.col_valid_until")} sortKey="validUntil" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <SortableHead label={t("transactions.status")} sortKey="status" sort={qtTable.sort} onSort={qtTable.toggleSort} />
-                      <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.actions")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {qtTable.pagedData.map((q) => (
-                      <TableRow key={q.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title={t("transactions.view_detail")} onClick={() => openSalesView({ kind: "qt", doc: q.raw })}>
-                        <SelectBox checked={selQt.has(q.quoteId)} onChange={() => setSelQt((s) => flip(s, q.quoteId))} label={t("transactions.select_quote", { number: q.id })} />
-                        <TableCell className="font-mono text-primary"><Button type="button" variant="link" size="compact"
-                          className="h-auto max-w-full whitespace-normal p-0 text-left font-mono max-md:min-h-11 max-md:text-base"
-                          onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "qt", doc: q.raw }, event.currentTarget); }}>{q.id}</Button></TableCell>
-                        <TableCell>{q.date}</TableCell>
-                        <TableCell className="font-medium">{q.customer}</TableCell>
-                        <TableCell className="text-right font-mono">{fmt(Number((q as { total_ttc?: number }).total_ttc ?? q.total))}</TableCell>
-                        <TableCell className="text-muted-foreground">{q.validUntil}</TableCell>
-                        <TableCell>
-                          <Badge className={`text-[10px] ${statusStyle(q.status)}`} variant="outline">
-                            {salesStatusLabel[q.status] ?? q.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          <div className="flex gap-1">
-                          {perms?.canCreate && ["draft", "sent", "accepted"].includes(q.status) && (
-                            <>
-                              <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "qt", doc: q.raw })}>{t("transactions.edit")}</Button>
-                              <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteQuote.isPending}
-                                onClick={async () => { if ((await appConfirm(t("transactions.confirm_delete_quote", { number: q.id })))) deleteQuote.mutate(q.quoteId); }}>{t("transactions.delete")}</Button>
-                            </>
-                          )}
-                          {OPEN_QUOTE.has(q.status) ? (
-                            canConfirm ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 text-[10px] gap-1"
-                                onClick={() => setConfirmConvertId(q.quoteId)}
-                              >
-                                <ArrowRight className="w-3 h-3" />
-                                {t("transactions.create_sales_order")}
-                              </Button>
-                            ) : (
-                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.confirm })} title={SALES_ROLE_HINTS.confirm}>
-                                <Lock className="w-3 h-3" />
-                                {t("transactions.confirmation_reserved")}
-                              </Badge>
-                            )
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">—</span>
-                          )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <LedgerTable grid={qtGrid} page={qtGridPage} rowKey={(q) => q.quoteId} rowTestId="sales-row" label={t("transactions.quotes_aria")} empty="" onRow={(q) => openSalesView({ kind: "qt", doc: q.raw })}
+                  heads={{ select: <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_quotes")} className="rounded border-input"
+                    checked={qtGridPage.rows.length > 0 && qtGridPage.rows.every((q) => selQt.has(q.quoteId))}
+                    onChange={(e) => setSelQt(e.target.checked ? new Set(qtGridPage.rows.map((q) => q.quoteId)) : new Set())} /></TableHead> }} />
               )}
-              <PaginationBar
-                page={qtTable.page}
-                totalPages={qtTable.totalPages}
-                totalItems={qtTable.totalItems}
-                pageSize={qtTable.pageSize}
-                onPageChange={qtTable.setPage}
-              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -1392,7 +1437,7 @@ export default function SalesTransactions() {
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
-              ) : soTable.pagedData.length === 0 ? (
+              ) : soTable.processedData.length === 0 ? (
                 <div className="p-4">
                   <SalesEmptyState
                     title={
@@ -1412,96 +1457,11 @@ export default function SalesTransactions() {
 
 
               ) : (
-                <Table mobileColumns={mobileColumns.orders} aria-label={t("transactions.orders_aria")}>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_orders")} className="rounded border-input"
-                        checked={soTable.pagedData.length > 0 && soTable.pagedData.every((o) => selSo.has(o.soId))}
-                        onChange={(e) => setSelSo(e.target.checked ? new Set(soTable.pagedData.map((o) => o.soId)) : new Set())} /></TableHead>
-                      <SortableHead label={t("transactions.col_order_no")} sortKey="id" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label={t("transactions.date")} sortKey="date" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label={t("transactions.customer")} sortKey="customer" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label={t("transactions.col_quote_ref")} sortKey="qtRef" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <SortableHead label={t("transactions.col_total_ttc", { currency: base })} sortKey="total" sort={soTable.sort} onSort={soTable.toggleSort} className="text-right" />
-                      <SortableHead label={t("transactions.status")} sortKey="status" sort={soTable.sort} onSort={soTable.toggleSort} />
-                      <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.actions")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {soTable.pagedData.map((so) => (
-                      <TableRow key={so.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title={t("transactions.view_detail")} onClick={() => openSalesView({ kind: "so", doc: so.raw })}>
-                        <SelectBox checked={selSo.has(so.soId)} onChange={() => setSelSo((s) => flip(s, so.soId))} label={t("transactions.select_order", { number: so.id })} />
-                        <TableCell className="font-mono text-primary"><Button type="button" variant="link" size="compact"
-                          className="h-auto max-w-full whitespace-normal p-0 text-left font-mono max-md:min-h-11 max-md:text-base"
-                          onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "so", doc: so.raw }, event.currentTarget); }}>{so.id}</Button></TableCell>
-                        <TableCell>{so.date}</TableCell>
-                        <TableCell className="font-medium">{so.customer}</TableCell>
-                        <TableCell className="font-mono text-muted-foreground">{so.qtRef}</TableCell>
-                        <TableCell className="text-right font-mono">{fmt(Number((so as { total_ttc?: number }).total_ttc ?? so.total))}</TableCell>
-                        <TableCell>
-                          <Badge className={`text-[10px] ${statusStyle(so.status)}`} variant="outline">
-                            {salesStatusLabel[so.status] ?? so.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          <div className="flex gap-1">
-                            {so.status === "draft" && perms?.canCreate && (
-                              <>
-                                {!so.raw.quotation_id && (
-                                  <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setEditTarget({ kind: "so", doc: so.raw })}>{t("transactions.edit")}</Button>
-                                )}
-                                <Button size="sm" variant="ghost" className="h-6 text-[10px] text-destructive" disabled={deleteOrder.isPending}
-                                  onClick={async () => { if ((await appConfirm(t(so.raw.quotation_id ? "transactions.confirm_delete_order_from_quote" : "transactions.confirm_delete_order", { number: so.id })))) deleteOrder.mutate(so.soId); }}>{t("transactions.delete")}</Button>
-                              </>
-                            )}
-                            {so.status === "draft" &&
-                              (canConfirm ? (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-6 text-[10px] gap-1"
-                                  onClick={() => setConfirmSoId(so.soId)}
-                                >
-                                  <CheckCircle2 className="w-3 h-3" />
-                                  {t("transactions.confirm")}
-                                </Button>
-                              ) : (
-                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.confirm })} title={SALES_ROLE_HINTS.confirm}>
-                                  <Lock className="w-3 h-3" />
-                                  {t("transactions.confirmation_reserved")}
-                                </Badge>
-                              ))}
-                            {(so.status === "confirmed" || so.status === "partially_delivered") &&
-                              (canDeliver ? (
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-6 text-[10px] gap-1"
-                                  onClick={(event) => { deliveryTrigger.current = event.currentTarget; setDeliverSoId(so.soId); }}
-                                >
-                                  <Truck className="w-3 h-3" />
-                                  {t("transactions.deliver")}
-                                </Button>
-                              ) : (
-                                <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.deliver })} title={SALES_ROLE_HINTS.deliver}>
-                                  <Lock className="w-3 h-3" />
-                                  {t("transactions.delivery_reserved")}
-                                </Badge>
-                              ))}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <LedgerTable grid={soGrid} page={soGridPage} rowKey={(so) => so.soId} rowTestId="sales-row" label={t("transactions.orders_aria")} empty="" onRow={(so) => openSalesView({ kind: "so", doc: so.raw })}
+                  heads={{ select: <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_orders")} className="rounded border-input"
+                    checked={soGridPage.rows.length > 0 && soGridPage.rows.every((so) => selSo.has(so.soId))}
+                    onChange={(e) => setSelSo(e.target.checked ? new Set(soGridPage.rows.map((so) => so.soId)) : new Set())} /></TableHead> }} />
               )}
-              <PaginationBar
-                page={soTable.page}
-                totalPages={soTable.totalPages}
-                totalItems={soTable.totalItems}
-                pageSize={soTable.pageSize}
-                onPageChange={soTable.setPage}
-              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -1540,7 +1500,7 @@ export default function SalesTransactions() {
                 <div className="flex items-center justify-center py-12">
                   <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />
                 </div>
-              ) : dnTable.pagedData.length === 0 ? (
+              ) : dnTable.processedData.length === 0 ? (
                 <div className="p-4">
                   <SalesEmptyState
                     title={
@@ -1562,76 +1522,11 @@ export default function SalesTransactions() {
 
 
               ) : (
-                <Table mobileColumns={mobileColumns.deliveries} aria-label={t("transactions.deliveries_aria")}>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_deliveries")} className="rounded border-input"
-                        checked={dnTable.pagedData.length > 0 && dnTable.pagedData.every((d) => selDn.has(d.dnId))}
-                        onChange={(e) => setSelDn(e.target.checked ? new Set(dnTable.pagedData.map((d) => d.dnId)) : new Set())} /></TableHead>
-                      <SortableHead label={t("transactions.col_delivery_no")} sortKey="id" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label={t("transactions.order")} sortKey="soRef" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label={t("transactions.date")} sortKey="date" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label={t("transactions.customer")} sortKey="customer" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <SortableHead label={t("transactions.status")} sortKey="status" sort={dnTable.sort} onSort={dnTable.toggleSort} />
-                      <TableHead className="text-[11px] font-medium text-muted-foreground">{t("transactions.actions")}</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {dnTable.pagedData.map((d) => (
-                      <TableRow key={d.id} className="text-xs cursor-pointer hover:bg-muted/40" data-testid="sales-row" title={t("transactions.view_detail")} onClick={() => openSalesView({ kind: "dn", doc: d.raw })}>
-                        <SelectBox checked={selDn.has(d.dnId)} onChange={() => setSelDn((s) => flip(s, d.dnId))} label={t("transactions.select_delivery", { number: d.id })} />
-                        <TableCell className="font-mono text-primary"><Button type="button" variant="link" size="compact"
-                          className="h-auto max-w-full whitespace-normal p-0 text-left font-mono max-md:min-h-11 max-md:text-base"
-                          onClick={(event) => { event.stopPropagation(); openSalesView({ kind: "dn", doc: d.raw }, event.currentTarget); }}>{d.id}</Button></TableCell>
-                        <TableCell className="font-mono text-muted-foreground">{d.soRef}</TableCell>
-                        <TableCell>{d.date}</TableCell>
-                        <TableCell className="font-medium">{d.customer}</TableCell>
-                        <TableCell>
-                          <Badge className={`text-[10px] ${statusStyle(d.status)}`} variant="outline">
-                            {salesStatusLabel[d.status] ?? d.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          <div className="flex gap-1 items-center">
-                          {d.status === "completed" && canDeliver && (
-                            <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setReturnDn(d.raw)}>{t("transactions.return_action")}</Button>
-                          )}
-                          {d.invoiced ? (
-                            <Button asChild size="sm" variant="outline" className="h-auto text-xs"><Link to={`/receivables/transactions?invoice=${encodeURIComponent(d.raw.ar_invoice_id!)}`}>{t("transactions.open_invoice")}</Link></Button>
-                          ) : d.status === "completed" ? (
-                            canInvoice ? (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="h-6 text-[10px] gap-1"
-                                onClick={() => setConfirmInvoiceDnId(d.dnId)}
-                              >
-                                <Receipt className="w-3 h-3" />
-                                {t("transactions.prepare_invoice")}
-                              </Button>
-                            ) : (
-                              <Badge variant="outline" className="text-[10px] gap-1" role="img" aria-label={t("transactions.action_locked", { hint: SALES_ROLE_HINTS.invoice })} title={SALES_ROLE_HINTS.invoice}>
-                                <Lock className="w-3 h-3" />
-                                {t("transactions.preparation_reserved")}
-                              </Badge>
-                            )
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">—</span>
-                          )}
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                <LedgerTable grid={dnGrid} page={dnGridPage} rowKey={(d) => d.dnId} rowTestId="sales-row" label={t("transactions.deliveries_aria")} empty="" onRow={(d) => openSalesView({ kind: "dn", doc: d.raw })}
+                  heads={{ select: <TableHead className="w-8"><input type="checkbox" aria-label={t("transactions.select_all_deliveries")} className="rounded border-input"
+                    checked={dnGridPage.rows.length > 0 && dnGridPage.rows.every((d) => selDn.has(d.dnId))}
+                    onChange={(e) => setSelDn(e.target.checked ? new Set(dnGridPage.rows.map((d) => d.dnId)) : new Set())} /></TableHead> }} />
               )}
-              <PaginationBar
-                page={dnTable.page}
-                totalPages={dnTable.totalPages}
-                totalItems={dnTable.totalItems}
-                pageSize={dnTable.pageSize}
-                onPageChange={dnTable.setPage}
-              />
             </CardContent>
           </Card>
         </TabsContent>

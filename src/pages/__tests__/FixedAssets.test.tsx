@@ -24,6 +24,7 @@ vi.mock("@/hooks/use-asset-locations", () => ({
   useAssetLocations: () => ({ data: { locations: ["Atelier", "Siège"], managed_asset_ids: [] }, isLoading: false, isError: false }),
   useSetAssetLocation: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/hooks/use-asset-accounting", () => ({ useAssetCostAdjustments: () => ({ data: [] }) }));
 vi.mock("@/lib/csv-export", () => ({ exportToCSV: mocks.csv }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/GuidanceBanner", () => ({ GuidanceBanner: () => null }));

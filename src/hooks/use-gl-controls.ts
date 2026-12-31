@@ -34,7 +34,9 @@ export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED
   // V456 : concordances de la paie.
   "RECON_PAY_NET", "RECON_PAY_ADVANCES", "RECON_PAY_SOCIAL", "RECON_PAY_TAX",
   // V471 : concordances des notes de frais.
-  "RECON_EXP_PAYABLE", "RECON_EXP_ADVANCES"] as const;
+  "RECON_EXP_PAYABLE", "RECON_EXP_ADVANCES",
+  // V635 : en-cours de production.
+  "RECON_WIP"] as const;
 
 export function useGlFindings(from: string, to: string) {
   const { data: tenantId } = useTenantId();

@@ -285,7 +285,7 @@
     "level_year": "Annuel (budget de l'exercice)",
     "level_month": "Mensuel (lignes du mois)",
     "precommit": "Pré-engager les demandes d'achat",
-    "precommit_hint": "Une demande soumise ou approuvée réserve le budget jusqu'à la soumission de sa commande. Une commande en attente d'approbation est aussi pré-engagée.",
+    "precommit_hint": "Une demande soumise ou approuvée réserve le budget jusqu'à la soumission de sa commande. Une commande en attente d'approbation, une facture sans commande soumise et une note de frais contrôlée sont aussi pré-engagées.",
     "control_pr": "Contrôler les demandes d'achat à la soumission",
     "control_pr_hint": "Comme une commande : refus ou avertissement selon le mode.",
     "analytic": "Contrôler les budgets par section analytique",
@@ -297,7 +297,10 @@
     "budgetable_types": "Types de comptes budgétables",
     "budgetable_hint": "Comptes proposés et admis par la base dans les budgets, les imports et les prévisions (ex. immobilisations pour un budget d'investissement).",
     "one_type": "Au moins un type.",
-    "read_only": "Lecture seule : le droit « Modifier les paramètres du contrôle budgétaire » est requis."
+    "read_only": "Lecture seule : le droit « Modifier les paramètres du contrôle budgétaire » est requis.",
+    "no_budget": "Dépense sur un compte sans budget",
+    "no_budget_ignore": "Ignorer",
+    "no_budget_hint": "S'applique quand aucune ligne du budget de contrôle ne couvre le compte de la dépense, ou quand l'exercice n'a pas encore de budget."
   },
   "forecast": {
     "exp_over": "Dépassement prévu",

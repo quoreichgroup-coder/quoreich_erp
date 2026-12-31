@@ -1,3 +1,4 @@
+import { budgetCanBlock, isMissingBudget } from "@/lib/budget-warning";
 import { useTranslation } from "react-i18next";
 import { appPrompt, appConfirm } from "@/lib/app-dialogs";
 import { useBudgetControlSettings, useBudgetOverrideDocument } from "@/hooks/use-budget-control";
@@ -62,13 +63,13 @@ export function ProcurementLifecycleActions({ docType, doc, approvals, onEdit, e
   const overrideBudget = useBudgetOverrideDocument();
   const { data: budgetSettings } = useBudgetControlSettings();
   // Dérogation utile seulement si le contrôle bloque (en avertissement, la pièce passe déjà).
-  const canOverride = budgetSettings?.control_mode === "block" && (access?.permissions ?? []).includes("budget.override") && !doc.budget_override_reason
+  const canOverride = budgetCanBlock(budgetSettings) && (access?.permissions ?? []).includes("budget.override") && !doc.budget_override_reason
     && ["draft", "rejected", "pending_approval"].includes(s);
 
   return (
     <>
       {doc.budget_warning && (
-        <span className="text-[10px] text-warning" data-testid="budget-warning" title={doc.budget_warning}>{t("lifecycle.budget_exceeded")}{doc.budget_override_reason ? t("lifecycle.authorised") : ""}</span>
+        <span className="text-[10px] text-warning" data-testid="budget-warning" title={doc.budget_warning}>{t(isMissingBudget(doc.budget_warning) ? "lifecycle.budget_missing" : "lifecycle.budget_exceeded")}{doc.budget_override_reason ? t("lifecycle.authorised") : ""}</span>
       )}
       {canOverride && !guidance && (
         <Button size="sm" variant="ghost" className={btn} disabled={overrideBudget.isPending}

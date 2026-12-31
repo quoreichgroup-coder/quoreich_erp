@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, renderHook, screen, waitFor, act } from "@t
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const mocks = vi.hoisted(() => ({ rpc: vi.fn(), batches: [] as unknown[], advances: [] as unknown[], userId: "u1", permissions: ["hr.payroll_payment"] as string[] }));
+const mocks = vi.hoisted(() => ({ rpc: vi.fn(), batches: [] as unknown[], advances: [] as unknown[], proposal: [] as unknown[], userId: "u1", permissions: ["hr.payroll_payment"] as string[] }));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -47,10 +47,11 @@ afterEach(cleanup);
 beforeEach(() => {
   mocks.batches = [sent];
   mocks.advances = [];
+  mocks.proposal = [];
   mocks.userId = "u1";
   mocks.permissions = ["hr.payroll_payment"];
   mocks.rpc.mockReset().mockImplementation(async (name: string) => ({ data: name === "list_payroll_payment_batches" ? mocks.batches
-    : name === "payroll_salary_advance_list" ? mocks.advances : name === "get_hr_payroll_settings" ? { currency_code: "XOF" } : "id", error: null }));
+    : name === "payroll_payment_proposal" ? mocks.proposal : name === "payroll_salary_advance_list" ? mocks.advances : name === "get_hr_payroll_settings" ? { currency_code: "XOF" } : "id", error: null }));
 });
 
 function renderPage() {
@@ -104,6 +105,24 @@ describe("HrPayments", () => {
     fireEvent.change(screen.getByLabelText("Compte de trésorerie payeur"), { target: { value: "c1" } });
     expect(screen.queryByLabelText("Format de fichier")).toBeNull();
     expect(screen.getByText(/Lot « Espèces »/)).toBeInTheDocument();
+  });
+
+  it("proposes to recover an overpayment, lets the preparer reduce it and refuses more than the proposal", async () => {
+    mocks.permissions = ["hr.payroll_payment", "hr.view_sensitive"];
+    mocks.proposal = [{ employee_id: "e1", matricule: "M1", employee_name: "Ouédraogo Awa", payment_method: "cheque", net: "90000", overpaid: "60000", proposed: "60000" },
+      { employee_id: "e2", matricule: "M2", employee_name: "Kaboré Issa", payment_method: "cash", net: "45000", overpaid: "5000", proposed: "5000" }];
+    renderPage();
+    fireEvent.change(await screen.findByLabelText("Cycle comptabilisé"), { target: { value: "run1" } });
+    fireEvent.change(screen.getByLabelText("Compte de trésorerie payeur"), { target: { value: "b1" } });
+    const field = await screen.findByLabelText("Reprise M1");
+    expect(field).toHaveValue(60000);
+    expect(screen.queryByLabelText("Reprise M2")).toBeNull();
+    fireEvent.change(field, { target: { value: "60001" } });
+    expect(screen.getByRole("button", { name: "Préparer le lot" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: "40000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Préparer le lot" }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledWith("create_payroll_payment_batch", expect.objectContaining({
+      _recoveries: [{ employee_id: "e1", amount: 40000 }] })));
   });
 
   it("settles an approved cash batch without any bank file", async () => {

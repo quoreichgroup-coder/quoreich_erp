@@ -110,6 +110,16 @@ public class AssetsController {
     return sql.call("get_asset_depreciation_plan", Map.of("_asset", id.toString()));
   }
 
+  @GetMapping("/{id}/cost-adjustments")
+  @Operation(operationId = "listAssetCostAdjustments", summary = "Réductions du coût d'une immobilisation par un avoir fournisseur")
+  public JsonNode costAdjustments(@PathVariable UUID id) {
+    return sql.list("""
+        SELECT x.id, x.adjustment_date, x.amount, x.depreciation_amount,
+               CASE WHEN n.id IS NULL THEN NULL ELSE jsonb_build_object('credit_note_number', n.credit_note_number) END AS credit_note
+          FROM public.asset_cost_adjustments x LEFT JOIN public.ap_credit_notes n ON n.id = x.ap_credit_note_id
+         WHERE x.asset_id = ? ORDER BY x.adjustment_date, x.id""", id);
+  }
+
   @GetMapping("/reporting")
   @Operation(operationId = "getAssetReporting", summary = "Dotations et valeurs de clôture mensuelles ; historique inconnu rendu indisponible")
   public JsonNode reporting(@RequestParam String from, @RequestParam String to) {

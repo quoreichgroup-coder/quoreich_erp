@@ -135,6 +135,9 @@ class GrandLivreMaintenanceIT {
     assertRefusal("42501", () -> readAs(reader, "SELECT count(*) FROM maintenance_gl_reconciliation('" + from + "'::date,'" + today + "'::date)"));
     assertThat(readAs(reader, "SELECT count(*) FROM journal_entry_maintenance_orders('" + entry + "')")).isEqualTo("0");
 
+    // V630 (audit 76, M1) : contre-passée au grand livre, l'écriture laisserait à l'ordre un coût que la charge n'a plus.
+    assertRefusal("QG040", () -> readAs(reader, "SELECT reverse_journal_entry('" + entry + "'::uuid,'" + today + "'::date,'Essai')::text"));
+
     // Isolation : une autre société ne voit rien.
     String otherTenant = uuid(), stranger = uuid();
     company(otherTenant);

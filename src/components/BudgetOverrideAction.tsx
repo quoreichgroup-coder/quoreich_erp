@@ -3,6 +3,7 @@ import { appPrompt } from "@/lib/app-dialogs";
 import { Button } from "@/components/ui/button";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useBudgetControlSettings, useBudgetOverrideDocument, type BudgetOverrideDocType } from "@/hooks/use-budget-control";
+import { budgetCanBlock, isMissingBudget } from "@/lib/budget-warning";
 
 type OverridableDocument = { id: string; budget_warning?: string | null; budget_override_reason?: string | null };
 
@@ -19,7 +20,7 @@ export function BudgetOverrideAction({ docType, doc, editable }: { docType: Budg
     <>
       {doc.budget_warning && (
         <span className="text-[10px] text-warning" data-testid="budget-warning" title={doc.budget_warning}>
-          {doc.budget_override_reason ? tr("common:budget_override.warning_authorized") : tr("common:budget_override.warning")}
+          {doc.budget_override_reason ? tr("common:budget_override.warning_authorized") : tr(isMissingBudget(doc.budget_warning) ? "common:budget_override.missing" : "common:budget_override.warning")}
         </span>)}
       {allowed && <OverrideButton docType={docType} id={doc.id} />}
     </>
@@ -30,7 +31,7 @@ export function BudgetOverrideAction({ docType, doc, editable }: { docType: Budg
 function OverrideButton({ docType, id }: { docType: BudgetOverrideDocType; id: string }) {
   const { data: settings } = useBudgetControlSettings();
   const override = useBudgetOverrideDocument();
-  if (settings?.control_mode !== "block") return null;
+  if (!budgetCanBlock(settings)) return null;
   return (
     <Button size="sm" variant="outline" className="h-7 text-[11px]" data-testid="budget-override" disabled={override.isPending}
       onClick={async () => {

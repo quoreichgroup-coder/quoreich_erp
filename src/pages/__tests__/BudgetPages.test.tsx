@@ -17,7 +17,7 @@ vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: any) => <di
 vi.mock("@/components/ExportButtons", () => ({ ExportButtons: () => null }));
 vi.mock("@/components/BudgetRolesPanel", () => ({ BudgetRolesPanel: () => null }));
 vi.mock("@/components/DocumentDetail", () => ({ DocumentPrintButtons: () => null }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" } }), useOptionalAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/hooks/use-gl-data", () => ({ useGLAccounts: () => ({ data: [] }) }));
 vi.mock("@/hooks/use-analytics-setup", () => ({ useAnalyticsSetup: () => ({ data: { axes: [] } }) }));
 vi.mock("@/lib/app-dialogs", () => ({ appPrompt: h.prompt, appConfirm: vi.fn() }));

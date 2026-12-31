@@ -21,10 +21,12 @@ export interface PayrollLedgerSettings {
   entry_date_mode: PayrollEntryDateMode;
   payment_cancel_second_person: boolean;
   reserve_gl_accounts: boolean;
+  /** V631 — le bénéficiaire n'approuve ni ne paie son avance sur salaire. */
+  beneficiary_separation: boolean;
 }
 /** Valeurs appliquées par la base tant que la société n'a rien réglé (V456, V457). */
 export const DEFAULT_PAYROLL_LEDGER_SETTINGS: PayrollLedgerSettings = {
-  close_control: "warning", entry_date_mode: "period_end", payment_cancel_second_person: true, reserve_gl_accounts: false,
+  close_control: "warning", entry_date_mode: "period_end", payment_cancel_second_person: true, reserve_gl_accounts: false, beneficiary_separation: true,
 };
 
 /** Paramètres comptables de la paie : contrôle de clôture, date de l'écriture, annulation, comptes réservés. */

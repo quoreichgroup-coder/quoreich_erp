@@ -447,6 +447,8 @@ class SchemaMigrationIT {
           "asset_acquisition_events", "asset_movement_events",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations",
+          // V634 — coût réduit par un avoir fournisseur.
+          "asset_cost_adjustments",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings", "payroll_declaration_payments",
           // V470 — journal des annulations des notes de frais.
@@ -737,6 +739,12 @@ class SchemaMigrationIT {
           "on_ar_invoice_lettering",
           // V50 — retours clients.
           "create_customer_return",
+          // V635 — en-cours de production face au grand livre.
+          "production_ledger_reconciliation",
+          "production_order_entries", // V636
+          // V633 — livraison créditée libérée, retours sans avoir.
+          "release_delivery_on_full_credit",
+          "sales_returns_without_credit",
           "credit_customer_return",
           "release_delivery_on_draft_delete",
           // V52 — retours et avoirs fournisseurs.
@@ -1030,6 +1038,8 @@ class SchemaMigrationIT {
           "payroll_ledger_reconciliation", "payroll_close_issues", "guard_payroll_period_close",
           // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
+          // V631 — reprise d'un trop-perçu au paiement, restitution d'avance de frais annulable.
+          "payroll_payment_proposal", "expense_advance_refund_cancel",
           "guard_payroll_liability_mapping", "payroll_liability_balance",
           "gl_accounts_with_predecessors", "payroll_declaration_dues", "record_payroll_declaration_payment", "cancel_payroll_declaration_payment", "stamp_expense_entry_employee",
           // V470 — notes de frais : annulations, lettrage de la dette, comptes verrouillés et réservés.
@@ -1493,6 +1503,7 @@ class SchemaMigrationIT {
           "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations/Lecture société",
+          "asset_cost_adjustments/Lecture montants habilitée",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie",
           // V470 — journal des annulations des notes de frais.
@@ -1829,6 +1840,9 @@ class SchemaMigrationIT {
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.
+          "asset_cost_adjustments/trg_refresh_asset_cost_adjustment",
+          "ar_credit_notes/trg_release_delivery_on_full_credit", // V633
+          "expense_advances/trg_zz_expense_advance_lettering", "expense_advance_movements/trg_zz_expense_advance_movement_lettering", // V636
           "period_locks/trg_asset_depreciation_before_close", "asset_categories/trg_asset_category_accounts",
           "journal_lines/trg_reserved_asset_account",
           // V456 — paie : paramètres horodatés, paiement d'un cycle encore comptabilisé, clôture de la période Paie.

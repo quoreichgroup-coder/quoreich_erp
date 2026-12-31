@@ -28,10 +28,12 @@ export type BudgetControlSettings = { control_mode: "off" | "warn" | "block"; co
   control_requisitions: boolean; analytic_control: boolean; alert_threshold_pct: number; revision_second_person: boolean; revision_threshold_pct: number;
   forecast_method: ForecastMethod; annual_spread: AnnualSpread; budgetable_types: string[];
   /** V476 : contrôler les notes de frais à la soumission (paie et amortissements restent constatés au réalisé). */
-  control_expense_reports: boolean };
+  control_expense_reports: boolean;
+  /** V632 : dépense sur un compte sans ligne au budget de contrôle. */
+  no_budget_action: "ignore" | "warn" | "block" };
 export const DEFAULT_BUDGET_SETTINGS: BudgetControlSettings = { control_mode: "off", control_level: "year", precommit_requisitions: true,
   control_requisitions: true, analytic_control: true, alert_threshold_pct: 90, revision_second_person: false, revision_threshold_pct: 0,
-  forecast_method: "prudent", annual_spread: "even", budgetable_types: ["expense", "revenue"], control_expense_reports: false };
+  forecast_method: "prudent", annual_spread: "even", budgetable_types: ["expense", "revenue"], control_expense_reports: false, no_budget_action: "warn" };
 
 export function useBudgetList() {
   const { data: tenantId } = useTenantId();
@@ -77,11 +79,11 @@ export function useBudgetControlSettings() {
     enabled: !!tenantId,
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/budget/settings"), error: null } : await db.from("budget_settings")
-        .select("control_mode, control_level, precommit_requisitions, control_requisitions, analytic_control, alert_threshold_pct, revision_second_person, revision_threshold_pct, forecast_method, annual_spread, budgetable_types, control_expense_reports")
+        .select("control_mode, control_level, precommit_requisitions, control_requisitions, analytic_control, alert_threshold_pct, revision_second_person, revision_threshold_pct, forecast_method, annual_spread, budgetable_types, control_expense_reports, no_budget_action")
         .eq("tenant_id", tenantId).maybeSingle();
       if (error) throw error;
       return (data ? { ...data, alert_threshold_pct: Number(data.alert_threshold_pct), revision_threshold_pct: Number(data.revision_threshold_pct),
-        control_expense_reports: data.control_expense_reports === true } : DEFAULT_BUDGET_SETTINGS) as BudgetControlSettings;
+        control_expense_reports: data.control_expense_reports === true, no_budget_action: data.no_budget_action ?? "warn" } : DEFAULT_BUDGET_SETTINGS) as BudgetControlSettings;
     },
   });
 }
@@ -267,8 +269,16 @@ export function useBudgetLineEntries(lineId: string | null) {
     queryKey: ["budget-line-entries", lineId],
     enabled: !!lineId,
     queryFn: async () => {
-      const data = await rpc("budget_line_entries", { _line: lineId });
-      return ((data ?? []) as any[]).map((r) => ({ entry_id: r.entry_id, piece_number: r.piece_number, entry_date: r.entry_date, entry_status: r.entry_status,
+      // Le nuage coupe une réponse à 1 000 lignes : la base ordonne les écritures, on lit toutes les pages (V632).
+      let data: any[] = [];
+      if (isApiEnabled()) data = (await rpc("budget_line_entries", { _line: lineId })) ?? [];
+      else for (let from = 0; ; from += 1000) {
+        const page = await db.rpc("budget_line_entries", { _line: lineId }).range(from, from + 999);
+        if (page.error) throw page.error;
+        data = data.concat(page.data ?? []);
+        if ((page.data ?? []).length < 1000) break;
+      }
+      return data.map((r) => ({ entry_id: r.entry_id, piece_number: r.piece_number, entry_date: r.entry_date, entry_status: r.entry_status,
         source: r.source, account_code: r.account_code, description: r.description ?? null, amount: Number(r.amount) })) as BudgetLineEntry[];
     },
   });

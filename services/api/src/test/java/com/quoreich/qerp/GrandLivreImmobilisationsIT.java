@@ -73,6 +73,9 @@ class GrandLivreImmobilisationsIT {
     assertThat(fa("FA_DEPR", "DATE '2040-01-30'")).as("la veille de l'écriture").isEqualTo("0.00/0.00 pass");
     assertThat(asUser(LECTEUR, "SELECT count(*)::text FROM gl_subledger_reconciliation(DATE '2040-01-31') WHERE area LIKE 'FA_%'"))
         .as("un lecteur du grand livre sans droit sur les immobilisations lit la concordance sans erreur").isEqualTo("2");
+    assertThat(asUser(LECTEUR, "SELECT string_agg(DISTINCT status, ',') FROM gl_subledger_reconciliation(DATE '2040-01-31') WHERE area LIKE 'FA_%'"))
+        .as("V634 : montants du registre réservés").isEqualTo("info");
+    assertThat(asUser(LECTEUR, "SELECT count(amount) || '/' || (count(*) > 0) FROM asset_register_accounts(DATE '2040-01-31')")).isEqualTo("0/true");
 
     // Clôture : février sans dotation. Avertissement par défaut, bloquant ou désactivé selon le réglage de la société.
     assertThat(etape("2040-02")).isEqualTo("warning false 1");

@@ -193,7 +193,8 @@
     "print_period": "Période",
     "print_entries_period": "Écritures retenues",
     "sign_manager": "Chef de projet",
-    "sign_controller": "Contrôleur de gestion"
+    "sign_controller": "Contrôleur de gestion",
+    "entry_pending": "En attente"
   },
   "section_budgets": {
     "title": "Budgets par section (module Budget)",

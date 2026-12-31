@@ -201,6 +201,19 @@ class FifoGrandLivreIT {
     assertThat(texte("SELECT issued_value::numeric(12,2)::text FROM production_orders WHERE id = '" + of + "'")).isEqualTo("1200.00");
     assertThat(dernier(joint)).isEqualTo("400.00 -1200.00");
     concordant();
+    // V636 : l'entrée annulée se dit comme telle, et l'ordre retrouve ses écritures.
+    owner("UPDATE production_orders SET planned_unit_cost = 1200 WHERE id = '" + of + "'");
+    owner(claims() + "SELECT qerp_module_internal.pp_order_receive(o, 1, CURRENT_DATE, NULL) FROM production_orders o WHERE o.id = '" + of + "'");
+    owner(claims() + "SELECT qerp_module_internal.pp_order_unreceive(o, m.id, CURRENT_DATE, 'Erreur de quantité', NULL) FROM production_orders o"
+        + " JOIN production_order_movements m ON m.order_id = o.id AND m.kind = 'receipt' WHERE o.id = '" + of + "'");
+    String ecritures = "SELECT count(*)::text || ' ' || count(*) FILTER (WHERE description LIKE '%entrée de production annulée%') FROM production_order_entries('" + of + "')";
+    assertThat(asUser(ecritures)).as("sortie, entrée, entrée annulée").isEqualTo("3 1");
+    String lecteur = UUID.randomUUID().toString();
+    owner("INSERT INTO auth.users (id) VALUES ('" + lecteur + "'); INSERT INTO profiles (id, tenant_id, full_name) VALUES ('" + lecteur + "', '" + societe
+        + "', 'Lecteur') ON CONFLICT (id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id");
+    PostgresFixture.grantRoles(DATABASE, lecteur, "viewer", societe);
+    assertThat(texte("WITH c AS MATERIALIZED (SELECT set_config('request.jwt.claims', '{\"sub\":\"" + lecteur + "\",\"role\":\"authenticated\"}', false) AS x)"
+        + " SELECT count(e.*)::text FROM c LEFT JOIN LATERAL production_order_entries(CASE WHEN c.x <> '' THEN '" + of + "'::uuid END) e ON true")).as("coûts réservés").isEqualTo("0");
   }
 
   @Test

@@ -439,7 +439,7 @@
     "total_ttc": "Total TTC",
     "export_selection": "Exporter la sélection",
     "delete_n": "Supprimer ({{n}})",
-    "search_quotes": "Search quotes…",
+    "search_quotes": "Rechercher un devis…",
     "no_quotes": "Aucun devis enregistré",
     "no_quotes_match": "Aucun devis ne correspond aux filtres",
     "empty_hint": "Élargissez la période, changez de client ou réinitialisez le statut.",

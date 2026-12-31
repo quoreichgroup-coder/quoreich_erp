@@ -193,7 +193,8 @@
     "print_period": "Period",
     "print_entries_period": "Entries included",
     "sign_manager": "Project manager",
-    "sign_controller": "Management controller"
+    "sign_controller": "Management controller",
+    "entry_pending": "Pending"
   },
   "section_budgets": {
     "title": "Budgets by analytic section (Budget module)",

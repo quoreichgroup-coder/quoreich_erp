@@ -269,6 +269,9 @@ class NotesDeFraisIT {
     asUser(COMPTABLE, "SELECT expense_report_post('" + n + "', CURRENT_DATE)::text");
     asUser(COMPTABLE, "SELECT expense_report_pay('" + n + "', CURRENT_DATE, 'cash', NULL, NULL, true)::text");
     assertThat(texte("SELECT amount_applied::numeric(18,0)::text FROM expense_advances WHERE id = '" + avance + "'")).isEqualTo("20000");
+    String lettree = "SELECT count(*) || ' ' || count(DISTINCT jl.lettering_code) FROM gl_letterings g JOIN gl_lettering_lines x ON x.lettering_id = g.id JOIN journal_lines jl ON jl.id = x.line_id"
+        + " JOIN gl_accounts a ON a.id = jl.account_id WHERE g.expense_advance_id = '" + avance + "' AND g.ended_on IS NULL AND a.code = '4211'";
+    assertThat(texte(lettree)).as("V636 : versement et imputation sous une même lettre").isEqualTo("2 1");
     assertThat(texte("SELECT count(*) || ' ' || count(DISTINCT jl.lettering_code) FROM journal_lines jl JOIN gl_accounts g ON g.id = jl.account_id"
         + " WHERE g.code = '422' AND jl.lettering_code = (SELECT code FROM gl_letterings WHERE expense_report_id = '" + n + "' AND ended_on IS NULL)"))
         .as("dette, imputation d'avance et remboursement sous une même lettre").isEqualTo("3 1");
@@ -278,6 +281,7 @@ class NotesDeFraisIT {
     asUser(CONTROLEUR, "SELECT expense_payment_cancel('" + n + "', 'Mauvaise caisse', CURRENT_DATE)::text");
     assertThat(texte("SELECT amount_applied::numeric(18,0) || ' ' || (SELECT advance_applied::numeric(18,0) FROM expense_reports WHERE id = '" + n + "') FROM expense_advances WHERE id = '" + avance + "'"))
         .as("l'avance retrouve son solde").isEqualTo("0 0");
+    assertThat(texte(lettree)).as("V636 : l'avance rouverte est délettrée").isEqualTo("0 0");
     assertThat(concordance("EXP_ADVANCES")).isEqualTo("0.00 pass");
     assertThat(concordance("EXP_PAYABLE")).isEqualTo("0.00 pass");
 
@@ -311,6 +315,68 @@ class NotesDeFraisIT {
     owner("UPDATE tenant_posting_accounts SET gl_account_id = '" + ancien + "' WHERE tenant_id = '" + A + "' AND role_code = 'EXPENSE_ADVANCE';"
         + "UPDATE expense_settings SET reserve_gl_accounts = false WHERE tenant_id = '" + A + "'; DELETE FROM journal_entries WHERE id = '" + od + "'");
     asUser(COMPTABLE, "SELECT expense_report_pay('" + due + "', CURRENT_DATE, 'cash', NULL, NULL, false)::text");
+  }
+
+  private static void bascule(String ancien, String nouveau) {
+    owner("SET session_replication_role = replica;"
+        + "UPDATE tenant_posting_accounts SET gl_account_id = (SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '" + nouveau + "') WHERE tenant_id = '" + A
+        + "' AND role_code = 'EXPENSE_PAYABLE'; SET session_replication_role = DEFAULT");
+  }
+
+  @Test
+  @DisplayName("V635 : compte de dette remplacé, la concordance relit l'ancien compte ; note à cheval signalée à la clôture du premier mois")
+  void compteRemplaceEtNoteACheval() throws SQLException {
+    owner("INSERT INTO gl_accounts (tenant_id, code, name, account_type) VALUES ('" + A + "', '4282', 'Notes de frais à payer', 'liability') ON CONFLICT DO NOTHING");
+    String n = noteApprouvee(29500);
+    asUser(COMPTABLE, "SELECT expense_report_post('" + n + "', CURRENT_DATE)::text");
+    try {
+      bascule("422", "4282");
+      assertThat(concordance("EXP_PAYABLE")).as("rôle changé sans remplacement : le compte des pièces reste lu").isEqualTo("0.00 pass");
+      owner("UPDATE gl_accounts SET replaced_by = (SELECT id FROM gl_accounts WHERE tenant_id = '" + A + "' AND code = '4282') WHERE tenant_id = '" + A + "' AND code = '422'");
+      assertThat(concordance("EXP_PAYABLE")).isEqualTo("0.00 pass");
+    } finally {
+      owner("UPDATE gl_accounts SET replaced_by = NULL WHERE tenant_id = '" + A + "' AND code = '422'");
+      bascule("4282", "422");
+    }
+    asUser(COMPTABLE, "SELECT expense_report_pay('" + n + "', CURRENT_DATE, 'cash', NULL, NULL, false)::text");
+
+    String cheval = note(SALARIE);
+    ligne(SALARIE, cheval, 1, 11800, "Facture");
+    ligne(SALARIE, cheval, 2, 23600, "Facture");
+    asUser(SALARIE, "UPDATE expense_lines SET expense_date = (date_trunc('month', CURRENT_DATE) - interval '2 days')::date WHERE report_id = '" + cheval + "' AND line_no = 1 RETURNING id::text");
+    asUser(SALARIE, "SELECT expense_report_submit('" + cheval + "')::text");
+    String mois = texte("SELECT to_char(date_trunc('month', CURRENT_DATE) - interval '2 days', 'YYYY-MM')");
+    assertThat(asUser(COMPTABLE, "SELECT issues || ' ' || amount::bigint FROM expense_close_issues('" + mois + "') WHERE code = 'STRADDLING_NOTE'"))
+        .as("seule la dépense du premier mois compte, hors taxe").isEqualTo("1 10000");
+    assertThat(asUser(COMPTABLE, "SELECT issues::text FROM expense_close_issues(to_char(CURRENT_DATE, 'YYYY-MM')) WHERE code = 'STRADDLING_NOTE'")).isEqualTo("0");
+  }
+
+  @Test
+  @DisplayName("V635 : section du salarié par défaut, projet prioritaire sur son axe, section obligatoire absente refusée à la soumission")
+  void sectionDuSalarie() throws SQLException {
+    String axe = UUID.randomUUID().toString();
+    String section = UUID.randomUUID().toString();
+    owner("INSERT INTO analytic_axes (id, tenant_id, code, name) VALUES ('" + axe + "', '" + A + "', 'SVC635', 'Service');"
+        + "INSERT INTO analytic_values (id, tenant_id, axis_id, code, name) VALUES ('" + section + "', '" + A + "', '" + axe + "', 'EXPL', 'Exploitation');"
+        + "INSERT INTO analytic_rules (tenant_id, axis_id, account_prefix, requirement) VALUES ('" + A + "', '" + axe + "', '625', 'required')");
+    try {
+      String n = note(SALARIE);
+      ligne(SALARIE, n, 1, 11800, "Facture");
+      assertThatThrownBy(() -> asUser(SALARIE, "SELECT expense_report_submit('" + n + "')::text"))
+          .hasMessageContaining("Service").hasMessageContaining("fiche du salarié");
+      owner("INSERT INTO employee_analytics (tenant_id, employee_id, axis_id, value_id) VALUES ('" + A + "', '" + EMPLOYE + "', '" + axe + "', '" + section + "')");
+      asUser(SALARIE, "SELECT expense_report_submit('" + n + "')::text");
+      asUser(APPROBATEUR, "SELECT expense_report_decide('" + pendingApproval(n) + "', true, NULL)");
+      owner("DELETE FROM employee_analytics WHERE employee_id = '" + EMPLOYE + "'");
+      assertThatThrownBy(() -> asUser(COMPTABLE, "SELECT expense_report_post('" + n + "', CURRENT_DATE)::text")).hasMessageContaining("Section analytique manquante");
+      owner("INSERT INTO employee_analytics (tenant_id, employee_id, axis_id, value_id) VALUES ('" + A + "', '" + EMPLOYE + "', '" + axe + "', '" + section + "')");
+      asUser(COMPTABLE, "SELECT expense_report_post('" + n + "', CURRENT_DATE)::text");
+      assertThat(texte("SELECT string_agg(g.code || ':' || v.code, ' ') FROM expense_reports r JOIN journal_lines l ON l.entry_id = r.journal_entry_id JOIN gl_accounts g ON g.id = l.account_id"
+          + " JOIN journal_line_analytics a ON a.line_id = l.id JOIN analytic_values v ON v.id = a.value_id WHERE r.id = '" + n + "'"))
+          .as("la charge seule porte la section").isEqualTo("6251:EXPL");
+    } finally {
+      owner("DELETE FROM analytic_rules WHERE axis_id = '" + axe + "'; DELETE FROM employee_analytics WHERE axis_id = '" + axe + "'");
+    }
   }
 
   @Test
@@ -388,6 +454,59 @@ class NotesDeFraisIT {
   }
 
   // ─── Outils ───
+
+  @Test
+  @DisplayName("V631 : le bénéficiaire n'approuve ni ne se rembourse sa note saisie par un collègue ; règle réglable par société")
+  void beneficiaireSepare() throws SQLException {
+    try {
+      owner("UPDATE employees SET user_id = '" + APPROBATEUR + "' WHERE id = '" + EMPLOYE + "'");
+      String n = note(SALARIE);
+      ligne(SALARIE, n, 1, 11800, "Facture");
+      asUser(SALARIE, "SELECT expense_report_submit('" + n + "')::text");
+      assertThatThrownBy(() -> asUser(APPROBATEUR, "SELECT expense_report_decide('" + pendingApproval(n) + "', true, NULL)"))
+          .hasMessageContaining("bénéficiaire");
+      owner("INSERT INTO expense_settings (tenant_id, beneficiary_separation) VALUES ('" + A + "', false) ON CONFLICT (tenant_id) DO UPDATE SET beneficiary_separation = false");
+      assertThat(asUser(APPROBATEUR, "SELECT expense_report_decide('" + pendingApproval(n) + "', true, NULL)")).isEqualTo("approved");
+      owner("UPDATE expense_settings SET beneficiary_separation = true WHERE tenant_id = '" + A + "'; UPDATE employees SET user_id = '" + COMPTABLE + "' WHERE id = '" + EMPLOYE + "'");
+      asUser(COMPTABLE, "SELECT expense_report_post('" + n + "', CURRENT_DATE)::text");
+      assertThatThrownBy(() -> asUser(COMPTABLE, "SELECT expense_report_pay('" + n + "', CURRENT_DATE, 'cash', NULL, NULL, false)::text")).hasMessageContaining("bénéficiaire");
+      assertThatThrownBy(() -> asUser(COMPTABLE, "SELECT expense_advance_pay('" + EMPLOYE + "', CURRENT_DATE, 5000, 'Mission', 'cash', NULL, NULL)::text"))
+          .hasMessageContaining("bénéficiaire");
+      assertThat(asUser(CONTROLEUR, "SELECT expense_report_pay('" + n + "', CURRENT_DATE, 'cash', NULL, NULL, false)::text")).isNotNull();
+    } finally {
+      owner("UPDATE employees SET user_id = NULL WHERE id = '" + EMPLOYE + "'; UPDATE expense_settings SET beneficiary_separation = true WHERE tenant_id = '" + A + "'");
+    }
+  }
+
+  @Test
+  @DisplayName("V631 : une avance ne s'impute ni ne se restitue avant sa date ; une restitution s'annule et rend le solde")
+  void datesDesAvancesEtRestitutionAnnulee() throws SQLException {
+    String n = noteApprouvee(11800);
+    asUser(COMPTABLE, "SELECT expense_report_post('" + n + "', CURRENT_DATE)::text");
+    String avance = asUser(COMPTABLE, "SELECT expense_advance_pay('" + EMPLOYE + "', CURRENT_DATE + 1, 30000, 'Mission suivante', 'cash', NULL, NULL)::text");
+    String avant = texte("SELECT COALESCE(sum(amount_applied), 0)::numeric(18,0)::text FROM expense_advances WHERE id = '" + avance + "'");
+    asUser(COMPTABLE, "SELECT expense_report_pay('" + n + "', CURRENT_DATE, 'cash', NULL, NULL, true)::text");
+    assertThat(texte("SELECT amount_applied::numeric(18,0)::text FROM expense_advances WHERE id = '" + avance + "'"))
+        .as("l'avance de demain ne règle pas la note d'aujourd'hui").isEqualTo(avant).isEqualTo("0");
+
+    assertThatThrownBy(() -> asUser(COMPTABLE, "SELECT expense_advance_refund('" + avance + "', CURRENT_DATE, 10000, 'cash', NULL, NULL)::text"))
+        .hasMessageContaining("avant l'avance");
+    asUser(COMPTABLE, "SELECT expense_advance_refund('" + avance + "', CURRENT_DATE + 1, 10000, 'cash', NULL, NULL)::text");
+    String restitution = texte("SELECT id::text FROM expense_advance_movements WHERE advance_id = '" + avance + "' AND kind = 'refund'");
+    assertThatThrownBy(() -> asUser(CONTROLEUR, "SELECT expense_advance_cancel('" + avance + "', 'Mission annulée', CURRENT_DATE + 1)::text"))
+        .hasMessageContaining("annulez d'abord la restitution");
+    assertThatThrownBy(() -> asUser(COMPTABLE, "SELECT expense_advance_refund_cancel('" + restitution + "', 'Erreur de caisse', CURRENT_DATE + 1)::text"))
+        .hasMessageContaining("Séparation des tâches");
+    String inverse = asUser(CONTROLEUR, "SELECT expense_advance_refund_cancel('" + restitution + "', 'Erreur de caisse', CURRENT_DATE + 1)::text");
+    assertThat(texte("SELECT a.amount_refunded::numeric(18,0) || ' ' || (m.reversal_entry_id = '" + inverse + "') FROM expense_advances a"
+        + " JOIN expense_advance_movements m ON m.advance_id = a.id WHERE m.id = '" + restitution + "'")).isEqualTo("0 true");
+    assertThat(texte("SELECT sum(t.amount)::numeric(18,0)::text FROM bank_transactions t JOIN expense_advance_movements m ON t.journal_entry_id IN (m.journal_entry_id, m.reversal_entry_id)"
+        + " WHERE m.id = '" + restitution + "'")).as("la caisse retrouve son solde").isEqualTo("0");
+    assertThat(asUser(COMPTABLE, "SELECT difference::numeric(18,2) || ' ' || status FROM gl_subledger_reconciliation(CURRENT_DATE + 1) WHERE area = 'EXP_ADVANCES'"))
+        .isEqualTo("0.00 pass");
+    assertThatThrownBy(() -> asUser(CONTROLEUR, "SELECT expense_advance_refund_cancel('" + restitution + "', 'Encore', CURRENT_DATE + 1)::text")).hasMessageContaining("déjà annulée");
+    asUser(CONTROLEUR, "SELECT expense_advance_cancel('" + avance + "', 'Mission annulée', CURRENT_DATE + 1)::text");
+  }
 
   private static String asUser(String user, String sql) throws SQLException {
     try (Connection c = DriverManager.getConnection(
