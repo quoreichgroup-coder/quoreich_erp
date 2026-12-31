@@ -2309,7 +2309,7 @@
             {
               "path": "/crm/reporting",
               "name": "Reports",
-              "desc": "Sales funnel and weighted forecast"
+              "desc": "Forecast by month and owner, won and lost by reason, pipeline by stage"
             },
             {
               "path": "/crm/control",
@@ -2319,7 +2319,7 @@
             {
               "path": "/crm/settings",
               "name": "Settings",
-              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity) and roles"
+              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity), company lists (stages, sources, loss reasons, activity types) and roles"
             }
           ]
         }
@@ -2341,6 +2341,14 @@
             },
             {
               "type": "p",
+              "text": "In “Contacts”, one email belongs to one person. “Propose as customer” sends the prefilled record to the “Customers to validate” tab, where an authorised person creates it, links it to an existing customer or rejects it. “Merge” combines duplicates and “Anonymize” erases a person without touching their opportunities."
+            },
+            {
+              "type": "p",
+              "text": "Opportunities are shown as a pipeline or a list, with search and filters. The page address keeps the open opportunity: copy it to send it to a colleague. From the dashboard, a figure or a stage opens the matching list."
+            },
+            {
+              "type": "p",
               "text": "“Reminders and activities” lists what is to do and overdue."
             },
             {
@@ -2350,6 +2358,10 @@
             {
               "type": "p",
               "text": "An agent sees the amount of their own opportunities. Totals are in the company currency and state how many amounts were not counted."
+            },
+            {
+              "type": "p",
+              "text": "“Reports” gives the forecast by month and by owner, the opportunities won and lost over a period, and the pipeline by stage. Each row opens the opportunities it counts, with the same total. An open opportunity whose closing date has passed appears under “Past date”: update its date."
             }
           ]
         }

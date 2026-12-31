@@ -39,6 +39,7 @@ vi.mock("@/hooks/use-fixed-assets-data", () => ({
 vi.mock("@/hooks/use-crm-data", () => ({
   useTenantCrmRoles: () => ({ data: new Map([["u-awa", ["crm_manager"]]]) }), useAssignCrmRole: mutation,
   useMyCrmRoles: () => ({ canManageSettings: mocks.canManage }),
+  useCrmLists: () => ({ lists: null }), useSaveCrmList: mutation,
   useCrmSettings: () => ({ data: null }), useSaveCrmSettings: mutation,
 }));
 

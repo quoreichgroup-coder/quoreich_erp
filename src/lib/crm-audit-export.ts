@@ -22,9 +22,18 @@ export type AuditPreview = {
   blockedReason: string | null;
 };
 
-function maskUser(perms: CrmPerms | undefined, id: string | null | undefined): string {
+/** Ce que l'écran sait nommer : aucun identifiant technique n'est montré. */
+export type AuditNames = { member: (id: string | null | undefined) => string; opportunity: (id: string | null | undefined) => { number: string; name: string } | undefined };
+
+function maskUser(perms: CrmPerms | undefined, names: AuditNames, id: string | null | undefined): string {
   if (!id) return "—";
-  return canDo(perms, "view_sensitive") ? id : `${id.slice(0, 8)}…`;
+  return canDo(perms, "view_sensitive") ? names.member(id) || "—" : "•••";
+}
+function opportunityLabel(perms: CrmPerms | undefined, names: AuditNames, id: string | null | undefined): string {
+  if (!id) return "—";
+  const found = names.opportunity(id);
+  if (!found) return tr("crm:audit.deleted_opportunity");
+  return canDo(perms, "view_sensitive") ? `${found.number} · ${found.name}` : found.number;
 }
 function maskReason(perms: CrmPerms | undefined, reason: string | null | undefined): string {
   if (!reason) return "—";
@@ -37,6 +46,7 @@ function maskSubject(perms: CrmPerms | undefined, subject: string): string {
 export function buildRoleAuditPreview(
   perms: CrmPerms | undefined,
   rows: CrmRoleAuditRow[],
+  names: AuditNames,
 ): AuditPreview {
   const sensitive = canDo(perms, "view_sensitive");
   const masked = sensitive ? [] : [tr("crm:audit.target_user"), tr("crm:audit.by"), tr("crm:audit.reason")];
@@ -54,8 +64,8 @@ export function buildRoleAuditPreview(
       date: formatDateTime(r.created_at, undefined, undefined, true),
       action: r.action === "grant" ? tr("crm:audit.granted") : tr("crm:audit.revoked"),
       role: ROLE_LABELS[r.role as CrmRole] ?? r.role,
-      target_user: maskUser(perms, r.target_user_id),
-      performed_by: maskUser(perms, r.performed_by),
+      target_user: maskUser(perms, names, r.target_user_id),
+      performed_by: maskUser(perms, names, r.performed_by),
       reason: maskReason(perms, r.reason),
     })),
     totalCount: rows.length,
@@ -73,6 +83,7 @@ export function buildRoleAuditPreview(
 export function buildStageAuditPreview(
   perms: CrmPerms | undefined,
   rows: CrmActivity[],
+  names: AuditNames,
 ): AuditPreview {
   const sensitive = canDo(perms, "view_sensitive");
   const masked = sensitive ? [] : [tr("crm:audit.change"), tr("crm:audit.by")];
@@ -86,9 +97,9 @@ export function buildStageAuditPreview(
     ],
     rows: rows.map((a) => ({
       date: formatDateTime(a.created_at, undefined, undefined, true),
-      opportunity: a.opportunity_id ? `${a.opportunity_id.slice(0, 8)}…` : "—",
+      opportunity: opportunityLabel(perms, names, a.opportunity_id),
       subject: maskSubject(perms, a.subject),
-      by: maskUser(perms, a.created_by),
+      by: maskUser(perms, names, a.created_by),
     })),
     totalCount: rows.length,
     maskedFields: masked,

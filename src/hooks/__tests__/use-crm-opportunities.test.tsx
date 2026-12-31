@@ -38,8 +38,8 @@ describe("affaires CRM : la base lit, écrit et refuse", () => {
     await act(() => save.result.current.mutateAsync({ id: "a", notes: "n" }));
     expect(mocks.rpc).toHaveBeenLastCalledWith("crm", "crm_opportunity_save", { _data: { id: "a", notes: "n" } });
     const stage = run(() => useUpdateOpportunityStage());
-    await act(() => stage.result.current.mutateAsync({ id: "a", stage: "lost", lost_reason: "Prix" }));
-    expect(mocks.rpc).toHaveBeenLastCalledWith("crm", "crm_opportunity_save", { _data: { id: "a", stage: "lost", lost_reason: "Prix" } });
+    await act(() => stage.result.current.mutateAsync({ id: "a", stage: "lost", lost_reason_code: "price" }));
+    expect(mocks.rpc).toHaveBeenLastCalledWith("crm", "crm_opportunity_save", { _data: { id: "a", stage: "lost", lost_reason_code: "price" } });
   });
 
   it("groupe, rouvre avec motif et convertit avec les lignes", async () => {

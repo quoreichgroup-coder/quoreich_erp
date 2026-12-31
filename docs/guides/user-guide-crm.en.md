@@ -7,6 +7,19 @@
 3. In the record, **Conversion** tab: choose the customer, check the lines and VAT, then convert to a quotation. The quotation uses the opportunity's currency.
 4. Converting the quotation creates the order. When the order is confirmed, the opportunity moves to “Won”.
 
+## Find an opportunity
+
+- **Pipeline** shows stages as columns, **List** can be sorted and filtered. On a phone, the list opens first.
+- Search by name, number, customer, contact or owner. Filter by state, stage, quotation and owner.
+- Bulk actions: tick opportunities, then change the stage or owner, or archive. Only displayed rows are affected.
+- The page address keeps the open opportunity: copy it to send it to a colleague.
+- From the **Dashboard**, a figure or a stage opens the matching list.
+
+## Reminders and control
+
+- **Reminders and activities**: to do, overdue, done. Click the opportunity or contact to open it, then **Mark as done**.
+- **CRM → Control**: who changed a role, a stage or an owner. **Export preview** shows the rows before the download.
+
 ## Lost, closed or archived opportunities
 
 - Moving to “Lost” requires a reason.
@@ -19,6 +32,43 @@
 - Once a quotation exists, the amount and currency come from it.
 - Totals are in the company currency. “Hidden amount” or “without an exchange rate” states what is not counted. To add a missing rate, use the currency settings.
 
+## Forecast and results
+
+“Reports” has three tabs. The owner filter applies to all three.
+
+- **Forecast**: open opportunities by expected closing month and by owner. The weighted value takes the probability into account. “Past date” shows the opportunities whose date needs review.
+- **Won and lost**: opportunities closed in the chosen period, win rate, lost reasons and results by owner.
+- **By stage**: all opportunities that are not archived, stage by stage.
+
+Click a row: the list opens on the opportunities it counts, with the same total. “Remove this filter” returns to the full list. CSV, Excel and PDF export the table on screen.
+
 ## Settings (CRM administrator)
 
 **CRM → Settings → Sales rules**: win on order, quotation required to win, loss reason, colleagues' opportunities, quotation validity. Below, roles are assigned by choosing a member. One person cannot be both Agent and Manager.
+
+**CRM → Settings → Company lists**: stages (with their probability), sources, loss reasons and activity types.
+
+- Add, rename, reorder with the arrows, then **Save list**.
+- A value already in use cannot be deleted: deactivate it. A deactivated stage stays visible while it still holds an opportunity.
+- “Won” and “Lost” can only be renamed.
+- Loss reasons are picked from the company list, with optional details.
+
+Every opportunity gets a number, for example AFF-2026-00012. Its format is set in **Settings → Document numbering**.
+
+## Contacts and customers
+
+**CRM → Master data**: each contact has a sales rep and, when known, a customer. Without a customer, the contact is a prospect.
+
+- **Same email**: one email belongs to one contact. The message names who already uses it. The rule can be turned off in **Sales rules**.
+- **Duplicates**: “Show duplicates”, tick the records of the same person, then **Merge**. Choose the record to keep: it receives the opportunities and activities of the others.
+- **New customer**: open the contact, **Propose as customer**, complete and send. The request appears in the **Customers to validate** tab.
+- **Validate** (right to manage customer records): create the record, link to an existing customer, or reject with a reason. The contact's open opportunities receive that customer.
+- **Change the sales rep**: tick the contacts, then **Assign to…**.
+- **Anonymize**: erases the contact's name, details, notes and activity text. It cannot be undone. Opportunities remain: check their notes if the person is mentioned.
+
+## Importing contacts
+
+An email already used in the company is reported before sending: that line is not imported.
+
+
+The “source” column must hold an active value of the list. An unknown source is reported line by line: correct the file or add the source in the settings.

@@ -2309,7 +2309,7 @@
             {
               "path": "/crm/reporting",
               "name": "Rapports",
-              "desc": "Funnel commercial et prévision pondérée"
+              "desc": "Prévision par mois et par responsable, gagné et perdu par motif, portefeuille par étape"
             },
             {
               "path": "/crm/control",
@@ -2319,7 +2319,7 @@
             {
               "path": "/crm/settings",
               "name": "Paramètres",
-              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis) et rôles"
+              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis), listes de la société (étapes, sources, motifs de perte, types d'activité) et rôles"
             }
           ]
         }
@@ -2341,6 +2341,14 @@
             },
             {
               "type": "p",
+              "text": "Dans « Contacts », un e-mail ne sert qu'à une personne. « Proposer comme client » envoie la fiche préremplie dans l'onglet « Clients à valider », où une personne habilitée la crée, la rattache à un client existant ou la refuse. « Fusionner » réunit des doublons et « Anonymiser » efface une personne sans toucher à ses affaires."
+            },
+            {
+              "type": "p",
+              "text": "Les opportunités se lisent en pipeline ou en liste, avec recherche et filtres. L'adresse de la page garde l'affaire ouverte : copiez-la pour l'envoyer à un collègue. Depuis le tableau de bord, un chiffre ou une étape ouvre la liste correspondante."
+            },
+            {
+              "type": "p",
               "text": "« Rappels et activités » liste ce qui est à faire et en retard."
             },
             {
@@ -2350,6 +2358,10 @@
             {
               "type": "p",
               "text": "Un agent voit le montant de ses propres affaires. Les totaux sont en devise de la société et indiquent combien de montants n'ont pas été comptés."
+            },
+            {
+              "type": "p",
+              "text": "« Rapports » donne la prévision par mois et par responsable, les affaires gagnées et perdues sur une période, et le portefeuille par étape. Chaque ligne ouvre les affaires qu'elle compte, avec le même total. Une affaire en cours dont la date de clôture est passée apparaît dans « Date dépassée » : mettez sa date à jour."
             }
           ]
         }

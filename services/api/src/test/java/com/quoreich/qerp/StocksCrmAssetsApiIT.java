@@ -101,6 +101,18 @@ class StocksCrmAssetsApiIT {
     String ids = PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg('\"' || id || '\"', ',') FROM crm_contacts WHERE full_name LIKE '% API'");
     envoyer("/api/v1/crm/contacts/bulk-update", "{\"ids\":[" + ids + "],\"patch\":{\"status\":\"inactive\"}}", 200);
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name LIKE '% API' AND status = 'inactive'")).isEqualTo(2);
+    // V712, V713 — e-mail unique (tout ou rien), client proposé puis validé, fusion, anonymisation.
+    envoyer("/api/v1/crm/contacts/import", "{\"rows\":[{\"full_name\":\"Jamais API\"},{\"full_name\":\"Double API\",\"email\":\"AWA@exemple.invalid\"}]}", 422);
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name = 'Jamais API'")).isZero();
+    String awa = PostgresFixture.textAsAdmin(DATABASE, "SELECT id FROM crm_contacts WHERE full_name = 'Awa API'");
+    String moussa = PostgresFixture.textAsAdmin(DATABASE, "SELECT id FROM crm_contacts WHERE full_name = 'Moussa API'");
+    String proposition = envoyer("/api/v1/crm/actions/crm_customer_propose", "{\"_contact_id\":\"" + awa + "\",\"_data\":{\"name\":\"Client API\"}}", 200).asString();
+    assertThat(envoyer("/api/v1/crm/actions/crm_customer_proposals_read", "{}", 200).at("/proposals/0/name").asString()).isEqualTo("Client API");
+    String client = envoyer("/api/v1/crm/actions/crm_customer_decide", "{\"_id\":\"" + proposition + "\",\"_decision\":\"create\",\"_data\":{\"payment_terms\":15}}", 200).asString();
+    mvc.perform(patch("/api/v1/crm/contacts/" + moussa).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON).content("{\"customer_id\":\"" + client + "\"}")).andExpect(status().isOk());
+    envoyer("/api/v1/crm/actions/crm_contacts_merge", "{\"_keep\":\"" + awa + "\",\"_others\":[\"" + moussa + "\"]}", 200);
+    envoyer("/api/v1/crm/actions/crm_contact_anonymize", "{\"_id\":\"" + awa + "\",\"_reason\":\"Demande\"}", 200);
+    assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM crm_contacts WHERE full_name LIKE '% API'")).isZero();
     String opp = envoyer("/api/v1/crm/opportunities", "{\"name\":\"Affaire API\",\"stage\":\"lead\",\"amount\":500000}", 201).get("id").asString();
     String act = envoyer("/api/v1/crm/activities", "{\"opportunity_id\":\"" + opp + "\",\"type\":\"call\",\"subject\":\"Relance\",\"due_at\":\"2030-01-01T09:00:00Z\"}", 201)
         .get("id").asString();
@@ -116,7 +128,11 @@ class StocksCrmAssetsApiIT {
         .andExpect(jsonPath("$.base_amount").value(500000)).andExpect(jsonPath("$.amount_visible").value(true));
     assertThat(envoyer("/api/v1/crm/opportunities/bulk-update", "{\"ids\":[\"" + opp + "\"],\"patch\":{\"stage\":\"proposal\"}}", 200).asInt()).isEqualTo(1);
     envoyer("/api/v1/crm/opportunities/bulk-update", "{\"ids\":[\"" + opp + "\"],\"patch\":{\"stage\":\"lost\"}}", 422);
-    envoyer("/api/v1/crm/actions/crm_opportunity_save", "{\"_data\":{\"id\":\"" + opp + "\",\"stage\":\"lost\",\"lost_reason\":\"Prix\"}}", 200);
+    envoyer("/api/v1/crm/actions/crm_opportunity_save", "{\"_data\":{\"id\":\"" + opp + "\",\"stage\":\"lost\",\"lost_reason_code\":\"price\"}}", 200);
+    var sources = envoyer("/api/v1/crm/actions/crm_lists_get", "{}", 200).get("source");
+    String liste = "{\"_kind\":\"source\",\"_rows\":[{\"label\":\"Foire de Bobo\"}],\"_seen\":\"" + sources.get("seen").asString() + "\"}";
+    assertThat(envoyer("/api/v1/crm/actions/crm_list_save", liste, 200).at("/source/rows/0/code").asString()).isEqualTo("foire_de_bobo");
+    envoyer("/api/v1/crm/actions/crm_list_save", liste, 409); // liste changée entre-temps
     envoyer("/api/v1/crm/actions/crm_opportunity_reopen", "{\"_id\":\"" + opp + "\",\"_stage\":\"lead\",\"_reason\":\"Erreur\"}", 200);
     mvc.perform(get("/api/v1/crm/opportunities").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + opp + "')].stage").value("lead"));
     assertThat(envoyer("/api/v1/crm/actions/crm_settings_save", "{\"_data\":{\"quote_validity_days\":15}}", 200).get("quote_validity_days").asInt()).isEqualTo(15);

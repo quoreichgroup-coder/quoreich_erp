@@ -85,17 +85,21 @@ BEGIN
     RAISE NOTICE 'auth.sessions ou qerp_identity.cloud_auth_event absent : journal des connexions ignoré';
     RETURN;
   END IF;
-  DROP TRIGGER IF EXISTS qerp_session_opened ON auth.sessions;
-  CREATE TRIGGER qerp_session_opened AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION qerp_identity.cloud_auth_event();
-  DROP TRIGGER IF EXISTS qerp_session_verified ON auth.sessions;
-  CREATE TRIGGER qerp_session_verified AFTER UPDATE OF aal ON auth.sessions FOR EACH ROW
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.sessions'::regclass AND tgname = 'qerp_session_opened') THEN
+    CREATE TRIGGER qerp_session_opened AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.sessions'::regclass AND tgname = 'qerp_session_verified') THEN
+    CREATE TRIGGER qerp_session_verified AFTER UPDATE OF aal ON auth.sessions FOR EACH ROW
     WHEN (NEW.aal::text = 'aal2' AND OLD.aal::text IS DISTINCT FROM 'aal2') EXECUTE FUNCTION qerp_identity.cloud_auth_event();
-  DROP TRIGGER IF EXISTS qerp_password_changed ON auth.users;
-  CREATE TRIGGER qerp_password_changed AFTER UPDATE OF encrypted_password ON auth.users FOR EACH ROW
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.users'::regclass AND tgname = 'qerp_password_changed') THEN
+    CREATE TRIGGER qerp_password_changed AFTER UPDATE OF encrypted_password ON auth.users FOR EACH ROW
     WHEN (NEW.encrypted_password IS DISTINCT FROM OLD.encrypted_password) EXECUTE FUNCTION qerp_identity.cloud_auth_event();
-  DROP TRIGGER IF EXISTS qerp_factor_enrolled ON auth.mfa_factors;
-  CREATE TRIGGER qerp_factor_enrolled AFTER UPDATE OF status ON auth.mfa_factors FOR EACH ROW
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.mfa_factors'::regclass AND tgname = 'qerp_factor_enrolled') THEN
+    CREATE TRIGGER qerp_factor_enrolled AFTER UPDATE OF status ON auth.mfa_factors FOR EACH ROW
     WHEN (NEW.status::text = 'verified' AND OLD.status::text IS DISTINCT FROM 'verified') EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  END IF;
 END $$;
 
 -- Justificatifs des notes de frais (V112) : stockage privé du nuage. Chemin <société>/<note>/<fichier> ;

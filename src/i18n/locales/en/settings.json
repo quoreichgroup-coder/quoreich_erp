@@ -96,6 +96,7 @@
       "supplier_return": "Supplier return",
       "ap_credit_note": "Supplier credit note",
       "supplier_advance": "Supplier advance",
+      "crm_opportunity": "Sales opportunity",
       "stock_transfer": "Stock transfer note",
       "stock_adjustment": "Stock adjustment",
       "expense_report": "Expense report",

@@ -461,6 +461,10 @@
         "title": "Passation non reçue : {{line}} {{shift}}",
         "message": "Le relevé du {{day}} n'a pas été reçu par l'équipe suivante."
       },
+      "crm_customer_to_validate": {
+        "title": "Client à valider : {{customer}}",
+        "message": "Le CRM propose un nouveau client. Validez-le, rattachez-le à un client existant ou refusez-le."
+      },
       "purchase_order_late": {
         "title": "Commande en retard : {{number}}",
         "message": "{{supplier}} devait livrer le {{day}}. Relancez le fournisseur ou replanifiez la livraison."

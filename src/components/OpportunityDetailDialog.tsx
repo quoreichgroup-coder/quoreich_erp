@@ -1,10 +1,8 @@
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
-import { useState, useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
+import { useState, useMemo, type RefObject } from "react";
+import { Dialog, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { SidePanelContent } from "@/components/ui/side-panel";
+import { useLeave } from "@/hooks/use-leave";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,22 +12,18 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarClock, MessageSquare, Plus, Trash2, CheckCircle2, Download, ArrowRight, Lock, RotateCcw } from "lucide-react";
 import {
-  useCrmOpportunities, useCrmContacts, useCrmActivities,
+  useCrmOpportunities, useCrmContacts, useCrmCustomers, useCrmActivities,
   useUpsertOpportunity, type OpportunityInput, useCreateActivity, useDeleteOpportunity,
-  useMyCrmRoles, useCrmSettings, useReopenOpportunity, useConvertQuoteToSo, useQuoteForOpportunity, useLogCrmExport,
+  useMyCrmRoles, useCrmLists, useCrmSettings, useReopenOpportunity, useConvertQuoteToSo, useQuoteForOpportunity, useLogCrmExport,
 } from "@/hooks/use-crm-data";
 import { CrmConversionLinkReview } from "@/components/CrmConversionLinkReview";
 import { CrmQuoteForm } from "@/components/crm/CrmQuoteForm";
 import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
 import { useMySalesRoles } from "@/hooks/use-sales-data";
-import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
-import {
-  CRM_STAGES, STAGE_LABELS, STAGE_DEFAULT_PROBABILITY,
-  actionTooltip, isClosedStage, opportunityAmount, type CrmStage,
-} from "@/lib/crm-roles";
+import { actionTooltip, opportunityAmount } from "@/lib/crm-roles";
+import { isClosedStage } from "@/lib/crm-lists";
 import { exportQuotePdf, exportQuoteCsv, type QuoteExportData } from "@/lib/crm-quote-export";
-import { apiGet, isApiEnabled } from "@/api/client";
 import { formatDateTime } from "@/lib/locale-format";
 import { Trans, useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
@@ -40,20 +34,19 @@ type Props = {
   opportunityId: string | null;
   open: boolean;
   onClose: () => void;
+  /** Où rendre le focus à la fermeture quand la fiche a été ouverte par son adresse. */
+  returnFocusRef?: RefObject<HTMLElement | null>;
 };
-
-const REOPEN_STAGES = CRM_STAGES.filter((s) => !isClosedStage(s));
 
 export default function OpportunityDetailDialog(props: Props) {
   // Une saisie commencée sur une affaire ne passe jamais à la suivante.
   return <OpportunityDetail key={props.opportunityId ?? "none"} {...props} />;
 }
 
-function OpportunityDetail({ opportunityId, open, onClose }: Props) {
+function OpportunityDetail({ opportunityId, open, onClose, returnFocusRef }: Props) {
   useTranslation("crm");
   const perms = useMyCrmRoles();
   const salesPerms = useMySalesRoles();
-  const { data: tenantId } = useTenantId();
   const { data: opps = [] } = useCrmOpportunities();
   const { data: contacts = [] } = useCrmContacts();
   const { data: activities = [] } = useCrmActivities(opportunityId);
@@ -66,35 +59,28 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
   const createActivity = useCreateActivity();
   const reopen = useReopenOpportunity();
   const { data: settings } = useCrmSettings();
+  const { label, options, openStages, probability } = useCrmLists();
 
-  const { data: customers = [] } = useQuery({
-    queryKey: ["crm-conversion-customers", tenantId],
-    queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<{ id: string; name: string }[]>("/api/v1/crm/customers"), error: null } : await supabase
-        .from("customers")
-        .select("id,name")
-        .eq("tenant_id", tenantId!)
-        .order("name", { ascending: true })
-        .limit(500);
-      if (error) throw error;
-      return (data ?? []) as { id: string; name: string }[];
-    },
-    enabled: Boolean(open && tenantId),
-  });
-
+  const { data: customers = [] } = useCrmCustomers(open);
 
   const [tab, setTab] = useState("details");
   const [draft, setDraft] = useState<OpportunityInput>({});
-  const [newActivity, setNewActivity] = useState<{ subject: string; type: string; notes: string; dueAt: string }>({ subject: "", type: "task", notes: "", dueAt: "" });
-  const [reopenStage, setReopenStage] = useState<CrmStage>("negotiation");
+  const [newActivity, setNewActivity] = useState<{ subject: string; type: string; notes: string; dueAt: string }>({ subject: "", type: "", notes: "", dueAt: "" });
+  const activityTypes = options("activity_type");
+  const activityType = newActivity.type || activityTypes[0]?.value || "";
+  const [chosenReopen, setReopenStage] = useState("");
+  const reopenStage = chosenReopen || openStages().at(-1)?.value || "";
+
+  const [quoteTyped, setQuoteTyped] = useState(false);
+  // Une valeur enregistrée n'est plus à perdre : seule une saisie en cours fait demander avant de fermer.
+  const dirty = Object.keys(draft).length > 0 || Boolean(newActivity.subject || newActivity.notes || newActivity.dueAt) || (quoteTyped && !opp?.converted_quotation_id);
+  const leave = useLeave(dirty);
 
   const convertSo = useConvertQuoteToSo();
   const logExport = useLogCrmExport();
   const { data: quoteBundle } = useQuoteForOpportunity(opp?.conversion_link_verified ? opp.id : null);
 
   const current = { ...opp, ...draft } as NonNullable<typeof opp>;
-
-
 
   function handleSave() {
     if (!opp || !perms.canEdit) return;
@@ -104,16 +90,16 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
   }
 
   function handleAddActivity() {
-    if (!opp || !newActivity.subject.trim() || !perms.canCreate) return;
+    if (!opp || !newActivity.subject.trim() || !activityType || !perms.canCreate) return;
     createActivity.mutate({
       opportunity_id: opp.id,
       contact_id: opp.contact_id ?? null,
-      type: newActivity.type,
+      type: activityType,
       subject: newActivity.subject.trim(),
       notes: newActivity.notes || null,
       due_at: newActivity.dueAt ? new Date(newActivity.dueAt).toISOString() : null,
     }, {
-      onSuccess: () => setNewActivity({ subject: "", type: "task", notes: "", dueAt: "" }),
+      onSuccess: () => setNewActivity({ subject: "", type: "", notes: "", dueAt: "" }),
     });
   }
 
@@ -135,16 +121,17 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
   const closed = isClosedStage(opp.stage);
   const locked = !perms.canEdit || closed;
   const quoted = Boolean(opp.converted_quotation_id);
-  const needsReason = draft.stage === "lost" && (settings?.lost_reason_required ?? true) && !current.lost_reason?.trim();
+  const needsReason = draft.stage === "lost" && (settings?.lost_reason_required ?? true) && !current.lost_reason_code;
   const numberOrNull = (value: string) => value === "" ? null : Number(value);
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent className="w-[calc(100vw-1rem)] max-w-3xl max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
+      <SidePanelContent returnFocusRef={returnFocusRef} size="document" readOnly={!dirty}>
         <DialogHeader>
-          <DialogTitle className="text-sm flex flex-wrap items-center gap-2 pr-6">
+          <DialogTitle className="flex flex-wrap items-center gap-2 text-left text-base">
             {opp.name}
-            <Badge variant="outline" className="text-[10px]">{STAGE_LABELS[opp.stage as CrmStage] ?? opp.stage}</Badge>
+            <Badge variant="outline" className="font-mono text-[10px]">{opp.opportunity_number}</Badge>
+            <Badge variant="outline" className="text-[10px]">{label("stage", opp.stage)}</Badge>
             <Badge variant="secondary" className="text-[10px]">{opportunityAmount(opp)} {opp.currency}</Badge>
             {opp.conversion_link_verified && <Badge className="text-[10px] bg-success">{tr("crm:opportunities.quote_done")}</Badge>}
 
@@ -164,14 +151,14 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
             {closed && (
               <div className="space-y-2 rounded border border-border bg-muted/40 p-2" data-testid="crm-closed-notice">
                 <p className="flex items-start gap-1.5"><Lock className="mt-0.5 h-3 w-3 shrink-0" />
-                  <span>{tr("crm:detail.closed_notice", { stage: STAGE_LABELS[opp.stage], date: opp.closed_at ? formatDateTime(opp.closed_at, undefined, undefined, true) : "—" })}
-                    {opp.lost_reason && <span className="block">{tr("crm:detail.lost_reason_value", { reason: opp.lost_reason })}</span>}</span>
+                  <span>{tr("crm:detail.closed_notice", { stage: label("stage", opp.stage), date: opp.closed_at ? formatDateTime(opp.closed_at, undefined, undefined, true) : "—" })}
+                    {(opp.lost_reason_code || opp.lost_reason) && <span className="block">{tr("crm:detail.lost_reason_value", { reason: [label("lost_reason", opp.lost_reason_code), opp.lost_reason].filter(Boolean).join(" — ") })}</span>}</span>
                 </p>
                 {perms.canConvert && (
                   <div className="flex flex-col gap-2 sm:flex-row">
-                    <Select value={reopenStage} onValueChange={(v) => setReopenStage(v as CrmStage)}>
+                    <Select value={reopenStage} onValueChange={setReopenStage}>
                       <SelectTrigger aria-label={tr("crm:detail.reopen_stage")} className="h-8 text-xs sm:w-44"><SelectValue /></SelectTrigger>
-                      <SelectContent>{REOPEN_STAGES.map((s) => <SelectItem key={s} value={s}>{STAGE_LABELS[s]}</SelectItem>)}</SelectContent>
+                      <SelectContent>{openStages().map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}</SelectContent>
                     </Select>
                     <Button size="sm" variant="outline" className="h-8 text-xs" onClick={handleReopen} disabled={reopen.isPending}>
                       <RotateCcw className="mr-1 h-3.5 w-3.5" /> {tr("crm:detail.reopen")}
@@ -196,12 +183,12 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
               <Field label={tr("crm:shared.stage")}>
                 <Select
                   value={current.stage}
-                  onValueChange={(v) => setDraft((d) => ({ ...d, stage: v as CrmStage, probability: STAGE_DEFAULT_PROBABILITY[v as CrmStage], ...(v === "lost" ? {} : { lost_reason: undefined }) }))}
+                  onValueChange={(v) => setDraft((d) => ({ ...d, stage: v, probability: probability(v) ?? undefined, ...(v === "lost" ? {} : { lost_reason: undefined, lost_reason_code: undefined }) }))}
                   disabled={locked}
                 >
                   <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {CRM_STAGES.map((s) => <SelectItem key={s} value={s}>{STAGE_LABELS[s]}</SelectItem>)}
+                    {options("stage", opp.stage).map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </Field>
@@ -247,10 +234,17 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
               </Field>
             </div>
             {!closed && current.stage === "lost" && (
-              <Field label={tr("crm:detail.lost_reason")}>
-                <Input value={current.lost_reason ?? ""} maxLength={500} required={needsReason} aria-invalid={needsReason}
-                  onChange={(e) => setDraft((d) => ({ ...d, lost_reason: e.target.value }))} className="h-8 text-xs" disabled={locked} />
-              </Field>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Field label={tr("crm:detail.lost_reason")}>
+                  <Select value={current.lost_reason_code ?? ""} onValueChange={(v) => setDraft((d) => ({ ...d, lost_reason_code: v }))} disabled={locked}>
+                    <SelectTrigger aria-label={tr("crm:detail.lost_reason")} aria-invalid={needsReason} className="h-8 text-xs"><SelectValue placeholder="—" /></SelectTrigger>
+                    <SelectContent>{options("lost_reason", current.lost_reason_code).map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Field>
+                <Field label={tr("crm:detail.lost_detail")}>
+                  <Input value={current.lost_reason ?? ""} maxLength={500} onChange={(e) => setDraft((d) => ({ ...d, lost_reason: e.target.value }))} className="h-8 text-xs" disabled={locked} />
+                </Field>
+              </div>
             )}
             <Field label={tr("crm:shared.notes")}><Textarea value={current.notes ?? ""} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} rows={3} className="text-xs" disabled={locked} /></Field>
           </TabsContent>
@@ -259,14 +253,10 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
             <div className="border rounded p-2 space-y-1.5">
               <Label className="text-[11px]">{tr("crm:detail.new_activity")}</Label>
               <div className="flex flex-col gap-2 sm:flex-row">
-                <Select value={newActivity.type} onValueChange={(v) => setNewActivity((a) => ({ ...a, type: v }))}>
+                <Select value={activityType} onValueChange={(v) => setNewActivity((a) => ({ ...a, type: v }))}>
                   <SelectTrigger aria-label={tr("crm:detail.new_activity_type")} className="h-8 text-xs w-32"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="task">{tr("crm:detail.type_task")}</SelectItem>
-                    <SelectItem value="call">{tr("crm:detail.type_call")}</SelectItem>
-                    <SelectItem value="email">{tr("crm:shared.email")}</SelectItem>
-                    <SelectItem value="meeting">{tr("crm:detail.type_meeting")}</SelectItem>
-                    <SelectItem value="note">{tr("crm:detail.type_note")}</SelectItem>
+                    {activityTypes.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <Input aria-label={tr("crm:detail.subject")}
@@ -297,7 +287,7 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
               />
             </div>
 
-            <div className="max-h-60 space-y-2 overflow-y-auto sm:max-h-72">
+            <div className="space-y-2">
               {activities.length === 0 ? (
                 <p className="text-[11px] text-muted-foreground text-center py-4">{tr("crm:detail.no_activity")}</p>
               ) : activities.map((a) => (
@@ -305,7 +295,7 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
                   <div className="flex items-center gap-2 text-[11px]">
                     {a.type === "stage_change" ? <CalendarClock className="w-3 h-3 text-warning" /> : <MessageSquare className="w-3 h-3 text-muted-foreground" />}
                     <span className="font-medium">{a.subject}</span>
-                    <Badge variant="outline" className="text-[9px]">{tr(`crm:activity_type.${a.type}`, { defaultValue: a.type })}</Badge>
+                    <Badge variant="outline" className="text-[9px]">{label("activity_type", a.type)}</Badge>
                     <span className="ml-auto text-muted-foreground text-[10px]">{formatDateTime(a.created_at, undefined, undefined, true)}</span>
                   </div>
                   {a.notes && <p className="text-[11px] text-muted-foreground mt-1">{a.notes}</p>}
@@ -329,11 +319,12 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
             <p className="text-[11px] text-muted-foreground">
               {contact ? tr("crm:detail.linked_contact", { name: contact.full_name, email: contact.email ?? "—" }) : tr("crm:detail.no_linked_contact")}
             </p>
+            {contact && <Button type="button" variant="link" size="sm" className="h-8 px-0 text-xs max-md:min-h-11" onClick={() => void leave(`/crm/contacts?contact=${contact.id}`)}>{tr("crm:detail.open_contact")}</Button>}
           </TabsContent>
 
           <TabsContent value="conversion" className="space-y-3 text-xs">
             {/* Étape 1 : opportunité → devis */}
-            <section className="border rounded p-3 space-y-2">
+            <section className="border rounded p-3 space-y-2" onInput={() => setQuoteTyped(true)}>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[10px]">{tr("crm:detail.step_1")}</Badge>
                 <span className="font-medium">{tr("crm:detail.to_quote")}</span>
@@ -352,7 +343,7 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
               ) : settings === undefined ? (
                 <p className="text-[11px] text-muted-foreground">{tr("crm:shared.loading")}</p>
               ) : (
-                <CrmQuoteForm key={`${opp.currency}-${opp.amount}`} opportunity={opp} customers={customers} validityDays={settings?.quote_validity_days ?? 30} />
+                <CrmQuoteForm key={`${opp.currency}-${opp.amount}-${contact?.customer_id ?? ""}`} opportunity={opp} contactCustomerId={contact?.customer_id ?? null} customers={customers} validityDays={settings?.quote_validity_days ?? 30} />
               )}
             </section>
 
@@ -467,10 +458,10 @@ function OpportunityDetail({ opportunityId, open, onClose }: Props) {
           >
             <Trash2 className="w-3.5 h-3.5 mr-1" /> {tr("crm:shared.delete")}
           </Button>
-          <Button variant="outline" size="sm" onClick={onClose}>{tr("crm:shared.close")}</Button>
+          <Button variant="outline" size="sm" onClick={() => void leave(onClose)}>{tr("crm:shared.close")}</Button>
           <Button size="sm" onClick={handleSave} disabled={locked || Object.keys(draft).length === 0 || needsReason || upsert.isPending}>{tr("common:actions.save")}</Button>
         </DialogFooter>
-      </DialogContent>
+      </SidePanelContent>
     </Dialog>
   );
 }

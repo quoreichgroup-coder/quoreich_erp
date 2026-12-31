@@ -4,7 +4,7 @@ import {
   normalizeContactRow,
   summarizeContactRows,
   ALLOWED_CONTACT_STATUS,
-  markDuplicateContactEmails,
+  contactEmails, markDuplicateContactEmails, markExistingContactEmails,
 } from "@/lib/crm-contact-import";
 
 const CSV_OK = [
@@ -21,12 +21,21 @@ const CSV_MIXED = [
   "Status Reset,ok@example.com,not-a-status", // status corrigé en 'active'
 ].join("\n");
 
+const source = (text: string) => (text === "Site web" ? "website" : null);
+
 function parseCsv(csv: string) {
   const res = Papa.parse<Record<string, string>>(csv, { header: true, skipEmptyLines: true });
-  return res.data.map((r, i) => normalizeContactRow(r, i + 2));
+  return res.data.map((r, i) => normalizeContactRow(r, i + 2, source));
 }
 
 describe("crm-contact-import — validation des champs", () => {
+  it("range la source dans la liste de la société, et refuse une source inconnue", () => {
+    const [known, unknown, none] = parseCsv("nom,source\nAwa,Site web\nMoussa,Inventée\nFatou,");
+    expect([known.row.source, known.errors]).toEqual(["website", []]);
+    expect(unknown.errors).toEqual(["Source inconnue : Inventée"]);
+    expect([none.row.source, none.errors]).toEqual([null, []]);
+  });
+
   it("normalise les en-têtes français (nom, societe, telephone, fonction)", () => {
     const csv = "nom,societe,telephone,fonction\nAida Ba,Acme,+221700000000,CTO";
     const [row] = parseCsv(csv);
@@ -99,9 +108,15 @@ describe("crm-contact-import — récapitulatif avant import", () => {
   });
 
   it("normalizes header BOM and catches duplicate emails", () => {
-    const first = normalizeContactRow({ "\uFEFF Full_Name ": "Awa", EMAIL: "awa@example.com" }, 2);
-    const second = normalizeContactRow({ full_name: "Awa bis", email: "AWA@example.com" }, 3);
+    const first = normalizeContactRow({ "\uFEFF Full_Name ": "Awa", EMAIL: "awa@example.com" }, 2, source);
+    const second = normalizeContactRow({ full_name: "Awa bis", email: "AWA@example.com" }, 3, source);
     expect(first.errors).toEqual([]);
     expect(markDuplicateContactEmails([first, second]).every((row) => row.errors.length > 0)).toBe(true);
+  });
+
+  it("signale un e-mail déjà porté par un contact de la société", () => {
+    const existing = contactEmails([{ email: " Awa@Example.com ", full_name: "Awa Diop" }, { email: null, full_name: "Sans e-mail" }]);
+    const rows = [normalizeContactRow({ full_name: "A.", email: "awa@example.COM" }, 2, source), normalizeContactRow({ full_name: "Sans e-mail" }, 3, source)];
+    expect(markExistingContactEmails(rows, existing).map((r) => r.errors)).toEqual([["Email déjà utilisé par Awa Diop"], []]);
   });
 });
