@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { identifiants, repondreAction, RUN, surveiller, verifierSocieteE2E } from "./outils";
+import { confirmerAction, identifiants, repondreAction, RUN, surveiller, verifierSocieteE2E } from "./outils";
 
 /*
  * GL + Approvisionnement et import (audit 85, V690 à V695) : contrôles de clôture et cours de réception enregistrés et relus,
@@ -59,6 +59,15 @@ test("clôture, écritures de réception et dossier d'import clos avec un motif"
   await detail.getByTestId("import-cost-add").click();
   await expect(detail.getByTestId("import-cost-row").filter({ hasText: "Fret international" })).toContainText("sans facture");
   await expect(detail.getByTestId("purchase-entries")).toContainText("Aucune écriture");
+
+  // Retirer un frais : la réponse sans corps ne doit pas passer pour une erreur, et la liste se relit.
+  await frais.getByLabel("Type de frais").selectOption({ label: "Assurance transport" });
+  await frais.getByLabel("Montant HT (XOF)").fill("4000");
+  await detail.getByTestId("import-cost-add").click();
+  const assurance = detail.getByTestId("import-cost-row").filter({ hasText: "Assurance transport" });
+  await assurance.getByRole("button").click();
+  await confirmerAction(page);
+  await expect(assurance).toHaveCount(0);
 
   await detail.getByLabel("Statut du dossier").selectOption("closed");
   await repondreAction(page, "Envoi annulé, fret non dû");

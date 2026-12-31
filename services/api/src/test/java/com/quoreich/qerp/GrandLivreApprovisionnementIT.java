@@ -199,6 +199,9 @@ class GrandLivreApprovisionnementIT {
       assertThat(e.solde("311")).isEqualTo("23700");
       assertThat(e.val("SELECT max(abs(difference))::int::text FROM stock_account_reconciliation('2026-10-31')")).isEqualTo("0");
       assertThat(e.cloture("IMPORT_COSTS")).startsWith("pass");
+      // 6 000 facturés, 2 000 d'avoir, puis 900 et 1 200 d'avoir en complément.
+      assertThat(e.val("SELECT actual::int::text FROM import_file_cost_comparison WHERE import_file_id = '" + FILE + "' AND code = 'FRET'")).isEqualTo("3700");
+      assertThat(e.val("SELECT count(*)::text FROM purchase_document_entries('receipt', '" + GR + "')")).isEqualTo("2");
       assertThat(e.val("SELECT count(*)::text FROM purchase_document_entries('import_file', '" + FILE + "')")).isEqualTo("2");
       e.refus("SELECT reverse_journal_entry(journal_entry_id, '2026-10-30', 'Essai') FROM import_file_adjustments LIMIT 1", "complément de frais d'approche");
     }

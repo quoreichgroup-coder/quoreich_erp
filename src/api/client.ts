@@ -89,22 +89,26 @@ export async function apiGet<T>(path: string, options: Pick<RequestInit, "signal
   return (await authorizedFetch(path, options)).json() as Promise<T>;
 }
 
+/** Une écriture peut répondre sans corps (204, ou 200 vide) : elle a réussi, il n'y a rien à lire. */
+async function written<T>(response: Response): Promise<T> {
+  if (response.status === 204 || response.headers?.get("content-length") === "0") return undefined as T;
+  return (await response.json()) as T;
+}
+
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  return (await authorizedFetch(path, { method: "POST", body: JSON.stringify(body) })).json() as Promise<T>;
+  return written<T>(await authorizedFetch(path, { method: "POST", body: JSON.stringify(body) }));
 }
 
 export async function apiPut<T>(path: string, body: unknown): Promise<T> {
-  return (await authorizedFetch(path, { method: "PUT", body: JSON.stringify(body) })).json() as Promise<T>;
+  return written<T>(await authorizedFetch(path, { method: "PUT", body: JSON.stringify(body) }));
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  return (await authorizedFetch(path, { method: "PATCH", body: JSON.stringify(body) })).json() as Promise<T>;
+  return written<T>(await authorizedFetch(path, { method: "PATCH", body: JSON.stringify(body) }));
 }
 
 export async function apiDelete<T>(path: string): Promise<T> {
-  const response = await authorizedFetch(path, { method: "DELETE" });
-  // 204 : pas de corps (suppressions des modules portés aux lots 3 à 5).
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  return written<T>(await authorizedFetch(path, { method: "DELETE" }));
 }
 
 /** Télécharge un fichier servi par l'API (un simple lien ne porte pas le jeton de session). */

@@ -338,3 +338,14 @@ CREATE INDEX import_file_allocations_cost ON public.import_file_allocations (cos
 CREATE INDEX import_file_allocations_gr_line ON public.import_file_allocations (gr_line_id);
 
 SELECT public.install_tenant_isolation_triggers();
+
+-- Estimé et réel par type de frais : factures et avoirs arrivés après la répartition compris.
+CREATE OR REPLACE VIEW public.import_file_cost_comparison WITH (security_invoker = true) AS
+SELECT c.tenant_id, c.import_file_id, t.id AS cost_type_id, t.code, t.label,
+       COALESCE(sum(c.amount) FILTER (WHERE c.is_estimate), 0::numeric) AS estimated,
+       COALESCE(sum(c.amount) FILTER (WHERE NOT c.is_estimate), 0::numeric) AS actual,
+       COALESCE(sum(c.amount) FILTER (WHERE NOT c.is_estimate), 0::numeric) - COALESCE(sum(c.amount) FILTER (WHERE c.is_estimate), 0::numeric) AS variance
+  FROM (SELECT x.tenant_id, x.import_file_id, x.cost_type_id, x.amount, x.is_estimate FROM public.import_file_costs x
+        UNION ALL SELECT a.tenant_id, a.import_file_id, a.cost_type_id, a.amount, false FROM public.import_file_adjustments a) c
+  JOIN public.landed_cost_types t ON t.id = c.cost_type_id
+ GROUP BY c.tenant_id, c.import_file_id, t.id, t.code, t.label;

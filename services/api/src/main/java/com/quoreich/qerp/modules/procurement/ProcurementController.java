@@ -409,8 +409,8 @@ public class ProcurementController {
 
   @PostMapping("/import-costs/{id}/resolve")
   @Operation(operationId = "resolveImportCostDuplicate", summary = "Remplacer le frais saisi par la facture, ou garder les deux (V691)")
-  public void resolveImportCostDuplicate(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
-    sql.call("resolve_import_cost_duplicate", args("_id", id, "_replace", Boolean.TRUE.equals(b.get("replace"))));
+  public JsonNode resolveImportCostDuplicate(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
+    return sql.call("resolve_import_cost_duplicate", args("_id", id, "_replace", Boolean.TRUE.equals(b.get("replace"))));
   }
 
   @GetMapping("/import-files/{id}/cost-adjustments")
