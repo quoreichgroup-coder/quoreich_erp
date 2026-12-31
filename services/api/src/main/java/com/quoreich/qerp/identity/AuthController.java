@@ -55,20 +55,45 @@ public class AuthController {
   private final IdentityStore store;
   private final IdentitySettings settings;
   private final JwtEncoder encoder;
+  private final AttemptLimiter limiter;
   private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(10);
 
-  public AuthController(IdentityStore store, IdentitySettings settings, JwtEncoder encoder) {
+  public AuthController(IdentityStore store, IdentitySettings settings, JwtEncoder encoder, AttemptLimiter limiter) {
     this.store = store;
     this.settings = settings;
     this.encoder = encoder;
+    this.limiter = limiter;
   }
 
-  private static ResponseEntity<Object> refus(HttpStatus status, String code, String message) {
+  static ResponseEntity<Object> refus(HttpStatus status, String code, String message) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("code", status.value());
     body.put("error_code", code);
     body.put("msg", message);
     return ResponseEntity.status(status).body(body);
+  }
+
+  /** Même réponse pour toute adresse, connue ou non : elle ne dit rien de l'existence d'un compte. */
+  static ResponseEntity<Object> tooMany(long seconds) {
+    ResponseEntity<Object> r = refus(HttpStatus.TOO_MANY_REQUESTS, "over_request_rate_limit", "Trop de tentatives : réessayez dans quelques minutes");
+    return ResponseEntity.status(r.getStatusCode()).header("Retry-After", String.valueOf(seconds)).body(r.getBody());
+  }
+
+  private ResponseEntity<Object> weak(String reason) {
+    ResponseEntity<Object> r = refus(HttpStatus.UNPROCESSABLE_ENTITY, "weak_password", switch (reason) {
+      case "too_short" -> "Mot de passe trop court : au moins " + settings.passwordMinLength() + " caractères";
+      case "too_long" -> "Mot de passe trop long : 72 octets au plus";
+      case "contains_email" -> "Le mot de passe ne doit pas contenir votre adresse";
+      default -> "Mot de passe trop courant : choisissez-en un plus difficile à deviner";
+    });
+    if (r.getBody() instanceof Map<?, ?> m) {
+      Map<String, Object> body = new LinkedHashMap<>();
+      m.forEach((k, v) -> body.put(String.valueOf(k), v));
+      // Forme attendue par supabase-js pour un mot de passe faible.
+      body.put("weak_password", Map.of("reasons", List.of(reason)));
+      return ResponseEntity.status(r.getStatusCode()).body(body);
+    }
+    return r;
   }
 
   static String sha256(String s) {
@@ -79,13 +104,13 @@ public class AuthController {
     }
   }
 
-  private static String randomToken() {
+  static String randomToken() {
     byte[] b = new byte[32];
     RANDOM.nextBytes(b);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
   }
 
-  private static String str(Map<String, Object> b, String k) {
+  static String str(Map<String, Object> b, String k) {
     Object v = b == null ? null : b.get(k);
     return v == null ? null : String.valueOf(v);
   }
@@ -101,7 +126,9 @@ public class AuthController {
     u.put("email_confirmed_at", a.get("email_confirmed_at"));
     u.put("confirmed_at", a.get("email_confirmed_at"));
     u.put("last_sign_in_at", a.get("last_sign_in_at"));
-    u.put("app_metadata", Map.of("provider", "email", "providers", List.of("email")));
+    u.put("app_metadata", Map.of("provider", "email", "providers", List.of("email"),
+        "must_change_password", Boolean.TRUE.equals(a.get("must_change_password"))));
+    if (settings.mfaEnabled()) u.put("factors", store.factors(userId));
     Map<String, Object> meta = new LinkedHashMap<>();
     if (a.get("full_name") != null) meta.put("full_name", a.get("full_name"));
     u.put("user_metadata", meta);
@@ -111,20 +138,32 @@ public class AuthController {
     return u;
   }
 
-  private Map<String, Object> session(UUID userId, String email, UUID sessionId, String refreshToken) {
+  Map<String, Object> session(UUID userId, String email, UUID sessionId, String refreshToken) {
     Instant now = Instant.now();
     Instant exp = now.plus(settings.accessTokenMinutes(), ChronoUnit.MINUTES);
-    JwtClaimsSet claims = JwtClaimsSet.builder().issuer(settings.issuer()).subject(userId.toString()).audience(List.of("authenticated"))
+    Map<String, Object> user = user(userId);
+    JwtClaimsSet.Builder claims = JwtClaimsSet.builder().issuer(settings.issuer()).subject(userId.toString()).audience(List.of("authenticated"))
         .issuedAt(now).expiresAt(exp).claim("role", "authenticated").claim("email", email).claim("session_id", sessionId.toString())
-        .claim("aal", "aal1").claim("amr", List.of(Map.of("method", "password", "timestamp", now.getEpochSecond()))).build();
-    String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.ES256).type("JWT").build(), claims)).getTokenValue();
+        .claim("amr", List.of(Map.of("method", "password", "timestamp", now.getEpochSecond())));
+    if (settings.mfaEnabled()) {
+      Instant mfa = store.sessionMfa(sessionId);
+      claims.claim("aal", mfa == null ? "aal1" : "aal2");
+      if (mfa != null) {
+        claims.claim("amr", List.of(Map.of("method", "totp", "timestamp", mfa.getEpochSecond()),
+            Map.of("method", "password", "timestamp", now.getEpochSecond())));
+      }
+    }
+    if (user != null && user.get("app_metadata") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("must_change_password"))) {
+      claims.claim(IdentityConfig.PASSWORD_CHANGE, true);
+    }
+    String token = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.ES256).type("JWT").build(), claims.build())).getTokenValue();
     Map<String, Object> s = new LinkedHashMap<>();
     s.put("access_token", token);
     s.put("token_type", "bearer");
     s.put("expires_in", settings.accessTokenMinutes() * 60);
     s.put("expires_at", exp.getEpochSecond());
     s.put("refresh_token", refreshToken);
-    s.put("user", user(userId));
+    s.put("user", user);
     return s;
   }
 
@@ -156,40 +195,61 @@ public class AuthController {
     }
     email = email.trim().toLowerCase();
     String ip = request.getRemoteAddr();
+    String fromAddress = "ip:" + ip;
+    String fromAccount = "compte:" + sha256(email) + ":" + ip;
+    long wait = limiter.acquire(fromAddress, settings.attemptsPerAddress(), settings.lockMinutes());
+    if (wait == 0) {
+      wait = limiter.acquire(fromAccount, settings.attemptsPerAccountAndAddress(), settings.lockMinutes());
+      if (wait > 0) limiter.release(fromAddress);
+    }
+    if (wait > 0) return tooMany(wait);
+
     IdentityStore.Login l = store.lookup(email);
-    if (l == null) {
-      bcrypt.matches(password, DUMMY_HASH);
-      store.loginResult(email, null, "login_unknown", settings.maxFailedAttempts(), settings.lockMinutes(), ip);
-      return refus(HttpStatus.BAD_REQUEST, "invalid_credentials", "Adresse ou mot de passe incorrect");
-    }
-    if (l.lockedUntil() != null && l.lockedUntil().isAfter(Instant.now())) {
-      store.loginResult(email, l.userId(), "login_locked", settings.maxFailedAttempts(), settings.lockMinutes(), ip);
-      return refus(HttpStatus.BAD_REQUEST, "user_locked", "Compte verrouillé après plusieurs échecs : réessayez dans quelques minutes");
-    }
-    if (!bcrypt.matches(password, l.passwordHash())) {
-      store.loginResult(email, l.userId(), "login_failed", settings.maxFailedAttempts(), settings.lockMinutes(), ip);
-      return refus(HttpStatus.BAD_REQUEST, "invalid_credentials", "Adresse ou mot de passe incorrect");
-    }
-    if (l.disabled()) {
-      store.loginResult(email, l.userId(), "login_disabled", settings.maxFailedAttempts(), settings.lockMinutes(), ip);
-      return refus(HttpStatus.BAD_REQUEST, "user_banned", "Compte désactivé : contactez l'administrateur");
-    }
-    if (!l.confirmed()) return refus(HttpStatus.BAD_REQUEST, "email_not_confirmed", "Adresse non confirmée");
-    store.loginResult(email, l.userId(), "login", settings.maxFailedAttempts(), settings.lockMinutes(), ip);
+    // Toujours une comparaison bcrypt, compte inconnu ou verrouillé compris : même durée, même réponse.
+    boolean matches = bcrypt.matches(password.getBytes(StandardCharsets.UTF_8).length > 72 ? "" : password, l == null ? DUMMY_HASH : l.passwordHash());
+    String outcome = l == null ? "login_unknown"
+        : l.lockedUntil() != null && l.lockedUntil().isAfter(Instant.now()) ? "login_locked"
+        : !matches ? "login_failed"
+        : l.disabled() ? "login_disabled" : "login";
+    if ("login".equals(outcome) && !l.confirmed()) return refus(HttpStatus.BAD_REQUEST, "email_not_confirmed", "Adresse non confirmée");
+    store.loginResult(email, l == null ? null : l.userId(), outcome, settings.maxFailedAttempts(), settings.lockMinutes(), ip);
+    // « Désactivé » n'est dit qu'à qui connaît le mot de passe ; un verrou n'est pas annoncé, l'écran rappelle l'attente.
+    if ("login_disabled".equals(outcome)) return refus(HttpStatus.BAD_REQUEST, "user_banned", "Compte désactivé : contactez l'administrateur");
+    if (!"login".equals(outcome)) return refus(HttpStatus.BAD_REQUEST, "invalid_credentials", "Adresse ou mot de passe incorrect");
+    limiter.release(fromAddress);
+    limiter.reset(fromAccount);
     return ResponseEntity.ok(newSession(l.userId(), l.email()));
+  }
+
+  @GetMapping("/auth/v1/settings")
+  @Operation(operationId = "authSettings", summary = "Réglages publics de la connexion (inscription, e-mail, longueur du mot de passe)")
+  public ResponseEntity<Object> settings() {
+    Map<String, Object> s = new LinkedHashMap<>();
+    // Premier compte de l'installation : aucun code à demander.
+    s.put("disable_signup", !settings.signupEnabled() && !store.signupAllowed(null));
+    s.put("mailer_autoconfirm", true);
+    s.put("external", Map.of("email", true));
+    // Propres à QERP : l'écran n'annonce que ce que l'installation sait faire.
+    s.put("password_min_length", settings.passwordMinLength());
+    s.put("email_recovery", false);
+    return ResponseEntity.ok(s);
   }
 
   @PostMapping("/auth/v1/signup")
   @Operation(operationId = "authSignup", summary = "Créer un compte (sans société ; rattachement par création ou invitation)")
-  public ResponseEntity<Object> signup(@RequestBody Map<String, Object> b) {
-    if (!settings.signupEnabled()) return refus(HttpStatus.FORBIDDEN, "signup_disabled", "Inscription fermée : demandez une invitation à l'administrateur");
+  public ResponseEntity<Object> signup(@RequestBody Map<String, Object> b, HttpServletRequest request) {
+    long wait = limiter.acquire("inscription:" + request.getRemoteAddr(), settings.signupsPerAddress(), 60);
+    if (wait > 0) return tooMany(wait);
+    Map<?, ?> data = b.get("data") instanceof Map<?, ?> d ? d : Map.of();
+    if (!settings.signupEnabled() && !store.signupAllowed(data.get("invitation_code") == null ? null : String.valueOf(data.get("invitation_code")))) {
+      return refus(HttpStatus.FORBIDDEN, "signup_disabled", "Inscription sur invitation : demandez un code à l'administrateur de votre société");
+    }
     String email = str(b, "email");
     String password = str(b, "password");
     if (email == null || !email.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) return refus(HttpStatus.BAD_REQUEST, "validation_failed", "Adresse e-mail invalide");
-    if (password == null || password.length() < settings.passwordMinLength()) {
-      return refus(HttpStatus.UNPROCESSABLE_ENTITY, "weak_password", "Mot de passe trop court : au moins " + settings.passwordMinLength() + " caractères");
-    }
-    String fullName = b.get("data") instanceof Map<?, ?> d && d.get("full_name") != null ? String.valueOf(d.get("full_name")) : null;
+    String reason = PasswordPolicy.refusal(password == null ? "" : password, email, settings.passwordMinLength());
+    if (reason != null) return weak(reason);
+    String fullName = data.get("full_name") == null ? null : String.valueOf(data.get("full_name"));
     UUID id = UUID.randomUUID();
     try {
       store.createAccount(id, email.trim().toLowerCase(), bcrypt.encode(password), fullName);
@@ -219,9 +279,24 @@ public class AuthController {
     UUID userId = UUID.fromString(jwt.getSubject());
     String password = str(b, "password");
     if (password != null) {
-      if (password.length() < settings.passwordMinLength()) {
-        return refus(HttpStatus.UNPROCESSABLE_ENTITY, "weak_password", "Mot de passe trop court : au moins " + settings.passwordMinLength() + " caractères");
+      // Le mot de passe seul ne suffit pas à changer le mot de passe d'un compte qui a un second facteur.
+      if (store.mfaBlocked() && store.factors(userId).stream().anyMatch(f -> "verified".equals(f.get("status")))) {
+        return refus(HttpStatus.FORBIDDEN, "insufficient_aal", "Confirmez d'abord votre identité avec un code");
       }
+      // Une session laissée ouverte ne suffit pas pour prendre le compte : le mot de passe actuel est exigé.
+      String current = str(b, "current_password");
+      if (current == null || current.isEmpty()) return refus(HttpStatus.BAD_REQUEST, "current_password_required", "Mot de passe actuel requis");
+      String key = "changement:" + userId;
+      long wait = limiter.acquire(key, settings.attemptsPerAccountAndAddress(), settings.lockMinutes());
+      if (wait > 0) return tooMany(wait);
+      IdentityStore.Login l = store.lookup(jwt.getClaimAsString("email"));
+      if (l == null || !userId.equals(l.userId()) || current.getBytes(StandardCharsets.UTF_8).length > 72 || !bcrypt.matches(current, l.passwordHash())) {
+        return refus(HttpStatus.BAD_REQUEST, "current_password_invalid", "Mot de passe actuel incorrect");
+      }
+      limiter.reset(key);
+      if (password.equals(current)) return refus(HttpStatus.UNPROCESSABLE_ENTITY, "same_password", "Choisissez un mot de passe différent de l'actuel");
+      String reason = PasswordPolicy.refusal(password, l.email(), settings.passwordMinLength());
+      if (reason != null) return weak(reason);
       store.setPassword(userId, bcrypt.encode(password), IdentityConfig.uuid(jwt.getClaimAsString("session_id")));
     }
     return ResponseEntity.ok(user(userId));
@@ -239,7 +314,7 @@ public class AuthController {
   }
 
   @PostMapping("/api/v1/identity/members/{userId}/temporary-password")
-  @Operation(operationId = "setTemporaryPassword", summary = "Mot de passe provisoire d'un membre de la société (administrateur) ; affiché une seule fois")
+  @Operation(operationId = "setTemporaryPassword", summary = "Mot de passe provisoire d'un membre de la société (administrateur) ; affiché une seule fois, à remplacer à la première connexion")
   public ResponseEntity<Object> temporaryPassword(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID userId) {
     String password = randomToken().substring(0, 16);
     store.adminReset(UUID.fromString(jwt.getSubject()), userId, bcrypt.encode(password));

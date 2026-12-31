@@ -39,6 +39,9 @@ public class IdentityConfig {
   /** Routes publiques de connexion : on n'y lit aucun porteur (supabase-js y envoie sa clé publique, qui n'est pas un jeton). */
   static final List<String> PUBLIC_AUTH = List.of("/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/settings");
 
+  /** Revendication d'un jeton émis pour un mot de passe provisoire : il ne sert qu'à le remplacer (V700). */
+  public static final String PASSWORD_CHANGE = "qerp_password_change";
+
   @Bean
   ECKey qerpSigningKey(IdentitySettings settings) {
     return SigningKey.loadOrCreate(settings.keyFile());

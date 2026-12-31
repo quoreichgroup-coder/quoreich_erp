@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "680";
+  private static final String DERNIERE_MIGRATION = "701";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -529,6 +529,7 @@ class SchemaMigrationIT {
           "procurement_recall", "ap_invoice_recall", // V615
           "po_line_open", "close_purchase_order", "reopen_purchase_order", // V618
           "landed_cost_estimate", "supplier_overview", // V623
+          "mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable", "mfa_admin_reset", "security_settings", "set_mfa_policy", // V701
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
@@ -1111,6 +1112,7 @@ class SchemaMigrationIT {
       Set.of(
           // V660 — portail fournisseur.
           "purchase_portal_settings/Lecture société", "purchase_portal_submissions/Lecture habilitée",
+          "profiles/Second facteur donné", "notification_preferences/Second facteur donné", // V701
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_providers/Lecture commune", "shipment_trackings/Lecture société",
           // V653 à V655 — contrats fournisseurs et évaluation.

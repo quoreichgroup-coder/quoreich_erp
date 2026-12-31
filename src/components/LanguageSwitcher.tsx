@@ -3,7 +3,6 @@ import { Languages } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLanguageContext, useSetMyLanguage } from "@/hooks/use-language";
 import { SUPPORTED_LANGUAGES, isSupportedLanguage, switchLanguage } from "@/i18n";
-import { errorText } from "@/i18n/errors";
 import { cn } from "@/lib/utils";
 
 type SwitchProps = { className?: string; allowed: readonly string[]; busy?: boolean; onChoose: (language: string) => void };
@@ -51,6 +50,7 @@ export function AccountLanguageSwitch({ className }: { className?: string }) {
       await switchLanguage(language);
     } catch (error) {
       // sonner reste hors du premier écran : chargé seulement en cas d'erreur.
+      const { errorText } = await import("@/i18n/errors"); // au besoin seulement : hors du premier chargement
       const message = errorText(error);
       void import("sonner").then(({ toast }) => toast.error(message));
     }

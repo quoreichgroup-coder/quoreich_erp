@@ -385,6 +385,7 @@
   },
   "account": {
     "menu": "User account",
+    "password": "Account security",
     "appearance": "Appearance",
     "sign_out": "Sign out",
     "admin": "Admin"
@@ -992,13 +993,13 @@
     "hide": "Hide password",
     "show": "Show password",
     "mismatch": "The passwords do not match",
-    "too_short": "The password must contain at least 6 characters",
     "updated": "Password updated!",
     "link_unavailable": "Recovery link unavailable",
     "link_invalid": "This link is invalid or has expired. Request a new link from the sign-in page.",
+    "request_new_link": "Request a new link",
     "back_to_sign_in": "Back to sign-in",
     "new": "New password",
-    "new_hint": "Choose a password of at least 6 characters.",
+    "new_hint": "Choose a password you do not use anywhere else.",
     "confirm": "Confirm password",
     "updating": "Updating...",
     "update": "Update password"

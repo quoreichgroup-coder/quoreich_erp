@@ -385,6 +385,7 @@
   },
   "account": {
     "menu": "Compte utilisateur",
+    "password": "Sécurité du compte",
     "appearance": "Apparence",
     "sign_out": "Déconnexion",
     "admin": "Admin"
@@ -992,13 +993,13 @@
     "hide": "Masquer le mot de passe",
     "show": "Afficher le mot de passe",
     "mismatch": "Les mots de passe ne correspondent pas",
-    "too_short": "Le mot de passe doit contenir au moins 6 caractères",
     "updated": "Mot de passe mis à jour !",
     "link_unavailable": "Lien de récupération indisponible",
     "link_invalid": "Ce lien est invalide ou a expiré. Demandez un nouveau lien depuis la connexion.",
+    "request_new_link": "Demander un nouveau lien",
     "back_to_sign_in": "Retour à la connexion",
     "new": "Nouveau mot de passe",
-    "new_hint": "Choisissez un mot de passe d’au moins 6 caractères.",
+    "new_hint": "Choisissez un mot de passe que vous n’utilisez nulle part ailleurs.",
     "confirm": "Confirmer le mot de passe",
     "updating": "Mise à jour...",
     "update": "Mettre à jour le mot de passe"
