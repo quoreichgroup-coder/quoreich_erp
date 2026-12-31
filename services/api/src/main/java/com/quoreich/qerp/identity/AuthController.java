@@ -65,7 +65,7 @@ public class AuthController {
     this.limiter = limiter;
   }
 
-  private static ResponseEntity<Object> refus(HttpStatus status, String code, String message) {
+  static ResponseEntity<Object> refus(HttpStatus status, String code, String message) {
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("code", status.value());
     body.put("error_code", code);
@@ -74,7 +74,7 @@ public class AuthController {
   }
 
   /** Même réponse pour toute adresse, connue ou non : elle ne dit rien de l'existence d'un compte. */
-  private static ResponseEntity<Object> tooMany(long seconds) {
+  static ResponseEntity<Object> tooMany(long seconds) {
     ResponseEntity<Object> r = refus(HttpStatus.TOO_MANY_REQUESTS, "over_request_rate_limit", "Trop de tentatives : réessayez dans quelques minutes");
     return ResponseEntity.status(r.getStatusCode()).header("Retry-After", String.valueOf(seconds)).body(r.getBody());
   }
@@ -104,13 +104,13 @@ public class AuthController {
     }
   }
 
-  private static String randomToken() {
+  static String randomToken() {
     byte[] b = new byte[32];
     RANDOM.nextBytes(b);
     return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
   }
 
-  private static String str(Map<String, Object> b, String k) {
+  static String str(Map<String, Object> b, String k) {
     Object v = b == null ? null : b.get(k);
     return v == null ? null : String.valueOf(v);
   }
@@ -128,6 +128,7 @@ public class AuthController {
     u.put("last_sign_in_at", a.get("last_sign_in_at"));
     u.put("app_metadata", Map.of("provider", "email", "providers", List.of("email"),
         "must_change_password", Boolean.TRUE.equals(a.get("must_change_password"))));
+    if (settings.mfaEnabled()) u.put("factors", store.factors(userId));
     Map<String, Object> meta = new LinkedHashMap<>();
     if (a.get("full_name") != null) meta.put("full_name", a.get("full_name"));
     u.put("user_metadata", meta);
@@ -137,13 +138,21 @@ public class AuthController {
     return u;
   }
 
-  private Map<String, Object> session(UUID userId, String email, UUID sessionId, String refreshToken) {
+  Map<String, Object> session(UUID userId, String email, UUID sessionId, String refreshToken) {
     Instant now = Instant.now();
     Instant exp = now.plus(settings.accessTokenMinutes(), ChronoUnit.MINUTES);
     Map<String, Object> user = user(userId);
     JwtClaimsSet.Builder claims = JwtClaimsSet.builder().issuer(settings.issuer()).subject(userId.toString()).audience(List.of("authenticated"))
         .issuedAt(now).expiresAt(exp).claim("role", "authenticated").claim("email", email).claim("session_id", sessionId.toString())
-        .claim("aal", "aal1").claim("amr", List.of(Map.of("method", "password", "timestamp", now.getEpochSecond())));
+        .claim("amr", List.of(Map.of("method", "password", "timestamp", now.getEpochSecond())));
+    if (settings.mfaEnabled()) {
+      Instant mfa = store.sessionMfa(sessionId);
+      claims.claim("aal", mfa == null ? "aal1" : "aal2");
+      if (mfa != null) {
+        claims.claim("amr", List.of(Map.of("method", "totp", "timestamp", mfa.getEpochSecond()),
+            Map.of("method", "password", "timestamp", now.getEpochSecond())));
+      }
+    }
     if (user != null && user.get("app_metadata") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("must_change_password"))) {
       claims.claim(IdentityConfig.PASSWORD_CHANGE, true);
     }
@@ -270,6 +279,10 @@ public class AuthController {
     UUID userId = UUID.fromString(jwt.getSubject());
     String password = str(b, "password");
     if (password != null) {
+      // Le mot de passe seul ne suffit pas à changer le mot de passe d'un compte qui a un second facteur.
+      if (store.mfaBlocked() && store.factors(userId).stream().anyMatch(f -> "verified".equals(f.get("status")))) {
+        return refus(HttpStatus.FORBIDDEN, "insufficient_aal", "Confirmez d'abord votre identité avec un code");
+      }
       // Une session laissée ouverte ne suffit pas pour prendre le compte : le mot de passe actuel est exigé.
       String current = str(b, "current_password");
       if (current == null || current.isEmpty()) return refus(HttpStatus.BAD_REQUEST, "current_password_required", "Mot de passe actuel requis");

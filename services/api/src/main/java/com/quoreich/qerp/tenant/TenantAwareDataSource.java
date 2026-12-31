@@ -87,8 +87,8 @@ public class TenantAwareDataSource extends DelegatingDataSource {
   /**
    * Revendications transmises à {@code auth.jwt()}.
    *
-   * <p>Les deux valeurs sont des {@link UUID} : leur représentation textuelle est
-   * la forme canonique à 36 caractères, sans guillemet ni antislash possible. Le
+   * <p>Les identifiants sont des {@link UUID} : leur représentation textuelle est
+   * la forme canonique à 36 caractères, sans guillemet ni antislash possible ; {@code aal} est contrôlé par {@link TenantPrincipal}. Le
    * JSON ne peut donc pas être rompu par ces valeurs — et il est de toute façon
    * transmis en paramètre lié, pas concaténé dans la requête.
    *
@@ -110,6 +110,12 @@ public class TenantAwareDataSource extends DelegatingDataSource {
               // ferait croire à une revendication qui n'existe pas.
               if (principal.tenantId() != null) {
                 json.append(",\"tenant_id\":\"").append(principal.tenantId()).append('"');
+              }
+              if (principal.aal() != null) {
+                json.append(",\"aal\":\"").append(principal.aal()).append('"');
+              }
+              if (principal.sessionId() != null) {
+                json.append(",\"session_id\":\"").append(principal.sessionId()).append('"');
               }
               return json.append('}').toString();
             })

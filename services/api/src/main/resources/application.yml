@@ -148,6 +148,10 @@ qerp:
     # Fermée par défaut : on s'inscrit avec un code d'invitation ; seul le premier compte de l'installation est libre.
     signup-enabled: ${QERP_IDENTITY_SIGNUP_ENABLED:false}
     password-min-length: ${QERP_IDENTITY_PASSWORD_MIN_LENGTH:12}
+    # Double authentification. Chez un client elle reste active ici, et la règle se choisit par société dans l'application.
+    mfa-enabled: ${QERP_IDENTITY_MFA_ENABLED:true}
+    # Clé qui chiffre les secrets des applications d'authentification : à sauvegarder avec la clé de signature.
+    mfa-key-file: ${QERP_IDENTITY_MFA_KEY_FILE:./data/identity/mfa.key}
 
 springdoc:
   api-docs:

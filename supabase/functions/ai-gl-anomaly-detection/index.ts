@@ -53,9 +53,9 @@ Deno.serve(async (req) => {
         });
       }
       userId = user.id;
-      const { data: profile } = await supaUser
-        .from("profiles").select("tenant_id").eq("id", user.id).single();
-      tenantId = profile?.tenant_id ?? null;
+      // Par la fonction de contrôle, pas par le profil : elle ne rend rien tant que le second facteur dû n'est pas donné (V701).
+      const { data: tenant } = await supaUser.rpc("get_user_tenant_id", { _user_id: user.id });
+      tenantId = tenant ?? null;
     }
 
     if (!tenantId) {

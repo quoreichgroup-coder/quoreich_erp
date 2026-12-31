@@ -25,6 +25,7 @@ import { ModulePostingSettings } from "@/components/AccountSets";
 import { AnalyticAxesPanel } from "@/components/AnalyticAxesPanel";
 import { TaxCodesPanel } from "@/components/TaxCodesPanel";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
+import { SecuritySettingsPanel } from "@/components/SecuritySettingsPanel";
 import { AiSchedulesSettings } from "@/components/AiSchedulesSettings";
 import { FiscalCalendarPanel } from "@/components/FiscalCalendarPanel";
 import { ApprovalCircuitsHub, AuditJournalsHub, ChartOfAccountsHub } from "@/components/SettingsHubs";
@@ -56,6 +57,7 @@ const tabs = [
   { id: "payment", label: "Conditions de paiement", icon: CreditCard },
   { id: "workflow", label: "Circuits d'approbation", icon: GitBranch },
   { id: "roles", label: "Rôles et autorisations", icon: Users },
+  { id: "security", label: "Sécurité des accès", icon: Shield },
   { id: "capabilities", label: "Fonctionnalités par module", icon: ToggleRight },
   { id: "audit", label: "Audit et journaux", icon: ShieldCheck },
   { id: "ai", label: "Planification IA", icon: Bot },
@@ -140,6 +142,8 @@ const Settings = () => {
           {activeTab === "workflow" && <ApprovalCircuitsHub />}
 
           {activeTab === "roles" && <AuthorizationsPanel />}
+
+          {activeTab === "security" && <div className="max-w-4xl"><SecuritySettingsPanel /></div>}
 
           {activeTab === "capabilities" && <div className="max-w-5xl"><CapabilitiesPanel /></div>}
 
