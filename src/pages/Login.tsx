@@ -156,6 +156,7 @@ export default function Login() {
           onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
           {mode === "login" ? t("signup.title") : t("login.action")}
         </Button>
+        {mode === "login" && <p className="basis-full pt-2 text-xs leading-relaxed text-muted-foreground">{t("help")}</p>}
       </CardFooter>
     </Card>
   </AuthShell>;
