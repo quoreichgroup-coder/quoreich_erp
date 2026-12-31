@@ -16,8 +16,8 @@ import { useEmployees, useHrPayrollSettings, usePayrollRuns } from "@/hooks/use-
 import { PayrollPayableBalances } from "@/components/PayrollPayableBalances";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import {
-  FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile,
-  useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch,
+  FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile, usePaymentProposal,
+  useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch, type PaymentRecovery,
   useCancelPayrollSalaryAdvance, useDecidePayrollSalaryAdvance, usePayPayrollSalaryAdvance, usePayrollSalaryAdvances,
   useProposePayrollSalaryAdvanceRecovery, useRequestPayrollSalaryAdvance, useReversePayrollSalaryAdvance,
 } from "@/hooks/use-hr-payments";
@@ -151,9 +151,16 @@ function BatchesTab({ canPrepare, canApprove }: { canPrepare: boolean; canApprov
   const payers = (accounts as { id: string; name: string; currency: string; account_type: string; is_active: boolean }[])
     .filter((a) => a.is_active && ["bank", "cash", "mobile_money"].includes(a.account_type));
   const payer = payers.find((a) => a.id === form.bank_account_id);
+  const proposal = usePaymentProposal(form.run_id);
+  const [recoveries, setRecoveries] = useState<Record<string, string>>({});
   const isBank = (payer?.account_type ?? "bank") === "bank";
   // Le compte choisi fixe le mode du lot : seul un compte bancaire avec un format produit un fichier de virement.
   const method = payer ? batchPaymentMethod(payer.account_type, isBank && !!form.profile_id) : null;
+  // Seuls les salariés réglés par ce mode entrent dans le lot.
+  const overpaid = (proposal.data ?? []).filter((r) => !method || r.payment_method === method);
+  const recoveryOf = (r: PaymentRecovery) => Number(recoveries[`${form.run_id}:${r.employee_id}`] ?? r.proposed);
+  const recoveryValid = overpaid.every((r) => { const v = recoveryOf(r); return Number.isFinite(v) && v >= 0 && v <= r.proposed; });
+  const runCurrency = posted.find((r) => r.id === form.run_id)?.payroll_currency_code ?? "";
   return <section className="space-y-3">
     {canPrepare && <div className="grid gap-3 rounded-md border border-border bg-card p-3 sm:grid-cols-3 lg:grid-cols-6">
       <Select label={tr("hr:hr_payments.cycle_comptabilise")} value={form.run_id} onChange={(v) => setForm({ ...form, run_id: v })}
@@ -164,10 +171,23 @@ function BatchesTab({ canPrepare, canApprove }: { canPrepare: boolean; canApprov
         options={profiles.filter((p) => p.active).map((p) => [p.id!, `${p.label}${p.bank_name ? ` · ${p.bank_name}` : ""}`])} />}
       <Field label={tr("hr:hr_payments.date_de_paiement")} type="date" value={form.payment_date} onChange={(v) => setForm({ ...form, payment_date: v })} />
       <Field label={tr("hr:hr_payments.reference_facultative")} value={form.reference} onChange={(v) => setForm({ ...form, reference: v })} />
-      <div className="pt-5"><Button size="sm" disabled={!form.run_id || !method || !form.payment_date || create.isPending}
-        onClick={() => create.mutate({ ...form, profile_id: method === "bank_transfer" ? form.profile_id : null, reference: form.reference || null })}>{tr("hr:hr_payments.preparer_le_lot")}</Button></div>
+      <div className="pt-5"><Button size="sm" disabled={!form.run_id || !method || !form.payment_date || create.isPending || proposal.isLoading || !recoveryValid}
+        onClick={() => create.mutate({ ...form, profile_id: method === "bank_transfer" ? form.profile_id : null, reference: form.reference || null,
+          recoveries: proposal.data ? overpaid.map((r) => ({ employee_id: r.employee_id, amount: recoveryOf(r) })) : null })}>{tr("hr:hr_payments.preparer_le_lot")}</Button></div>
       {method && <p className="text-[11px] text-muted-foreground sm:col-span-3 lg:col-span-6">{tr("hr:hr_payments.lot")}{" "}{paymentMethodLabel(method)}{" "}{tr("hr:hr_payments.seuls_les_salaries_regles_par_ce")}{method === "bank_transfer" ? tr("hr:hr_payments.le_fichier_de_la_banque_se") : tr("hr:hr_payments.les_reglements_se_saisissent_des_l")}</p>}
       {isBank && !profiles.length && <p className="text-[11px] text-muted-foreground sm:col-span-3 lg:col-span-6">{tr("hr:hr_payments.pour_un_fichier_de_virement_decrivez")}</p>}
+      {proposal.isError && <p role="alert" className="text-xs text-destructive sm:col-span-3 lg:col-span-6">{tr("hr:hr_payments.trop_percu_illisible")}</p>}
+      {overpaid.length > 0 && <div role="status" data-testid="payroll-overpaid" className="space-y-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs sm:col-span-3 lg:col-span-6">
+        <p className="font-medium">{tr("hr:hr_payments.trop_percu_titre")}</p>
+        <p className="text-muted-foreground">{tr("hr:hr_payments.trop_percu_aide")}</p>
+        {overpaid.map((r) => <div key={r.employee_id} className="flex flex-wrap items-end gap-3">
+          <span className="min-w-0 flex-1 basis-56">{r.matricule} · {r.employee_name}<br /><span className="text-muted-foreground">{tr("hr:hr_payments.trop_percu_ligne", { net: money(r.net, runCurrency), overpaid: money(r.overpaid, runCurrency) })}</span></span>
+          <Field label={tr("hr:hr_payments.trop_percu_reprise", { matricule: r.matricule })} type="number" value={recoveries[`${form.run_id}:${r.employee_id}`] ?? String(r.proposed)}
+            onChange={(v) => setRecoveries({ ...recoveries, [`${form.run_id}:${r.employee_id}`]: v })} />
+          <span className="pb-1">{tr("hr:hr_payments.trop_percu_verse", { amount: money(r.net - (recoveryOf(r) || 0), runCurrency) })}</span>
+        </div>)}
+        {!recoveryValid && <p role="alert" className="text-destructive">{tr("hr:hr_payments.trop_percu_invalide")}</p>}
+      </div>}
     </div>}
     {batches.isError && <p role="alert" className="text-xs text-destructive">{tr("hr:hr_payments.chargement_impossible")}{hrErrorMessage(batches.error) ? ` : ${hrErrorMessage(batches.error)}` : "."}</p>}
     {(batches.data ?? []).map((b) => <BatchCard key={b.id} batch={b} canPrepare={canPrepare} canApprove={canApprove} />)}
@@ -209,7 +229,7 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
     <Table aria-label={tr("hr:hr_payments.lignes_du_lot_de_paiement")} mobileColumns={[{ label: tr("hr:hr_payments.n") }, { label: tr("hr:hr_payments.salarie_2"), kind: "primary" }, { label: tr("hr:hr_payments.compte") }, { label: tr("hr:hr_payments.montant") }, { label: tr("hr:hr_payments.etat"), wide: true }, { label: transfer ? tr("hr:hr_payments.retour_de_la_banque") : tr("hr:hr_payments.reglement"), kind: "actions" }]} className="w-full text-left md:min-w-[40rem]"><TableHeader><TableRow className="border-b text-muted-foreground"><TableHead className="h-auto p-1">{tr("hr:hr_payments.n")}</TableHead><TableHead className="h-auto p-1">{tr("hr:hr_payments.salarie_2")}</TableHead><TableHead className="h-auto p-1">{tr("hr:hr_payments.compte")}</TableHead><TableHead className="h-auto p-1 text-right">{tr("hr:hr_payments.montant")}</TableHead><TableHead className="h-auto p-1">{tr("hr:hr_payments.etat")}</TableHead>{settle && <TableHead className="h-auto p-1">{transfer ? tr("hr:hr_payments.retour_de_la_banque") : tr("hr:hr_payments.reglement")}</TableHead>}</TableRow></TableHeader>
       <TableBody>{b.lines.map((l) => <TableRow key={l.id} className="border-b border-border/60">
         <TableCell className="p-1">{l.line_number}</TableCell><TableCell className="p-1">{l.matricule} · {l.beneficiary_name}</TableCell><TableCell className="p-1 font-mono">{l.bank_account}</TableCell>
-        <TableCell className="p-1 text-right">{money(l.amount, b.currency)}</TableCell>
+        <TableCell className="p-1 text-right">{money(l.amount, b.currency)}{Number(l.recovery_amount ?? 0) > 0 ? <div className="text-muted-foreground">{tr("hr:hr_payments.trop_percu_repris", { amount: money(l.recovery_amount!, b.currency) })}</div> : null}</TableCell>
         <TableCell className="p-1"><Badge variant={STATUS[l.status][1]}>{STATUS[l.status][0]}</Badge>{l.rejection_reason ? <div className="text-muted-foreground">{l.rejection_reason}</div> : null}
           {l.status === "paid" && l.entry_piece ? <div className="text-muted-foreground" data-testid={`payment-piece-${l.line_number}`}>{tr("hr:hr_payments.piece_n", { piece: l.entry_piece })}{l.result_date ? ` · ${formatDate(l.result_date)}` : ""}{l.treasury_recorded ? ` · ${tr("hr:hr_payments.mouvement_de_tresorerie_enregistre")}` : ""}</div> : null}
           {canApprove && l.status === "paid" && (cancelling?.id === l.id ? <span className="mt-1 flex flex-wrap gap-1">

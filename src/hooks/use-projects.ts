@@ -21,7 +21,8 @@ export interface Project extends ProjectFigures {
 }
 export interface ProjectBudgetLine { id: string; project_id: string; gl_account_id: string; amount: number; description: string | null }
 export interface ProjectLedgerRow { entry_id: string; piece_number: string; entry_date: string; journal_code: string; source: string; account_code: string;
-  account_name: string; account_type: string; description: string; debit: number; credit: number }
+  account_name: string; account_type: string; description: string; debit: number; credit: number;
+  /** V633 : « pending » = écriture en attente de transfert, déjà comptée au réalisé. */ entry_status?: string }
 export type ProjectDocumentKind = "PR" | "PO" | "AP" | "AR" | "NDF" | "JE";
 export interface ProjectOpenDocument { kind: ProjectDocumentKind; doc_id: string; doc_number: string | null; doc_status: string; doc_date: string | null; amount: number }
 export interface ProjectSectionBudget { budget_id: string; budget_name: string; fiscal_year: string; is_control: boolean; planned: number }

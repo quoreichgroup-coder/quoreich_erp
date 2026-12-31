@@ -16,7 +16,10 @@
 #   - une migration déjà déployée dont le SQL a changé est refusée : on n'édite jamais une
 #     migration appliquée, on en écrit une nouvelle ;
 #   - les fichiers antérieurs au 12 novembre 2026 sont la base de référence (dump de
-#     production) et ne sont jamais rejoués.
+#     production) et ne sont jamais rejoués ;
+#   - un projet neuf (aucune table dans public, aucun compte) reçoit d'abord le socle V3 à V15 de
+#     Flyway, seulement avec QERP_INSTALLER_SOCLE=oui (le workflow ne le pose que pour la recette) ;
+#     sans lui, une base vide est refusée. Une base qui contient quoi que ce soit n'est jamais concernée.
 #
 # SUPABASE_DB_URL : chaîne de connexion directe (port 5432) ou pooler en mode session, avec un
 # rôle propriétaire du schéma public (postgres). Elle ne doit jamais être écrite dans le dépôt :
@@ -86,6 +89,37 @@ fi
 PSQL=(psql "$SUPABASE_DB_URL" -X -q -At -v ON_ERROR_STOP=1)
 
 "${PSQL[@]}" -c "$LEDGER_DDL" >/dev/null
+
+# ─── Socle d'un projet neuf ───
+SOCLE="$ROOT/services/api/src/main/resources/db/migration"
+if [[ "$("${PSQL[@]}" -c "SELECT count(*) FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind IN ('r', 'p', 'v', 'S')")" == "0" ]]; then
+  if [[ "${QERP_INSTALLER_SOCLE:-}" != "oui" ]]; then
+    echo "ERREUR : la base est vide. Le socle ne s'installe que sur la recette (QERP_INSTALLER_SOCLE=oui)." >&2
+    exit 1
+  fi
+  if [[ "$("${PSQL[@]}" -c "SELECT (SELECT count(*) FROM auth.users) + (SELECT count(*) FROM qerp_deploy.applied_migrations)")" != "0" ]]; then
+    echo "ERREUR : aucune table dans public, mais des comptes ou un registre existent : ce n'est pas un projet neuf. Rien n'est appliqué." >&2
+    exit 1
+  fi
+  if [[ "$MODE" == "dry-run" ]]; then
+    echo "à installer : socle V3 à V15 (projet neuf)"
+  else
+    echo "installation : socle V3 à V15 (projet neuf)"
+    # Tout ou rien. V1 et V2 imitent auth pour un PostgreSQL simple : Supabase a déjà le vrai.
+    # Un projet neuf donne tout à anon, et l'exécution de toute fonction à authenticated : on retire ces droits par
+    # défaut AVANT de créer le moindre objet, comme en production. Les réglages du dump restent dans la transaction.
+    # qerp_api : rôle de l'API sur site, cité par des GRANT. Dans le nuage il existe sans connexion ni appartenance.
+    { echo "DO \$\$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'qerp_api') THEN"
+      echo "  CREATE ROLE qerp_api NOLOGIN NOINHERIT NOCREATEDB NOCREATEROLE; END IF; END \$\$;"
+      echo "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM anon;"
+      echo "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM anon;"
+      echo "ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON FUNCTIONS FROM anon, authenticated;"
+      for v in {3..15}; do
+        sed "s/^SET /SET LOCAL /" "$SOCLE"/V"$v"__*.sql
+        echo
+      done; } | "${PSQL[@]}" --single-transaction -f - >/dev/null
+  fi
+fi
 
 applied=0; pending=0
 for f in "${FILES[@]}"; do

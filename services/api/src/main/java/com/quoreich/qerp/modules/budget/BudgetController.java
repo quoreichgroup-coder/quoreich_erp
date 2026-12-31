@@ -40,7 +40,7 @@ public class BudgetController {
       "assign_budget_role", "budget_status", "budget_prior_year_monthly", "budget_monthly_actual", "budget_open_commitments",
       "budget_gl_reconciliation", "budget_line_entries");
   static final Set<String> SETTINGS = Set.of("control_mode", "control_level", "precommit_requisitions", "control_requisitions", "analytic_control",
-      "alert_threshold_pct", "revision_second_person", "revision_threshold_pct", "forecast_method", "annual_spread", "budgetable_types", "control_expense_reports", "updated_at");
+      "alert_threshold_pct", "revision_second_person", "revision_threshold_pct", "forecast_method", "annual_spread", "budgetable_types", "control_expense_reports", "no_budget_action", "updated_at");
   static final Set<String> BUDGET = Set.of("name", "fiscal_year", "scenario");
   static final Set<String> LINE = Set.of("budget_id", "gl_account_id", "period", "planned_amount", "analytic_value_id");
   static final Set<String> SCENARIO = Set.of("code", "name", "description", "is_active", "sort_order");
@@ -158,7 +158,7 @@ public class BudgetController {
   @Operation(operationId = "getBudgetSettings", summary = "Paramètres du contrôle budgétaire (null = valeurs par défaut)")
   public JsonNode settings() {
     return sql.one("SELECT control_mode, control_level, precommit_requisitions, control_requisitions, analytic_control, alert_threshold_pct, revision_second_person,"
-        + " revision_threshold_pct, forecast_method, annual_spread, budgetable_types, control_expense_reports FROM public.budget_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
+        + " revision_threshold_pct, forecast_method, annual_spread, budgetable_types, control_expense_reports, no_budget_action FROM public.budget_settings WHERE tenant_id = public.get_user_tenant_id(auth.uid())");
   }
 
   @PutMapping("/settings")

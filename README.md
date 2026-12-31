@@ -170,7 +170,7 @@ La [configuration serveur](services/api/src/main/resources/application.yml) déc
 | `QERP_IDENTITY_MODE`, `QERP_IDENTITY_ISSUER`, `QERP_IDENTITY_KEY_FILE`, `QERP_IDENTITY_SIGNUP_ENABLED` | Identité locale par défaut ; mode externe facultatif avec configuration JWT Spring correspondante. |
 | `QERP_FILES_DIR` | Répertoire privé des fichiers, propriété Spring `qerp.files.dir`, défaut `./data/files`. |
 | `QERP_PDF_URL`, `QERP_PDF_AUTHORIZATION`, `QERP_PDF_RENDERER_VERSION` | Moteur de conversion et authentification éventuelle du proxy. URL vide : rendu indisponible, échec visible et relançable. |
-| `QERP_SMTP_HOST`, `QERP_SMTP_PORT`, `QERP_SMTP_USERNAME`, `QERP_SMTP_PASSWORD`, `QERP_SMTP_FROM`, `QERP_SMTP_STARTTLS` | Transport serveur des relances manuelles. |
+| `QERP_SMTP_HOST`, `QERP_SMTP_PORT`, `QERP_SMTP_USERNAME`, `QERP_SMTP_PASSWORD`, `QERP_SMTP_FROM`, `QERP_SMTP_STARTTLS` | Transport serveur des relances manuelles et des bons de commande par courriel. |
 | `QERP_AI_BASE_URL`, `QERP_AI_API_KEY`, `QERP_AI_MODEL` | Fournisseur d'IA compatible OpenAI sur site. Sans configuration, l'analyse est refusée explicitement. |
 | `SUPABASE_DB_URL` | Connexion d'administration utilisée par le script de déploiement du schéma nuage, jamais par le front. |
 

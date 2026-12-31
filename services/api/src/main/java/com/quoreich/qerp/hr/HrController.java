@@ -544,6 +544,12 @@ public class HrController {
     return query.paymentBatches(runId);
   }
 
+  @GetMapping("/payments/proposal")
+  @Operation(operationId = "getHrPaymentProposal", summary = "Trop-perçus à reprendre sur les salaires d'un cycle comptabilisé : net, reste à reprendre, reprise proposée")
+  public List<Map<String, Object>> paymentProposal(@RequestParam UUID runId) {
+    return query.paymentProposal(runId);
+  }
+
   @PostMapping("/payments/batches")
   @Operation(operationId = "createHrPaymentBatch", summary = "Préparer un lot de virement depuis un cycle comptabilisé")
   public ResponseEntity<Map<String, UUID>> createPaymentBatch(@RequestBody Map<String, Object> input) {
@@ -634,7 +640,8 @@ public class HrController {
   @PostMapping("/payments/lines/{id}/cancel")
   @Operation(operationId = "cancelHrPayrollPayment", summary = "Annuler un salaire payé : écriture et mouvement de banque inversés, salaire de nouveau payable")
   public Map<String, UUID> cancelPayrollPayment(@PathVariable UUID id, @RequestBody Map<String, Object> input) {
-    return Map.of("cancel_entry_id", query.cancelPayrollPayment(id, text(input.get("reason")), text(input.get("date"))));
+    // Un salaire entièrement repris (V631) s'annule sans écriture : la pièce est alors absente.
+    return java.util.Collections.singletonMap("cancel_entry_id", query.cancelPayrollPayment(id, text(input.get("reason")), text(input.get("date"))));
   }
 
   @GetMapping("/payroll/declarations/{period}/dues")

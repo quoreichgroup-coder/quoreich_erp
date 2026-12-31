@@ -24,6 +24,7 @@ vi.mock("@/components/Withholding", () => ({ WithholdingStatement: () => null })
 vi.mock("@/hooks/use-exchange-rates", () => ({ useBaseCurrency: () => "XOF" }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "t-1" }), fetchTenantId: async () => "t-1" }));
 vi.mock("@/hooks/use-gl-data", () => ({ useGLAccounts: () => q(state.accounts) }));
+vi.mock("@/hooks/use-ap-payments", () => ({ useOpenInstallments: () => q([]) }));
 vi.mock("@/hooks/use-ap-data", () => ({
   useAPAging: () => q(state.aging), useAPLedgerAt: () => q({ payable: 100000, payable_pending: 60000 }), useAPInvoices: () => q(state.invoices), useAPInvoiceLinesForAnalysis: () => q(state.lines), useSuppliers: () => q(NONE),
 }));

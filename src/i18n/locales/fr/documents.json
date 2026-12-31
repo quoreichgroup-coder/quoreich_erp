@@ -4,7 +4,8 @@
     "source": {
       "supplier_item": "Tarif fournisseur",
       "sales_default": "Prix de vente par défaut",
-      "manual": "Prix manuel"
+      "manual": "Prix manuel",
+      "contract": "Prix du contrat"
     },
     "currency_loading": "Chargement de la devise de la pièce",
     "currency_error": "Devise de la pièce indisponible",
@@ -27,7 +28,11 @@
     "quantity_mismatch": "Quantité hors conditions tarifaires",
     "missing_supplier": "Choisissez un fournisseur pour consulter son prix",
     "apply": "Appliquer {{amount}} {{currency}} / {{unit}}",
-    "confirm_currency": "Conserver le montant en {{currency}}"
+    "confirm_currency": "Conserver le montant en {{currency}}",
+    "unit": "Unité ligne {{n}}",
+    "equivalent": "soit {{quantity}} {{unit}}",
+    "inexact": "Cette quantité ne donne pas un nombre exact de {{unit}}.",
+    "missing_unit": "Unité non définie pour cet article"
   },
   "lines": {
     "description": "Libellé",

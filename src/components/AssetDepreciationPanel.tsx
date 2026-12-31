@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useAssetDepreciationPlan } from "@/hooks/use-asset-read";
+import { useAssetCostAdjustments } from "@/hooks/use-asset-accounting";
 import { buildAssetDepreciationView, type AssetDepreciationGranularity } from "@/lib/asset-depreciation-view";
 import { formatDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
@@ -36,6 +37,7 @@ export function AssetDepreciationPanel({ asset, currency, canViewAmounts }: Asse
   const { t } = useTranslation("assets");
   const [granularity, setGranularity] = useState<AssetDepreciationGranularity>("month");
   const plan = useAssetDepreciationPlan(canViewAmounts ? asset.id : undefined);
+  const adjustments = useAssetCostAdjustments(canViewAmounts ? asset.id : undefined);
   const rows = buildAssetDepreciationView(canViewAmounts ? plan.data ?? [] : [], granularity);
   const amount = (value: number | null) => value == null ? "—" : formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const method = asset.depreciation_method === "straight_line" ? t("depreciation.method_straight_line")
@@ -53,6 +55,14 @@ export function AssetDepreciationPanel({ asset, currency, canViewAmounts }: Asse
           <div className="min-w-0"><dt className="text-muted-foreground">{t("depreciation.method")}</dt><dd className="break-words">{method}</dd></div>
           <div className="min-w-0"><dt className="text-muted-foreground">{t("depreciation.in_service")}</dt><dd>{formatDate(asset.in_service_date)}</dd></div>
         </dl>
+        {(adjustments.data ?? []).length > 0 && (
+          <ul className="space-y-1 text-xs" data-testid="asset-cost-adjustments">
+            {(adjustments.data ?? []).map((a) => <li key={a.id}>
+              {t("depreciation.cost_adjustment", { number: a.credit_note?.credit_note_number ?? "—", date: formatDate(a.adjustment_date), amount: amount(Number(a.amount)), currency })}
+              {Number(a.depreciation_amount) > 0 && ` ${t("depreciation.cost_adjustment_reversed", { amount: amount(Number(a.depreciation_amount)), currency })}`}
+            </li>)}
+          </ul>
+        )}
         {!canViewAmounts ? (
           <Alert>
             <LockKeyhole className="size-4" />

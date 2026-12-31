@@ -5,6 +5,9 @@ import { useSearchParams } from "react-router-dom";
 export const rowButton = (number: string): HTMLButtonElement | null =>
   Array.from(document.querySelectorAll<HTMLButtonElement>("main table button")).find((button) => button.textContent?.trim() === number) ?? null;
 
+/** Pièces : les ouvrir ajoute une étape, si bien que le bouton Retour les ferme ; un onglet ou un filtre n'en ajoute pas. */
+const DOCUMENTS = ["pr", "po", "gr", "return", "rfq", "file", "supplier", "invoice", "proposal", "contract"];
+
 /**
  * Vue ouverte portée par l'adresse (onglet, pièce, filtre) : un lien ou un rechargement la retrouve.
  * Un seul appel par geste : deux mises à jour dans le même instant s'écraseraient.
@@ -15,6 +18,6 @@ export function useAddress() {
     const next = new URLSearchParams(old);
     for (const [key, value] of Object.entries(patch)) { if (value) next.set(key, value); else next.delete(key); }
     return next;
-  }, { replace: true }), [setParams]);
+  }, { replace: !Object.entries(patch).some(([key, value]) => value && DOCUMENTS.includes(key)) }), [setParams]);
   return [params, set] as const;
 }

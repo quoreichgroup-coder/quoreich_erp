@@ -18,6 +18,7 @@ vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({
 vi.mock("@/api/client", async original => ({ ...await original<typeof import("@/api/client")>(), isApiEnabled: () => false, apiGet: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { tenant_id: "tenant-a" } }) }) }) }),
+  rpc: async () => ({ data: null, error: null }),
 } }));
 
 const permissions = ["accounting.chart", "ar.invoice", "ap.invoice", "customers.manage", "suppliers.manage", "assets.depreciate", "expenses.post", "projects.export", "procurement.import", "reports.templates"];

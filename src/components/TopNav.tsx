@@ -1,5 +1,5 @@
 import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
-import { Shield, Building2, LogOut, Palette } from "lucide-react";
+import { Shield, Building2, KeyRound, LogOut, Palette } from "lucide-react";
 import { useRef, useState } from "react";
 import { AppearanceDialog } from "@/components/AppearanceSettings";
 import { AppLogo } from "@/components/AppLogo";
@@ -92,6 +92,9 @@ export function TopNav() {
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => setAppearanceOpen(true)} className="min-h-11 cursor-pointer">
               <Palette className="mr-2 size-3.5" aria-hidden="true" />{t("account.appearance")}
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => navigate("/account/password")} className="min-h-11 cursor-pointer">
+              <KeyRound className="mr-2 size-3.5" aria-hidden="true" />{t("account.password")}
             </DropdownMenuItem>
             <div className="px-2 py-1.5 sm:hidden"><AccountLanguageSwitch /></div>
             <DropdownMenuSeparator />

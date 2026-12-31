@@ -24,12 +24,11 @@ describe("rapports d'approvisionnement", () => {
     expect(m[1]).toEqual({ month: "2041-02", amount: 1400, orders: 2 });
   });
 
-  it("délai jusqu'à la première réception validée, ponctualité contre la date promise", () => {
+  it("délai et ponctualité : la livraison complète compte, une livraison partielle non", () => {
+    // La 3 n'est livrée qu'en partie : la base ne la rend pas.
     const perf = deliveryPerformance(engagedOrders(pos, "2041"), [
-      { po_id: "1", receipt_date: "2041-01-18", status: "completed" },
-      { po_id: "1", receipt_date: "2041-01-25", status: "completed" },
-      { po_id: "2", receipt_date: "2041-02-12", status: "completed" },
-      { po_id: "3", receipt_date: "2041-02-16", status: "pending" },
+      { po_id: "1", delivered_on: "2041-01-18" },
+      { po_id: "2", delivered_on: "2041-02-12" },
     ]);
     expect(perf.received).toBe(2);
     expect(perf.averageLead).toBe(7.5); // 8 et 7 jours

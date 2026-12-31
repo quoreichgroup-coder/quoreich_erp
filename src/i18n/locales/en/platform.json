@@ -88,7 +88,7 @@
     "create_role": "Create role",
     "name_taken": "A role with this name already exists.",
     "temporary_password_confirm": "Set a temporary password for {{name}}? Their open sessions will be closed.",
-    "temporary_password_shown_once": "Temporary password (shown only once):",
+    "temporary_password_shown_once": "Temporary password (shown only once, to be replaced at first sign-in):",
     "copy_temporary_password": "Copy temporary password",
     "temporary_password_for": "Temporary password for {{name}}",
     "temporary_password": "Temporary password",
@@ -502,7 +502,8 @@
       "eam_work_order": "Work order",
       "eam_task_list": "Maintenance task list",
       "downtime_stop": "Production stop",
-      "production_order": "Production order"
+      "production_order": "Production order",
+      "purchase_contract": "Supplier contract"
     },
     "category_refused": "Category not saved (“Configure attachments” right required)",
     "toast": {

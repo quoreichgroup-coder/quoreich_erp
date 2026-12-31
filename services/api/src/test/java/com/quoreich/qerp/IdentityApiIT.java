@@ -3,6 +3,7 @@ package com.quoreich.qerp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.quoreich.qerp.tenant.TenantContextHolder;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,9 +26,11 @@ import tools.jackson.databind.ObjectMapper;
  * Identité sur site (V114) par de vrais jetons, sans simulation de l'émetteur : inscription, connexion (le porteur
  * « clé publique » de supabase-js est ignoré), données lues dans la société du compte, verrouillage après échecs,
  * rotation des jetons de renouvellement et révocation de la session en cas de réutilisation, déconnexion effective
- * immédiatement, compte repris du nuage avec son empreinte bcrypt, mot de passe provisoire limité à la société.
+ * immédiatement, compte repris du nuage avec son empreinte bcrypt, mot de passe provisoire limité à la société et à
+ * remplacer avant tout accès (V700), mot de passe actuel exigé, réponses identiques pour une adresse inconnue.
  */
-@SpringBootTest(properties = {"qerp.identity.key-file=target/it-identity/signing-key.json", "qerp.identity.max-failed-attempts=3", "qerp.identity.refresh-reuse-seconds=2"})
+@SpringBootTest(properties = {"qerp.identity.key-file=target/it-identity/signing-key.json", "qerp.identity.max-failed-attempts=3", "qerp.identity.signup-enabled=true",
+    "qerp.identity.signups-per-address=100", "qerp.identity.refresh-reuse-seconds=2"})
 @AutoConfigureMockMvc
 class IdentityApiIT {
 
@@ -48,6 +51,8 @@ class IdentityApiIT {
   void preparer() {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A);
+    // Le second facteur a ses propres essais (DoubleAuthentificationIT).
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO qerp_identity.tenant_security (tenant_id, mfa_policy) SELECT id, 'off' FROM tenants ON CONFLICT DO NOTHING");
     TenantContextHolder.clear();
   }
 
@@ -105,7 +110,8 @@ class IdentityApiIT {
 
     // Verrouillage au 3e échec : même le bon mot de passe est refusé ensuite.
     for (int i = 0; i < 3; i++) assertThat(connexion(email, "mauvais-mot-de-passe", 400).get("error_code").asString()).isEqualTo("invalid_credentials");
-    assertThat(connexion(email, "Motdepasse-tres-long", 400).get("error_code").asString()).isEqualTo("user_locked");
+    assertThat(connexion(email, "Motdepasse-tres-long", 400).get("error_code").asString())
+        .as("compte verrouillé : même réponse qu'une adresse inconnue").isEqualTo("invalid_credentials");
     assertThat(connexion("inconnu@exemple.invalid", "x", 400).get("error_code").asString()).isEqualTo("invalid_credentials");
     assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg(DISTINCT event, ',' ORDER BY event) FROM qerp_identity.events WHERE email = '" + email + "'"))
         .contains("login", "login_failed", "login_locked", "signup");
@@ -136,8 +142,65 @@ class IdentityApiIT {
     assertThat(reset.getStatus()).as(reset.getContentAsString()).isEqualTo(200);
     String provisoire = json.readTree(reset.getContentAsString()).get("password").asString();
     assertThat(appel(get("/api/v1/me"), membreToken, null).getStatus()).as("sessions du membre fermées").isEqualTo(401);
-    connexion(email, provisoire, 200);
+    JsonNode provisoireSession = connexion(email, provisoire, 200);
+    String jeton = provisoireSession.get("access_token").asString();
+    assertThat(provisoireSession.get("user").get("app_metadata").get("must_change_password").asBoolean()).isTrue();
+    // Provisoire : la session ne lit rien, ne se renouvelle pas en session normale, et ne sert qu'à choisir un mot de passe.
+    MockHttpServletResponse refus = appel(get("/api/v1/me"), jeton, null);
+    assertThat(refus.getStatus()).isEqualTo(403);
+    assertThat(refus.getContentAsString()).contains("password_change_required");
+    JsonNode renouvele = renouveler(provisoireSession.get("refresh_token").asString());
+    assertThat(appel(get("/api/v1/me"), renouvele.get("access_token").asString(), null).getStatus()).isEqualTo(403);
+    assertThat(changer(jeton, "Nouveau-choix-du-membre", "faux")).isEqualTo("current_password_invalid");
+    assertThat(changer(jeton, provisoire, provisoire)).isEqualTo("same_password");
+    assertThat(changer(jeton, "Bienvenue2026!", provisoire)).isEqualTo("weak_password");
+    assertThat(changer(jeton, "Nouveau-choix-du-membre", provisoire)).isEqualTo("ok");
+    String libre = renouveler(renouvele.get("refresh_token").asString()).get("access_token").asString();
+    assertThat(appel(get("/api/v1/me"), libre, null).getStatus()).as("accès rendu après le changement").isEqualTo(200);
+    assertThat(changer(libre, "Encore-un-autre-choix", null)).isEqualTo("current_password_required");
+    connexion(email, provisoire, 400);
     connexion(email, "Motdepasse-initial", 400);
     assertThat(appel(post("/api/v1/identity/members/" + ADMIN + "/temporary-password"), token, b).getStatus()).isEqualTo(422);
+  }
+
+  /** « ok » ou le code du refus. */
+  private String changer(String token, String nouveau, String actuel) throws Exception {
+    MockHttpServletResponse r = appel(put("/auth/v1/user"), token,
+        "{\"password\":\"" + nouveau + "\"" + (actuel == null ? "" : ",\"current_password\":\"" + actuel + "\"") + "}");
+    return r.getStatus() == 200 ? "ok" : json.readTree(r.getContentAsString()).get("error_code").asString();
+  }
+
+  @Test
+  @DisplayName("tentatives limitées par compte et par adresse IP, à l'identique pour une adresse inconnue")
+  void tentativesLimitees() throws Exception {
+    String email = "limite-" + System.nanoTime() + "@exemple.invalid";
+    assertThat(appel(post("/auth/v1/signup"), PUBLISHABLE, "{\"email\":\"" + email + "\",\"password\":\"Motdepasse-tres-long\"}").getStatus()).isEqualTo(200);
+    for (String adresse : new String[] {email, "absent-" + email}) {
+      for (int i = 0; i < 5; i++) assertThat(tentative("203.0.113.10", adresse).getStatus()).isEqualTo(400);
+      MockHttpServletResponse r = tentative("203.0.113.10", adresse);
+      assertThat(r.getStatus()).as(adresse).isEqualTo(429);
+      assertThat(r.getHeader("Retry-After")).isNotNull();
+      assertThat(r.getContentAsString()).contains("over_request_rate_limit");
+    }
+    // Une même adresse IP essaie beaucoup de comptes : 60 échecs admis, le suivant est refusé ; une autre adresse passe.
+    for (int i = 0; i < 60; i++) assertThat(tentative("203.0.113.20", "robot-" + i + "@exemple.invalid").getStatus()).isEqualTo(400);
+    assertThat(tentative("203.0.113.20", "robot-61@exemple.invalid").getStatus()).isEqualTo(429);
+    assertThat(tentative("203.0.113.21", "robot-61@exemple.invalid").getStatus()).isEqualTo(400);
+  }
+
+  private MockHttpServletResponse tentative(String ip, String email) throws Exception {
+    return appel(post("/auth/v1/token").param("grant_type", "password").with(r -> {
+      r.setRemoteAddr(ip);
+      return r;
+    }), PUBLISHABLE, "{\"email\":\"" + email + "\",\"password\":\"mauvais\"}");
+  }
+
+  @Test
+  @DisplayName("réglages publics de la connexion : lisibles sans compte")
+  void reglagesPublics() throws Exception {
+    JsonNode r = json.readTree(appel(get("/auth/v1/settings"), PUBLISHABLE, null).getContentAsString());
+    assertThat(r.get("password_min_length").asInt()).isEqualTo(12);
+    assertThat(r.get("disable_signup").asBoolean()).isFalse();
+    assertThat(r.get("email_recovery").asBoolean()).isFalse();
   }
 }

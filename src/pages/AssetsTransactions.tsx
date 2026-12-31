@@ -19,12 +19,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHeader, TableRow, type MobileTableColumn } from "@/components/ui/table";
+import { LedgerTable, RIGHT, day, text, useLedgerPage } from "@/components/ledger-grid";
+import { useGrid } from "@/components/maintenance/common/grid";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Download, BookOpen, Lock, Play } from "lucide-react";
-import { useTableFeatures } from "@/hooks/use-table-features";
 import { usePersistentState } from "@/hooks/use-persistent-state";
-import { SortableHead, PaginationBar } from "@/components/DataTableControls";
 import { useAssets } from "@/hooks/use-asset-data";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -56,14 +55,6 @@ const movementStatusLabels: Record<string, string> = lazyValue(() => ({
 const movementStatuses = ["registered", "pending", "consolidated", "draft", "posted", "reversed", "cancelled", "unlinked", "unavailable"];
 const movementStatusLabel = (code: string) => movementStatusLabels[code] ?? statusLabel(code);
 const movementStatusStyles: Record<string, string> = { posted: "success", reversed: "warning", pending: "warning", unlinked: "warning", unavailable: "warning" };
-const assetColumns = lazyValue(() => [
-  { label: tr("assets:transactions.col_reference"), kind: "primary", sortable: true },
-  { label: tr("assets:transactions.col_date"), sortable: true },
-  { label: tr("assets:transactions.col_type"), sortable: true },
-  { label: tr("assets:transactions.col_asset"), wide: true, sortable: true },
-  { label: tr("assets:transactions.col_amount"), sortable: true },
-  { label: tr("assets:transactions.col_status"), sortable: true },
-] satisfies MobileTableColumn[]);
 
 export default function AssetsTransactions() {
   const { data: tenantId } = useTenantId();
@@ -71,7 +62,7 @@ export default function AssetsTransactions() {
 }
 
 function AssetsTransactionsContent() {
-  const { t } = useTranslation("assets");
+  const { t } = useTranslation(["assets", "maintenance"]);
   const perms = useMyFixedAssetRoles();
   const currency = useTenantCurrency();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -137,17 +128,26 @@ function AssetsTransactionsContent() {
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [assets, depEntries, disposals, movements, typeFilter, statusFilter, dateFrom, dateTo, t]);
 
-  const table = useTableFeatures({
-    data: rows, pageSize: 15,
-    searchableKeys: ["ref", "asset", "type", "details"],
-    persistKey: "fa-tx:table",
-  });
+  type Movement = (typeof rows)[number];
+  // Montants masqués : ni tri ni filtre, l'ordre des lignes trahirait les valeurs.
+  const amountText = (r: Movement) => (r.type === "Movement" ? "—" : maskAmount(perms, r.amount));
+  const grid = useGrid<Movement>("asset-movements", [
+    { key: "ref", label: t("transactions.col_reference"), kind: "primary", cellClassName: "tabular-nums", text: (r) => r.ref, cell: (r) => <EntryLink entryId={r.entryId}>{r.ref}</EntryLink> },
+    day("date", t("transactions.col_date"), (r) => r.date),
+    text("type", t("transactions.col_type"), (r) => assetTypeLabel[r.type] ?? r.type, { filter: "values", cell: (r) => <Badge variant="outline" className="text-xs">{assetTypeLabel[r.type] ?? r.type}</Badge> }),
+    text("asset", t("transactions.col_asset"), (r) => r.asset, { wide: true, cellClassName: "break-words font-medium" }),
+    { key: "amount", label: t("transactions.col_amount"), ...RIGHT, cell: amountText, ...(perms.canViewSensitive && { text: amountText, sort: (r: Movement) => r.amount }) },
+    text("status", t("transactions.col_status"), (r) => movementStatusLabel(r.status), { filter: "values", cell: (r) => <>
+      <StatusBadge status={movementStatusStyles[r.status] ?? "info"} label={movementStatusLabel(r.status)} />
+      {r.details && <p className="mt-1 max-w-[260px] whitespace-normal text-xs text-muted-foreground">{r.details}</p>}</> }),
+  ], rows);
+  const page = useLedgerPage(grid, `${dateFrom}|${dateTo}|${typeFilter}|${statusFilter}`, 15);
 
-  const canExport = canDo(perms, "export") && !failedQuery && !isLoading && table.processedData.length > 0;
+  const canExport = canDo(perms, "export") && !failedQuery && !isLoading && grid.rows.length > 0;
   const handleExport = (f: ExportFormat = "csv") => {
     if (!canExport) return;
     exportTable(f, 
-      table.processedData.map((r) => ({
+      grid.rows.map((r) => ({
         Reference: r.ref, Date: r.date, Type: assetTypeLabel[r.type], Actif: r.asset, Détails: r.details,
         Montant: perms.canViewSensitive ? r.amount : "•••••", Statut: movementStatusLabel(r.status),
       })),
@@ -243,40 +243,7 @@ function AssetsTransactionsContent() {
         {failedQuery ? <AssetReadError title={t("transactions.movements_unavailable")} query={failedQuery} /> : isLoading ? (
           <div className="p-4 space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
         ) : (
-          <>
-            <Table mobileColumns={assetColumns} aria-label={t("transactions.movements_table")}>
-              <TableHeader>
-                <TableRow className="bg-muted/30">
-                  <SortableHead label={t("transactions.col_reference")} sortKey="ref" sort={table.sort} onSort={table.toggleSort} />
-                  <SortableHead label={t("transactions.col_date")} sortKey="date" sort={table.sort} onSort={table.toggleSort} />
-                  <SortableHead label={t("transactions.col_type")} sortKey="type" sort={table.sort} onSort={table.toggleSort} />
-                  <SortableHead label={t("transactions.col_asset")} sortKey="asset" sort={table.sort} onSort={table.toggleSort} />
-                  <SortableHead label={t("transactions.col_amount")} sortKey="amount" sort={table.sort} onSort={table.toggleSort} className="text-right" />
-                  <SortableHead label={t("transactions.col_status")} sortKey="status" sort={table.sort} onSort={table.toggleSort} />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {table.pagedData.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="text-center text-sm text-muted-foreground py-8">
-                    {t("transactions.empty")}
-                  </TableCell></TableRow>
-                ) : table.pagedData.map((r) => (
-                  <TableRow key={r.id + r.type} className="text-xs">
-                    <TableCell className="font-mono text-primary md:whitespace-nowrap"><EntryLink entryId={r.entryId}>{r.ref}</EntryLink></TableCell>
-                    <TableCell className="font-mono text-muted-foreground md:whitespace-nowrap">{r.date}</TableCell>
-                    <TableCell><Badge variant="outline" className="text-[10px]">{assetTypeLabel[r.type] ?? r.type}</Badge></TableCell>
-                    <TableCell className="font-medium max-w-[200px] truncate" title={r.asset}>{r.asset}</TableCell>
-                    <TableCell className="text-right font-mono">{r.type === "Movement" ? "—" : maskAmount(perms, r.amount)}</TableCell>
-                    <TableCell>
-                      <StatusBadge status={movementStatusStyles[r.status] ?? "info"} label={movementStatusLabel(r.status)} />
-                      {r.details && <p className="mt-1 max-w-[260px] whitespace-normal text-xs text-muted-foreground">{r.details}</p>}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <PaginationBar page={table.page} totalPages={table.totalPages} totalItems={table.totalItems} pageSize={table.pageSize} onPageChange={table.setPage} />
-          </>
+          <LedgerTable grid={grid} page={page} rowKey={(r) => r.id + r.type} label={t("transactions.movements_table")} empty={t("transactions.empty")} />
         )}
       </CardContent></Card>
 

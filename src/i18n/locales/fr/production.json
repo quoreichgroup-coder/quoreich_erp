@@ -799,7 +799,20 @@
     "withTimes": "Saisir les heures de début et de fin",
     "timesHelp": "Facultatif, à l'heure du site. Les minutes se calculent, vous pouvez en retirer une pause.",
     "timesRequired": "Exigé par les paramètres de Production, à l'heure du site. Les minutes se calculent, vous pouvez en retirer une pause.",
-    "timesOrder": "La fin doit suivre le début."
+    "timesOrder": "La fin doit suivre le début.",
+    "entries": "Écritures",
+    "noEntry": "Aucune écriture lisible. Les coûts sont réservés à la clôture de production et au contrôle du grand livre.",
+    "entryPiece": "Pièce",
+    "entryLabel": "Libellé",
+    "entryStatus": "État",
+    "entryState": {
+      "posted": "Comptabilisée",
+      "pending": "En attente de transfert",
+      "reversed": "Contre-passée",
+      "cancelled": "Annulée",
+      "consolidated": "Regroupée",
+      "draft": "Brouillon"
+    }
   },
   "conversion": {
     "title": "Programme directeur à convertir",

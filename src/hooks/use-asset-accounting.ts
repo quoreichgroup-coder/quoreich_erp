@@ -16,7 +16,7 @@ const db = supabase as any;
 const KEYS = ["assets", "asset-kpis", "assets-register", "depreciation-entries", "depreciation-runs", "asset-disposals", "asset-categories", "asset-settings", "journal-entries", "asset-depreciation-plan", "asset-reporting",
   // V454, V455 : la cession et les dotations touchent le grand livre, la trésorerie et les contrôles de clôture.
   "gl-transactions", "gl-batches", "gl-reconciliation", "gl-close", "bank-transactions", "treasury-accounts", "bank-accounts",
-  "asset-depreciation-gaps", "asset-register-accounts", "asset-disposal-cancellations"];
+  "asset-depreciation-gaps", "asset-register-accounts", "asset-disposal-cancellations", "asset-cost-adjustments", "asset-sale-sources"];
 const invalidate = (qc: ReturnType<typeof useQueryClient>) => { for (const k of KEYS) qc.invalidateQueries({ queryKey: [k] }); invalidateTreasury(qc); };
 const rpc = async (name: string, args: Record<string, unknown>) => {
   if (isApiEnabled()) return apiPost<any>(`/api/v1/assets/actions/${name}`, args);
@@ -32,10 +32,13 @@ export function useRunDepreciation() {
     mutationFn: async (period: string) => rpc("run_depreciation", { _period: period.slice(0, 7) }),
     onSuccess: (d: any, period) => {
       invalidate(qc);
+      const late = Number(d?.rattrapage ?? 0);
       const values = { period: period.slice(0, 7), assets: d?.immobilisations };
       withCatalog("assets", () => toast.success(!d?.immobilisations ? tr("assets:hooks.depreciation_none", values)
         : d.total == null ? tr("assets:hooks.depreciation_posted", values)
           : tr("assets:hooks.depreciation_posted_total", { ...values, total: formatNumber(Number(d.total), { maximumFractionDigits: 3 }), currency })));
+      // V634 : fiches saisies en retard, mois manqués compris dans le total.
+      if (late > 0) withCatalog("assets", () => toast.info(tr("assets:hooks.depreciation_catch_up", { amount: formatNumber(late, { maximumFractionDigits: 3 }), currency })));
     },
     onError: (e: Error) => toast.error(e.message),
   });
@@ -67,6 +70,50 @@ export function useDisposeAsset() {
       }
     },
     onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export type AssetSaleSource = { line_id: string; invoice_id: string; invoice_number: string; invoice_date: string; customer_name: string; line_no: number; description: string; sale_price: number; currency: string };
+
+/** Lignes de factures clients comptabilisées qui peuvent porter une cession : la date et le prix viennent de la facture. */
+export function useAssetSaleSources(enabled: boolean) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["asset-sale-sources", tenantId], enabled: enabled && Boolean(tenantId), retry: false,
+    queryFn: async (): Promise<AssetSaleSource[]> => {
+      if (isApiEnabled()) return apiGet<AssetSaleSource[]>("/api/v1/assets/sale-invoice-sources");
+      const { data, error } = await db.rpc("list_asset_sale_invoice_sources");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+export function useDisposeAssetFromInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { asset: string; line: string; notes: string }) =>
+      rpc("dispose_asset_from_ar_line", { _asset: v.asset, _line: v.line, _notes: v.notes || null, _expected_tenant: await fetchTenantId() }),
+    onSuccess: () => { invalidate(qc); withCatalog("assets", () => toast.success(tr("assets:hooks.disposal_posted"))); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+export type AssetCostAdjustment = { id: string; adjustment_date: string; amount: number; depreciation_amount: number; credit_note: { credit_note_number: string } | null };
+
+/** Coût réduit par un avoir fournisseur (V634). */
+export function useAssetCostAdjustments(assetId?: string) {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["asset-cost-adjustments", tenantId, assetId], enabled: Boolean(tenantId && assetId), retry: false,
+    queryFn: async (): Promise<AssetCostAdjustment[]> => {
+      if (isApiEnabled()) return apiGet<AssetCostAdjustment[]>(`/api/v1/assets/${assetId}/cost-adjustments`);
+      const { data, error } = await db.from("asset_cost_adjustments")
+        .select("id, adjustment_date, amount, depreciation_amount, credit_note:ap_credit_notes(credit_note_number)")
+        .eq("tenant_id", tenantId).eq("asset_id", assetId).order("adjustment_date").order("id");
+      if (error) throw error;
+      return data ?? [];
+    },
   });
 }
 

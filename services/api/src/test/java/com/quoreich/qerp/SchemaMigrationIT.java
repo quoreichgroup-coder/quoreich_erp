@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "643";
+  private static final String DERNIERE_MIGRATION = "713";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -187,6 +187,16 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "import_file_adjustments", "import_file_adjustment_lines",
+          // V656 — suivi automatique des conteneurs.
+          "shipment_tracking_providers", "shipment_tracking_sources", "shipment_trackings",
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "purchase_contracts", "purchase_contract_lines", "purchase_contract_events", "purchase_supplier_opinions",
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "import_file_line_customs", "purchase_email_settings", "purchase_order_emails",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_payment_terms", "ap_payment_term_lines", "ap_invoice_installments", "ap_payment_proposals", "ap_payment_transfers", "ap_payment_proposal_lines", "ap_transfer_formats", "ap_transfer_format_accounts",
           // V372 — sites.
           "sites",
           // V347 — inventaire par emplacement.
@@ -216,8 +226,8 @@ class SchemaMigrationIT {
           "approval_delegations", "approval_delegation_settings", // V617
           // V620 — réglages du CRM.
           "crm_settings",
-          "crm_list_values", // V640 — listes du CRM par société
-          "crm_customer_proposals", // V643 — clients proposés par le CRM
+          "crm_list_values", // V710 — listes du CRM par société
+          "crm_customer_proposals", // V713 — clients proposés par le CRM
           // V565 et V566 — Downtime : durées acceptées et rapports officiels.
           "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -441,6 +451,8 @@ class SchemaMigrationIT {
           "asset_acquisition_events", "asset_movement_events",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations",
+          // V634 — coût réduit par un avoir fournisseur.
+          "asset_cost_adjustments",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings", "payroll_declaration_payments",
           // V470 — journal des annulations des notes de frais.
@@ -464,10 +476,22 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "purchase_receipts_uninvoiced", "procurement_ledger_reconciliation", "import_cost_duplicates", "resolve_import_cost_duplicate", "allocate_import_adjustments", "import_costs_from_ap_credit_note", "import_files_to_allocate", "guard_receipt_cost", "freeze_receipt_cost", "po_line_receipt_cost", "purchase_document_entries",
+          // V656 — suivi automatique des conteneurs.
+          "shipment_tracking_options", "shipment_tracking_source_save", "shipment_tracking_start", "shipment_tracking_stop", "shipment_tracking_refresh", "shipment_tracking_claim", "shipment_tracking_store",
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "purchase_contract_save", "purchase_contract_submit", "purchase_contract_decide", "purchase_contract_close", "purchase_contract_delete", "purchase_supplier_opinion_add", "purchase_supplier_scores",
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "customs_duty_rate", "import_file_customs_lines", "import_file_customs", "set_import_line_customs", "estimate_import_duties", "is_email_address", "purchase_email_settings_read", "purchase_email_settings_save", "purchase_order_email_draft", "purchase_order_email_prepare", "purchase_order_email_claim", "purchase_order_email_finish",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_invoice_build_installments", "save_ap_payment_term", "guard_ap_discount_setting", "guard_payment_separation", "guard_ap_payment_reservation", "create_ap_payment_proposal", "set_ap_payment_proposal_line", "ap_payment_proposal_action", "save_ap_transfer_format", "generate_ap_payment_file", "ap_transfer_order", "record_ap_transfer_results",
+          // V680 — nom et adresse des utilisateurs, pour l'administrateur.
+          "member_emails", "set_member_name",
           // V620, V621 — réglages du CRM, affaires lues avec montants masqués, réouverture.
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
-          "crm_list_defaults", "crm_list_rows", "crm_lists_get", "crm_list_save", // V640
-          "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize", // V643
+          "crm_list_defaults", "crm_list_rows", "crm_lists_get", "crm_list_save", // V710
+          "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize", // V713
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
@@ -510,6 +534,9 @@ class SchemaMigrationIT {
           "check_availability_on_production_order", // V384
           "procurement_recall", "ap_invoice_recall", // V615
           "po_line_open", "close_purchase_order", "reopen_purchase_order", // V618
+          "landed_cost_estimate", "supplier_overview", // V623
+          "mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable", "mfa_admin_reset", "security_settings", "set_mfa_policy", // V701
+          "session_touch", "account_sessions", "account_close_sessions", "member_suspend", "member_reactivate", "member_close_sessions", "set_idle_timeout", "set_security_alerts", "security_log", "guard_role_assignment_update", // V702
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
@@ -721,6 +748,12 @@ class SchemaMigrationIT {
           "on_ar_invoice_lettering",
           // V50 — retours clients.
           "create_customer_return",
+          // V635 — en-cours de production face au grand livre.
+          "production_ledger_reconciliation",
+          "production_order_entries", // V636
+          // V633 — livraison créditée libérée, retours sans avoir.
+          "release_delivery_on_full_credit",
+          "sales_returns_without_credit",
           "credit_customer_return",
           "release_delivery_on_draft_delete",
           // V52 — retours et avoirs fournisseurs.
@@ -1014,6 +1047,8 @@ class SchemaMigrationIT {
           "payroll_ledger_reconciliation", "payroll_close_issues", "guard_payroll_period_close",
           // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
+          // V631 — reprise d'un trop-perçu au paiement, restitution d'avance de frais annulable.
+          "payroll_payment_proposal", "expense_advance_refund_cancel",
           "guard_payroll_liability_mapping", "payroll_liability_balance",
           "gl_accounts_with_predecessors", "payroll_declaration_dues", "record_payroll_declaration_payment", "cancel_payroll_declaration_payment", "stamp_expense_entry_employee",
           // V470 — notes de frais : annulations, lettrage de la dette, comptes verrouillés et réservés.
@@ -1090,11 +1125,22 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "import_file_adjustments/Lecture société", "import_file_adjustment_lines/Lecture société",
+          "profiles/Second facteur donné", "notification_preferences/Second facteur donné", // V701
+          // V656 — suivi automatique des conteneurs.
+          "shipment_tracking_providers/Lecture commune", "shipment_trackings/Lecture société",
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "purchase_contracts/Lecture acheteurs", "purchase_contract_lines/Lecture acheteurs", "purchase_contract_events/Lecture acheteurs", "purchase_supplier_opinions/Lecture acheteurs", "document_attachments/Pièces jointes des contrats fournisseurs : module et droit",
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "import_file_line_customs/Lecture société", "import_file_line_customs/Saisie habilitée", "purchase_email_settings/Lecture société", "purchase_order_emails/Lecture acheteurs",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_payment_terms/Lecture société", "ap_payment_term_lines/Lecture société", "ap_invoice_installments/Lecture société", "ap_payment_proposals/Lecture société", "ap_payment_transfers/Lecture société", "ap_payment_proposal_lines/Lecture société", "ap_transfer_formats/Lecture société", "ap_transfer_format_accounts/Lecture société",
           "approval_delegation_settings/Lecture société", "approval_delegation_settings/Création administrateur",
           "approval_delegation_settings/Modification administrateur", "approval_delegations/Lecture des intéressés", // V617
           "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
-          "crm_list_values/crm_list_values_select", // V640
-          "crm_customer_proposals/crm_customer_proposals_select", // V643
+          "crm_list_values/crm_list_values_select", // V710
+          "crm_customer_proposals/crm_customer_proposals_select", // V713
           "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",
@@ -1470,6 +1516,7 @@ class SchemaMigrationIT {
           "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations/Lecture société",
+          "asset_cost_adjustments/Lecture montants habilitée",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie",
           // V470 — journal des annulations des notes de frais.
@@ -1492,6 +1539,14 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "gr_lines/trg_guard_receipt_cost", "goods_receipts/trg_freeze_receipt_cost", "ap_credit_notes/trg_import_costs_from_ap_credit_note",
+          // V653 à V655 — contrats fournisseurs et évaluation.
+          "po_lines/trg_ab_po_line_contract",
+          // V650 à V652 — douane par article, unités d'achat, commande par courriel.
+          "import_file_line_customs/trg_guard_import_file_line_customs", "requisition_lines/trg_a0_entry_unit", "po_lines/trg_a0_entry_unit", "gr_lines/trg_a0_entry_unit", "ap_invoice_lines/trg_a0_entry_unit", "rfq_lines/trg_a0_entry_unit", "supplier_items/trg_supplier_item_unit",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_invoices/trg_ap_invoice_installments", "ap_general_settings/trg_guard_ap_discount_setting", "ap_general_settings/trg_guard_payment_separation", "payments/trg_ac_ap_payment_reservation",
           "purchase_requisitions/trg_a0_document_author", "purchase_orders/trg_a0_document_author", "ap_invoices/trg_a0_document_author",
           "suppliers/trg_secure_supplier_bank", // V616
           "goods_receipts/trg_a0_document_author", "requisition_lines/trg_document_editor", "po_lines/trg_document_editor",
@@ -1501,9 +1556,9 @@ class SchemaMigrationIT {
           "ap_general_settings/trg_sync_ap_default_payment_method", // V610 à V614
           "crm_activities/guard_crm_activity", "crm_contacts/trg_keep_crm_history", "user_role_assignments/trg_crm_role_separation", // V620
           "crm_opportunities/guard_crm_opportunity", // V621
-          "crm_contacts/guard_crm_contact_source", "crm_opportunities/trg_crm_opportunity_number", // V640, V641
-          "crm_contacts/guard_crm_contact", "crm_opportunities/a_crm_customer_of_contact", "crm_opportunities/trg_crm_link_contact", // V642
-          "crm_customer_proposals/trg_crm_proposal_decided", "crm_customer_proposals/trg_crm_proposal_removed", "crm_contacts/trg_crm_close_proposal", // V643
+          "crm_contacts/guard_crm_contact_source", "crm_opportunities/trg_crm_opportunity_number", // V710, V711
+          "crm_contacts/guard_crm_contact", "crm_opportunities/a_crm_customer_of_contact", "crm_opportunities/trg_crm_link_contact", // V712
+          "crm_customer_proposals/trg_crm_proposal_decided", "crm_customer_proposals/trg_crm_proposal_removed", "crm_contacts/trg_crm_close_proposal", // V713
           "quotations/trg_crm_follow_quotation", "sales_orders/trg_crm_win_on_order", // V622
           "stock_movements/trg_stock_mov_posting_seq", "stock_movements/trg_stock_mov_zz_backdated", // V553
           "inventory_settings/trg_guard_stock_accounting_mode", // V570
@@ -1687,7 +1742,7 @@ class SchemaMigrationIT {
           "erp_roles/trg_audit_erp_roles",
           "erp_role_permissions/trg_audit_erp_role_permissions",
           "user_role_assignments/trg_audit_user_role_assignments",
-          "user_role_assignments/trg_guard_role_assignments",
+          "user_role_assignments/trg_guard_role_assignments", "user_role_assignments/trg_guard_role_assignment_update", // V26, V702
           "erp_roles/trg_guard_role_in_use",
           // V33 — contrôle du calendrier fiscal par module.
           "ar_invoices/trg_fiscal_period_ar_invoices",
@@ -1803,6 +1858,9 @@ class SchemaMigrationIT {
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.
+          "asset_cost_adjustments/trg_refresh_asset_cost_adjustment",
+          "ar_credit_notes/trg_release_delivery_on_full_credit", // V633
+          "expense_advances/trg_zz_expense_advance_lettering", "expense_advance_movements/trg_zz_expense_advance_movement_lettering", // V636
           "period_locks/trg_asset_depreciation_before_close", "asset_categories/trg_asset_category_accounts",
           "journal_lines/trg_reserved_asset_account",
           // V456 — paie : paramètres horodatés, paiement d'un cycle encore comptabilisé, clôture de la période Paie.
@@ -1849,6 +1907,10 @@ class SchemaMigrationIT {
 
   /** V38 — synthèse des lots du grand livre. */
   private static final Set<String> VUES_AJOUTEES = Set.of(
+      // V653 à V655 — contrats fournisseurs et évaluation.
+      "purchase_contract_orders", "purchase_contract_line_usage", "purchase_contract_usage", "purchase_order_delivery",
+          // V625 à V628 — échéances, escompte, propositions de paiement, fichier bancaire.
+          "ap_installment_status",
       // V372 — stock par site.
       "stock_by_site",
       // V340 — vue du registre transverse des numérotations.

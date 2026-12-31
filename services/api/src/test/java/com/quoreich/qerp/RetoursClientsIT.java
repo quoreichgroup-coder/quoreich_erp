@@ -135,6 +135,79 @@ class RetoursClientsIT {
         .isEqualTo("0");
   }
 
+  private static String resteALivrerFacturer(String dn, String date) throws SQLException {
+    return asUser("SELECT COALESCE((SELECT trim_scale(quantity)::text FROM sales_delivered_not_invoiced(" + date + ") WHERE dn_id = '" + dn + "'), 'rien')");
+  }
+
+  @Test
+  @DisplayName("V633 : mois Ventes clos, une commande de ce mois se livre et sa livraison se facture ; sa date et ses montants restent protégés")
+  void moisVentesClos() throws SQLException {
+    owner("UPDATE sales_settings SET auto_invoice_on_delivery = false WHERE tenant_id = '" + A + "'");
+    String article = UUID.randomUUID().toString(), commande = UUID.randomUUID().toString(), ligne = UUID.randomUUID().toString();
+    owner("INSERT INTO items (id, tenant_id, code, name, quantity_on_hand, average_cost) VALUES ('" + article + "', '" + A + "', 'V1-CIMENT', 'Ciment', 10, 5000);"
+        + "INSERT INTO stock_valuation_layers (tenant_id, item_id, layer_date, qty_in, cost_in, qty_remaining) VALUES ('" + A + "', '" + article + "', CURRENT_DATE - 60, 10, 5000, 10);"
+        + "INSERT INTO sales_orders (id, tenant_id, so_number, customer_id, total, status, created_by, order_date) VALUES ('" + commande + "', '" + A + "', 'SO-MOIS-CLOS', '" + CLIENT
+        + "', 0, 'confirmed', '" + ADMIN + "', (date_trunc('month', CURRENT_DATE) - interval '10 days')::date);"
+        + "INSERT INTO so_lines (id, so_id, item_id, description, quantity, unit_price) VALUES ('" + ligne + "', '" + commande + "', '" + article + "', 'Ciment', 8, 12000)");
+    String periode = texte("SELECT to_char(date_trunc('month', CURRENT_DATE) - interval '10 days', 'YYYY-MM')");
+    owner("INSERT INTO period_locks (tenant_id, period, module, status) VALUES ('" + A + "', '" + periode + "', 'SALES', 'closed')"
+        + " ON CONFLICT (tenant_id, period, module) DO UPDATE SET status = 'closed'");
+    try {
+      String dn = asUser("SELECT post_delivery('" + commande + "', jsonb_build_array(jsonb_build_object('so_line_id', '" + ligne + "', 'quantity', 6)), CURRENT_DATE)::text");
+      asUser("SELECT invoice_from_delivery('" + dn + "')::text");
+      assertThatThrownBy(() -> owner("UPDATE sales_orders SET total = total + 1 WHERE id = '" + commande + "'")).hasStackTraceContaining("module Ventes");
+      assertThatThrownBy(() -> owner("UPDATE sales_orders SET order_date = order_date - 1 WHERE id = '" + commande + "'")).hasStackTraceContaining("module Ventes");
+    } finally {
+      owner("DELETE FROM period_locks WHERE tenant_id = '" + A + "' AND period = '" + periode + "' AND module = 'SALES'");
+    }
+  }
+
+  @Test
+  @DisplayName("V633 : livré non facturé exact à une date passée ; retour à une date future refusé")
+  void etatADatePassee() throws SQLException {
+    String dn = livraison("CURRENT_DATE - 3");
+    asUser("DELETE FROM ar_invoices WHERE dn_id = '" + dn + "' AND status = 'draft' RETURNING id::text");
+    assertThatThrownBy(() -> asUser("SELECT create_customer_return('" + dn + "', 'Casse', CURRENT_DATE + 1, " + lignes(dn, 1) + ", false)::text"))
+        .hasMessageContaining("date future");
+    asUser("SELECT create_customer_return('" + dn + "', 'Casse', CURRENT_DATE, " + lignes(dn, 2) + ", false)::text");
+    assertThat(resteALivrerFacturer(dn, "CURRENT_DATE - 1")).as("avant le retour : les 6 livrés").isEqualTo("6");
+    assertThat(resteALivrerFacturer(dn, "CURRENT_DATE")).isEqualTo("4");
+  }
+
+  @Test
+  @DisplayName("V633 : retour facturé sans avoir signalé à la clôture, jusqu'à son avoir")
+  void retourSansAvoirSignale() throws SQLException {
+    String dn = livraison();
+    asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
+    String ret = asUser("SELECT create_customer_return('" + dn + "', 'Erreur de référence', CURRENT_DATE, " + lignes(dn, 2) + ", false)::text");
+    String signale = "SELECT COALESCE((SELECT trim_scale(amount)::text FROM sales_returns_without_credit(CURRENT_DATE) WHERE return_id = '" + ret + "'), 'rien')";
+    assertThat(asUser(signale)).isEqualTo("24000");
+    assertThat(asUser("SELECT status FROM gl_subledger_reconciliation(CURRENT_DATE) WHERE area = 'SALES_RETURNS'")).isEqualTo("info");
+    asUser("SELECT credit_customer_return('" + ret + "')::text");
+    assertThat(asUser(signale)).isEqualTo("rien");
+  }
+
+  @Test
+  @DisplayName("V633 : livraison entièrement créditée de nouveau facturable ; la ligne d'un brouillon de livraison ne se retire pas")
+  void livraisonCrediteeRefacturable() throws SQLException {
+    String dn = livraison();
+    assertThatThrownBy(() -> asUser("DELETE FROM ar_invoice_lines WHERE invoice_id = (SELECT id FROM ar_invoices WHERE dn_id = '" + dn + "') RETURNING id::text"))
+        .hasMessageContaining("vient d'une livraison");
+    assertThatThrownBy(() -> asUser("UPDATE ar_invoice_lines SET quantity = 1 WHERE invoice_id = (SELECT id FROM ar_invoices WHERE dn_id = '" + dn + "') RETURNING id::text"))
+        .hasMessageContaining("vient d'une livraison");
+    String facture = asUser("UPDATE ar_invoices SET status = 'sent' WHERE dn_id = '" + dn + "' RETURNING id::text");
+    assertThat(resteALivrerFacturer(dn, "CURRENT_DATE")).isEqualTo("rien");
+    asUser("SELECT create_ar_credit_note('" + facture + "', 'Erreur de prix', CURRENT_DATE, NULL)::text");
+    assertThat(resteALivrerFacturer(dn, "CURRENT_DATE")).as("créditée : le produit n'est plus au grand livre").isEqualTo("6");
+    String seconde = asUser("SELECT invoice_from_delivery('" + dn + "')::text");
+    assertThat(seconde).isNotEqualTo(facture);
+    asUser("UPDATE ar_invoices SET status = 'sent' WHERE id = '" + seconde + "' RETURNING id::text");
+    assertThat(resteALivrerFacturer(dn, "CURRENT_DATE")).isEqualTo("rien");
+    // Tout est rendu : l'avoir total ne rouvre pas une facturation sans objet.
+    asUser("SELECT create_customer_return('" + dn + "', 'Tout refusé', CURRENT_DATE, " + lignes(dn, 6) + ", true)::text");
+    assertThat(texte("SELECT ar_invoice_id::text FROM delivery_notes WHERE id = '" + dn + "'")).isEqualTo(seconde);
+  }
+
   @Test
   @DisplayName("audit 58, constat 8 : une livraison entièrement retournée ne se facture pas")
   void livraisonEntierementRetourneeNonFacturable() throws SQLException {

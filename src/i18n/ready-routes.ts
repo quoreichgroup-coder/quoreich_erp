@@ -5,7 +5,7 @@
  * La coquille (menu, barre du haut, connexion) est traduite partout.
  */
 export const I18N_READY_PAGES = [
-  "/settings?tab=languages", "/settings?tab=capabilities",
+  "/settings?tab=languages", "/settings?tab=capabilities", "/settings?tab=security", "/account/password",
   // Ventes : chaque écran, tous onglets compris.
   "/sales", "/sales/transactions", "/sales/master-data", "/sales/reporting", "/sales/control", "/sales/settings",
   // Module RH / Paie : chaque écran, tous onglets compris.

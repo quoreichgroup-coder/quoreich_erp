@@ -16,6 +16,7 @@ vi.mock("@/hooks/use-asset-data", () => ({
   useImportAssetOpeningBalances: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/use-asset-accounting", () => ({
+  useAssetCostAdjustments: () => ({ data: [] }),
   useAssetCategoriesV75: () => ({ data: [category], isLoading: false, isError: false }),
 }));
 vi.mock("@/hooks/use-asset-locations", () => ({

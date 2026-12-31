@@ -51,8 +51,11 @@ universel :
 ### Projet de recette (DIR-02)
 
 1. Créer un projet Supabase « QUOREICH recette » (même région que la production).
-2. Appliquer le socle puis les migrations : lancer « Déploiement Supabase » à la demande, cible `staging`,
-   `dry_run` décoché (voir la procédure de reprise du 13 nov. dans `CLAUDE.md` pour le socle V3–V15).
+2. Renseigner le secret `SUPABASE_DB_URL` de `supabase-staging` (Supabase → Connect → « Transaction pooler », port 6543), puis
+   lancer « Déploiement Supabase » à la demande, cible `staging`, `dry_run` décoché. Sur un projet neuf (aucune table, aucun
+   compte), le script installe d'abord le socle V3 à V15, avec les droits par défaut de la production ; la production, elle,
+   ne reçoit jamais de socle. **Sans ce secret, le travail est vert mais ne déploie rien** : lire son avertissement
+   « Recette non configurée ». Le projet gratuit se met en pause sans activité : le réactiver avant un déploiement.
 3. Créer les deux comptes de test (`scripts/e2e/compte-de-test.sql`, approbateur) et renseigner leurs secrets.
 
 ### Protection de `main`

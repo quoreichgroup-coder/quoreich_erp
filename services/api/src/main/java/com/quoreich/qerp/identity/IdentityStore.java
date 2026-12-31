@@ -33,12 +33,12 @@ public class IdentityStore {
     return rows.isEmpty() ? null : rows.get(0);
   }
 
-  public void loginResult(String email, UUID userId, String outcome, int maxAttempts, int lockMinutes, String ip) {
-    jdbc.queryForList("SELECT qerp_identity.login_result(?, ?, ?, ?, ?, ?)", email, userId, outcome, maxAttempts, lockMinutes, ip);
+  public void loginResult(String email, UUID userId, String outcome, int maxAttempts, int lockMinutes, String ip, String userAgent) {
+    jdbc.queryForList("SELECT qerp_identity.login_result(?, ?, ?, ?, ?, ?, ?)", email, userId, outcome, maxAttempts, lockMinutes, ip, userAgent);
   }
 
-  public UUID openSession(UUID userId, String tokenHash, Instant expiresAt) {
-    return jdbc.queryForObject("SELECT qerp_identity.session_open(?, ?, ?)", UUID.class, userId, tokenHash, Timestamp.from(expiresAt));
+  public UUID openSession(UUID userId, String tokenHash, Instant expiresAt, String ip, String userAgent) {
+    return jdbc.queryForObject("SELECT qerp_identity.session_open(?, ?, ?, ?, ?)", UUID.class, userId, tokenHash, Timestamp.from(expiresAt), ip, userAgent);
   }
 
   public Refresh refresh(String oldHash, String newHash, Instant expiresAt, int reuseSeconds) {
@@ -63,8 +63,69 @@ public class IdentityStore {
     return rows.isEmpty() ? null : rows.get(0);
   }
 
+  public boolean signupAllowed(String invitationCode) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.signup_allowed(?)", Boolean.class, invitationCode));
+  }
+
   public void setPassword(UUID userId, String hash, UUID keepSession) {
     jdbc.queryForList("SELECT qerp_identity.account_set_password(?, ?, ?)", userId, hash, keepSession);
+  }
+
+  public record Challenge(UUID id, Instant expiresAt) {}
+
+  public List<Map<String, Object>> factors(UUID userId) {
+    return jdbc.queryForList("SELECT * FROM qerp_identity.mfa_factors(?)", userId);
+  }
+
+  public void enrollFactor(UUID userId, UUID factorId, String name, String sealedSecret) {
+    jdbc.queryForList("SELECT qerp_identity.mfa_enroll(?, ?, ?, ?)", userId, factorId, name, sealedSecret);
+  }
+
+  /** {@code null} si le facteur n'est pas à cet utilisateur. */
+  public Challenge challenge(UUID userId, UUID sessionId, UUID factorId) {
+    List<Challenge> rows = jdbc.query("SELECT * FROM qerp_identity.mfa_challenge(?, ?, ?)",
+        (rs, i) -> new Challenge(rs.getObject("id", UUID.class), rs.getTimestamp("expires_at").toInstant()), userId, sessionId, factorId);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  public String sealedSecret(UUID userId, UUID factorId) {
+    return jdbc.queryForObject("SELECT qerp_identity.mfa_secret(?, ?)", String.class, userId, factorId);
+  }
+
+  /** Faux : demande expirée ou d'une autre session, ou code déjà utilisé. */
+  public boolean acceptFactor(UUID userId, UUID sessionId, UUID factorId, UUID challengeId, long step, String tokenHash, Instant expiresAt, String ip) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.mfa_accept(?, ?, ?, ?, ?, ?, ?, ?)", Boolean.class,
+        userId, sessionId, factorId, challengeId, step, tokenHash, Timestamp.from(expiresAt), ip));
+  }
+
+  /** Échecs consécutifs de cette application, ou 0. */
+  public int factorFailures(UUID userId, UUID factorId) {
+    Integer n = jdbc.queryForObject("SELECT qerp_identity.mfa_failures(?, ?)", Integer.class, userId, factorId);
+    return n == null ? 0 : n;
+  }
+
+  public void factorFailed(UUID userId, UUID factorId, String ip) {
+    jdbc.queryForList("SELECT qerp_identity.mfa_failed(?, ?, ?)", userId, factorId, ip);
+  }
+
+  public boolean discardFactor(UUID userId, UUID factorId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.mfa_discard(?, ?)", Boolean.class, userId, factorId));
+  }
+
+  /** Heure à laquelle la session a prouvé son second facteur, ou {@code null}. */
+  public Instant sessionMfa(UUID sessionId) {
+    Timestamp at = jdbc.queryForObject("SELECT qerp_identity.session_mfa(?)", Timestamp.class, sessionId);
+    return at == null ? null : at.toInstant();
+  }
+
+  /** La session de la requête en cours est refusée : second facteur dû, membre désactivé ou inactivité (V702). */
+  public boolean mfaBlocked() {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.mfa_blocked()", Boolean.class));
+  }
+
+  /** Membre désactivé, session fermée ou inactive (V702), ou {@code null}. */
+  public String accessRefusal() {
+    return jdbc.queryForObject("SELECT qerp_identity.access_refusal()", String.class);
   }
 
   public void adminReset(UUID actor, UUID target, String hash) {

@@ -22,7 +22,7 @@ public class DocumentItemController {
   private final Sql sql;
   public DocumentItemController(Sql sql) { this.sql = sql; }
 
-  public record PriceRequest(UUID itemId, UUID supplierId, String currency, LocalDate date, @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "number"}) BigDecimal quantity) {}
+  public record PriceRequest(UUID itemId, UUID supplierId, String currency, LocalDate date, @io.swagger.v3.oas.annotations.media.Schema(types = {"string", "number"}) BigDecimal quantity, UUID unitId) {}
 
   private JsonNode items(String side, UUID tenant, UUID after) {
     return sql.call("document_item_page", Sql.args("_side", side, "_after", after, "_expected_tenant", tenant));
@@ -30,7 +30,7 @@ public class DocumentItemController {
 
   private JsonNode price(String side, PriceRequest body) {
     return sql.call("resolve_item_price", Sql.args("_side", side, "_item_id", body.itemId(), "_supplier_id", body.supplierId(),
-        "_currency", body.currency(), "_date", body.date(), "_quantity", body.quantity()));
+        "_currency", body.currency(), "_date", body.date(), "_quantity", body.quantity(), "_unit_id", body.unitId()));
   }
 
   @GetMapping("/sales/document-items")

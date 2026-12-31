@@ -1,6 +1,6 @@
 # 26 — Identité sur site (connexion sans Supabase)
 
-État au 19 novembre 2026. Migration V114, module Java `com.quoreich.qerp.identity`, test `IdentityApiIT`, reprise
+État au 30 décembre 2026. Migrations V114, V115 et V700, module Java `com.quoreich.qerp.identity`, test `IdentityApiIT`, reprise
 des comptes `scripts/identite/`.
 
 ## 1. Décision (DEC-07)
@@ -33,8 +33,15 @@ renouvellement automatique, déconnexion, `getUser()` et les écrans de connexio
 
 Sécurité (OWASP ASVS V2 / V3, RFC 9700) :
 - empreintes bcrypt (coût 10, comme Supabase) ; même temps de réponse pour une adresse inconnue ;
-- verrouillage après `max-failed-attempts` échecs (5) pendant `lock-minutes` (15) ; journal `qerp_identity.events`
+- tentatives limitées par adresse IP (`attempts-per-address`, 60 échecs) et par compte vu d'une même adresse
+  (`attempts-per-account-and-address`, 5) pendant `lock-minutes` (15) : réponse 429, identique pour une adresse inconnue ;
+  verrou du compte en base après `max-failed-attempts` échecs toutes origines confondues (20), jamais annoncé ; journal `qerp_identity.events`
   (connexion, échec, verrouillage, adresse inconnue, réutilisation, déconnexion, changement de mot de passe) ;
+- mot de passe : 12 caractères au moins, 72 octets au plus, mots courants et adresse du compte refusés
+  (`PasswordPolicy`, même règle à l'écran dans `src/lib/password-policy.ts`, cas de référence communs) ;
+- changement de mot de passe : l'actuel est exigé, et il est différent du nouveau ;
+- mot de passe provisoire (V700) : le jeton porte `qerp_password_change`, l'API et le temps réel refusent tout sauf le
+  changement (`403 password_change_required`) ;
 - jeton d'accès ES256 de 60 minutes (durée par défaut de Supabase, sans risque ici puisque la session est vérifiée à chaque requête), mêmes revendications que Supabase (`sub`, `role`, `aud`, `email`, `session_id`) :
   la RLS et les 157 politiques ne voient aucune différence ;
 - **chaque requête vérifie que la session est encore ouverte** : une déconnexion, un changement ou une réinitialisation
@@ -51,7 +58,78 @@ Réglages (installation, pas société) : `QERP_IDENTITY_MODE` (`local` par déf
 créée au premier démarrage, défaut `./data/identity/signing-key.json` : **à sauvegarder et protéger comme un secret** ;
 la perdre déconnecte tout le monde, la divulguer permet de fabriquer des jetons), `QERP_IDENTITY_SIGNUP_ENABLED`,
 `qerp.identity.access-token-minutes` (60), `refresh-reuse-seconds` (10), `refresh-token-days`, `max-failed-attempts`, `lock-minutes`,
-`password-min-length` (10 ; s'applique aux nouveaux mots de passe, pas aux mots de passe repris).
+`password-min-length` (12, `QERP_IDENTITY_PASSWORD_MIN_LENGTH` ; s'applique aux nouveaux mots de passe, pas aux mots de passe repris).
+
+`QERP_IDENTITY_SIGNUP_ENABLED` vaut **`false` par défaut depuis V700** : on s'inscrit avec un code d'invitation (V31), et seul
+le premier compte de l'installation se crée sans code. `GET /auth/v1/settings` (public) dit à l'écran ce que l'installation
+sait faire. `infra/compose.dev.yml` garde l'inscription libre et 10 caractères pour les parcours et les jeux de démonstration.
+
+**Serveur frontal (HTTPS) :** définir `QERP_FORWARD_HEADERS=native`, sinon tous les visiteurs ont l'adresse du serveur frontal et
+partagent la même limite de tentatives. Laisser `none` quand l'API est jointe directement.
+
+## 2 bis. Double authentification (V701, lot B, 31 décembre 2026) — nuage et sur site
+
+**Qui.** Règle par société (`qerp_identity.tenant_security.mfa_policy`, Paramètres → Sécurité des accès, droit
+`security.settings`) : `privileged` (défaut : administrateurs, titulaires d'un droit marqué `requires_mfa` dans le catalogue,
+délégataires d'approbation), `everyone`, `off`. Un compte qui a enregistré une application doit toujours donner son code.
+
+**Où le contrôle se fait.** Dans `get_user_tenant_id` : pour l'appelant, elle ne rend pas de société tant que
+`qerp_identity.mfa_blocked()` est vrai (jeton `aal1` et second facteur dû). Politiques RLS, RPC, API Java, temps réel et
+stockage échouent donc fermés, sans contrôle à répéter. L'écran ne fait que guider (`mfa_status()`). Un jeton sans `aal` est une
+exécution interne (tâches planifiées) ou une installation où la fonction est éteinte.
+
+**Protocole.** Nuage : celui de Supabase (`supabase.auth.mfa`). Sur site : le même, servi par `MfaController`
+(`/auth/v1/factors…`) ; TOTP RFC 6238, un code ne sert qu'une fois (`last_step`), demande liée à la session, cinq essais par
+compte puis attente, secret chiffré AES-256-GCM hors de portée de la base (`QERP_IDENTITY_MFA_KEY_FILE`, défaut
+`./data/identity/mfa.key` : **à sauvegarder avec la clé de signature** ; la perdre oblige à enregistrer de nouveau les applications,
+les codes de secours restent valables).
+
+**Téléphone perdu.** Dix codes de secours à usage unique (empreintes seulement) ouvrent la session en cours ; sinon un autre
+administrateur réinitialise le membre (Paramètres → Sécurité des accès) ; dernier administrateur bloqué :
+`scripts/identite/double-authentification.sql` par l'exploitant. Deux administrateurs par société restent conseillés.
+
+**Limites posées après relecture.** Remplacer l'application ou les codes exige un code donné depuis moins de dix minutes
+(`mfa_fresh()`). Une session ouverte par un code de secours redemande une preuve après douze heures, ou dès que de nouveaux codes
+sont créés ailleurs. Sur site, 50 codes faux consécutifs (`qerp.identity.mfa-max-failures`) refusent l'application jusqu'à un code
+de secours suivi d'un remplacement, ou une réinitialisation.
+
+**Réglages.** `QERP_IDENTITY_MFA_ENABLED` (`true` par défaut, `false` dans `infra/compose.dev.yml` : les parcours automatiques n'ont pas
+de téléphone). Dans le nuage, mettre la société des parcours sur `off` avec le même script, après sa création.
+
+**À savoir.** Dans le nuage, après un retrait, un jeton d'accès déjà émis reste valable jusqu'à son expiration (une heure au plus).
+L'usage unique d'un code d'application y dépend de Supabase (non vérifié) ; sur site il est garanti par `last_step`.
+Tant qu'un compte n'a pas enregistré d'application, celui qui connaît son mot de passe peut enregistrer la sienne : faire enregistrer les
+administrateurs dès la mise en ligne.
+Coût mesuré : 0,13 ms par appel pour une session `aal1` autorisée, inchangé (0,01 ms) avec le second facteur.
+
+## 2 ter. Comptes, appareils, inactivité et journal (V702, lot C, 31 décembre 2026) — nuage et sur site
+
+**Un seul point de contrôle.** `qerp_identity.mfa_blocked()`, déjà lu par `get_user_tenant_id`, porte maintenant tous les refus :
+`access_refusal()` (`suspended`, `closed`, `idle`) puis `mfa_due()` (second facteur). Une fonction nouvelle n'a rien à répéter.
+
+**Membre désactivé** (Paramètres → Sécurité des accès, droit `security.manage_members`, motif obligatoire) : accès coupé tout de
+suite, appareils déconnectés, connexion refusée ; rôles et historique gardés. Jamais soi-même ; un administrateur seulement par un
+administrateur ; un administrateur désactivé ne compte plus comme « dernier administrateur ». La réactivation ne lève pas un verrou
+posé par l'exploitant (`accounts.disabled_at` ou `banned_until` antérieurs).
+
+**Appareils** (menu utilisateur → Sécurité du compte) : liste, déconnexion d'un appareil ou de tous les autres. Dans le nuage, le jeton
+d'une session fermée est refusé sans attendre son expiration.
+
+**Inactivité** : 30 minutes par défaut, 5 à 480 ou jamais, par société. L'écran avertit une minute avant, puis se verrouille ; la page
+reste en place dessous, avec la saisie. La base refuse la session au même délai, plus deux minutes (l'activité n'est signalée qu'une
+fois par minute, `session_touch`). Un jeton sans `aal` n'est pas concerné : tâches du serveur, et installations où
+`QERP_IDENTITY_MFA_ENABLED=false` (postes de développement).
+
+**Journal** (droit `security.audit`) : `qerp_identity.events`, par société, ni modifiable ni effaçable. Alertes aux administrateurs
+(cloche, module « Admin ») : connexions bloquées, session suspecte, second facteur réinitialisé, membre désactivé, règle arrêtée ;
+désactivables. Dans le nuage, les connexions viennent de déclencheurs sur les tables de Supabase (`supabase-platform.sql`) ; **les
+échecs de mot de passe n'y figurent pas** : ils restent dans les journaux du projet Supabase.
+
+**Exploitation.** Parcours automatiques du nuage : `scripts/identite/double-authentification.sql -v politique=off -v inactivite=0`.
+Société sans administrateur actif : même script, `-v reactiver=<uuid>`. À la mise en ligne, les sessions du nuage inactives depuis plus
+de 32 minutes redemandent le mot de passe.
+
+Tests : `ComptesEtAppareilsIT`, `SessionSecurity.test.tsx`, `verrouillage-inactivite.spec.ts`.
 
 ## 3. Reprise des comptes
 
@@ -72,5 +150,5 @@ changements de mot de passe faits entre-temps sont repris).
 - Messagerie (SMTP, décision « plus tard ») : réinitialisation par e-mail et confirmation d'adresse. D'ici là, le
   mot de passe provisoire par un administrateur est la voie de secours, et les comptes créés sur site sont
   considérés comme confirmés.
-- Double authentification (TOTP) : non disponible ; à prévoir avant une exposition sur Internet.
-- Limitation de débit par adresse IP (en plus du verrouillage par compte) : à placer au proxy inverse du VPS.
+- Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
+- Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.

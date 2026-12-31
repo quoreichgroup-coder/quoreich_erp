@@ -22,6 +22,7 @@
     "payment": "Conditions de paiement",
     "workflow": "Circuits d'approbation",
     "roles": "Rôles et autorisations",
+    "security": "Sécurité des accès",
     "audit": "Audit et journaux",
     "ai": "Planification IA",
     "numbering": "Numérotation des pièces",
@@ -122,7 +123,8 @@
       "eam_work_center": "Poste de travail",
       "eam_calendar": "Calendrier de maintenance",
       "eam_crew": "Équipe de maintenance",
-      "eam_rotation": "Cycle d’équipe"
+      "eam_rotation": "Cycle d’équipe",
+      "ap_payment_proposal": "Paiement groupé fournisseurs"
     }
   },
   "structures": {
@@ -254,8 +256,16 @@
       "suspended": "Éteinte avec le module"
     }
   },
+  "members": {
+    "edit": "Modifier le nom",
+    "edit_for": "Modifier le nom de {{who}}",
+    "prompt": "Nom et prénom de {{who}}",
+    "saved": "Nom enregistré",
+    "renamed": "Nom modifié"
+  },
   "approval_separation": {
     "label": "Qui ne peut pas approuver une pièce",
+    "payment_label": "Qui ne peut pas approuver un paiement groupé",
     "author_and_editors": "L'auteur et toute personne qui l'a modifiée",
     "author": "L'auteur seulement",
     "none": "Personne : l'auteur peut approuver sa pièce",

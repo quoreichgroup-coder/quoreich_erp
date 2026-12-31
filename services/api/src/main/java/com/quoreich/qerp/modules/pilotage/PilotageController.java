@@ -94,9 +94,9 @@ public class PilotageController {
   @GetMapping("/upcoming-payables")
   @Operation(operationId = "listUpcomingPayables", summary = "Cinq prochaines échéances fournisseurs")
   public JsonNode upcoming() {
-    return sql.list("SELECT i.id, i.invoice_number, i.due_date, i.total, i.amount_paid,"
+    return sql.list("SELECT i.invoice_id AS id, i.installment_no, i.invoice_number, i.due_date, i.amount AS total, i.settled AS amount_paid,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = i.supplier_id) x) AS supplier"
-        + " FROM public.ap_invoices i WHERE i.status <> 'paid' AND i.due_date >= CURRENT_DATE ORDER BY i.due_date LIMIT 5");
+        + " FROM public.ap_installment_status i WHERE i.status <> 'paid' AND i.outstanding > 0 AND i.due_date >= CURRENT_DATE ORDER BY i.due_date LIMIT 5");
   }
 
   @GetMapping("/cfo")

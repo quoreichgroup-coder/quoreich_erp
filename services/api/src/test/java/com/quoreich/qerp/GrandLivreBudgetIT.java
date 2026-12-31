@@ -225,6 +225,10 @@ class GrandLivreBudgetIT {
     owner("UPDATE fiscal_years SET status = 'open' WHERE tenant_id = '" + A + "' AND code = '2052-2053'");
     asUser(ADMIN, "SELECT budget_revise_line('" + ligne + "', 120000, 'Extension')::text");
 
+    // V632 (E7) : tant que l'exercice est ouvert, clôturer le budget arrêterait le contrôle.
+    assertThatThrownBy(() -> asUser(ADMIN, "SELECT budget_close('" + b + "')::text")).hasMessageContaining("encore ouvert");
+    assertThat(texte("SELECT status || ' ' || is_control FROM budgets WHERE id = '" + b + "'")).isEqualTo("approved true");
+    owner("UPDATE fiscal_years SET status = 'closed' WHERE tenant_id = '" + A + "' AND code = '2052-2053'");
     asUser(ADMIN, "SELECT budget_close('" + b + "')::text");
     assertThat(asUser(ADMIN, "SELECT trim_scale(planned) || '/' || trim_scale(committed) FROM budget_status('2052') WHERE account_code = '60'"))
         .as("budget clôturé : toujours lisible").isEqualTo("120000/30000");
@@ -320,6 +324,72 @@ class GrandLivreBudgetIT {
       assertThatThrownBy(() -> soumettre(po3)).as("dix fois le budget, demande jamais contrôlée").hasStackTraceContaining("Budget dépassé");
     } finally {
       owner("UPDATE budget_settings SET control_requisitions = true WHERE tenant_id = '" + A + "'");
+    }
+  }
+
+  private static String facture(String numero, String date, String dateComptable, String compte, int montant) {
+    String f = UUID.randomUUID().toString();
+    owner("INSERT INTO ap_invoices (id, tenant_id, invoice_number, supplier_id, invoice_date, due_date, posting_date, subtotal, tax_amount, status, approval_status, created_by)"
+        + " VALUES ('" + f + "', '" + A + "', '" + numero + "', '" + F + "', '" + date + "', '" + date + "', " + (dateComptable == null ? "NULL" : "'" + dateComptable + "'")
+        + ", 0, 0, 'draft', 'draft', '" + ADMIN + "');"
+        + "INSERT INTO ap_invoice_lines (invoice_id, line_no, description, quantity, unit_price, expense_account_id) VALUES ('" + f + "', 1, 'Entretien', 1, " + montant + ", '" + compte(compte) + "')");
+    return f;
+  }
+  private static void soumettreFacture(String f) { owner("UPDATE ap_invoices SET approval_status = 'submitted' WHERE id = '" + f + "'"); }
+
+  @Test
+  @Order(5)
+  @DisplayName("V632 : factures sans commande réservées dès la soumission, contrôlées à leur date comptable")
+  void facturesReservees() throws SQLException {
+    preparer();
+    budget("2062", "601=1000");
+    String f1 = facture("ENTRETIEN-2062-01", "2062-03-02", null, "601", 700), f2 = facture("ENTRETIEN-2062-02", "2062-03-03", null, "601", 700);
+    soumettreFacture(f1);
+    assertThat(situation("2062")).as("la première facture réserve son montant").isEqualTo("601:1000/700/0/0/300");
+    assertThatThrownBy(() -> soumettreFacture(f2)).as("la seconde ne passe plus").hasStackTraceContaining("facture 700").hasStackTraceContaining("300");
+    owner("UPDATE ap_invoices SET approval_status = 'rejected' WHERE id = '" + f1 + "'");
+    assertThat(situation("2062")).as("rejetée : le budget est libéré").isEqualTo("601:1000/0/0/0/1000");
+    soumettreFacture(f2);
+    owner("UPDATE ap_invoices SET approval_status = 'approved', status = 'open' WHERE id = '" + f2 + "'");
+    assertThat(situation("2062")).as("approuvée : au réalisé seulement").isEqualTo("601:1000/0/0/700/300");
+
+    // Facture de décembre 2063 comptabilisée en janvier 2064 : c'est le budget 2064 qui la reçoit.
+    budget("2063", "601=5000");
+    budget("2064", "601=100");
+    String f3 = facture("ENTRETIEN-2063-12", "2063-12-28", "2064-01-05", "601", 900);
+    assertThatThrownBy(() -> soumettreFacture(f3)).hasStackTraceContaining("du 2064-01-01 au 2064-12-31").hasStackTraceContaining("facture 900");
+  }
+
+  @Test
+  @Order(6)
+  @DisplayName("V632 : compte sans ligne de budget ignoré, signalé ou bloqué")
+  void compteSansBudget() throws SQLException {
+    preparer();
+    owner("INSERT INTO gl_accounts (tenant_id, code, name, account_type) VALUES ('" + A + "', '6282', 'Internet', 'expense') ON CONFLICT (tenant_id, code) DO NOTHING");
+    budget("2066", "601=1000");
+    String f1 = facture("INTERNET-2066-01", "2066-02-01", null, "6282", 50);
+    soumettreFacture(f1);
+    assertThat(texte("SELECT budget_warning FROM ap_invoices WHERE id = '" + f1 + "'")).as("avertir est la valeur par défaut")
+        .isEqualTo("Aucune ligne au budget 2066 pour le compte 6282");
+    String couverte = facture("ENTRETIEN-2066-01", "2066-02-01", null, "601", 50);
+    soumettreFacture(couverte);
+    assertThat(texte("SELECT COALESCE(budget_warning, 'aucune') FROM ap_invoices WHERE id = '" + couverte + "'")).isEqualTo("aucune");
+
+    owner("UPDATE budget_settings SET no_budget_action = 'block' WHERE tenant_id = '" + A + "'");
+    try {
+      String f2 = facture("INTERNET-2066-02", "2066-03-01", null, "6282", 50);
+      assertThatThrownBy(() -> soumettreFacture(f2)).hasStackTraceContaining("Aucune ligne au budget 2066 pour le compte 6282");
+      asUser(ADMIN, "SELECT budget_override_document('AP', '" + f2 + "', 'Abonnement oublié au budget')::text");
+      soumettreFacture(f2);
+      String po = commande("2067-02-01", 100);
+      assertThatThrownBy(() -> soumettre(po)).as("exercice sans aucun budget").hasStackTraceContaining("Aucune ligne au budget 2067");
+
+      owner("UPDATE budget_settings SET no_budget_action = 'ignore' WHERE tenant_id = '" + A + "'");
+      String f3 = facture("INTERNET-2066-03", "2066-04-01", null, "6282", 50);
+      soumettreFacture(f3);
+      assertThat(texte("SELECT COALESCE(budget_warning, 'aucune') FROM ap_invoices WHERE id = '" + f3 + "'")).isEqualTo("aucune");
+    } finally {
+      owner("UPDATE budget_settings SET no_budget_action = 'warn' WHERE tenant_id = '" + A + "'");
     }
   }
 }

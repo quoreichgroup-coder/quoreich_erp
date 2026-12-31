@@ -67,6 +67,7 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   }
   // Connecteur de suivi (V134) : adresse de réception propre à la société.
   const connexion = reglages.getByTestId("tracking-connection");
+  await connexion.locator("summary").click();
   await connexion.getByTestId("tracking-connection-save").click();
   await expect(toast("Connexion de suivi enregistrée")).toBeVisible();
   const adresse = (await connexion.getByTestId("tracking-webhook-url").locator("code").innerText()).trim();
@@ -96,7 +97,7 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   await expect(detail.getByTestId("import-next-step")).toContainText("connaissement");
   // V205 : la catégorie TEC du dossier se corrige dans le détail.
   await section("Coûts et douane");
-  const tecDossier = detail.getByLabel("Catégorie TEC du dossier");
+  const tecDossier = detail.getByLabel("Catégorie des articles non classés");
   await expect(tecDossier).toHaveValue("10");
   for (const valeur of ["20", "10"]) {
     await tecDossier.selectOption(valeur);

@@ -63,6 +63,28 @@ Un avoir ne porte jamais une date antérieure à la date comptable de sa facture
 - **Rembourser** : bouton **Rembourser** de l'avoir ou de l'avance. L'argent entre dans le compte de trésorerie choisi.
 - Un paiement fait avant la facture se saisit comme **avance fournisseur**, pas comme règlement.
 
+### Payer une facture en plusieurs fois
+
+1. **Paramètres → Paiements → Conditions de paiement** : créez la condition, par exemple 30 % à 0 jour et 70 % à 60 jours.
+2. Choisissez-la sur la fiche du fournisseur. Les nouvelles factures la reprennent.
+3. La facture montre ses échéances. Un règlement partiel solde la plus ancienne d'abord.
+
+« 30 % à la commande » se saisit comme avance fournisseur.
+
+### Payer plusieurs fournisseurs en une fois
+
+Ouvrez **Transactions → Paiements groupés**.
+
+1. **Préparer un paiement groupé** : date limite des échéances, date d'exécution, compte bancaire.
+2. Vérifiez les factures à payer. Les factures écartées indiquent leur raison. Vous pouvez en écarter une, ou changer son montant.
+3. **Soumettre à l'approbation**. Une autre personne approuve ou renvoie.
+4. **Créer le fichier bancaire**, puis envoyez-le à la banque. Sans modèle de banque, imprimez l'ordre de virement et marquez-le transmis.
+5. Quand la banque répond, indiquez **Payé** ou **Rejeté** pour chaque virement, ou lisez son fichier. L'écriture naît à ce moment.
+
+Une facture rejetée redevient payable. Le modèle de fichier de chaque banque se règle dans **Paramètres → Paiements**.
+
+L'escompte est éteint au départ. Votre comptable choisit d'abord son compte et le traitement de la TVA.
+
 ## 6. Clôturer le mois
 
 La préparation de clôture du grand livre signale les factures en brouillon et celles en attente d'approbation.
@@ -106,3 +128,109 @@ Pour un import, ouvrez l'onglet **Dossiers d'import**.
 4. Glissez le connaissement ou la facture dans **Documents**, puis cliquez sur **Joindre**.
 
 « Estimé » ou « Prévu » sous une date de départ signifie que le départ réel n'est pas encore enregistré.
+
+## 10. Consulter un fournisseur
+
+Ouvrez **Fournisseurs**, puis cliquez sur une ligne. La fiche s'ouvre à droite : solde dû, commandes, imports, factures, règlements, prix et documents.
+
+Cliquez sur un numéro pour ouvrir la pièce. **Modifier la fiche** ouvre la saisie.
+
+## 11. Estimer le coût rendu avant de commander
+
+1. Dans la commande d'import, choisissez le fournisseur et saisissez les lignes.
+2. Cliquez sur **Estimer le coût rendu**.
+3. Lisez le détail des frais et le coût unitaire rendu. Si l'estimation est incomplète, l'écran nomme ce qui manque.
+
+L'estimation n'est pas enregistrée. Le dossier d'import calcule ensuite le coût réel.
+
+## 12. Suivre les alertes
+
+La cloche signale une commande en retard, une expédition en retard, une pièce obligatoire manquante et une facture à payer. Cliquez sur l'alerte pour ouvrir la pièce. Elle se ferme quand la cause disparaît.
+
+Réglages : **Approvisionnement → Paramètres → Contrôles et suivi**, et **Comptes fournisseurs → Paramètres**. Un délai vide coupe l'alerte.
+
+## 13. Acheter en cartons, stocker en pièces
+
+1. **Stocks → Données de base** : ouvrez l'article, ajoutez l'unité « Carton » avec son nombre de pièces.
+2. **Approvisionnement → Données de base** : choisissez l'**Unité du fournisseur** et saisissez le prix du carton.
+3. Dans la commande, choisissez l'article. L'unité et le prix du carton sont repris. L'équivalent en pièces s'affiche.
+4. À la réception, comptez en cartons ou en pièces, au choix.
+5. La facture reprend les cartons et le prix du carton. Le total est celui du fournisseur.
+
+## 14. Classer un import en douane
+
+1. Ouvrez le dossier d'import, onglet **Coûts et douane**.
+2. Choisissez la catégorie de chaque article. L'écran nomme les articles non classés.
+3. Cliquez sur **Ajouter les droits estimés au dossier**. Ils restent estimés et n'entrent pas dans le stock.
+4. À la quittance, cliquez sur **Saisir le réel** et tapez le total payé.
+
+## 15. Envoyer la commande au fournisseur
+
+1. Une fois : **Approvisionnement → Paramètres → Courriel**, activez l'envoi et donnez l'adresse qui reçoit les réponses.
+2. Ouvrez la commande approuvée, puis **Préparer l'envoi**. Le PDF est créé s'il manque.
+3. Relisez le destinataire et le texte, puis cliquez sur **Envoyer**.
+
+L'historique reste sous la commande. Un envoi « incertain » est peut-être parti : demandez au fournisseur avant de recommencer.
+
+## 16. Signer un contrat avec un fournisseur
+
+1. **Approvisionnement → Transactions → Contrats**, puis **Nouveau contrat**.
+2. Choisissez le fournisseur, la période et les lignes avec leur prix. La quantité prévue et le montant plafond sont facultatifs.
+3. **Soumettre**. Une autre personne approuve.
+4. Dans une commande, le prix du contrat est repris. Au-delà du contrat, la commande l'indique.
+5. Pour changer un prix ou une quantité : **Préparer un avenant**, avec un motif. Il est approuvé à son tour.
+
+La fiche du contrat montre ce qui est commandé et ce qui reste.
+
+## 17. Lire la note d'un fournisseur
+
+1. **Comptes fournisseurs → Données de base** : ouvrez le fournisseur, onglet **Évaluation**.
+2. Chaque critère dit d'où vient son chiffre. Aucune note n'est donnée sous trois réceptions.
+3. Donnez votre avis de 1 à 5 si vous le souhaitez.
+
+Un retour demande maintenant sa cause. Seuls un défaut et une erreur de livraison baissent la note.
+
+## 18. Suivre un conteneur sans ressaisie
+
+Une fois, dans **Approvisionnement → Paramètres → Achats internationaux**, raccordez une source : Maersk, CMA CGM, Hapag-Lloyd ou ShipsGo. Chaque ligne indique où obtenir la clé d'accès. La clé n'est plus jamais affichée.
+
+1. Ouvrez le dossier d'import, onglet **Suivi**. Saisissez le connaissement, ou les numéros de conteneur, puis **Enregistrer les numéros**.
+2. Cliquez sur **Suivre automatiquement**. QERP choisit la source d'après la compagnie du dossier.
+3. Les étapes et l'arrivée prévue se mettent à jour seules, toutes les six heures. **Lire maintenant** force une lecture.
+4. **Arrêter le suivi** garde les étapes déjà reçues.
+
+| État affiché | Que faire |
+|---|---|
+| Référence inconnue | Vérifier le numéro. QERP réessaie seul |
+| Crédit épuisé | Recharger le compte ShipsGo, puis relancer |
+| Clé refusée | Remplacer la clé dans les paramètres |
+| Source injoignable | Rien. QERP réessaie seul |
+
+ShipsGo débite un crédit par connaissement suivi, ou par conteneur sans connaissement. Les lectures suivantes sont gratuites. L'option **Suivre chaque nouveau dossier sans clic** est éteinte au départ.
+
+Un arrêt dans un port intermédiaire s'affiche **Transbordement** : le dossier reste en transit.
+
+## 19. Frais d'import et clôture du mois
+
+**Réglages, une fois** : **Approvisionnement → Paramètres → Contrôles et suivi**.
+
+| Réglage | Au départ | Effet |
+|---|---|---|
+| Clôture : réceptions non facturées | Avertir | Montre la marchandise reçue dont l'achat manque aux charges |
+| Clôture : frais d'import non répartis | Avertir | Montre les dossiers dont des frais facturés attendent |
+| Cours des réceptions en devise | Jour de réception | Valeur du stock et des factures non parvenues |
+
+Demandez à votre comptable de confirmer le cours choisi avant la première réception en devise.
+
+**Dans un dossier d'import**, onglet **Coûts et douane** :
+
+1. Un frais marqué **sans facture** a été saisi à la main. Le stock augmentera, mais aucune charge n'existe encore.
+2. Quand la facture du transitaire arrive, QERP demande s'il s'agit du même frais. **Oui, garder la facture** remplace la saisie. La répartition attend votre réponse.
+3. Un avoir du transitaire réduit le frais tout seul, tant que le dossier n'est pas réparti.
+4. **Répartir** : la date ne peut pas précéder la dernière réception.
+5. Une facture ou un avoir arrivé après apparaît sous **Factures et avoirs arrivés après la répartition**. Cliquez sur **Répartir le complément**. La part encore en stock entre au coût, le reste demeure en charge.
+6. Clore un dossier avec des frais non répartis demande un motif. **Rouvrir le dossier** reste possible.
+
+**Section obligatoire** : une facture sans la section exigée est refusée à la soumission, avec le numéro de ligne. Une réception n'est jamais bloquée : elle apparaît dans **Grand livre → Contrôle → Anomalies**.
+
+**Voir l'écriture** : ouvrez une réception, un retour ou un dossier d'import. La liste **Écritures comptables** mène à chaque pièce.

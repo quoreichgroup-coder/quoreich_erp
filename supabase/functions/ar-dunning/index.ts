@@ -31,6 +31,9 @@ Deno.serve(async (request: Request) => {
   const userClient = createClient(url, anon, { ...options, global: { headers: { Authorization: authorization } } });
   const { data: identity, error: authError } = await userClient.auth.getUser();
   if (authError || !identity.user) return json({ error: "Session invalide ou expirée." }, 401);
+  // Les fonctions appelées ensuite avec la clé du serveur ne voient pas la session : le second facteur dû se contrôle ici (V701).
+  const { data: tenant } = await userClient.rpc("get_user_tenant_id", { _user_id: identity.user.id });
+  if (!tenant) return json({ error: "Accès refusé." }, 403);
   const service = createClient(url, key, options);
   let input: Record<string, unknown>;
   try {

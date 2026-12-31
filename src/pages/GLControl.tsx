@@ -129,7 +129,7 @@ function Anomalies({ canReview }: { canReview: boolean }) {
 
 const reconState = (r: { status: string; area: string }): [string, string] => r.status === "pass" ? ["success", tr("gl:control.concordant")]
   : r.status === "pending" ? ["info", statusLabel("pending")]
-  : r.status === "info" ? ["Draft", r.area === "SALES" ? tr("gl:control.a_rattacher") : tr("gl:control.non_comparable")] : ["warning", tr("gl:control.ecart_a_justifier")];
+  : r.status === "info" ? ["Draft", ["SALES", "SALES_RETURNS"].includes(r.area) ? tr("gl:control.a_rattacher") : tr("gl:control.non_comparable")] : ["warning", tr("gl:control.ecart_a_justifier")];
 
 function Concordance() {
   const [asOf, setAsOf] = useState(today());

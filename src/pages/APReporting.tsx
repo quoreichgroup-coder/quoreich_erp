@@ -27,7 +27,8 @@ import { useAPAging, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers }
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { expenseAnalysis, weeklyPaymentForecast, type ExpenseRow } from "@/lib/ap-reporting";
 import { Input } from "@/components/ui/input";
-import { payableInvoices } from "@/lib/ap-payment-planning";
+import { payableInstallments } from "@/lib/ap-payment-planning";
+import { useOpenInstallments } from "@/hooks/use-ap-payments";
 import { supplierPaymentPerformance } from "@/lib/ap-supplier-performance";
 import { agingBySupplier, agingLabels, agingTotals, DEFAULT_AGING_LIMITS, parseAgingLimits } from "@/lib/ap-aging";
 import { useReportTemplates, useSaveReportTemplate, useDeleteReportTemplate } from "@/hooks/use-ar-data";
@@ -94,6 +95,7 @@ export default function APReporting() {
   const agingQuery = useAPAging(asOf);
   const aging = agingQuery.data ?? [];
   const { data: invoices = [] } = useAPInvoices();
+  const { data: installments } = useOpenInstallments();
   const { data: suppliers = [] } = useSuppliers();
   const { data: templates = [] } = useReportTemplates("ap");
   const saveTemplate = useSaveReportTemplate();
@@ -112,7 +114,7 @@ export default function APReporting() {
 
   // GAP-020 : semaine repérée par son lundi et son année (factures approuvées restant dues seulement).
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const forecastData = useMemo(() => weeklyPaymentForecast(payableInvoices(invoices as any[])), [invoices, i18n.language]);
+  const forecastData = useMemo(() => weeklyPaymentForecast(payableInstallments(installments ?? [], invoices)), [installments, invoices, i18n.language]);
 
   // A9 : hors taxes des factures approuvées, par compte de charge des lignes, sur la période choisie.
   const [catFrom, setCatFrom] = useState(() => `${new Date().getFullYear()}-01-01`);

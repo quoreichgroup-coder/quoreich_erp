@@ -477,6 +477,10 @@
             {
               "type": "p",
               "text": "Une modification des coordonnées bancaires les marque comme non vérifiées. Une autre personne que l'auteur doit les vérifier avant tout virement."
+            },
+            {
+              "type": "p",
+              "text": "Cliquez sur un fournisseur pour voir sa fiche : solde dû, commandes, dossiers d'import, factures, règlements, tarif, documents et historique. « Modifier la fiche » ouvre la saisie."
             }
           ]
         },
@@ -498,6 +502,14 @@
             {
               "type": "p",
               "text": "L'onglet « Lots » regroupe plusieurs factures. « Vérifier le lot » montre les anomalies, « Voir les comptes » les écritures prévues. Le lot est ensuite soumis en une fois."
+            },
+            {
+              "type": "p",
+              "text": "La cloche annonce les factures approuvées bientôt à payer, puis échues. Le délai se règle dans Paramètres."
+            },
+            {
+              "type": "p",
+              "text": "« Paiements groupés » propose les factures à payer et celles à écarter, avec leur raison. Une autre personne approuve. Le fichier part à la banque, puis chaque virement est noté payé ou rejeté : l'écriture naît à ce moment. Une facture peut aussi se payer en plusieurs échéances : créez la condition dans Paramètres → Paiements."
             }
           ]
         },
@@ -848,6 +860,18 @@
             {
               "type": "p",
               "text": "La cession passe l'amortissement du mois, sort le bien et calcule la plus-value ou la moins-value."
+            },
+            {
+              "type": "p",
+              "text": "Un bien saisi en retard est rattrapé au calcul suivant, ou à sa sortie. Les mois manqués, clos ou déjà calculés, forment une ligne « Rattrapage » distincte."
+            },
+            {
+              "type": "p",
+              "text": "Un avoir fournisseur sur une facture immobilisée réduit le coût du bien. La valeur restante s'étale sur la durée restante."
+            },
+            {
+              "type": "p",
+              "text": "Le bien est déjà facturé au client ? Choisissez « Facture client déjà émise » : la date et le prix viennent de la facture."
             }
           ]
         },
@@ -926,6 +950,10 @@
             {
               "type": "p",
               "text": "Disponible = budget moins demandes d'achat en cours, commandes engagées et réalisé comptable. Selon le réglage, une demande ou une commande qui dépasse est acceptée, signalée ou bloquée. Une personne autorisée peut accorder une dérogation avec un motif."
+            },
+            {
+              "type": "p",
+              "text": "Une facture sans commande réserve le budget dès sa soumission, à sa date comptable. Une dépense sur un compte sans ligne de budget est ignorée, signalée ou bloquée selon le réglage. Le budget de l'année se clôt après l'exercice."
             }
           ]
         },
@@ -1028,6 +1056,10 @@
                 "« Budget par compte » fixe les charges et les produits prévus.",
                 "« Grand livre du projet » liste les écritures qui le composent."
               ]
+            },
+            {
+              "type": "p",
+              "text": "Le réalisé compte aussi les écritures en attente de transfert au grand livre, marquées « En attente »."
             }
           ]
         },
@@ -1058,7 +1090,7 @@
             {
               "path": "/procurement/transactions",
               "name": "Transactions",
-              "desc": "Demandes d'achat, demandes de prix, commandes, réceptions, retours, réapprovisionnement, suivi des livraisons, dossiers d'import, circuit d'approbation"
+              "desc": "Demandes d'achat, demandes de prix, commandes, contrats, réceptions, retours, réapprovisionnement, suivi des livraisons, dossiers d'import, circuit d'approbation"
             },
             {
               "path": "/procurement/master-data",
@@ -1081,6 +1113,10 @@
               "desc": "Contrôles et suivi, niveaux d'approbation, achats internationaux, impression, comptabilisation"
             }
           ]
+        },
+        {
+          "type": "p",
+          "text": "Vous pouvez acheter en cartons et stocker en pièces : donnez l'unité du fournisseur dans le catalogue. La commande approuvée s'envoie par courriel depuis son panneau, après relecture, si l'envoi est activé dans Paramètres → Courriel. Dans un dossier d'import, chaque article a sa catégorie de douane."
         }
       ],
       "children": [
@@ -1116,6 +1152,18 @@
             {
               "type": "p",
               "text": "Une commande approuvée s'imprime. L'accusé de réception du fournisseur et tout report de date sont suivis dans « Suivi des livraisons »."
+            },
+            {
+              "type": "p",
+              "text": "Pour un import, « Estimer le coût rendu » ajoute au prix le fret, l'assurance, la douane et les autres frais, avant l'enregistrement. Un élément manquant est nommé et l'estimation reste incomplète."
+            },
+            {
+              "type": "p",
+              "text": "« Contrats » garde un prix, une quantité et un plafond pour une période. La commande reprend ce prix et signale un dépassement. Un changement passe par un avenant approuvé."
+            },
+            {
+              "type": "p",
+              "text": "La fiche du fournisseur porte une note sur 100 : délai, quantité, qualité, prix. Un retour demande sa cause. La note ne bloque aucune commande."
             }
           ]
         },
@@ -1154,6 +1202,10 @@
             {
               "type": "p",
               "text": "Les droits de douane ne sont estimés qu'avec un pays et une catégorie douanière (TEC). Classez les articles dans Paramètres, « Achats internationaux »."
+            },
+            {
+              "type": "p",
+              "text": "La cloche signale une commande en retard, une expédition en retard ou repoussée et une pièce obligatoire manquante avant l'arrivée. Réglage : Paramètres → Contrôles et suivi."
             }
           ]
         },
@@ -1680,6 +1732,10 @@
             {
               "type": "p",
               "text": "Une avance se demande, s'approuve et se paie dans le même écran. « Proposer la retenue » la récupère dans un cycle brouillon."
+            },
+            {
+              "type": "p",
+              "text": "Si une régularisation a laissé un trop-perçu, l'écran propose de le reprendre sur le salaire. Vous pouvez réduire ce montant."
             }
           ]
         },
@@ -1918,7 +1974,7 @@
               "type": "steps",
               "items": [
                 "« Invitations » : créez un code avec un rôle et une durée. La personne le saisit à sa première connexion.",
-                "« Utilisateurs » : ajoutez ou retirez des rôles.",
+                "« Utilisateurs » : ajoutez ou retirez des rôles. L'administrateur y voit l'adresse de chacun et corrige son nom avec le crayon.",
                 "« Rôles » : les rôles standard ne se modifient pas. « Nouveau rôle » en crée un, en partant de zéro ou d'une copie."
               ]
             },
@@ -2086,6 +2142,10 @@
             {
               "type": "p",
               "text": "Pour travailler par étapes, utilisez « Tout sortir », « Confirmer une opération », puis « Entrer en stock ». Une erreur s'annule avec un motif."
+            },
+            {
+              "type": "p",
+              "text": "L'onglet « Écritures » de l'ordre montre les pièces comptables nées de ses mouvements et de sa clôture. Il demande le droit de clôture ou les contrôles du grand livre."
             }
           ]
         },
@@ -2367,6 +2427,14 @@
             {
               "type": "p",
               "text": "« Retour », sur une livraison terminée, fait rentrer les articles en stock. Si la livraison était facturée, l'avoir peut être créé en même temps. L'onglet « Livré non facturé » du Contrôle montre ce qui reste à facturer."
+            },
+            {
+              "type": "p",
+              "text": "Un retour de marchandise facturée sans avoir reste signalé à la clôture jusqu'à l'émission de l'avoir. Une livraison entièrement créditée peut être facturée de nouveau."
+            },
+            {
+              "type": "p",
+              "text": "Clore un mois des Ventes fige la date et les montants de ses pièces. Une commande de ce mois se livre et se facture encore."
             }
           ]
         }
@@ -2428,6 +2496,26 @@
             {
               "type": "p",
               "text": "Sans droit particulier, chacun ne voit que ses propres notes."
+            },
+            {
+              "type": "p",
+              "text": "Le salarié concerné n'approuve pas et ne se paie pas sa note ni son avance, même si un collègue l'a saisie. Cette règle se règle dans Paramètres."
+            },
+            {
+              "type": "p",
+              "text": "Une restitution enregistrée par erreur s'annule dans l'onglet Avances, avec un motif et par une autre personne."
+            },
+            {
+              "type": "p",
+              "text": "Une avance entièrement apurée est lettrée toute seule. Son numéro ouvre l'écriture du versement."
+            },
+            {
+              "type": "p",
+              "text": "La charge prend la section analytique de la fiche du salarié. Si la ligne cite un projet, c'est lui qui compte sur son axe. Une section obligatoire absente arrête la note dès la soumission."
+            },
+            {
+              "type": "p",
+              "text": "Une note à cheval sur deux mois se comptabilise après sa dernière dépense. La clôture du premier mois la signale, avec le montant concerné."
             }
           ]
         }

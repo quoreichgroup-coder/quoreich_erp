@@ -24,7 +24,7 @@ export type CrmContact = {
   company: string | null;
   position: string | null;
   owner_id: string | null;
-  /** Client de ce contact ; vide = prospect (V642). */
+  /** Client de ce contact ; vide = prospect (V712). */
   customer_id: string | null;
   status: string;
   source: string | null;
@@ -42,7 +42,7 @@ export type CrmOpportunity = {
   customer_id: string | null;
   converted_quotation_id: string | null;
   conversion_link_verified: boolean;
-  /** Numéro du registre commun, attribué par la base (V641). */
+  /** Numéro du registre commun, attribué par la base (V711). */
   opportunity_number: string;
   name: string;
   stage: string;
@@ -56,7 +56,7 @@ export type CrmOpportunity = {
   owner_name: string | null;
   contact_name: string | null;
   customer_name: string | null;
-  /** Motif choisi dans la liste de la société (V640) ; lost_reason en est la précision. */
+  /** Motif choisi dans la liste de la société (V710) ; lost_reason en est la précision. */
   lost_reason_code: string | null;
   lost_reason: string | null;
   closed_at: string | null;
@@ -672,7 +672,7 @@ export function useConvertOpportunityToQuote() {
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
       qc.invalidateQueries({ queryKey: ["crm-activities"] });
       qc.invalidateQueries({ queryKey: ["quotations"] });
-      // Le contact sans client vient de recevoir celui du devis (V642).
+      // Le contact sans client vient de recevoir celui du devis (V712).
       qc.invalidateQueries({ queryKey: ["crm-contacts"] });
       qc.invalidateQueries({ queryKey: ["crm-customer-proposals"] });
       toast.success(tr("crm:messages.converted_to_quote"));

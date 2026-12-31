@@ -45,7 +45,7 @@ public class SupplierReturnsController {
   public JsonNode createReturn(@RequestBody Map<String, Object> b) {
     return sql.call("create_supplier_return", args("_gr_id", b.get("gr_id"), "_reason", b.get("reason"), "_return_date", b.get("return_date"),
         "_lines", b.get("lines"), "_replacement_expected", b.get("replacement_expected"), "_ap_invoice_id", b.get("ap_invoice_id"),
-        "_supplier_reference", b.get("supplier_reference")));
+        "_supplier_reference", b.get("supplier_reference"), "_cause", b.get("cause")));
   }
 
   @PostMapping("/procurement/supplier-returns/{id}/credit")

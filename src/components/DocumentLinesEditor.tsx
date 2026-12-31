@@ -17,7 +17,8 @@ const fmt = (value: string) => formatDecimalText(value);
 /** Smart Notes à côté de la quantité : la précision est celle de l'article choisi. */
 function QuantityResult({ line, label, onInsert }: { line: DraftDocLine; label: string; onInsert: (value: string) => void }) {
   const { query } = useDocumentItems("procurement");
-  const precision = query.data?.find((item) => item.id === line.item_id)?.unit_precision;
+  const item = query.data?.find((row) => row.id === line.item_id);
+  const precision = line.entry_unit_id ? item?.units?.find((unit) => unit.id === line.entry_unit_id)?.precision : item?.unit_precision;
   return <InsertResult field="procurement.requisition.quantity" label={label} current={line.quantity}
     decimals={precision ?? undefined} suffix={line.price_unit ?? undefined} onInsert={onInsert} />;
 }

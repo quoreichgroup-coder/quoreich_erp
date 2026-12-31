@@ -1,6 +1,6 @@
 import { tr } from "@/i18n";
 
-/** Listes du CRM choisies par la société (V640) : lues et tenues par la base, jamais écrites dans les écrans. */
+/** Listes du CRM choisies par la société (V710) : lues et tenues par la base, jamais écrites dans les écrans. */
 export const CRM_LIST_KINDS = ["stage", "source", "lost_reason", "activity_type"] as const;
 export type CrmListKind = (typeof CRM_LIST_KINDS)[number];
 export type CrmListRow = { code: string; label: string; standard: boolean; is_active: boolean; probability: number | null };

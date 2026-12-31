@@ -93,7 +93,7 @@ class AccountingSetupApiIT {
         .andExpect(jsonPath("$.framework").doesNotExist())
         .andExpect(jsonPath("$.canEdit").value(true))
         .andExpect(jsonPath("$.complete").value(false))
-        .andExpect(jsonPath("$.roles.length()").value(45)) // V573 : 3 rôles facultatifs de dépréciation des stocks ; V479 : 3 rôles facultatifs de la Maintenance ; V368 VAT_PAYABLE, VAT_CREDIT ; V382 production WIP ; includes salary advance receivable (V219/V222)
+        .andExpect(jsonPath("$.roles.length()").value(46)) // V626 : escompte obtenu ; V573 : 3 rôles facultatifs de dépréciation des stocks ; V479 : 3 rôles facultatifs de la Maintenance ; V368 VAT_PAYABLE, VAT_CREDIT ; V382 production WIP ; includes salary advance receivable (V219/V222)
         .andExpect(jsonPath("$.roles[?(@.ready == true)]").isEmpty());
     mockMvc
         .perform(get("/api/v1/accounting/frameworks").with(admin()))

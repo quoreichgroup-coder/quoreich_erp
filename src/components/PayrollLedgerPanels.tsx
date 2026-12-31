@@ -66,6 +66,11 @@ export function PayrollLedgerSettingsCard() {
           <span>{t("payroll_ledger.cancel_second_person")}</span>
         </label>
         <label className="flex items-start gap-2">
+          <input type="checkbox" className="mt-0.5" checked={value.beneficiary_separation} disabled={locked}
+            onChange={(e) => change({ beneficiary_separation: e.target.checked })} />
+          <span>{t("payroll_ledger.beneficiary_separation")}</span>
+        </label>
+        <label className="flex items-start gap-2">
           <input type="checkbox" className="mt-0.5" checked={value.reserve_gl_accounts} disabled={locked}
             onChange={(e) => change({ reserve_gl_accounts: e.target.checked })} />
           <span>{t("payroll_ledger.reserve_accounts")}</span>

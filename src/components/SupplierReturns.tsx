@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type Mob
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
+import { PurchaseEntries } from "@/components/PurchaseEntries";
 import { useAPGeneralSettings, useAPInvoices, type APInvoice } from "@/hooks/use-ap-data";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
@@ -29,6 +30,7 @@ import {
   useAPCreditNotes, useCreateAPCreditNote, useCreateSupplierReturn, useCreditSupplierReturn, useSupplierReturns,
   useAPCreditNoteDistribution, type APCreditNote, type CreditNoteAccount, type SupplierReturn,
 } from "@/hooks/use-supplier-returns";
+import { RETURN_CAUSES } from "@/lib/purchase-contracts";
 import { creditNoteRoom, creditTax, returnableLines, returnValue, validateSupplierReturn, type PoLineRef } from "@/lib/supplier-return";
 
 /*
@@ -70,6 +72,7 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
   const create = useCreateSupplierReturn();
   const [reason, setReason] = useState("");
   const [date, setDate] = useState(today());
+  const [cause, setCause] = useState("");
   const [replacement, setReplacement] = useState(false);
   const [invoiceId, setInvoiceId] = useState("");
   const [reference, setReference] = useState("");
@@ -79,12 +82,12 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
   const entries = lines.map((l) => ({ ...l, quantity: num(qtys[l.id]) }));
   const value = returnValue(entries);
   const invoice = invoices.find((i) => i.id === invoiceId);
-  const error = validateSupplierReturn(entries, reason);
+  const error = validateSupplierReturn(entries, reason) ?? (cause ? null : tr("payables:returns.cause_required"));
 
   const submit = () => create.mutate({
-    grId: gr.id, reason: reason.trim(), date, replacement, invoiceId: invoiceId || null, supplierReference: reference.trim(),
+    grId: gr.id, reason: reason.trim(), cause, date, replacement, invoiceId: invoiceId || null, supplierReference: reference.trim(),
     lines: entries.filter((e) => e.quantity > 0).map((e) => ({ gr_line_id: e.id, quantity: e.quantity })),
-  }, { onSuccess: () => { setReason(""); setQtys({}); setInvoiceId(""); setReference(""); onClose(); } });
+  }, { onSuccess: () => { setReason(""); setCause(""); setQtys({}); setInvoiceId(""); setReference(""); onClose(); } });
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
@@ -103,6 +106,14 @@ export function SupplierReturnDialog({ gr, poLines, open, onClose, returnFocusRe
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="return-date">{tr("payables:returns.return_date")}</Label>
               <Input id="return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" min={gr.receipt_date} value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-3">
+              <Label className="text-xs" htmlFor="return-cause">{tr("payables:returns.cause")}</Label>
+              <select id="return-cause" aria-describedby="return-cause-help" className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base sm:h-8 sm:text-xs" value={cause} onChange={(e) => setCause(e.target.value)}>
+                <option value="">{tr("payables:returns.cause_choose")}</option>
+                {RETURN_CAUSES.map((c) => <option key={c} value={c}>{tr(`payables:returns.cause_${c}`)}</option>)}
+              </select>
+              <p id="return-cause-help" className="text-xs text-muted-foreground">{tr("payables:returns.cause_help")}</p>
             </div>
           </div>
           <div role="region" aria-label={tr("payables:returns.lines_region")} tabIndex={0} className="relative overflow-x-auto rounded-md border border-border focus-visible:outline-2 focus-visible:outline-ring">
@@ -232,6 +243,7 @@ function SupplierReturnView({ ret, onClose, returnFocusRef }: { ret: SupplierRet
           rows={ret.lines.map((l) => [l.description ?? tr("payables:returns.line"), fmt(l.quantity), fmt(l.unit_cost), fmt(Math.round(l.quantity * l.unit_cost * 100) / 100)])}
           footer={[[tr("payables:returns.value_net"), `${fmt(ret.total_value)} ${base}`, true]]}
         />
+        <PurchaseEntries kind="return" id={ret.id} />
       </SidePanelContent>
     </Dialog>
   );
@@ -262,7 +274,7 @@ export function SupplierReturnsList() {
         empty={isLoading ? tr("payables:returns.loading") : returns.length ? tr("procurement:lists.no_match") : tr("payables:returns.none")}
         columns={[
           { key: "number", label: tr("payables:returns.number"), kind: "primary", text: (r) => r.return_number,
-            cell: (r) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+            cell: (r) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
               onClick={(event) => { event.stopPropagation(); open(r, event.currentTarget); }}>{r.return_number}</Button> },
           day("date", tr("payables:returns.date"), (r) => r.return_date),
           text("receipt", tr("payables:returns.receipt"), (r) => r.gr_number, { cellClassName: "font-mono break-words" }),
@@ -445,7 +457,7 @@ export function APCreditNotesList({ invoiceId, title: given, onRefund }: { invoi
         onRow={(n) => { viewTrigger.current = section.current?.querySelector<HTMLButtonElement>(`[data-credit-note="${n.id}"]`) ?? null; setView(n); }}
         columns={[
           { key: "number", label: tr("payables:returns.credit_number"), kind: "primary", cellClassName: "font-mono", text: (n) => n.credit_note_number,
-            cell: (n) => <Button type="button" variant="link" data-credit-note={n.id} className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+            cell: (n) => <Button type="button" variant="link" data-credit-note={n.id} className="h-auto min-h-11 max-w-full whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
               onClick={event => { event.stopPropagation(); viewTrigger.current = event.currentTarget; setView(n); }}>{n.credit_note_number}</Button> },
           day("date", tr("payables:returns.date"), (n) => n.credit_date),
           ...(invoiceId ? [] : [

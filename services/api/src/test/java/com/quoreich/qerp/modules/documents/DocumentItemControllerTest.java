@@ -37,10 +37,10 @@ class DocumentItemControllerTest {
       mvc.perform(get(url).param("tenant",id.toString())).andExpect(status().isOk());
       verify(sql).call("document_item_page",Sql.args("_side",route.getValue(),"_after",null,"_expected_tenant",id));
       mvc.perform(post(url + "/resolve-price").contentType(MediaType.APPLICATION_JSON)
-          .content("{\"itemId\":\""+id+"\",\"date\":\"2026-11-30\",\"currency\":\"EUR\",\"quantity\":\"1.125\"}"))
+          .content("{\"itemId\":\""+id+"\",\"date\":\"2026-11-30\",\"currency\":\"EUR\",\"quantity\":\"1.125\",\"unitId\":\""+id+"\"}"))
           .andExpect(status().isOk()).andExpect(jsonPath("$.amount").value("12345678901234.9876"));
       verify(sql).call("resolve_item_price", Sql.args("_side",route.getValue(),"_item_id",id,"_supplier_id",null,
-          "_currency","EUR","_date",LocalDate.of(2026,11,30),"_quantity",new BigDecimal("1.125")));
+          "_currency","EUR","_date",LocalDate.of(2026,11,30),"_quantity",new BigDecimal("1.125"),"_unit_id",id));
     }
   }
 

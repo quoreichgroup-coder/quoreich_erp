@@ -1212,7 +1212,9 @@
     "estimate_confirmed": "Estimation confirmée",
     "no_purchase_proposal_to_create": "Aucune proposition d’achat à créer",
     "proposal_dismissed": "Proposition écartée",
-    "operation_refused_the_set_up_and": "Opération refusée : droit « Paramétrer et lancer le réapprovisionnement » requis."
+    "operation_refused_the_set_up_and": "Opération refusée : droit « Paramétrer et lancer le réapprovisionnement » requis.",
+    "supplier_unit": "Unité du fournisseur",
+    "supplier_unit_help": "Le prix, la commande minimum et le multiple s'entendent par {{unit}}. Le stock reste dans l'unité de l'article."
   },
   "messages": {
     "closing": "Clôture de la période {{period}} en cours…",
