@@ -65,6 +65,24 @@ describe("code demandé après le mot de passe", () => {
     expect(done).not.toHaveBeenCalled();
   });
 
+  it("réessaie seul quand l'adresse Internet change, puis le dit sans effacer le code", async () => {
+    const changed = { error: { code: "mfa_ip_address_mismatch", message: "Challenge and verify IP addresses mismatch." } };
+    const done = vi.fn();
+    mfa.challengeAndVerify.mockResolvedValueOnce(changed);
+    render(<MfaChallenge factorId="f1" onDone={done} />);
+    type("Code à 6 chiffres", "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    await waitFor(() => expect(done).toHaveBeenCalledOnce(), { timeout: 3000 });
+    expect(mfa.challengeAndVerify).toHaveBeenCalledTimes(2);
+
+    mfa.challengeAndVerify.mockClear().mockResolvedValue(changed);
+    fireEvent.click(screen.getByRole("button", { name: "Continuer" }));
+    expect(await screen.findByRole("alert", {}, { timeout: 3000 })).toHaveTextContent("connexion Internet a changé");
+    expect(mfa.challengeAndVerify).toHaveBeenCalledTimes(3);
+    expect(screen.getByLabelText("Code à 6 chiffres")).toHaveValue("123456");
+    expect(done).toHaveBeenCalledOnce();
+  });
+
   it("accepte un code de secours ; pendant une réinitialisation, il retire aussi l'application", async () => {
     const done = vi.fn();
     replies.mfa_use_recovery_code = false;
