@@ -55,6 +55,8 @@ jobs:
     environment: supabase-${{ inputs.cible || 'staging' }}
     env:
       PGCLIENTENCODING: UTF8
+      # Un projet de recette neuf reçoit le socle ; la production, jamais.
+      QERP_INSTALLER_SOCLE: ${{ (inputs.cible || 'staging') == 'staging' && 'oui' || 'non' }}
     steps:
       - name: Secret présent
         id: secret
