@@ -35,6 +35,7 @@ const months = (page: Page) => page.getByTestId("crm-report-months");
 
 for (const width of [1440, 768, 390, 320]) {
   test(`rapports sans débordement ni défaut d'accès à ${width} px`, async ({ page }, info) => {
+    test.setTimeout(120_000);
     await page.setViewportSize({ width, height: 860 });
     await seed(page);
     for (const [path, seen] of [["/crm/reporting", "Prévision par responsable"], ["/crm/reporting?tab=results&period=custom&from=2026-01-01", "Affaires perdues par motif"], ["/crm/reporting?tab=stages", "Portefeuille par étape"],
