@@ -51,6 +51,8 @@ class IdentityApiIT {
   void preparer() {
     PostgresFixture.loadReferenceDatasetOnce(DATABASE);
     PostgresFixture.grantRoles(DATABASE, ADMIN, "admin", A);
+    // Le second facteur a ses propres essais (DoubleAuthentificationIT).
+    PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), "INSERT INTO qerp_identity.tenant_security (tenant_id, mfa_policy) SELECT id, 'off' FROM tenants ON CONFLICT DO NOTHING");
     TenantContextHolder.clear();
   }
 

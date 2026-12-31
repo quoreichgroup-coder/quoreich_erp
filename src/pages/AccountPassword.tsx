@@ -3,20 +3,24 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { MfaSection } from "@/components/MfaSection";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
-/** Changer son mot de passe, depuis le menu utilisateur. */
+/** Sécurité du compte, depuis le menu utilisateur : double authentification et mot de passe. */
 export default function AccountPassword() {
-  const { t } = useTranslation(["auth", "common"]);
+  const { t } = useTranslation(["auth", "common", "security"]);
   const navigate = useNavigate();
   return <PageShell>
-    <Breadcrumb items={[{ label: t("common:account.menu") }, { label: t("change.title") }]} />
-    <PageHeader title={t("change.title")} />
-    <p className="max-w-prose text-sm text-muted-foreground">{t("change.description")}</p>
-    <Card className="max-w-lg"><CardContent className="p-6">
-      <ChangePasswordForm onDone={() => { toast.success(t("common:password.updated")); navigate("/"); }} />
-    </CardContent></Card>
+    <Breadcrumb items={[{ label: t("common:account.menu") }, { label: t("security:account.page_title") }]} />
+    <PageHeader title={t("security:account.page_title")} />
+    <div className="grid gap-6">
+      <MfaSection />
+      <Card className="max-w-lg"><CardHeader className="p-6"><h2 className="text-lg font-semibold">{t("change.title")}</h2><CardDescription>{t("change.description")}</CardDescription></CardHeader>
+        <CardContent className="px-6 pb-6">
+          <ChangePasswordForm onDone={() => { toast.success(t("common:password.updated")); navigate("/"); }} />
+        </CardContent></Card>
+    </div>
   </PageShell>;
 }

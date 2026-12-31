@@ -28,6 +28,7 @@
   {"web":[],"api":[],"exactApi":["/api/v1/import/items/{action}"],"methods":["POST"],"permissions":["inventory.import"]},
   {"web":["/ai/history","/settings?tab=ai"],"api":["/api/v1/ai"],"permissions":[]},
   {"web":["/settings?tab=company","/settings?tab=roles","/settings?tab=audit"],"api":[],"permissions":[]},
+  {"web":["/settings?tab=security"],"api":[],"permissions":["security."]},
   {"web":["/settings?tab=fiscal"],"api":[],"permissions":["periods.","accounting."]},
   {"web":["/settings?tab=accounts","/settings?tab=posting","/settings?tab=analytics","/settings?tab=tax"],"api":[],"permissions":["accounting."]},
   {"web":["/settings?tab=payment"],"api":[],"permissions":["ar.settings","ap.settings"]},

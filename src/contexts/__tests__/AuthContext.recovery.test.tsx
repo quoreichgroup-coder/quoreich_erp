@@ -7,6 +7,8 @@ const sb = vi.hoisted(() => ({ callback: null as ((event: string, session: Sessi
   signInWithPassword: vi.fn(), updateUser: vi.fn(), signOut: vi.fn(), refreshSession: vi.fn(), api: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { ...sb,
   onAuthStateChange: (cb: typeof sb.callback) => { sb.callback = cb; return { data: { subscription: { unsubscribe: vi.fn() } } }; } } } }));
+const check = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/check-password", () => ({ checkPassword: check }));
 vi.mock("@/api/client", () => ({ isApiEnabled: () => sb.api }));
 const session = (token: string) => ({ user: { id: "u1", email: "awa@example.test" }, access_token: token }) as Session;
 
@@ -23,7 +25,7 @@ async function show(hash: string, current: Session | null) {
   render(<AuthProvider><View /></AuthProvider>);
 }
 beforeEach(() => { sessionStorage.clear(); vi.clearAllMocks(); sb.api = false;
-  for (const f of [sb.signInWithPassword, sb.updateUser, sb.signOut, sb.refreshSession]) f.mockResolvedValue({ error: null }); });
+  for (const f of [check, sb.signInWithPassword, sb.updateUser, sb.signOut, sb.refreshSession]) f.mockResolvedValue({ error: null }); });
 afterEach(cleanup);
 
 it("reconnaît le lien même quand Supabase a déjà émis son événement avant l’écran", async () => {
@@ -50,10 +52,13 @@ it("garde la réinitialisation après un rechargement et l’oublie à la décon
 it("nuage : vérifie le mot de passe actuel et ferme les autres appareils", async () => {
   await show("", session("jeton"));
   await screen.findByText("normal");
-  sb.signInWithPassword.mockResolvedValueOnce({ error: { code: "invalid_credentials" } });
+  check.mockResolvedValueOnce({ error: { code: "invalid_credentials" } });
   await act(async () => { expect((await change("mangue-baobab-7", "faux")).error).toEqual({ code: "current_password_invalid" }); });
   expect(sb.updateUser).not.toHaveBeenCalled();
   await act(async () => { await change("mangue-baobab-7", "actuel"); });
+  expect(check).toHaveBeenLastCalledWith("awa@example.test", "actuel");
+  // La session en cours garde son second facteur : on ne se reconnecte pas à sa place.
+  expect(sb.signInWithPassword).not.toHaveBeenCalled();
   expect(sb.signOut).toHaveBeenCalledWith({ scope: "others" });
 });
 

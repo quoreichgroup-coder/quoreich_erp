@@ -24,6 +24,8 @@ public class IdentitySettings {
   private final int attemptsPerAddress;
   private final int attemptsPerAccountAndAddress;
   private final int signupsPerAddress;
+  private final boolean mfaEnabled;
+  private final String mfaKeyFile;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -38,7 +40,9 @@ public class IdentitySettings {
       @Value("${qerp.identity.refresh-reuse-seconds:10}") int refreshReuseSeconds,
       @Value("${qerp.identity.attempts-per-address:60}") int attemptsPerAddress,
       @Value("${qerp.identity.attempts-per-account-and-address:5}") int attemptsPerAccountAndAddress,
-      @Value("${qerp.identity.signups-per-address:10}") int signupsPerAddress) {
+      @Value("${qerp.identity.signups-per-address:10}") int signupsPerAddress,
+      @Value("${qerp.identity.mfa-enabled:true}") boolean mfaEnabled,
+      @Value("${qerp.identity.mfa-key-file:./data/identity/mfa.key}") String mfaKeyFile) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -52,6 +56,8 @@ public class IdentitySettings {
     this.attemptsPerAddress = Math.max(1, attemptsPerAddress);
     this.attemptsPerAccountAndAddress = Math.max(1, attemptsPerAccountAndAddress);
     this.signupsPerAddress = Math.max(1, signupsPerAddress);
+    this.mfaEnabled = mfaEnabled;
+    this.mfaKeyFile = mfaKeyFile;
   }
 
   public boolean local() {
@@ -110,5 +116,17 @@ public class IdentitySettings {
   /** Inscriptions admises depuis une adresse IP par heure. */
   public int signupsPerAddress() {
     return signupsPerAddress;
+  }
+
+  /**
+   * Faux : les jetons ne portent plus de niveau d'authentification, et la base n'exige de second facteur de personne
+   * (postes de développement). Chez un client, la règle se choisit par société, dans Paramètres.
+   */
+  public boolean mfaEnabled() {
+    return mfaEnabled;
+  }
+
+  public String mfaKeyFile() {
+    return mfaKeyFile;
   }
 }

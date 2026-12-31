@@ -91,7 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changePassword = async (password: string, current?: string) => {
     if (current !== undefined && !isApiEnabled()) {
       // Nuage : selon les réglages du projet, Supabase peut ne pas vérifier le mot de passe actuel. On le vérifie ici.
-      const { error } = await supabase.auth.signInWithPassword({ email: user?.email ?? "", password: current });
+      // Dans un client à part : se reconnecter ici ferait perdre à la session le second facteur déjà donné.
+      const { error } = await (await import("@/lib/check-password")).checkPassword(user?.email ?? "", current);
       if (error) return { error: error.code === "invalid_credentials" ? { code: "current_password_invalid" } : error };
     }
     const { error } = await supabase.auth.updateUser(current === undefined ? { password } : { password, current_password: current });

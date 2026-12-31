@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { AuthShell } from "@/components/AuthShell";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
+import { MfaFirst } from "@/components/MfaScreen";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 
@@ -25,7 +26,7 @@ export default function ResetPassword() {
     </CardContent></Card>
   </AuthShell>;
 
-  return <AuthShell>
+  return <MfaFirst resetting><AuthShell>
     <Card><CardHeader className="p-6 sm:p-8">
       <h1 className="text-2xl font-semibold">{t("password.new")}</h1>
       <CardDescription>{t("password.new_hint")}</CardDescription>
@@ -33,5 +34,5 @@ export default function ResetPassword() {
       <ChangePasswordForm mode="recovery" onDone={() => { toast.success(t("password.updated")); navigate("/", { replace: true }); }} />
       <Button type="button" variant="ghost" className="min-h-11" onClick={async () => { await signOut("local"); navigate("/login", { replace: true }); }}>{t("actions.cancel")}</Button>
     </CardContent></Card>
-  </AuthShell>;
+  </AuthShell></MfaFirst>;
 }
