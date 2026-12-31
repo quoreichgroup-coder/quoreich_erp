@@ -429,6 +429,7 @@
     "estimate_follow_incoterm": "Estimate before ordering: do not add costs included in the Incoterm",
     "last_sequence": "Last number already used",
     "last_sequence_help": "The next file takes the following number.",
+    "last_sequence_lower": "The next file will take number {{next}}. If that number already exists, no new file can be created. Continue?",
     "mode_codes": "Transport mode codes",
     "mode_code_of": "Code for {{mode}}",
     "save_numbering": "Save the numbering"
@@ -1619,7 +1620,7 @@
     "code": "Code",
     "code_help": "DD for the customs duty, otherwise RS, PCS, VAT…",
     "category": "Category (%)",
-    "category_help": "Blank: for every category.",
+    "category_help": "Required for DD: each CET category has its own customs duty.",
     "every_category": "All",
     "rate": "Rate (%)",
     "base": "Calculated on",

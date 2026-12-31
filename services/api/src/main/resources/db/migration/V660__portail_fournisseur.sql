@@ -479,7 +479,8 @@ BEGIN
     -- Commande sans date demandée : l'acheteur regarde la date proposée.
     _auto := coalesce((_set ->> 'auto_confirm')::boolean AND _note IS NULL AND _day = coalesce(_o.supplier_confirmed_date, _o.expected_date), false);
     -- Une date déjà passée ne se promet pas ; celle de la commande, dépassée, se reconfirme avec une nouvelle date.
-    IF _day < CURRENT_DATE THEN RAISE EXCEPTION 'invalid_date' USING ERRCODE = 'QG096'; END IF;
+    -- Un jour de marge : le fournisseur saisit sa date locale, le serveur compte en UTC.
+    IF _day < CURRENT_DATE - 1 THEN RAISE EXCEPTION 'invalid_date' USING ERRCODE = 'QG096'; END IF;
     UPDATE public.purchase_portal_submissions p SET status = 'superseded', decided_at = now() WHERE p.po_id = _o.id AND p.kind = 'confirmation' AND p.status = 'pending';
     INSERT INTO public.purchase_portal_submissions(tenant_id, supplier_id, kind, po_id, data, status, automatic, decided_at)
     VALUES (_a.tenant_id, _a.supplier_id, 'confirmation', _o.id, jsonb_strip_nulls(jsonb_build_object('expected_date', _day, 'previous_date', coalesce(_o.supplier_confirmed_date, _o.expected_date), 'reference', _ref, 'comment', _note)),
@@ -537,7 +538,8 @@ BEGIN
      OR EXISTS (SELECT FROM public.purchase_portal_submissions p WHERE p.supplier_id = _a.supplier_id AND p.kind = 'invoice' AND p.status = 'pending' AND lower(p.data ->> 'invoice_number') = lower(_ref)) THEN
     RAISE EXCEPTION 'invoice_duplicate' USING ERRCODE = 'QG096';
   END IF;
-  _day := qerp_module_internal.portal_day(_data, 'invoice_date', CURRENT_DATE - 1095, CURRENT_DATE);
+  -- Un jour de marge : il est déjà demain chez un fournisseur en avance sur l'UTC.
+  _day := qerp_module_internal.portal_day(_data, 'invoice_date', CURRENT_DATE - 1095, CURRENT_DATE + 1);
   IF _day IS NULL THEN RAISE EXCEPTION 'date_required' USING ERRCODE = 'QG096'; END IF;
   IF NOT coalesce(_data ->> 'subtotal' ~ '^[0-9]{1,13}([.][0-9]{1,2})?$', false) OR coalesce(_data ->> 'tax_amount', '') !~ '^([0-9]{1,13}([.][0-9]{1,2})?)?$' THEN RAISE EXCEPTION 'invalid_amount' USING ERRCODE = 'QG096'; END IF;
   _net := (_data ->> 'subtotal')::numeric; _tax := coalesce(nullif(_data ->> 'tax_amount', '')::numeric, 0);

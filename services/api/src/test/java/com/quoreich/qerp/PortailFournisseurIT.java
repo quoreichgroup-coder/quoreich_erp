@@ -234,7 +234,7 @@ class PortailFournisseurIT {
     }
     assertThat(texte("SELECT status FROM purchase_orders WHERE id='" + concurrent + "'")).isEqualTo("approved");
 
-    portail("confirm", s, Map.of("po_id", mienne, "expected_date", JOUR.minusDays(1).toString())).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.error").value("invalid_date"));
+    portail("confirm", s, Map.of("po_id", mienne, "expected_date", JOUR.minusDays(3).toString())).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.error").value("invalid_date"));
     portail("confirm", s, Map.of("po_id", mienne, "expected_date", JOUR.plusDays(20).toString(), "reference", "AR-77")).andExpect(jsonPath("$.status").value("accepted"));
     assertThat(texte("SELECT status||supplier_reference||(acknowledged_by IS NULL) FROM purchase_orders WHERE id='" + mienne + "'")).isEqualTo("orderedAR-77true");
 
@@ -338,7 +338,20 @@ class PortailFournisseurIT {
     facture(s, f, "facture.pdf", "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8)).andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.error").value("invalid_file"));
     facture(null, f, "facture.pdf", PDF).andExpect(status().isUnauthorized());
     facture(s, with(f, "subtotal", "-1"), "facture.pdf", PDF).andExpect(jsonPath("$.error").value("invalid_amount"));
-    facture(s, with(f, "invoice_date", JOUR.plusDays(1).toString()), "facture.pdf", PDF).andExpect(jsonPath("$.error").value("invalid_date"));
+    facture(s, with(f, "invoice_date", JOUR.plusDays(3).toString()), "facture.pdf", PDF).andExpect(jsonPath("$.error").value("invalid_date"));
+    // Fournisseur en avance sur l'UTC : sa date du jour passe, le refus ne porte plus que sur le montant.
+    String demain = texte("SELECT (CURRENT_DATE + 1)::text");
+    facture(s, with(with(f, "invoice_date", demain), "subtotal", "-1"), "facture.pdf", PDF).andExpect(jsonPath("$.error").value("invalid_amount"));
+    // Une lettre encodée dans l'adresse ne contourne pas la vérification de session avant lecture du fichier.
+    mvc.perform(post(java.net.URI.create(PORTAIL + "invoic%65")).contentType("multipart/form-data; boundary=x").content(new byte[10])).andExpect(status().isUnauthorized()).andExpect(jsonPath("$.error").value("session_expired"));
+    // Panne de la base : 503, la session du fournisseur reste valable.
+    owner("ALTER FUNCTION purchase_portal_call(text,text,jsonb) RENAME TO purchase_portal_call_absente");
+    try {
+      facture(s, f, "facture.pdf", PDF).andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.error").value("unavailable"));
+    } finally {
+      owner("ALTER FUNCTION purchase_portal_call_absente(text,text,jsonb) RENAME TO purchase_portal_call");
+    }
+    portail("home", s, Map.of()).andExpect(status().isOk());
     facture(s, with(f, "po_id", commande(G, "local", JOUR.plusDays(9))), "facture.pdf", PDF).andExpect(status().isNotFound());
     assertThat(depots()).as("aucun fichier laissé par un refus").isZero();
     // Le chemin envoyé par le navigateur est ignoré : seul celui du serveur compte.

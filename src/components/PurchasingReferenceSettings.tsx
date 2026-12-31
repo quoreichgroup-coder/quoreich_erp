@@ -171,16 +171,19 @@ function TariffDialog({ row, onClose }: { row: Partial<Tariff>; onClose: () => v
   const own = Boolean(row.id && row.tenant_id);
   const [f, setF] = useState({ country: row.country ?? "", code: row.code ?? "", label: row.label ?? "", tec: row.tec_category == null ? "" : String(Number(row.tec_category)), rate: row.rate == null ? "" : String(Number(row.rate)),
     base: row.base ?? "cif", capitalize: row.capitalize ?? true, order: String(row.sort_order ?? 50), is_validated: own ? !!row.is_validated : true, source: own ? row.source ?? "" : "" });
+  const code = f.code.trim().toUpperCase();
+  // Le calcul des droits ne lit la catégorie que pour DD, et l'exige : la demander ailleurs laisserait croire à un taux par catégorie.
+  const byCategory = code === "DD";
   // Une ligne de référence ne se modifie pas : la société enregistre la sienne, qui la remplace.
   const save = useImportMutation(async (_: void) => {
-    const body = { country: f.country, code: f.code.trim().toUpperCase(), label: f.label.trim(), tec_category: f.tec.trim() ? n(f.tec) : null, rate: n(f.rate), base: f.base, capitalize: f.capitalize,
+    const body = { country: f.country, code, label: f.label.trim(), tec_category: byCategory ? n(f.tec) : null, rate: n(f.rate), base: f.base, capitalize: f.capitalize,
       sort_order: Number(f.order) || 0, is_validated: f.is_validated, source: f.source.trim() || null };
     if (isApiEnabled()) return own ? apiPatch(`${P}/customs-tariffs/${row.id}`, body) : apiPost(`${P}/customs-tariffs`, body);
     const saved = await check<any[]>(own ? db.from("customs_tariffs").update(body).eq("id", row.id).select("id") : db.from("customs_tariffs").insert({ ...body, tenant_id: await fetchTenantId() }).select("id"));
     if (!saved?.length) throw new Error(t("cost_types.refused"));
   }, t("tariffs.saved"));
   const percent = (v: string) => v.trim() !== "" && n(v) >= 0 && n(v) <= 100;
-  const ready = !!f.country && /^[A-Z0-9_]{1,20}$/.test(f.code.trim().toUpperCase()) && !!f.label.trim() && percent(f.rate) && (!f.tec.trim() || percent(f.tec));
+  const ready = !!f.country && /^[A-Z0-9_]{1,20}$/.test(code) && !!f.label.trim() && percent(f.rate) && (!byCategory || percent(f.tec));
   const input = (id: string, label: string, key: "code" | "label" | "tec" | "rate" | "source" | "order", help?: string) => <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label>
     <Input id={id} className={FIELD} inputMode={["tec", "rate", "order"].includes(key) ? "decimal" : undefined} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} />{help && <p className="text-xs text-muted-foreground">{help}</p>}</div>;
   return <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}><DialogContent className="max-w-lg">
@@ -189,7 +192,7 @@ function TariffDialog({ row, onClose }: { row: Partial<Tariff>; onClose: () => v
       <div className="space-y-1.5"><Label htmlFor="tar-country">{t("tariffs.country")}</Label><CountrySelect id="tar-country" className={SELECT} value={f.country} onChange={(country) => setF({ ...f, country })} /></div>
       {input("tar-code", t("tariffs.code"), "code", t("tariffs.code_help"))}
       {input("tar-label", t("tariffs.label"), "label")}
-      {input("tar-tec", t("tariffs.category"), "tec", t("tariffs.category_help"))}
+      {byCategory && input("tar-tec", t("tariffs.category"), "tec", t("tariffs.category_help"))}
       {input("tar-rate", t("tariffs.rate"), "rate")}
       <div className="space-y-1.5"><Label htmlFor="tar-base">{t("tariffs.base")}</Label><select id="tar-base" className={SELECT} value={f.base} onChange={(e) => setF({ ...f, base: e.target.value as Tariff["base"] })}>
         <option value="cif">{t("tariffs.base_cif")}</option><option value="cif_plus_duties">{t("tariffs.base_cif_plus_duties")}</option></select></div>

@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { useState } from "react";
 import { useGLAccounts } from "@/hooks/use-gl-data";
+import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
 
 /*
@@ -17,12 +18,15 @@ export function LineAccountEditor<L extends WithAccount>({ lines, onChange, idPr
 }) {
   const { t } = useTranslation("procurement");
   const { data: accounts = [] } = useGLAccounts();
+  const { data: taxCodes = [] } = useTaxCodes();
   const choices = lineAccountChoices(accounts);
   const used = lines.some((l) => !!l.accountId);
   const [open, setOpen] = useState(used);
   // Le code TVA habituel du compte est proposé sur une ligne qui n'en a pas : un code déjà choisi ne change jamais.
+  // Un code désactivé n'est pas proposé : la liste ne le montre pas et la base refuserait la ligne.
   const set = (i: number, value: string) => {
-    const usual = (accounts as { id: string; default_tax_code_id?: string | null }[]).find((a) => a.id === value)?.default_tax_code_id;
+    const habit = (accounts as { id: string; default_tax_code_id?: string | null }[]).find((a) => a.id === value)?.default_tax_code_id;
+    const usual = taxCodes.find((c) => c.id === habit && c.active)?.id;
     onChange(lines.map((l, j) => (j === i ? { ...l, accountId: value || null, ...(usual && !l.taxCodeId && "taxCodeId" in l ? { taxCodeId: usual } : {}) } : l)));
   };
   return (

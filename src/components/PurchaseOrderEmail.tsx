@@ -120,7 +120,7 @@ export function PurchaseEmailSettingsCard() {
   const { data: access } = useMyAccess();
   if (settings.isError) return <p role="alert" className="text-xs text-destructive">{errorText(settings.error)}</p>;
   if (!settings.data) return null;
-  return <UnsavedZone className="block" version={String(settings.dataUpdatedAt)}><SettingsForm key={settings.dataUpdatedAt} settings={settings.data} canEdit={(access?.permissions ?? []).includes("procurement.settings")} /></UnsavedZone>;
+  return <UnsavedZone className="block" version={String(settings.dataUpdatedAt)}><SettingsForm settings={settings.data} canEdit={(access?.permissions ?? []).includes("procurement.settings")} /></UnsavedZone>;
 }
 
 function SettingsForm({ settings, canEdit }: { settings: PurchaseEmailSettings; canEdit: boolean }) {

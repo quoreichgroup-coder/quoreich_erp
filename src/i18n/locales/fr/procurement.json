@@ -429,6 +429,7 @@
     "estimate_follow_incoterm": "Estimation avant commande : ne pas ajouter les frais compris dans l'Incoterm",
     "last_sequence": "Dernier numéro déjà utilisé",
     "last_sequence_help": "Le prochain dossier prend le numéro suivant.",
+    "last_sequence_lower": "Le prochain dossier prendra le numéro {{next}}. Si ce numéro existe déjà, aucun nouveau dossier ne pourra être créé. Continuer ?",
     "mode_codes": "Codes du mode de transport",
     "mode_code_of": "Code {{mode}}",
     "save_numbering": "Enregistrer la numérotation"
@@ -1619,7 +1620,7 @@
     "code": "Code",
     "code_help": "DD pour le droit de douane, sinon RS, PCS, TVA…",
     "category": "Catégorie (%)",
-    "category_help": "Vide : pour toutes les catégories.",
+    "category_help": "Obligatoire pour DD : chaque catégorie TEC a son droit de douane.",
     "every_category": "Toutes",
     "rate": "Taux (%)",
     "base": "Calculé sur",

@@ -244,19 +244,28 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
 }
 
 /** Numéro d'expédition continu : le dernier numéro déjà utilisé (reprise d'un autre logiciel) et le code de chaque mode de transport. */
-function ImportNumbering({ settings, canSettings, pending, onSave }: { settings: any; canSettings: boolean; pending: boolean; onSave: (v: Record<string, unknown>) => void }) {
+export function ImportNumbering({ settings, canSettings, pending, onSave }: { settings: any; canSettings: boolean; pending: boolean; onSave: (v: Record<string, unknown>) => void }) {
   const { t } = useTranslation("procurement");
-  const [last, setLast] = useState(String(settings.last_sequence ?? 0));
+  // Le compteur avance à chaque dossier créé : il n'est envoyé que si l'utilisateur l'a changé, sinon il reculerait.
+  const [typed, setTyped] = useState<string | null>(null);
+  const current = Number(settings.last_sequence ?? 0);
+  const last = typed ?? String(current);
   const [codes, setCodes] = useState<Record<string, string>>(() => Object.fromEntries(MODES.map((m) => [m, settings.mode_codes?.[m] ?? ""])));
   const valid = /^\d{1,9}$/.test(last) && Object.values(codes).every((c) => /^[A-Z0-9]{0,5}$/.test(c));
+  const submit = async () => {
+    const moved = typed !== null && Number(typed) !== current;
+    if (moved && Number(typed) < current && !(await appConfirm(t("import_process.last_sequence_lower", { next: Number(typed) + 1 })))) return;
+    onSave({ mode_codes: Object.fromEntries(Object.entries({ ...(settings.mode_codes ?? {}), ...codes }).filter(([, c]) => c)), ...(moved ? { last_sequence: Number(typed) } : {}) });
+    setTyped(null);
+  };
   return <fieldset className="space-y-2" data-testid="import-numbering"><legend className="font-medium">{t("import_process.mode_codes")}</legend>
     <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
       <div className="space-y-1"><Label className="text-xs" htmlFor="imp-last-sequence">{t("import_process.last_sequence")}</Label>
-        <Input id="imp-last-sequence" inputMode="numeric" className="h-11 text-base sm:h-8 sm:w-28 sm:text-xs" disabled={!canSettings} title={t("import_process.last_sequence_help")} value={last} onChange={(e) => setLast(e.target.value)} /></div>
+        <Input id="imp-last-sequence" inputMode="numeric" className="h-11 text-base sm:h-8 sm:w-28 sm:text-xs" disabled={!canSettings} title={t("import_process.last_sequence_help")} value={last} onChange={(e) => setTyped(e.target.value)} /></div>
       {MODES.map((m) => { const mode = t(m === "multimodal" ? "import_files.multimodal" : `shared.${m}`); return <div key={m} className="space-y-1"><Label className="text-xs" htmlFor={`imp-code-${m}`}>{t("import_process.mode_code_of", { mode })}</Label>
         <Input id={`imp-code-${m}`} maxLength={5} className="h-11 text-base uppercase sm:h-8 sm:w-20 sm:text-xs" disabled={!canSettings} value={codes[m]} onChange={(e) => setCodes({ ...codes, [m]: e.target.value.toUpperCase() })} /></div>; })}
       {canSettings && <Button size="sm" variant="outline" className="max-md:min-h-11 sm:h-8 sm:text-xs" disabled={!valid || pending}
-        onClick={() => onSave({ last_sequence: Number(last), mode_codes: { ...(settings.mode_codes ?? {}), ...Object.fromEntries(Object.entries(codes).filter(([, c]) => c)) } })}>{t("import_process.save_numbering")}</Button>}
+        onClick={submit}>{t("import_process.save_numbering")}</Button>}
     </div>
     <p className="text-muted-foreground">{t("import_process.last_sequence_help")}</p></fieldset>;
 }
@@ -284,7 +293,8 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
   const rules = useQuery({ queryKey: ["landed-cost-rules", tenantId], enabled: Boolean(tenantId) && open,
     queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/landed-cost-rules`) : check<any[]>(db.from("landed_cost_rules").select("*").order("cost_type_id")) });
   const save = useRun(async (v: Record<string, unknown>) => isApiEnabled() ? apiPut(`${P}/import-settings`, v)
-    : check(db.from("import_settings").upsert({ ...(settings.data ?? {}), ...v, tenant_id: tenantId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id")),
+    // Seules les colonnes changées partent : renvoyer la ligne lue ferait reculer le compteur des dossiers.
+    : check(db.from("import_settings").upsert({ ...v, tenant_id: tenantId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id")),
     () => t("import_process.file_settings_saved"));
   const addRule = useRun(async (r: Record<string, unknown>) => isApiEnabled() ? apiPost(`${P}/landed-cost-rules`, r)
     : check(db.from("landed_cost_rules").insert({ ...r, tenant_id: tenantId }).select("id")), () => t("import_process.cost_rule_added"));
