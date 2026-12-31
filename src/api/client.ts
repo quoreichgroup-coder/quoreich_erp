@@ -89,21 +89,27 @@ export async function apiGet<T>(path: string, options: Pick<RequestInit, "signal
   return (await authorizedFetch(path, options)).json() as Promise<T>;
 }
 
+/** Une écriture peut répondre sans corps (204, ou 200 vide) : elle a réussi, il n'y a rien à lire. */
+async function written<T>(response: Response): Promise<T> {
+  if (response.status === 204 || response.headers?.get("content-length") === "0") return undefined as T;
+  return (await response.json()) as T;
+}
+
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  return (await authorizedFetch(path, { method: "POST", body: JSON.stringify(body) })).json() as Promise<T>;
+  return written<T>(await authorizedFetch(path, { method: "POST", body: JSON.stringify(body) }));
 }
 
 export async function apiPut<T>(path: string, body: unknown): Promise<T> {
-  return (await authorizedFetch(path, { method: "PUT", body: JSON.stringify(body) })).json() as Promise<T>;
+  return written<T>(await authorizedFetch(path, { method: "PUT", body: JSON.stringify(body) }));
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  return (await authorizedFetch(path, { method: "PATCH", body: JSON.stringify(body) })).json() as Promise<T>;
+  return written<T>(await authorizedFetch(path, { method: "PATCH", body: JSON.stringify(body) }));
 }
 
 export async function apiDelete<T>(path: string): Promise<T> {
+  // Le corps vide se lit sans se fier à l’en-tête « content-length », absent de certaines réponses.
   const response = await authorizedFetch(path, { method: "DELETE" });
-  // Une suppression peut répondre sans corps (204, ou 200 vide) : ce n'est pas une erreur.
   const body = response.status === 204 ? "" : await response.text();
   return (body ? JSON.parse(body) : undefined) as T;
 }

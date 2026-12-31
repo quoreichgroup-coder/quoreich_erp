@@ -860,6 +860,7 @@
       "asset_acquisition": "Acquisition d'immobilisation",
       "maintenance_labour": "Main-d'œuvre de maintenance",
       "production_wip": "En-cours de production",
+      "production_wip_reversal": "Reprise d'en-cours de production",
       "production_variance": "Écart de production",
       "stock_price_variance": "Écart de prix au stock"
     },
@@ -902,7 +903,10 @@
       "RECON_PAY_SOCIAL": "Concordance organismes sociaux",
       "RECON_PAY_TAX": "Concordance impôt sur salaires",
       "RECON_EXP_PAYABLE": "Concordance notes de frais à rembourser",
-      "RECON_EXP_ADVANCES": "Concordance avances de frais"
+      "RECON_EXP_ADVANCES": "Concordance avances de frais",
+      "RECON_WIP": "Concordance en-cours de production",
+      "RECON_GRNI": "Concordance factures non parvenues",
+      "MISSING_SECTION": "Section analytique obligatoire absente"
     }
   },
   "hide_help": "Masquer l'aide",
@@ -945,7 +949,8 @@
     "warning": "Budget dépassé",
     "warning_authorized": "Budget dépassé (autorisé)",
     "action": "Autoriser le dépassement",
-    "prompt": "Motif de l'autorisation de dépassement de budget"
+    "prompt": "Motif de l'autorisation de dépassement de budget",
+    "missing": "Compte sans budget"
   },
   "fiscal_year": {
     "current": "Exercice {{code}} ({{from}} au {{to}})",

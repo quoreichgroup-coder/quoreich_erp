@@ -48,12 +48,16 @@ public class ExpensesController {
   static final Set<String> ACTIONS = Set.of("expense_report_submit", "expense_report_decide", "expense_report_post", "expense_report_pay",
       "expense_report_cancel", "expense_advance_pay", "expense_advance_refund", "assign_expense_role",
       // V470, V471 — annulations avec motif, date de comptabilisation proposée.
-      "expense_payment_cancel", "expense_report_reopen", "expense_advance_cancel", "expense_report_default_posting_date");
+      "expense_payment_cancel", "expense_report_reopen", "expense_advance_cancel", "expense_report_default_posting_date",
+      // V631 — restitution d'avance annulable.
+      "expense_advance_refund_cancel");
   static final Set<String> CATEGORY = Set.of("code", "name", "gl_account_id", "default_tax_code_id", "receipt_required_above", "max_amount_per_line", "is_active");
   static final Set<String> RATE = Set.of("kind", "code", "name", "unit", "rate", "category_id", "valid_from", "valid_to", "is_active");
   static final Set<String> SETTINGS = Set.of("receipt_required_above", "max_report_amount", "late_submission_days", "updated_at",
       // V470, V471 — liaison avec le grand livre.
-      "cancel_second_person", "auto_lettering", "reserve_gl_accounts", "posting_date_tolerance_days", "close_control", "stale_advance_days");
+      "cancel_second_person", "auto_lettering", "reserve_gl_accounts", "posting_date_tolerance_days", "close_control", "stale_advance_days",
+      // V631 — le bénéficiaire n'approuve ni ne paie.
+      "beneficiary_separation");
   static final Set<String> ALLOWED_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/heic", "application/pdf");
 
   private final Sql sql;
@@ -165,7 +169,9 @@ public class ExpensesController {
   @GetMapping("/advances")
   @Operation(operationId = "listExpenseAdvances", summary = "Avances aux salariés")
   public JsonNode advances() {
-    return sql.list("SELECT a.*, (SELECT to_jsonb(x) FROM (SELECT first_name, last_name FROM public.employees WHERE id = a.employee_id) x) AS employee"
+    return sql.list("SELECT a.*, (SELECT to_jsonb(x) FROM (SELECT first_name, last_name FROM public.employees WHERE id = a.employee_id) x) AS employee,"
+        + " COALESCE((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.movement_date, m.id) FROM (SELECT id, kind, movement_date, amount, reversed_at"
+        + " FROM public.expense_advance_movements WHERE advance_id = a.id) m), '[]'::jsonb) AS movements"
         + " FROM public.expense_advances a ORDER BY a.advance_date DESC");
   }
 

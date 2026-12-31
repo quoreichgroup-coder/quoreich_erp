@@ -261,8 +261,14 @@ Check the first file with the bank before any real transfer.
 
 A confirmed payment posts the entry and the treasury movement together, and clears the "Staff — salaries due" account. A rejected line remains due: it is paid in a new batch. **Balances due by employee** tab: what remains to pay.
 
+**Overpayment.** A negative regularisation leaves an amount to recover. When the next batch is prepared, the screen reports it and proposes a deduction from the salary. Reduce it, or enter 0 to pay the full salary: the rest is proposed in the following batch. No extra entry is needed.
+
+**Currency.** Payroll rules are kept in the company's currency. Another currency is refused at validation and at posting.
+
 ### 7.3 Salary advances
 **Salary advances** tab: create the request (employee, amount, reason), approve it (another person), **Pay** it (treasury account, date). To recover it, choose a **draft run** and the amount, then **Propose the deduction**: the deduction enters the run and remains subject to approval by another person. An advance payment is cancelled with a reason: a reversing entry is posted.
+
+The beneficiary neither approves nor pays their own advance. A paid advance is cancelled by someone other than the payer, as long as the bank movement is not reconciled. The first rule can be lifted in **Settings → Payroll rules**.
 
 ---
 

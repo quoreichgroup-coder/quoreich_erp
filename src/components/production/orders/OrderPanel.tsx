@@ -21,6 +21,7 @@ import {
   type Num, type OrderCommand, type OrderContext, type OrderStatus, type ProductionOrder, workHours,
 } from "@/lib/production-orders";
 import { ConfirmForm, DecisionDialog, MoveForm, OrderForm, ProduceForm, ReceiveForm } from "./OrderForms";
+import { OrderEntries } from "./OrderEntries";
 import { useOrderRun } from "./use-order-run";
 
 const TONE = { created: "neutral", released: "info", completed: "success", closed: "neutral", cancelled: "neutral" } as const;
@@ -146,6 +147,7 @@ export function OrderPanel({ tenant, id, context, onClose }: { tenant: string; i
         { key: "costs", label: t("orders.costs"), content:
           <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">{summary.map(([key, value]) =>
             <div key={key}><dt className="text-muted-foreground">{t(`orders.${key}`)}</dt><dd className="font-medium tabular-nums">{quantity(value, 2)}</dd></div>)}</dl> },
+        { key: "entries", label: t("orders.entries"), content: <OrderEntries tenant={tenant} orderId={o.id} version={o.row_version} /> },
         { key: "attachments", label: t("orders.attachments"), count: attachments.data?.length, content: <Attachments docType="production_order" docId={o.id} /> },
         { key: "history", label: t("orders.history"), count: o.events?.length ?? 0, content:
           <ul className="space-y-1 text-sm">{(o.events ?? []).map(e => <li key={e.seq} className="break-words">{formatDateTime(e.created_at)} · {e.actor_name ?? "—"} · {t(`orders.event.${e.action}`, { defaultValue: e.action })}

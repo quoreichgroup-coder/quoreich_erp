@@ -3,7 +3,7 @@ import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatNumber } from "@/lib/locale-format";
 import { importSteps, nextImportAction } from "@/lib/import-steps";
-import { appConfirm } from "@/lib/app-dialogs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useMemo, useRef, useState } from "react";
 import type React from "react";
@@ -27,6 +27,8 @@ import { CountrySelect, IncotermSelect } from "@/components/ReferenceSelects";
 import { countryName } from "@/lib/countries";
 import { ShipmentTracking, TrackingBadge, trackingLabel, useTrackingStatus } from "@/components/ShipmentTracking";
 import { ImportCostReports, ImportFileProcess, ImportTransfers } from "@/components/ImportProcess";
+import { ImportCostAdjustments, ImportCostDuplicates, useImportAdjustments } from "@/components/ImportCostFollowup";
+import { PurchaseEntries } from "@/components/PurchaseEntries";
 import { TEC } from "@/lib/customs-tec";
 import { ImportCustoms, useImportFileCustoms } from "@/components/ImportCustoms";
 import { check, useImportData, useImportMutation } from "@/hooks/use-import-data";
@@ -239,8 +241,16 @@ function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, se
     capitalize: c.capitalize ?? c.type?.capitalize, basis: c.allocation_basis ?? c.type_basis ?? c.type?.allocation_basis, ap_invoice_number: c.ap_invoice_number ?? c.ap?.invoice_number }));
   const received = lines.data ?? [];
   const goodsValue = received.reduce((t, l) => t + Number(l.value), 0);
-  const setStatus = useImportMutation(async (status: string) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, { status })
-    : check(db.from("import_files").update({ status }).eq("id", id).select("id")), t("import_files.file_status_updated"));
+  const adjustments = useImportAdjustments(id).data ?? [];
+  const setStatus = useImportMutation(async (patch: { status: string; close_reason?: string }) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, patch)
+    : check(db.from("import_files").update(patch).eq("id", id).select("id")), t("import_files.file_status_updated"));
+  // Clore avec des frais non répartis demande un motif (V692).
+  const changeStatus = async (status: string) => {
+    const unallocated = file.allocation_date ? adjustments.some((a) => a.status === "pending") : costRows.some((c) => c.capitalize && !c.is_estimate);
+    if (status !== "closed" || !unallocated) return setStatus.mutate({ status });
+    const reason = (await appPrompt(t("import_costs.close_reason")))?.trim();
+    if (reason) setStatus.mutate({ status, close_reason: reason });
+  };
   const addOrder = useImportMutation(async (po_id: string) => isApiEnabled() ? apiPost(`${P}/import-files/${id}/orders`, { po_id })
     : check(db.from("import_file_orders").insert({ import_file_id: id, po_id, tenant_id: file.tenant_id }).select("po_id")), t("import_files.order_linked_file"));
   const removeOrder = useImportMutation(async (po_id: string) => isApiEnabled() ? apiDelete(`${P}/import-files/${id}/orders/${po_id}`)
@@ -301,9 +311,12 @@ function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, se
         <DialogTitle asChild><h3 className="min-w-0 flex-1 basis-60 break-words text-base font-semibold">{t("import_files.file_2", { file_number: file.file_number, supplier_name: file.supplier_name })}
           {file.bill_of_lading ? <span className="font-normal text-muted-foreground"> {t("import_files.bill_of_lading_2", { bill_of_lading: file.bill_of_lading })}</span> : null}</h3></DialogTitle>
         <TrackingBadge state={file.tracking_state} delay={file.delay_days} />
+        {canEdit && file.status === "closed" && !file.allocation_date && (
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setStatus.mutate({ status: "cleared" })}>{t("import_costs.reopen")}</Button>
+        )}
         {canEdit && file.status !== "closed" && (
           <select aria-label={t("import_files.file_status")} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={file.status}
-            onChange={(e) => setStatus.mutate(e.target.value)} disabled={file.status === "closed"}>
+            onChange={(e) => void changeStatus(e.target.value)}>
             {Object.entries(IMPORT_FILE_STATUS).filter(([v]) => v !== "allocated" || file.status === "allocated").filter(([v]) => !frozen || v === "allocated" || v === "closed")
               .map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
@@ -312,6 +325,7 @@ function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, se
       </div>
 
       <ImportStepper status={file.status} />
+      {file.close_reason && <p className="text-xs text-muted-foreground">{t("import_costs.closed_because", { reason: file.close_reason })}</p>}
 
       <Tabs value={tab} onValueChange={onSection}>
         <TabsList className="mb-4 h-auto flex-wrap justify-start">
@@ -368,6 +382,7 @@ function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, se
         </TabsContent>
 
         <TabsContent forceMount value="costs" className={pane}>
+      <ImportCostDuplicates fileId={id} canEdit={canEdit} />
       <section className="space-y-2">
         <p className="text-xs font-medium">{t("import_files.landed_costs")}</p>
         <Table aria-label={t("import_files.import_file_costs")} className="w-full text-xs" data-testid="import-file-costs">
@@ -375,7 +390,8 @@ function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, se
             <th className="text-left">{t("import_files.stock_cost")}</th><th className="text-right">{t("import_files.amount_excl_vat")}</th><th /></tr></thead>
           <tbody>
             {costRows.length === 0 && <tr><td colSpan={6} className="py-2 text-muted-foreground">{t("import_files.no_costs")}</td></tr>}
-            {costRows.map((c) => <tr key={c.id} className="border-t border-border/50" data-testid="import-cost-row"><td>{c.type_label}</td><td>{c.description ?? ""}{c.ap_invoice_number ? ` · ${c.ap_invoice_number}` : ""}</td>
+            {costRows.map((c) => <tr key={c.id} className="border-t border-border/50" data-testid="import-cost-row"><td>{c.type_label}</td><td>{c.description ?? ""}{c.ap_invoice_number ? ` · ${c.ap_invoice_number}` : !c.is_estimate ? <span className="text-warning"> · {t("import_costs.no_invoice")}</span> : ""}
+                {Number(c.credited_amount) > 0 && <span className="text-muted-foreground"> · {t("import_costs.credited", { amount: fmt(c.credited_amount) })}</span>}</td>
               <td>{BASIS[c.basis] ?? c.basis}</td><td>{c.is_estimate ? t("import_files.estimate") : c.capitalize ? t("import_files.capitalised") : t("import_files.expensed")}</td><td className="text-right tabular-nums">{fmt(c.amount)}</td>
               <td className="text-right">{editable && <Button variant="ghost" type="button" aria-label={t("import_files.remove", { type_label: c.type_label })} onClick={() => removeCost.mutate(c.id)}><Trash2 className="w-3 h-3" /></Button>}</td></tr>)}
           </tbody>
@@ -415,8 +431,10 @@ function ImportFileDetail({ file, suppliers, canEdit, purchaseOrders, linked, se
         </section>
       )}
 
+      <ImportCostAdjustments fileId={id} canEdit={canEdit} />
       <ImportCostReports fileId={id} />
-      {frozen && (
+      <PurchaseEntries kind="import_file" id={id} />
+      {file.allocation_date && (
         <section className="space-y-2" data-testid="import-file-allocations">
           <p className="text-xs font-medium">{t("import_files.allocation", { allocation_date: file.allocation_date })}</p>
           <Table aria-label={t("import_files.import_file_history")} className="w-full text-xs">

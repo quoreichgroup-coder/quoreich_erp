@@ -101,7 +101,9 @@ class ExpensesProjectsGrcApiIT {
         .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$[0].area").value("EXP_PAYABLE")).andExpect(jsonPath("$[0].status").value("pass"));
     mvc.perform(get("/api/v1/expenses/ledger-reconciliation").with(as(PostgresFixture.BETA_USER))).andExpect(status().isOk());
     mvc.perform(get("/api/v1/expenses/close-issues").param("period", java.time.YearMonth.now().toString()).with(as(ADMIN))).andExpect(status().isOk())
-        .andExpect(jsonPath("$.length()").value(3)).andExpect(jsonPath("$[0].control").value("block"));
+        .andExpect(jsonPath("$.length()").value(4)).andExpect(jsonPath("$[0].control").value("block"))
+        // V635 — note à cheval sur deux mois.
+        .andExpect(jsonPath("$[?(@.code == 'STRADDLING_NOTE')]").exists());
     mvc.perform(get("/api/v1/expenses/close-issues").param("period", "2026").with(as(ADMIN))).andExpect(status().is(422));
     mvc.perform(get("/api/v1/expenses/cancellations").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
     envoyer("/api/v1/expenses/actions/expense_report_default_posting_date", "{\"_id\":\"" + note + "\"}", 200);

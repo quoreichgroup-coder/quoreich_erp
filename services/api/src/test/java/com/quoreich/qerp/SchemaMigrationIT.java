@@ -189,6 +189,8 @@ class SchemaMigrationIT {
       Set.of(
           // V660 — portail fournisseur.
           "purchase_portal_settings", "purchase_portal_submissions",
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "import_file_adjustments", "import_file_adjustment_lines",
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_providers", "shipment_tracking_sources", "shipment_trackings",
           // V653 à V655 — contrats fournisseurs et évaluation.
@@ -449,6 +451,8 @@ class SchemaMigrationIT {
           "asset_acquisition_events", "asset_movement_events",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations",
+          // V634 — coût réduit par un avoir fournisseur.
+          "asset_cost_adjustments",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings", "payroll_declaration_payments",
           // V470 — journal des annulations des notes de frais.
@@ -474,6 +478,8 @@ class SchemaMigrationIT {
       Set.of(
           // V660 — portail fournisseur.
           "purchase_portal_settings_read", "purchase_portal_settings_save", "purchase_portal_access_read", "purchase_portal_invite", "purchase_portal_revoke", "purchase_portal_decide", "purchase_portal_invited", "purchase_portal_code", "purchase_portal_open", "purchase_portal_call", "purchase_portal_document",
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "purchase_receipts_uninvoiced", "procurement_ledger_reconciliation", "import_cost_duplicates", "resolve_import_cost_duplicate", "allocate_import_adjustments", "import_costs_from_ap_credit_note", "import_files_to_allocate", "guard_receipt_cost", "freeze_receipt_cost", "po_line_receipt_cost", "purchase_document_entries",
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_options", "shipment_tracking_source_save", "shipment_tracking_start", "shipment_tracking_stop", "shipment_tracking_refresh", "shipment_tracking_claim", "shipment_tracking_store",
           // V653 à V655 — contrats fournisseurs et évaluation.
@@ -741,6 +747,12 @@ class SchemaMigrationIT {
           "on_ar_invoice_lettering",
           // V50 — retours clients.
           "create_customer_return",
+          // V635 — en-cours de production face au grand livre.
+          "production_ledger_reconciliation",
+          "production_order_entries", // V636
+          // V633 — livraison créditée libérée, retours sans avoir.
+          "release_delivery_on_full_credit",
+          "sales_returns_without_credit",
           "credit_customer_return",
           "release_delivery_on_draft_delete",
           // V52 — retours et avoirs fournisseurs.
@@ -1034,6 +1046,8 @@ class SchemaMigrationIT {
           "payroll_ledger_reconciliation", "payroll_close_issues", "guard_payroll_period_close",
           // V457 — salaire payé annulable, paramètres lus par l'écran, comptes de paie protégés.
           "payroll_ledger_settings_view", "cancel_payroll_payment", "guard_reserved_payroll_account",
+          // V631 — reprise d'un trop-perçu au paiement, restitution d'avance de frais annulable.
+          "payroll_payment_proposal", "expense_advance_refund_cancel",
           "guard_payroll_liability_mapping", "payroll_liability_balance",
           "gl_accounts_with_predecessors", "payroll_declaration_dues", "record_payroll_declaration_payment", "cancel_payroll_declaration_payment", "stamp_expense_entry_employee",
           // V470 — notes de frais : annulations, lettrage de la dette, comptes verrouillés et réservés.
@@ -1112,6 +1126,8 @@ class SchemaMigrationIT {
       Set.of(
           // V660 — portail fournisseur.
           "purchase_portal_settings/Lecture société", "purchase_portal_submissions/Lecture habilitée",
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "import_file_adjustments/Lecture société", "import_file_adjustment_lines/Lecture société",
           "profiles/Second facteur donné", "notification_preferences/Second facteur donné", // V701
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_providers/Lecture commune", "shipment_trackings/Lecture société",
@@ -1499,6 +1515,7 @@ class SchemaMigrationIT {
           "asset_movement_events/asset_movement_events_read", "asset_movement_events/asset_movement_events_manage",
           // V455 — journal des cessions annulées.
           "asset_disposal_cancellations/Lecture société",
+          "asset_cost_adjustments/Lecture montants habilitée",
           // V456 — paramètres comptables de la paie.
           "payroll_ledger_settings/Lecture société", "payroll_ledger_settings/Écriture paramètres de paie", "payroll_declaration_payments/Lecture paie",
           // V470 — journal des annulations des notes de frais.
@@ -1521,6 +1538,8 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          "gr_lines/trg_guard_receipt_cost", "goods_receipts/trg_freeze_receipt_cost", "ap_credit_notes/trg_import_costs_from_ap_credit_note",
           // V653 à V655 — contrats fournisseurs et évaluation.
           "po_lines/trg_ab_po_line_contract",
           // V650 à V652 — douane par article, unités d'achat, commande par courriel.
@@ -1835,6 +1854,9 @@ class SchemaMigrationIT {
           // V452 — facture de livraison redatée à l'émission quand sa période est close.
           "ar_invoices/trg_aa_delivery_invoice_date",
           // V454, V455 — clôture des immobilisations sans dotation, comptes de catégorie figés, comptes réservés au module.
+          "asset_cost_adjustments/trg_refresh_asset_cost_adjustment",
+          "ar_credit_notes/trg_release_delivery_on_full_credit", // V633
+          "expense_advances/trg_zz_expense_advance_lettering", "expense_advance_movements/trg_zz_expense_advance_movement_lettering", // V636
           "period_locks/trg_asset_depreciation_before_close", "asset_categories/trg_asset_category_accounts",
           "journal_lines/trg_reserved_asset_account",
           // V456 — paie : paramètres horodatés, paiement d'un cycle encore comptabilisé, clôture de la période Paie.

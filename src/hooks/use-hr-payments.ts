@@ -26,6 +26,8 @@ export const FILE_FIELDS: [string, string][] = lazyValue(() => [
 export type PaymentLine = {
   id: string; line_number: number; employee_id: string; matricule: string; beneficiary_name: string; amount: number;
   status: "pending" | "paid" | "rejected" | "cancelled"; bank_account: string; rejection_reason: string | null; result_date: string | null;
+  /** V631 — trop-perçu repris : montant versé = net du cycle moins cette reprise. */
+  recovery_amount?: number | null;
   /** V459 — pièce comptable du règlement et présence du mouvement de trésorerie. */
   entry_piece?: string | null; treasury_recorded?: boolean;
 };
@@ -79,6 +81,24 @@ export function usePaymentBatches() {
     enabled: !!tenantId,
     queryFn: async () => ((isApiEnabled() ? await apiGet<PaymentBatch[]>("/api/v1/hr/payments/batches")
       : await rpc<PaymentBatch[]>("list_payroll_payment_batches", { _run_id: null })) ?? []),
+  });
+}
+
+/** V631 — salaire d'un cycle dont une régularisation a laissé un trop-perçu : reprise proposée, modifiable. */
+export type PaymentRecovery = { employee_id: string; matricule: string; employee_name: string; payment_method: string; net: number; overpaid: number; proposed: number };
+export function usePaymentProposal(runId: string) {
+  const { data: tenantId } = useTenantId();
+  const { data: access } = useMyAccess();
+  const source = isApiEnabled() ? "api" : "supabase";
+  return useQuery({
+    queryKey: ["hr-payment-batches", "proposal", tenantId, source, runId],
+    enabled: !!tenantId && !!runId && (access?.permissions ?? []).includes("hr.view_sensitive"),
+    retry: false,
+    queryFn: async (): Promise<PaymentRecovery[]> => {
+      const rows = (isApiEnabled() ? await apiGet<PaymentRecovery[]>(`/api/v1/hr/payments/proposal?runId=${encodeURIComponent(runId)}`)
+        : await rpc<PaymentRecovery[]>("payroll_payment_proposal", { _run_id: runId })) ?? [];
+      return rows.map((r) => ({ ...r, net: Number(r.net), overpaid: Number(r.overpaid), proposed: Number(r.proposed) }));
+    },
   });
 }
 
@@ -170,10 +190,11 @@ export const useSetPayrollSalaryAdvanceSettings = () => useSalaryAdvanceMutation
 export const useSaveBankFileProfile = () => usePaymentMutation((p: BankFileProfile) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/profiles", p) : rpc("save_payroll_bank_file_profile", { _input: p })), tr("hr:use_hr_payments.format_enregistre"));
 
-export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string | null; payment_date: string; reference: string | null }) =>
+export const useCreatePaymentBatch = () => usePaymentMutation((a: { run_id: string; bank_account_id: string; profile_id: string | null; payment_date: string; reference: string | null;
+  /** null : la base applique les reprises proposées. */ recoveries: { employee_id: string; amount: number }[] | null }) =>
   (isApiEnabled() ? apiPost("/api/v1/hr/payments/batches", a)
     : rpc("create_payroll_payment_batch", { _run_id: a.run_id, _bank_account_id: a.bank_account_id, _profile_id: a.profile_id,
-      _payment_date: a.payment_date, _reference: a.reference })), tr("hr:use_hr_payments.lot_prepare_il_doit_etre_approuve"));
+      _payment_date: a.payment_date, _reference: a.reference, _recoveries: a.recoveries })), tr("hr:use_hr_payments.lot_prepare_il_doit_etre_approuve"));
 
 export const useApprovePaymentBatch = () => usePaymentMutation((id: string) =>
   (isApiEnabled() ? apiPost(`/api/v1/hr/payments/batches/${encodeURIComponent(id)}/approve`, {}) : rpc("approve_payroll_payment_batch", { _batch_id: id })),

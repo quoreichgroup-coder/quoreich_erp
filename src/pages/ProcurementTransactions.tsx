@@ -1,3 +1,4 @@
+import { PurchaseEntries } from "@/components/PurchaseEntries";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/lib/locale-format";
 import { useDocumentItems, useDocumentPriceContext } from "@/hooks/use-document-item-price";
@@ -680,6 +681,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
             notes: printNotes(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt", kind === "pr" ? doc.justification : doc.notes),
             signatures: printSignatures(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt") }} />
         {progress}
+        {kind === "gr" && doc.status === "completed" && <PurchaseEntries kind="receipt" id={doc.id} />}
         {kind === "po" && <OrderLandedCost po={doc} foreign={currency !== base} />}
         {kind === "po" && <PurchaseOrderEditions poId={doc.id} status={doc.status} canIssue={canIssuePO} />}
         {kind === "po" && <PurchaseOrderEmail poId={doc.id} status={doc.status} />}

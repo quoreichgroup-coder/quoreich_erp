@@ -1,3 +1,4 @@
+import { allPages } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
@@ -42,7 +43,7 @@ export interface ExpenseCategory {
 export interface ExpenseSettingsRow {
   receipt_required_above: number | null; max_report_amount: number | null; late_submission_days: number | null;
   /** V470, V471 — liaison avec le grand livre. Vide = contrôle désactivé pour les deux nombres. */
-  cancel_second_person: boolean; auto_lettering: boolean; reserve_gl_accounts: boolean;
+  cancel_second_person: boolean; auto_lettering: boolean; reserve_gl_accounts: boolean; beneficiary_separation: boolean;
   posting_date_tolerance_days: number | null; close_control: "off" | "info" | "warning" | "block"; stale_advance_days: number | null;
 }
 
@@ -99,7 +100,7 @@ export function useExpenseSettings() {
       if (error) throw error;
       return { receipt_required_above: num(data?.receipt_required_above), max_report_amount: num(data?.max_report_amount), late_submission_days: data?.late_submission_days ?? null,
         // Société sans ligne de paramètres : les valeurs par défaut de la base.
-        cancel_second_person: data?.cancel_second_person ?? true, auto_lettering: data?.auto_lettering ?? true, reserve_gl_accounts: data?.reserve_gl_accounts ?? false,
+        cancel_second_person: data?.cancel_second_person ?? true, auto_lettering: data?.auto_lettering ?? true, reserve_gl_accounts: data?.reserve_gl_accounts ?? false, beneficiary_separation: data?.beneficiary_separation ?? true,
         posting_date_tolerance_days: data ? data.posting_date_tolerance_days ?? null : 0, close_control: data?.close_control ?? "warning", stale_advance_days: data?.stale_advance_days ?? null };
     },
   });
@@ -205,6 +206,7 @@ type CancelArgs = { id: string; reason: string; date: string };
 export const useCancelExpensePayment = rpcMutation<CancelArgs>("expense_payment_cancel", (v) => ({ _id: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.payment_cancelled");
 export const useReopenExpense = rpcMutation<CancelArgs>("expense_report_reopen", (v) => ({ _id: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.reopened");
 export const useCancelExpenseAdvance = rpcMutation<CancelArgs>("expense_advance_cancel", (v) => ({ _advance: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.advance_cancelled");
+export const useCancelAdvanceRefund = rpcMutation<CancelArgs>("expense_advance_refund_cancel", (v) => ({ _movement: v.id, _reason: v.reason, _date: v.date }), "expenses:hooks.refund_cancelled");
 export const useCancelExpense = rpcMutation<{ id: string; reason: string }>("expense_report_cancel", (v) => ({ _id: v.id, _reason: v.reason }), "expenses:hooks.cancelled");
 
 export function useSaveExpenseCategory() {
@@ -288,7 +290,10 @@ export function useSaveExpenseRate() {
 }
 
 export interface ExpenseAdvance { id: string; advance_number: string; employee_id: string; advance_date: string; amount: number; amount_applied: number; amount_refunded: number;
-  purpose: string | null; payment_method: string; cancelled_at: string | null; cancel_reason: string | null; employee?: { first_name: string; last_name: string } | null }
+  purpose: string | null; payment_method: string; cancelled_at: string | null; cancel_reason: string | null; employee?: { first_name: string; last_name: string } | null;
+  journal_entry_id: string | null;
+  /** V631 — restitutions encore en vigueur : chacune s'annule séparément. */
+  refunds: { id: string; movement_date: string; amount: number }[] }
 
 export function useExpenseAdvances() {
   const { data: tenantId } = useTenantId();
@@ -296,9 +301,11 @@ export function useExpenseAdvances() {
     queryKey: ["expense-advances", tenantId],
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<ExpenseAdvance[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/expenses/advances"), error: null } : await db.from("expense_advances").select("*, employee:employees(first_name, last_name)").eq("tenant_id", tenantId).order("advance_date", { ascending: false });
-      if (error) throw error;
-      return (data ?? []).map((a: any) => ({ ...a, amount: Number(a.amount), amount_applied: Number(a.amount_applied), amount_refunded: Number(a.amount_refunded) }));
+      const data = isApiEnabled() ? await apiGet<any[]>("/api/v1/expenses/advances")
+        : await allPages<any>((from, to) => db.from("expense_advances").select("*, employee:employees(first_name, last_name), movements:expense_advance_movements(id, kind, movement_date, amount, reversed_at)")
+          .eq("tenant_id", tenantId).order("advance_date", { ascending: false }).order("id").range(from, to));
+      return (data ?? []).map((a: any) => ({ ...a, amount: Number(a.amount), amount_applied: Number(a.amount_applied), amount_refunded: Number(a.amount_refunded),
+        refunds: (a.movements ?? []).filter((m: any) => m.kind === "refund" && !m.reversed_at).map((m: any) => ({ id: m.id, movement_date: m.movement_date, amount: Number(m.amount) })) }));
     },
   });
 }
@@ -376,7 +383,7 @@ export async function fetchDefaultPostingDate(id: string): Promise<string | null
 }
 
 export interface ExpenseCancellation {
-  id: string; kind: "payment" | "advance_application" | "posting" | "approval" | "advance"; report_id: string | null; advance_id: string | null;
+  id: string; kind: "payment" | "advance_application" | "posting" | "approval" | "advance" | "advance_refund"; report_id: string | null; advance_id: string | null;
   amount: number; original_date: string | null; cancel_date: string; reason: string; created_at: string;
   report?: { report_number: string } | null; advance?: { advance_number: string } | null;
   original_entry?: { piece_number: string } | null; reversal_entry?: { piece_number: string } | null;
@@ -416,7 +423,7 @@ export function useExpenseLedgerReconciliation(asOf: string) {
   });
 }
 
-export interface ExpenseCloseIssue { code: "UNPOSTED_NOTE" | "UNPAID_NOTE" | "STALE_ADVANCE"; issues: number; amount: number | null; detail: string | null; control: "off" | "info" | "warning" | "block" }
+export interface ExpenseCloseIssue { code: "UNPOSTED_NOTE" | "STRADDLING_NOTE" | "UNPAID_NOTE" | "STALE_ADVANCE"; issues: number; amount: number | null; detail: string | null; control: "off" | "info" | "warning" | "block" }
 
 /** Contrôle avant la clôture d'une période AAAA-MM. */
 export function useExpenseCloseIssues(period: string) {

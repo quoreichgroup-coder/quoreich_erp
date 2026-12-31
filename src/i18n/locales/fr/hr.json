@@ -798,7 +798,8 @@
     "close_issues_control": "Niveau du contrôle à la clôture du grand livre : {{level}}.",
     "close_issue_UNPOSTED_RUN": "Cycle non comptabilisé",
     "close_issue_NO_RUN": "Aucun cycle",
-    "close_issue_UNPAID_NET": "Net restant à payer"
+    "close_issue_UNPAID_NET": "Net restant à payer",
+    "beneficiary_separation": "Le bénéficiaire d'une avance sur salaire ne l'approuve pas et ne se la verse pas lui-même."
   },
   "payroll_run_dialog": {
     "ecriture_de_paie": "Écriture de paie",
@@ -1442,7 +1443,7 @@
     "length_salarie_s_v": "{{length}} salarié(s) · {{v}}",
     "employes": "Employés",
     "annuaire_des_employes": "Annuaire des employés",
-    "liste_creation_et_modification_des_emplo": "Liste, création et modification des employés. Salaire et coordonnées bancaires masqués sans rôle hr_*.",
+    "liste_creation_et_modification_des_emplo": "Liste, création et modification des employés. Salaire et coordonnées bancaires masqués sans le droit RH correspondant.",
     "contrats_et_echeances": "Contrats et échéances",
     "rechercher": "Rechercher…",
     "salaries": "Salariés",
@@ -1712,7 +1713,15 @@
     "type_caisse": "caisse",
     "type_mobile_money": "mobile money",
     "type_banque": "banque",
-    "mouvement_de_tresorerie_enregistre": "mouvement de trésorerie enregistré"
+    "mouvement_de_tresorerie_enregistre": "mouvement de trésorerie enregistré",
+    "trop_percu_titre": "Trop-perçu à reprendre",
+    "trop_percu_aide": "Une régularisation a laissé une somme à récupérer. La reprise est proposée : modifiez-la, ou mettez 0 pour verser le salaire entier.",
+    "trop_percu_ligne": "Net du cycle {{net}}, trop-perçu restant {{overpaid}}",
+    "trop_percu_reprise": "Reprise {{matricule}}",
+    "trop_percu_verse": "À verser : {{amount}}",
+    "trop_percu_invalide": "La reprise ne dépasse ni le trop-perçu restant, ni le net du salarié.",
+    "trop_percu_repris": "Trop-perçu repris : {{amount}}",
+    "trop_percu_illisible": "Recherche des trop-perçus impossible. Rechargez la page avant de préparer le lot."
   },
   "hr_reporting": {
     "cycles_non_comptabilises_one": "{{count}} cycle de cette période n'est pas encore comptabilisé : le registre ne compte que les cycles comptabilisés.",
@@ -2014,7 +2023,7 @@
     "rh_et_paie": "RH et paie",
     "transactions": "Transactions",
     "tableau_de_bord_paie": "Tableau de bord — Paie",
-    "kpi_derniers_cycles_et_prochaines_echean": "KPI, derniers cycles et prochaines échéances. Montants masqués sans rôle hr_*.",
+    "kpi_derniers_cycles_et_prochaines_echean": "KPI, derniers cycles et prochaines échéances. Montants masqués sans le droit RH correspondant.",
     "les_donnees_de_paie_ne_sont": "Les données de paie ne sont pas disponibles. Aucun total ne peut être confirmé.",
     "reessayer": "Réessayer",
     "cycles": "Cycles",

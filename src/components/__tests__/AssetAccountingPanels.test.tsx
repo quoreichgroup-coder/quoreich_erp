@@ -1,15 +1,16 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import { AssetCategoriesPanel, AssetSettingsCard } from "../AssetAccountingPanels";
+import { AssetCategoriesPanel, AssetDisposalForm, AssetSettingsCard } from "../AssetAccountingPanels";
 
-const mocks = vi.hoisted(() => ({ tenant: "a", error: false, empty: false, saveCategory: vi.fn(), saveSettings: vi.fn(), retry: vi.fn() }));
+const mocks = vi.hoisted(() => ({ tenant: "a", error: false, empty: false, saveCategory: vi.fn(), saveSettings: vi.fn(), retry: vi.fn(), fromInvoice: vi.fn() }));
 const accounts = [
   { id: "asset", code: "2441", name: "Matériel", is_active: true, is_header: false },
   { id: "dep", code: "2844", name: "Amortissements", is_active: true, is_header: false },
   { id: "expense", code: "6813", name: "Dotations", is_active: true, is_header: false },
 ];
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: mocks.tenant }) }));
-vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["assets.settings"] } }) }));
+vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["assets.settings", "assets.dispose"] } }) }));
+vi.mock("@/hooks/use-treasury-accounts", () => ({ useTreasuryAccounts: () => ({ data: [] }) }));
 vi.mock("@/hooks/use-gl-data", () => ({ useGLAccounts: () => ({ data: accounts }) }));
 vi.mock("@/hooks/use-asset-accounting", () => ({
   useAssetAccounts: () => ({ data: mocks.empty ? [{ id: "header", code: "28", name: "Amortissements regroupés", is_active: true, is_header: true }] : accounts, isLoading: false, isError: false }),
@@ -19,6 +20,8 @@ vi.mock("@/hooks/use-asset-accounting", () => ({
   useSaveAssetCategory: () => ({ mutate: mocks.saveCategory, isPending: false }),
   useSaveAssetSettings: () => ({ mutate: mocks.saveSettings, isPending: false }),
   useDisposeAsset: () => ({ mutate: vi.fn() }),
+  useAssetSaleSources: (on: boolean) => ({ data: on ? [{ line_id: "l1", invoice_number: "FA-2026-0007", invoice_date: "2026-11-20", customer_name: "Sahel Transport", description: "Camion d'occasion", sale_price: 4500000 }] : undefined, error: null }),
+  useDisposeAssetFromInvoice: () => ({ mutate: mocks.fromInvoice, isPending: false }),
 }));
 beforeEach(() => { vi.clearAllMocks(); mocks.tenant = "a"; mocks.error = false; mocks.empty = false; });
 
@@ -65,4 +68,14 @@ it.each([AssetCategoriesPanel, AssetSettingsCard])("expose les erreurs et permet
   expect(screen.getByRole("alert")).toHaveTextContent("indisponibles");
   fireEvent.click(screen.getByRole("button", { name: "Réessayer" }));
   expect(mocks.retry).toHaveBeenCalledOnce();
+});
+
+it("cède un bien depuis la facture client déjà émise, sans ressaisir la date ni le prix", () => {
+  render(<AssetDisposalForm asset={{ id: "a1", asset_code: "IMM-001", status: "active" }} />);
+  fireEvent.change(document.getElementById("dsp-proceeds")!, { target: { value: "invoice" } });
+  expect(screen.getByRole("button", { name: /cession/i })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("Ligne de facture client"), { target: { value: "l1" } });
+  expect(document.getElementById("dsp-date")).toHaveValue("2026-11-20");
+  fireEvent.click(screen.getByRole("button", { name: /cession/i }));
+  expect(mocks.fromInvoice).toHaveBeenCalledWith({ asset: "a1", line: "l1", notes: "" }, expect.anything());
 });

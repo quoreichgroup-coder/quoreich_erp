@@ -244,3 +244,28 @@ Un taux de la société remplace le taux de référence. Retirez-le : la référ
 Un texte de courriel vide redonne le texte standard. Le mot `{lien}` doit rester dans le message.
 
 Pays, devise et Incoterm se choisissent dans une liste. Le dépôt par défaut, les conditions du fournisseur et le code TVA habituel du compte sont proposés : corrigez seulement ce qui change.
+
+## 21. Frais d'import et clôture du mois
+
+**Réglages, une fois** : **Approvisionnement → Paramètres → Contrôles et suivi**.
+
+| Réglage | Au départ | Effet |
+|---|---|---|
+| Clôture : réceptions non facturées | Avertir | Montre la marchandise reçue dont l'achat manque aux charges |
+| Clôture : frais d'import non répartis | Avertir | Montre les dossiers dont des frais facturés attendent |
+| Cours des réceptions en devise | Jour de réception | Valeur du stock et des factures non parvenues |
+
+Demandez à votre comptable de confirmer le cours choisi avant la première réception en devise.
+
+**Dans un dossier d'import**, onglet **Coûts et douane** :
+
+1. Un frais marqué **sans facture** a été saisi à la main. Le stock augmentera, mais aucune charge n'existe encore.
+2. Quand la facture du transitaire arrive, QERP demande s'il s'agit du même frais. **Oui, garder la facture** remplace la saisie. La répartition attend votre réponse.
+3. Un avoir du transitaire réduit le frais tout seul, tant que le dossier n'est pas réparti.
+4. **Répartir** : la date ne peut pas précéder la dernière réception.
+5. Une facture ou un avoir arrivé après apparaît sous **Factures et avoirs arrivés après la répartition**. Cliquez sur **Répartir le complément**. La part encore en stock entre au coût, le reste demeure en charge.
+6. Clore un dossier avec des frais non répartis demande un motif. **Rouvrir le dossier** reste possible.
+
+**Section obligatoire** : une facture sans la section exigée est refusée à la soumission, avec le numéro de ligne. Une réception n'est jamais bloquée : elle apparaît dans **Grand livre → Contrôle → Anomalies**.
+
+**Voir l'écriture** : ouvrez une réception, un retour ou un dossier d'import. La liste **Écritures comptables** mène à chaque pièce.

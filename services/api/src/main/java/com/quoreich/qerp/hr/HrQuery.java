@@ -471,7 +471,7 @@ public class HrQuery {
   /** V456 — paie et grand livre : contrôle de clôture, concordance, cycles à comptabiliser. */
   @Transactional(readOnly = true)
   public Map<String, Object> payrollLedgerSettings() {
-    List<Map<String, Object>> rows = jdbc.query("SELECT close_control, entry_date_mode, payment_cancel_second_person, reserve_gl_accounts"
+    List<Map<String, Object>> rows = jdbc.query("SELECT close_control, entry_date_mode, payment_cancel_second_person, reserve_gl_accounts, beneficiary_separation"
         + " FROM public.payroll_ledger_settings_view()", ROW);
     return rows.isEmpty() ? Map.of() : rows.get(0);
   }
@@ -486,12 +486,13 @@ public class HrQuery {
     String mode = input.get("entry_date_mode") == null ? null : input.get("entry_date_mode").toString();
     Boolean second = input.get("payment_cancel_second_person") instanceof Boolean b ? b : null;
     Boolean reserve = input.get("reserve_gl_accounts") instanceof Boolean b ? b : null;
-    jdbc.update("INSERT INTO public.payroll_ledger_settings AS s (tenant_id, close_control, entry_date_mode, payment_cancel_second_person, reserve_gl_accounts)"
+    Boolean beneficiary = input.get("beneficiary_separation") instanceof Boolean b ? b : null;
+    jdbc.update("INSERT INTO public.payroll_ledger_settings AS s (tenant_id, close_control, entry_date_mode, payment_cancel_second_person, reserve_gl_accounts, beneficiary_separation)"
         + " SELECT public.get_user_tenant_id(auth.uid()), COALESCE(?, v.close_control), COALESCE(?, v.entry_date_mode),"
-        + " COALESCE(?, v.payment_cancel_second_person), COALESCE(?, v.reserve_gl_accounts) FROM public.payroll_ledger_settings_view() v"
+        + " COALESCE(?, v.payment_cancel_second_person), COALESCE(?, v.reserve_gl_accounts), COALESCE(?, v.beneficiary_separation) FROM public.payroll_ledger_settings_view() v"
         + " ON CONFLICT (tenant_id) DO UPDATE SET close_control = EXCLUDED.close_control, entry_date_mode = EXCLUDED.entry_date_mode,"
-        + " payment_cancel_second_person = EXCLUDED.payment_cancel_second_person, reserve_gl_accounts = EXCLUDED.reserve_gl_accounts",
-        close, mode, second, reserve);
+        + " payment_cancel_second_person = EXCLUDED.payment_cancel_second_person, reserve_gl_accounts = EXCLUDED.reserve_gl_accounts, beneficiary_separation = EXCLUDED.beneficiary_separation",
+        close, mode, second, reserve, beneficiary);
     return payrollLedgerSettings();
   }
 
@@ -621,10 +622,18 @@ public class HrQuery {
     return jsonResult("SELECT public.list_payroll_payment_batches(?)::text", runId);
   }
 
+  /** V631 — trop-perçus de régularisations que les salaires de ce cycle peuvent reprendre. */
+  @Transactional(readOnly = true)
+  public List<Map<String, Object>> paymentProposal(UUID runId) {
+    return jdbc.query("SELECT * FROM public.payroll_payment_proposal(?)", ROW, runId);
+  }
+
   @Transactional
   public UUID createPaymentBatch(Map<String, Object> input) {
-    return jdbc.queryForObject("SELECT public.create_payroll_payment_batch(?::uuid, ?::uuid, ?::uuid, ?::date, ?)", UUID.class,
-        input.get("run_id"), input.get("bank_account_id"), input.get("profile_id"), input.get("payment_date"), input.get("reference"));
+    Object recoveries = input.get("recoveries");
+    return jdbc.queryForObject("SELECT public.create_payroll_payment_batch(?::uuid, ?::uuid, ?::uuid, ?::date, ?, ?::jsonb)", UUID.class,
+        input.get("run_id"), input.get("bank_account_id"), input.get("profile_id"), input.get("payment_date"), input.get("reference"),
+        recoveries == null ? null : json(recoveries));
   }
 
   @Transactional
