@@ -377,6 +377,20 @@ test("RH / Paie : recette sur 15 salariés, données conservées", async ({ page
     await page.getByRole("tab", { name: "Lots de paiement" }).click();
   }
   if (await especes.getByRole("button", { name: "Tout marquer payé" }).count()) {
+    // Une caisse ne devient jamais négative (V514) : elle est approvisionnée par la banque avant de payer.
+    const caisse = (await especes.innerText()).match(/paie \d{4}-\d{2} · (.+?) · Espèces/)?.[1] ?? "";
+    await page.goto("/treasury/transactions");
+    await page.getByRole("button", { name: "Virement entre comptes" }).click();
+    const v = page.getByRole("dialog");
+    const banque = v.getByLabel("Compte débité").locator("option", { hasText: /Banque/ }).first();
+    await v.getByLabel("Compte débité").selectOption(await banque.getAttribute("value") ?? "");
+    await v.getByLabel("Compte crédité").selectOption({ label: caisse });
+    await v.getByLabel("Montant").fill("1000000");
+    await v.getByLabel("Référence").fill(`PAIE-${RUN}`);
+    await v.getByRole("button", { name: "Enregistrer le virement" }).click();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Virement enregistré et comptabilisé" }).first()).toBeVisible();
+    await page.goto("/hr/payments");
+    await page.getByRole("tab", { name: "Lots de paiement" }).click();
     await especes.getByRole("button", { name: "Tout marquer payé" }).click();
     await especes.getByRole("button", { name: "Enregistrer les règlements" }).click();
   }
