@@ -13,7 +13,7 @@ test("clôture, écritures de réception et dossier d'import clos avec un motif"
   const toast = (t: string) => page.locator("[data-sonner-toast]").filter({ hasText: t }).last();
 
   obs.etape("réglages : contrôles de clôture et cours de réception");
-  await page.goto("/procurement/settings");
+  await page.goto("/procurement/settings?tab=controls");
   await verifierSocieteE2E(page);
   const receptions = page.getByLabel("Clôture : réceptions non facturées");
   const importation = page.getByLabel("Clôture : frais d'import non répartis");
@@ -24,7 +24,7 @@ test("clôture, écritures de réception et dossier d'import clos avec un motif"
     await receptions.selectOption(r);
     await importation.selectOption(i);
     const ecriture = page.waitForResponse((x) => ["PUT", "PATCH", "POST"].includes(x.request().method()) && /settings/.test(x.url()));
-    await page.getByTestId("procurement-control-save").click();
+    await page.getByTestId("procurement-controls").getByRole("button", { name: "Enregistrer" }).click();
     expect((await ecriture).ok()).toBe(true);
     await page.reload();
     await expect(receptions).toHaveValue(r);
@@ -33,9 +33,9 @@ test("clôture, écritures de réception et dossier d'import clos avec un motif"
 
   obs.etape("réception : écritures comptables");
   await page.goto("/procurement/transactions?tab=gr");
-  const recue = page.locator("tr").filter({ hasText: /Terminée|Validée|Complète|Reçue/ }).first();
+  const recue = page.getByTestId("purchase-receipt-row").filter({ hasText: "Terminée" }).first();
   await expect(recue).toBeVisible();
-  await recue.locator("td").nth(1).click();
+  await recue.getByRole("button", { name: "Voir" }).click();
   const ecritures = page.getByTestId("purchase-entries");
   await expect(ecritures).toContainText("Écritures comptables");
   await expect(ecritures).not.toContainText("Chargement");
