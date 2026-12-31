@@ -15,7 +15,7 @@
   },
   "enroll": {
     "title": "Protégez votre compte",
-    "description": "Votre rôle donne accès à des opérations sensibles. Un code de votre téléphone sera demandé après le mot de passe.",
+    "description": "Votre société demande une protection de plus : un code de votre téléphone, après le mot de passe.",
     "step_app": "1. Installez une application d’authentification",
     "step_app_help": "Google Authenticator ou Microsoft Authenticator, par exemple. Si vous en avez déjà une, passez à la suite.",
     "step_scan": "2. Scannez ce code avec l’application",
@@ -54,7 +54,7 @@
     "remove": "Désactiver",
     "remove_confirm": "Désactiver la double authentification ? Seul votre mot de passe protégera ce compte, et vos autres appareils seront déconnectés.",
     "removed": "Double authentification désactivée",
-    "required": "Votre société l’exige pour votre rôle."
+    "required": "Votre société l’exige pour votre compte."
   },
   "policy": {
     "title": "Double authentification",

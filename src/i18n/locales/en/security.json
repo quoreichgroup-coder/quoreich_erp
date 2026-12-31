@@ -15,7 +15,7 @@
   },
   "enroll": {
     "title": "Protect your account",
-    "description": "Your role gives access to sensitive operations. A code from your phone will be requested after your password.",
+    "description": "Your company asks for one more protection: a code from your phone, after your password.",
     "step_app": "1. Install an authenticator app",
     "step_app_help": "Google Authenticator or Microsoft Authenticator, for example. If you already have one, go to the next step.",
     "step_scan": "2. Scan this code with the app",
@@ -54,7 +54,7 @@
     "remove": "Turn off",
     "remove_confirm": "Turn off two-factor authentication? Only your password will protect this account, and your other devices will be signed out.",
     "removed": "Two-factor authentication turned off",
-    "required": "Your company requires it for your role."
+    "required": "Your company requires it for your account."
   },
   "policy": {
     "title": "Two-factor authentication",

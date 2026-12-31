@@ -4,9 +4,8 @@ import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ModuleAccessGate } from "@/components/ModuleAccessGate";
 import { CompanySetupGate } from "@/components/CompanySetupGate";
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
-import { ApiHttpError, apiGet, isApiEnabled } from "@/api/client";
-import type { MfaStatus } from "@/lib/mfa";
+import { ApiHttpError } from "@/api/client";
+import { ownProfileQuery } from "@/lib/profile-query";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 
@@ -20,21 +19,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const { t } = useTranslation();
 
-  const profileQuery = useQuery({
-    queryKey: ["profile", user?.id],
-    queryFn: async () => {
-      if (isApiEnabled()) return apiGet<{ tenant_id: string | null; mfa?: MfaStatus | null } | null>("/api/v1/me");
-      const [{ data, error }, mfa] = await Promise.all([
-        supabase.from("profiles").select("tenant_id").eq("id", user!.id).single(),
-        supabase.rpc("mfa_status" as never),
-      ]);
-      // PGRST202 : base pas encore à jour. Le serveur décide de toute façon ; l'écran ne fait que guider.
-      if (error || (mfa.error && mfa.error.code !== "PGRST202")) throw error ?? mfa.error;
-      return { ...data, mfa: mfa.data as MfaStatus | null };
-    },
-    enabled: !!user && !recovery && !mustChangePassword,
-    retry: false,
-  });
+  const profileQuery = useQuery({ ...ownProfileQuery(user?.id), enabled: !!user && !recovery && !mustChangePassword });
   const { data: profile, isLoading: profileLoading } = profileQuery;
   const expired = profileQuery.error instanceof ApiHttpError && profileQuery.error.status === 401;
 

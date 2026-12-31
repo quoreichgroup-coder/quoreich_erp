@@ -26,8 +26,8 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone: () =
       <p className="text-sm leading-relaxed text-muted-foreground">{t("codes.description")}</p></div>
     <ul data-testid="mfa-recovery-codes" className="grid gap-2 rounded-md border bg-muted p-4 font-mono text-sm sm:grid-cols-2">{codes.map(c => <li key={c} className="whitespace-nowrap">{c}</li>)}</ul>
     <div className="flex flex-wrap gap-2">
-      <Button type="button" variant="outline" className="min-h-11" onClick={() => void copy()}><Copy aria-hidden="true" className="mr-2 size-4" />{t("codes.copy")}</Button>
-      <Button type="button" variant="outline" className="min-h-11" onClick={download}><Download aria-hidden="true" className="mr-2 size-4" />{t("codes.download")}</Button>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => void copy()}><Copy aria-hidden="true" className="size-4" />{t("codes.copy")}</Button>
+      <Button type="button" variant="outline" className="min-h-11" onClick={download}><Download aria-hidden="true" className="size-4" />{t("codes.download")}</Button>
       <span role="status" className="self-center text-xs text-muted-foreground">{copied ? t("codes.copied") : ""}</span>
     </div>
     <div className="flex min-h-11 items-center gap-3"><Checkbox id="mfa-codes-kept" checked={kept} onCheckedChange={v => setKept(v === true)} /><Label htmlFor="mfa-codes-kept" className="leading-relaxed">{t("codes.kept")}</Label></div>
