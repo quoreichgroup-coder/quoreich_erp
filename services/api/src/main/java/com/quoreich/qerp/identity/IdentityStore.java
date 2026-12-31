@@ -33,12 +33,12 @@ public class IdentityStore {
     return rows.isEmpty() ? null : rows.get(0);
   }
 
-  public void loginResult(String email, UUID userId, String outcome, int maxAttempts, int lockMinutes, String ip) {
-    jdbc.queryForList("SELECT qerp_identity.login_result(?, ?, ?, ?, ?, ?)", email, userId, outcome, maxAttempts, lockMinutes, ip);
+  public void loginResult(String email, UUID userId, String outcome, int maxAttempts, int lockMinutes, String ip, String userAgent) {
+    jdbc.queryForList("SELECT qerp_identity.login_result(?, ?, ?, ?, ?, ?, ?)", email, userId, outcome, maxAttempts, lockMinutes, ip, userAgent);
   }
 
-  public UUID openSession(UUID userId, String tokenHash, Instant expiresAt) {
-    return jdbc.queryForObject("SELECT qerp_identity.session_open(?, ?, ?)", UUID.class, userId, tokenHash, Timestamp.from(expiresAt));
+  public UUID openSession(UUID userId, String tokenHash, Instant expiresAt, String ip, String userAgent) {
+    return jdbc.queryForObject("SELECT qerp_identity.session_open(?, ?, ?, ?, ?)", UUID.class, userId, tokenHash, Timestamp.from(expiresAt), ip, userAgent);
   }
 
   public Refresh refresh(String oldHash, String newHash, Instant expiresAt, int reuseSeconds) {
@@ -118,9 +118,14 @@ public class IdentityStore {
     return at == null ? null : at.toInstant();
   }
 
-  /** La session de la requête en cours doit encore un second facteur. */
+  /** La session de la requête en cours est refusée : second facteur dû, membre désactivé ou inactivité (V702). */
   public boolean mfaBlocked() {
     return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.mfa_blocked()", Boolean.class));
+  }
+
+  /** Membre désactivé, session fermée ou inactive (V702), ou {@code null}. */
+  public String accessRefusal() {
+    return jdbc.queryForObject("SELECT qerp_identity.access_refusal()", String.class);
   }
 
   public void adminReset(UUID actor, UUID target, String hash) {

@@ -391,10 +391,10 @@ class DoubleAuthentificationIT {
           + cas[0] + "\",\"timestamp\":" + quand + "}]}', true) IS NOT NULL THEN qerp_identity.mfa_fresh()::text END")).as(String.join(" ", cas)).isEqualTo(cas[2]);
     }
     // Tables de Supabase, réduites aux colonnes utiles.
-    sql("CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid, aal text, factor_id uuid);"
+    sql("CREATE TABLE auth.sessions (id uuid PRIMARY KEY, user_id uuid, aal text, factor_id uuid, created_at timestamptz NOT NULL DEFAULT now());"
         + " CREATE TABLE auth.mfa_amr_claims (session_id uuid REFERENCES auth.sessions (id) ON DELETE CASCADE, authentication_method text)");
     try {
-      sql("INSERT INTO auth.sessions VALUES ('" + courante + "', '" + admin + "', 'aal2', gen_random_uuid()), (gen_random_uuid(), '" + admin + "', 'aal2', NULL), (gen_random_uuid(), '" + ADMIN + "', 'aal2', NULL)");
+      sql("INSERT INTO auth.sessions (id, user_id, aal, factor_id) VALUES ('" + courante + "', '" + admin + "', 'aal2', gen_random_uuid()), (gen_random_uuid(), '" + admin + "', 'aal2', NULL), (gen_random_uuid(), '" + ADMIN + "', 'aal2', NULL)");
       sql("INSERT INTO auth.mfa_amr_claims VALUES ('" + courante + "', 'totp'), ('" + courante + "', 'password')");
       mfa("mfa_disable", o.jeton(), "{}");
       assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT string_agg(id::text || aal, ',') FROM auth.sessions WHERE user_id = '" + admin + "'")).isEqualTo(courante + "aal1");

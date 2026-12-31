@@ -167,9 +167,10 @@ public class AuthController {
     return s;
   }
 
-  private Map<String, Object> newSession(UUID userId, String email) {
+  private Map<String, Object> newSession(UUID userId, String email, HttpServletRequest request) {
     String refresh = randomToken();
-    UUID sid = store.openSession(userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS));
+    UUID sid = store.openSession(userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
+        request.getRemoteAddr(), request.getHeader("User-Agent"));
     return session(userId, email, sid, refresh);
   }
 
@@ -212,13 +213,14 @@ public class AuthController {
         : !matches ? "login_failed"
         : l.disabled() ? "login_disabled" : "login";
     if ("login".equals(outcome) && !l.confirmed()) return refus(HttpStatus.BAD_REQUEST, "email_not_confirmed", "Adresse non confirmée");
-    store.loginResult(email, l == null ? null : l.userId(), outcome, settings.maxFailedAttempts(), settings.lockMinutes(), ip);
+    store.loginResult(email, l == null ? null : l.userId(), outcome, settings.maxFailedAttempts(), settings.lockMinutes(), ip,
+        request.getHeader("User-Agent"));
     // « Désactivé » n'est dit qu'à qui connaît le mot de passe ; un verrou n'est pas annoncé, l'écran rappelle l'attente.
     if ("login_disabled".equals(outcome)) return refus(HttpStatus.BAD_REQUEST, "user_banned", "Compte désactivé : contactez l'administrateur");
     if (!"login".equals(outcome)) return refus(HttpStatus.BAD_REQUEST, "invalid_credentials", "Adresse ou mot de passe incorrect");
     limiter.release(fromAddress);
     limiter.reset(fromAccount);
-    return ResponseEntity.ok(newSession(l.userId(), l.email()));
+    return ResponseEntity.ok(newSession(l.userId(), l.email(), request));
   }
 
   @GetMapping("/auth/v1/settings")
@@ -256,7 +258,7 @@ public class AuthController {
     } catch (DuplicateKeyException e) {
       return refus(HttpStatus.UNPROCESSABLE_ENTITY, "user_already_exists", "Un compte existe déjà pour cette adresse");
     }
-    return ResponseEntity.ok(newSession(id, email.trim().toLowerCase()));
+    return ResponseEntity.ok(newSession(id, email.trim().toLowerCase(), request));
   }
 
   @PostMapping("/auth/v1/recover")

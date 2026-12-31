@@ -492,6 +492,26 @@
       "purchase_contract_used": {
         "title": "Contract almost used up: {{number}}",
         "message": "{{supplier}}, {{pct}}% used."
+      },
+      "security_login_locked": {
+        "title": "Sign-ins blocked: {{name}}",
+        "message": "Several wrong passwords. Ask this member whether it was them."
+      },
+      "security_refresh_reuse": {
+        "title": "Session closed for safety: {{name}}",
+        "message": "The same session was used in two places. Check this member's devices."
+      },
+      "security_mfa_admin_reset": {
+        "title": "Two-factor authentication reset: {{name}}",
+        "message": "Check that this member did ask for it."
+      },
+      "security_member_suspended": {
+        "title": "Access disabled: {{name}}",
+        "message": "Their devices are signed out; their roles are kept."
+      },
+      "security_policy_relaxed": {
+        "title": "Security rule relaxed by {{name}}",
+        "message": "One of the company's access controls has just been turned off."
       }
     }
   },

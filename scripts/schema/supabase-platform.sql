@@ -77,6 +77,27 @@ BEGIN
    WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id);
 END $$;
 
+-- Journal de sécurité (V702) : connexions et comptes, écrits par le serveur d'identité de Supabase. Les échecs de connexion ne
+-- passent pas par la base : ils restent dans les journaux du projet Supabase.
+DO $$
+BEGIN
+  IF to_regclass('auth.sessions') IS NULL OR to_regprocedure('qerp_identity.cloud_auth_event()') IS NULL THEN
+    RAISE NOTICE 'auth.sessions ou qerp_identity.cloud_auth_event absent : journal des connexions ignoré';
+    RETURN;
+  END IF;
+  DROP TRIGGER IF EXISTS qerp_session_opened ON auth.sessions;
+  CREATE TRIGGER qerp_session_opened AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  DROP TRIGGER IF EXISTS qerp_session_verified ON auth.sessions;
+  CREATE TRIGGER qerp_session_verified AFTER UPDATE OF aal ON auth.sessions FOR EACH ROW
+    WHEN (NEW.aal::text = 'aal2' AND OLD.aal::text IS DISTINCT FROM 'aal2') EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  DROP TRIGGER IF EXISTS qerp_password_changed ON auth.users;
+  CREATE TRIGGER qerp_password_changed AFTER UPDATE OF encrypted_password ON auth.users FOR EACH ROW
+    WHEN (NEW.encrypted_password IS DISTINCT FROM OLD.encrypted_password) EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  DROP TRIGGER IF EXISTS qerp_factor_enrolled ON auth.mfa_factors;
+  CREATE TRIGGER qerp_factor_enrolled AFTER UPDATE OF status ON auth.mfa_factors FOR EACH ROW
+    WHEN (NEW.status::text = 'verified' AND OLD.status::text IS DISTINCT FROM 'verified') EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+END $$;
+
 -- Justificatifs des notes de frais (V112) : stockage privé du nuage. Chemin <société>/<note>/<fichier> ;
 -- lecture par qui voit la note (sa RLS s'applique dans la sous-requête), dépôt par son auteur ou le droit
 -- « expenses.manage », retrait seulement tant que la note est modifiable. Sur site, pas de stockage :

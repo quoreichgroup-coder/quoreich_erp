@@ -143,7 +143,7 @@ const Settings = () => {
 
           {activeTab === "roles" && <AuthorizationsPanel />}
 
-          {activeTab === "security" && <div className="max-w-4xl"><SecuritySettingsPanel /></div>}
+          {activeTab === "security" && <div className="max-w-5xl"><SecuritySettingsPanel /></div>}
 
           {activeTab === "capabilities" && <div className="max-w-5xl"><CapabilitiesPanel /></div>}
 

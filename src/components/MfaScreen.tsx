@@ -1,7 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { AccessRefusedScreen } from "@/components/AccessRefusedScreen";
 import { AuthShell } from "@/components/AuthShell";
+import { IdleGuard } from "@/components/IdleGuard";
 import { MfaChallenge } from "@/components/MfaChallenge";
 import { MfaEnroll } from "@/components/MfaEnroll";
 import { Button } from "@/components/ui/button";
@@ -9,14 +11,17 @@ import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/
 import { useAuth } from "@/contexts/AuthContext";
 import { mfaStatus, type MfaStatus } from "@/lib/mfa";
 
-/** Après le mot de passe : code demandé, ou application à enregistrer quand la société l'exige. Rien d'autre n'est ouvert. */
-export default function MfaScreen({ status, resetting, onDone }: { status: MfaStatus; resetting?: boolean; onDone?: () => void }) {
+/** Session refusée (V702), sinon après le mot de passe : code demandé, ou application à enregistrer quand la société l'exige. Rien d'autre n'est ouvert. */
+export default function MfaScreen({ status, resetting, idle, onDone }: { status: MfaStatus; resetting?: boolean; idle?: number; onDone?: () => void }) {
   const { t } = useTranslation(["security", "common"]);
   const { signOut } = useAuth();
   const queryClient = useQueryClient();
   // Ce qui a été lu avant le code est vide : tout est relu, à commencer par la société.
   const done = onDone ?? (() => void queryClient.resetQueries());
   const challenge = status.enrolled && status.factor_id;
+  // À côté d'une page ouverte : surveiller l'inactivité. Même fichier chargé à la demande, pour ne pas alourdir le premier écran.
+  if (idle) return <IdleGuard minutes={idle} />;
+  if (status.refusal) return <AccessRefusedScreen reason={status.refusal} />;
   return <AuthShell><Card>
     <CardHeader className="p-6 sm:p-8"><h1 className="text-2xl font-semibold">{t(challenge ? "challenge.title" : "enroll.title")}</h1>
       <CardDescription>{t(challenge ? "challenge.description" : "enroll.description")}</CardDescription></CardHeader>
