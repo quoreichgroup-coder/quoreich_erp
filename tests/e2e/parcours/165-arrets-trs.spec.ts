@@ -222,7 +222,8 @@ test("TRS d'une presse à pavés, de la confirmation au rapport", async ({ page,
   obs.etape("le relevé de quart ne contient aucun TRS");
   await page.goto("/downtime/shifts");
   await choisir(page, "Ligne", `L${S}`);
-  await page.getByRole("table", { name: "Quarts" }).locator("tbody tr").filter({ hasText: HIER.split("-").reverse().join("/") }).getByRole("button").click();
+  await page.getByRole("table", { name: "Quarts" })
+    .getByRole("button", { name: new RegExp(`^${HIER.split("-").reverse().join("/")}.*ligne L${S}$`) }).click();
   await expect(page.getByTestId("dt-quart-line")).toContainText("87,5 %");
   await expect(d).not.toContainText("TRS");
 

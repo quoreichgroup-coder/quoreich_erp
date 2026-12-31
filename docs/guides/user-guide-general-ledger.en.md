@@ -239,6 +239,7 @@ For the chosen period, 7 checks are **computed**, never ticked by hand:
 
 - **Blocking** (critical anomaly, failed integrity, unbalanced trial balance): the close is refused.
 - **Warning**: click **Justify the exceptions** (right `periods.close`, text required), then **Close the general ledger**. A justification serves one close only.
+- Depending on the modules, two more checks appear: receipts not invoiced and import costs not allocated (ignore, inform, warn or block, in the Procurement settings).
 - Each close keeps a **snapshot** of the checks, with the justification, the author and the time (*Close evidence*).
 
 Enforced order: subledger modules first, the ledger last.

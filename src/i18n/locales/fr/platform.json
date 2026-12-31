@@ -88,7 +88,7 @@
     "create_role": "Créer le rôle",
     "name_taken": "Un rôle porte déjà ce nom.",
     "temporary_password_confirm": "Fixer un mot de passe provisoire pour {{name}} ? Ses sessions ouvertes seront fermées.",
-    "temporary_password_shown_once": "Mot de passe provisoire (affiché une seule fois) :",
+    "temporary_password_shown_once": "Mot de passe provisoire (affiché une seule fois, à remplacer à la première connexion) :",
     "copy_temporary_password": "Copier le mot de passe provisoire",
     "temporary_password_for": "Mot de passe provisoire pour {{name}}",
     "temporary_password": "Mot de passe provisoire",
@@ -502,7 +502,8 @@
       "eam_work_order": "Ordre de travail",
       "eam_task_list": "Gamme de maintenance",
       "downtime_stop": "Arrêt de production",
-      "production_order": "Ordre de fabrication"
+      "production_order": "Ordre de fabrication",
+      "purchase_contract": "Contrat fournisseur"
     },
     "category_refused": "Catégorie non enregistrée (droit « Paramétrer les pièces jointes » requis)",
     "toast": {

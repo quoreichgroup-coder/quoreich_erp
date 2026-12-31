@@ -4,6 +4,8 @@ import { identifiants, verifierIdentiteE2E, verifierSocieteE2E } from "./outils"
 
 const auteur = identifiants("auteur");
 const approbateur = identifiants("approbateur");
+// Chaque essai se connecte lui-même : la session enregistrée du projet renverrait /login vers l'accueil.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 async function seConnecter(page: Page, ids: NonNullable<typeof auteur>) {
   verifierIdentiteE2E(ids.email);

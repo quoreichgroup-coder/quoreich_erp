@@ -4,7 +4,8 @@
     "source": {
       "supplier_item": "Supplier price",
       "sales_default": "Default selling price",
-      "manual": "Manual price"
+      "manual": "Manual price",
+      "contract": "Contract price"
     },
     "currency_loading": "Loading document currency",
     "currency_error": "Document currency unavailable",
@@ -27,7 +28,11 @@
     "quantity_mismatch": "Quantity outside pricing terms",
     "missing_supplier": "Select a supplier to look up its price",
     "apply": "Apply {{amount}} {{currency}} / {{unit}}",
-    "confirm_currency": "Keep amount in {{currency}}"
+    "confirm_currency": "Keep amount in {{currency}}",
+    "unit": "Unit of line {{n}}",
+    "equivalent": "i.e. {{quantity}} {{unit}}",
+    "inexact": "This quantity does not give an exact number of {{unit}}.",
+    "missing_unit": "Unit not defined for this item"
   },
   "lines": {
     "description": "Description",

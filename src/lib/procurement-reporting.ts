@@ -11,7 +11,8 @@ export interface ReportPO {
   id: string; po_number: string; order_date: string; expected_date: string | null; total: number; status: string;
   supplier: string; category: string | null;
 }
-export interface ReportGR { po_id: string; receipt_date: string; status: string }
+/** Livraison complète d'une commande (vue purchase_order_delivery, V655). */
+export interface ReportDelivery { po_id: string; delivered_on: string }
 
 const month = (d: string) => d.slice(0, 7);
 const days = (a: string, b: string) => Math.round((new Date(b).getTime() - new Date(a).getTime()) / 86400000);
@@ -41,18 +42,13 @@ export function ordersByMonth(pos: ReportPO[], year: string): { month: string; a
 }
 
 /**
- * Délai et ponctualité : pour chaque commande, la première réception validée. Délai = jours entre la
- * commande et cette réception ; à l'heure = réception au plus tard à la date promise (si elle existe).
+ * Délai et ponctualité des commandes livrées en entier. Délai = jours entre la commande et la dernière réception ;
+ * à l'heure = cette réception au plus tard à la date promise (si elle existe). Une livraison partielle ne compte pas.
  */
-export function deliveryPerformance(pos: ReportPO[], grs: ReportGR[]) {
-  const first = new Map<string, string>();
-  for (const g of grs) {
-    if (g.status !== "completed" || !g.receipt_date) continue;
-    const cur = first.get(g.po_id);
-    if (!cur || g.receipt_date < cur) first.set(g.po_id, g.receipt_date);
-  }
-  const rows = pos.filter((p) => first.has(p.id)).map((p) => {
-    const r = first.get(p.id)!;
+export function deliveryPerformance(pos: ReportPO[], deliveries: ReportDelivery[]) {
+  const done = new Map(deliveries.map((d) => [d.po_id, d.delivered_on]));
+  const rows = pos.filter((p) => done.has(p.id)).map((p) => {
+    const r = done.get(p.id)!;
     return { po: p, receipt: r, lead: Math.max(0, days(p.order_date, r)), onTime: p.expected_date ? r <= p.expected_date : null };
   });
   const byMonth = new Map<string, number[]>();

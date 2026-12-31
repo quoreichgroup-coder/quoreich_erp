@@ -1,15 +1,18 @@
+import { PurchaseEntries } from "@/components/PurchaseEntries";
 import { useTranslation } from "react-i18next";
 import { formatNumber } from "@/lib/locale-format";
-import { useDocumentPriceContext } from "@/hooks/use-document-item-price";
-import { decimalWireValue, documentPricesReady, priceSnapshot, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
+import { useDocumentItems, useDocumentPriceContext } from "@/hooks/use-document-item-price";
+import { decimalPrice, decimalWireValue, documentPricesReady, inEntryUnit, measureLabel, priceSnapshot, toBaseLine, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { useWarehouses } from "@/hooks/use-inventory-data";
 import { useWarehouseBins } from "@/hooks/use-warehouse-bins";
 import { RfqPanel } from "@/components/Rfqs";
+import { PurchaseContractsPanel, SupplierContractLines } from "@/components/PurchaseContracts";
 import { ApprovalDelegations } from "@/components/ApprovalDelegations";
 import { ImportFiles } from "@/components/ImportFiles";
+import { LandedCostEstimate, OrderLandedCost } from "@/components/LandedCostEstimate";
 import { currencyChoices, useBaseCurrency, useExchangeRates } from "@/hooks/use-exchange-rates";
 import { ExportMenu } from "@/components/ExportMenu";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type React from "react";
 import { PageShell } from "@/components/PageShell";
 import { PageHeader } from "@/components/PageHeader";
@@ -48,7 +51,7 @@ import {
 
 import { useSuppliers } from "@/hooks/use-ap-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
-import { isReceivable, linesToReceive, validateReceipt } from "@/lib/goods-receipt";
+import { isReceivable, linesToReceive, validateReceipt, receiptFactor, wholeUnits, type LineToReceive } from "@/lib/goods-receipt";
 import { DocumentLinesEditor } from "@/components/DocumentLinesEditor";
 import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { useDocumentAnalytics, useLineAnalytics, type LineAnalytics } from "@/hooks/use-document-analytics";
@@ -56,6 +59,7 @@ import { LineAnalyticsEditor } from "@/components/LineAnalyticsEditor";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
 import { PurchaseOrderEditions } from "@/components/DocumentEditions";
+import { PurchaseOrderEmail } from "@/components/PurchaseOrderEmail";
 import { ProcurementLifecycleActions } from "@/components/ProcurementLifecycleActions";
 import { SupplierReturnDialog, SupplierReturnsList } from "@/components/SupplierReturns";
 import { ReplenishmentProposalsPanel } from "@/components/Replenishment";
@@ -69,6 +73,7 @@ import { countsAsPurchase, purchaseStatus } from "@/lib/purchase-status";
 import { INCOTERMS } from "@/lib/supplier";
 import { useSupplierReturns } from "@/hooks/use-supplier-returns";
 import { useMyAccess } from "@/hooks/use-my-access";
+import type { DraftContract } from "@/lib/purchase-contracts";
 import { documentFooter, emptyDocLine, toLines, validateDocLines, type DraftDocLine } from "@/lib/document-lines";
 import { apiGet, isApiEnabled } from "@/api/client";
 
@@ -95,11 +100,11 @@ type LineWithAnalytics = DraftDocLine & { id?: string; analytics?: LineAnalytics
 
 const toDraftLines = (rows: any[] | undefined, price: string, original: PriceContext): LineWithAnalytics[] =>
   rows && rows.length
-    ? rows.map((l) => {
+    ? rows.map(inEntryUnit).map((l) => {
       const quantity = storedDocumentQuantity(l);
       return { id: l.id, description: l.description ?? "", quantity,
         unitPrice: String(l.price_amount ?? l.currency_price_text ?? l.base_price_text ?? l[price] ?? ""),
-        ...restorePriceSnapshot(l, original, quantity), requisition_line_id: l.requisition_line_id };
+        ...restorePriceSnapshot(l, original, quantity), requisition_line_id: l.requisition_line_id, contract_line_id: l.contract_line_id };
     })
     : [emptyDocLine()];
 
@@ -243,6 +248,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const [rate, setRate] = useState<string>(edit?.currency && edit?.exchange_rate != null ? String(edit.exchange_rate) : "");
   const priceContext = useDocumentPriceContext("procurement", orderDate, currency, supplierId);
   const [lines, setLines] = useState<DraftDocLine[]>(() => toDraftLines(edit?.lines, edit?.currency ? "fx_unit_cost" : "unit_cost", priceContext));
+  const { query: catalogue } = useDocumentItems("procurement");
   const supplier: any = (suppliers || []).find((s: any) => s.id === supplierId);
   const foreign = Boolean(currency) && currency !== baseCurrency;
   const rateN = rate === "" ? null : Number(rate.replace(",", "."));
@@ -277,7 +283,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
       total: decimalWireValue(documentFooter(lines, foreign).totalText),
       tenant_id: tenantId,
       created_by: user.id,
-      lines: withAnalytics(lines).map((l) => ({ ...priceSnapshot(l), description: l.description, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics })),
+      lines: withAnalytics(lines).map((l) => ({ ...priceSnapshot(l), description: l.description, quantity: l.quantity, unit_cost: l.unitPrice, analytics: l.analytics, contract_line_id: l.contract_line_id })),
       analytics,
     }, { onSuccess: () => { onOpenChange(false); reset(); } });
   };
@@ -332,6 +338,15 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
                 ? <p className="text-[10px] text-muted-foreground mt-0.5">{t("transactions.import_file_opened_approval_depending")}</p> : null}</div>
           </div>
           <DocumentLinesEditor priceContext={priceContext} lines={lines} onChange={setLines} foreign={foreign} />
+          {/* V654 : le prix du contrat est proposé sur chaque article ; ici, les lignes du contrat se reprennent d'un clic. */}
+          <SupplierContractLines supplierId={supplierId} date={orderDate} currency={currency || baseCurrency} onAdd={(line, contract) => {
+            const price = String(line.unit_price);
+            const added: DraftDocLine = { description: line.description, quantity: "1", unitPrice: price, item_id: line.item_id, entry_unit_id: line.item_id ? line.unit_id : null, price_unit: line.unit_code,
+              price_currency: contract.currency, price_amount: price, price_source: line.item_id ? "contract" : "manual", contract_line_id: line.id };
+            setLines((current) => [...current.filter((l) => l.description.trim() || l.unitPrice), added]);
+          }} />
+          <LandedCostEstimate chosenType={supplyType} input={{ supplier_id: supplierId, date: orderDate, incoterm: incoterm || null, currency: fx.currency, exchange_rate: rateN && rateN > 0 ? fx.exchange_rate : null,
+            lines: lines.map((l) => ({ item_id: l.item_id ?? null, description: l.description.trim(), ...toBaseLine(l, catalogue.data) })) }} />
           <AnalyticSelectors date={orderDate} value={analytics} idPrefix="po"
             onChange={(axis, value) => setAnalytics((a) => ({ ...a, [axis]: value }))} />
           <LineAnalyticsEditor lines={lines as LineWithAnalytics[]} onChange={(ls) => setLines(ls)} date={orderDate} idPrefix="po" />
@@ -377,6 +392,8 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const activeBins = binManaged ? warehouseBins.filter((b) => b.active) : [];
   const [binOf, setBinOf] = useState<Record<string, string>>({});
   const [qty, setQty] = useState<Record<string, string>>({});
+  // V651 : une ligne commandée en cartons se reçoit en cartons, ou en unité de base si un carton est entamé.
+  const [baseUnit, setBaseUnit] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
 
   // Fournisseur d'abord (SAP MIGO, Sage X3 réception) : on ne réceptionne que ses commandes.
@@ -389,18 +406,25 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const lines = po ? linesToReceive(po.id, po.lines ?? [], grs, returns) : [];
 
   // Pied de la réception : quantité et valeur (au coût de la ligne de commande) reçues maintenant.
-  const parsedQtyOf = (id: string) => Number(String(qty[id] ?? "").replace(",", "."));
+  const typedQty = (id: string) => Number(String(qty[id] ?? "").replace(",", "."));
+  const factorOf = (l: LineToReceive) => baseUnit[l.id] ? 1 : receiptFactor(l);
+  const parsedQtyOf = (id: string) => { const l = lines.find((x) => x.id === id); return l ? Math.round(typedQty(id) * factorOf(l) * 1e6) / 1e6 : NaN; };
   const qtyOf = (id: string) => { const n = parsedQtyOf(id); return Number.isFinite(n) && n > 0 ? n : 0; };
   const receivedNow = lines.reduce((s, l) => s + qtyOf(l.id), 0);
   const receivedValue = lines.reduce((s, l) => s + qtyOf(l.id) * Number(l.unit_cost || 0), 0);
-  const reset = () => { setSupplierId(""); setPoId(""); setWarehouseId(""); setQty({}); setBinOf({}); setError(null); };
+  /** Restant proposé dans l'unité de la commande quand il tombe juste, sinon en unité de base. */
+  const propose = (rows: LineToReceive[]) => {
+    setBaseUnit(Object.fromEntries(rows.map((x) => [x.id, receiptFactor(x) !== 1 && !wholeUnits(x)])));
+    return Object.fromEntries(rows.map((x) => [x.id, String(wholeUnits(x) ? Math.round(x.remaining / receiptFactor(x) * 1e4) / 1e4 : x.remaining)]));
+  };
+  const reset = () => { setSupplierId(""); setPoId(""); setWarehouseId(""); setQty({}); setBaseUnit({}); setBinOf({}); setError(null); };
   const chooseSupplier = (id: string) => { setSupplierId(id); setPoId(""); setWarehouseId(""); setQty({}); setBinOf({}); setError(null); };
   const choosePo = (id: string) => {
     setPoId(id);
     const p = receivable.find((x) => x.id === id);
     setWarehouseId(p?.warehouse_id ?? ""); setBinOf({});
     const l = p ? linesToReceive(p.id, p.lines ?? [], grs, returns) : [];
-    setQty(Object.fromEntries(l.map((x) => [x.id, String(x.remaining)])));
+    setQty(propose(l));
     setError(null);
   };
   const initialized = useRef(false);
@@ -412,7 +436,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
     setSupplierId(initial?.supplier_id ?? "");
     setPoId(initial?.id ?? "");
     setWarehouseId(initial?.warehouse_id ?? "");
-    setQty(initial ? Object.fromEntries(linesToReceive(initial.id, initial.lines ?? [], grs, returns).map(l => [l.id, String(l.remaining)])) : {});
+    setQty(initial ? propose(linesToReceive(initial.id, initial.lines ?? [], grs, returns)) : {});
     setError(null);
   }, [open, initialPoId, pos, grs, returns]);
   // Réceptions rechargées pendant que la fenêtre est ouverte (réception précédente tout juste enregistrée, ou simple
@@ -422,17 +446,18 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
     if (!poId) return;
     const p = receivable.find((x) => x.id === poId);
     const l = p ? linesToReceive(p.id, p.lines ?? [], grs, returns) : [];
-    setQty((prev) => Object.fromEntries(l.map((x) => {
-      const typed = prev[x.id];
-      const n = typed == null || typed === "" ? NaN : Number(String(typed).replace(",", "."));
-      return [x.id, Number.isFinite(n) && n <= Number(x.remaining) ? typed : String(x.remaining)];
-    })));
+    const typed = qty;
+    const kept = l.filter((x) => { const n = typed[x.id] ? typedQty(x.id) * factorOf(x) : NaN; return Number.isFinite(n) && n <= Number(x.remaining); });
+    const units = baseUnit;
+    setQty({ ...propose(l), ...Object.fromEntries(kept.map((x) => [x.id, typed[x.id]])) });
+    setBaseUnit((next) => ({ ...next, ...Object.fromEntries(kept.map((x) => [x.id, units[x.id] ?? false])) }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grs]);
 
   const submit = (complete: boolean) => {
     if (!po || !user) return;
-    const entries = lines.map((l) => ({ po_line_id: l.id, item_id: l.item_id, quantity: parsedQtyOf(l.id), remaining: l.remaining }));
+    const entries = lines.map((l) => ({ po_line_id: l.id, item_id: l.item_id, quantity: parsedQtyOf(l.id), remaining: l.remaining,
+      ...(factorOf(l) !== 1 ? { entry_unit_id: l.entry_unit_id, entry_quantity: typedQty(l.id) } : {}) }));
     const problem = validateReceipt(entries);
     if (problem) { setError(problem); return; }
     createGR.mutate({
@@ -443,6 +468,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
       warehouse_id: warehouseId || null,
       complete,
       lines: entries.filter((e) => e.quantity > 0).map((e) => ({ po_line_id: e.po_line_id, item_id: e.item_id ?? undefined, quantity_received: e.quantity,
+        ...(e.entry_unit_id ? { entry_unit_id: e.entry_unit_id, entry_quantity: e.entry_quantity } : {}),
         ...(binManaged && binOf[e.po_line_id] ? { bin_id: binOf[e.po_line_id] } : {}) })),
     }, { onSuccess: () => { onOpenChange(false); reset(); } });
   };
@@ -498,12 +524,15 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
               {lines.map((l, i) => (
                 <TableRow key={l.id} className="text-xs">
                   <TableCell>{l.description}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(l.quantity)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(l.received)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(l.remaining)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{measureLabel(l, fmt)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{measureLabel(l, fmt, l.received)}</TableCell>
+                  <TableCell className="text-right tabular-nums">{measureLabel(l, fmt, l.remaining)}</TableCell>
                   <TableCell className="text-right">
                     <Input aria-label={t("transactions.quantity_received_line", { line: i + 1 })} inputMode="decimal" className="h-8 w-24 ml-auto text-right text-xs"
                       value={qty[l.id] ?? ""} onChange={(e) => setQty((q) => ({ ...q, [l.id]: e.target.value }))} disabled={l.remaining === 0} />
+                    {receiptFactor(l) !== 1 && <select aria-label={t("transactions.unit_line", { line: i + 1 })} className="mt-1 h-8 w-24 rounded-md border border-input bg-background px-2 text-xs"
+                      value={baseUnit[l.id] ? "base" : "entry"} onChange={(e) => { const base = e.target.value === "base"; setBaseUnit((u) => ({ ...u, [l.id]: base })); }} disabled={l.remaining === 0}>
+                      <option value="entry">{l.entry_unit_code}</option><option value="base">{l.base_unit_code}</option></select>}
                   </TableCell>
                   {binManaged && <TableCell>
                     <select aria-label={t("transactions.bin_line", { line: i + 1 })} className="h-8 w-full min-w-24 rounded-md border border-input bg-background px-2 text-xs"
@@ -540,7 +569,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
 
 // ── Lecture d'une pièce d'achat : en-tête, lignes, pied ───────────────
 const DOC_KINDS = ["pr", "po", "gr"] as const;
-const TABS = ["requisitions", "rfq", "po", "gr", "returns", "replenishment", "followup", "imports", "workflow", "posting"];
+const TABS = ["requisitions", "rfq", "contracts", "po", "gr", "returns", "replenishment", "followup", "imports", "workflow", "posting"];
 type DocView = { kind: "pr" | "po" | "gr"; doc: any } | null;
 
 function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers = [], warehouses = [], canIssuePO = false, base = "XOF", guide, returnFocusRef, printSettings = null }: {
@@ -571,7 +600,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     title = t("transactions.purchase_requisition", { pr_number: doc.pr_number });
     header = [[t("shared.subject"), doc.description || "—"], [t("shared.status"), purchaseStatus(doc.status)], [t("transactions.requisition_date"), d(doc.request_date)], [t("transactions.required_date"), d(doc.required_date)], [t("transactions.destination_warehouse"), destination], [t("shared.order"), doc.po_id ? t("transactions.converted_to_order") : "—"]];
     columns = [{ label: t("shared.description") }, { label: t("shared.quantity"), align: "right" }, { label: t("transactions.estimated_unit_cost"), align: "right" }, { label: t("transactions.estimated_amount"), align: "right" }];
-    rows = lines.map((l: any) => [l.description, fmt(Number(l.quantity)), fmt(Number(l.estimated_unit_cost ?? l.unit_price ?? 0)), fmt(Number(l.total))]);
+    rows = lines.map((l: any) => [l.description, measureLabel(l, fmt), fmt(Number(l.entry_unit_price ?? l.estimated_unit_cost ?? l.unit_price ?? 0)), fmt(Number(l.total))]);
     footer = [[t("shared.lines"), String(lines.length)], [t("transactions.estimated_total_excl_vat"), `${fmt(lines.reduce((s: number, l: any) => s + Number(l.total), 0))} ${base}`, true]];
   } else if (kind === "po") {
     const lines = linesToReceive(doc.id, doc.lines ?? [], grs, returns);
@@ -586,15 +615,18 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     const pu = (l: any) => foreign ? Number(l.fx_unit_cost ?? Number(l.unit_cost) / Number(doc.exchange_rate || 1)) : Number(l.unit_cost);
     const amount = (l: any) => Math.round(Number(l.quantity) * pu(l) * 100) / 100;
     columns = [{ label: t("shared.description") }, { label: t("shared.quantity"), align: "right" }, { label: t("transactions.unit_price_excl_vat", { currency }), align: "right" }, { label: t("transactions.amount_excl_vat", { currency }), align: "right" }];
-    rows = lines.map((l) => [l.description, fmt(Number(l.quantity)), fmt(pu(l)), fmt(amount(l))]);
+    rows = lines.map((l: any) => [l.description, measureLabel(l, fmt), fmt(l.entry_unit_id ? Number(l.entry_unit_price) : pu(l)), fmt(amount(l))]);
     const total = lines.reduce((s, l) => s + Number(l.quantity) * Number(l.unit_cost), 0);
     const fxTotal = lines.reduce((s, l) => s + amount(l), 0);
     const recu = lines.reduce((s, l) => s + l.received * Number(l.unit_cost), 0);
     footer = foreign
       ? [[t("transactions.total_excl_vat", { currency }), `${fmt(Math.round(fxTotal * 100) / 100)} ${currency}`, true], [t("transactions.equivalent_excl_vat"), `${fmt(Math.round(total))} ${base}`]]
       : [[t("transactions.total_excl_vat_2"), `${fmt(total)} ${base}`, true]];
-    // Suivi interne de la réception : affiché à l'écran, jamais imprimé sur la pièce envoyée au fournisseur.
-    progress = (
+    const contracts = [...new Map(lines.flatMap((l: any) => l.contract_line?.contract ? [[l.contract_line.contract.id, l.contract_line.contract.contract_number] as const] : [])).entries()];
+    // Suivi interne de la réception et du contrat : affiché à l'écran, jamais imprimé sur la pièce envoyée au fournisseur.
+    progress = (<>
+      {contracts.length > 0 && <p className="text-xs text-muted-foreground" data-testid="po-contracts-cited">{t("contracts.cited")} {contracts.map(([id, number]) =>
+        <Link key={id} className="mr-2 inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline md:min-h-0" to={`/procurement/transactions?tab=contracts&contract=${id}`}>{number}</Link>)}</p>}
       <p className="text-xs text-muted-foreground" data-testid="po-reception-progress">
         {t("transactions.receipt_received_still_receive", { received: fmt(recu), base, remaining: fmt(lines.reduce((s, l) => s + l.remaining * Number(l.unit_cost), 0)), detail: lines.length ? ` (${lines.map((l) => `${l.description} : ${fmt(l.received)} / ${fmt(Number(l.quantity))}`).join(" · ")})` : "" })}
         {lines.some((l) => Number(l.quantity_closed ?? 0) > 0) && <span className="block" data-testid="po-closed-remainder">
@@ -604,7 +636,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
           {t(c.event === "closed" ? "remainder.history_closed" : "remainder.history_reopened", { date: d(String(c.created_at).slice(0, 10)), reason: c.reason })}
         </span>)}
       </p>
-    );
+    </>);
   } else {
     const po = pos.find((p) => p.id === doc.po_id);
     const poLines = new Map((po?.lines ?? []).map((l: any) => [l.id, l]));
@@ -619,7 +651,7 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
     columns = [{ label: t("shared.description") }, ...(binned ? [{ label: t("transactions.bin") }] : []), { label: t("transactions.quantity_received"), align: "right" as const }, { label: t("transactions.quantity_rejected"), align: "right" as const }, { label: t("transactions.value_at_order_cost"), align: "right" as const }];
     rows = lines.map((l: any) => {
       const pl: any = poLines.get(l.po_line_id);
-      return [pl?.description ?? l.description ?? "—", ...(binned ? [l.bin?.code ?? "—"] : []), fmt(Number(l.quantity_received)), fmt(Number(l.quantity_rejected ?? 0)), fmt(Number(l.quantity_received) * Number(pl?.unit_cost ?? 0))];
+      return [pl?.description ?? l.description ?? "—", ...(binned ? [l.bin?.code ?? "—"] : []), measureLabel(l, fmt), fmt(Number(l.quantity_rejected ?? 0)), fmt(Number(l.quantity_received) * Number(pl?.unit_cost ?? 0))];
     });
     const qte = lines.reduce((s: number, l: any) => s + Number(l.quantity_received), 0);
     const valeur = lines.reduce((s: number, l: any) => s + Number(l.quantity_received) * Number((poLines.get(l.po_line_id) as any)?.unit_cost ?? 0), 0);
@@ -630,13 +662,18 @@ function ProcurementDocDialog({ view, onClose, pos, grs, returns = [], suppliers
       <SidePanelContent size="document" readOnly returnFocusRef={returnFocusRef}>
         <DialogHeader><DialogTitle className="text-sm">{title}</DialogTitle></DialogHeader>
         {guide}
+        {/* Au-delà du contrat : lu avant de décider, donc sous l'étape en cours. */}
+        {kind === "po" && doc.contract_warning && <p role="note" className="rounded-md border border-warning/50 bg-warning/10 p-2 text-xs" data-testid="po-contract-warning">{doc.contract_warning}</p>}
         <DocumentDetail header={header} columns={columns} rows={rows} footer={footer} title={title}
           attachments={{ docType: kind === "pr" ? "purchase_requisition" : kind === "po" ? "purchase_order" : "goods_receipt", docId: doc.id }}
           fileName={documentFileName(title)} print={{ amountInWords: false, currency, draft: kind !== "gr" && unapproved,
             notes: printNotes(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt", kind === "pr" ? doc.justification : doc.notes),
             signatures: printSignatures(printSettings, kind === "pr" ? "requisition" : kind === "po" ? "po" : "receipt") }} />
         {progress}
+        {kind === "gr" && doc.status === "completed" && <PurchaseEntries kind="receipt" id={doc.id} />}
+        {kind === "po" && <OrderLandedCost po={doc} foreign={currency !== base} />}
         {kind === "po" && <PurchaseOrderEditions poId={doc.id} status={doc.status} canIssue={canIssuePO} />}
+        {kind === "po" && <PurchaseOrderEmail poId={doc.id} status={doc.status} />}
       </SidePanelContent>
     </Dialog>
   );
@@ -682,6 +719,8 @@ export default function ProcurementTransactions() {
     setReceiptPoId(po.id);
     setShowCreateGR(true);
   };
+  const [contractStart, setContractStart] = useState<Partial<DraftContract> | null>(null);
+  const contractStarted = useCallback(() => setContractStart(null), []);
   const [convertPR, setConvertPR] = useState<any | null>(null);
   const { data: suppliers } = useSuppliers();
   const { data: docWarehouses = [] } = useWarehouses();
@@ -771,10 +810,11 @@ export default function ProcurementTransactions() {
 
       {openKind && <MissingDocument requested={address.get(openKind)} found={!!linked} reading={readingLinked} />}
 
-      <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next, pr: null, po: null, gr: null, file: null, rfq: null, return: null, view: null, section: null })}>
+      <Tabs value={tab} onValueChange={(next) => setAddress({ tab: next, pr: null, po: null, gr: null, file: null, rfq: null, contract: null, return: null, view: null, section: null })}>
         <TabsList className="mb-4">
           <TabsTrigger value="requisitions" className="gap-1.5"><ShoppingCart className="w-3.5 h-3.5" />{t("shared.purchase_requisitions_2", { count: prs.length })}</TabsTrigger>
           <TabsTrigger value="rfq">{t("shared.requests_for_quotation")}</TabsTrigger>
+          <TabsTrigger value="contracts">{t("contracts.tab")}</TabsTrigger>
           <TabsTrigger value="po" className="gap-1.5"><Package className="w-3.5 h-3.5" />{t("shared.purchase_orders_2", { count: pos.length })}</TabsTrigger>
           <TabsTrigger value="gr" className="gap-1.5"><Truck className="w-3.5 h-3.5" />{t("transactions.receipts", { count: grs.length })}</TabsTrigger>
           <TabsTrigger value="returns" className="gap-1.5"><Undo2 className="w-3.5 h-3.5" />{t("transactions.returns", { count: supplierReturns.length })}</TabsTrigger>
@@ -810,7 +850,12 @@ export default function ProcurementTransactions() {
         {/* Réapprovisionnement (V54) */}
         {/* Demandes de prix et comparatif fournisseurs (V139) */}
         <TabsContent value="rfq">
-          <RfqPanel suppliers={(suppliers ?? []) as any[]} requisitions={prs as any[]} />
+          <RfqPanel suppliers={(suppliers ?? []) as any[]} requisitions={prs as any[]} onContract={(draft) => { setContractStart(draft); setAddress({ tab: "contracts", rfq: null, contract: null }); }} />
+        </TabsContent>
+
+        {/* Contrats-cadres fournisseurs (V653) */}
+        <TabsContent value="contracts">
+          <PurchaseContractsPanel suppliers={(suppliers ?? []) as any[]} start={contractStart} onStarted={contractStarted} />
         </TabsContent>
 
         <TabsContent value="replenishment">

@@ -65,7 +65,7 @@ export function useLedgerPage<T>(grid: Grid<T>, scope = "", size = PAGE) {
 
 type LedgerRows<T> = {
   label: string; empty: ReactNode; rowKey: (row: T) => string;
-  testId?: string; rowTestId?: string | ((row: T) => string); onRow?: (row: T) => void; rowClass?: (row: T) => string | undefined;
+  testId?: string; rowTestId?: string | ((row: T) => string); onRow?: (row: T, trigger: HTMLButtonElement | null) => void; rowClass?: (row: T) => string | undefined;
   /** Cellules d'en-tête entières (case « tout sélectionner »). */
   heads?: Record<string, ReactElement>;
   /** Détail ouvert sous la ligne ; il garde la largeur visible même si la liste défile. */
@@ -84,7 +84,7 @@ export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTe
           {page.rows.map((row) => {
             const open = detail?.(row);
             return <Fragment key={rowKey(row)}>
-              <TableRow data-testid={idOfRow(row)} className={cn(onRow && "cursor-pointer", rowClass?.(row))} onClick={onRow && (() => onRow(row))}>{grid.cells(row)}</TableRow>
+              <TableRow data-testid={idOfRow(row)} className={cn(onRow && "cursor-pointer", rowClass?.(row))} onClick={onRow && ((event) => onRow(row, event.currentTarget.querySelector("button")))}>{grid.cells(row)}</TableRow>
               {open && <TableRow data-testid={rowTestId && `${idOfRow(row)}-detail`} className="bg-muted/20 hover:bg-muted/20"><TableCell colSpan={grid.span} className="md:!px-0">
                 <div className="md:sticky md:left-0 md:w-[100cqw] md:px-6">{open}</div></TableCell></TableRow>}
             </Fragment>;
@@ -100,11 +100,13 @@ export function LedgerTable<T>({ grid, page, label, empty, rowKey, testId, rowTe
  * Liste comptable complète : colonnes, tri, filtres et pages. `onFilter` : un filtre a changé, une sélection doit se vider.
  * `tools` (export, impression) et `total` reçoivent les lignes filtrées, toutes pages confondues.
  */
-export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total, sortable, pageSize, heads, ...table }: Omit<LedgerRows<T>, "heads"> & {
+export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total, sortable, pageSize, heads, inCard, ...table }: Omit<LedgerRows<T>, "heads"> & {
   id: string; columns: GridColumn<T>[]; rows: readonly T[]; scope?: string; onFilter?: () => void;
   tools?: (rows: T[]) => ReactNode; total?: (rows: T[]) => ReactNode;
   /** Faux quand l'ordre des lignes porte le sens (solde progressif). */
   sortable?: boolean; pageSize?: number;
+  /** Liste posée dans une carte : les outils gardent la marge du bord. */
+  inCard?: boolean;
   heads?: Record<string, ReactElement> | ((shown: T[], page: T[]) => Record<string, ReactElement>);
 }) {
   const grid = useGrid<T>(id, columns, rows, { sortable });
@@ -112,7 +114,7 @@ export function LedgerList<T>({ id, columns, rows, scope, onFilter, tools, total
   const latest = useRef(onFilter);
   latest.current = onFilter;
   useEffect(() => { latest.current?.(); }, [grid.filterKey]);
-  return <><div className="flex flex-wrap items-center justify-end gap-2 empty:hidden"><ClearGrid grid={grid} />{tools?.(grid.rows)}</div>
+  return <><div className={cn("flex flex-wrap items-center justify-end gap-2 empty:hidden", inCard && "p-3")}><ClearGrid grid={grid} />{tools?.(grid.rows)}</div>
     <LedgerTable {...table} heads={typeof heads === "function" ? heads(grid.rows, page.rows) : heads} grid={grid} page={page} />
     {grid.rows.length > 0 && total?.(grid.rows)}</>;
 }

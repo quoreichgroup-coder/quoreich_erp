@@ -1,6 +1,7 @@
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { appConfirm } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
+import { LedgerList, TotalBar, amount, text, RIGHT } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -94,17 +95,17 @@ function BudgetsTab() {
         {can.manage && <Button size="sm" className="h-8 text-xs gap-1.5" onClick={() => setCreating(true)}><Plus className="w-3.5 h-3.5" /> {tr("budget:tx.new_budget")}</Button>}
       </div>
       <div className="card-elevated overflow-x-auto">
-        <Table aria-label={tr("budget:tx.budgets_aria")} className="w-full text-xs min-w-[28rem]" data-testid="budgets">
-          <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("budget:shared.budget")}</th><th className="text-left">{tr("budget:shared.fiscal_year")}</th><th className="text-left">{tr("budget:shared.scenario")}</th><th className="text-right">{tr("budget:shared.total")}</th><th className="text-left pl-3">{tr("budget:shared.state")}</th></tr></thead>
-          <tbody>
-            {budgets.length === 0 && <tr><td colSpan={5} className="p-4 text-center text-muted-foreground">{tr("budget:tx.none")}</td></tr>}
-            {budgets.map((b) => (
-              <tr key={b.id} data-testid="budget-row" onClick={() => setSelected(b.id)} className={cn("border-t border-border/50 cursor-pointer hover:bg-muted/30", budget?.id === b.id && "bg-primary/5")}>
-                <td className="p-2 font-medium"><Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" aria-pressed={budget?.id === b.id} onClick={(event) => { event.stopPropagation(); setSelected(b.id); }}>{b.name}</Button></td><td>{b.fiscal_year}</td><td>{scenarioName.get(b.scenario) ?? b.scenario}</td><td className="text-right tabular-nums">{fmt(b.total_amount)}</td>
-                <td className="pl-3 space-x-1"><StatusBadge status={STATUS[b.status][0]} label={STATUS[b.status][1]} />{b.is_control && <StatusBadge status="info" label={tr("budget:tx.control_badge")} />}</td>
-              </tr>))}
-          </tbody>
-        </Table>
+        <LedgerList<Budget> id="budgets" inCard rows={budgets} rowKey={(b) => b.id} testId="budgets" rowTestId="budget-row" label={tr("budget:tx.budgets_aria")} empty={tr("budget:tx.none")}
+          onRow={(b) => setSelected(b.id)} rowClass={(b) => (budget?.id === b.id ? "bg-primary/5" : undefined)}
+          columns={[
+            { key: "name", label: tr("budget:shared.budget"), kind: "primary", text: (b) => b.name,
+              cell: (b) => <Button type="button" variant="link" size="sm" className="h-auto justify-start whitespace-normal p-0 text-left" aria-pressed={budget?.id === b.id} onClick={(event) => { event.stopPropagation(); setSelected(b.id); }}>{b.name}</Button> },
+            text("year", tr("budget:shared.fiscal_year"), (b) => String(b.fiscal_year)),
+            text("scenario", tr("budget:shared.scenario"), (b) => scenarioName.get(b.scenario) ?? b.scenario, { filter: "values" }),
+            amount("total", tr("budget:shared.total"), (b) => b.total_amount),
+            { key: "status", label: tr("budget:shared.state"), filter: "values", text: (b) => STATUS[b.status][1],
+              cell: (b) => <span className="inline-flex flex-wrap gap-1"><StatusBadge status={STATUS[b.status][0]} label={STATUS[b.status][1]} />{b.is_control && <StatusBadge status="info" label={tr("budget:tx.control_badge")} />}</span> },
+          ]} />
       </div>
       {budget && <BudgetDetail budget={budget} can={can} userId={user?.id ?? ""} />}
       {creating && <CreateBudgetDialog onClose={() => setCreating(false)} onCreated={(id) => { setSelected(id); setCreating(false); }} />}
@@ -342,6 +343,9 @@ function ReasonDialog({ title, action, onClose, onConfirm }: { title: string; ac
   );
 }
 
+const sectionOf = (r: BudgetStatusRow) => (r.analytic_code ? `${r.analytic_code} ${r.analytic_name}` : tr("budget:shared.all_sections"));
+const consumed = (r: BudgetStatusRow) => Math.round(consumptionPct(r) ?? 0);
+
 function AvailabilityTab() {
   useTranslation("budget");
   const [fy, setFy] = useState(year);
@@ -349,50 +353,43 @@ function AvailabilityTab() {
   const canExport = (useMyAccess().data?.permissions ?? []).includes("budget.export");
   // Totaux sur les lignes non couvertes par une autre (« 60 » et « 601 », une section et le budget général, ou une section mère et sa fille, ne s'additionnent pas).
   const parents = useBudgetSectionParents();
-  const total = totals(rows, "expense", parents);
   const { data: budgets = [] } = useBudgetList();
   const closed = rows.length > 0 && budgetSituationClosed(budgets, fy);
   const [entriesOf, setEntriesOf] = useState<BudgetStatusRow | null>(null);
+  const exportButtons = (shown: BudgetStatusRow[]) => <ExportButtons label={tr("budget:tx.export_tracking")} filename={`suivi-budgetaire-${fy}`} sheetName={tr("budget:tx.tracking_sheet")}
+          rows={shown.map((r) => ({ compte: r.account_code, intitule: r.account_name, section: sectionOf(r), periode: periodLabel(r.period),
+            budget: r.planned, preengage: r.precommitted, engage: r.committed, realise: r.actual, disponible: r.available }))}
+          columns={[{ key: "compte", header: tr("budget:shared.account"), width: 12 }, { key: "intitule", header: tr("budget:shared.name"), width: 36 }, { key: "section", header: tr("budget:shared.section"), width: 24 }, { key: "periode", header: tr("budget:shared.period"), width: 18 },
+            { key: "budget", header: tr("budget:shared.budget"), width: 16 }, { key: "preengage", header: tr("budget:shared.precommitted"), width: 16 }, { key: "engage", header: tr("budget:shared.committed"), width: 16 }, { key: "realise", header: tr("budget:shared.actual"), width: 16 },
+            { key: "disponible", header: tr("budget:shared.available"), width: 16 }]} />;
   return (
     <div className="space-y-3">
       <div className="flex items-end gap-2 flex-wrap">
         <div className="space-y-1"><Label className="text-xs" htmlFor="av-year">{tr("budget:shared.fiscal_year")}</Label><Input id="av-year" className="h-8 text-xs w-24 max-w-full" maxLength={4} value={fy} onChange={(e) => setFy(e.target.value)} /></div>
-        {canExport && <ExportButtons label={tr("budget:tx.export_tracking")} filename={`suivi-budgetaire-${fy}`} sheetName={tr("budget:tx.tracking_sheet")}
-          rows={rows.map((r) => ({ compte: r.account_code, intitule: r.account_name, section: r.analytic_code ? `${r.analytic_code} ${r.analytic_name}` : tr("budget:shared.all_sections"), periode: periodLabel(r.period),
-            budget: r.planned, preengage: r.precommitted, engage: r.committed, realise: r.actual, disponible: r.available }))}
-          columns={[{ key: "compte", header: tr("budget:shared.account"), width: 12 }, { key: "intitule", header: tr("budget:shared.name"), width: 36 }, { key: "section", header: tr("budget:shared.section"), width: 24 }, { key: "periode", header: tr("budget:shared.period"), width: 18 },
-            { key: "budget", header: tr("budget:shared.budget"), width: 16 }, { key: "preengage", header: tr("budget:shared.precommitted"), width: 16 }, { key: "engage", header: tr("budget:shared.committed"), width: 16 }, { key: "realise", header: tr("budget:shared.actual"), width: 16 },
-            { key: "disponible", header: tr("budget:shared.available"), width: 16 }]} />}
       </div>
       {error && <p className="text-xs text-destructive" role="alert">{(error as Error).message}</p>}
       {closed && <p className="text-xs text-muted-foreground" role="status" data-testid="budget-closed-notice">{tr("budget:shared.closed_notice")}</p>}
       {isFetching ? <Loader2 className="w-4 h-4 animate-spin" /> : (
         <div className="card-elevated overflow-x-auto">
-          <Table aria-label={tr("budget:tx.availability_aria")} className="w-full text-xs min-w-[56rem]" data-testid="budget-availability">
-            <thead><tr className="bg-muted/30 text-muted-foreground"><th className="text-left p-2">{tr("budget:shared.account")}</th><th className="text-left">{tr("budget:shared.section")}</th><th className="text-left">{tr("budget:shared.period")}</th><th className="text-right">{tr("budget:shared.budget")}</th>
-              <th className="text-right">{tr("budget:shared.precommitted")}</th><th className="text-right">{tr("budget:shared.committed")}</th><th className="text-right">{tr("budget:shared.actual")}</th><th className="text-right">{tr("budget:shared.available")}</th><th className="text-right pr-2">{tr("budget:tx.consumed")}</th></tr></thead>
-            <tbody>
-              {rows.length === 0 && <tr><td colSpan={9} className="p-4 text-center text-muted-foreground">{tr("budget:shared.no_control_budget", { year: fy })}</td></tr>}
-              {rows.map((r) => {
-                const pct = Math.round(consumptionPct(r) ?? 0);
-                return (
-                  <tr key={r.line_id} data-testid="budget-availability-row" className="border-t border-border/50">
-                    <td className="p-2"><span className="font-mono">{r.account_code}</span> {r.account_name}</td>
-                    <td>{r.analytic_code ? `${r.analytic_code} ${r.analytic_name}` : tr("budget:shared.all_sections")}</td><td>{periodLabel(r.period)}</td>
-                    <td className="text-right tabular-nums">{fmt(r.planned)}</td><td className="text-right tabular-nums">{fmt(r.precommitted)}</td>
-                    <td className="text-right tabular-nums">{fmt(r.committed)}</td>
-                    <td className="text-right tabular-nums"><Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs tabular-nums" data-testid="budget-line-entries-open"
-                      title={tr("budget:entries.open_title")} onClick={() => setEntriesOf(r)}>{fmt(r.actual)}</Button></td>
-                    <td className={cn("text-right tabular-nums font-medium", r.available < 0 && "text-destructive")}>{fmt(r.available)}</td>
-                    <td className={cn("text-right tabular-nums pr-2", pct > 100 ? "text-destructive" : pct > 90 ? "text-warning" : "")}>{tr("budget:shared.pct", { n: pct })}</td>
-                  </tr>);
-              })}
-              {rows.length > 0 && <tr className="border-t border-border font-semibold bg-muted/20"><td className="p-2" colSpan={3} title={tr("budget:shared.total_title")}>{tr("budget:shared.total_no_double")}</td>
-                <td className="text-right tabular-nums">{fmt(total.planned)}</td><td className="text-right tabular-nums">{fmt(total.precommitted)}</td>
-                <td className="text-right tabular-nums">{fmt(total.committed)}</td><td className="text-right tabular-nums">{fmt(total.actual)}</td>
-                <td className="text-right tabular-nums">{fmt(total.available)}</td><td /></tr>}
-            </tbody>
-          </Table>
+          <LedgerList<BudgetStatusRow> id="budget-availability" inCard rows={rows} scope={fy} rowKey={(r) => r.line_id} testId="budget-availability" rowTestId="budget-availability-row"
+            label={tr("budget:tx.availability_aria")} empty={tr("budget:shared.no_control_budget", { year: fy })}
+            tools={(shown) => canExport && exportButtons(shown)}
+            columns={[
+              { key: "account", label: tr("budget:shared.account"), kind: "primary", wide: true, text: (r) => `${r.account_code} ${r.account_name}`, cell: (r) => <><span className="font-mono">{r.account_code}</span> {r.account_name}</> },
+              text("section", tr("budget:shared.section"), sectionOf, { filter: "values" }),
+              text("period", tr("budget:shared.period"), (r) => periodLabel(r.period), { filter: "values", sort: (r) => r.period }),
+              amount("planned", tr("budget:shared.budget"), (r) => r.planned),
+              amount("precommitted", tr("budget:shared.precommitted"), (r) => r.precommitted),
+              amount("committed", tr("budget:shared.committed"), (r) => r.committed),
+              { ...amount<BudgetStatusRow>("actual", tr("budget:shared.actual"), (r) => r.actual), cell: (r) => <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs tabular-nums" data-testid="budget-line-entries-open"
+                title={tr("budget:entries.open_title")} onClick={() => setEntriesOf(r)}>{fmt(r.actual)}</Button> },
+              { ...amount<BudgetStatusRow>("available", tr("budget:shared.available"), (r) => r.available), cell: (r) => <span className={cn("font-medium", r.available < 0 && "text-destructive")}>{fmt(r.available)}</span> },
+              { key: "consumed", label: tr("budget:tx.consumed"), ...RIGHT, text: (r) => tr("budget:shared.pct", { n: consumed(r) }), sort: consumed,
+                cell: (r) => <span className={cn(consumed(r) > 100 ? "text-destructive" : consumed(r) > 90 && "text-warning")}>{tr("budget:shared.pct", { n: consumed(r) })}</span> },
+            ]}
+            total={(shown) => { const sum = totals(shown, "expense", parents); return <TotalBar testId="budget-availability-total" label={tr("budget:shared.total_no_double")} note={tr("budget:shared.total_title")}
+              values={[[tr("budget:shared.budget"), fmt(sum.planned)], [tr("budget:shared.precommitted"), fmt(sum.precommitted)], [tr("budget:shared.committed"), fmt(sum.committed)],
+                [tr("budget:shared.actual"), fmt(sum.actual)], [tr("budget:shared.available"), fmt(sum.available)]]} />; }} />
         </div>
       )}
       {entriesOf && <BudgetLineEntriesDialog lineId={entriesOf.line_id} onClose={() => setEntriesOf(null)}

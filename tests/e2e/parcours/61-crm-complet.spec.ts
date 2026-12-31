@@ -166,7 +166,7 @@ test("CRM opportunités : changement d'étape groupé et archivage", async ({ pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   const card = page.locator("[draggable=true]").filter({ hasText: opportunity });
   await expect(card).toBeVisible();
-  await expect(card).toContainText(/AFF-\d{4}-\d{5}/); // V641 : numéro donné par la base
+  await expect(card).toContainText(/AFF-\d{4}-\d{5}/); // V711 : numéro donné par la base
   await page.getByRole("combobox", { name: "Filtrer par conversion" }).click();
   await page.getByRole("option", { name: "Sans conversion" }).click();
   const csv = page.waitForEvent("download");

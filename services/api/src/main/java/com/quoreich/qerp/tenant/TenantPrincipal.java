@@ -26,13 +26,25 @@ import java.util.UUID;
  * @param userId identifiant du compte, tel que porté par le claim {@code sub}
  * @param tenantId société revendiquée par le jeton, ou {@code null} si le jeton
  *     n'en porte pas
+ * @param aal niveau d'authentification du jeton ({@code aal1} : mot de passe seul, {@code aal2} : second facteur prouvé),
+ *     ou {@code null} pour une exécution interne (tâche planifiée) ; la base refuse {@code aal1} quand un second facteur
+ *     est dû (V701)
+ * @param sessionId session du jeton, ou {@code null}
  */
-public record TenantPrincipal(UUID userId, UUID tenantId) {
+public record TenantPrincipal(UUID userId, UUID tenantId, String aal, UUID sessionId) {
+
+  /** Exécution interne au serveur, sans session d'utilisateur. */
+  public TenantPrincipal(UUID userId, UUID tenantId) {
+    this(userId, tenantId, null, null);
+  }
 
   public TenantPrincipal {
     if (userId == null) {
       throw new IllegalArgumentException(
           "userId est obligatoire : sans lui, auth.uid() vaut NULL et la RLS ne renvoie rien");
+    }
+    if (aal != null && !aal.matches("[a-z0-9]{1,10}")) {
+      throw new IllegalArgumentException("aal illisible");
     }
   }
 }

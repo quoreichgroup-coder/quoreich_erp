@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
@@ -15,10 +16,11 @@ import { formatDate, formatNumber } from "@/lib/locale-format";
 import { Wallet, Calendar, TrendingDown, Shield } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { useAPInvoices, useAPPaymentMethods, useSuppliers } from "@/hooks/use-ap-data";
+import { useOpenInstallments } from "@/hooks/use-ap-payments";
 import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
 import { useMyAccess } from "@/hooks/use-my-access";
 import {
-  availableCash, dueState, DUE_STATE_LABELS, methodOptions, outflowTimeline, payableInvoices, planningTotals, type DueState, type PlannedInvoice,
+  availableCash, dueState, DUE_STATE_LABELS, methodOptions, outflowTimeline, payableInstallments, planningTotals, type DueState, type PlannedInvoice,
 } from "@/lib/ap-payment-planning";
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
@@ -34,7 +36,11 @@ export default function APPaymentPlanning() {
   useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
   const today = new Date().toISOString().slice(0, 10);
-  const { data: invoices = [], isPending, isError, error } = useAPInvoices();
+  const { data: invoices = [], ...invoicesQuery } = useAPInvoices();
+  const installments = useOpenInstallments();
+  const isPending = installments.isPending || invoicesQuery.isPending;
+  const error = installments.error ?? invoicesQuery.error;
+  const isError = !!error;
   const { data: suppliers = [] } = useSuppliers();
   const treasury = useTreasuryAccounts();
   const methods = useAPPaymentMethods();
@@ -43,7 +49,7 @@ export default function APPaymentPlanning() {
   const [payInv, setPayInv] = useState<{ id: string; supplier_id: string } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
 
-  const items = useMemo(() => payableInvoices(invoices as any[]), [invoices]);
+  const items = useMemo(() => payableInstallments(installments.data ?? [], invoices), [installments.data, invoices]);
   const totals = useMemo(() => planningTotals(items, today), [items, today]);
   const cash = useMemo(() => availableCash(treasury.data ?? [], base), [treasury.data, base]);
   const timeline = useMemo(() => outflowTimeline(items, today), [items, today]);
@@ -54,7 +60,7 @@ export default function APPaymentPlanning() {
   return (
     <PageShell>
       <Breadcrumb items={[{ label: tr("payables:planning.breadcrumb_finance"), href: "/" }, { label: tr("payables:planning.breadcrumb_payables"), href: "/payables" }, { label: tr("payables:planning.title") }]} />
-      <PageHeader title={tr("payables:planning.title")} />
+      <PageHeader title={tr("payables:planning.title")} actions={canPay && <Button asChild size="sm" className="max-md:min-h-11"><Link to="/payables/transactions?tab=proposals">{tr("payables:proposals.tab")}</Link></Button>} />
       <GuidanceBanner title={tr("payables:planning.title")} description={tr("payables:planning.banner")} />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -90,7 +96,7 @@ export default function APPaymentPlanning() {
                 <p className="text-[10px] text-muted-foreground mt-0.5">{tr("payables:planning.schedule_hint", { count: items.length, method: defaultMethod })}</p>
               </div>
             </div>
-            <LedgerList<PlannedInvoice> id="ap-payment-planning" rows={items} rowKey={(inv) => inv.id} label={tr("payables:planning.schedule")}
+            <LedgerList<PlannedInvoice> id="ap-payment-planning" rows={items} rowKey={(inv) => `${inv.id}|${inv.installment_no}`} label={tr("payables:planning.schedule")}
               empty={tr("payables:planning.empty")}
               columns={[
                 text("supplier", tr("payables:planning.col_supplier"), (inv) => inv.supplier_name, { cellClassName: "font-medium text-foreground" }),

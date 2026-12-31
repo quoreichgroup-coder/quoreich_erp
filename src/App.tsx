@@ -19,6 +19,7 @@ import Login from "./pages/Login";
 // pesait 3 145 kB (791 kB gzip) — mesuré le 9 novembre 2026.
 // `Login` reste en eager : c'est le premier écran d'un utilisateur non connecté,
 // le charger dynamiquement ajouterait un aller-retour inutile.
+const AccountPassword = lazy(() => import("./pages/AccountPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const DowntimePreview = lazy(() => import("./pages/DowntimePreview"));
 const DowntimeWorkspace = lazy(() => import("./pages/DowntimeWorkspace"));
@@ -176,6 +177,7 @@ const App = () => (
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/onboarding" element={<P><Onboarding /></P>} />
               {/* Protected routes */}
+              <Route path="/account/password" element={<P><AccountPassword /></P>} />
               <Route path="/" element={<P><CompanyHome /></P>} />
               {/* AR */}
               <Route path="/receivables" element={<P><AccountsReceivable /></P>} />

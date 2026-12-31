@@ -38,6 +38,7 @@ test("les vraies polices sont disponibles sans Google Fonts et les deux thèmes 
   const fonts: string[] = [];
   page.on("response", response => { if (response.request().resourceType() === "font") fonts.push(response.url()); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  await page.addInitScript(() => localStorage.clear()); // visiteur : connecté, /login renvoie à l'accueil
   await page.goto("/login");
   const loaded = await page.evaluate(async () => {
     const body = await document.fonts.load('400 16px "Montserrat"', 'Équipement français œ');

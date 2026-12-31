@@ -168,7 +168,7 @@ export function ExpenseCancellationsJournal() {
   ));
 }
 
-type LedgerForm = Pick<ExpenseSettingsRow, "cancel_second_person" | "auto_lettering" | "reserve_gl_accounts" | "close_control"> & { tolerance: string; stale: string };
+type LedgerForm = Pick<ExpenseSettingsRow, "cancel_second_person" | "beneficiary_separation" | "auto_lettering" | "reserve_gl_accounts" | "close_control"> & { tolerance: string; stale: string };
 
 /** Réglages de la liaison avec le grand livre (droit « expenses.settings »). Un nombre vide désactive le contrôle. */
 export function ExpenseLedgerSettings() {
@@ -179,12 +179,12 @@ export function ExpenseLedgerSettings() {
   const can = (access?.permissions ?? []).includes("expenses.settings");
   const [f, setF] = useState<LedgerForm | null>(null);
   useEffect(() => {
-    if (q.data && !f) setF({ cancel_second_person: q.data.cancel_second_person, auto_lettering: q.data.auto_lettering, reserve_gl_accounts: q.data.reserve_gl_accounts,
+    if (q.data && !f) setF({ cancel_second_person: q.data.cancel_second_person, beneficiary_separation: q.data.beneficiary_separation, auto_lettering: q.data.auto_lettering, reserve_gl_accounts: q.data.reserve_gl_accounts,
       close_control: q.data.close_control, tolerance: q.data.posting_date_tolerance_days?.toString() ?? "", stale: q.data.stale_advance_days?.toString() ?? "" });
   }, [q.data, f]);
   if (!f) return <div className="p-6"><Loader2 className="w-4 h-4 animate-spin" /></div>;
   const int = (s: string) => (s.trim() === "" ? null : Math.max(0, Math.round(Number(s))));
-  const toggle = (k: "cancel_second_person" | "auto_lettering" | "reserve_gl_accounts", hint: string) => (
+  const toggle = (k: "cancel_second_person" | "beneficiary_separation" | "auto_lettering" | "reserve_gl_accounts", hint: string) => (
     <label className="flex items-start gap-2 text-xs min-h-11">
       <input type="checkbox" className="mt-0.5" disabled={!can} checked={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} />
       <span><span className="font-medium">{tr(`expenses:ledger.setting_${k}`)}</span><br /><span className="text-[11px] text-muted-foreground">{hint}</span></span>
@@ -194,6 +194,7 @@ export function ExpenseLedgerSettings() {
     <section className="bg-card border border-border rounded-lg p-5 space-y-4 max-w-2xl" data-testid="expense-ledger-settings">
       <p className="text-xs text-muted-foreground">{tr("expenses:ledger.settings_intro")}</p>
       {toggle("cancel_second_person", tr("expenses:ledger.setting_cancel_second_person_hint"))}
+      {toggle("beneficiary_separation", tr("expenses:ledger.setting_beneficiary_separation_hint"))}
       {toggle("auto_lettering", tr("expenses:ledger.setting_auto_lettering_hint"))}
       {toggle("reserve_gl_accounts", tr("expenses:ledger.setting_reserve_gl_accounts_hint"))}
       <div className="grid sm:grid-cols-3 gap-4">
@@ -210,7 +211,7 @@ export function ExpenseLedgerSettings() {
           <Input id="exp-stale" type="number" min={1} max={3650} className="h-8 text-xs" disabled={!can} value={f.stale} placeholder={tr("expenses:ledger.setting_empty_off")}
             onChange={(e) => setF({ ...f, stale: e.target.value })} /></div>
       </div>
-      {can ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ cancel_second_person: f.cancel_second_person, auto_lettering: f.auto_lettering,
+      {can ? <Button size="sm" disabled={save.isPending} onClick={() => save.mutate({ cancel_second_person: f.cancel_second_person, beneficiary_separation: f.beneficiary_separation, auto_lettering: f.auto_lettering,
         reserve_gl_accounts: f.reserve_gl_accounts, close_control: f.close_control, posting_date_tolerance_days: int(f.tolerance), stale_advance_days: int(f.stale) || null })}>{tr("expenses:ledger.settings_save")}</Button>
         : <p className="text-[11px] text-muted-foreground">{tr("expenses:ledger.settings_readonly")}</p>}
     </section>

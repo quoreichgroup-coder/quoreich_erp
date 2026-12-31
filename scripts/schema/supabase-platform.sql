@@ -77,6 +77,31 @@ BEGIN
    WHERE NOT EXISTS (SELECT 1 FROM public.profiles p WHERE p.id = u.id);
 END $$;
 
+-- Journal de sécurité (V702) : connexions et comptes, écrits par le serveur d'identité de Supabase. Les échecs de connexion ne
+-- passent pas par la base : ils restent dans les journaux du projet Supabase.
+DO $$
+BEGIN
+  IF to_regclass('auth.sessions') IS NULL OR to_regprocedure('qerp_identity.cloud_auth_event()') IS NULL THEN
+    RAISE NOTICE 'auth.sessions ou qerp_identity.cloud_auth_event absent : journal des connexions ignoré';
+    RETURN;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.sessions'::regclass AND tgname = 'qerp_session_opened') THEN
+    CREATE TRIGGER qerp_session_opened AFTER INSERT ON auth.sessions FOR EACH ROW EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.sessions'::regclass AND tgname = 'qerp_session_verified') THEN
+    CREATE TRIGGER qerp_session_verified AFTER UPDATE OF aal ON auth.sessions FOR EACH ROW
+    WHEN (NEW.aal::text = 'aal2' AND OLD.aal::text IS DISTINCT FROM 'aal2') EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.users'::regclass AND tgname = 'qerp_password_changed') THEN
+    CREATE TRIGGER qerp_password_changed AFTER UPDATE OF encrypted_password ON auth.users FOR EACH ROW
+    WHEN (NEW.encrypted_password IS DISTINCT FROM OLD.encrypted_password) EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgrelid = 'auth.mfa_factors'::regclass AND tgname = 'qerp_factor_enrolled') THEN
+    CREATE TRIGGER qerp_factor_enrolled AFTER UPDATE OF status ON auth.mfa_factors FOR EACH ROW
+    WHEN (NEW.status::text = 'verified' AND OLD.status::text IS DISTINCT FROM 'verified') EXECUTE FUNCTION qerp_identity.cloud_auth_event();
+  END IF;
+END $$;
+
 -- Justificatifs des notes de frais (V112) : stockage privé du nuage. Chemin <société>/<note>/<fichier> ;
 -- lecture par qui voit la note (sa RLS s'applique dans la sous-requête), dépôt par son auteur ou le droit
 -- « expenses.manage », retrait seulement tant que la note est modifiable. Sur site, pas de stockage :
@@ -165,5 +190,17 @@ BEGIN
     RAISE NOTICE 'qerp_jobs.downtime_alert_tick absente (V601 non appliquée) : alertes des arrêts non planifiées';
   ELSE
     PERFORM cron.schedule('qerp-arrets-alertes', '*/10 * * * *', 'SELECT count(*) FROM qerp_jobs.downtime_alert_tick()');
+  END IF;
+END $$;
+
+-- Alertes d'achat et d'échéance fournisseur (V624) : même rythme, même fonction que l'ordonnanceur de l'API sur site.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+    RAISE NOTICE 'pg_cron absent : alertes d''achat non planifiées';
+  ELSIF to_regprocedure('qerp_jobs.purchasing_alert_tick()') IS NULL THEN
+    RAISE NOTICE 'qerp_jobs.purchasing_alert_tick absente (V624 non appliquée) : alertes d''achat non planifiées';
+  ELSE
+    PERFORM cron.schedule('qerp-achats-alertes', '5-59/10 * * * *', 'SELECT count(*) FROM qerp_jobs.purchasing_alert_tick()');
   END IF;
 END $$;

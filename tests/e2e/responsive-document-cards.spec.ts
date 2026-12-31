@@ -56,6 +56,8 @@ test("les six listes deviennent des cartes sous 768 px sans perdre leurs lignes"
     await page.goto(path);
     for (const tab of tabs) {
       await page.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+      // Le compte se prend sur l'onglet demandé, pas sur le précédent encore affiché.
+      await expect(page.getByRole("tab", { name: new RegExp(`^${tab}`) })).toHaveAttribute("aria-selected", "true");
       await expect(list(page).locator("tbody tr").first()).toBeVisible();
       const count = await list(page).locator("tbody tr").count();
       for (const width of [360, 390, 767, 768, 1024, 1440]) {
@@ -97,13 +99,13 @@ test("le tri, la pagination et l'export filtré restent disponibles dans les car
   await expect(list(page).locator("tbody tr")).toHaveCount(10);
   const sort = list(page).getByRole("button", { name: "Total TTC (XOF)", exact: true });
   await sort.click();
-  await sort.click();
+  await page.getByRole("button", { name: "Décroissant", exact: true }).click();
   await expect(list(page).locator("tbody tr").first()).toContainText("QT-CARD-012");
   await page.getByRole("checkbox", { name: "Sélectionner tous les devis", exact: true }).check();
   await expect(list(page).locator("tbody input:checked")).toHaveCount(10);
   await page.getByRole("button", { name: "Page suivante", exact: true }).click();
   await expect(list(page).locator("tbody tr")).toHaveCount(2);
-  await page.getByPlaceholder("Search quotes…").fill("QT-CARD-012");
+  await page.getByPlaceholder("Rechercher un devis…").fill("QT-CARD-012");
   await expect(list(page).locator("tbody tr")).toHaveCount(1);
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Exporter l'onglet quotations en CSV", exact: true }).click();

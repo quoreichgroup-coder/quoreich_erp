@@ -20,7 +20,13 @@ import { BulkBar, BulkButton, SelectAllHead, SelectCell, check, useBulkRun, useS
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
 import { useMemo, useEffect, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import { useAddress } from "@/hooks/use-address";
+import { MissingDocument } from "@/components/ListSearch";
+import { PaymentProposals } from "@/components/payables/PaymentProposals";
+import { useInvoiceInstallments, usePaymentTerms } from "@/hooks/use-ap-payments";
+import { termSchedule, type Installment } from "@/lib/ap-payments";
+import { apApprovalLabel as approvalLabel, apApprovalTone as approvalType, apStatusLabel as statusLabel, apStatusTone as statusType } from "@/lib/ap-status";
 import { backToStatement, readPrefill } from "@/lib/treasury-entry";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -45,7 +51,7 @@ import { usePurchaseOrders } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
 import { useAPInvoiceLines, usePOLinesToInvoice, useSaveAPInvoiceWithLines, type POLineToInvoice } from "@/hooks/use-ap-invoice-lines";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
-import { decimalPrice, decimalWireValue, documentPricesReady, invoicePriceFromOrder, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
+import { decimalPrice, decimalWireValue, documentPricesReady, inEntryUnit, invoicePriceFromOrder, measureLabel, orderLineToInvoice, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { apDueDate, isPristineAPLines, apTermsDate, resolveTermsDateBasis, TERMS_DATE_BASIS_LABELS, apEffectiveStatus, apInvoiceDaysOverdue, isTermsDateBasis } from "@/lib/ap-invoice-defaults";
 import { useTenantId } from "@/hooks/use-tenant";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
@@ -84,28 +90,12 @@ const Loading = () => <Loader2 className="mx-auto h-5 w-5 animate-spin text-mute
 const fmt = (n: number) => formatNumber(n);
 const todayIso = () => new Date().toISOString().slice(0, 10);
 
-function statusLabel(s: string) {
-  const known = ["draft", "open", "partially_paid", "paid", "overdue", "cancelled"];
-  return known.includes(s) ? tr(`payables:transactions.status_${s}`) : s;
-}
-function statusType(s: string) {
-  const map: Record<string, string> = { draft: "info", open: "info", partially_paid: "warning", paid: "success", overdue: "error" };
-  return map[s] || "info";
-}
-function approvalLabel(s: string) {
-  const known = ["draft", "pending", "submitted", "approved", "rejected"];
-  return known.includes(s) ? tr(`payables:transactions.approval_${s}`) : s;
-}
-function approvalType(s: string) {
-  const map: Record<string, string> = { draft: "info", pending: "info", submitted: "warning", approved: "success", rejected: "error" };
-  return map[s] || "info";
-}
 
 /* ──────── CREATE INVOICE DIALOG ──────── */
 // Facture à lignes (V72) : lignes libres ou reprises de la commande (reçu non facturé, au prix commandé),
 // pied calculé, montant TTC de contrôle (celui de la facture papier) vérifié à la soumission.
 type APDraftLine = DraftLine & { poLineId: string | null; analytics?: LineAnalytics; accountId?: string | null };
-const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraftLine[] => rows.filter(line => line.remaining > 0).map(line => ({
+const orderDraftLines = (rows: POLineToInvoice[], context: PriceContext): APDraftLine[] => rows.filter(line => line.remaining > 0).map(orderLineToInvoice).map(line => ({
   ...invoicePriceFromOrder(line, context), description: line.description, quantity: String(line.remaining),
   discountPct: "", taxCodeId: "", poLineId: line.po_line_id,
 }));
@@ -135,7 +125,9 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
     posting_date: (edit as any)?.posting_date ?? "",
     invoice_received_date: (edit as any)?.invoice_received_date ?? "",
     goods_received_date: (edit as any)?.goods_received_date ?? "",
+    payment_term_id: edit?.payment_term_id ?? "",
   });
+  const { data: paymentTerms = [] } = usePaymentTerms();
   // V390 : l'échéance se calcule depuis une date de base ; seule une échéance saisie est conservée telle quelle.
   const [dueDateOverride, setDueDateOverride] = useState<string | null>((edit as any)?.due_date_manual ? edit?.due_date ?? null : null);
   const supplier = suppliers.find(value => value.id === form.supplier_id);
@@ -151,10 +143,16 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
     acceptanceDays,
   });
   // Un brouillon rouvert garde l'échéance enregistrée par la base tant que ses données de calcul ne changent pas.
-  const termsInputs = [form.supplier_id, form.invoice_date, form.po_id, form.invoice_received_date, form.goods_received_date].join("|");
+  const termsInputs = [form.supplier_id, form.invoice_date, form.po_id, form.invoice_received_date, form.goods_received_date, form.payment_term_id].join("|");
   const [initialTermsInputs] = useState(termsInputs);
   const storedDueDate = edit?.due_date && termsInputs === initialTermsInputs ? edit.due_date : null;
-  const dueDate = dueDateOverride ?? storedDueDate ?? apDueDate(terms.termsDate, supplier?.payment_terms);
+  // V625 : la condition de la facture, sinon celle du fournisseur si elle est active ; la base refait le calcul.
+  // Une facture déjà enregistrée sans condition n'en reçoit pas une à la relecture : son échéance affichée changerait sans le dire.
+  const keepsNoTerm = !!edit && edit.supplier_id === form.supplier_id;
+  const paymentTerm = paymentTerms.find((x) => x.id === form.payment_term_id)
+    ?? (keepsNoTerm ? undefined : paymentTerms.find((x) => x.id === supplier?.payment_term_id && x.is_active));
+  const schedule = termSchedule(paymentTerm, terms.termsDate);
+  const dueDate = dueDateOverride ?? storedDueDate ?? schedule[0]?.due ?? apDueDate(terms.termsDate, supplier?.payment_terms);
   const priceContext = useDocumentPriceContext("ap", form.invoice_date, form.currency, form.supplier_id);
   const [lines, setLines] = useState<APDraftLine[]>([{ ...emptyLine(), poLineId: null }]);
   const [importRequest, setImportRequest] = useState<{ poId: string; supplierId: string } | null>(null);
@@ -172,7 +170,7 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
   }, [savedLineAnalytics, loaded]);
   useEffect(() => {
     if (!edit || loaded || !linesLoaded) return;
-    setLines(editLines.length ? editLines.map((l) => {
+    setLines(editLines.length ? editLines.map(inEntryUnit).map((l) => {
       const quantity = storedDocumentQuantity(l);
       return { ...restorePriceSnapshot(l, { module: "ap", date: edit.invoice_date, supplierId: edit.supplier_id,
         currency: edit.currency || "" }, quantity), description: l.description, quantity,
@@ -227,7 +225,7 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
         header: { supplier_id: form.supplier_id, po_id: form.po_id || null, invoice_number: form.invoice_number.trim(), invoice_date: form.invoice_date,
           due_date: dueDate, control_total: control, currency: foreign ? form.currency : null, exchange_rate: foreign ? rateN : null,
           withholding_rate_id: form.withholding_rate_id || null, due_date_manual: dueDateOverride !== null,
-          invoice_received_date: form.invoice_received_date || null, posting_date: form.posting_date || null,
+          payment_term_id: paymentTerm?.id ?? null, invoice_received_date: form.invoice_received_date || null, posting_date: form.posting_date || null,
           ...(chosenBatch === null ? {} : { entry_batch_id: chosenBatch || null }),
           ...(poLinked ? {} : { goods_received_date: form.goods_received_date || null }) },
         lines: toSalesLines(lines).map((l, index) => ({ ...l,
@@ -293,11 +291,21 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
               <p className="text-[11px] text-muted-foreground" data-testid="ap-due-date-basis">{dueDateOverride === null
                 ? [TERMS_DATE_BASIS_LABELS[termsBasis],
                   termsBasis === "goods_received" && acceptanceDays > 0 ? tr("payables:transactions.acceptance_days", { count: acceptanceDays }) : null,
-                  tr("payables:transactions.terms_days", { count: supplier?.payment_terms ?? 30 })].filter(Boolean).join(" + ")
+                  paymentTerm ? paymentTerm.label : tr("payables:transactions.terms_days", { count: supplier?.payment_terms ?? 30 })].filter(Boolean).join(" + ")
                   + (terms.provisional ? " " + (poLinked ? tr("payables:transactions.provisional_po") : tr("payables:transactions.provisional_none")) : "")
                 : tr("payables:transactions.custom_due")}</p>
               {dueDateOverride !== null && <Button type="button" size="sm" variant="link" className="h-auto whitespace-normal px-0 text-xs" onClick={() => setDueDateOverride(null)}>{tr("payables:transactions.reset_terms")}</Button>}
+              {dueDateOverride === null && schedule.length > 1 && <ul className="text-[11px] text-muted-foreground" data-testid="ap-term-schedule">
+                {schedule.map((s, i) => <li key={i}>{tr("payables:payment_settings.schedule_line", { pct: formatNumber(s.percentage, { maximumFractionDigits: 4 }), date: dateFr(s.due) })}</li>)}</ul>}
             </div>
+            {paymentTerms.length > 0 && <div className="max-w-full min-w-0 space-y-1.5">
+              <Label htmlFor="ap-payment-term" className="text-xs">{tr("payables:payment_settings.term")}</Label>
+              <select id="ap-payment-term" className="h-11 w-full min-w-0 rounded-md border border-input bg-background px-2 text-base sm:h-8 sm:text-xs" value={paymentTerm?.id ?? ""}
+                onChange={e => { setForm(f => ({ ...f, payment_term_id: e.target.value })); setDueDateOverride(null); }}>
+                {!paymentTerm && <option value="">{tr("payables:payment_settings.simple_delay")}</option>}
+                {paymentTerms.filter((x) => x.is_active || x.id === paymentTerm?.id).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
+              </select>
+            </div>}
             <div className="max-w-full min-w-0 space-y-1.5">
               <Label htmlFor="ap-posting-date" className="text-xs">{tr("payables:transactions.posting_date")}</Label>
               <Input id="ap-posting-date" type="date" min={form.invoice_date} className="h-11 sm:h-8 text-base sm:text-xs" value={form.posting_date || form.invoice_date}
@@ -428,6 +436,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               [tr("payables:transactions.terms_start"), (inv as any).due_date_manual ? tr("payables:transactions.due_entered")
                 : `${isTermsDateBasis((inv as any).terms_date_basis) ? TERMS_DATE_BASIS_LABELS[(inv as any).terms_date_basis as keyof typeof TERMS_DATE_BASIS_LABELS] : TERMS_DATE_BASIS_LABELS.invoice} : ${dateFr((inv as any).terms_date ?? inv.invoice_date)}${(inv as any).terms_date_basis === "goods_received" && !(inv as any).goods_received_date ? tr("payables:transactions.provisional_suffix") : ""}`],
               ...(apInvoiceDaysOverdue(inv, todayIso()) > 0 ? [[tr("payables:transactions.late"), tr("payables:transactions.days_count", { count: apInvoiceDaysOverdue(inv, todayIso()) })] as [string, string]] : []),
+              ...(inv.discount_pct ? [[tr("payables:payment_settings.discount"), tr("payables:payment_settings.discount_until", { pct: formatNumber(Number(inv.discount_pct)), date: dateFr(inv.discount_until!) })] as [string, string]] : []),
               ...(inv.match_waived_by ? [[tr("payables:transactions.variance_accepted"), `${inv.match_waived_at ? `${dateFr(inv.match_waived_at.slice(0, 10))} · ` : ""}${inv.match_waiver_reason ?? ""}`] as [string, string]] : []),
               ...((inv as any).currency ? [[tr("payables:transactions.currency_rate"), `${(inv as any).currency} · 1 ${(inv as any).currency} = ${formatNumber(Number((inv as any).exchange_rate), { maximumFractionDigits: 6 })} ${base}`] as [string, string]] : []),
             ]}
@@ -435,8 +444,8 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
               ? [{ label: tr("payables:transactions.line_label") }, { label: tr("payables:transactions.quantity"), align: "right" }, { label: tr("payables:transactions.unit_price_cur", { currency: (inv as any).currency }), align: "right" }, { label: tr("payables:transactions.net_cur", { currency: (inv as any).currency }), align: "right" }, { label: tr("payables:transactions.net_cur", { currency: base }), align: "right" }, { label: tr("payables:transactions.vat_cur", { currency: base }), align: "right" }]
               : [{ label: tr("payables:transactions.line_label") }, { label: tr("payables:transactions.quantity"), align: "right" }, { label: tr("payables:transactions.unit_price"), align: "right" }, { label: tr("payables:transactions.net"), align: "right" }, { label: tr("payables:transactions.vat"), align: "right" }]}
             rows={panelLines.map((l) => (inv as any).currency
-              ? [l.description, fmt(Number(l.quantity)), fmt(Number((l as any).fx_unit_price)), fmt(Number((l as any).fx_net_amount)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))]
-              : [l.description, fmt(Number(l.quantity)), fmt(Number(l.unit_price)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))])}
+              ? [l.description, measureLabel(l, fmt), fmt(Number((l as any).entry_unit_price ?? (l as any).fx_unit_price)), fmt(Number((l as any).fx_net_amount)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))]
+              : [l.description, measureLabel(l, fmt), fmt(Number((l as any).entry_unit_price ?? l.unit_price)), fmtCurrency(Number(l.net_amount)), fmtCurrency(Number(l.tax_amount))])}
             emptyLines={tr("payables:transactions.header_only")}
             footer={[
               [tr("payables:transactions.total_net"), fmtCurrency(inv.subtotal)], [tr("payables:transactions.vat_deductible"), fmtCurrency(inv.tax_amount)],
@@ -449,6 +458,7 @@ function InvoicePanel({ inv, onClose, onCreatePayment, returnFocusRef, approvals
             ]}
           />
           {!(inv as any).journal_entry_id && inv.entry_batch_id ? <APInvoiceEntryPreview batchId={inv.entry_batch_id} invoiceId={inv.id} /> : <JournalEntryPreview entryId={(inv as any).journal_entry_id} />}
+          <InvoiceInstallments invoiceId={inv.id} />
           <APPriceVariances invoiceId={inv.id} money={fmtCurrency} />
           <APCreditNotesList invoiceId={inv.id} title={tr("payables:transactions.credits_on_invoice")} />
           <InvoiceSupplierCredits invoice={inv as any} canApply={canPay} />
@@ -736,6 +746,17 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
   );
 }
 
+/** Échéances d'une facture (V625) : ce qui est dû, réglé et restant à chaque date. Une seule échéance se lit déjà dans l'en-tête. */
+function InvoiceInstallments({ invoiceId }: { invoiceId: string }) {
+  const { data: rows = [], error } = useInvoiceInstallments(invoiceId);
+  if (error) return <p role="alert" className="text-xs text-destructive">{(error as Error).message}</p>;
+  if (rows.length < 2) return null;
+  return <section className="min-w-0 space-y-2" data-testid="ap-installments"><h3 className="text-xs font-semibold">{tr("payables:payment_settings.installments")}</h3>
+    <LedgerList<Installment> id="ap-invoice-installments" rows={rows} rowKey={(r) => String(r.installment_no)} label={tr("payables:payment_settings.installments")} empty="" sortable={false}
+      columns={[day("due", tr("payables:transactions.col_due"), (r) => r.due_date), amount("amount", tr("payables:transactions.col_amount"), (r) => Number(r.amount)),
+        amount("settled", tr("payables:transactions.already_paid"), (r) => Number(r.settled)), amount("outstanding", tr("payables:transactions.col_remaining"), (r) => Number(r.outstanding))]} /></section>;
+}
+
 /* ──────── APPROBATIONS (onglet) : factures soumises, niveau en cours, historique ──────── */
 function ApprovalsTab({ invoices, approvals, onOpenInvoice, onEdit }: {
   invoices: APInvoice[]; approvals: APInvoiceApproval[]; onOpenInvoice: (inv: APInvoice, trigger?: HTMLButtonElement) => void; onEdit: (inv: APInvoice, trigger: HTMLButtonElement) => void;
@@ -792,32 +813,35 @@ function APTransactionsContent() {
   useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
   const fmtCurrency = (n: number) => `${fmt(n)} ${base}`;
+  // La facture ouverte est dans l'adresse : une alerte, la fiche du fournisseur ou un rechargement la retrouvent.
+  const [searchParams, setAddress] = useAddress();
   const editTrigger = useRef<HTMLButtonElement | null>(null);
   const openEditInvoice = (inv: APInvoice, trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditInv(inv); };
   const invoiceTrigger = useRef<HTMLButtonElement | null>(null);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
   const settlementTrigger = useRef<HTMLButtonElement | null>(null);
   const advanceTrigger = useRef<HTMLButtonElement | null>(null);
-  const openInvoice = (inv: APInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setSelectedInv(inv); };
-  const { data: invoices = [], isLoading } = useAPInvoices();
+  const openInvoice = (inv: APInvoice, trigger: HTMLButtonElement | null = null) => { invoiceTrigger.current = trigger; setAddress({ invoice: inv.id }); };
+  const { data: invoices = [], isLoading, isFetching } = useAPInvoices();
+  const selectedInv = invoices.find((i) => i.id === searchParams.get("invoice"));
   const { data: suppliers = [] } = useSuppliers();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [approvalFilter, setApprovalFilter] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
-  const [selectedInv, setSelectedInv] = useState<APInvoice | null>(null);
   const [settlementOpen, setSettlementOpen] = useState(false);
   const [paymentInv, setPaymentInv] = useState<APInvoice | null>(null);
   const [showCreateInvoice, setShowCreateInvoice] = useState(false);
   const [newInvoiceBatch, setNewInvoiceBatch] = useState<string>();
   const [editInv, setEditInv] = useState<APInvoice | null>(null);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const TABS = ["invoices", "batches", "payments", "credit-notes", "approvals", "opening", "posting"];
+  const TABS = ["invoices", "batches", "payments", "proposals", "credit-notes", "approvals", "opening", "posting"];
   const tab = TABS.includes(searchParams.get("tab") ?? "") ? searchParams.get("tab")! : "invoices";
   const { data: approvals = [] } = useAPInvoiceApprovals();
   const { data: myAccess } = useMyAccess();
   // V42 : un paiement demande le droit ap.pay (contrôlé en base).
   const canPay = (myAccess?.permissions ?? []).includes("ap.pay");
+  // V627 : l'onglet n'existe que pour ceux qui préparent ou approuvent des paiements.
+  const canProposals = canPay || (myAccess?.permissions ?? []).includes("ap.pay_approve");
   const [advanceOpen, setAdvanceOpen] = useState(false);
   // Ligne de relevé envoyée par la trésorerie (V515, D4) : le règlement ou l'acompte s'ouvre prérempli.
   const fromBank = useMemo(() => readPrefill(searchParams), [searchParams]);
@@ -903,11 +927,13 @@ function APTransactionsContent() {
       </div>
 
       {/* Une pièce par onglet, comme Approvisionnement (standard de présentation des modules). */}
-      <Tabs value={tab} onValueChange={(v) => setSearchParams((sp) => { sp.set("tab", v); sp.delete("batch"); return sp; }, { replace: true })}>
+      <MissingDocument requested={searchParams.get("invoice")} found={!!selectedInv} reading={isLoading || isFetching} />
+      <Tabs value={tab} onValueChange={(v) => setAddress({ tab: v, batch: null })}>
         <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="invoices">{tr("payables:transactions.tab_invoices", { count: invoices.length })}</TabsTrigger>
           <TabsTrigger value="batches">{tr("payables:batches.tab")}</TabsTrigger>
           <TabsTrigger value="payments">{tr("payables:transactions.tab_payments")}</TabsTrigger>
+          {canProposals && <TabsTrigger value="proposals">{tr("payables:proposals.tab")}</TabsTrigger>}
           <TabsTrigger value="credit-notes">{tr("payables:transactions.tab_credits")}</TabsTrigger>
           <TabsTrigger value="approvals">{tr("payables:transactions.tab_approvals", { count: invoices.filter((i) => i.approval_status === "submitted").length })}</TabsTrigger>
           <TabsTrigger value="opening">{tr("payables:transactions.tab_opening")}</TabsTrigger>
@@ -961,7 +987,7 @@ function APTransactionsContent() {
         <TabsContent value="batches">
           {isLoading ? <p role="status" className="p-4 text-sm text-muted-foreground">{tr("payables:batches.loading")}</p> : <APInvoiceBatches invoices={invoices} canWrite={(myAccess?.permissions ?? []).includes("ap.invoice")}
             openBatchId={searchParams.get("batch")} onOpenInvoice={openInvoice}
-            onOpenBatch={(id) => setSearchParams((sp) => { if (id) sp.set("batch", id); else sp.delete("batch"); return sp; }, { replace: true })}
+            onOpenBatch={(id) => setAddress({ batch: id ?? null })}
             onNewInvoice={(b, trigger) => { createTrigger.current = trigger; setNewInvoiceBatch(b.auto_period ? undefined : b.id); setShowCreateInvoice(true); }}
             bulkBar={(sel, submit, extra) => <APBulkBar sel={sel} approvals={approvals} onSubmit={submit} extra={extra} />} />}
         </TabsContent>
@@ -971,6 +997,8 @@ function APTransactionsContent() {
           <h3 className="text-xs font-semibold text-foreground pt-2">{tr("payables:transactions.advances")}</h3>
           <SupplierCreditsTab view="advances" />
         </TabsContent>
+
+        <TabsContent value="proposals">{canProposals && <PaymentProposals />}</TabsContent>
 
         <TabsContent value="credit-notes">
           <div className="rounded-md border border-border bg-card p-4">
@@ -1004,10 +1032,10 @@ function APTransactionsContent() {
         <InvoicePanel
           returnFocusRef={invoiceTrigger}
           approvals={approvals}
-          onEdit={trigger => openEditInvoice(invoices.find(i => i.id === selectedInv.id) ?? selectedInv, trigger)}
-          inv={invoices.find((i) => i.id === selectedInv.id) ?? selectedInv}
-          onClose={() => setSelectedInv(null)}
-          onCreatePayment={() => { settlementTrigger.current = invoiceTrigger.current; invoiceTrigger.current = null; setPaymentInv(selectedInv); setSettlementOpen(true); setSelectedInv(null); }}
+          onEdit={trigger => openEditInvoice(selectedInv, trigger)}
+          inv={selectedInv}
+          onClose={() => setAddress({ invoice: null })}
+          onCreatePayment={() => { settlementTrigger.current = invoiceTrigger.current; invoiceTrigger.current = null; setPaymentInv(selectedInv); setSettlementOpen(true); setAddress({ invoice: null }); }}
         />
       )}
 

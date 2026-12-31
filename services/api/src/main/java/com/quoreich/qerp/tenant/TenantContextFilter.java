@@ -97,8 +97,22 @@ public class TenantContextFilter extends OncePerRequestFilter implements Ordered
       }
     }
 
-    TenantContextHolder.set(new TenantPrincipal(userId, tenantId));
+    TenantPrincipal principal = principal(jwt, userId, tenantId);
+    if (principal == null) {
+      log.debug("Claim `aal` présent mais illisible.");
+      return false;
+    }
+    TenantContextHolder.set(principal);
     return true;
+  }
+
+  /** Contexte d'un jeton d'utilisateur, avec son niveau d'authentification ; {@code null} si ce niveau est illisible. */
+  public static TenantPrincipal principal(Jwt jwt, UUID userId, UUID tenantId) {
+    try {
+      return new TenantPrincipal(userId, tenantId, jwt.getClaimAsString("aal"), parseUuid(jwt.getClaimAsString("session_id")));
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   private static UUID parseUuid(String raw) {

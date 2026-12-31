@@ -34,7 +34,7 @@ export default defineConfig(() => ({
     // Ces fichiers communs sont déjà chargés par index.html : les répéter dans la liste de préchargement de chaque
     // route ne sert à rien et alourdit le fichier d'entrée (budget du premier écran, D-I18N-011).
     modulePreload: {
-      resolveDependencies: (_file, deps, { hostType }) => hostType === "js" ? deps.filter((dep) => !/\/(vendor-|rolldown-runtime|useTranslation-|i18n-|utils-)[^/]*\.js$/.test(dep)) : deps,
+      resolveDependencies: (_file, deps, { hostType }) => hostType === "js" ? deps.filter((dep) => !/\/(vendor-|rolldown-runtime|useTranslation-|i18n-|i18nInstance-|utils-|button-|label-|createLucideIcon-|focus-return-|use-tenant-|use-language-)[^/]*\.js$/.test(dep)) : deps,
     },
     rollupOptions: {
       output: {

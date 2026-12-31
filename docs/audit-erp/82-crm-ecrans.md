@@ -28,7 +28,7 @@
 
 - Écrans simulés : `crm-ecrans.spec.ts` (neuf vues à 1440, 768, 390 et 320 px, sans débordement ni défaut d'accès WCAG A et AA ; français et anglais), et les quatre autres spécifications qui touchent le CRM.
 - Règles : `crm-lists.test.ts` (états d'une affaire), `crm-audit-export.test.ts` (aucun identifiant technique).
-- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V643). **Pas encore rejoués dans le nuage.**
+- Parcours connectés 60 et 61 : verts sur site le 30/12/2026 (API Java et PostgreSQL jetables, base neuve à V713). **Pas encore rejoués dans le nuage.**
 - Suite Java non rejouée : ni l'API ni la base ne changent dans ce lot.
 
 ## Suite

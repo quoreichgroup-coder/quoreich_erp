@@ -422,6 +422,12 @@ class CompanySetupIT {
         + " 'create_tenant_for_user','join_tenant','create_tenant_invitation','revoke_tenant_invitation',"
         + " 'set_company_identity','set_company_language_settings','set_my_language_preferences','my_language_context',"
         + " 'save_company_setup_step','finish_company_setup','preview_module_activation','activate_module_group','deactivate_company_module',"
+        // V680 : autorisations, sans module métier ; administrateur et société vérifiés dans chaque fonction.
+        + " 'member_emails','set_member_name',"
+        // V701 : accès au compte, avant tout module ; identité, droit et société vérifiés dans chaque fonction.
+        + " 'mfa_status','mfa_generate_recovery_codes','mfa_use_recovery_code','mfa_disable','mfa_admin_reset','security_settings','set_mfa_policy',"
+        // V702 : idem.
+        + " 'session_touch','account_sessions','account_close_sessions','member_suspend','member_reactivate','member_close_sessions','set_idle_timeout','set_security_alerts','security_log',"
         // V413 : la sauvegarde couvre toute la société, quels que soient ses modules ; droit et société vérifiés dans chaque fonction.
         + " 'request_company_dump','request_company_load','decide_company_load','cancel_backup_request','backup_overview',"
         + " 'can_access_alert_module','mark_all_erp_alerts_read','resolve_all_erp_alerts','resolve_erp_alert')"))

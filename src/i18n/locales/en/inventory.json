@@ -1212,7 +1212,9 @@
     "estimate_confirmed": "Estimate confirmed",
     "no_purchase_proposal_to_create": "No purchase proposal to create",
     "proposal_dismissed": "Proposal dismissed",
-    "operation_refused_the_set_up_and": "Operation refused: the \"Set up and run replenishment\" right is required."
+    "operation_refused_the_set_up_and": "Operation refused: the \"Set up and run replenishment\" right is required.",
+    "supplier_unit": "Supplier unit",
+    "supplier_unit_help": "The price, the minimum order and the multiple are per {{unit}}. Stock stays in the unit of the item."
   },
   "messages": {
     "closing": "Closing period {{period}}…",

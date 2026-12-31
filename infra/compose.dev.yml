@@ -74,6 +74,12 @@ services:
     environment:
       # Profil `dev` : journal lisible et interface Swagger ouverte.
       SPRING_PROFILES_ACTIVE: dev
+      # Poste de développement et recette : inscription libre (les parcours créent leurs sociétés) et longueur admise
+      # par les jeux de démonstration. Une installation chez un client garde les valeurs par défaut (fermée, 12).
+      QERP_IDENTITY_SIGNUP_ENABLED: ${QERP_IDENTITY_SIGNUP_ENABLED:-true}
+      QERP_IDENTITY_PASSWORD_MIN_LENGTH: ${QERP_IDENTITY_PASSWORD_MIN_LENGTH:-10}
+      # Les parcours automatiques n'ont pas de téléphone ; mettre true pour essayer la double authentification.
+      QERP_IDENTITY_MFA_ENABLED: ${QERP_IDENTITY_MFA_ENABLED:-false}
       # Origine du client web publiée par ce fichier : suit QERP_WEB_PORT, sinon
       # un port surchargé ferait refuser chaque appel par le navigateur (CORS).
       QERP_API_CORS_ALLOWED_ORIGINS: http://localhost:${QERP_WEB_PORT:-8081},http://127.0.0.1:${QERP_WEB_PORT:-8081}

@@ -3,9 +3,7 @@ import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatNumber } from "@/lib/locale-format";
 import { importSteps, nextImportAction } from "@/lib/import-steps";
-import { suggestTec, TEC, type TecShare } from "@/lib/customs-tec";
-import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
-import { appConfirm } from "@/lib/app-dialogs";
+import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useMemo, useRef, useState } from "react";
 import type React from "react";
@@ -27,6 +25,11 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { cn } from "@/lib/utils";
 import { ShipmentTracking, TrackingBadge, trackingLabel, useTrackingStatus } from "@/components/ShipmentTracking";
 import { ImportCostReports, ImportFileProcess, ImportTransfers } from "@/components/ImportProcess";
+import { ImportCostAdjustments, ImportCostDuplicates, useImportAdjustments } from "@/components/ImportCostFollowup";
+import { PurchaseEntries } from "@/components/PurchaseEntries";
+import { TEC } from "@/lib/customs-tec";
+import { ImportCustoms, useImportFileCustoms } from "@/components/ImportCustoms";
+import { check, useImportData, useImportMutation } from "@/hooks/use-import-data";
 import { ExportMenu } from "@/components/ExportMenu";
 import { day, LedgerList, quantity, text } from "@/components/ledger-grid";
 import { ListSearch, MissingDocument } from "@/components/ListSearch";
@@ -50,42 +53,17 @@ const P = "/api/v1/procurement";
 const fmt = (n: number) => formatNumber(Number(n || 0));
 const today = () => new Date().toISOString().slice(0, 10);
 const TRANSPORT: Record<string, string> = lazyValue(() => ({ sea: tr("procurement:shared.sea"), air: tr("procurement:shared.air"), road: tr("procurement:shared.road"), rail: tr("procurement:shared.rail"), multimodal: tr("procurement:import_files.multimodal") }));
-const BASIS: Record<string, string> = lazyValue(() => ({ value: tr("procurement:shared.value"), quantity: tr("procurement:shared.quantity"), weight: tr("procurement:import_files.weight"), volume: tr("procurement:import_files.volume") }));
+const BASIS: Record<string, string> = lazyValue(() => ({ value: tr("procurement:shared.value"), quantity: tr("procurement:shared.quantity"), weight: tr("procurement:import_files.weight"), volume: tr("procurement:import_files.volume"), duty: tr("procurement:import_customs.basis_duty") }));
 
-async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
-  const { data, error } = await p;
-  if (error) throw error;
-  return data;
-}
-
-function useImportData<T>(key: unknown[], api: string | null, cloud: () => PromiseLike<{ data: T; error: unknown }>, enabled = true) {
-  const { data: tenantId } = useTenantId();
-  return useQuery({
-    queryKey: [...key, tenantId],
-    enabled: Boolean(tenantId) && enabled,
-    retry: false,
-    queryFn: async (): Promise<T> => (isApiEnabled() && api ? apiGet<T>(api) : check<T>(cloud())),
-  });
-}
-
-function useImportMutation<I>(run: (i: I) => Promise<unknown>, success: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: run,
-    onSuccess: () => {
-      for (const k of [...INVENTORY_QUERY_KEYS, "import-files", "import-file-costs", "import-file-lines", "import-file-allocations", "items", "journal-entries", "tracking-status", "shipment-timeline", "import-cost-report", "cost-comparison", "import-transfers", "consolidation-stock", "import-tec-suggestion"]) qc.invalidateQueries({ queryKey: [k] });
-      toast.success(success);
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
+/** Dossiers de la société ; sur site `po_ids`, dans le nuage `orders`. */
+export const useImportFiles = (enabled = true) => useImportData<any[]>(["import-files"], `${P}/import-files`,
+  () => db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), forwarder:suppliers!import_files_forwarder_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }), enabled);
 
 export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; purchaseOrders: any[] }) {
   const { t } = useTranslation(["procurement", "maintenance"]);
   const access = useMyAccess();
   const canEdit = access.data?.permissions.includes("procurement.import") ?? false;
-  const files = useImportData<any[]>(["import-files"], `${P}/import-files`,
-    () => db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), forwarder:suppliers!import_files_forwarder_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }));
+  const files = useImportFiles();
   const [address, setAddress] = useAddress();
   const [search, setSearch] = useState("");
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
@@ -186,7 +164,7 @@ export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; p
         <LedgerList<any> id="import-files" rows={shown} scope={`${view}|${search}`} rowKey={(f) => f.id} rowTestId="import-file-row" label={t("import_files.import_files")} onRow={(f) => open(f.id, rowButton(f.file_number))}
           empty={files.isPending ? t("shared.loading") : list.length ? t("lists.no_match") : t("import_files.no_import_files")}
           columns={[
-            { key: "number", label: t("import_files.file"), kind: "primary", text: (f) => f.file_number, cell: (f) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0"
+            { key: "number", label: t("import_files.file"), kind: "primary", text: (f) => f.file_number, cell: (f) => <Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-mono md:min-h-0 md:whitespace-nowrap"
               onClick={(event) => { event.stopPropagation(); open(f.id, event.currentTarget); }}>{f.file_number}</Button> },
             text("supplier", t("shared.supplier"), (f) => f.supplier_name, { wide: true, cellClassName: "break-words" }),
             text("origin", t("import_files.origin"), (f) => f.origin, { filter: "values" }),
@@ -261,13 +239,16 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
     capitalize: c.capitalize ?? c.type?.capitalize, basis: c.allocation_basis ?? c.type_basis ?? c.type?.allocation_basis, ap_invoice_number: c.ap_invoice_number ?? c.ap?.invoice_number }));
   const received = lines.data ?? [];
   const goodsValue = received.reduce((t, l) => t + Number(l.value), 0);
-  const freightInsurance = costRows.filter((c) => ["FRET", "ASSUR"].includes(c.type_code)).reduce((t, c) => t + Number(c.amount), 0);
-  const cif = Math.round(goodsValue + freightInsurance);
-  // Sans pays ou sans catégorie, pas d'estimation : supposer 0 % annoncerait des droits trop bas.
-  const classified = file.destination_country != null && file.tec_category != null;
-
-  const setStatus = useImportMutation(async (status: string) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, { status })
-    : check(db.from("import_files").update({ status }).eq("id", id).select("id")), t("import_files.file_status_updated"));
+  const adjustments = useImportAdjustments(id).data ?? [];
+  const setStatus = useImportMutation(async (patch: { status: string; close_reason?: string }) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, patch)
+    : check(db.from("import_files").update(patch).eq("id", id).select("id")), t("import_files.file_status_updated"));
+  // Clore avec des frais non répartis demande un motif (V692).
+  const changeStatus = async (status: string) => {
+    const unallocated = file.allocation_date ? adjustments.some((a) => a.status === "pending") : costRows.some((c) => c.capitalize && !c.is_estimate);
+    if (status !== "closed" || !unallocated) return setStatus.mutate({ status });
+    const reason = (await appPrompt(t("import_costs.close_reason")))?.trim();
+    if (reason) setStatus.mutate({ status, close_reason: reason });
+  };
   const addOrder = useImportMutation(async (po_id: string) => isApiEnabled() ? apiPost(`${P}/import-files/${id}/orders`, { po_id })
     : check(db.from("import_file_orders").insert({ import_file_id: id, po_id, tenant_id: file.tenant_id }).select("po_id")), t("import_files.order_linked_file"));
   const removeOrder = useImportMutation(async (po_id: string) => isApiEnabled() ? apiDelete(`${P}/import-files/${id}/orders/${po_id}`)
@@ -280,25 +261,11 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
   const allocate = useImportMutation(async (date: string) => isApiEnabled() ? apiPost(`${P}/import-files/${id}/allocate`, { date })
     : check(db.rpc("allocate_import_costs", { _file: id, _date: date })), t("import_files.costs_allocated_stock_cost"));
 
+  const customs = useImportFileCustoms(id).data;
   const [cost, setCost] = useState({ type: "", amount: "", description: "", basis: "" });
   const [allocDate, setAllocDate] = useState(today());
-  const estimate = useImportData<any[]>(["customs-estimate", id, cif, file.destination_country, file.tec_category],
-    `${P}/customs-estimate?country=${file.destination_country}&category=${file.tec_category}&cif=${cif}`,
-    () => db.rpc("customs_estimate", { _country: file.destination_country, _tec_category: file.tec_category, _cif: cif }), cif > 0 && classified);
-  const shares = useImportData<TecShare[]>(["import-tec-suggestion", id], `${P}/import-files/${id}/tec-suggestion`, () => db.rpc("import_file_tec_suggestion", { _file: id }));
-  const tec = suggestTec(shares.data ?? []);
-  const setCustoms = useImportMutation(async (v: { tec_category?: number | null; destination_country?: string | null }) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, v)
-    : check(db.from("import_files").update(v).eq("id", id).select("id")), t("import_files.customs_classification_file_saved"));
   // Une commande n'appartient qu'à un dossier : celles déjà rattachées ailleurs ne sont pas proposées.
   const linkable = purchaseOrders.filter((p) => p.supplier_id === file.supplier_id && !linked.has(p.id) && p.status !== "draft");
-  const typeByCode = useMemo(() => new Map((types.data ?? []).map((t: any) => [t.code, t])), [types.data]);
-  const addDuties = async () => {
-    for (const e of (estimate.data ?? []).filter((x) => x.capitalize && Number(x.amount) > 0)) {
-      const t = typeByCode.get(e.code);
-      if (t) await addCost.mutateAsync({ cost_type_id: t.id, amount: Number(e.amount), description: `${e.label} (estimation, taux ${e.rate} %)`, allocation_basis: null });
-    }
-  };
-
   // Pièce du dossier : en-tête (dossier, fournisseur, connaissement, pays, commandes), lignes de frais, pied calculé.
   const fileDocument = () => {
     const title = t("import_files.import_file", { file_number: file.file_number });
@@ -310,12 +277,12 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
       header: [[t("shared.supplier"), file.supplier_name ?? "—"], [t("shared.status"), IMPORT_FILE_STATUS[file.status] ?? file.status],
         [t("shared.incoterm"), file.incoterm || "—"], [t("import_files.transport"), TRANSPORT[file.transport_mode] ?? file.transport_mode ?? "—"],
         [t("import_files.bill_of_lading"), file.bill_of_lading || "—"], [t("import_files.country_of_destination"), file.destination_country || "—"],
-        [t("import_files.cet_category"), file.tec_category != null ? `${file.tec_category} %` : "—"], [t("shared.orders"), orders || "—"]] as [string, string][],
+        [t("import_files.cet_category"), [...new Set((customs?.lines ?? []).filter((l) => l.tec_category != null).map((l) => Number(l.tec_category)))].sort((a, b) => a - b).map((x) => `${x} %`).join(", ") || "—"], [t("shared.orders"), orders || "—"]] as [string, string][],
       columns: [{ label: t("import_files.cost_type") }, { label: t("shared.description") }, { label: t("import_files.invoice") }, { label: t("shared.status_2") }, { label: t("import_files.stock_cost") },
         { label: t("shared.amount_2", { base }), align: "right" as const }],
       rows: costRows.map((c) => [c.type_label ?? c.type_code ?? "—", c.description ?? "", c.ap_invoice_number ?? "—",
         c.is_estimate ? t("import_files.estimate") : t("shared.actual"), c.capitalize ? t("shared.yes") : t("import_files.no_expense"), fmt(Number(c.amount))]),
-      footer: [[t("import_files.value_of_goods_received"), `${fmt(goodsValue)} ${base}`], [t("import_files.cif_value"), `${fmt(cif)} ${base}`],
+      footer: [[t("import_files.value_of_goods_received"), `${fmt(goodsValue)} ${base}`], [t("import_files.cif_value"), customs ? `${fmt(customs.customs_value)} ${base}` : "—"],
         [t("import_files.file_costs"), `${fmt(allCosts)} ${base}`], [t("import_files.which_included_stock_cost"), `${fmt(capitalised)} ${base}`],
         [t("import_files.landed_cost_goods"), `${fmt(goodsValue + capitalised)} ${base}`, true]] as [string, string, boolean?][],
       currency: base, amountInWords: false, bankDetails: false, draft: false,
@@ -342,9 +309,12 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
         <DialogTitle asChild><h3 className="min-w-0 flex-1 basis-60 break-words text-base font-semibold">{t("import_files.file_2", { file_number: file.file_number, supplier_name: file.supplier_name })}
           {file.bill_of_lading ? <span className="font-normal text-muted-foreground"> {t("import_files.bill_of_lading_2", { bill_of_lading: file.bill_of_lading })}</span> : null}</h3></DialogTitle>
         <TrackingBadge state={file.tracking_state} delay={file.delay_days} />
+        {canEdit && file.status === "closed" && !file.allocation_date && (
+          <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setStatus.mutate({ status: "cleared" })}>{t("import_costs.reopen")}</Button>
+        )}
         {canEdit && file.status !== "closed" && (
           <select aria-label={t("import_files.file_status")} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={file.status}
-            onChange={(e) => setStatus.mutate(e.target.value)} disabled={file.status === "closed"}>
+            onChange={(e) => void changeStatus(e.target.value)}>
             {Object.entries(IMPORT_FILE_STATUS).filter(([v]) => v !== "allocated" || file.status === "allocated").filter(([v]) => !frozen || v === "allocated" || v === "closed")
               .map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
@@ -353,6 +323,7 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
       </div>
 
       <ImportStepper status={file.status} />
+      {file.close_reason && <p className="text-xs text-muted-foreground">{t("import_costs.closed_because", { reason: file.close_reason })}</p>}
 
       <Tabs value={tab} onValueChange={onSection}>
         <TabsList className="mb-4 h-auto flex-wrap justify-start">
@@ -409,6 +380,7 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
         </TabsContent>
 
         <TabsContent forceMount value="costs" className={pane}>
+      <ImportCostDuplicates fileId={id} canEdit={canEdit} />
       <section className="space-y-2">
         <p className="text-xs font-medium">{t("import_files.landed_costs")}</p>
         <Table aria-label={t("import_files.import_file_costs")} className="w-full text-xs" data-testid="import-file-costs">
@@ -416,7 +388,8 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
             <th className="text-left">{t("import_files.stock_cost")}</th><th className="text-right">{t("import_files.amount_excl_vat")}</th><th /></tr></thead>
           <tbody>
             {costRows.length === 0 && <tr><td colSpan={6} className="py-2 text-muted-foreground">{t("import_files.no_costs")}</td></tr>}
-            {costRows.map((c) => <tr key={c.id} className="border-t border-border/50" data-testid="import-cost-row"><td>{c.type_label}</td><td>{c.description ?? ""}{c.ap_invoice_number ? ` · ${c.ap_invoice_number}` : ""}</td>
+            {costRows.map((c) => <tr key={c.id} className="border-t border-border/50" data-testid="import-cost-row"><td>{c.type_label}</td><td>{c.description ?? ""}{c.ap_invoice_number ? ` · ${c.ap_invoice_number}` : !c.is_estimate ? <span className="text-warning"> · {t("import_costs.no_invoice")}</span> : ""}
+                {Number(c.credited_amount) > 0 && <span className="text-muted-foreground"> · {t("import_costs.credited", { amount: fmt(c.credited_amount) })}</span>}</td>
               <td>{BASIS[c.basis] ?? c.basis}</td><td>{c.is_estimate ? t("import_files.estimate") : c.capitalize ? t("import_files.capitalised") : t("import_files.expensed")}</td><td className="text-right tabular-nums">{fmt(c.amount)}</td>
               <td className="text-right">{editable && <Button variant="ghost" type="button" aria-label={t("import_files.remove", { type_label: c.type_label })} onClick={() => removeCost.mutate(c.id)}><Trash2 className="w-3 h-3" /></Button>}</td></tr>)}
           </tbody>
@@ -440,39 +413,11 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
         )}
       </section>
 
-      <section className="space-y-2 text-xs" data-testid="import-customs">
-        <p className="font-medium">{t("import_files.customs_classification")}</p>
-        <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
-          <div className="space-y-1"><Label className="block text-xs" htmlFor="imp-file-dest">{t("import_files.customs_clearance_country")}</Label>
-            <Input key={file.destination_country ?? ""} id="imp-file-dest" maxLength={2} className="h-11 sm:h-8 text-base sm:text-xs w-full sm:w-24 uppercase" disabled={!editable} defaultValue={file.destination_country ?? ""}
-              onBlur={(e) => { const v = e.target.value.trim().toUpperCase(); if (v !== (file.destination_country ?? "") && (v === "" || /^[A-Z]{2}$/.test(v))) setCustoms.mutate({ destination_country: v || null }); }} /></div>
-          <div className="space-y-1"><Label className="block text-xs" htmlFor="imp-file-tec">{t("import_files.cet_category_file")}</Label>
-            <select id="imp-file-tec" className="h-11 sm:h-8 w-full sm:w-auto px-2 rounded-md border border-input bg-background text-base sm:text-xs" disabled={!editable || setCustoms.isPending}
-              value={file.tec_category == null ? "" : String(Number(file.tec_category))} onChange={(e) => setCustoms.mutate({ tec_category: e.target.value === "" ? null : Number(e.target.value) })}>
-              <option value="">{t("import_files.to_be_selected")}</option>{[...new Set([...TEC, ...(file.tec_category == null ? [] : [Number(file.tec_category)])])].map((t) => <option key={t} value={t}>{t} %</option>)}
-            </select></div>
-          {editable && tec.proposed != null && (file.tec_category == null || Number(file.tec_category) !== tec.proposed) && (
-            <Button size="sm" variant="outline" className="h-11 sm:h-8 text-xs" data-testid="import-tec-apply" disabled={setCustoms.isPending}
-              onClick={() => setCustoms.mutate({ tec_category: tec.proposed })}>{t("import_files.apply_pct_items", { proposed: tec.proposed })}</Button>)}
-        </div>
-        {shares.isError && <p role="alert" className="text-destructive">{t("import_files.item_categories_could_not_read", { message: (shares.error as Error).message })}</p>}
-        {(tec.mixed || tec.unclassifiedLines > 0) && <p className="text-muted-foreground" data-testid="import-tec-shares">
-          {t("import_files.items_in_the_file", { list: (shares.data ?? []).map((r) => t("import_files.for", { value: r.tec_category == null ? t("import_files.unclassified") : `${Number(r.tec_category)} %`, goods_value: fmt(Number(r.goods_value)), base })).join(" ; ") })}
-          {tec.mixed && t("import_files.file_has_only_one_category")}</p>}
-        {cif > 0 && !classified && <p className="text-muted-foreground">{t("import_files.select_country_cet_category_estimate")}</p>}
-      </section>
-
-      {cif > 0 && classified && (
-        <section className="space-y-2" data-testid="customs-estimate">
-          <p className="text-xs font-medium">{t("import_files.estimated_duties_taxes_cet_category", { destination_country: file.destination_country, tec_category: Number(file.tec_category), cif: fmt(cif), base })}</p>
-          <Table aria-label={t("import_files.cost_breakdown")} className="w-full text-xs">
-            <tbody>{(estimate.data ?? []).map((e) => <tr key={e.code} className="border-t border-border/50"><td>{e.label}</td><td className="text-right tabular-nums">{e.rate} %</td>
-              <td className="text-right tabular-nums">{fmt(e.amount)}</td><td className="pl-2 text-muted-foreground">{e.capitalize ? t("import_files.stock_cost_2") : t("import_files.recoverable_vat_4452")}{e.is_validated ? "" : t("import_files.rate_to_be_confirmed")}</td></tr>)}</tbody>
-          </Table>
-          {editable && <Button size="sm" variant="outline" className="h-7 text-xs" onClick={addDuties} disabled={addCost.isPending}>{t("import_files.add_estimated_duties_file")}</Button>}
-          <p className="text-[11px] text-muted-foreground">{t("import_files.estimate_customs_declaration_forwarders_invoice")}</p>
-        </section>
-      )}
+      <ImportCustoms file={file} editable={editable} base={base} onEnterActual={(code) => {
+        const type = (types.data ?? []).find((x: any) => x.code === code && x.is_active);
+        if (type) setCost((c) => ({ ...c, type: type.id }));
+        document.getElementById("imp-cost-amount")?.focus();
+      }} />
 
       {editable && (
         <section className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3 border-t border-border pt-3">
@@ -484,8 +429,10 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
         </section>
       )}
 
+      <ImportCostAdjustments fileId={id} canEdit={canEdit} />
       <ImportCostReports fileId={id} />
-      {frozen && (
+      <PurchaseEntries kind="import_file" id={id} />
+      {file.allocation_date && (
         <section className="space-y-2" data-testid="import-file-allocations">
           <p className="text-xs font-medium">{t("import_files.allocation", { allocation_date: file.allocation_date })}</p>
           <Table aria-label={t("import_files.import_file_history")} className="w-full text-xs">

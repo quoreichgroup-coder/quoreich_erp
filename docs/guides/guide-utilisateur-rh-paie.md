@@ -261,8 +261,14 @@ Vérifiez le premier fichier avec la banque avant tout envoi réel.
 
 Un règlement confirmé passe l'écriture et le mouvement de trésorerie ensemble, et solde le compte « Personnel — rémunérations dues ». Une ligne rejetée reste due : elle sera payée dans un nouveau lot. Onglet **Soldes dus par salarié** : ce qui reste à payer.
 
+**Trop-perçu.** Une régularisation négative laisse une somme à récupérer. À la préparation du lot suivant, l'écran la signale et propose une reprise sur le salaire. Réduisez-la, ou mettez 0 pour verser le salaire entier : le reste sera proposé au lot d'après. Aucune écriture supplémentaire n'est nécessaire.
+
+**Devise.** Les règles de paie se tiennent dans la devise de la société. Une autre devise est refusée à la validation et à la comptabilisation.
+
 ### 7.3 Avances sur salaire
 Onglet **Avances sur salaire** : créer la demande (salarié, montant, motif), l'approuver (autre personne), la **Payer** (compte de trésorerie, date). Pour la récupérer, choisissez un **cycle brouillon** et le montant, puis **Proposer la retenue**  : la retenue entre dans le cycle et reste soumise à approbation par une autre personne. Un paiement d'avance s'annule avec un motif : une écriture inverse est passée.
+
+Le bénéficiaire n'approuve pas et ne se verse pas sa propre avance. Une avance versée s'annule par une autre personne que celle qui l'a payée, tant que la banque n'a pas été rapprochée. La première règle se lève dans **Paramètres → Règles de paie**.
 
 ---
 

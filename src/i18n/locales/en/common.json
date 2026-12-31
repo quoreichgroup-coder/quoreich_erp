@@ -380,10 +380,12 @@
   },
   "smart_notes": {
     "failed": "Notes could not be opened. Save your work, then reload the page.",
-    "open": "My notes"
+    "open": "My notes",
+    "short": "Notes"
   },
   "account": {
     "menu": "User account",
+    "password": "Account security",
     "appearance": "Appearance",
     "sign_out": "Sign out",
     "admin": "Admin"
@@ -462,6 +464,58 @@
       "crm_customer_to_validate": {
         "title": "Customer to validate: {{customer}}",
         "message": "The CRM proposes a new customer. Validate it, link it to an existing customer or reject it."
+      },
+      "purchase_order_late": {
+        "title": "Late order: {{number}}",
+        "message": "{{supplier}} was due to deliver on {{day}}. Contact the supplier or reschedule the delivery."
+      },
+      "purchase_shipment_late": {
+        "title": "Late shipment: {{number}}",
+        "message": "Arrival was expected on {{day}} and has not been recorded."
+      },
+      "purchase_shipment_delayed": {
+        "title": "Arrival postponed: {{number}}",
+        "message": "New expected arrival: {{day}}."
+      },
+      "purchase_document_missing": {
+        "title": "Missing document: {{number}}",
+        "message": "Required before customs clearance: {{documents}}."
+      },
+      "ap_invoice_due": {
+        "title": "Invoice to pay: {{number}}",
+        "message": "{{supplier}}, due on {{day}}."
+      },
+      "ap_invoice_overdue": {
+        "title": "Overdue invoice: {{number}}",
+        "message": "{{supplier}}, overdue since {{day}}."
+      },
+      "purchase_contract_ending": {
+        "title": "Contract ending soon: {{number}}",
+        "message": "{{supplier}}, ends on {{day}}. Prepare an amendment or a new contract."
+      },
+      "purchase_contract_used": {
+        "title": "Contract almost used up: {{number}}",
+        "message": "{{supplier}}, {{pct}}% used."
+      },
+      "security_login_locked": {
+        "title": "Sign-ins blocked: {{name}}",
+        "message": "Several wrong passwords. Ask this member whether it was them."
+      },
+      "security_refresh_reuse": {
+        "title": "Session closed for safety: {{name}}",
+        "message": "The same session was used in two places. Check this member's devices."
+      },
+      "security_mfa_admin_reset": {
+        "title": "Two-factor authentication reset: {{name}}",
+        "message": "Check that this member did ask for it."
+      },
+      "security_member_suspended": {
+        "title": "Access disabled: {{name}}",
+        "message": "Their devices are signed out; their roles are kept."
+      },
+      "security_policy_relaxed": {
+        "title": "Security rule relaxed by {{name}}",
+        "message": "One of the company's access controls has just been turned off."
       }
     }
   },
@@ -486,6 +540,7 @@
     "SALES_REVENUE": "Sales",
     "VAT_OUTPUT": "Output VAT",
     "BANK": "Bank",
+    "PURCHASE_DISCOUNT": "Discounts received",
     "AP_PAYABLE": "Payables",
     "VAT_INPUT": "Input VAT",
     "PURCHASES": "Purchases"
@@ -817,6 +872,7 @@
       "asset_acquisition": "Asset acquisition",
       "maintenance_labour": "Maintenance labour",
       "production_wip": "Work in progress",
+      "production_wip_reversal": "Work in progress reversal",
       "production_variance": "Production variance",
       "stock_price_variance": "Price variance to stock"
     },
@@ -859,7 +915,10 @@
       "RECON_PAY_SOCIAL": "Social bodies reconciliation",
       "RECON_PAY_TAX": "Payroll tax reconciliation",
       "RECON_EXP_PAYABLE": "Expense reports payable reconciliation",
-      "RECON_EXP_ADVANCES": "Expense advances reconciliation"
+      "RECON_EXP_ADVANCES": "Expense advances reconciliation",
+      "RECON_WIP": "Production work in progress reconciliation",
+      "RECON_GRNI": "Goods received not invoiced reconciliation",
+      "MISSING_SECTION": "Missing required analytic section"
     }
   },
   "hide_help": "Hide help",
@@ -902,7 +961,8 @@
     "warning": "Over budget",
     "warning_authorized": "Over budget (authorised)",
     "action": "Authorise the overrun",
-    "prompt": "Reason for authorising the budget overrun"
+    "prompt": "Reason for authorising the budget overrun",
+    "missing": "Account without budget"
   },
   "fiscal_year": {
     "current": "Fiscal year {{code}} ({{from}} to {{to}})",
@@ -950,13 +1010,13 @@
     "hide": "Hide password",
     "show": "Show password",
     "mismatch": "The passwords do not match",
-    "too_short": "The password must contain at least 6 characters",
     "updated": "Password updated!",
     "link_unavailable": "Recovery link unavailable",
     "link_invalid": "This link is invalid or has expired. Request a new link from the sign-in page.",
+    "request_new_link": "Request a new link",
     "back_to_sign_in": "Back to sign-in",
     "new": "New password",
-    "new_hint": "Choose a password of at least 6 characters.",
+    "new_hint": "Choose a password you do not use anywhere else.",
     "confirm": "Confirm password",
     "updating": "Updating...",
     "update": "Update password"

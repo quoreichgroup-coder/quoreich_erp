@@ -477,6 +477,10 @@
             {
               "type": "p",
               "text": "Changing the bank details marks them as unverified. Someone other than the author must verify them before any bank transfer."
+            },
+            {
+              "type": "p",
+              "text": "Click a supplier to see their sheet: balance due, orders, import files, invoices, payments, price list, documents and history. “Edit the record” opens the entry form."
             }
           ]
         },
@@ -498,6 +502,14 @@
             {
               "type": "p",
               "text": "The “Batches” tab groups several invoices. “Check batch” shows the anomalies, “Show accounts” the planned entries. The batch is then submitted in one go."
+            },
+            {
+              "type": "p",
+              "text": "The bell announces approved invoices due soon, then overdue ones. The delay is set in Settings."
+            },
+            {
+              "type": "p",
+              "text": "“Grouped payments” proposes the invoices to pay and those to exclude, with the reason. Another person approves. The file goes to the bank, then each transfer is marked paid or rejected: the entry is posted at that time. An invoice can also be paid in several instalments: create the terms in Settings → Payments."
             }
           ]
         },
@@ -848,6 +860,18 @@
             {
               "type": "p",
               "text": "The disposal posts the month's depreciation, removes the asset and calculates the gain or loss."
+            },
+            {
+              "type": "p",
+              "text": "An asset entered late is caught up in the next run, or when it is disposed of. Missed months, closed or already run, form a separate “Catch-up” line."
+            },
+            {
+              "type": "p",
+              "text": "A supplier credit note on a capitalised invoice reduces the asset cost. The remaining value is spread over the remaining life."
+            },
+            {
+              "type": "p",
+              "text": "Already invoiced to the customer? Choose “Customer invoice already issued”: the date and price come from the invoice."
             }
           ]
         },
@@ -926,6 +950,10 @@
             {
               "type": "p",
               "text": "Available = budget minus pending purchase requisitions, committed purchase orders and posted actuals. Depending on the setting, a requisition or order over budget is accepted, flagged or blocked. An authorised person can grant an override with a reason."
+            },
+            {
+              "type": "p",
+              "text": "An invoice without a purchase order reserves the budget as soon as it is submitted, at its posting date. An expense on an account without a budget line is ignored, reported or blocked depending on the setting. The year's budget is closed after the fiscal year."
             }
           ]
         },
@@ -1028,6 +1056,10 @@
                 "“Budget by account” sets the planned expenses and income.",
                 "“Project ledger” lists the entries behind it."
               ]
+            },
+            {
+              "type": "p",
+              "text": "Actuals also include entries waiting for transfer to the general ledger, marked “Pending”."
             }
           ]
         },
@@ -1058,7 +1090,7 @@
             {
               "path": "/procurement/transactions",
               "name": "Transactions",
-              "desc": "Purchase requisitions, requests for quotation, purchase orders, receipts, returns, replenishment, delivery follow-up, import files, approval workflow"
+              "desc": "Purchase requisitions, requests for quotation, purchase orders, contracts, receipts, returns, replenishment, delivery follow-up, import files, approval workflow"
             },
             {
               "path": "/procurement/master-data",
@@ -1081,6 +1113,10 @@
               "desc": "Controls and follow-up, approval levels, international purchasing, printing, posting"
             }
           ]
+        },
+        {
+          "type": "p",
+          "text": "You can buy by the box and store by the piece: set the supplier unit in the catalogue. An approved order can be emailed from its panel, after you check it, once sending is on in Settings → Email. In an import file, each item has its own customs category."
         }
       ],
       "children": [
@@ -1116,6 +1152,18 @@
             {
               "type": "p",
               "text": "An approved order can be printed. The supplier's acknowledgement and any date change are tracked in “Delivery follow-up”."
+            },
+            {
+              "type": "p",
+              "text": "For an import, “Estimate landed cost” adds freight, insurance, customs and other costs to the price, before saving. A missing element is named and the estimate stays incomplete."
+            },
+            {
+              "type": "p",
+              "text": "“Contracts” holds a price, quantity and limit for a period. The order picks up that price and flags an excess. A change goes through an approved amendment."
+            },
+            {
+              "type": "p",
+              "text": "The supplier sheet carries a score out of 100: delivery time, quantity, quality, price. A return asks for its cause. The score blocks no order."
             }
           ]
         },
@@ -1154,6 +1202,10 @@
             {
               "type": "p",
               "text": "Customs duties are only estimated with a country and a customs category (CET). Classify the items in Settings, “International purchasing”."
+            },
+            {
+              "type": "p",
+              "text": "The bell reports a late order, a late or postponed shipment and a required document missing before arrival. Setting: Settings → Controls and follow-up."
             }
           ]
         },
@@ -1680,6 +1732,10 @@
             {
               "type": "p",
               "text": "An advance is requested, approved and paid on the same screen. “Propose the deduction” recovers it in a draft run."
+            },
+            {
+              "type": "p",
+              "text": "If a regularisation left an overpayment, the screen proposes to recover it from the salary. You can reduce that amount."
             }
           ]
         },
@@ -1918,7 +1974,7 @@
               "type": "steps",
               "items": [
                 "“Invitations”: create a code with a role and a validity period. The person enters it when they first sign in.",
-                "“Users”: add or remove roles.",
+                "“Users”: add or remove roles. The administrator sees each person's address there and corrects the name with the pencil.",
                 "“Roles”: standard roles cannot be edited. A new role is created from scratch or from a copy."
               ]
             },
@@ -2086,6 +2142,10 @@
             {
               "type": "p",
               "text": "To work step by step, use “Issue all”, “Confirm an operation”, then “Receive into stock”. A mistake is cancelled with a reason."
+            },
+            {
+              "type": "p",
+              "text": "The “Entries” tab of the order shows the journal entries created by its movements and its closing. It requires the closing right or the ledger controls right."
             }
           ]
         },
@@ -2371,6 +2431,14 @@
             {
               "type": "p",
               "text": "A return on a completed delivery brings the items back into stock. If the delivery was invoiced, the credit note can be created at the same time. The “Delivered, not invoiced” tab in Control shows what remains to be invoiced."
+            },
+            {
+              "type": "p",
+              "text": "A return of invoiced goods without a credit note stays flagged at closing until the credit note is issued. A fully credited delivery can be invoiced again."
+            },
+            {
+              "type": "p",
+              "text": "Closing a Sales month freezes the date and amounts of its documents. An order from that month can still be delivered and invoiced."
             }
           ]
         }
@@ -2432,6 +2500,26 @@
             {
               "type": "p",
               "text": "Without a specific right, everyone sees only their own reports."
+            },
+            {
+              "type": "p",
+              "text": "The employee concerned neither approves nor pays their own report or advance, even when a colleague entered it. This rule is set in Settings."
+            },
+            {
+              "type": "p",
+              "text": "A refund recorded by mistake is cancelled in the Advances tab, with a reason and by another person."
+            },
+            {
+              "type": "p",
+              "text": "A fully cleared advance is reconciled automatically. Its number opens the payment entry."
+            },
+            {
+              "type": "p",
+              "text": "The expense takes the analytic section of the employee record. If the line names a project, the project counts on its axis. A missing mandatory section stops the report at submission."
+            },
+            {
+              "type": "p",
+              "text": "A report that covers two months is posted after its last expense. Closing the first month points it out, with the amount concerned."
             }
           ]
         }

@@ -18,8 +18,9 @@ import { Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
-import { deliveryPerformance, engagedOrders, ordersByMonth, spendBy, type ReportGR, type ReportPO } from "@/lib/procurement-reporting";
+import { deliveryPerformance, engagedOrders, ordersByMonth, spendBy, type ReportDelivery, type ReportPO } from "@/lib/procurement-reporting";
 import { apiGet, isApiEnabled } from "@/api/client";
+import { SupplierScoresCard } from "@/components/SupplierScores";
 import { ConsolidationStock } from "@/components/ImportProcess";
 
 /*
@@ -39,18 +40,18 @@ function useProcurementReportData() {
     retry: false,
     queryFn: async () => {
       const db = supabase as any;
-      const [pos, grs] = isApiEnabled() ? await apiGet<{ pos: any[]; grs: ReportGR[] }>("/api/v1/procurement/report").then((r) => [r.pos, r.grs] as const) : await Promise.all([
+      const [pos, deliveries] = isApiEnabled() ? await apiGet<{ pos: any[]; deliveries: ReportDelivery[] }>("/api/v1/procurement/report").then((r) => [r.pos, r.deliveries] as const) : await Promise.all([
         allPages<any>((f, to) => db.from("purchase_orders").select("id, po_number, order_date, expected_date, total, status, supplier:suppliers(name, category), closed_lines:po_lines(quantity_closed, unit_cost)")
           .gt("closed_lines.quantity_closed", 0)
           .eq("tenant_id", tenantId).order("order_date").order("id").range(f, to)),
-        allPages<ReportGR>((f, to) => db.from("goods_receipts").select("po_id, receipt_date, status").eq("tenant_id", tenantId).order("id").range(f, to)),
+        allPages<ReportDelivery>((f, to) => db.from("purchase_order_delivery").select("po_id, delivered_on").eq("tenant_id", tenantId).order("po_id").range(f, to)),
       ]);
       return {
         pos: pos.map((p): ReportPO => ({ id: p.id, po_number: p.po_number, order_date: p.order_date, expected_date: p.expected_date,
           // V618 : la part soldée ne sera pas livrée, elle n'est plus une dépense engagée.
           total: Number(p.total ?? 0) - (p.closed_lines ?? []).reduce((s: number, l: any) => s + Number(l.quantity_closed) * Number(l.unit_cost), 0),
           status: p.status, supplier: p.supplier?.name ?? "", category: p.supplier?.category ?? null })),
-        grs,
+        deliveries,
       };
     },
   });
@@ -69,7 +70,7 @@ export default function ProcurementReporting() {
       bySupplier: spendBy(engaged, "supplier"),
       byCategory: spendBy(engaged, "category"),
       byMonth: ordersByMonth(engaged, year).map((m) => ({ ...m, label: MOIS[Number(m.month.slice(5)) - 1] })),
-      perf: deliveryPerformance(engaged, q.data.grs),
+      perf: deliveryPerformance(engaged, q.data.deliveries),
     };
   }, [q.data, year, t]);
   const total = r?.engaged.reduce((s, p) => s + p.total, 0) ?? 0;
@@ -166,6 +167,7 @@ export default function ProcurementReporting() {
             </Card>
           </>
         )}
+      <SupplierScoresCard />
       {/* V188 : le stock en consolidation est un état (Rapports), plus un bloc des transactions. */}
       <div className="mt-4"><ConsolidationStock /></div>
     </PageShell>

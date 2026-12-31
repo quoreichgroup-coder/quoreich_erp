@@ -1,6 +1,8 @@
 package com.quoreich.qerp.modules.realtime;
 
+import com.quoreich.qerp.identity.IdentityConfig;
 import com.quoreich.qerp.platform.Sql;
+import com.quoreich.qerp.tenant.TenantContextFilter;
 import com.quoreich.qerp.tenant.TenantContextHolder;
 import com.quoreich.qerp.tenant.TenantPrincipal;
 import java.io.IOException;
@@ -86,8 +88,18 @@ public class RealtimeSocketHandler extends TextWebSocketHandler {
       session.close(CloseStatus.POLICY_VIOLATION.withReason("jeton refusé"));
       return;
     }
+    if (Boolean.TRUE.equals(jwt.getClaims().get(IdentityConfig.PASSWORD_CHANGE))) {
+      session.close(CloseStatus.POLICY_VIOLATION.withReason("mot de passe provisoire"));
+      return;
+    }
+    // Sans le second facteur dû, la base ne rend pas de société : la connexion est refusée plus bas (V701).
+    TenantPrincipal principal = TenantContextFilter.principal(jwt, user, null);
+    if (principal == null) {
+      session.close(CloseStatus.POLICY_VIOLATION.withReason("jeton refusé"));
+      return;
+    }
     String tenant;
-    TenantContextHolder.set(new TenantPrincipal(user, null));
+    TenantContextHolder.set(principal);
     try {
       tenant = sql.value(String.class, "SELECT public.get_user_tenant_id(auth.uid())::text");
     } finally {

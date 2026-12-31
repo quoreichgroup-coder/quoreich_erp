@@ -166,7 +166,8 @@
     "table_label": "Registre des immobilisations",
     "empty": "Aucun actif trouvé.",
     "sheet_description": "Identification et valeurs comptables du bien.",
-    "edit_locked": "Édition verrouillée"
+    "edit_locked": "Édition verrouillée",
+    "catch_up_charge": "Rattrapage"
   },
   "depreciation": {
     "col_period": "Période",
@@ -203,7 +204,9 @@
     "table_yearly": "Plan d’amortissement annuel ({{currency}})",
     "posted": "Enregistrée",
     "forecast": "Prévision",
-    "posted_note": "« Enregistrée » indique une dotation présente dans le registre ; cela ne confirme pas le statut de sa pièce comptable. Une prévision reste indicative."
+    "posted_note": "« Enregistrée » indique une dotation présente dans le registre ; cela ne confirme pas le statut de sa pièce comptable. Une prévision reste indicative.",
+    "cost_adjustment": "Avoir {{number}} du {{date}} : coût réduit de {{amount}} {{currency}}.",
+    "cost_adjustment_reversed": "Amortissements repris : {{amount}} {{currency}}."
   },
   "location": {
     "label": "Localisation",
@@ -433,7 +436,8 @@
     "read_incomplete": "Lecture des immobilisations incomplète. Réessayez.",
     "pagination_stuck": "La pagination des immobilisations n’a pas avancé. Réessayez.",
     "role_assigned": "Rôle attribué",
-    "role_revoked": "Rôle révoqué"
+    "role_revoked": "Rôle révoqué",
+    "depreciation_catch_up": "Dont {{amount}} {{currency}} de rattrapage : mois manqués de fiches saisies en retard."
   },
   "control": {
     "bc_finance": "Finance",
@@ -646,7 +650,10 @@
     "close_note": "Une immobilisation en service, amortissable et non soldée doit avoir sa dotation du mois avant la clôture.",
     "reserve_label": "Comptes d'immobilisations réservés au module",
     "reserve_text": "Réserver les comptes d'immobilisations et d'amortissements des catégories au module (écriture manuelle refusée)",
-    "reserve_note": "Activé, le grand livre et le registre ne peuvent plus diverger par une écriture manuelle. Les reprises de soldes et les écritures des modules restent admises."
+    "reserve_note": "Activé, le grand livre et le registre ne peuvent plus diverger par une écriture manuelle. Les reprises de soldes et les écritures des modules restent admises.",
+    "proceeds_invoice": "Facture client déjà émise",
+    "invoice_line": "Ligne de facture client",
+    "no_invoice_line": "Aucune ligne disponible : la facture doit être émise, de quantité 1, sans avoir, sur le compte des produits de cession."
   },
   "roles": {
     "action_create_asset": "Créer une immobilisation",

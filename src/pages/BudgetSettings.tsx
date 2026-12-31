@@ -197,6 +197,12 @@ function BudgetControlSettingsCard() {
               <option value="year">{tr("budget:settings.level_year")}</option><option value="month">{tr("budget:settings.level_month")}</option>
             </select></div>
         </div>
+        <div className="space-y-1.5 border-t border-border/60 pt-2"><Label className="text-xs" htmlFor="bc-no-budget">{tr("budget:settings.no_budget")}</Label>
+          <select id="bc-no-budget" className="w-full sm:w-1/2 h-8 rounded-md border border-input bg-background px-2 text-xs" value={v.no_budget_action} disabled={!canEdit || v.control_mode === "off"}
+            onChange={(e) => set({ no_budget_action: e.target.value as BudgetControlSettings["no_budget_action"] })}>
+            <option value="ignore">{tr("budget:settings.no_budget_ignore")}</option><option value="warn">{tr("budget:settings.mode_warn")}</option><option value="block">{tr("budget:settings.mode_block")}</option>
+          </select>
+          <p className="text-[11px] text-muted-foreground">{tr("budget:settings.no_budget_hint")}</p></div>
         {toggle("bc-precommit", tr("budget:settings.precommit"), tr("budget:settings.precommit_hint"), "precommit_requisitions")}
         {toggle("bc-control-pr", tr("budget:settings.control_pr"), tr("budget:settings.control_pr_hint"), "control_requisitions", !v.precommit_requisitions)}
         {toggle("bc-analytic", tr("budget:settings.analytic"), tr("budget:settings.analytic_hint"), "analytic_control")}

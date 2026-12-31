@@ -84,6 +84,10 @@ spring:
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
+  # Derrière un serveur frontal (HTTPS), mettre `native` : l'adresse réelle du visiteur est lue dans X-Forwarded-For,
+  # transmis par un relais du réseau interne. Sans cela, tous les visiteurs partagent la même limite de tentatives.
+  # Laisser `none` quand l'API est jointe directement : l'en-tête serait alors choisi par le visiteur.
+  forward-headers-strategy: ${QERP_FORWARD_HEADERS:none}
   # Réponses JSON compressées : une liste de 1 000 écritures passe d'environ 1,8 Mo à 0,2 Mo sur le réseau.
   compression:
     enabled: ${QERP_API_COMPRESSION:true}
@@ -141,7 +145,13 @@ qerp:
     mode: ${QERP_IDENTITY_MODE:local}
     issuer: ${QERP_IDENTITY_ISSUER:qerp}
     key-file: ${QERP_IDENTITY_KEY_FILE:./data/identity/signing-key.json}
-    signup-enabled: ${QERP_IDENTITY_SIGNUP_ENABLED:true}
+    # Fermée par défaut : on s'inscrit avec un code d'invitation ; seul le premier compte de l'installation est libre.
+    signup-enabled: ${QERP_IDENTITY_SIGNUP_ENABLED:false}
+    password-min-length: ${QERP_IDENTITY_PASSWORD_MIN_LENGTH:12}
+    # Double authentification. Chez un client elle reste active ici, et la règle se choisit par société dans l'application.
+    mfa-enabled: ${QERP_IDENTITY_MFA_ENABLED:true}
+    # Clé qui chiffre les secrets des applications d'authentification : à sauvegarder avec la clé de signature.
+    mfa-key-file: ${QERP_IDENTITY_MFA_KEY_FILE:./data/identity/mfa.key}
 
 springdoc:
   api-docs:

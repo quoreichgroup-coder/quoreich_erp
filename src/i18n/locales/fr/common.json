@@ -380,10 +380,12 @@
   },
   "smart_notes": {
     "failed": "Les notes ne se sont pas ouvertes. Enregistrez votre travail, puis rechargez la page.",
-    "open": "Mes notes"
+    "open": "Mes notes",
+    "short": "Notes"
   },
   "account": {
     "menu": "Compte utilisateur",
+    "password": "Sécurité du compte",
     "appearance": "Apparence",
     "sign_out": "Déconnexion",
     "admin": "Admin"
@@ -462,6 +464,58 @@
       "crm_customer_to_validate": {
         "title": "Client à valider : {{customer}}",
         "message": "Le CRM propose un nouveau client. Validez-le, rattachez-le à un client existant ou refusez-le."
+      },
+      "purchase_order_late": {
+        "title": "Commande en retard : {{number}}",
+        "message": "{{supplier}} devait livrer le {{day}}. Relancez le fournisseur ou replanifiez la livraison."
+      },
+      "purchase_shipment_late": {
+        "title": "Expédition en retard : {{number}}",
+        "message": "Arrivée attendue le {{day}}, toujours pas enregistrée."
+      },
+      "purchase_shipment_delayed": {
+        "title": "Arrivée repoussée : {{number}}",
+        "message": "Nouvelle arrivée prévue le {{day}}."
+      },
+      "purchase_document_missing": {
+        "title": "Pièce manquante : {{number}}",
+        "message": "Exigée avant le dédouanement : {{documents}}."
+      },
+      "ap_invoice_due": {
+        "title": "Facture à payer : {{number}}",
+        "message": "{{supplier}}, échéance le {{day}}."
+      },
+      "ap_invoice_overdue": {
+        "title": "Facture échue : {{number}}",
+        "message": "{{supplier}}, échéance dépassée depuis le {{day}}."
+      },
+      "purchase_contract_ending": {
+        "title": "Contrat bientôt terminé : {{number}}",
+        "message": "{{supplier}}, fin le {{day}}. Préparez un avenant ou un nouveau contrat."
+      },
+      "purchase_contract_used": {
+        "title": "Contrat presque consommé : {{number}}",
+        "message": "{{supplier}}, consommé à {{pct}} %."
+      },
+      "security_login_locked": {
+        "title": "Connexions bloquées : {{name}}",
+        "message": "Plusieurs mots de passe faux. Demandez à ce membre s'il s'agit bien de lui."
+      },
+      "security_refresh_reuse": {
+        "title": "Session fermée par sécurité : {{name}}",
+        "message": "Une même session a servi à deux endroits. Vérifiez les appareils de ce membre."
+      },
+      "security_mfa_admin_reset": {
+        "title": "Double authentification réinitialisée : {{name}}",
+        "message": "Vérifiez que ce membre l'a bien demandé."
+      },
+      "security_member_suspended": {
+        "title": "Accès désactivé : {{name}}",
+        "message": "Ses appareils sont déconnectés ; ses rôles sont gardés."
+      },
+      "security_policy_relaxed": {
+        "title": "Règle de sécurité assouplie par {{name}}",
+        "message": "Un contrôle d'accès de la société vient d'être arrêté."
       }
     }
   },
@@ -486,6 +540,7 @@
     "SALES_REVENUE": "Ventes",
     "VAT_OUTPUT": "TVA collectée",
     "BANK": "Banque",
+    "PURCHASE_DISCOUNT": "Escomptes obtenus",
     "AP_PAYABLE": "Fournisseurs",
     "VAT_INPUT": "TVA déductible",
     "PURCHASES": "Achats"
@@ -817,6 +872,7 @@
       "asset_acquisition": "Acquisition d'immobilisation",
       "maintenance_labour": "Main-d'œuvre de maintenance",
       "production_wip": "En-cours de production",
+      "production_wip_reversal": "Reprise d'en-cours de production",
       "production_variance": "Écart de production",
       "stock_price_variance": "Écart de prix au stock"
     },
@@ -859,7 +915,10 @@
       "RECON_PAY_SOCIAL": "Concordance organismes sociaux",
       "RECON_PAY_TAX": "Concordance impôt sur salaires",
       "RECON_EXP_PAYABLE": "Concordance notes de frais à rembourser",
-      "RECON_EXP_ADVANCES": "Concordance avances de frais"
+      "RECON_EXP_ADVANCES": "Concordance avances de frais",
+      "RECON_WIP": "Concordance en-cours de production",
+      "RECON_GRNI": "Concordance factures non parvenues",
+      "MISSING_SECTION": "Section analytique obligatoire absente"
     }
   },
   "hide_help": "Masquer l'aide",
@@ -902,7 +961,8 @@
     "warning": "Budget dépassé",
     "warning_authorized": "Budget dépassé (autorisé)",
     "action": "Autoriser le dépassement",
-    "prompt": "Motif de l'autorisation de dépassement de budget"
+    "prompt": "Motif de l'autorisation de dépassement de budget",
+    "missing": "Compte sans budget"
   },
   "fiscal_year": {
     "current": "Exercice {{code}} ({{from}} au {{to}})",
@@ -950,13 +1010,13 @@
     "hide": "Masquer le mot de passe",
     "show": "Afficher le mot de passe",
     "mismatch": "Les mots de passe ne correspondent pas",
-    "too_short": "Le mot de passe doit contenir au moins 6 caractères",
     "updated": "Mot de passe mis à jour !",
     "link_unavailable": "Lien de récupération indisponible",
     "link_invalid": "Ce lien est invalide ou a expiré. Demandez un nouveau lien depuis la connexion.",
+    "request_new_link": "Demander un nouveau lien",
     "back_to_sign_in": "Retour à la connexion",
     "new": "Nouveau mot de passe",
-    "new_hint": "Choisissez un mot de passe d’au moins 6 caractères.",
+    "new_hint": "Choisissez un mot de passe que vous n’utilisez nulle part ailleurs.",
     "confirm": "Confirmer le mot de passe",
     "updating": "Mise à jour...",
     "update": "Mettre à jour le mot de passe"

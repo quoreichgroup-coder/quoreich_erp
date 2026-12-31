@@ -88,3 +88,15 @@ export const TRACKING_STATES: Record<string, { label: string; tone: "success" | 
   arrived: { label: tr("procurement:shared.arrived"), tone: "success" },
   delivered: { label: tr("procurement:tracking.delivered"), tone: "muted" },
 }));
+
+/** État d'un suivi automatique (V656), tel que la base le tient. */
+export type AutoTrackingStatus = "waiting" | "active" | "not_found" | "no_credit" | "refused" | "error" | "stopped" | "finished";
+
+/** États qui demandent un geste ou une nouvelle tentative. */
+export const needsAction = (s: AutoTrackingStatus): boolean => s === "not_found" || s === "no_credit" || s === "refused" || s === "error";
+
+/** Nombre de suivis que créera le dossier : un par connaissement, sinon un par conteneur (même règle que shipment_tracking_start). */
+export function trackingReferences(file: { bill_of_lading?: string | null; containers?: string | null }): number {
+  if (file.bill_of_lading?.trim()) return /^[A-Z0-9/-]{4,40}$/i.test(file.bill_of_lading.replace(/\s/g, "")) ? 1 : 0;
+  return new Set((file.containers ?? "").toUpperCase().replace(/[\s-]/g, "").match(/[A-Z]{3}[UJZ][0-9]{7}/g) ?? []).size;
+}

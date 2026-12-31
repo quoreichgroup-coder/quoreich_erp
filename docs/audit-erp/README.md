@@ -90,12 +90,17 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [66 — Lots de saisie : livres auxiliaires et grand livre](66-lots-de-saisie-auxiliaires-et-grand-livre.md) : plan soumis au propriétaire (modèle Sage 300, sans statut), Comptes clients d'abord.
 - [70 — Numérotation des comptes généraux](70-numerotation-des-comptes-generaux.md) : longueur par société, zéros automatiques, complément contrôlé d'un plan existant (V530 à V533).
 - [75 — Vitesse et montée en charge](75-vitesse-et-montee-en-charge.md) : règles d'accès lues une fois par requête, index, essai jusqu'à 200 utilisateurs (V600).
-- [81 — CRM, lot 3 : contacts et clients](81-crm-contacts-clients.md) : e-mail unique, client proposé puis validé, commercial par nom, fusion et anonymisation (V642 et V643).
+- [81 — CRM, lot 3 : contacts et clients](81-crm-contacts-clients.md) : e-mail unique, client proposé puis validé, commercial par nom, fusion et anonymisation (V712 et V713).
 - [82 — CRM, lot 4 : écrans au standard commun](82-crm-ecrans.md) : pipeline ou liste, panneaux, adresses, rappels reliés, contrôle par noms (sans migration).
 - [83 — CRM, lot 5 : prévisions et rapports](83-crm-previsions-rapports.md) : prévision par mois et par responsable, gagné et perdu par motif, mêmes totaux que la liste (sans migration).
-- [80 — CRM, lot 2 : paramètres](80-crm-parametres.md) : étapes, sources, motifs de perte, types d'activité et numéro d'affaire propres à la société (V640 et V641).
+- [80 — CRM, lot 2 : paramètres](80-crm-parametres.md) : étapes, sources, motifs de perte, types d'activité et numéro d'affaire propres à la société (V710 et V711).
 - [79 — CRM, lot 1 : chaîne fiable](79-crm-chaine-fiable.md) : devis en devise depuis une affaire ouverte, affaire gagnée à la commande, montants protégés par la base, réglages (V620 à V622).
 - [77 — Comptes bancaires des fournisseurs et délégation des approbations](77-comptes-bancaires-et-delegation.md) : compte masqué, droit de le voir, remplaçant d'un approbateur (V616 et V617).
 - [76 — Contrôles des achats et des factures fournisseurs](76-controles-achats-et-fournisseurs.md) : auteur et modificateurs, dérogation au rapprochement, double contrôle bancaire, mode par défaut, rappel par l'auteur (V610 à V615).
 - [78 — Solder une commande livrée en partie](78-solder-une-commande.md) : reliquat clos avec un motif, par ligne, réouverture (V618).
 - [79 — Écrans Achats et import](79-ecrans-achats-et-import.md) : listes, adresses, panneaux, dossiers d'import en onglets, date de départ (V619).
+- [80 — Fiche fournisseur, coût rendu, alertes d'achat](80-fiche-fournisseur-cout-rendu-alertes.md) : vue d'ensemble d'un fournisseur, estimation avant commande, retards et pièces manquantes dans la cloche (V623 et V624).
+- [81 — Paiements groupés des fournisseurs](81-paiements-fournisseurs-groupes.md) : échéances multiples, escompte, paiements groupés, fichier et réponse de la banque (V625 à V628).
+- [82 — Douane par article, unités d'achat, commande par courriel](82-douane-unites-courriel-fournisseurs.md) : droits par article, achat en cartons et stock en pièces, bon envoyé depuis l'ERP (V650 à V652).
+- [83 — Contrats fournisseurs et évaluation](83-contrats-et-evaluation-fournisseurs.md) : prix et quantités sur une période, avenants, note sur 100 expliquée (V653 à V655).
+- [84 — Suivi des conteneurs et portail fournisseur](84-suivi-conteneurs-et-portail-fournisseur.md) : conception des lots 9 et 10, aucun code écrit.

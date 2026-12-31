@@ -38,16 +38,21 @@ public class PayableController {
       "tax_regime", "category", "contact_name", "city", "country", "currency", "default_incoterm", "lead_time_days", "bank_name", "bank_account",
       "bank_swift", "notes", "account_set_id", "withholding_rate_id", "withholding_exempt_until", "withholding_exempt_ref",
       "default_forwarder_id", "default_transport_mode",
+      // V625 — condition de paiement (échéances et escompte).
+      "payment_term_id",
       // V390 — date de base de l'échéance propre au fournisseur (NULL = règle de la société).
       "terms_date_basis");
   /** V513 — lots de saisie des factures fournisseurs. */
   static final Set<String> ACTIONS = Set.of("create_ap_invoice_batch", "delete_ap_invoice_batch", "move_ap_invoices_to_batch", "submit_ap_invoice_batch", "ap_invoice_batch_entries",
       // V612 — dérogation au rapprochement à trois voies.
-      "ap_invoice_waive_match");
+      "ap_invoice_waive_match",
+      // V625 à V628 — conditions, propositions de paiement, modèles de fichier et retours de la banque.
+      "save_ap_payment_term", "create_ap_payment_proposal", "set_ap_payment_proposal_line", "ap_payment_proposal_action", "save_ap_transfer_format",
+      "generate_ap_payment_file", "ap_transfer_order", "record_ap_transfer_results");
   static final Set<String> INVOICE = Set.of("entry_batch_id", "invoice_number", "supplier_id", "invoice_date", "due_date", "subtotal", "tax_amount", "total", "po_id",
       "control_total", "currency", "exchange_rate", "fx_subtotal", "fx_tax_amount", "withholding_rate_id",
       // V390 — échéance saisie et dates de réception (la base calcule l'échéance sinon).
-      "due_date_manual", "invoice_received_date", "goods_received_date",
+      "due_date_manual", "invoice_received_date", "goods_received_date", "payment_term_id",
       // V510 — date comptable (vide : date de facture, ou premier jour ouvert à l'approbation).
       "posting_date");
   static final Set<String> PAYMENT = Set.of("ap_invoice_id", "amount", "payment_date", "payment_method", "reference", "bank_account_id");
@@ -57,11 +62,13 @@ public class PayableController {
       "print_payment_advice_terms", "print_credit_note_terms", "print_signatures", "invoice_signatures", "payment_advice_signatures",
       "advance_signatures", "credit_note_signatures",
       // V390 — date de base de l'échéance (modèle Oracle) et délai d'acceptation après réception.
-      "terms_date_basis", "receipt_acceptance_days", "auto_lettering",
+      "terms_date_basis", "receipt_acceptance_days", "auto_lettering", "alert_due_days",
       // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
       "opening_date_from_gl",
       // V610 — qui ne peut pas approuver : auteur et modificateurs, auteur seul, personne.
       "approval_separation",
+      // V625 à V627 — arrondi des échéances, escompte, approbation des paiements.
+      "payment_rounding_step", "discount_enabled", "discount_vat_adjust", "payment_separation",
       // V512 — factures non traitées à la clôture.
       "close_control");
   static final Set<String> SERIES = Set.of("prefix", "format", "next_number", "reset_frequency");
@@ -115,6 +122,12 @@ public class PayableController {
   @Operation(operationId = "revealSupplierAccount", summary = "Compte bancaire complet du fournisseur (droit suppliers.view_bank)")
   public JsonNode bankAccount(@PathVariable UUID id) {
     return sql.call("reveal_supplier_account", args("_supplier_id", id));
+  }
+
+  @GetMapping("/suppliers/{id}/overview")
+  @Operation(operationId = "getSupplierOverview", summary = "Vue d'ensemble d'un fournisseur : soldes, commandes, dossiers, factures, règlements, documents (V623)")
+  public JsonNode supplierOverview(@PathVariable UUID id) {
+    return sql.call("supplier_overview", args("_supplier", id));
   }
 
   @GetMapping("/suppliers/{id}/change-log")
@@ -176,6 +189,55 @@ public class PayableController {
   @Operation(operationId = "decideApInvoice", summary = "Approuver ou rejeter un niveau (jamais l'auteur, motif pour rejeter)")
   public JsonNode decide(@PathVariable UUID id, @RequestBody Map<String, Object> body) {
     return sql.call("ap_invoice_decide", args("_approval_id", id, "_approve", body.get("approve"), "_comment", body.get("comment")));
+  }
+
+  // ─── Échéances et paiements groupés (V625 à V628) ───
+
+  @GetMapping("/payment-terms")
+  @Operation(operationId = "listApPaymentTerms", summary = "Conditions de paiement fournisseurs, avec leurs échéances (V625)")
+  public JsonNode paymentTerms() {
+    return sql.list("SELECT t.*, (SELECT coalesce(jsonb_agg(to_jsonb(l) ORDER BY l.line_no), '[]') FROM public.ap_payment_term_lines l WHERE l.term_id = t.id) AS lines"
+        + " FROM public.ap_payment_terms t ORDER BY t.code");
+  }
+
+  @GetMapping("/installments")
+  @Operation(operationId = "listApOpenInstallments", summary = "Échéances non soldées des factures approuvées (V625)")
+  public JsonNode installments() {
+    return sql.list("SELECT * FROM public.ap_installment_status WHERE approval_status = 'approved' AND status NOT IN ('paid', 'cancelled') AND outstanding > 0"
+        + " ORDER BY due_date, invoice_id, installment_no");
+  }
+
+  @GetMapping("/invoices/{id}/installments")
+  @Operation(operationId = "listApInvoiceInstallments", summary = "Échéances d'une facture : dû, réglé, reste (V625)")
+  public JsonNode invoiceInstallments(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.ap_installment_status WHERE invoice_id = ? ORDER BY installment_no", id);
+  }
+
+  @GetMapping("/payment-proposals")
+  @Operation(operationId = "listApPaymentProposals", summary = "Propositions de paiement fournisseurs (V627)")
+  public JsonNode paymentProposals() {
+    return sql.list("SELECT * FROM public.ap_payment_proposals ORDER BY created_at DESC, id");
+  }
+
+  @GetMapping("/payment-proposals/{id}/lines")
+  @Operation(operationId = "listApPaymentProposalLines", summary = "Factures d'une proposition : retenues, et écartées avec leur raison (V627)")
+  public JsonNode paymentProposalLines(@PathVariable UUID id) {
+    return sql.list("SELECT l.*, (SELECT jsonb_build_object('invoice_number', i.invoice_number, 'invoice_date', i.invoice_date) FROM public.ap_invoices i WHERE i.id = l.invoice_id) AS invoice,"
+        + " (SELECT jsonb_build_object('name', s.name) FROM public.suppliers s WHERE s.id = l.supplier_id) AS supplier"
+        + " FROM public.ap_payment_proposal_lines l WHERE l.proposal_id = ? ORDER BY l.due_date, l.id", id);
+  }
+
+  @GetMapping("/payment-proposals/{id}/transfers")
+  @Operation(operationId = "listApPaymentTransfers", summary = "Virements d'une proposition approuvée, un par fournisseur (V627)")
+  public JsonNode paymentTransfers(@PathVariable UUID id) {
+    return sql.list("SELECT * FROM public.ap_payment_transfers WHERE proposal_id = ? ORDER BY line_number", id);
+  }
+
+  @GetMapping("/transfer-formats")
+  @Operation(operationId = "listApTransferFormats", summary = "Modèles de fichier de virements, avec les comptes bancaires qui les utilisent (V628)")
+  public JsonNode transferFormats() {
+    return sql.list("SELECT f.*, (SELECT coalesce(jsonb_agg(jsonb_build_object('bank_account_id', a.bank_account_id)), '[]') FROM public.ap_transfer_format_accounts a WHERE a.format_id = f.id) AS accounts"
+        + " FROM public.ap_transfer_formats f ORDER BY f.code");
   }
 
   @GetMapping("/invoice-batches")

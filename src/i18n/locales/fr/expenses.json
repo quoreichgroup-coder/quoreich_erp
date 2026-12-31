@@ -39,6 +39,7 @@
     "close_empty": "Aucun contrôle à afficher.",
     "close_nothing": "Rien à signaler.",
     "close_unposted_note": "Notes approuvées non comptabilisées",
+    "close_straddling_note": "Notes à cheval sur le mois suivant",
     "close_unpaid_note": "Notes comptabilisées non remboursées",
     "close_stale_advance": "Avances anciennes non apurées",
     "close_level_off": "Contrôle désactivé : la clôture du grand livre ne regarde pas les notes de frais.",
@@ -78,7 +79,13 @@
     "setting_stale": "Avance ancienne à partir de (jours)",
     "setting_empty_off": "vide = désactivé",
     "settings_save": "Enregistrer",
-    "settings_readonly": "Modification réservée au droit « expenses.settings »."
+    "settings_readonly": "Modification réservée au droit « expenses.settings ».",
+    "setting_beneficiary_separation": "Bénéficiaire séparé",
+    "setting_beneficiary_separation_hint": "Le salarié d'une note ou d'une avance ne l'approuve pas et ne se la paie pas, même si un collègue l'a saisie.",
+    "kind_advance_refund": "Restitution d'avance annulée",
+    "cancel_refund": "Annuler la restitution du {{date}} ({{amount}})",
+    "cancel_refund_title": "Annuler la restitution de l'avance {{number}}",
+    "cancel_refund_desc": "L'encaissement et son écriture sont contre-passés. L'avance retrouve ce montant dans son solde."
   },
   "shared": {
     "purchases": "Achats et fournisseurs",
@@ -165,7 +172,8 @@
     "unit_km": "km",
     "unit_day": "jour",
     "unit_night": "nuit",
-    "unit_meal": "repas"
+    "unit_meal": "repas",
+    "refund_cancelled": "Restitution annulée"
   },
   "dashboard": {
     "stage_submitted": "En approbation",
@@ -281,6 +289,7 @@
     "confirm_bulk_post": "Comptabiliser {{n}} note(s) à la date du jour ?",
     "bulk_posted": "note(s) comptabilisée(s)",
     "select_all": "Sélectionner toutes les notes",
+    "col_actions": "Actions",
     "col_level_entry": "Niveau / écriture",
     "select_row": "Sélectionner {{number}}",
     "advance_amount": "Montant de l'avance",
