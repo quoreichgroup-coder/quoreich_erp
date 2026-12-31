@@ -33,4 +33,4 @@
 
 ## Suite
 
-Lot 5 : prévisions, rapports et recette.
+Lot 5 : [prévisions et rapports](83-crm-previsions-rapports.md).
