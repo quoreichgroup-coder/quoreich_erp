@@ -2249,7 +2249,7 @@
             {
               "path": "/crm/reporting",
               "name": "Rapports",
-              "desc": "Funnel commercial et prévision pondérée"
+              "desc": "Prévision par mois et par responsable, gagné et perdu par motif, portefeuille par étape"
             },
             {
               "path": "/crm/control",
@@ -2298,6 +2298,10 @@
             {
               "type": "p",
               "text": "Un agent voit le montant de ses propres affaires. Les totaux sont en devise de la société et indiquent combien de montants n'ont pas été comptés."
+            },
+            {
+              "type": "p",
+              "text": "« Rapports » donne la prévision par mois et par responsable, les affaires gagnées et perdues sur une période, et le portefeuille par étape. Chaque ligne ouvre les affaires qu'elle compte, avec le même total. Une affaire en cours dont la date de clôture est passée apparaît dans « Date dépassée » : mettez sa date à jour."
             }
           ]
         }

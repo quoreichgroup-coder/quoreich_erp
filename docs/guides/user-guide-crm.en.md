@@ -32,6 +32,16 @@
 - Once a quotation exists, the amount and currency come from it.
 - Totals are in the company currency. “Hidden amount” or “without an exchange rate” states what is not counted. To add a missing rate, use the currency settings.
 
+## Forecast and results
+
+“Reports” has three tabs. The owner filter applies to all three.
+
+- **Forecast**: open opportunities by expected closing month and by owner. The weighted value takes the probability into account. “Past date” shows the opportunities whose date needs review.
+- **Won and lost**: opportunities closed in the chosen period, win rate, lost reasons and results by owner.
+- **By stage**: all opportunities that are not archived, stage by stage.
+
+Click a row: the list opens on the opportunities it counts, with the same total. “Remove this filter” returns to the full list. CSV, Excel and PDF export the table on screen.
+
 ## Settings (CRM administrator)
 
 **CRM → Settings → Sales rules**: win on order, quotation required to win, loss reason, colleagues' opportunities, quotation validity. Below, roles are assigned by choosing a member. One person cannot be both Agent and Manager.
