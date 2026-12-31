@@ -9,8 +9,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Users, Target, TrendingUp, Trophy, ArrowRight } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { useCrmContacts, useCrmOpportunities } from "@/hooks/use-crm-data";
-import { CRM_STAGES, isClosedStage, pipelineTotals } from "@/lib/crm-roles";
+import { useCrmContacts, useCrmLists, useCrmOpportunities } from "@/hooks/use-crm-data";
+import { pipelineTotals } from "@/lib/crm-roles";
+import { isClosedStage } from "@/lib/crm-lists";
 import { PipelineAmount } from "@/components/crm/PipelineAmount";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { formatNumber } from "@/lib/locale-format";
@@ -20,7 +21,8 @@ import { tr } from "@/i18n";
 const fmt = (n: number) => formatNumber(Math.round(n));
 
 export default function CrmDashboard() {
-  const { t } = useTranslation("crm");
+  useTranslation("crm");
+  const { label, stageColumns } = useCrmLists();
   const base = useTenantCurrency();
   const { data: contacts = [] } = useCrmContacts();
   const { data: all } = useCrmOpportunities();
@@ -32,11 +34,12 @@ export default function CrmDashboard() {
   const closed = opps.filter((o) => isClosedStage(o.stage));
   const winRate = closed.length === 0 ? 0 : (won.length / closed.length) * 100;
 
-  const byStage = useMemo(() => CRM_STAGES.map((stage) => ({
-    stage: t(`stage.${stage}`),
+  const byStage = useMemo(() => stageColumns(opps.map((o) => o.stage)).map((stage) => ({
+    code: stage,
+    stage: label("stage", stage),
     count: opps.filter((o) => o.stage === stage).length,
     value: pipelineTotals(opps.filter((o) => o.stage === stage)).total,
-  })), [opps, t]);
+  })), [opps, label, stageColumns]);
 
   return (
     <PageShell>
@@ -49,10 +52,10 @@ export default function CrmDashboard() {
         />
 
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-          <KpiCard icon={Users} label={tr("crm:contacts.breadcrumb")} value={fmt(contacts.length)} />
-          <KpiCard icon={Target} label={tr("crm:dashboard.open_pipeline")} value={<PipelineAmount totals={open} amount={open.total} currency={base} />} />
-          <KpiCard icon={TrendingUp} label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
-          <KpiCard icon={Trophy} label={tr("crm:dashboard.win_rate")} value={`${winRate.toFixed(0)} %`} />
+          <KpiCard icon={Users} label={tr("crm:contacts.breadcrumb")} to="/crm/contacts" value={fmt(contacts.length)} />
+          <KpiCard icon={Target} to="/crm/opportunities?state=open" label={tr("crm:dashboard.open_pipeline")} value={<PipelineAmount totals={open} amount={open.total} currency={base} />} />
+          <KpiCard icon={TrendingUp} to="/crm/opportunities?state=open" label={tr("crm:dashboard.weighted")} value={<PipelineAmount totals={open} amount={open.weighted} currency={base} />} />
+          <KpiCard icon={Trophy} to="/crm/opportunities?state=closed" label={tr("crm:dashboard.win_rate")} value={`${winRate.toFixed(0)} %`} />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
@@ -75,10 +78,11 @@ export default function CrmDashboard() {
             <CardHeader className="py-2"><CardTitle className="text-xs">{tr("crm:dashboard.breakdown")}</CardTitle></CardHeader>
             <CardContent className="space-y-1.5">
               {byStage.map((s) => (
-                <div key={s.stage} className="flex flex-wrap items-center justify-between text-[11px] border-b pb-1">
-                  <span>{s.stage}</span>
+                <Link key={s.code} to={`/crm/opportunities?stage=${encodeURIComponent(s.code)}&state=${isClosedStage(s.code) ? "closed" : "open"}`}
+                  className="flex min-h-11 items-center justify-between gap-2 rounded border-b px-1 text-xs hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-8">
+                  <span className="min-w-0 break-words">{s.stage}</span>
                   <Badge variant="outline" className="text-[10px]">{s.count}</Badge>
-                </div>
+                </Link>
               ))}
               <Button asChild size="sm" variant="outline" className="w-full h-7 text-[11px] mt-2">
                 <Link to="/crm/opportunities">{tr("crm:dashboard.full_pipeline")} <ArrowRight className="w-3 h-3 ml-1" /></Link>
@@ -91,15 +95,17 @@ export default function CrmDashboard() {
   );
 }
 
-function KpiCard({ icon: Icon, label, value }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode }) {
+function KpiCard({ icon: Icon, label, value, to }: { icon: React.ComponentType<{ className?: string }>; label: string; value: React.ReactNode; to: string }) {
   return (
-    <Card>
-      <CardContent className="py-3">
-        <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
-          <Icon className="w-3 h-3" /> {label}
-        </div>
-        <div className="text-lg font-semibold mt-1">{value}</div>
-      </CardContent>
-    </Card>
+    <Link to={to} className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Card className="h-full transition hover:border-primary">
+        <CardContent className="py-3">
+          <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+            <Icon className="w-3 h-3" /> {label}
+          </div>
+          <div className="text-lg font-semibold mt-1">{value}</div>
+        </CardContent>
+      </Card>
+    </Link>
   );
 }

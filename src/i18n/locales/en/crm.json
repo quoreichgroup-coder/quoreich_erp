@@ -39,7 +39,8 @@
     "probability_pct": "Probability %",
     "expected_close": "Expected close",
     "transactions": "Transactions",
-    "close": "Close"
+    "close": "Close",
+    "number": "Number"
   },
   "stage": {
     "lead": "Lead",
@@ -79,7 +80,9 @@
     "table": "Contacts to import",
     "line": "Line",
     "errors": "Errors",
-    "create_locked": "Action locked — role required to create."
+    "create_locked": "Action locked — role required to create.",
+    "error_source": "Unknown source: {{source}}",
+    "error_existing_email": "Email already used by {{name}}"
   },
   "audit": {
     "masked_fields": "Masked fields (“view_sensitive” role required): {{fields}}.",
@@ -89,7 +92,8 @@
     "granted": "Granted",
     "revoked": "Revoked",
     "change": "Change",
-    "export_locked": "Export locked — “export” role required (CRM Manager, Auditor or Admin)."
+    "export_locked": "Export locked — “export” role required (CRM Manager, Auditor or Admin).",
+    "deleted_opportunity": "Deleted opportunity"
   },
   "quote": {
     "number": "Quotation {{number}}",
@@ -145,21 +149,20 @@
     "opportunity_reopened": "Opportunity reopened",
     "settings_saved": "CRM settings saved",
     "opportunity_closed": "Lost or archived opportunity: reopen it before creating a quotation",
-    "valid_until_in_past": "The quotation validity date has already passed"
+    "valid_until_in_past": "The quotation validity date has already passed",
+    "list_saved": "List saved",
+    "contact_refused": "Contact not found or insufficient right",
+    "customer_proposed": "Customer sent for validation",
+    "proposal_decided": "Proposal processed",
+    "contacts_merged": "Contacts merged",
+    "contact_anonymized": "Contact anonymized"
   },
   "contacts": {
-    "pdf_subtitle_one": "{{count}} contact · filter: {{filter}}",
-    "pdf_subtitle_other": "{{count}} contacts · filter: {{filter}}",
-    "pdf_search": " · search: {{search}}",
-    "selected_one": "{{count}} selected",
-    "selected_other": "{{count}} selected",
     "confirm_bulk_delete_one": "Delete {{count}} contact?",
     "confirm_bulk_delete_other": "Delete {{count}} contacts?",
-    "page_summary_one": "{{count}} contact · page {{page}} / {{total}}",
-    "page_summary_other": "{{count}} contacts · page {{page}} / {{total}}",
     "title": "CRM contacts",
     "breadcrumb": "Contacts",
-    "description": "Search, filter and manage your contact base. Actions are subject to the CRM RBAC matrix.",
+    "description": "Search, complete and link your contacts to their customers.",
     "search": "Search name, email, company, phone…",
     "filter_status": "Filter by status",
     "all_statuses": "All statuses",
@@ -177,11 +180,19 @@
     "change_status": "Change status",
     "change_status_placeholder": "Change status…",
     "delete_selection": "Delete selection",
-    "previous": "Prev.",
-    "next": "Next",
     "edit_contact": "Edit contact",
     "full_name": "Full name *",
-    "position": "Job title"
+    "position": "Job title",
+    "owner": "Sales rep",
+    "filter_owner": "Filter by sales rep",
+    "all_owners": "All sales reps",
+    "assign": "Assign to…",
+    "duplicates_one": "{{count}} email is used by several contacts.",
+    "duplicates_other": "{{count}} emails are used by several contacts.",
+    "show_duplicates": "Show duplicates",
+    "show_all": "Show all contacts",
+    "no_match": "No contact matches the search or filters.",
+    "delete_named": "Delete {{name}}"
   },
   "status": {
     "active": "Active",
@@ -202,11 +213,13 @@
     "preview_export_hint": "Preview & export",
     "preview_export": "Export preview",
     "title": "CRM control & audit",
-    "description": "History of role assignments, stage changes and assignments. CSV/PDF exports gated by export + view_sensitive.",
+    "description": "History of roles, stage changes and assignments. Exporting requires the export right; without access to sensitive data, names are masked.",
     "roles_log": "CRM role audit log",
     "no_movement": "No activity.",
     "stage_changes": "Stage changes and assignments",
-    "no_change": "No changes."
+    "no_change": "No changes.",
+    "search": "Search the log…",
+    "no_match": "No entry matches the search or filters."
   },
   "dashboard": {
     "breadcrumb": "Dashboard",
@@ -222,21 +235,16 @@
   "opportunities": {
     "count_one": "{{count}} opportunity",
     "count_other": "{{count}} opportunities",
-    "selected_one": "{{count}} selected",
-    "selected_other": "{{count}} selected",
     "confirm_archive_one": "Archive {{count}} opportunity?",
     "confirm_archive_other": "Archive {{count}} opportunities?",
     "error_amount": "The amount must be zero or a positive number.",
     "error_probability": "The probability must be a whole number between 0 and 100.",
     "pdf_title": "CRM pipeline",
-    "currency_short": "Cur.",
-    "close_short": "Close",
     "breadcrumb": "Opportunities",
-    "title": "Opportunity pipeline",
-    "description": "Drag a card to change its stage, subject to your rights. Click to see the details. Totals are in the company currency.",
+    "title": "Opportunities",
+    "description": "Pipeline: drag a card to change its stage. List: sort and filter. Click an opportunity to open its record. Totals are in the company currency.",
     "filter_label": "Filter by conversion",
-    "filter_placeholder": "Filter by conversion…",
-    "all": "All opportunities",
+    "all": "Quotation: all",
     "with_quote": "With quotation created",
     "with_order": "With sales order",
     "without_conversion": "Not converted",
@@ -262,7 +270,23 @@
     "create": "Create opportunity",
     "new_owner": "New owner",
     "lost_reason_prompt": "Why was the opportunity lost?",
-    "closed_locked": "Closed opportunity: reopen it from its record before changing the stage."
+    "closed_locked": "Closed opportunity: reopen it from its record before changing the stage.",
+    "search": "Search name, number, customer, contact, owner…",
+    "filter_state": "Filter by state",
+    "state_all": "State: all",
+    "state_open": "In progress",
+    "state_closed": "Closed",
+    "state_archived": "Archived",
+    "filter_stage": "Filter by stage",
+    "all_stages": "Stage: all",
+    "view": "Layout",
+    "view_board": "Pipeline",
+    "view_list": "List",
+    "no_match": "No opportunity matches the search or filters.",
+    "empty": "No opportunities.",
+    "customer_or_contact": "Customer or contact",
+    "all_owners": "Owner: all",
+    "filter_owner": "Filter by owner"
   },
   "reminders": {
     "tab_todo": "To do ({{n}})",
@@ -281,7 +305,14 @@
     "breadcrumb": "Reminders and activities",
     "title": "Activity reminders",
     "description": "Track your CRM activity reminders by status. An activity past its due date is marked as overdue.",
-    "done_plural": "Done"
+    "done_plural": "Done",
+    "search": "Search subject, opportunity, contact…",
+    "linked": "Opportunity or contact",
+    "filter_assignee": "Filter by assignee",
+    "all_assignees": "Everyone",
+    "no_match": "No reminder matches the search or filters.",
+    "completed_at": "Completed on",
+    "mark_done_named": "Mark as done: {{name}}"
   },
   "reporting": {
     "pdf_subtitle_one": "Total: {{count}} opportunity · {{amount}} {{currency}}",
@@ -327,10 +358,6 @@
     "status_closed": "Closed",
     "new_activity": "New activity",
     "new_activity_type": "New activity type",
-    "type_task": "Task",
-    "type_call": "Call",
-    "type_meeting": "Meeting",
-    "type_note": "Note",
     "subject": "Subject…",
     "add": "Add",
     "reminder_due": "Reminder due date (optional)",
@@ -364,7 +391,9 @@
     "quoted_notice": "A quotation exists: the amount and currency come from it.",
     "reassign_right": "Only the opportunity owner or a sales manager can reassign it.",
     "not_convertible": "A lost or archived opportunity cannot be converted.",
-    "delete_quoted": "This opportunity has a quotation: archive it, it cannot be deleted."
+    "delete_quoted": "This opportunity has a quotation: archive it, it cannot be deleted.",
+    "lost_detail": "Details (optional)",
+    "open_contact": "Open the contact record"
   },
   "preview": {
     "rows_one": "{{count}} row",
@@ -459,6 +488,98 @@
     "quote_validity_days": "Quotation validity (days)",
     "days_range": "Between 1 and 365 days.",
     "save": "Save the rules",
-    "unavailable": "The sales rules could not be read."
+    "unavailable": "The sales rules could not be read.",
+    "unique_contact_email": "One email per contact",
+    "unique_contact_email_help": "Refuses a second contact with the same email, on entry and on import."
+  },
+  "source": {
+    "referral": "Referral",
+    "customer": "Existing customer",
+    "website": "Website",
+    "phone": "Inbound call",
+    "event": "Trade show or event",
+    "partner": "Partner",
+    "other": "Other"
+  },
+  "lost_reason": {
+    "price": "Price",
+    "competitor": "Competitor chosen",
+    "no_budget": "No budget",
+    "deadline": "Lead time too long",
+    "no_answer": "No answer from customer",
+    "other": "Other"
+  },
+  "lists": {
+    "title": "Company lists",
+    "help": "A value already in use cannot be deleted: deactivate it. “Won” and “Lost” can only be renamed.",
+    "stage": "Stages",
+    "source": "Sources",
+    "lost_reason": "Loss reasons",
+    "activity_type": "Activity types",
+    "new_value": "new value",
+    "label": "Label {{n}}",
+    "probability": "Probability of {{name}}",
+    "active": "{{name}}: active",
+    "up": "Move {{name}} up",
+    "down": "Move {{name}} down",
+    "remove": "Delete {{name}}",
+    "add": "Add",
+    "save": "Save list",
+    "error_label": "Every value needs a label.",
+    "error_duplicate": "Two values have the same label.",
+    "error_probability": "Probability is a whole number between 0 and 100.",
+    "error_active": "Keep at least one active value (one open stage for stages).",
+    "unavailable": "CRM lists could not be loaded. Reload the page.",
+    "numbering": "Opportunity numbers (AFF-…) are set up in",
+    "numbering_link": "Document numbering"
+  },
+  "customer": {
+    "label": "Customer",
+    "prospect": "Prospect",
+    "search": "Search for a customer",
+    "none_found": "No customer found.",
+    "refine": "{{shown}} of {{n}} customers: refine the search.",
+    "propose": "Propose as customer",
+    "propose_again": "Change the customer proposal",
+    "propose_title": "Propose a new customer",
+    "propose_help": "Someone who manages customer records will validate this proposal.",
+    "send": "Send for validation",
+    "name": "Customer name *",
+    "email": "Email",
+    "phone": "Phone",
+    "address": "Address",
+    "tax_id": "Tax number",
+    "note": "Note for validation",
+    "payment_terms": "Payment term (days)",
+    "credit_limit": "Credit limit ({{currency}})"
+  },
+  "proposals": {
+    "tab": "Customers to validate ({{n}})",
+    "empty": "No customer to validate.",
+    "unavailable": "The proposals could not be read.",
+    "right_required": "Validation requires the right to manage customer records.",
+    "from": "Contact: {{contact}} · proposed by {{by}} on {{date}}",
+    "matches": "Looks like: {{names}}",
+    "process": "Process",
+    "process_named": "Process {{name}}",
+    "dialog_title": "Proposed customer: {{name}}",
+    "dialog_help": "The contact {{contact}} and their open opportunities without a customer will be linked to the chosen customer.",
+    "decision": "Decision",
+    "create": "Create the customer record",
+    "link": "Link to an existing customer",
+    "reject": "Reject",
+    "reason": "Reason for rejection *"
+  },
+  "merge": {
+    "action": "Merge",
+    "title": "Merge {{n}} contacts",
+    "keep": "Record to keep",
+    "help": "Choose the record to keep. It receives the opportunities, the activities and any missing values. The other records are deleted.",
+    "submit": "Merge"
+  },
+  "anonymize": {
+    "action": "Anonymize",
+    "ask": "Anonymize “{{name}}”? The name, contact details, notes and activity text will be erased and cannot be recovered. Opportunities remain. Give the reason:",
+    "done": "Anonymized contact: the record can no longer be changed."
   }
 }

@@ -7,8 +7,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Download, FileDown } from "lucide-react";
-import { useCrmOpportunities, useMyCrmRoles } from "@/hooks/use-crm-data";
-import { CRM_STAGES, actionTooltip, pipelineTotals } from "@/lib/crm-roles";
+import { useCrmLists, useCrmOpportunities, useMyCrmRoles } from "@/hooks/use-crm-data";
+import { actionTooltip, pipelineTotals } from "@/lib/crm-roles";
 import { PipelineAmount } from "@/components/crm/PipelineAmount";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { formatNumber } from "@/lib/locale-format";
@@ -20,16 +20,17 @@ import { tr } from "@/i18n";
 export default function CrmReporting() {
   const { t } = useTranslation("crm");
   const perms = useMyCrmRoles();
+  const { label, stageColumns } = useCrmLists();
   const base = useTenantCurrency();
   const { data: all } = useCrmOpportunities();
   const opps = useMemo(() => (all ?? []).filter((o) => o.status !== "archived"), [all]);
   const amount = (n: number) => formatNumber(Math.round(n));
 
-  const funnel = useMemo(() => CRM_STAGES.map((s) => {
+  const funnel = useMemo(() => stageColumns(opps.map((o) => o.stage)).map((s) => {
     const rows = opps.filter((o) => o.stage === s);
     const sums = pipelineTotals(rows);
-    return { stage: t(`stage.${s}`), count: rows.length, value: sums.total, weighted: sums.weighted, sums };
-  }), [opps, t]);
+    return { code: s, stage: label("stage", s), count: rows.length, value: sums.total, weighted: sums.weighted, sums };
+  }), [opps, label, stageColumns]);
   const totals = useMemo(() => ({ count: opps.length, ...pipelineTotals(opps) }), [opps]);
   // Un export dit aussi ce qui manque à ses totaux.
   const missing = [
@@ -96,7 +97,7 @@ export default function CrmReporting() {
               </TableHeader>
               <TableBody>
                 {funnel.map((f) => (
-                  <TableRow key={f.stage} className="text-xs">
+                  <TableRow key={f.code} className="text-xs">
                     <TableCell>{f.stage}</TableCell>
                     <TableCell className="text-right">{f.count}</TableCell>
                     <TableCell className="text-right font-mono"><PipelineAmount totals={f.sums} amount={f.value} currency={base} /></TableCell>

@@ -2319,7 +2319,7 @@
             {
               "path": "/crm/settings",
               "name": "Settings",
-              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity) and roles"
+              "desc": "Sales rules (win on order, quotation required, loss reason, colleagues' opportunities, quotation validity), company lists (stages, sources, loss reasons, activity types) and roles"
             }
           ]
         }
@@ -2338,6 +2338,14 @@
                 "In the record, “Conversion” tab: choose the customer, check the lines and VAT, then convert to a quotation. The quotation keeps the opportunity's currency, and the opportunity amount then follows the quotation.",
                 "The confirmed order moves the opportunity to “Won”. A lost opportunity requires a reason."
               ]
+            },
+            {
+              "type": "p",
+              "text": "In “Contacts”, one email belongs to one person. “Propose as customer” sends the prefilled record to the “Customers to validate” tab, where an authorised person creates it, links it to an existing customer or rejects it. “Merge” combines duplicates and “Anonymize” erases a person without touching their opportunities."
+            },
+            {
+              "type": "p",
+              "text": "Opportunities are shown as a pipeline or a list, with search and filters. The page address keeps the open opportunity: copy it to send it to a colleague. From the dashboard, a figure or a stage opens the matching list."
             },
             {
               "type": "p",

@@ -10,7 +10,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** CRM, lot 1 (V620 à V622) : valeurs, montants, journaux, devis en devise, affaire gagnée à la commande, isolation des sociétés. */
+/** CRM, lots 1 à 3 (V620 à V622, V710 à V713) : valeurs, montants, journaux, devis en devise, affaire gagnée à la commande, isolation des sociétés. */
 class CrmChaineFiableIT {
   private static final String DB = "qerp_it_crm_chaine_fiable";
 
@@ -24,11 +24,27 @@ class CrmChaineFiableIT {
   @Test
   @DisplayName("de l'affaire à la commande : règles tenues par la base, sous le rôle de l'API")
   void chaineFiable() throws IOException, SQLException {
+    play("crm-chaine-fiable.sql");
+  }
+
+  @Test
+  @DisplayName("listes et numéros propres à chaque société (V710, V711)")
+  void parametres() throws IOException, SQLException {
+    play("crm-parametres.sql");
+  }
+
+  @Test
+  @DisplayName("contacts uniques, client proposé puis validé, fusion et anonymisation (V712, V713)")
+  void contactsEtClients() throws IOException, SQLException {
+    play("crm-contacts-clients.sql");
+  }
+
+  private static void play(String scenario) throws IOException, SQLException {
     try (var connection = DriverManager.getConnection(PostgresFixture.urlOf(DB), PostgresFixture.API_USER, PostgresFixture.API_PASSWORD);
          var statement = connection.createStatement()) {
       connection.setAutoCommit(false);
       statement.execute("SET LOCAL plpgsql.check_asserts=on");
-      statement.execute(script("crm-chaine-fiable.sql"));
+      statement.execute(script(scenario));
       connection.rollback();
     }
   }

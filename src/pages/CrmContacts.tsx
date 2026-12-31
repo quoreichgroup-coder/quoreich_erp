@@ -3,97 +3,88 @@ import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { PageShell } from "@/components/PageShell";
 import { Breadcrumb } from "@/components/Breadcrumb";
+import { BulkBar, SelectAllHead, SelectCell, useSelection } from "@/components/BulkSelection";
+import { ExportMenu } from "@/components/ExportMenu";
 import { GuidanceBanner } from "@/components/GuidanceBanner";
+import { LedgerList, text } from "@/components/ledger-grid";
+import { ListSearch, MissingDocument } from "@/components/ListSearch";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-
-import { Textarea } from "@/components/ui/textarea";
-import { Search, Plus, Trash2, Download, FileDown, Upload, X } from "lucide-react";
-import { useCrmContacts, useUpsertContact, useDeleteContact, useBulkUpdateContacts, useBulkDeleteContacts, useMyCrmRoles, type CrmContact } from "@/hooks/use-crm-data";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ContactDialog } from "@/components/crm/ContactDialog";
+import { CustomerProposals } from "@/components/crm/CustomerProposals";
+import { MergeContactsDialog } from "@/components/crm/MergeContactsDialog";
+import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
+import { useAuth } from "@/contexts/AuthContext";
+import { useAddress } from "@/hooks/use-address";
+import { Merge, Plus, Trash2, Upload } from "lucide-react";
+import { useCrmContacts, useCrmCustomers, useCustomerProposals, useDeleteContact, useMemberName, useBulkUpdateContacts, useBulkDeleteContacts, useCrmLists, useMyCrmRoles, type CrmContact } from "@/hooks/use-crm-data";
 import { actionTooltip } from "@/lib/crm-roles";
-import { exportToCSV } from "@/lib/csv-export";
-import { exportToPDF } from "@/lib/pdf-export";
+import { matchesText } from "@/lib/search-text";
+import { exportTable, type ExportFormat } from "@/lib/table-export";
 import CrmContactsImportDialog from "@/components/CrmContactsImportDialog";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 
-const PAGE_SIZE = 15;
+const STATUSES = ["active", "inactive", "archived"] as const;
+const idOf = (c: CrmContact) => c.id;
+const emailKey = (c: Pick<CrmContact, "email">) => c.email?.trim().toLowerCase() ?? "";
+const duplicateEmails = (contacts: CrmContact[]) => {
+  const seen = new Set<string>();
+  return new Set(contacts.map(emailKey).filter((email) => email && (seen.has(email) || !seen.add(email))));
+};
 
 export default function CrmContacts() {
   useTranslation("crm");
   const perms = useMyCrmRoles();
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [page, setPage] = useState(1);
-  const [open, setOpen] = useState(false);
-  const [editing, setEditing] = useState<Partial<CrmContact> | null>(null);
+  const [status, setStatus] = useState("all");
+  const [owner, setOwner] = useState<string | null>(null);
+  const [onlyDuplicates, setOnlyDuplicates] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [merging, setMerging] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [address, setAddress] = useAddress();
+  const openId = address.get("contact");
+  const { user } = useAuth();
 
-  const { data: contacts = [], isLoading } = useCrmContacts(search);
-  const upsert = useUpsertContact();
+  const { data: contacts = [], isLoading, isFetching } = useCrmContacts();
+  const { data: customers = [] } = useCrmCustomers();
+  const { data: { proposals } = { proposals: [] } } = useCustomerProposals();
+  const memberName = useMemberName();
+  const customerNames = useMemo(() => new Map(customers.map((c) => [c.id, c.name])), [customers]);
+  const customerName = (id: string | null) => (id && customerNames.get(id)) || "";
+  const { label: listLabel } = useCrmLists();
   const del = useDeleteContact();
   const bulkUpdate = useBulkUpdateContacts();
   const bulkDelete = useBulkDeleteContacts();
 
+  // Doublons d'avant la règle « un e-mail, un contact » : montrés pour être fusionnés.
+  const duplicates = useMemo(() => duplicateEmails(contacts), [contacts]);
   const filtered = useMemo(
-    () => contacts.filter((c) => statusFilter === "all" ? true : c.status === statusFilter),
-    [contacts, statusFilter],
+    () => contacts.filter((c) => (status === "all" || c.status === status) && (!owner || c.owner_id === owner) && (!onlyDuplicates || duplicates.has(emailKey(c)))
+      && matchesText(search, [c.full_name, c.email, c.company, c.phone, c.customer_id && customerNames.get(c.customer_id)]))
+      .sort((a, b) => onlyDuplicates ? emailKey(a).localeCompare(emailKey(b)) : 0),
+    [contacts, status, owner, onlyDuplicates, duplicates, search, customerNames],
   );
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const allPageSelected = pageRows.length > 0 && pageRows.every((contact) => selected.has(contact.id));
+  const opened = contacts.find((c) => c.id === openId);
+  const sel = useSelection(filtered, idOf);
+  const ids = sel.chosen.map(idOf);
+  const done = { onSuccess: sel.clear };
+  const statusLabel = (c: CrmContact) => tr(`crm:status.${c.status}`);
 
-  function selectPage(checked: boolean) {
-    setSelected((previous) => {
-      const next = new Set(previous);
-      pageRows.forEach(({ id }) => checked ? next.add(id) : next.delete(id));
-      return next;
-    });
-  }
-
-  function handleSave() {
-    if (!editing?.full_name?.trim()) return;
-    upsert.mutate(editing as CrmContact, {
-      onSuccess: () => { setOpen(false); setEditing(null); },
-    });
-  }
-
-  function handleExportCsv() {
+  function download(format: ExportFormat, rows: CrmContact[]) {
     if (!perms.canExport) return;
-    exportToCSV(
-      filtered.map((c) => ({
-        name: c.full_name, company: c.company ?? "", email: c.email ?? "",
-        phone: c.phone ?? "", status: c.status, source: c.source ?? "",
-      })),
-      [
-        { key: "name", header: tr("crm:shared.name") }, { key: "company", header: tr("crm:shared.company") },
-        { key: "email", header: tr("crm:shared.email") }, { key: "phone", header: tr("crm:shared.phone") },
-        { key: "status", header: tr("crm:shared.status") }, { key: "source", header: tr("crm:shared.source") },
-      ],
-      `crm-contacts-${new Date().toISOString().slice(0, 10)}.csv`,
-    );
-  }
-
-  function handleExportPdf() {
-    if (!perms.canExport) return;
-    exportToPDF({
-      filename: `crm-contacts-${new Date().toISOString().slice(0, 10)}.pdf`,
-      title: tr("crm:contacts.title"),
-      subtitle: `${tr("crm:contacts.pdf_subtitle", { count: filtered.length, filter: statusFilter })}${search ? tr("crm:contacts.pdf_search", { search }) : ""}`,
-      columns: [
-        { key: "full_name", header: tr("crm:shared.name") }, { key: "company", header: tr("crm:shared.company") },
-        { key: "email", header: tr("crm:shared.email") }, { key: "phone", header: tr("crm:shared.phone") },
-        { key: "status", header: tr("crm:shared.status") },
-      ],
-      rows: filtered as unknown as Record<string, unknown>[],
-    });
+    exportTable(format, rows.map((c) => ({
+      name: c.full_name, company: c.company ?? "", customer: customerName(c.customer_id), email: c.email ?? "", phone: c.phone ?? "",
+      owner: memberName(c.owner_id), status: statusLabel(c), source: listLabel("source", c.source),
+    })), [
+      { key: "name", header: tr("crm:shared.name") }, { key: "company", header: tr("crm:shared.company") }, { key: "customer", header: tr("crm:customer.label") },
+      { key: "email", header: tr("crm:shared.email") }, { key: "phone", header: tr("crm:shared.phone") }, { key: "owner", header: tr("crm:contacts.owner") },
+      { key: "status", header: tr("crm:shared.status") }, { key: "source", header: tr("crm:shared.source") },
+    ], `crm-contacts-${new Date().toISOString().slice(0, 10)}`, tr("crm:contacts.title"));
   }
 
   return (
@@ -106,169 +97,94 @@ export default function CrmContacts() {
           description={tr("crm:contacts.description")}
         />
 
+        <MissingDocument requested={openId} found={Boolean(opened)} reading={isFetching} />
+        <Tabs value={address.get("tab") === "proposals" ? "proposals" : "contacts"} onValueChange={(tab) => setAddress({ tab: tab === "proposals" ? tab : null })}>
+        <TabsList>
+          <TabsTrigger value="contacts" className="text-xs">{tr("crm:contacts.breadcrumb")}</TabsTrigger>
+          <TabsTrigger value="proposals" className="text-xs">{tr("crm:proposals.tab", { n: proposals.length })}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="proposals"><Card><CardContent className="p-3"><CustomerProposals /></CardContent></Card></TabsContent>
+        <TabsContent value="contacts">
         <Card>
-          <CardContent className="p-3 space-y-3">
-            <div className="flex flex-col md:flex-row gap-2 md:items-center">
-              <div className="relative flex-1">
-                <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-                <Input aria-label={tr("crm:contacts.search")}
-                  placeholder={tr("crm:contacts.search")}
-                  value={search}
-                  onChange={(e) => { setSearch(e.target.value); setPage(1); setSelected(new Set()); }}
-                  className="pl-7 h-8 text-xs"
-                />
-              </div>
-              <Select value={statusFilter} onValueChange={(v) => { setStatusFilter(v); setPage(1); setSelected(new Set()); }}>
-                <SelectTrigger aria-label={tr("crm:contacts.filter_status")} className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+          <ListSearch value={search} onChange={setSearch} label={tr("crm:contacts.search")}>
+            <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger aria-label={tr("crm:contacts.filter_status")} className="h-9 w-full min-w-0 text-xs sm:w-40"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">{tr("crm:contacts.all_statuses")}</SelectItem>
-                  <SelectItem value="active">{tr("crm:contacts.filter_active")}</SelectItem>
-                  <SelectItem value="inactive">{tr("crm:contacts.filter_inactive")}</SelectItem>
-                  <SelectItem value="archived">{tr("crm:contacts.filter_archived")}</SelectItem>
+                  {STATUSES.map((s) => <SelectItem key={s} value={s}>{tr(`crm:contacts.filter_${s}`)}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <Button
-                size="sm" variant="outline" className="h-8 text-xs"
-                disabled={!perms.canExport}
-                title={actionTooltip(perms, "export", tr("crm:shared.export_csv"))}
-                onClick={handleExportCsv}
-              >
-                <Download className="w-3.5 h-3.5 mr-1" /> CSV
-              </Button>
-              <Button
-                size="sm" variant="outline" className="h-8 text-xs"
-                disabled={!perms.canExport}
-                title={actionTooltip(perms, "export", tr("crm:shared.export_pdf"))}
-                onClick={handleExportPdf}
-              >
-                <FileDown className="w-3.5 h-3.5 mr-1" /> PDF
-              </Button>
-              <Button
-                size="sm" variant="outline" className="h-8 text-xs"
-                disabled={!perms.canCreate}
-                title={actionTooltip(perms, "create", tr("crm:contacts.import_csv"))}
-                onClick={() => setImportOpen(true)}
-              >
-                <Upload className="w-3.5 h-3.5 mr-1" /> {tr("crm:contacts.import")}
-              </Button>
-              <Button
-                size="sm" className="h-8 text-xs"
-                disabled={!perms.canCreate}
-                title={actionTooltip(perms, "create", tr("crm:contacts.new_contact"))}
-                onClick={() => { setEditing({ status: "active", tags: [] }); setOpen(true); }}
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" /> {tr("crm:contacts.new")}
+              <TeamMemberSelect label={tr("crm:contacts.filter_owner")} value={owner} onChange={setOwner} emptyLabel={tr("crm:contacts.all_owners")} className="h-9 w-full min-w-0 text-xs sm:w-44" />
+            </div>
+            <Button size="sm" variant="outline" className="h-9 text-xs" disabled={!perms.canCreate} title={actionTooltip(perms, "create", tr("crm:contacts.import_csv"))} onClick={() => setImportOpen(true)}>
+              <Upload aria-hidden className="w-3.5 h-3.5 mr-1" /> {tr("crm:contacts.import")}
+            </Button>
+            <Button size="sm" className="h-9 text-xs" disabled={!perms.canCreate} title={actionTooltip(perms, "create", tr("crm:contacts.new_contact"))} onClick={() => setCreating(true)}>
+              <Plus aria-hidden className="w-3.5 h-3.5 mr-1" /> {tr("crm:contacts.new")}
+            </Button>
+          </ListSearch>
+
+          {(duplicates.size > 0 || onlyDuplicates) && (
+            <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs" role="status">
+              <span className="text-warning">{tr("crm:contacts.duplicates", { count: duplicates.size })}</span>
+              <Button size="sm" variant="link" className="h-7 px-0 text-xs" onClick={() => setOnlyDuplicates((v) => !v)}>
+                {tr(onlyDuplicates ? "crm:contacts.show_all" : "crm:contacts.show_duplicates")}
               </Button>
             </div>
+          )}
 
-            <div className="overflow-x-auto rounded border">
-              <Table aria-label={tr("crm:contacts.title")} className="min-w-[640px]">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-9">
-                      <Checkbox checked={allPageSelected} onCheckedChange={(checked) => selectPage(checked === true)} aria-label={tr("crm:contacts.select_page")} />
-                    </TableHead>
-                    <TableHead className="text-[11px]">{tr("crm:shared.name")}</TableHead>
-                    <TableHead className="text-[11px]">{tr("crm:shared.company")}</TableHead>
-                    <TableHead className="text-[11px]">{tr("crm:shared.email")}</TableHead>
-                    <TableHead className="text-[11px]">{tr("crm:shared.phone")}</TableHead>
-                    <TableHead className="text-[11px]">{tr("crm:shared.status")}</TableHead>
-                    <TableHead className="text-[11px] w-24"></TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {isLoading ? (
-                    <TableRow><TableCell colSpan={7} className="text-center text-xs py-6 text-muted-foreground">{tr("crm:shared.loading")}</TableCell></TableRow>
-                  ) : pageRows.length === 0 ? (
-                    <TableRow><TableCell colSpan={7} className="text-center text-xs py-6 text-muted-foreground">{tr("crm:contacts.empty")}</TableCell></TableRow>
-                  ) : pageRows.map((c) => (
-                    <TableRow key={c.id} className="text-xs cursor-pointer" onClick={() => { if (perms.canEdit) { setEditing(c); setOpen(true); } }}>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Checkbox checked={selected.has(c.id)} onCheckedChange={(checked) => setSelected((previous) => { const next = new Set(previous); if (checked) next.add(c.id); else next.delete(c.id); return next; })} aria-label={tr("crm:shared.select_named", { name: c.full_name })} />
-                      </TableCell>
-                      <TableCell className="font-medium">{c.full_name}{c.position ? <span className="text-muted-foreground"> · {c.position}</span> : null}</TableCell>
-                      <TableCell>{c.company ?? "—"}</TableCell>
-                      <TableCell>{c.email ?? "—"}</TableCell>
-                      <TableCell>{c.phone ?? "—"}</TableCell>
-                      <TableCell><Badge variant="outline" className="text-[10px]">{c.status}</Badge></TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Button aria-label={actionTooltip(perms, "delete", tr("crm:shared.delete"))}
-                          size="icon" variant="ghost" className="h-7 w-7"
-                          disabled={!perms.canDelete}
-                          title={actionTooltip(perms, "delete", tr("crm:shared.delete"))}
-                          onClick={async () => { if ((await appConfirm(tr("crm:contacts.confirm_delete")))) del.mutate(c.id); }}
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-
-            {selected.size > 0 && (
-              <div className="flex flex-wrap items-center gap-2 rounded border border-primary p-2 text-xs">
-                <Badge variant="default" className="text-[11px]">{tr("crm:contacts.selected", { count: selected.size })}</Badge>
-                <Select onValueChange={(status) => bulkUpdate.mutate({ ids: [...selected], patch: { status } }, { onSuccess: () => setSelected(new Set()) })}>
-                  <SelectTrigger aria-label={tr("crm:contacts.change_status_label")} className="h-7 w-44 text-[11px]" disabled={!perms.canEdit || bulkUpdate.isPending} title={actionTooltip(perms, "edit", tr("crm:contacts.change_status"))}><SelectValue placeholder={tr("crm:contacts.change_status_placeholder")} /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">{tr("crm:status.active")}</SelectItem><SelectItem value="inactive">{tr("crm:status.inactive")}</SelectItem><SelectItem value="archived">{tr("crm:status.archived")}</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={!perms.canDelete || bulkDelete.isPending} title={actionTooltip(perms, "delete", tr("crm:contacts.delete_selection"))} onClick={async () => { if ((await appConfirm(tr("crm:contacts.confirm_bulk_delete", { count: selected.size })))) bulkDelete.mutate([...selected], { onSuccess: () => setSelected(new Set()) }); }}>
-                  <Trash2 className="mr-1 h-3 w-3" /> {tr("crm:shared.delete")}
-                </Button>
-                <Button size="sm" variant="ghost" className="h-7 text-[11px]" onClick={() => setSelected(new Set())}><X className="mr-1 h-3 w-3" /> {tr("common:table.clear")}
-                </Button>
-              </div>
+          <BulkBar count={ids.length} onClear={sel.clear} testId="crm-contacts-bulk">
+            <Select value="" onValueChange={(next) => bulkUpdate.mutate({ ids, patch: { status: next } }, done)}>
+              <SelectTrigger aria-label={tr("crm:contacts.change_status_label")} className="h-8 w-full text-xs sm:w-44" disabled={!perms.canEdit || bulkUpdate.isPending} title={actionTooltip(perms, "edit", tr("crm:contacts.change_status"))}><SelectValue placeholder={tr("crm:contacts.change_status_placeholder")} /></SelectTrigger>
+              <SelectContent>{STATUSES.map((s) => <SelectItem key={s} value={s}>{tr(`crm:status.${s}`)}</SelectItem>)}</SelectContent>
+            </Select>
+            <TeamMemberSelect label={tr("crm:contacts.assign")} placeholder={tr("crm:contacts.assign")} value={null} disabled={!perms.canEdit || bulkUpdate.isPending} className="h-8 w-full text-xs sm:w-44"
+              onChange={(owner_id) => bulkUpdate.mutate({ ids, patch: { owner_id } }, done)} />
+            {ids.length > 1 && (
+              <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!perms.canEdit || !perms.canDelete} title={actionTooltip(perms, "delete", tr("crm:merge.action"))} onClick={() => setMerging(true)}>
+                <Merge aria-hidden className="mr-1 h-3 w-3" /> {tr("crm:merge.action")}
+              </Button>
             )}
+            <Button size="sm" variant="outline" className="h-8 text-xs" disabled={!perms.canDelete || bulkDelete.isPending} title={actionTooltip(perms, "delete", tr("crm:contacts.delete_selection"))}
+              onClick={async () => { if (await appConfirm(tr("crm:contacts.confirm_bulk_delete", { count: ids.length }))) bulkDelete.mutate(ids, done); }}>
+              <Trash2 aria-hidden className="mr-1 h-3 w-3" /> {tr("crm:shared.delete")}
+            </Button>
+          </BulkBar>
 
-            <div className="flex flex-wrap items-center justify-between text-[11px] text-muted-foreground">
-              <span>{tr("crm:contacts.page_summary", { count: filtered.length, page, total: totalPages })}</span>
-              <div className="flex flex-wrap gap-1">
-                <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={page <= 1} onClick={() => { setPage((p) => p - 1); setSelected(new Set()); }}>{tr("crm:contacts.previous")}</Button>
-                <Button size="sm" variant="outline" className="h-7 text-[11px]" disabled={page >= totalPages} onClick={() => { setPage((p) => p + 1); setSelected(new Set()); }}>{tr("crm:contacts.next")}</Button>
-              </div>
-            </div>
-          </CardContent>
+          {isLoading ? <p className="py-6 text-center text-xs text-muted-foreground">{tr("crm:shared.loading")}</p>
+            : <LedgerList<CrmContact> id="crm-contacts" rows={filtered} scope={[search, status, owner, onlyDuplicates].join("|")} rowKey={idOf} rowTestId="crm-contact-row" label={tr("crm:contacts.title")}
+              empty={tr(contacts.length ? "crm:contacts.no_match" : "crm:contacts.empty")} onRow={(c) => setAddress({ contact: c.id })} onFilter={sel.clear}
+              tools={(rows) => <div className="px-3 pb-2"><ExportMenu size="sm" variant="outline" className="h-9 text-xs" disabled={!perms.canExport || rows.length === 0} title={actionTooltip(perms, "export", tr("crm:shared.export_csv"))} onPick={(format) => download(format, rows)}>CSV</ExportMenu></div>}
+              heads={(_all, page) => ({ select: <SelectAllHead sel={sel} pageIds={page.map(idOf)} label={tr("crm:contacts.select_page")} /> })}
+              columns={[
+                { key: "select", label: "", kind: "selection", pin: "start", render: (c) => <SelectCell sel={sel} id={c.id} label={tr("crm:shared.select_named", { name: c.full_name })} /> },
+                text("name", tr("crm:shared.name"), (c) => c.full_name, { kind: "primary", cellClassName: "font-medium",
+                  cell: (c) => <><button type="button" className="text-left hover:underline focus-visible:underline [overflow-wrap:anywhere]">{c.full_name}</button>{c.position && <span className="text-muted-foreground"> · {c.position}</span>}</> }),
+                text("company", tr("crm:shared.company"), (c) => c.company),
+                { key: "customer", label: tr("crm:customer.label"), text: (c) => customerName(c.customer_id) || (c.anonymized_at ? "—" : tr("crm:customer.prospect")) },
+                text("email", tr("crm:shared.email"), (c) => c.email, { cellClassName: "max-md:[overflow-wrap:anywhere]" }),
+                text("phone", tr("crm:shared.phone"), (c) => c.phone, { cellClassName: "md:whitespace-nowrap" }),
+                text("owner", tr("crm:contacts.owner"), (c) => memberName(c.owner_id), { filter: "values" }),
+                { key: "status", label: tr("crm:shared.status"), filter: "values", text: statusLabel, cell: (c) => <Badge variant="outline">{statusLabel(c)}</Badge> },
+                { key: "actions", label: tr("crm:shared.action"), kind: "actions", pin: "end", cell: (c) => (
+                  <Button aria-label={tr("crm:contacts.delete_named", { name: c.full_name })} size="icon" variant="ghost" className="h-8 w-8" disabled={!perms.canDelete} title={actionTooltip(perms, "delete", tr("crm:shared.delete"))}
+                    onClick={async (e) => { e.stopPropagation(); if (await appConfirm(tr("crm:contacts.confirm_delete"))) del.mutate(c.id); }}>
+                    <Trash2 aria-hidden className="w-3.5 h-3.5" />
+                  </Button>) },
+              ]} />}
         </Card>
+        </TabsContent>
+        </Tabs>
       </div>
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-[calc(100vw-1rem)] max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6">
-          <DialogHeader><DialogTitle className="text-sm">{editing?.id ? tr("crm:contacts.edit_contact") : tr("crm:contacts.new_contact")}</DialogTitle></DialogHeader>
-          <div className="space-y-2 text-xs">
-            <Field label={tr("crm:contacts.full_name")}><Input value={editing?.full_name ?? ""} onChange={(e) => setEditing((p) => ({ ...p, full_name: e.target.value }))} className="h-8 text-xs" /></Field>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label={tr("crm:shared.email")}><Input value={editing?.email ?? ""} onChange={(e) => setEditing((p) => ({ ...p, email: e.target.value }))} className="h-8 text-xs" /></Field>
-              <Field label={tr("crm:shared.phone")}><Input value={editing?.phone ?? ""} onChange={(e) => setEditing((p) => ({ ...p, phone: e.target.value }))} className="h-8 text-xs" /></Field>
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label={tr("crm:shared.company")}><Input value={editing?.company ?? ""} onChange={(e) => setEditing((p) => ({ ...p, company: e.target.value }))} className="h-8 text-xs" /></Field>
-              <Field label={tr("crm:contacts.position")}><Input value={editing?.position ?? ""} onChange={(e) => setEditing((p) => ({ ...p, position: e.target.value }))} className="h-8 text-xs" /></Field>
-            </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Field label={tr("crm:shared.status")}>
-                <Select value={editing?.status ?? "active"} onValueChange={(v) => setEditing((p) => ({ ...p, status: v }))}>
-                  <SelectTrigger aria-label={tr("crm:contacts.change_status_label")} className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="active">{tr("crm:status.active")}</SelectItem>
-                    <SelectItem value="inactive">{tr("crm:status.inactive")}</SelectItem>
-                    <SelectItem value="archived">{tr("crm:status.archived")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field label={tr("crm:shared.source")}><Input value={editing?.source ?? ""} onChange={(e) => setEditing((p) => ({ ...p, source: e.target.value }))} className="h-8 text-xs" /></Field>
-            </div>
-            <Field label={tr("crm:shared.notes")}><Textarea value={editing?.notes ?? ""} onChange={(e) => setEditing((p) => ({ ...p, notes: e.target.value }))} className="text-xs" rows={3} /></Field>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setOpen(false)}>{tr("common:actions.cancel")}</Button>
-            <Button size="sm" onClick={handleSave} disabled={upsert.isPending || !editing?.full_name?.trim() || (editing.id ? !perms.canEdit : !perms.canCreate)}>{tr("common:actions.save")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {(creating || opened) && (
+        <ContactDialog key={opened?.id ?? "new"} contact={opened ?? null} defaultOwner={user?.id ?? null} customers={customers}
+          proposed={proposals.some((p) => p.contact_id === opened?.id)} onClose={() => { setCreating(false); setAddress({ contact: null }); }} />
+      )}
+      {merging && sel.chosen.length > 1 && (
+        <MergeContactsDialog contacts={sel.chosen} customerName={customerName} onClose={(merged) => { setMerging(false); if (merged) sel.clear(); }} />
+      )}
 
       <CrmContactsImportDialog
         open={importOpen}
@@ -276,14 +192,5 @@ export default function CrmContacts() {
         canCreate={perms.canCreate}
       />
     </PageShell>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-[11px]">{label}</span>
-      {children}
-    </label>
   );
 }

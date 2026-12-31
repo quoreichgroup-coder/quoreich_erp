@@ -2319,7 +2319,7 @@
             {
               "path": "/crm/settings",
               "name": "Paramètres",
-              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis) et rôles"
+              "desc": "Règles de vente (gain à la commande, devis exigé, motif de perte, affaires des collègues, validité d'un devis), listes de la société (étapes, sources, motifs de perte, types d'activité) et rôles"
             }
           ]
         }
@@ -2338,6 +2338,14 @@
                 "Dans la fiche, onglet « Conversion » : choisissez le client, vérifiez les lignes et la TVA, puis « Convertir en devis ». Le devis garde la devise de l'affaire, et le montant de l'affaire suit ensuite celui du devis.",
                 "La commande confirmée passe l'affaire à « Gagné ». Une affaire perdue demande un motif."
               ]
+            },
+            {
+              "type": "p",
+              "text": "Dans « Contacts », un e-mail ne sert qu'à une personne. « Proposer comme client » envoie la fiche préremplie dans l'onglet « Clients à valider », où une personne habilitée la crée, la rattache à un client existant ou la refuse. « Fusionner » réunit des doublons et « Anonymiser » efface une personne sans toucher à ses affaires."
+            },
+            {
+              "type": "p",
+              "text": "Les opportunités se lisent en pipeline ou en liste, avec recherche et filtres. L'adresse de la page garde l'affaire ouverte : copiez-la pour l'envoyer à un collègue. Depuis le tableau de bord, un chiffre ou une étape ouvre la liste correspondante."
             },
             {
               "type": "p",

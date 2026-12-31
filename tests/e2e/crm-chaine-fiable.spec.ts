@@ -1,26 +1,28 @@
 import { expect, test, ALL_PERMISSIONS, type Page } from "./fixtures/test";
 import { E2E_USER_ID } from "./fixtures/session";
+import { crmLists } from "../../src/test/crm-lists";
 
 // CRM, lot 1 « Chaîne fiable » : l'écran suit les règles de la base (V620 à V622).
 const LONG = "Renouvellement du contrat de fourniture de matériels agricoles et industriels du Sahel";
-const base = { tenant_id: "t-1", contact_id: null, customer_id: "c1", converted_quotation_id: null, conversion_link_verified: false,
+const base = { tenant_id: "t-1", opportunity_number: "AFF-2026-00012", lost_reason_code: null, contact_id: null, customer_id: "c1", converted_quotation_id: null, conversion_link_verified: false,
   probability: 60, expected_close_date: "2027-01-31", owner_id: E2E_USER_ID, status: "open", notes: null, currency: "XOF", company_currency: "XOF",
   amount_visible: true, rate_missing: false, lost_reason: null, closed_at: null, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z" };
 const opportunities = () => [
   { ...base, id: "o-usd", name: LONG, stage: "proposal", amount: 10000, currency: "USD", base_amount: 6_000_000 },
   { ...base, id: "o-masquee", name: "Affaire d'un collègue", stage: "proposal", amount: null, base_amount: null, amount_visible: false, owner_id: "autre" },
   { ...base, id: "o-archivee", name: "Affaire archivée", stage: "proposal", status: "archived", amount: 999, base_amount: 999 },
-  { ...base, id: "o-perdue", name: "Affaire perdue", stage: "lost", status: "closed", probability: 0, amount: 500, base_amount: 500, lost_reason: "Prix trop élevé", closed_at: "2026-12-10T09:00:00Z" },
+  { ...base, id: "o-perdue", name: "Affaire perdue", stage: "lost", status: "closed", probability: 0, amount: 500, base_amount: 500, lost_reason_code: "price", lost_reason: "Trop élevé", closed_at: "2026-12-10T09:00:00Z" },
 ];
 
 async function seed(page: Page, calls: { name: string; args: any }[] = [], permissions = [...ALL_PERMISSIONS, "crm.settings", "sales.create"]) {
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions } }));
   await page.route("**/rest/v1/rpc/crm_opportunities_read", (r) => r.fulfill({ json: opportunities() }));
   await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, quote_validity_days: 45 } }));
+  await page.route("**/rest/v1/rpc/crm_lists_get", (r) => r.fulfill({ json: crmLists() }));
   await page.route("**/rest/v1/customers?*", (r) => r.fulfill({ json: [{ id: "c1", name: "Client Sahel" }] }));
   await page.route("**/rest/v1/tax_codes?*", (r) => r.fulfill({ json: [{ id: "tva", code: "TVA18", name: "TVA", rate: 18, gl_account_id: null, is_active: true, gl_accounts: null, exigibility: "debit", deferred_account_id: null, deferred: null }] }));
   for (const name of ["crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen", "convert_opportunity_to_quote", "crm_settings_save"]) {
-    await page.route(`**/rest/v1/rpc/${name}`, (r) => { calls.push({ name, args: r.request().postDataJSON() }); return r.fulfill({ json: name === "crm_opportunities_bulk" ? 1 : "ok" }); });
+    await page.route(`**/rest/v1/rpc/${name}`, async (r) => { calls.push({ name, args: r.request().postDataJSON() }); await new Promise((done) => setTimeout(done, 700)); return r.fulfill({ json: name === "crm_opportunities_bulk" ? 1 : "ok" }); });
   }
 }
 const open = async (page: Page, name: string) => {
@@ -38,7 +40,7 @@ for (const width of [1440, 768, 390, 320]) {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     const fits = async (what: string) => expect(await page.evaluate(() => document.documentElement.scrollWidth), what).toBeLessThanOrEqual(width);
-    await page.goto("/crm/opportunities");
+    await page.goto("/crm/opportunities?view=board");
     // Total converti, sans l'affaire archivée ; l'affaire masquée est annoncée, pas comptée pour zéro.
     await expect(columnTotal(page)).toBeVisible();
     await expect(page.getByText("1 montant masqué, non compté")).toBeVisible();
@@ -87,13 +89,18 @@ test("perte avec motif, affaire close verrouillée puis rouverte avec motif", as
   await dialog.getByRole("combobox").nth(1).click();
   await page.getByRole("option", { name: "Perdu" }).click();
   await expect(dialog.getByRole("button", { name: "Enregistrer" })).toBeDisabled();
-  await dialog.getByLabel("Motif de perte").fill("Prix");
+  await dialog.getByRole("combobox", { name: "Motif de perte" }).click();
+  await page.getByRole("option", { name: "Prix" }).click();
+  await dialog.getByLabel("Précision (facultative)").fill("10 % trop cher");
   await dialog.getByRole("button", { name: "Enregistrer" }).click();
-  await expect.poll(() => calls.at(-1)?.args).toEqual({ _data: { id: "o-usd", stage: "lost", probability: 0, lost_reason: "Prix" } });
+  await expect.poll(() => calls.at(-1)?.args).toEqual({ _data: { id: "o-usd", stage: "lost", probability: 0, lost_reason_code: "price", lost_reason: "10 % trop cher" } });
+  // Enregistré : plus rien à perdre, la fiche se ferme sans question.
+  await expect(dialog.getByRole("combobox", { name: "Motif de perte" })).toHaveCount(0);
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
 
   dialog = await open(page, "Affaire perdue");
-  await expect(dialog.getByTestId("crm-closed-notice")).toContainText("Motif : Prix trop élevé");
+  await expect(dialog.getByTestId("crm-closed-notice")).toContainText("Motif : Prix — Trop élevé");
   await expect(dialog.getByLabel("Nom")).toBeDisabled();
   await dialog.getByRole("button", { name: "Rouvrir l'affaire" }).click();
   const ask = page.getByRole("dialog", { name: "Compléter l’action" });

@@ -461,6 +461,10 @@
         "title": "Handover not received: {{line}} {{shift}}",
         "message": "The record of {{day}} has not been received by the next team."
       },
+      "crm_customer_to_validate": {
+        "title": "Customer to validate: {{customer}}",
+        "message": "The CRM proposes a new customer. Validate it, link it to an existing customer or reject it."
+      },
       "purchase_order_late": {
         "title": "Late order: {{number}}",
         "message": "{{supplier}} was due to deliver on {{day}}. Contact the supplier or reschedule the delivery."

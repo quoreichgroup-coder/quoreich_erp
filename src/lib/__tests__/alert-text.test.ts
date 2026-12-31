@@ -15,6 +15,11 @@ describe("alertes de la cloche", () => {
     expect(alertText({ ...stop, alert_type: "downtime_shift_to_approve", params: { line: "L1", shift: "J", day: "2026-12-28" } }, i18n.t).title).toBe("Shift record to approve: L1 J");
   });
 
+  it("traduit l'alerte d'un client proposé par le CRM", async () => {
+    await switchLanguage("en");
+    expect(alertText({ ...stop, alert_type: "crm_customer_to_validate", params: { customer: "Forages du Sahel" } }, i18n.t).title).toBe("Customer to validate: Forages du Sahel");
+  });
+
   it("compose les alertes d'achat et d'échéance dans la langue du lecteur", async () => {
     await switchLanguage("en");
     const late = { ...stop, alert_type: "purchase_order_late", link: "/procurement/transactions?tab=po&po=1", params: { number: "PO-1", supplier: "Shanghai Pumps", day: "2026-12-20" } };
