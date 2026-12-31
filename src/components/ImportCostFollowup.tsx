@@ -17,7 +17,7 @@ const fmt = (n: unknown) => formatNumber(Number(n || 0));
 
 export interface ImportAdjustment { id: string; type_label?: string; type?: { label: string }; description: string; amount: number; status: "pending" | "allocated"; allocation_date: string | null }
 
-/** Factures et avoirs arrivés après la répartition (V638). */
+/** Factures et avoirs arrivés après la répartition (V691). */
 export const useImportAdjustments = (fileId: string) => useImportData<ImportAdjustment[]>(["import-file-adjustments", fileId], `${P}/import-files/${fileId}/cost-adjustments`,
   () => db.from("import_file_adjustments").select("*, type:landed_cost_types(label)").eq("import_file_id", fileId).order("created_at"));
 

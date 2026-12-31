@@ -242,7 +242,7 @@ function ImportFileDetail({ file, canEdit, purchaseOrders, linked, section, onSe
   const adjustments = useImportAdjustments(id).data ?? [];
   const setStatus = useImportMutation(async (patch: { status: string; close_reason?: string }) => isApiEnabled() ? apiPatch(`${P}/import-files/${id}`, patch)
     : check(db.from("import_files").update(patch).eq("id", id).select("id")), t("import_files.file_status_updated"));
-  // Clore avec des frais non répartis demande un motif (V639).
+  // Clore avec des frais non répartis demande un motif (V692).
   const changeStatus = async (status: string) => {
     const unallocated = file.allocation_date ? adjustments.some((a) => a.status === "pending") : costRows.some((c) => c.capitalize && !c.is_estimate);
     if (status !== "closed" || !unallocated) return setStatus.mutate({ status });

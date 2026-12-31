@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "680";
+  private static final String DERNIERE_MIGRATION = "695";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -187,7 +187,7 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
-          // V637 à V642 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "import_file_adjustments", "import_file_adjustment_lines",
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_providers", "shipment_tracking_sources", "shipment_trackings",
@@ -474,7 +474,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
-          // V637 à V642 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "purchase_receipts_uninvoiced", "procurement_ledger_reconciliation", "import_cost_duplicates", "resolve_import_cost_duplicate", "allocate_import_adjustments", "import_costs_from_ap_credit_note", "import_files_to_allocate", "guard_receipt_cost", "freeze_receipt_cost", "po_line_receipt_cost", "purchase_document_entries",
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_options", "shipment_tracking_source_save", "shipment_tracking_start", "shipment_tracking_stop", "shipment_tracking_refresh", "shipment_tracking_claim", "shipment_tracking_store",
@@ -1119,7 +1119,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
-          // V637 à V642 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "import_file_adjustments/Lecture société", "import_file_adjustment_lines/Lecture société",
           // V656 — suivi automatique des conteneurs.
           "shipment_tracking_providers/Lecture commune", "shipment_trackings/Lecture société",
@@ -1530,7 +1530,7 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
-          // V637 à V642 — réceptions non facturées, frais d'import, cours de réception (audit 85).
+          // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "gr_lines/trg_guard_receipt_cost", "goods_receipts/trg_freeze_receipt_cost", "ap_credit_notes/trg_import_costs_from_ap_credit_note",
           // V653 à V655 — contrats fournisseurs et évaluation.
           "po_lines/trg_ab_po_line_contract",

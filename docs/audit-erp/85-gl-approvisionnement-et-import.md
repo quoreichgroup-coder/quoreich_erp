@@ -1,6 +1,8 @@
 # 85. Grand livre, Approvisionnement et dossiers d'import
 
-Date : 30/12/2026. Base : V680 avec les lots de l'audit 76 (V630 à V636). Aucun code modifié.
+Date : 30/12/2026. Base : V680 avec les lots de l'audit 76 (V630 à V636).
+
+R1 à R10 acceptées par le propriétaire le 30/12/2026. Codées en V690 à V695 (voir § 6). Pas en production.
 
 Chaque cas marqué « observé » a été joué en SQL dans une transaction annulée, sur une base d'essai locale.
 Société d'essai : « Comptoir du Sahel (import) », plan SYSCOHADA, 10 pompes à 1 000 et 5 moteurs à 2 000, soit 20 000 XOF.
@@ -23,7 +25,7 @@ Les factures y ont été approuvées directement, sans passer par la soumission.
 
 | # | Gravité | Constat | Preuve |
 |---|---|---|---|
-| A1 | Haute | Sans l'option 408, une réception non facturée entre au stock sans charge. Le résultat est trop élevé et la clôture ne le signale pas. | Observé : 311 = 20 000, 6031 = -20 000, aucun achat ; contrôles de décembre satisfaits |
+| A1 | Haute | Sans l'option 408, une réception non facturée entre au stock sans charge. Le résultat est trop élevé et la clôture ne le signale pas. | Observé : 311 = 20 000, 6031 = -20 000, aucun achat ; contrôles de décembre satisfaits. L'écran « Reçu non facturé » (V415) le montrait déjà ; la clôture ne le lisait pas |
 | A2 | Haute | Couper l'option 408 quand des réceptions attendent leur facture compte l'achat deux fois. Le 408 reste ouvert pour toujours. | Observé : 601 = 40 000 pour 20 000 d'achats, 408 = -20 000 |
 | A3 | Haute | Un frais réel saisi à la main, puis la facture du transitaire : le frais entre deux fois au coût. | Observé : 12 000 au dossier pour 6 000 facturés, stock 32 000 au lieu de 26 000 |
 | A4 | Haute | Un avoir du transitaire ne réduit pas le frais du dossier. | Observé : fret net 4 000, stock augmenté de 6 000 |
@@ -72,6 +74,35 @@ Correction attendue de la session Production : P2 au coût d'origine de l'entré
 
 ## 5. Non essayé
 
-Livraison partielle entre deux répartitions, commandes soldées (V618), unités d'achat (V651), contrats (V653, V654),
-articles en FIFO, transfert au grand livre sur demande, volume, parcours à l'écran.
-Ces cas entrent dans les essais des lots.
+Unités d'achat (V651) et contrats (V653, V654) dans un dossier d'import.
+
+## 6. Ce qui a été codé
+
+| Migration | Contenu | Corrections |
+|---|---|---|
+| V690 | Réceptions non facturées à la clôture, solde du 408 quelle que soit l'option, concordance du 408 | R1, R2, R3 |
+| V691 | Frais saisi puis facturé, avoir déduit, complément de répartition, coût de revient complété | R4, R5, R6 |
+| V692 | Date de répartition contrôlée, part 381 / 311, motif de clôture du dossier, contrôle de clôture | R7, R8 |
+| V693 | Section obligatoire à la soumission, anomalie « Section analytique obligatoire absente » | R9 |
+| V694 | Cours du jour de réception, coût figé sur la ligne de réception | R10 |
+| V695 | Écritures d'une réception, d'un retour et d'un dossier d'import | A14 |
+
+Les index manquants (A15) sont dans V690 à V692.
+Les numéros V637 à V642, annoncés d'abord, ont été abandonnés : sur une base neuve, ils passaient avant V650 à V656, qui redéfinissent les mêmes fonctions.
+
+Cas joués avec le résultat attendu : avoir avant et après répartition, facture tardive, frais en double, sortie entre deux répartitions,
+dépôt de consolidation puis arrivée, articles en FIFO, transfert au grand livre sur demande, deux réceptions en devise à deux cours,
+retour après facture partielle.
+
+| Mesure, base d'essai locale | Résultat |
+|---|---|
+| Réceptions non facturées, 20 000 réceptions | 0,14 s |
+| Étape de clôture, 20 000 réceptions | 0,44 s |
+| Anomalies du mois, 10 000 écritures sans section | 0,37 s |
+
+Règles à connaître :
+
+- Les réceptions déjà validées gardent le coût de la commande. Seules les suivantes prennent le cours du jour.
+- Sans cours connu au jour de réception, le cours de la commande reste.
+- La dernière facture d'une ligne solde tout son 408, sans reliquat de cours ni d'arrondi.
+- Une facture couverte par une réception engagée n'est pas refusée pour sa section : la charge est déjà passée.

@@ -1,4 +1,4 @@
--- V640 — audit 85, lot D (R9) : section analytique obligatoire sur les achats.
+-- V693 — audit 85, lot D (R9) : section analytique obligatoire sur les achats.
 --   La facture fournisseur sans section obligatoire est refusée à la soumission, avec la ligne en cause.
 --   Une réception engagée sans section est signalée dans les anomalies du grand livre, jamais bloquée.
 

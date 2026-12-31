@@ -1,4 +1,4 @@
--- V639 — audit 85, lot C : dates de répartition, marchandise en route et clôture des dossiers d'import.
+-- V692 — audit 85, lot C : dates de répartition, marchandise en route et clôture des dossiers d'import.
 --   R7 : la répartition ne précède pas la dernière réception ; elle débite le stock en route pour ce qui y est encore.
 --   R8 : un dossier qui a des frais non répartis se clôt avec un motif ; la clôture du mois cite les dossiers à répartir.
 
@@ -26,7 +26,7 @@ $o$       WHERE import_file_id = _file AND item_id = _i.item_id;
       UPDATE public.items
          SET average_cost$o$,
 $n$       WHERE import_file_id = _file AND item_id = _i.item_id;
-      -- Part encore en route, d'après les couches de chaque réception (V639).
+      -- Part encore en route, d'après les couches de chaque réception (V692).
       UPDATE public.import_file_allocations a SET transit_value = round(a.to_stock * p.ratio, 2)
         FROM (SELECT gl.id, coalesce(sum(y.qty_remaining) FILTER (WHERE w.kind IN ('consolidation', 'transit')), 0) / sum(y.qty_remaining) AS ratio
                 FROM _imp_lines l JOIN public.gr_lines gl ON gl.id = l.gr_line_id
@@ -54,7 +54,7 @@ $n$    SELECT i.account_set_id,z.role,-z.amount FROM public.import_file_allocati
 -- ─── R8 ───
 SELECT qerp_module_internal.patch_function('public.import_file_defaults()',
 $o$  IF OLD.status IN ('allocated', 'closed') AND NOT ($o$,
-$n$  -- Dossier clos sans répartition : il peut se rouvrir, son motif s'efface (V639).
+$n$  -- Dossier clos sans répartition : il peut se rouvrir, son motif s'efface (V692).
   IF OLD.status = 'closed' AND OLD.allocation_date IS NULL AND NEW.status NOT IN ('closed', 'allocated')
      AND (to_jsonb(NEW) - 'status' - 'close_reason') = (to_jsonb(OLD) - 'status' - 'close_reason') THEN
     NEW.close_reason := NULL; RETURN NEW;
@@ -109,7 +109,7 @@ $o$Approvisionnement → Contrôle → Reçu non facturé.', _n, _d, left(_txt, 
 $n$Approvisionnement → Contrôle → Reçu non facturé.', _n, _d, left(_txt, 200)) END;
   END IF;
 
-  -- 16. Frais d'import facturés non répartis (V639) : le coût du stock est incomplet. Étape absente si « off », module inactif ou aucun dossier.
+  -- 16. Frais d'import facturés non répartis (V692) : le coût du stock est incomplet. Étape absente si « off », module inactif ou aucun dossier.
   _mode := COALESCE((SELECT s.import_cost_close_control FROM public.procurement_settings s WHERE s.tenant_id = _tenant), 'warning');
   IF _mode <> 'off' AND public.company_module_active('Procurement') AND EXISTS (SELECT 1 FROM public.import_files f WHERE f.tenant_id = _tenant) THEN
     SELECT count(*), COALESCE(sum(u.amount), 0), string_agg(u.file_number, ', ' ORDER BY u.file_number) INTO _n, _d, _txt FROM public.import_files_to_allocate(_to) u;

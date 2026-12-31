@@ -1,4 +1,4 @@
--- V637 — audit 85, lot A : réceptions non facturées et compte des factures non parvenues.
+-- V690 — audit 85, lot A : réceptions non facturées et compte des factures non parvenues.
 --   R1 : la clôture signale la marchandise reçue dont l'achat n'est pas encore en charge (réglable par société).
 --   R2 : une réception engagée au compte des factures non parvenues se solde toujours par ce compte, même si l'option change.
 --   R3 : la concordance compare ce compte au détail des réceptions, à la date demandée.
@@ -14,16 +14,17 @@ $o$_s.approval_separation := 'author_and_editors';$o$,
 $n$_s.approval_separation := 'author_and_editors'; _s.uninvoiced_receipt_control := 'warning';$n$);
 
 -- Par commande et à une date : reçu net des retours, moins facturé approuvé ; « engaged » est déjà au compte 408.
+-- Droits du propriétaire, société de l'appelant seulement : la RLS ligne à ligne coûtait 6 ms par réception.
 -- Une facture entièrement créditée ne compte plus. Les factures sans ligne de commande se déduisent du total.
 CREATE FUNCTION public.purchase_receipts_uninvoiced(_as_of date)
 RETURNS TABLE(po_id uuid, po_number text, supplier_id uuid, supplier_name text, amount numeric, engaged numeric, uncharged numeric)
-LANGUAGE sql STABLE SET search_path TO 'public' AS $function$
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $function$
   WITH t AS (SELECT public.get_user_tenant_id(auth.uid()) AS id WHERE public.company_module_active('Procurement')),
   received AS (
-    SELECT gl.po_line_id, sum(gl.quantity_received) AS qty,
+    SELECT gl.po_line_id, sum(gl.quantity_received) AS qty, sum(gl.quantity_received * COALESCE(pl.unit_cost, 0)) AS value,
            COALESCE(sum(gl.quantity_received) FILTER (WHERE NOT EXISTS (SELECT 1 FROM public.grni_ledger k WHERE k.source = 'receipt' AND k.source_id = g.id AND k.po_line_id = gl.po_line_id)), 0) AS unbooked
       FROM public.goods_receipts g JOIN t ON t.id = g.tenant_id
-      JOIN public.gr_lines gl ON gl.gr_id = g.id
+      JOIN public.gr_lines gl ON gl.gr_id = g.id JOIN public.po_lines pl ON pl.id = gl.po_line_id
      WHERE g.status = 'completed' AND g.receipt_date <= _as_of AND gl.po_line_id IS NOT NULL GROUP BY 1
   ), returned AS (
     SELECT rl.po_line_id, sum(rl.quantity) AS qty FROM public.supplier_returns r JOIN t ON t.id = r.tenant_id
@@ -45,7 +46,7 @@ LANGUAGE sql STABLE SET search_path TO 'public' AS $function$
      WHERE e.entry_date <= _as_of GROUP BY 1
   ), orders AS (
     -- Une réception engagée à sa validation n'est jamais « absente des charges », quel que soit le cours ou l'arrondi.
-    SELECT pl.po_id, sum(round(x.rest * COALESCE(pl.unit_cost, 0), 2)) AS amount, sum(round(least(x.rest, r.unbooked) * COALESCE(pl.unit_cost, 0), 2)) AS uncharged
+    SELECT pl.po_id, sum(round(x.rest * r.value / nullif(r.qty, 0), 2)) AS amount, sum(round(least(x.rest, r.unbooked) * r.value / nullif(r.qty, 0), 2)) AS uncharged
       FROM received r JOIN public.po_lines pl ON pl.id = r.po_line_id
       LEFT JOIN returned b ON b.po_line_id = r.po_line_id LEFT JOIN invoiced v ON v.po_line_id = r.po_line_id
       CROSS JOIN LATERAL (SELECT greatest(r.qty - COALESCE(b.qty, 0) - COALESCE(v.qty, 0), 0) AS rest) x GROUP BY 1
@@ -65,7 +66,7 @@ $o$      FROM public.production_close_issues(_period) x;
 $n$      FROM public.production_close_issues(_period) x;
   END IF;
 
-  -- 15. Réceptions sans facture ni engagement (V637) : l'achat manque aux charges du mois. Étape absente si « off » ou module inactif.
+  -- 15. Réceptions sans facture ni engagement (V690) : l'achat manque aux charges du mois. Étape absente si « off » ou module inactif.
   _mode := COALESCE((SELECT s.uninvoiced_receipt_control FROM public.procurement_settings s WHERE s.tenant_id = _tenant), 'warning');
   IF _mode <> 'off' AND public.company_module_active('Procurement') THEN
     SELECT count(*), COALESCE(sum(u.uncharged), 0), string_agg(u.po_number, ', ' ORDER BY u.po_number) INTO _n, _d, _txt
@@ -123,7 +124,7 @@ SELECT qerp_module_internal.patch_function('public.gl_subledger_reconciliation(d
 $o$    FROM public.production_ledger_reconciliation(_as_of) w$o$,
 $n$    FROM public.production_ledger_reconciliation(_as_of) w
   UNION ALL
-  -- V637 : factures non parvenues (aucune ligne quand le module Approvisionnement est inactif ou le compte jamais utilisé).
+  -- V690 : factures non parvenues (aucune ligne quand le module Approvisionnement est inactif ou le compte jamais utilisé).
   SELECT q.area, q.label, q.subledger, q.ledger, q.difference, q.status, q.detail
     FROM public.procurement_ledger_reconciliation(_as_of) q$n$);
 

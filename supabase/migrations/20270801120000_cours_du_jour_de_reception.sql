@@ -1,4 +1,4 @@
--- V641 — audit 85, lot D (R10) : une réception en devise prend le cours du jour de réception.
+-- V694 — audit 85, lot D (R10) : une réception en devise prend le cours du jour de réception.
 --   Réglage par société : « receipt » (défaut) ou « order » (cours de la commande, comportement précédent).
 --   Le coût retenu est figé sur la ligne de réception ; stock, factures non parvenues, retours et dossiers d'import le lisent.
 --   Les réceptions déjà validées gardent le coût de la commande.
@@ -49,8 +49,7 @@ CREATE FUNCTION public.po_line_receipt_cost(_po_line uuid) RETURNS numeric LANGU
                      FROM public.gr_lines gl JOIN public.goods_receipts g ON g.id = gl.gr_id AND g.status = 'completed' WHERE gl.po_line_id = pl.id), pl.unit_cost)
     FROM public.po_lines pl WHERE pl.id = _po_line
 $function$;
-REVOKE ALL ON FUNCTION public.po_line_receipt_cost(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.po_line_receipt_cost(uuid) TO authenticated;
+REVOKE ALL ON FUNCTION public.po_line_receipt_cost(uuid) FROM PUBLIC, anon, authenticated;
 
 -- Stock.
 SELECT qerp_module_internal.patch_function('public.on_gr_completed()',
@@ -87,8 +86,7 @@ $o$sum(round(g.quantity_received * l.unit_cost, 2)) AS value$o$, $n$sum(round(g.
 SELECT qerp_module_internal.patch_function('qerp_module_internal.ap_missing_sections(uuid)',
 $o$round(l.quantity * COALESCE(pl.unit_cost, 0), 2)$o$, $n$round(l.quantity * COALESCE(public.po_line_receipt_cost(pl.id), 0), 2)$n$);
 SELECT qerp_module_internal.patch_function('public.purchase_receipts_uninvoiced(date)',
-$o$sum(round(x.rest * COALESCE(pl.unit_cost, 0), 2)) AS amount, sum(round(least(x.rest, r.unbooked) * COALESCE(pl.unit_cost, 0), 2)) AS uncharged$o$,
-$n$sum(round(x.rest * COALESCE(public.po_line_receipt_cost(pl.id), 0), 2)) AS amount, sum(round(least(x.rest, r.unbooked) * COALESCE(public.po_line_receipt_cost(pl.id), 0), 2)) AS uncharged$n$);
+$o$sum(gl.quantity_received * COALESCE(pl.unit_cost, 0)) AS value$o$, $n$sum(gl.quantity_received * COALESCE(gl.receipt_unit_cost, pl.unit_cost, 0)) AS value$n$);
 
 DO $do$
 DECLARE _def text;
@@ -99,10 +97,65 @@ BEGIN
   END IF;
   EXECUTE 'CREATE OR REPLACE VIEW public.import_file_cost_report WITH (security_invoker = true) AS '
     || replace(_def, 'gl.quantity_received * pl.unit_cost', 'gl.quantity_received * COALESCE(gl.receipt_unit_cost, pl.unit_cost)');
-  _def := pg_get_viewdef('public.purchase_received_not_invoiced_view'::regclass);
-  IF (length(_def) - length(replace(_def, 'pl.unit_cost,', ''))) / length('pl.unit_cost,') <> 1 THEN
-    RAISE EXCEPTION 'purchase_received_not_invoiced_view : définition inattendue';
-  END IF;
-  EXECUTE 'CREATE OR REPLACE VIEW public.purchase_received_not_invoiced_view WITH (security_invoker = true) AS '
-    || replace(_def, 'pl.unit_cost,', 'public.po_line_receipt_cost(pl.id) AS unit_cost,');
 END $do$;
+
+-- Reçu non facturé (V415) : même calcul, au coût moyen reçu de la ligne.
+CREATE OR REPLACE VIEW public.purchase_received_not_invoiced_view WITH (security_invoker = true) AS
+ WITH receptions AS (
+         SELECT l.po_line_id,
+            g.receipt_date,
+            sum(l.quantity_received) OVER (PARTITION BY l.po_line_id ORDER BY g.receipt_date, g.id, l.id) AS cumul,
+            sum(l.quantity_received) OVER w AS recu,
+            COALESCE(sum(l.quantity_received * l.receipt_unit_cost) OVER w, 0) AS valeur_au_cours_recu,
+            COALESCE(sum(l.quantity_received) FILTER (WHERE l.receipt_unit_cost IS NULL) OVER w, 0) AS au_cout_commande
+           FROM gr_lines l
+             JOIN goods_receipts g ON g.id = l.gr_id AND g.status = 'completed'::text
+          WHERE l.po_line_id IS NOT NULL
+          WINDOW w AS (PARTITION BY l.po_line_id)
+        ), couvert AS (
+         SELECT pl.id AS po_line_id,
+            pl.po_id,
+            pl.unit_cost,
+            po_line_returned(pl.id, false) + po_line_invoiced(pl.id) AS quantite
+           FROM po_lines pl
+          WHERE (EXISTS ( SELECT 1
+                   FROM receptions r
+                  WHERE r.po_line_id = pl.id))
+        ), lignes AS (
+         SELECT c_1.po_id,
+            (max(r.cumul) - c_1.quantite) * (max(r.valeur_au_cours_recu) + max(r.au_cout_commande) * c_1.unit_cost) / NULLIF(max(r.recu), 0) AS montant,
+            min(r.receipt_date) AS depuis
+           FROM couvert c_1
+             JOIN receptions r ON r.po_line_id = c_1.po_line_id AND r.cumul > c_1.quantite
+          GROUP BY c_1.po_id, c_1.po_line_id, c_1.quantite, c_1.unit_cost
+        ), commandes AS (
+         SELECT lignes.po_id,
+            sum(lignes.montant) AS montant,
+            min(lignes.depuis) AS depuis
+           FROM lignes
+          GROUP BY lignes.po_id
+        )
+ SELECT po.tenant_id,
+    po.id AS po_id,
+    po.po_number,
+    po.supplier_id,
+    s.name AS supplier_name,
+    po.order_date,
+    po.status,
+    c.depuis AS waiting_since,
+    CURRENT_DATE - c.depuis AS days_waiting,
+    COALESCE(ps.sla_gr_to_ap_days, 7) AS threshold_days,
+    (CURRENT_DATE - c.depuis) > COALESCE(ps.sla_gr_to_ap_days, 7) AS overdue,
+    round(c.montant - e.montant, 2) AS amount_to_invoice,
+    e.en_saisie AS invoices_in_entry
+   FROM commandes c
+     JOIN purchase_orders po ON po.id = c.po_id AND po.status <> 'cancelled'::text
+     LEFT JOIN suppliers s ON s.id = po.supplier_id
+     LEFT JOIN procurement_settings ps ON ps.tenant_id = po.tenant_id
+     CROSS JOIN LATERAL ( SELECT COALESCE(sum(i.subtotal) FILTER (WHERE (i.approval_status = ANY (ARRAY['submitted'::text, 'approved'::text])) AND i.status <> 'cancelled'::text AND NOT (EXISTS ( SELECT 1
+                   FROM ap_invoice_lines l
+                  WHERE l.invoice_id = i.id AND l.po_line_id IS NOT NULL))), 0::numeric) AS montant,
+            count(*) FILTER (WHERE (i.approval_status <> ALL (ARRAY['submitted'::text, 'approved'::text])) AND i.status <> 'cancelled'::text)::integer AS en_saisie
+           FROM ap_invoices i
+          WHERE i.po_id = po.id) e
+  WHERE round(c.montant - e.montant, 2) > 0::numeric AND ( SELECT company_module_active('AP'::text) AS company_module_active);

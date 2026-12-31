@@ -16,7 +16,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * V637 à V642 (audit 85) : réceptions non facturées à la clôture, compte 408 soldé, frais d'import facturés, avoirs et
+ * V690 à V695 (audit 85) : réceptions non facturées à la clôture, compte 408 soldé, frais d'import facturés, avoirs et
  * compléments, clôture d'un dossier, sections obligatoires, cours du jour de réception, écritures d'une pièce.
  * Chaque essai se déroule dans une transaction annulée à la fin.
  */

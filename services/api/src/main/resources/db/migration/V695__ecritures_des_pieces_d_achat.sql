@@ -1,4 +1,4 @@
--- V642 — audit 85, lot E : une réception, un retour fournisseur et un dossier d'import montrent leurs écritures.
+-- V695 — audit 85, lot E : une réception, un retour fournisseur et un dossier d'import montrent leurs écritures.
 -- Droits de l'appelant (RLS) : aucune écriture ni pièce d'une autre société.
 CREATE FUNCTION public.purchase_document_entries(_kind text, _id uuid)
 RETURNS TABLE(entry_id uuid, piece_number text, entry_date date, description text, status text, amount numeric)

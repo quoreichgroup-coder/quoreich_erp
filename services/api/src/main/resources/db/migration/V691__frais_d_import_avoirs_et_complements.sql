@@ -1,4 +1,4 @@
--- V638 — audit 85, lot B : les frais d'un dossier d'import suivent les factures et les avoirs du transitaire.
+-- V691 — audit 85, lot B : les frais d'un dossier d'import suivent les factures et les avoirs du transitaire.
 --   R4 : un frais saisi à la main et la facture du même type ne comptent pas deux fois : l'utilisateur choisit avant la répartition.
 --   R5 : un avoir réduit le frais tant que le dossier n'est pas réparti.
 --   R6 : après la répartition, factures et avoirs forment un complément. La part encore en stock va au coût, le reste en charge.
@@ -80,7 +80,7 @@ SELECT qerp_module_internal.patch_function('public.import_costs_from_ap_invoice(
 $o$  ON CONFLICT (ap_invoice_line_id) DO NOTHING;
   RETURN NULL;$o$,
 $n$  ON CONFLICT (ap_invoice_line_id) DO NOTHING;
-  -- Dossier déjà réparti : complément à répartir (V638).
+  -- Dossier déjà réparti : complément à répartir (V691).
   INSERT INTO public.import_file_adjustments (tenant_id, import_file_id, cost_type_id, ap_invoice_id, ap_invoice_line_id, description, amount)
   SELECT NEW.tenant_id, o.import_file_id, pl.landed_cost_type_id, NEW.id, l.id, 'Facture ' || NEW.invoice_number || ' — ' || l.description, l.net_amount
     FROM public.ap_invoice_lines l

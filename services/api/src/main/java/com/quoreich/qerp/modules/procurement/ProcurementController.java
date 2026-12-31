@@ -50,7 +50,7 @@ public class ProcurementController {
       // V654, V655 — contrats fournisseurs et évaluation.
       "contract_control", "alert_contract_days", "alert_contract_pct", "score_weight_delay", "score_weight_quantity", "score_weight_quality",
       "score_weight_price", "score_min_receipts", "score_good", "score_fair",
-      // V637, V639, V641 — clôture et cours de réception.
+      // V690, V692, V694 — clôture et cours de réception.
       "uninvoiced_receipt_control", "import_cost_close_control", "receipt_rate_basis");
   static final Set<String> SUPPLIER_ITEM = Set.of("supplier_id", "item_id", "supplier_ref", "unit_price", "unit_id", "currency", "lead_time_days",
       "min_order_qty", "order_multiple", "is_preferred", "valid_from", "valid_to", "active", "updated_at", "price_needs_confirmation");
@@ -402,32 +402,32 @@ public class ProcurementController {
   }
 
   @GetMapping("/import-files/{id}/cost-duplicates")
-  @Operation(operationId = "listImportCostDuplicates", summary = "Frais saisis à la main alors qu'une facture du même type est arrivée (V638)")
+  @Operation(operationId = "listImportCostDuplicates", summary = "Frais saisis à la main alors qu'une facture du même type est arrivée (V691)")
   public JsonNode importCostDuplicates(@PathVariable UUID id) {
     return sql.list("SELECT * FROM public.import_cost_duplicates(?)", id);
   }
 
   @PostMapping("/import-costs/{id}/resolve")
-  @Operation(operationId = "resolveImportCostDuplicate", summary = "Remplacer le frais saisi par la facture, ou garder les deux (V638)")
+  @Operation(operationId = "resolveImportCostDuplicate", summary = "Remplacer le frais saisi par la facture, ou garder les deux (V691)")
   public void resolveImportCostDuplicate(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
     sql.call("resolve_import_cost_duplicate", args("_id", id, "_replace", Boolean.TRUE.equals(b.get("replace"))));
   }
 
   @GetMapping("/import-files/{id}/cost-adjustments")
-  @Operation(operationId = "listImportCostAdjustments", summary = "Factures et avoirs de frais arrivés après la répartition du dossier (V638)")
+  @Operation(operationId = "listImportCostAdjustments", summary = "Factures et avoirs de frais arrivés après la répartition du dossier (V691)")
   public JsonNode importCostAdjustments(@PathVariable UUID id) {
     return sql.list("SELECT a.*, t.label AS type_label FROM public.import_file_adjustments a JOIN public.landed_cost_types t ON t.id = a.cost_type_id"
         + " WHERE a.import_file_id = ? ORDER BY a.created_at", id);
   }
 
   @PostMapping("/import-files/{id}/cost-adjustments/allocate")
-  @Operation(operationId = "allocateImportCostAdjustments", summary = "Répartir les compléments de frais d'un dossier déjà réparti (V638)")
+  @Operation(operationId = "allocateImportCostAdjustments", summary = "Répartir les compléments de frais d'un dossier déjà réparti (V691)")
   public JsonNode allocateImportCostAdjustments(@PathVariable UUID id, @RequestBody Map<String, Object> b) {
     return sql.call("allocate_import_adjustments", args("_file", id, "_date", b.getOrDefault("date", java.time.LocalDate.now().toString())));
   }
 
   @GetMapping("/documents/{kind}/{id}/entries")
-  @Operation(operationId = "listPurchaseDocumentEntries", summary = "Écritures d'une réception, d'un retour ou d'un dossier d'import (V642)")
+  @Operation(operationId = "listPurchaseDocumentEntries", summary = "Écritures d'une réception, d'un retour ou d'un dossier d'import (V695)")
   public JsonNode purchaseDocumentEntries(@PathVariable String kind, @PathVariable UUID id) {
     return sql.list("SELECT * FROM public.purchase_document_entries(?, ?)", kind, id);
   }

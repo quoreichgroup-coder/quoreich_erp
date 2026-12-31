@@ -11,7 +11,7 @@ import { formatDate, formatNumber } from "@/lib/locale-format";
 interface PurchaseEntry { entry_id: string; piece_number: string | null; entry_date: string; description: string | null; status: string; amount: number | string }
 type Props = { kind: "receipt" | "return" | "import_file"; id: string };
 
-/** Écritures du grand livre nées d'une réception, d'un retour fournisseur ou d'un dossier d'import (V642). */
+/** Écritures du grand livre nées d'une réception, d'un retour fournisseur ou d'un dossier d'import (V695). */
 export function PurchaseEntries(props: Props) {
   return <AccountingAccess><Entries {...props} /></AccountingAccess>;
 }

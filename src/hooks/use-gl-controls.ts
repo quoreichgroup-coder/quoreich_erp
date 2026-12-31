@@ -37,7 +37,7 @@ export const DISABLEABLE_CHECKS = ["LARGE_ENTRY", "DUPLICATE", "SOD", "BACKDATED
   "RECON_EXP_PAYABLE", "RECON_EXP_ADVANCES",
   // V635 : en-cours de production.
   "RECON_WIP",
-  // V637 et V640 : factures non parvenues, sections obligatoires sur les achats.
+  // V690 et V693 : factures non parvenues, sections obligatoires sur les achats.
   "RECON_GRNI", "MISSING_SECTION"] as const;
 
 export function useGlFindings(from: string, to: string) {
