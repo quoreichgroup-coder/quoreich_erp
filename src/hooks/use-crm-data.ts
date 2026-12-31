@@ -349,7 +349,13 @@ export type CrmSettings = {
   colleagues_visible: boolean;
   unique_contact_email: boolean;
   quote_validity_days: number;
+  /** Cartes de visite (V714) : proposées, informations montrées, site de la société. */
+  cards_enabled: boolean;
+  card_fields: CardField[];
+  card_website: string | null;
 };
+export const CARD_FIELDS = ["position", "phone", "email", "address", "website"] as const;
+export type CardField = (typeof CARD_FIELDS)[number];
 
 export function useCrmSettings() {
   const { data: tenantId } = useTenantId();
@@ -366,8 +372,41 @@ export function useSaveCrmSettings() {
     mutationFn: (input: Partial<CrmSettings>) => crmCall<CrmSettings>("crm_settings_save", { _data: input }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["crm-settings"] });
+      qc.invalidateQueries({ queryKey: ["crm-my-card"] });
       qc.invalidateQueries({ queryKey: ["crm-opportunities"] });
       toast.success(tr("crm:messages.settings_saved"));
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
+}
+
+// ───── Ma carte de visite (V714) ─────
+/** Une information que la société ne montre pas est absente. */
+export type MyCard = Partial<Record<CardField, string | null>> & {
+  full_name: string | null;
+  company: string;
+  fields: CardField[];
+  /** Faux : valeurs proposées par le système, à vérifier. */
+  saved: boolean;
+};
+
+export function useMyCard() {
+  const { data: tenantId } = useTenantId();
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["crm-my-card", tenantId, user?.id],
+    enabled: Boolean(tenantId && user),
+    queryFn: () => crmCall<MyCard>("crm_card_read"),
+  });
+}
+
+export function useSaveMyCard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Partial<Record<CardField, string>>) => crmCall<MyCard>("crm_card_save", { _data: input }),
+    onSuccess: () => {
+      toast.success(tr("crm:cards.saved"));
+      return qc.invalidateQueries({ queryKey: ["crm-my-card"] });
     },
     onError: (e: Error) => toast.error(e.message),
   });

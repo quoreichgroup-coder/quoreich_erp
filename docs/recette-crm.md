@@ -18,7 +18,10 @@
 | 10 | **Paramètres** : renommer une étape | Le nouveau nom est visible partout, et rien ne change dans une autre société | | |
 | 11 | **Rapports → Prévision** : noter un mois, puis cliquer dessus | La liste ouverte donne le même nombre et le même total | | |
 | 12 | **Rapports → Gagné et perdu** : exercice en cours | L'affaire du n° 5 est gagnée, celle du n° 6 est comptée sous son motif | | |
-| 13 | Refaire les n° 2, 6 et 11 au téléphone, puis en anglais | Même résultat | | |
+| 13 | **Contacts → Ma carte** : scanner le QR code avec un vrai téléphone, Android puis iPhone | Le contact proposé porte le bon nom, la société, le téléphone et l'e-mail | | |
+| 14 | **Scanner une carte** avec Chrome sur Android, puis avec un fichier .vcf | La fiche est préremplie ; rien n'est enregistré avant votre accord | | |
+| 15 | **Paramètres → Cartes de visite** : retirer le téléphone | Il disparaît des cartes de tous les membres | | |
+| 16 | Refaire les n° 2, 6 et 11 au téléphone, puis en anglais | Même résultat | | |
 
 ## À juger pendant le parcours
 

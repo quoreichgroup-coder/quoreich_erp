@@ -66,6 +66,17 @@ Every opportunity gets a number, for example AFF-2026-00012. Its format is set i
 - **Change the sales rep**: tick the contacts, then **Assign to…**.
 - **Anonymize**: erases the contact's name, details, notes and activity text. It cannot be undone. Opportunities remain: check their notes if the person is mentioned.
 
+## Business cards
+
+**CRM → Master data**:
+
+- **My card**: your name, your company and, when HR entered them, your job title and phone are already there. Check, correct, save.
+- **Share**: the other person scans the QR code with their phone camera and saves the contact. No Internet is needed. Use **Image** to print or send, **Contact file (.vcf)** to attach to a message.
+- **A contact's card**: open the record, then **QR code**. Notes are never included. Downloading needs the export right.
+- **Scan a card**: camera, image of a QR code or .vcf file. The record opens prefilled: check it, then save. If the email is already known, open the existing record.
+- **No camera**: it mostly works with Chrome on Android. On iPhone, ask for the .vcf file.
+- **Settings** (CRM administrator): **CRM → Settings → Business cards** to offer cards or not, choose the information shown and set the company website. The address comes from **Settings → Company**.
+
 ## Importing contacts
 
 An email already used in the company is reported before sending: that line is not imported.

@@ -14,13 +14,15 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ContactDialog } from "@/components/crm/ContactDialog";
+import { MyCardDialog } from "@/components/crm/MyCardDialog";
+import { ScanCardDialog } from "@/components/crm/ScanCardDialog";
 import { CustomerProposals } from "@/components/crm/CustomerProposals";
 import { MergeContactsDialog } from "@/components/crm/MergeContactsDialog";
 import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAddress } from "@/hooks/use-address";
-import { Merge, Plus, Trash2, Upload } from "lucide-react";
-import { useCrmContacts, useCrmCustomers, useCustomerProposals, useDeleteContact, useMemberName, useBulkUpdateContacts, useBulkDeleteContacts, useCrmLists, useMyCrmRoles, type CrmContact } from "@/hooks/use-crm-data";
+import { IdCard, Merge, Plus, ScanLine, Trash2, Upload } from "lucide-react";
+import { useCrmContacts, useCrmCustomers, useCustomerProposals, useDeleteContact, useMemberName, useBulkUpdateContacts, useBulkDeleteContacts, useCrmLists, useCrmSettings, useMyCrmRoles, type ContactInput, type CrmContact } from "@/hooks/use-crm-data";
 import { actionTooltip } from "@/lib/crm-roles";
 import { matchesText } from "@/lib/search-text";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
@@ -43,7 +45,8 @@ export default function CrmContacts() {
   const [status, setStatus] = useState("all");
   const [owner, setOwner] = useState<string | null>(null);
   const [onlyDuplicates, setOnlyDuplicates] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<ContactInput | null>(null);
+  const [card, setCard] = useState<"mine" | "scan" | null>(null);
   const [merging, setMerging] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [address, setAddress] = useAddress();
@@ -53,6 +56,7 @@ export default function CrmContacts() {
   const { data: contacts = [], isLoading, isFetching } = useCrmContacts();
   const { data: customers = [] } = useCrmCustomers();
   const { data: { proposals } = { proposals: [] } } = useCustomerProposals();
+  const { data: settings } = useCrmSettings();
   const memberName = useMemberName();
   const customerNames = useMemo(() => new Map(customers.map((c) => [c.id, c.name])), [customers]);
   const customerName = (id: string | null) => (id && customerNames.get(id)) || "";
@@ -117,10 +121,18 @@ export default function CrmContacts() {
               </Select>
               <TeamMemberSelect label={tr("crm:contacts.filter_owner")} value={owner} onChange={setOwner} emptyLabel={tr("crm:contacts.all_owners")} className="h-9 w-full min-w-0 text-xs sm:w-44" />
             </div>
+            {settings?.cards_enabled && <>
+              <Button size="sm" variant="outline" className="h-9 text-xs" onClick={() => setCard("mine")}>
+                <IdCard aria-hidden className="w-3.5 h-3.5 mr-1" /> {tr("crm:cards.mine")}
+              </Button>
+              <Button size="sm" variant="outline" className="h-9 text-xs" disabled={!perms.canCreate} title={actionTooltip(perms, "create", tr("crm:cards.scan"))} onClick={() => setCard("scan")}>
+                <ScanLine aria-hidden className="w-3.5 h-3.5 mr-1" /> {tr("crm:cards.scan")}
+              </Button>
+            </>}
             <Button size="sm" variant="outline" className="h-9 text-xs" disabled={!perms.canCreate} title={actionTooltip(perms, "create", tr("crm:contacts.import_csv"))} onClick={() => setImportOpen(true)}>
               <Upload aria-hidden className="w-3.5 h-3.5 mr-1" /> {tr("crm:contacts.import")}
             </Button>
-            <Button size="sm" className="h-9 text-xs" disabled={!perms.canCreate} title={actionTooltip(perms, "create", tr("crm:contacts.new_contact"))} onClick={() => setCreating(true)}>
+            <Button size="sm" className="h-9 text-xs" disabled={!perms.canCreate} title={actionTooltip(perms, "create", tr("crm:contacts.new_contact"))} onClick={() => setCreating({})}>
               <Plus aria-hidden className="w-3.5 h-3.5 mr-1" /> {tr("crm:contacts.new")}
             </Button>
           </ListSearch>
@@ -179,8 +191,14 @@ export default function CrmContacts() {
       </div>
 
       {(creating || opened) && (
-        <ContactDialog key={opened?.id ?? "new"} contact={opened ?? null} defaultOwner={user?.id ?? null} customers={customers}
-          proposed={proposals.some((p) => p.contact_id === opened?.id)} onClose={() => { setCreating(false); setAddress({ contact: null }); }} />
+        <ContactDialog key={opened?.id ?? "new"} contact={opened ?? null} prefill={creating && Object.keys(creating).length ? creating : undefined} defaultOwner={user?.id ?? null} customers={customers}
+          proposed={proposals.some((p) => p.contact_id === opened?.id)} onClose={() => { setCreating(null); setAddress({ contact: null }); }} />
+      )}
+      {card === "mine" && <MyCardDialog onClose={() => setCard(null)} />}
+      {card === "scan" && (
+        <ScanCardDialog existing={(email) => contacts.find((c) => email && emailKey(c) === emailKey({ email }))} onClose={() => setCard(null)}
+          onOpen={(id) => { setCard(null); setAddress({ contact: id }); }}
+          onCard={({ address, website, ...read }) => { setCard(null); setCreating({ ...read, notes: [address, website].filter(Boolean).join("\n") || null }); }} />
       )}
       {merging && sel.chosen.length > 1 && (
         <MergeContactsDialog contacts={sel.chosen} customerName={customerName} onClose={(merged) => { setMerging(false); if (merged) sel.clear(); }} />

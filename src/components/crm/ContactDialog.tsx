@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Building2, UserX } from "lucide-react";
+import { Building2, QrCode, UserX } from "lucide-react";
 import { appPrompt } from "@/lib/app-dialogs";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,19 +8,22 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { Textarea } from "@/components/ui/textarea";
+import { CardDialog } from "@/components/crm/CardDialog";
 import { CustomerPicker } from "@/components/crm/CustomerPicker";
 import { ProposeCustomerDialog } from "@/components/crm/ProposeCustomerDialog";
 import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
-import { useAnonymizeContact, useCrmLists, useMyCrmRoles, useUpsertContact, type ContactInput, type CrmContact, type CrmCustomer } from "@/hooks/use-crm-data";
+import { useAnonymizeContact, useCrmLists, useCrmSettings, useMyCrmRoles, useUpsertContact, type ContactInput, type CrmContact, type CrmCustomer } from "@/hooks/use-crm-data";
 import { useLeave } from "@/hooks/use-leave";
 import { actionTooltip } from "@/lib/crm-roles";
 
 const STATUSES = ["active", "inactive", "archived"] as const;
 
 /** Fiche d'un contact ; un contact anonymisé se lit sans se modifier. */
-export function ContactDialog({ contact, defaultOwner, customers, proposed, onClose }: {
+export function ContactDialog({ contact, prefill, defaultOwner, customers, proposed, onClose }: {
   /** Absent : nouveau contact. */
   contact: CrmContact | null;
+  /** Nouveau contact lu sur une carte de visite : à vérifier avant d'enregistrer. */
+  prefill?: ContactInput;
   defaultOwner: string | null;
   customers: CrmCustomer[];
   /** Une proposition de client attend déjà pour ce contact. */
@@ -32,9 +35,11 @@ export function ContactDialog({ contact, defaultOwner, customers, proposed, onCl
   const upsert = useUpsertContact();
   const anonymize = useAnonymizeContact();
   const { options } = useCrmLists();
-  const [draft, setDraft] = useState<ContactInput>(contact ? {} : { status: "active", tags: [], owner_id: defaultOwner });
+  const [draft, setDraft] = useState<ContactInput>(contact ? {} : { status: "active", tags: [], owner_id: defaultOwner, ...prefill });
   const [proposing, setProposing] = useState(false);
-  const [typed, setTyped] = useState(false);
+  const [typed, setTyped] = useState(Boolean(prefill));
+  const [sharing, setSharing] = useState(false);
+  const { data: settings } = useCrmSettings();
   const leave = useLeave(typed);
   const current: ContactInput = { ...contact, ...draft };
   const patch = (change: ContactInput) => { setTyped(true); setDraft((d) => ({ ...d, ...change })); };
@@ -95,12 +100,20 @@ export function ContactDialog({ contact, defaultOwner, customers, proposed, onCl
                   <Building2 aria-hidden className="mr-1 h-3.5 w-3.5" />{t(proposed ? "crm:customer.propose_again" : "crm:customer.propose")}
                 </Button>
               )}
+              {settings?.cards_enabled && (
+                <Button type="button" size="sm" variant="outline" className="h-8 text-xs max-md:min-h-11" onClick={() => setSharing(true)}>
+                  <QrCode aria-hidden className="mr-1 h-3.5 w-3.5" />{t("crm:cards.qr")}
+                </Button>
+              )}
               <Button type="button" size="sm" variant="ghost" className="h-8 text-xs text-destructive max-md:min-h-11" disabled={!perms.canDelete || anonymize.isPending} title={actionTooltip(perms, "delete", t("crm:anonymize.action"))} onClick={askAnonymize}>
                 <UserX aria-hidden className="mr-1 h-3.5 w-3.5" />{t("crm:anonymize.action")}
               </Button>
             </div>
           )}
         </div>
+        {contact && sharing && (
+          <CardDialog title={t("crm:cards.of", { name: contact.full_name })} card={contact} canDownload={perms.canExport} downloadHint={actionTooltip(perms, "export", t("crm:cards.download"))} onClose={() => setSharing(false)} />
+        )}
         <DialogFooter className="gap-2">
           <Button variant="outline" size="sm" onClick={() => void leave(onClose)}>{t("common:actions.cancel")}</Button>
           <Button size="sm" disabled={locked || upsert.isPending || !current.full_name?.trim()}

@@ -65,6 +65,17 @@ Chaque affaire reçoit un numéro, par exemple AFF-2026-00012. Son format se rè
 - **Changer de commercial** : cochez les contacts, puis **Affecter à…**.
 - **Anonymiser** : efface le nom, les coordonnées, les notes et le texte des activités du contact. Sans retour possible. Les affaires restent : relisez leurs notes si la personne y est citée.
 
+## Cartes de visite
+
+**CRM → Données de base** :
+
+- **Ma carte** : votre nom, votre société et, si les RH les ont saisis, votre fonction et votre téléphone sont déjà là. Vérifiez, corrigez, enregistrez.
+- **Partager** : la personne scanne le QR code avec l'appareil photo de son téléphone et enregistre le contact. Aucun Internet n'est nécessaire. **Image** sert à imprimer ou à envoyer, **Fichier contact (.vcf)** à joindre à un message.
+- **Carte d'un contact** : ouvrez sa fiche, puis **QR code**. Ses notes n'y sont jamais. Télécharger demande le droit d'exporter.
+- **Scanner une carte** : caméra, image d'un QR code ou fichier .vcf. La fiche s'ouvre préremplie : vérifiez, puis enregistrez. Si l'e-mail est déjà connu, ouvrez la fiche existante.
+- **Caméra absente** : elle marche surtout avec Chrome sur Android. Sur iPhone, demandez le fichier .vcf.
+- **Réglages** (administrateur CRM) : **CRM → Paramètres → Cartes de visite** pour proposer ou non les cartes, choisir les informations montrées et donner le site de la société. L'adresse vient de **Paramètres → Société**.
+
 ## Importer des contacts
 
 Un e-mail déjà utilisé dans la société est signalé avant l'envoi : la ligne n'est pas importée.

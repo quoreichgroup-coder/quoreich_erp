@@ -31,7 +31,7 @@ const stageChanges = () => [
 async function seed(page: Page, calls: { url: string; body: any }[] = [], permissions = [...ALL_PERMISSIONS, "crm.settings", "sales.create"]) {
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions } }));
   await page.route("**/rest/v1/rpc/crm_opportunities_read", (r) => r.fulfill({ json: deals() }));
-  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, quote_validity_days: 45 } }));
+  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 45, cards_enabled: true, card_fields: ["position", "phone", "email", "address", "website"], card_website: null } }));
   await page.route("**/rest/v1/rpc/crm_lists_get", (r) => r.fulfill({ json: crmLists() }));
   await page.route("**/rest/v1/rpc/crm_opportunit*_save", async (r) => { calls.push({ url: "save", body: r.request().postDataJSON() }); await new Promise((done) => setTimeout(done, 700)); return r.fulfill({ json: "ok" }); });
   await page.route("**/rest/v1/rpc/crm_opportunities_bulk", (r) => { calls.push({ url: "bulk", body: r.request().postDataJSON() }); return r.fulfill({ json: 1 }); });
