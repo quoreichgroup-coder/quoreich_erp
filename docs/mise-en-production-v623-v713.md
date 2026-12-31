@@ -15,7 +15,7 @@ V702 et V710 à V713 (PR #194) sont entrées dans `main` après la demande du pr
 ## Répétition
 
 Copie locale de la sauvegarde du 30/12/2026 à 12:00 (empreinte vérifiée), avec un rôle `postgres` non superutilisateur. V524 à V622 rejouées, puis les 34 migrations. Répétition refaite en entier le 31/12/2026 après l'entrée de V710 à V713.
-Le lanceur de la répétition reprend les règles de `deploy-supabase.sh` (ordre, empreinte, une transaction par migration, registre). Le script lui-même a été joué ensuite sur la copie à jour, sans rien trouver à appliquer.
+Le lanceur de la répétition reprend les règles de `deploy-supabase.sh` (ordre, empreinte, une transaction par migration, registre). Le script lui-même n'a pas été joué jusqu'au bout : sous Windows, il lance plusieurs programmes par fichier et n'avait pas fini de relire les 490 fichiers en 80 s. Prévoir une longue relecture avant la première migration.
 
 **Deux défauts trouvés. Ils auraient arrêté la mise en production.**
 
