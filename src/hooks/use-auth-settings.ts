@@ -1,0 +1,33 @@
+import { useQuery } from "@tanstack/react-query";
+import { apiBaseUrl, isApiEnabled } from "@/api/client";
+
+/** Même valeur que l'API sur site (qerp.identity.password-min-length). */
+export const PASSWORD_MIN_LENGTH = 12;
+
+export interface AuthSettings {
+  /** Faux : l'inscription demande un code d'invitation. */
+  openSignup: boolean;
+  /** Faux : aucun e-mail de réinitialisation, c'est l'administrateur de la société qui dépanne. */
+  emailRecovery: boolean;
+  passwordMinLength: number;
+}
+
+const CLOUD: AuthSettings = { openSignup: true, emailRecovery: true, passwordMinLength: PASSWORD_MIN_LENGTH };
+const ON_SITE: AuthSettings = { openSignup: false, emailRecovery: false, passwordMinLength: PASSWORD_MIN_LENGTH };
+
+/** Ce que l'installation sait faire à la connexion. Dans le nuage, valeurs fixes ; sur site, réglages publics de l'API. */
+export function useAuthSettings(): AuthSettings {
+  const { data } = useQuery({
+    queryKey: ["auth-settings"],
+    enabled: isApiEnabled(),
+    retry: false,
+    staleTime: Infinity,
+    queryFn: async (): Promise<AuthSettings> => {
+      const r = await fetch(`${apiBaseUrl()}/auth/v1/settings`);
+      if (!r.ok) throw new Error(String(r.status));
+      const s = await r.json() as { disable_signup?: boolean; email_recovery?: boolean; password_min_length?: number };
+      return { openSignup: !s.disable_signup, emailRecovery: Boolean(s.email_recovery), passwordMinLength: s.password_min_length ?? PASSWORD_MIN_LENGTH };
+    },
+  });
+  return data ?? (isApiEnabled() ? ON_SITE : CLOUD);
+}

@@ -88,7 +88,7 @@
     "create_role": "Create role",
     "name_taken": "A role with this name already exists.",
     "temporary_password_confirm": "Set a temporary password for {{name}}? Their open sessions will be closed.",
-    "temporary_password_shown_once": "Temporary password (shown only once):",
+    "temporary_password_shown_once": "Temporary password (shown only once, to be replaced at first sign-in):",
     "copy_temporary_password": "Copy temporary password",
     "temporary_password_for": "Temporary password for {{name}}",
     "temporary_password": "Temporary password",

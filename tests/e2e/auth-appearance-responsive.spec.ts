@@ -1,4 +1,8 @@
+import { fakeSessionStorageState } from "./fixtures/session";
 import { test, expect, type Page } from "./fixtures/test";
+
+// Ces écrans s'adressent à un visiteur : connecté, /login renvoie à l'accueil.
+test.use({ storageState: { cookies: [], origins: [] } });
 
 async function contained(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
@@ -48,6 +52,8 @@ test("les préférences restent accessibles au clavier et se retrouvent dans l�
   await expect(trigger).toBeFocused();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.getByLabel("Mot de passe", { exact: true })).toHaveValue("password-123");
+  await page.evaluate(items => items.forEach(({ name, value }) => localStorage.setItem(name, value)),
+    fakeSessionStorageState("http://localhost").origins[0].localStorage);
   await page.goto("/procurement/transactions");
   const account = page.getByRole("button", { name: "Compte utilisateur", exact: true });
   await account.click();
@@ -90,8 +96,13 @@ test("la réinitialisation utilise la même identité et reste contenue à 320 p
   await expect(page.getByRole("heading", { name: "Lien de récupération indisponible" })).toBeVisible();
   await expect(page.getByRole("img", { name: "QERP", exact: true })).toBeVisible();
   await contained(page);
+  await expect(page.getByRole("link", { name: "Demander un nouveau lien" })).toHaveAttribute("href", "/login?mode=forgot");
+  // Une adresse bricolée, sans jeton, n'ouvre pas le formulaire.
+  await page.goto("/login");
   await page.goto("/reset-password#type=recovery");
-  await page.reload();
+  await expect(page.getByRole("heading", { name: "Lien de récupération indisponible" })).toBeVisible();
+  await page.goto("/login");
+  await page.goto(recoveryLink());
   await expect(page.getByRole("heading", { name: "Nouveau mot de passe", exact: true })).toBeVisible();
   await expect(page.getByLabel("Confirmer le mot de passe", { exact: true })).toBeVisible();
   await contained(page);
@@ -134,3 +145,48 @@ async function contrast(locator: ReturnType<Page["locator"]>) {
     return (values[0] + .05) / (values[1] + .05);
   });
 }
+
+/** Lien « mot de passe oublié » tel que Supabase le renvoie : la session dans le fragment. */
+function recoveryLink(): string {
+  const session = JSON.parse(fakeSessionStorageState("http://localhost").origins[0].localStorage[0].value);
+  return `/reset-password#access_token=${session.access_token}&expires_in=3600&expires_at=${session.expires_at}&refresh_token=r&token_type=bearer&type=recovery`;
+}
+
+// Régression : quand Supabase répondait avant l'affichage de l'écran, un lien valide était annoncé « indisponible ».
+for (const [server, screen] of [[0, 0], [0, 1500], [1500, 0]]) {
+  test(`un lien valide ouvre le formulaire (serveur ${server} ms, écran ${screen} ms) et impose un nouveau mot de passe`, async ({ page }) => {
+    const user = JSON.parse(fakeSessionStorageState("http://localhost").origins[0].localStorage[0].value).user;
+    const updates: unknown[] = [];
+    await page.route("**/auth/v1/user*", async route => {
+      if (route.request().method() === "PUT") updates.push(route.request().postDataJSON());
+      else await new Promise(done => setTimeout(done, server));
+      await route.fulfill({ json: user });
+    });
+    await page.route(/ResetPassword-.*\.js/, async route => { await new Promise(done => setTimeout(done, screen)); await route.continue(); });
+    await page.goto(recoveryLink());
+    await expect(page.getByRole("heading", { name: "Nouveau mot de passe", exact: true })).toBeVisible();
+    // Ni un rechargement ni une autre page ne permettent de passer outre.
+    await page.goto("/procurement/transactions");
+    await expect(page.getByRole("heading", { name: "Nouveau mot de passe", exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "Nouveau mot de passe", exact: true }).fill("Bienvenue2026!");
+    await expect(page.getByText("trop facile à deviner")).toBeVisible();
+    await page.getByRole("textbox", { name: "Nouveau mot de passe", exact: true }).fill("mangue-baobab-7");
+    await page.getByLabel("Confirmer le mot de passe", { exact: true }).fill("mangue-baobab-7");
+    await page.getByRole("button", { name: "Mettre à jour le mot de passe" }).click();
+    await expect(page).toHaveURL(/\/$/);
+    expect(updates).toEqual([expect.objectContaining({ password: "mangue-baobab-7" })]);
+  });
+}
+
+test("un lien expiré est expliqué, et la page demandée est rouverte après la connexion", async ({ page }) => {
+  await page.goto("/login#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
+  await expect(page.getByText("Ce lien a expiré ou a déjà servi")).toBeVisible();
+  const session = JSON.parse(fakeSessionStorageState("http://localhost").origins[0].localStorage[0].value);
+  await page.route("**/auth/v1/token?*", route => route.fulfill({ json: session }));
+  await page.goto("/procurement/transactions?tab=po");
+  await expect(page.getByRole("heading", { name: "Connexion", exact: true })).toBeVisible();
+  await page.getByLabel("Email professionnel").fill("aicha@example.test");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("mangue-baobab-7");
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await expect(page).toHaveURL(/\/procurement\/transactions\?tab=po/);
+});
