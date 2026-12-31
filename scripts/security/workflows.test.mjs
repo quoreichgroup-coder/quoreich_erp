@@ -88,6 +88,13 @@ test('dispatch entry gates require main and fixed staging/production inputs', ()
   }
   assert.equal(workflows['deploy-supabase.yml'].on.workflow_dispatch.inputs.dry_run.default, true);
 });
+test('an empty database is installed on staging only, never on production', () => {
+  const job = workflows['deploy-supabase.yml'].jobs.deploy;
+  assert.equal(job.env.QERP_INSTALLER_SOCLE, "${{ (inputs.cible || 'staging') == 'staging' && 'oui' || 'non' }}");
+  for (const step of job.steps) assert.equal(step.env?.QERP_INSTALLER_SOCLE, undefined);
+  const script = readFileSync(new URL('../schema/deploy-supabase.sh', import.meta.url), 'utf8');
+  assert.match(script, /QERP_INSTALLER_SOCLE:-\}" != "oui"/);
+});
 test('read-only authorization checks trusted main without caches or environment secrets', () => {
   const job = workflows['authorize.yml'].jobs.authorize;
   assert.deepEqual(job.permissions, { contents: 'read', actions: 'read' });

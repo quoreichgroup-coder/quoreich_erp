@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { consumeRecoveryCode, digits, removeMfa } from "@/lib/mfa";
+import { consumeRecoveryCode, digits, NETWORK_CHANGED, removeMfa, verifyCode } from "@/lib/mfa";
 
 /**
  * Second facteur à la connexion : code de l'application, ou code de secours. `resetting` : arrivée par un lien « mot de
@@ -30,8 +30,8 @@ export function MfaChallenge({ factorId, resetting = false, onDone }: { factorId
         if (!await consumeRecoveryCode(code)) return setError(t("challenge.recovery_refused"));
         if (resetting) { await removeMfa(); await supabase.auth.refreshSession(); }
       } else {
-        const { error: refused } = await supabase.auth.mfa.challengeAndVerify({ factorId, code });
-        if (refused) { setCode(""); return setError(authErrorMessage(refused)); }
+        const refused = await verifyCode(factorId, code);
+        if (refused) { if (refused.code !== NETWORK_CHANGED) setCode(""); return setError(authErrorMessage(refused)); }
       }
       onDone();
     } catch { setError(t("auth:service_unreachable")); }

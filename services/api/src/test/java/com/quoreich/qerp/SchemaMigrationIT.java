@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "701";
+  private static final String DERNIERE_MIGRATION = "702";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -536,6 +536,7 @@ class SchemaMigrationIT {
           "po_line_open", "close_purchase_order", "reopen_purchase_order", // V618
           "landed_cost_estimate", "supplier_overview", // V623
           "mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable", "mfa_admin_reset", "security_settings", "set_mfa_policy", // V701
+          "session_touch", "account_sessions", "account_close_sessions", "member_suspend", "member_reactivate", "member_close_sessions", "set_idle_timeout", "set_security_alerts", "security_log", "guard_role_assignment_update", // V702
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
@@ -1738,7 +1739,7 @@ class SchemaMigrationIT {
           "erp_roles/trg_audit_erp_roles",
           "erp_role_permissions/trg_audit_erp_role_permissions",
           "user_role_assignments/trg_audit_user_role_assignments",
-          "user_role_assignments/trg_guard_role_assignments",
+          "user_role_assignments/trg_guard_role_assignments", "user_role_assignments/trg_guard_role_assignment_update", // V26, V702
           "erp_roles/trg_guard_role_in_use",
           // V33 — contrôle du calendrier fiscal par module.
           "ar_invoices/trg_fiscal_period_ar_invoices",

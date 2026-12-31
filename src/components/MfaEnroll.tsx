@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RecoveryCodes } from "@/components/RecoveryCodes";
 import { authErrorMessage } from "@/lib/auth-errors";
-import { digits, newRecoveryCodes } from "@/lib/mfa";
+import { digits, NETWORK_CHANGED, newRecoveryCodes, verifyCode } from "@/lib/mfa";
 
 interface Pending { id: string; secret: string; qr: string }
 
@@ -56,8 +56,8 @@ export function MfaEnroll({ onDone }: { onDone: () => void }) {
     setBusy(true);
     setError(null);
     try {
-      const { error: refused } = await supabase.auth.mfa.challengeAndVerify({ factorId: pending.id, code });
-      if (refused) { setCode(""); return setError(authErrorMessage(refused)); }
+      const refused = await verifyCode(pending.id, code);
+      if (refused) { if (refused.code !== NETWORK_CHANGED) setCode(""); return setError(authErrorMessage(refused)); }
       setConfirmed(true);
       await createCodes();
     } catch { setError(t("auth:service_unreachable")); }

@@ -52,7 +52,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
       : <Button variant="outline" onClick={() => void profileQuery.refetch()}>{t("actions.retry")}</Button>}
   </main>;
 
-  // Second facteur dû : aucune page n'est montée, et le serveur ne rend rien (V701).
+  // Second facteur dû (V701), membre désactivé, session fermée ou inactive (V702) : aucune page n'est montée, et le serveur ne
+  // rend rien. MfaScreen dit pourquoi.
   if (profile.mfa?.blocked || (profile.mfa?.enabled && profile.mfa.required && !profile.mfa.enrolled))
     return <Suspense fallback={null}><MfaScreen status={profile.mfa} /></Suspense>;
 
@@ -62,5 +63,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (location.pathname === "/onboarding") return <>{children}</>;
-  return <CompanySetupGate><ModuleAccessGate>{children}</ModuleAccessGate></CompanySetupGate>;
+  const idle = profile.mfa?.idle_minutes;
+  return <><CompanySetupGate><ModuleAccessGate>{children}</ModuleAccessGate></CompanySetupGate>
+    {idle ? <Suspense fallback={null}><MfaScreen status={profile.mfa!} idle={idle} /></Suspense> : null}</>;
 }

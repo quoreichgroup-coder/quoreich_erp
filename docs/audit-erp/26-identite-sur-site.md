@@ -102,6 +102,35 @@ Tant qu'un compte n'a pas enregistré d'application, celui qui connaît son mot 
 administrateurs dès la mise en ligne.
 Coût mesuré : 0,13 ms par appel pour une session `aal1` autorisée, inchangé (0,01 ms) avec le second facteur.
 
+## 2 ter. Comptes, appareils, inactivité et journal (V702, lot C, 31 décembre 2026) — nuage et sur site
+
+**Un seul point de contrôle.** `qerp_identity.mfa_blocked()`, déjà lu par `get_user_tenant_id`, porte maintenant tous les refus :
+`access_refusal()` (`suspended`, `closed`, `idle`) puis `mfa_due()` (second facteur). Une fonction nouvelle n'a rien à répéter.
+
+**Membre désactivé** (Paramètres → Sécurité des accès, droit `security.manage_members`, motif obligatoire) : accès coupé tout de
+suite, appareils déconnectés, connexion refusée ; rôles et historique gardés. Jamais soi-même ; un administrateur seulement par un
+administrateur ; un administrateur désactivé ne compte plus comme « dernier administrateur ». La réactivation ne lève pas un verrou
+posé par l'exploitant (`accounts.disabled_at` ou `banned_until` antérieurs).
+
+**Appareils** (menu utilisateur → Sécurité du compte) : liste, déconnexion d'un appareil ou de tous les autres. Dans le nuage, le jeton
+d'une session fermée est refusé sans attendre son expiration.
+
+**Inactivité** : 30 minutes par défaut, 5 à 480 ou jamais, par société. L'écran avertit une minute avant, puis se verrouille ; la page
+reste en place dessous, avec la saisie. La base refuse la session au même délai, plus deux minutes (l'activité n'est signalée qu'une
+fois par minute, `session_touch`). Un jeton sans `aal` n'est pas concerné : tâches du serveur, et installations où
+`QERP_IDENTITY_MFA_ENABLED=false` (postes de développement).
+
+**Journal** (droit `security.audit`) : `qerp_identity.events`, par société, ni modifiable ni effaçable. Alertes aux administrateurs
+(cloche, module « Admin ») : connexions bloquées, session suspecte, second facteur réinitialisé, membre désactivé, règle arrêtée ;
+désactivables. Dans le nuage, les connexions viennent de déclencheurs sur les tables de Supabase (`supabase-platform.sql`) ; **les
+échecs de mot de passe n'y figurent pas** : ils restent dans les journaux du projet Supabase.
+
+**Exploitation.** Parcours automatiques du nuage : `scripts/identite/double-authentification.sql -v politique=off -v inactivite=0`.
+Société sans administrateur actif : même script, `-v reactiver=<uuid>`. À la mise en ligne, les sessions du nuage inactives depuis plus
+de 32 minutes redemandent le mot de passe.
+
+Tests : `ComptesEtAppareilsIT`, `SessionSecurity.test.tsx`, `verrouillage-inactivite.spec.ts`.
+
 ## 3. Reprise des comptes
 
 ```bash

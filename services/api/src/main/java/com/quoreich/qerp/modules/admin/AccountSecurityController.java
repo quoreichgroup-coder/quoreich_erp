@@ -13,14 +13,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 
-/** Double authentification (V701) : son propre compte d'un côté, la règle de la société et les membres de l'autre. */
+/** Double authentification (V701), appareils, inactivité et journal (V702) : son propre compte d'un côté, la société et ses membres de l'autre. */
 @RestController
 @RequestMapping("/api/v1/identity")
-@Tag(name = "Sécurité des accès", description = "Double authentification : compte, règle de la société, membres")
+@Tag(name = "Sécurité des accès", description = "Double authentification, appareils, membres désactivés, inactivité, journal")
 public class AccountSecurityController {
 
-  private static final Set<String> OWN = Set.of("mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable");
-  private static final Set<String> COMPANY = Set.of("security_settings", "set_mfa_policy", "mfa_admin_reset");
+  private static final Set<String> OWN = Set.of("mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable",
+      "session_touch", "account_sessions", "account_close_sessions");
+  private static final Set<String> COMPANY = Set.of("security_settings", "set_mfa_policy", "mfa_admin_reset", "set_idle_timeout", "set_security_alerts",
+      "member_suspend", "member_reactivate", "member_close_sessions", "security_log");
 
   private final Sql sql;
 
@@ -29,13 +31,13 @@ public class AccountSecurityController {
   }
 
   @PostMapping("/mfa/actions/{function}")
-  @Operation(operationId = "runMfaAction", summary = "Second facteur de son propre compte (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable)")
+  @Operation(operationId = "runMfaAction", summary = "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions)")
   public JsonNode own(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
     return run(OWN, function, a);
   }
 
   @PostMapping("/security/actions/{function}")
-  @Operation(operationId = "runSecurityAction", summary = "Règle de la société et second facteur d'un membre (security_settings, set_mfa_policy, mfa_admin_reset)")
+  @Operation(operationId = "runSecurityAction", summary = "Société : réglages (security_settings, set_mfa_policy, set_idle_timeout, set_security_alerts), membres (mfa_admin_reset, member_suspend, member_reactivate, member_close_sessions), journal (security_log)")
   public JsonNode company(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
     return run(COMPANY, function, a);
   }

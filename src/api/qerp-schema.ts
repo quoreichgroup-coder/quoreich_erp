@@ -3339,7 +3339,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Règle de la société et second facteur d'un membre (security_settings, set_mfa_policy, mfa_admin_reset) */
+        /** Société : réglages (security_settings, set_mfa_policy, set_idle_timeout, set_security_alerts), membres (mfa_admin_reset, member_suspend, member_reactivate, member_close_sessions), journal (security_log) */
         post: operations["runSecurityAction"];
         delete?: never;
         options?: never;
@@ -3356,7 +3356,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Second facteur de son propre compte (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable) */
+        /** Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions) */
         post: operations["runMfaAction"];
         delete?: never;
         options?: never;
