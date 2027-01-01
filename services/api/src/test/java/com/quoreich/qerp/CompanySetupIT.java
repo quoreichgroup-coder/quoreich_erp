@@ -429,7 +429,7 @@ class CompanySetupIT {
         // V702 : idem.
         + " 'session_touch','account_sessions','account_close_sessions','member_suspend','member_reactivate','member_close_sessions','set_idle_timeout','set_security_alerts','security_log',"
         // V720 : idem.
-        + " 'enterprise_connections','enterprise_connection_create','enterprise_connection_delete',"
+        + " 'enterprise_connections','enterprise_connection_create','enterprise_connection_delete','enterprise_connection_enable','enterprise_members',"
         // V413 : la sauvegarde couvre toute la société, quels que soient ses modules ; droit et société vérifiés dans chaque fonction.
         + " 'request_company_dump','request_company_load','decide_company_load','cancel_backup_request','backup_overview',"
         + " 'can_access_alert_module','mark_all_erp_alerts_read','resolve_all_erp_alerts','resolve_erp_alert')"))

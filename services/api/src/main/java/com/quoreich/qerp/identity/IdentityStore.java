@@ -177,6 +177,92 @@ public class IdentityStore {
     return jdbc.queryForObject("SELECT qerp_identity.access_refusal()", String.class);
   }
 
+  // ─── Annuaire de l'entreprise (V740) ───
+
+  record EnterpriseIdentity(UUID connectionId, String externalId) {}
+
+  /** Connexions LDAP actives, ou une seule, même arrêtée ; le secret est encore chiffré. */
+  List<LdapDirectory.Config> ldapConnections(UUID connection) {
+    return jdbc.query("SELECT * FROM qerp_identity.enterprise_ldap_read(?)", (rs, i) -> new LdapDirectory.Config(rs.getObject("connection_id", UUID.class),
+        rs.getObject("tenant_id", UUID.class), rs.getString("label"),
+        List.of((String[]) rs.getArray("servers").getArray()), rs.getString("base_dn"), rs.getString("bind_dn"), rs.getString("bind_secret"), rs.getString("user_filter"),
+        rs.getString("id_attribute"), rs.getString("required_group"), rs.getString("ca_certificate"), rs.getBoolean("auto_create"),
+        rs.getObject("updated_at", java.time.OffsetDateTime.class)), connection);
+  }
+
+  List<EnterpriseIdentity> ldapIdentities(UUID userId) {
+    return jdbc.query("SELECT * FROM qerp_identity.enterprise_ldap_identities(?)",
+        (rs, i) -> new EnterpriseIdentity(rs.getObject("connection_id", UUID.class), rs.getString("external_id")), userId);
+  }
+
+  UUID enterpriseUser(UUID connection, String externalId) {
+    return jdbc.queryForObject("SELECT qerp_identity.enterprise_user(?, ?)", UUID.class, connection, externalId);
+  }
+
+  UUID companyOf(UUID userId) {
+    return jdbc.queryForObject("SELECT qerp_identity.enterprise_company(?)", UUID.class, userId);
+  }
+
+  boolean singleCompany() {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.enterprise_single_company()", Boolean.class));
+  }
+
+  void enterpriseAlert(UUID connection, String kind) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_alert(?, ?, NULL)", connection, kind);
+  }
+
+  void enterpriseChecked(UUID connection, String externalId, boolean active) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_checked(?, ?, ?)", connection, externalId, active);
+  }
+
+  /** Identifiant permanent, et s'il est déjà bloqué ; les plus anciennement vus d'abord. */
+  Map<String, Boolean> enterpriseToCheck(UUID connection, int limit) {
+    Map<String, Boolean> people = new java.util.LinkedHashMap<>();
+    jdbc.query("SELECT * FROM qerp_identity.enterprise_to_check(?, ?)", rs -> {
+      people.put(rs.getString("external_id"), rs.getBoolean("blocked"));
+    }, connection, limit);
+    return people;
+  }
+
+  void enterpriseProvision(UUID connection, String externalId, UUID userId, String email, String fullName, java.time.OffsetDateTime version) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_provision(?, ?, ?, ?, ?, ?)", connection, externalId, userId, email, fullName, version);
+  }
+
+  /** Vrai si le mot de passe QERP a été retiré. */
+  boolean enterpriseAdopt(UUID connection, String externalId, UUID userId, UUID keepSession, java.time.OffsetDateTime version) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.enterprise_adopt(?, ?, ?, ?, ?)", Boolean.class, connection, externalId, userId, keepSession, version));
+  }
+
+  String enterpriseOwn(UUID userId) {
+    return jdbc.queryForObject("SELECT qerp_identity.enterprise_own(?)::text", String.class, userId);
+  }
+
+  /** Refus 42501 si l'appelant ne gère pas la connexion d'entreprise de sa société. */
+  void requireEnterpriseRight() {
+    requireEnterpriseConnection(new UUID(0, 0), false);
+  }
+
+  void requireEnterpriseConnection(UUID connection) {
+    requireEnterpriseConnection(connection, true);
+  }
+
+  private void requireEnterpriseConnection(UUID connection, boolean mustExist) {
+    Boolean own = jdbc.queryForObject("SELECT qerp_identity.enterprise_own_connection(?)", Boolean.class, connection);
+    if (mustExist && !Boolean.TRUE.equals(own)) throw new com.quoreich.qerp.platform.ApiRefusal(404, "Connexion d'entreprise introuvable");
+  }
+
+  void ldapSave(UUID connection, String config, String sealedSecret, boolean tested) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_ldap_save(?, ?::jsonb, ?, ?)", connection, config, sealedSecret, tested);
+  }
+
+  void ldapTested(UUID connection, java.time.OffsetDateTime version) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_ldap_tested(?, ?)", connection, version);
+  }
+
+  boolean enterpriseRelease(UUID connection, UUID userId, String hash) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.enterprise_release(?, ?, ?)", Boolean.class, connection, userId, hash));
+  }
+
   public void adminReset(UUID actor, UUID target, String hash) {
     jdbc.queryForList("SELECT qerp_identity.account_admin_reset(?, ?, ?)", actor, target, hash);
   }

@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useOptionalAuth } from "@/contexts/AuthContext";
 import { useMyAccess } from "@/hooks/use-my-access";
+import { EnterpriseLoginPanel } from "@/components/EnterpriseLoginPanel";
 import { SecurityLogPanel } from "@/components/SecurityLogPanel";
+import { isApiEnabled } from "@/api/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
@@ -31,6 +33,8 @@ export function SecuritySettingsPanel() {
   const canSet = access?.permissions.includes("security.settings") ?? false;
   const canManage = access?.permissions.includes("security.manage_members") ?? false;
   const canAudit = access?.permissions.includes("security.audit") ?? false;
+  // Un annuaire interne n'est joignable que par l'installation sur site.
+  const canConnect = isApiEnabled() && (access?.permissions.includes("security.enterprise_login") ?? false);
   const isAdmin = access?.roles.includes("admin") ?? false;
   const query = useQuery({ queryKey: ["security-settings", me], queryFn: securitySettings, retry: false, enabled: canSet || canManage || isAdmin });
 
@@ -65,7 +69,7 @@ export function SecuritySettingsPanel() {
 
   if (!access) return <p role="status" className="text-sm text-muted-foreground">{t("common:actions.loading_page")}</p>;
   // Un auditeur lit le journal sans voir ni changer les réglages.
-  if (!canSet && !canManage && !isAdmin) return canAudit ? <SecurityLogPanel members={[]} /> : <p className="text-sm">{t("policy.unavailable")}</p>;
+  if (!canSet && !canManage && !isAdmin) return canAudit || canConnect ? <div className="space-y-6">{canConnect && <EnterpriseLoginPanel isAdmin={isAdmin} />}{canAudit && <SecurityLogPanel members={[]} />}</div> : <p className="text-sm">{t("policy.unavailable")}</p>;
   if (query.isPending) return <p role="status" className="text-sm text-muted-foreground">{t("common:actions.loading_page")}</p>;
   if (!query.data) return <div role="alert" className="space-y-2 text-sm"><p>{t("policy.unavailable")}</p><Button variant="outline" onClick={() => void query.refetch()}>{t("common:actions.retry")}</Button></div>;
   const { mfa_policy: policy, members, enabled, idle_minutes: idle, alerts_enabled: alerts } = query.data;
@@ -104,6 +108,7 @@ export function SecuritySettingsPanel() {
               <Button variant="outline" size="sm" className="min-h-9" disabled={busy} aria-label={t("members.reset_for", { name })} onClick={() => void reset(m.user_id, name)}>{t("members.reset")}</Button>}</div></TableCell></TableRow>;
         })}</TableBody></Table>
     </CardContent></Card>
+    {canConnect && <EnterpriseLoginPanel isAdmin={isAdmin} />}
     {canAudit && <SecurityLogPanel members={members.map(m => ({ user_id: m.user_id, name: nameOf(m) }))} />}
   </div>;
 }
