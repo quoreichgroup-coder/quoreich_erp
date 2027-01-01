@@ -15,7 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShoppingCart, FileText, Users, Clock, Download, Plus, AlertTriangle, CheckCircle, XCircle, Package, Truck, BarChart3, Loader2 } from "lucide-react";
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts";
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid, Legend } from "recharts";
 import { cn } from "@/lib/utils";
 import {
   useRequisitions,
@@ -82,7 +82,10 @@ export default function Procurement() {
     acc[name] = (acc[name] || 0) + po.total;
     return acc;
   }, {});
-  const spendPieData = Object.entries(spendBySupplier).map(([name, amount]) => ({ name, amount: Number(amount) }));
+  // Cinq fournisseurs puis « Autres » pour les parts, huit pour le classement : au-delà, les noms se recouvrent.
+  const spendRanking = Object.entries(spendBySupplier).map(([name, amount]) => ({ name, amount: Number(amount) })).sort((a, b) => b.amount - a.amount);
+  const others = spendRanking.slice(5).reduce((sum, x) => sum + x.amount, 0);
+  const spendPieData = others > 0 ? [...spendRanking.slice(0, 5), { name: t("dashboard.other_suppliers"), amount: others }] : spendRanking.slice(0, 5);
 
   const isLoading = loadingPR || loadingPO || loadingGR;
 
@@ -201,7 +204,7 @@ export default function Procurement() {
                 <CardContent className="p-4 pt-0 space-y-2">
                   {prs.filter((r: any) => r.status === "pending_approval").map((r: any) => (
                     <div key={r.id} className="flex flex-wrap items-center gap-3 p-3 rounded-lg border border-border">
-                      <div className="min-w-0 flex-1 break-words">
+                      <div className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
                         <div className="text-xs font-medium">{r.description}</div>
                         <div className="text-[10px] text-muted-foreground">{r.pr_number}</div>
                       </div>
@@ -228,12 +231,12 @@ export default function Procurement() {
                   {spendPieData.length > 0 ? (
                     <ResponsiveContainer width="100%" height={280}>
                       <PieChart>
-                        <Pie data={spendPieData} dataKey="amount" nameKey="name" cx="50%" cy="50%" outerRadius={100}
-                          label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
-                          labelLine={{ stroke: "hsl(var(--muted-foreground))" }}>
+                        <Pie data={spendPieData} dataKey="amount" nameKey="name" cx="50%" cy="50%" outerRadius={90}
+                          isAnimationActive={false}>
                           {spendPieData.map((_, i) => <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />)}
                         </Pie>
                         <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
+                        <Legend wrapperStyle={{ fontSize: 11 }} />
                       </PieChart>
                     </ResponsiveContainer>
                   ) : (
@@ -247,10 +250,10 @@ export default function Procurement() {
                 <CardContent className="p-4 pt-0">
                   {spendPieData.length > 0 ? (
                     <ResponsiveContainer width="100%" height={280}>
-                      <BarChart data={spendPieData.sort((a, b) => b.amount - a.amount)} layout="vertical">
+                      <BarChart data={spendRanking.slice(0, 8)} layout="vertical">
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                        <XAxis type="number" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
-                        <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" width={130} />
+                        <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={(v: number) => formatNumber(v, { notation: "compact", maximumFractionDigits: 1 })} stroke="hsl(var(--muted-foreground))" />
+                        <YAxis dataKey="name" type="category" tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" width={130} tickFormatter={(v: string) => (v.length > 22 ? `${v.slice(0, 21)}…` : v)} />
                         <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={{ fontSize: 11, background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 6 }} />
                         <Bar dataKey="amount" name={t("dashboard.po_value")} fill="hsl(var(--chart-2))" radius={[0, 4, 4, 0]} />
                       </BarChart>

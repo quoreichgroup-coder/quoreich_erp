@@ -25,6 +25,8 @@ import { DEFAULT_BUDGET_SETTINGS, useBudgetControlSettings, useBudgetStatus } fr
 import { consumed, consumptionPct } from "@/lib/budget-forecast";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { useTranslation } from "react-i18next";
+import { auditActionLabel, auditDetail } from "@/lib/gl-labels";
+import { useMemberName } from "@/hooks/use-member-name";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatDateTime, formatNumber } from "@/lib/locale-format";
@@ -45,7 +47,7 @@ const breached = (v: PendingApproval) => (delayPct(v) ?? 0) > 100;
 const delayLabel = (v: PendingApproval) => tr(breached(v) ? "payables:control.state_overdue" : "payables:control.state_pending");
 
 export default function APControl() {
-  useTranslation(["payables", "maintenance"]);
+  useTranslation(["payables", "maintenance", "gl"]);
   const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("validation");
   const [search, setSearch] = useState("");
@@ -53,6 +55,9 @@ export default function APControl() {
   const { data: queue = [] } = useAPPendingApprovals();
   const { data: thresholds = [] } = useAPApprovalThresholds();
   const { data: audit = [] } = useAPAuditTrail(100);
+  const memberName = useMemberName();
+  // Le journal garde un identifiant quand l'utilisateur n'a pas de nom : l'écran ne le montre jamais.
+  const auditUser = (user: string | null) => (user && /^[0-9a-f-]{36}$/i.test(user) ? memberName(user) : user);
   // Budget de contrôle de l'exercice en cours (charges) : consommé = pré-engagé + engagé + réalisé ; seuil d'alerte
   // des paramètres du budget (dépassement = disponible négatif).
   const { data: budgetRows = [] } = useBudgetStatus(String(new Date().getFullYear()));
@@ -169,10 +174,10 @@ export default function APControl() {
           <LedgerList<any> id="ap-audit-trail" rows={audit} rowKey={(a) => a.id} label={tr("payables:control.audit_title")} empty={tr("payables:control.audit_empty")}
             columns={[
               { key: "time", label: tr("payables:control.col_time"), cellClassName: "font-mono text-muted-foreground", text: (a) => formatDateTime(a.created_at), sort: (a) => a.created_at },
-              text("user", tr("payables:control.col_user"), (a) => a.user_name, { filter: "values", cellClassName: "font-medium" }),
-              { key: "action", label: tr("payables:control.col_action"), filter: "values", text: (a) => a.action, cell: (a) => <StatusBadge status="info" label={a.action} /> },
+              text("user", tr("payables:control.col_user"), (a) => auditUser(a.user_name), { filter: "values", cellClassName: "font-medium" }),
+              { key: "action", label: tr("payables:control.col_action"), filter: "values", text: (a) => auditActionLabel(a.action), cell: (a) => <StatusBadge status="info" label={auditActionLabel(a.action)} /> },
               text("document", tr("payables:control.col_document"), (a) => a.batch_id, { kind: "primary", cellClassName: "font-mono" }),
-              text("detail", tr("payables:control.col_detail"), (a) => a.details, { wide: true, cellClassName: "text-muted-foreground [overflow-wrap:anywhere]" }),
+              text("detail", tr("payables:control.col_detail"), (a) => auditDetail(a), { wide: true, cellClassName: "text-muted-foreground [overflow-wrap:anywhere]" }),
             ]} />
         </div>
       )}</TabsContent>

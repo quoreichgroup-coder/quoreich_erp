@@ -77,7 +77,9 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
     onSuccess: () => { invalidate(); toast.success(tr("settings:approval_thresholds.deleted")); },
     onError: (e: Error) => toast.error(e.message),
   });
-  const [n, setN] = useState({ doc_type: c.docTypes[0], level: "", max: "", approver: "", sla: "24" });
+  const blank = { doc_type: c.docTypes[0], level: "", max: "", approver: "", sla: "24" };
+  const [n, setN] = useState(blank);
+  const [editing, setEditing] = useState<string | null>(null);
   const ids = { level: useId(), max: useId(), approver: useId(), sla: useId(), type: useId() };
   const num = (s: string) => (s.trim() === "" ? null : Number(s.replace(/\s/g, "").replace(",", ".")));
 
@@ -110,8 +112,10 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
                   <TableRow key={r.id} data-testid="approval-threshold-row">
                     <TableCell>{r.level}</TableCell><TableCell className="tabular-nums md:text-right">{r.max_amount == null ? tr("settings:approval_thresholds.no_ceiling") : fmt(Number(r.max_amount))}</TableCell>
                     <TableCell>{r.approver}</TableCell><TableCell className="tabular-nums md:text-right">{r.sla_hours}</TableCell>
-                    <TableCell className="md:text-right">{can && <Button size="icon" variant="ghost" className="h-7 w-7 max-md:w-11" aria-label={tr("settings:approval_thresholds.delete_label", { level: r.level })} disabled={remove.isPending}
-                      onClick={async () => { if ((await appConfirm(tr("settings:approval_thresholds.delete_q", { level: r.level })))) remove.mutate(r.id); }}><Trash2 className="w-3.5 h-3.5" /></Button>}</TableCell>
+                    <TableCell className="md:text-right">{can && <Button size="sm" variant="ghost" className="h-7 text-xs max-md:min-h-11" aria-label={tr("settings:approval_thresholds.edit_label", { level: r.level })}
+                      onClick={() => { setEditing(r.id); setN({ doc_type: r.doc_type ?? c.docTypes[0], level: r.level, max: r.max_amount == null ? "" : String(Number(r.max_amount)), approver: r.approver, sla: String(r.sla_hours) }); }}>{tr("settings:approval_thresholds.edit")}</Button>}
+                      {can && <Button size="icon" variant="ghost" className="h-7 w-7 max-md:w-11" aria-label={tr("settings:approval_thresholds.delete_label", { level: r.level })} disabled={remove.isPending}
+                      onClick={async () => { if ((await appConfirm(tr("settings:approval_thresholds.delete_q", { level: r.level })))) { if (editing === r.id) { setEditing(null); setN(blank); } remove.mutate(r.id); } }}><Trash2 className="w-3.5 h-3.5" /></Button>}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -123,7 +127,7 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
         <div className="flex flex-wrap items-end gap-2 border-t border-border pt-3">
           {kind === "procurement" && (
             <div className="space-y-1"><label htmlFor={ids.type} className="text-[11px] text-muted-foreground">{tr("settings:approval_thresholds.doc_type")}</label>
-              <select id={ids.type} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={n.doc_type} onChange={(e) => setN({ ...n, doc_type: e.target.value })}>
+              <select id={ids.type} className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={n.doc_type} disabled={!!editing} onChange={(e) => setN({ ...n, doc_type: e.target.value })}>
                 {c.docTypes.map((d) => <option key={d} value={d}>{DOC_LABEL[d]}</option>)}</select></div>
           )}
           <div className="space-y-1"><label htmlFor={ids.level} className="text-[11px] text-muted-foreground">{tr("settings:approval_thresholds.level")}</label>
@@ -135,8 +139,9 @@ export function ApprovalThresholdsEditor({ kind }: { kind: Kind }) {
           <div className="space-y-1"><label htmlFor={ids.sla} className="text-[11px] text-muted-foreground">{tr("settings:approval_thresholds.sla")}</label>
             <Input id={ids.sla} type="number" min={1} className="h-8 w-20 text-xs max-w-full" value={n.sla} onChange={(e) => setN({ ...n, sla: e.target.value })} /></div>
           <Button size="sm" className="h-8 text-xs gap-1" disabled={!n.level.trim() || !n.approver.trim() || Number(n.sla) < 1 || save.isPending}
-            onClick={() => save.mutate({ doc_type: n.doc_type, level: n.level, approver: n.approver, max_amount: num(n.max), sla_hours: Number(n.sla) },
-              { onSuccess: () => setN({ ...n, level: "", max: "", approver: "" }) })}><Plus className="w-3.5 h-3.5" /> {tr("settings:approval_thresholds.add")}</Button>
+            onClick={() => save.mutate({ id: editing ?? undefined, doc_type: n.doc_type, level: n.level, approver: n.approver, max_amount: num(n.max), sla_hours: Number(n.sla) },
+              { onSuccess: () => { setN({ ...blank, doc_type: n.doc_type, sla: n.sla }); setEditing(null); } })}>{editing ? tr("settings:approval_thresholds.save") : <><Plus className="w-3.5 h-3.5" /> {tr("settings:approval_thresholds.add")}</>}</Button>
+          {editing && <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => { setN(blank); setEditing(null); }}>{tr("settings:approval_thresholds.cancel")}</Button>}
         </div>
       ) : <p className="text-[11px] text-muted-foreground">{tr("settings:approval_thresholds.reserved", { right: c.right })}</p>}
     </section>

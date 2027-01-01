@@ -150,7 +150,7 @@ function SettingsForm({ values, disabled, onSave }: { values: TransferSettings; 
   const [draft, setDraft] = useState(values);
   const id = useId();
   return <form className="flex flex-col gap-3" onSubmit={(event) => { event.preventDefault(); onSave(draft); }}>
-    <div className="grid min-w-0 gap-3 sm:grid-cols-3">
+    <div className="grid min-w-0 gap-3 lg:grid-cols-3">
       {([ ["timing", ["on_post", "on_request"]], ["batch_mode", ["append", "new"]], ["consolidation", ["none", "account_period", "account_period_source"]] ] as const).map(([field, choices]) =>
         <div key={field} className="flex min-w-0 flex-col gap-2"><Label htmlFor={`${id}-${field}`}>{t(`glTransfer.${field}`)}</Label>
           <Select disabled={disabled} value={draft[field]} onValueChange={(value) => setDraft((previous) => ({ ...previous, [field]: value }))}>

@@ -13,6 +13,7 @@ export interface AlertContent {
 
 const TRANSLATED = ["downtime_stop_open", "downtime_shift_to_approve", "downtime_shift_not_received", "crm_customer_to_validate",
   "purchase_order_late", "purchase_shipment_late", "purchase_shipment_delayed", "purchase_document_missing", "purchase_contract_ending", "purchase_contract_used", "ap_invoice_due", "ap_invoice_overdue",
+  "purchase_portal_confirmation", "purchase_portal_shipment", "purchase_portal_invoice",
   "security_login_locked", "security_refresh_reuse", "security_mfa_admin_reset", "security_member_suspended", "security_policy_relaxed", "security_directory_missing", "security_directory_last_admin", "security_member_associated"];
 
 export function alertText(alert: AlertContent, t: TFunction): { title: string; message: string } {

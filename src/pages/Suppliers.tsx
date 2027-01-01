@@ -1,3 +1,4 @@
+import { CountrySelect, CurrencySelect } from "@/components/ReferenceSelects";
 import { PageHeader } from "@/components/PageHeader";
 import { useRef, useState } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
@@ -232,7 +233,8 @@ const Suppliers = () => {
               <Field id="sup-phone" label={tr("payables:suppliers.phone")} value={form.phone} onChange={set("phone")} placeholder={PHONE_EXAMPLE} />
               <Field id="sup-address" label={tr("payables:suppliers.address")} value={form.address} onChange={set("address")} />
               <Field id="sup-city" label={tr("payables:suppliers.city")} value={form.city} onChange={set("city")} />
-              <Field id="sup-country" label={tr("payables:suppliers.country")} value={form.country} onChange={set("country")} />
+              <div className="grid min-w-0 content-start gap-1.5"><Label htmlFor="sup-country" className="text-xs">{tr("payables:suppliers.country")}</Label>
+                <CountrySelect id="sup-country" className={SELECT} value={form.country} onChange={set("country")} /></div>
             </section>
             <section aria-label={tr("payables:suppliers.terms")} className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {terms.length > 0 && <div className="grid min-w-0 content-start gap-1.5">
@@ -251,7 +253,8 @@ const Suppliers = () => {
                 </select>
               </div>
               <Field id="sup-lead" label={tr("payables:suppliers.lead_time")} type="number" value={form.lead_time_days} onChange={set("lead_time_days")} />
-              <Field id="sup-currency" label={tr("payables:suppliers.currency")} value={form.currency} onChange={set("currency")} />
+              <div className="grid min-w-0 content-start gap-1.5"><Label htmlFor="sup-currency" className="text-xs">{tr("payables:suppliers.currency")}</Label>
+                <CurrencySelect id="sup-currency" className={SELECT} value={form.currency} onChange={set("currency")} /></div>
               <div className="grid min-w-0 content-start gap-1.5">
                 <Label htmlFor="sup-incoterm" className="text-xs">{tr("payables:suppliers.incoterm")}</Label>
                 <select id="sup-incoterm" className={SELECT} value={form.default_incoterm} onChange={(e) => set("default_incoterm")(e.target.value)}>

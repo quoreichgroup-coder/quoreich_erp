@@ -109,7 +109,10 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiDelete<T>(path: string): Promise<T> {
-  return written<T>(await authorizedFetch(path, { method: "DELETE" }));
+  // Le corps vide se lit sans se fier à l’en-tête « content-length », absent de certaines réponses.
+  const response = await authorizedFetch(path, { method: "DELETE" });
+  const body = response.status === 204 ? "" : await response.text();
+  return (body ? JSON.parse(body) : undefined) as T;
 }
 
 /** Télécharge un fichier servi par l'API (un simple lien ne porte pas le jeton de session). */
