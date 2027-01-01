@@ -19,10 +19,9 @@ test("fournisseur : fiche complète, recherche, modification, RIB validé par un
   await d.getByLabel("Téléphone").fill("+226 70 00 00 01");
   await d.getByLabel("IFU / NIF").fill(`IFU-${RUN}`);
   await d.getByLabel("RCCM").fill("BF-OUA-2026-B-0001");
-  await d.getByLabel("Pays (code ISO, ex. BF, CI, FR)").fill("FRA");
-  await expect(d.getByRole("alert")).toContainText("ISO");
-  await d.getByLabel("Pays (code ISO, ex. BF, CI, FR)").fill("FR");
-  await d.getByLabel("Devise").fill("EUR");
+  // Pays et devise se choisissent : plus de code à connaître.
+  await d.getByLabel("Pays", { exact: true }).selectOption({ label: "France (FR)" });
+  await d.getByLabel("Devise", { exact: true }).selectOption("EUR");
   await d.getByLabel("Incoterm par défaut").selectOption("FOB");
   await d.getByLabel("Délai de livraison (jours)").fill("21");
   await d.getByLabel("Banque").fill("Banque Exemple");

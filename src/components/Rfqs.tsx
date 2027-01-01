@@ -1,3 +1,4 @@
+import { InviteToQuote } from "@/components/SupplierPortalAccess";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
@@ -16,12 +17,14 @@ import { ListSearch, MissingDocument } from "@/components/ListSearch";
 import { rowButton, useAddress } from "@/hooks/use-address";
 import { matchesText } from "@/lib/search-text";
 import { ExportMenu } from "@/components/ExportMenu";
+import { CurrencySelect, IncotermSelect } from "@/components/ReferenceSelects";
 import { StatusBadge } from "@/components/StatusBadge";
+import { useDocumentItems } from "@/hooks/use-document-item-price";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { useProcurementSettings } from "@/hooks/use-procurement-data";
 import { printNotes, printSignatures } from "@/lib/purchase-print";
-import { useRfqAction, useRfqDetail, useRfqs } from "@/hooks/use-rfq";
+import { useRfqAction, useRfqDetail, useRfqs, useRfqSettings } from "@/hooks/use-rfq";
 import { exportTable } from "@/lib/table-export";
 import { DocumentPrintButtons, documentFileName, exportDocument } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
@@ -32,6 +35,7 @@ import { contractFromOffers, type DraftContract } from "@/lib/purchase-contracts
 import { awardIssues, defaultChoices, needsReason, RFQ_STATUS, type RfqChoice, type RfqOffer } from "@/lib/rfq";
 
 const fmt = (n: unknown) => formatNumber(Number(n ?? 0));
+const isoIn = (days: number) => { const d = new Date(); d.setDate(d.getDate() + days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const fieldClass = "h-11 min-w-0 w-full text-base sm:h-9 sm:text-sm";
 const selectClass = `${fieldClass} rounded-md border border-input bg-background px-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring`;
 // Lettre de consultation adressée à UN fournisseur : ni prix ni nom des autres fournisseurs consultés.
@@ -149,14 +153,15 @@ function CreateRfqDialog({ suppliers, requisitions, returnFocusRef, onClose }: {
   const [title, setTitle] = useState("");
   const [pr, setPr] = useState("");
   const [due, setDue] = useState("");
-  const [lines, setLines] = useState([{ description: "", quantity: "1" }]);
+  const [lines, setLines] = useState([{ item_id: "", description: "", quantity: "1" }]);
+  const items = useDocumentItems("procurement").query.data ?? [];
   const [chosen, setChosen] = useState<string[]>([]);
   const approved = requisitions.filter(r => r.status === "approved" && !r.po_id);
   const active = suppliers.filter(s => s.status !== "inactive");
   const free = lines.filter(l => l.description.trim() && Number(l.quantity.replace(",", ".")) > 0);
   const submit = () => create.mutate({
     _title: title.trim() || null, _requisition: pr || null, _response_due: due || null,
-    _lines: pr ? null : free.map(l => ({ description: l.description.trim(), quantity: Number(l.quantity.replace(",", ".")) })), _suppliers: chosen.length ? chosen : null,
+    _lines: pr ? null : free.map(l => ({ item_id: l.item_id || null, description: l.description.trim(), quantity: Number(l.quantity.replace(",", ".")) })), _suppliers: chosen.length ? chosen : null,
   }, { onSuccess: (id: any) => onClose(String(id)) });
   return <Dialog open onOpenChange={o => { if (!o) onClose(); }}><SidePanelContent size="document" returnFocusRef={returnFocusRef}>
     <DialogHeader><DialogTitle>{t("rfq.new_request_for_quotation")}</DialogTitle><DialogDescription>{t("rfq.define_requirements_suppliers_consult")}</DialogDescription></DialogHeader>
@@ -166,10 +171,13 @@ function CreateRfqDialog({ suppliers, requisitions, returnFocusRef, onClose }: {
         <div className="min-w-0 space-y-1.5"><Label htmlFor="rfq-due">{t("rfq.reply_due_on")}</Label><Input id="rfq-due" type="date" className={fieldClass} value={due} onChange={e => setDue(e.target.value)} /></div>
       </div>
       <div className="space-y-1.5"><Label htmlFor="rfq-pr">{t("rfq.approved_purchase_requisition_copies_lines")}</Label><select id="rfq-pr" className={selectClass} value={pr} onChange={e => setPr(e.target.value)}><option value="">{t("rfq.none_lines_entered_below")}</option>{approved.map(r => <option key={r.id} value={r.id}>{r.pr_number} · {r.description ?? ""}</option>)}</select></div>
-      {!pr && <div className="space-y-3">{lines.map((l, i) => <div key={i} className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+      {!pr && <div className="space-y-3">{lines.map((l, i) => <div key={i} className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem]">
+        {items.length > 0 && <div className="min-w-0 space-y-1.5"><Label htmlFor={`rfq-item-${i}`}>{t("rfq.item_line", { line: i + 1 })}</Label><select id={`rfq-item-${i}`} className={selectClass} value={l.item_id}
+          onChange={e => { const item = items.find(x => x.id === e.target.value); setLines(lines.map((x, j) => j === i ? { ...x, item_id: e.target.value, description: item?.name ?? x.description } : x)); }}>
+          <option value="">{t("rfq.free_line")}</option>{items.map(x => <option key={x.id} value={x.id}>{x.code} — {x.name}</option>)}</select></div>}
         <div className="min-w-0 space-y-1.5"><Label htmlFor={`rfq-description-${i}`}>{t("rfq.description_line", { line: i + 1 })}</Label><Input id={`rfq-description-${i}`} aria-label={t("rfq.description_line", { line: i + 1 })} className={fieldClass} placeholder={t("rfq.description")} value={l.description} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} /></div>
         <div className="min-w-0 space-y-1.5"><Label htmlFor={`rfq-quantity-${i}`}>{t("shared.quantity_line", { line: i + 1 })}</Label><Input id={`rfq-quantity-${i}`} aria-label={t("shared.quantity_line", { line: i + 1 })} className={fieldClass} inputMode="decimal" value={l.quantity} onChange={e => setLines(lines.map((x, j) => j === i ? { ...x, quantity: e.target.value } : x))} /></div>
-      </div>)}<Button size="sm" variant="outline" onClick={() => setLines([...lines, { description: "", quantity: "1" }])}>{t("rfq.add_a_line")}</Button></div>}
+      </div>)}<Button size="sm" variant="outline" onClick={() => setLines([...lines, { item_id: "", description: "", quantity: "1" }])}>{t("rfq.add_a_line")}</Button></div>}
       <fieldset className="min-w-0 space-y-2"><legend className="font-medium">{t("rfq.suppliers_consulted")}</legend><p className="text-muted-foreground">{t("rfq.if_none_selected_suppliers_catalogue")}</p>
         <div className="grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">{active.map(s => <label key={s.id} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-md border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
           <input type="checkbox" className="size-5 shrink-0 accent-primary" checked={chosen.includes(s.id)} onChange={e => setChosen(e.target.checked ? [...chosen, s.id] : chosen.filter(x => x !== s.id))} /><span className="min-w-0 break-words">{s.name}</span>
@@ -193,6 +201,7 @@ function RfqDetail({ rfq, suppliers, perms, onContract }: { rfq: any; suppliers:
   const setSuppliers = useRfqAction("rfq_set_suppliers", n => t("rfq.supplier_consulted", { count: n }));
   const award = useRfqAction("award_rfq", r => t("rfq.awarded_draft_order_created", { count: (r?.purchase_orders ?? []).length }));
   const scores = useSupplierScores().data ?? [];
+  const rfqSettings = useRfqSettings();
   const canContract = perms.includes("procurement.contract") && !!onContract;
   const heading = useRef<HTMLHeadingElement>(null);
   const quoteTrigger = useRef<HTMLElement | null>(null);
@@ -228,9 +237,10 @@ function RfqDetail({ rfq, suppliers, perms, onContract }: { rfq: any; suppliers:
       {consulted.isError ? <ReadFailure error={consulted.error} label={t("rfq.retry_loading_the_suppliers")} retry={() => void consulted.refetch()} /> : <Table aria-label={t("rfq.suppliers_consulted")} mobileColumns={supplierColumns}>
         <TableHeader><TableRow>{supplierColumns.map(c => <TableHead key={c.label}>{c.label}</TableHead>)}</TableRow></TableHeader>
         <TableBody>{consulted.isPending ? <TableRow><TableCell colSpan={3}>{t("rfq.loading_suppliers")}</TableCell></TableRow> : !(consulted.data ?? []).length ? <TableRow><TableCell colSpan={3}>{t("rfq.no_suppliers_consulted")}</TableCell></TableRow> : (consulted.data ?? []).map((s: any) => <TableRow key={s.id} data-testid="rfq-supplier-row">
-          <TableCell className="break-words">{s.supplier_name}</TableCell><TableCell>{s.status === "responded" ? t("rfq.quotation_received") : s.status === "declined" ? t("rfq.declined") : t("rfq.consulted_2")}{s.currency ? ` · ${s.currency}` : ""}{s.valid_until ? t("rfq.valid_until", { valid_until: s.valid_until }) : ""}</TableCell>
+          <TableCell className="break-words">{s.supplier_name}</TableCell><TableCell>{s.status === "responded" ? t("rfq.quotation_received") : s.status === "declined" ? t("rfq.declined") : t("rfq.consulted_2")}{s.from_portal ? ` · ${t("portal.on_portal")}` : ""}{s.currency ? ` · ${s.currency}` : ""}{s.valid_until ? t("rfq.valid_until", { valid_until: dateFr(s.valid_until) }) : ""}</TableCell>
           <TableCell className="md:text-right"><div className="flex flex-wrap gap-2 md:justify-end">
             <Button size="sm" variant="outline" disabled={!lines.isSuccess} aria-label={t("rfq.print_request_quotation", { supplier_name: s.supplier_name })} onClick={() => void exportDocument("pdf", rfqLetter(rfq, s.supplier_name, lines.data ?? [], printSettings))} data-testid="rfq-print-letter">{t("rfq.print")}</Button>
+            {canRfq && rfq.status === "sent" && <InviteToQuote supplierId={s.supplier_id} supplierName={s.supplier_name} rfqId={rfq.id} />}
             {canRfq && rfq.status === "sent" && <Button size="sm" variant="outline" disabled={!offerDataReady} onClick={e => { quoteTrigger.current = e.currentTarget; setQuoting(s); }} data-testid="rfq-enter-quote">{t("rfq.enter_quotation")}</Button>}
             {canContract && offerDataReady && s.status === "responded" && ["sent", "awarded"].includes(rfq.status) && <Button size="sm" variant="outline" aria-label={t("contracts.from_offer_of", { name: s.supplier_name })}
               onClick={() => onContract!(contractFromOffers(rfq, s.supplier_id, s.currency ?? base, lines.data ?? [], offers))}>{t("contracts.from_offer")}</Button>}
@@ -265,7 +275,7 @@ function RfqDetail({ rfq, suppliers, perms, onContract }: { rfq: any; suppliers:
     </section>
     {awards.isError && <ReadFailure error={awards.error} label={t("rfq.retry_loading_the_award")} retry={() => void awards.refetch()} />}
     {(awards.data ?? []).length > 0 && <section className="space-y-2" data-testid="rfq-awards"><h4 className="font-semibold">{t("rfq.award")}</h4><ul className="space-y-2 break-words">{(awards.data ?? []).map((a: any) => <li key={a.id}>{t("rfq.order", { supplier_name: a.supplier_name, po_number: a.po_number ?? "—", reason: a.cheapest ? "" : t("rfq.reason", { reason: a.reason }) })}</li>)}</ul></section>}
-    {quoting && <QuoteDialog rfq={rfq} supplier={quoting} lines={lines.data ?? []} offers={offers} ready={offerDataReady && !lines.isFetching && !comparison.isFetching}
+    {quoting && rfqSettings.isFetched && <QuoteDialog record0={suppliers.find(s => s.id === quoting.supplier_id)} validity={isoIn(Number(rfqSettings.data?.default_validity_days ?? 30))} rfq={rfq} supplier={quoting} lines={lines.data ?? []} offers={offers} ready={offerDataReady && !lines.isFetching && !comparison.isFetching}
       error={lines.error ?? comparison.error} retry={() => { void lines.refetch(); void comparison.refetch(); }} returnFocusRef={quoteTrigger} onClose={() => setQuoting(null)} />}
     {cancelling && <Dialog open onOpenChange={open => { if (!open) closeCancel(); }}><DialogContent returnFocusRef={cancelReturn}>
       <DialogHeader><DialogTitle>{t("rfq.cancel_request_quotation")}</DialogTitle><DialogDescription>{t("rfq.enter_reason_cancelling", { rfq_number: rfq.rfq_number })}</DialogDescription></DialogHeader>
@@ -275,20 +285,24 @@ function RfqDetail({ rfq, suppliers, perms, onContract }: { rfq: any; suppliers:
   </div>;
 }
 
-function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, returnFocusRef, onClose }: { rfq: any; supplier: any; lines: any[]; offers: RfqOffer[]; ready: boolean; error: unknown; retry: () => void; returnFocusRef: RefObject<HTMLElement | null>; onClose: () => void }) {
+function QuoteDialog({ record0, validity, rfq, supplier, lines, offers, ready, error, retry, returnFocusRef, onClose }: { record0?: any; validity: string; rfq: any; supplier: any; lines: any[]; offers: RfqOffer[]; ready: boolean; error: unknown; retry: () => void; returnFocusRef: RefObject<HTMLElement | null>; onClose: () => void }) {
   const { t } = useTranslation("procurement");
   const record = useRfqAction("record_rfq_quote", n => Number(n) > 0 ? t("rfq.quotation_from_saved_line", { supplier_name: supplier.supplier_name, count: n }) : t("rfq.declined_2", { supplier_name: supplier.supplier_name }));
   const base = useBaseCurrency();
+  const usualLead = supplier.status !== "responded" && Number(record0?.lead_time_days) > 0 ? String(record0.lead_time_days) : "";
   const mine = (id: string) => offers.find(o => o.rfq_line_id === id && o.supplier_id === supplier.supplier_id);
-  const [prices, setPrices] = useState<Record<string, { price: string; lead: string }>>(Object.fromEntries(lines.map(l => [l.id, { price: mine(l.id) ? String(mine(l.id)!.unit_price) : "", lead: mine(l.id)?.lead_time_days != null ? String(mine(l.id)!.lead_time_days) : "" }])));
-  const [currency, setCurrency] = useState(supplier.currency ?? ""); const [valid, setValid] = useState(supplier.valid_until ?? "");
-  const [terms, setTerms] = useState(supplier.payment_terms != null ? String(supplier.payment_terms) : ""); const [incoterm, setIncoterm] = useState(supplier.incoterm ?? "");
+  const [prices, setPrices] = useState<Record<string, { price: string; lead: string }>>(Object.fromEntries(lines.map(l => [l.id, { price: mine(l.id) ? String(mine(l.id)!.unit_price) : "", lead: mine(l.id)?.lead_time_days != null ? String(mine(l.id)!.lead_time_days) : usualLead }])));
+  // Première saisie : les conditions habituelles du fournisseur et la validité de la société sont proposées, l'utilisateur corrige.
+  const first = supplier.status !== "responded" && supplier.status !== "declined";
+  const usual = first ? record0 : undefined;
+  const [currency, setCurrency] = useState(supplier.currency ?? usual?.currency ?? base); const [valid, setValid] = useState(supplier.valid_until ?? (first ? validity : ""));
+  const [terms, setTerms] = useState(supplier.payment_terms != null ? String(supplier.payment_terms) : usual?.payment_terms != null ? String(usual.payment_terms) : ""); const [incoterm, setIncoterm] = useState(supplier.incoterm ?? usual?.default_incoterm ?? "");
   const n = (v: string) => Number(v.replace(/\s/g, "").replace(",", "."));
   // Une actualisation peut ajouter une ligne déjà chiffrée : préserver son offre
   // tant que l'utilisateur n'a pas créé de brouillon local pour cette ligne.
   const priceFor = (id: string) => {
     const offer = mine(id);
-    return prices[id] ?? { price: offer ? String(offer.unit_price) : "", lead: offer?.lead_time_days != null ? String(offer.lead_time_days) : "" };
+    return prices[id] ?? { price: offer ? String(offer.unit_price) : "", lead: offer?.lead_time_days != null ? String(offer.lead_time_days) : usualLead };
   };
   const quotes = lines.flatMap(l => {
     const p = priceFor(l.id);
@@ -298,10 +312,10 @@ function QuoteDialog({ rfq, supplier, lines, offers, ready, error, retry, return
     <DialogHeader><DialogTitle className="break-words">{t("rfq.quotation_from", { supplier_name: supplier.supplier_name, rfq_number: rfq.rfq_number })}</DialogTitle><DialogDescription>{t("rfq.enter_terms_prices_received_each")}</DialogDescription></DialogHeader>
     {error ? <ReadFailure error={error} label={t("rfq.retry_refreshing_the_quotation")} retry={retry} /> : !ready && <p role="status" className="text-sm text-muted-foreground">{t("rfq.refreshing_lines_and_quotations")}</p>}
     <fieldset disabled={!ready} className="min-w-0 space-y-4 text-sm"><div className="grid min-w-0 gap-3 sm:grid-cols-2">
-      <div className="min-w-0 space-y-1.5"><Label htmlFor="q-cur">{t("rfq.currency_blank", { base })}</Label><Input id="q-cur" className={`${fieldClass} uppercase`} value={currency} onChange={e => setCurrency(e.target.value)} /></div>
+      <div className="min-w-0 space-y-1.5"><Label htmlFor="q-cur">{t("rfq.currency_blank", { base })}</Label><CurrencySelect id="q-cur" className={selectClass} value={currency} onChange={setCurrency} /></div>
       <div className="min-w-0 space-y-1.5"><Label htmlFor="q-valid">{t("rfq.valid_until_2")}</Label><Input id="q-valid" type="date" className={fieldClass} value={valid} onChange={e => setValid(e.target.value)} /></div>
       <div className="min-w-0 space-y-1.5"><Label htmlFor="q-terms">{t("rfq.payment_days")}</Label><Input id="q-terms" className={fieldClass} inputMode="numeric" value={terms} onChange={e => setTerms(e.target.value)} /></div>
-      <div className="min-w-0 space-y-1.5"><Label htmlFor="q-inco">{t("shared.incoterm")}</Label><Input id="q-inco" className={fieldClass} value={incoterm} onChange={e => setIncoterm(e.target.value)} /></div>
+      <div className="min-w-0 space-y-1.5"><Label htmlFor="q-inco">{t("shared.incoterm")}</Label><IncotermSelect id="q-inco" className={selectClass} value={incoterm} onChange={setIncoterm} /></div>
     </div>
       <p id="rfq-quote-scroll-hint" className="text-xs text-muted-foreground sm:hidden">{t("rfq.scroll_table_horizontally_enter_prices")}</p>
       <div role="region" aria-label={t("rfq.quotation_prices_lead_times")} aria-describedby="rfq-quote-scroll-hint" tabIndex={0} className="relative max-w-full overflow-x-auto rounded-md border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

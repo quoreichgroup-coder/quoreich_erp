@@ -14,7 +14,7 @@ test.describe.configure({ mode: "serial" });
 if (FILM) test.use({ viewport: { width: 1280, height: 800 }, video: { mode: "on", size: { width: 1280, height: 800 } }, launchOptions: { slowMo: 250 } });
 
 const fournisseur = `Ningbo Pompes ${RUN}`;
-const bl = `CMDU${RUN.replace(/[^A-Z0-9]/gi, "").toUpperCase()}`;
+const bl = `CMDUV${RUN.replace(/[^A-Z0-9]/gi, "").toUpperCase()}`; // « V » : le parcours 171 emploie déjà le même suffixe dans la même exécution
 const jour = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const jourFr = (n: number) => jour(n).split("-").reverse().join("/");
 const mouvement = (event: string, status: string, code: string, n: number) => ({ event, status, location: { code }, vessel: { name: "CMA CGM TEMA" }, voyage: "01W", timestamp: `${jour(n)}T08:00:00+00:00` });

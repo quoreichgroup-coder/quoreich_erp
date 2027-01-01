@@ -28,7 +28,7 @@ public class CorsConfig {
     cors.setAllowedOrigins(origins);
     cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     // apikey, x-client-info, x-supabase-api-version : en-têtes envoyés par supabase-js vers /auth/v1 (identité sur site).
-    cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id", "apikey", "x-client-info", "x-supabase-api-version"));
+    cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Correlation-Id", "X-Portal-Session", "apikey", "x-client-info", "x-supabase-api-version"));
     cors.setExposedHeaders(List.of("Content-Disposition", "X-Correlation-Id"));
     cors.setAllowCredentials(false);
     cors.setMaxAge(3600L);

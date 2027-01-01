@@ -73,7 +73,7 @@ async function soumettreParAuteur(page: Page, numero: string) {
 async function exigerDemande(page: Page, actif: boolean): Promise<boolean> {
   await page.goto("/procurement/settings");
   await page.waitForLoadState("networkidle");
-  const interrupteur = page.getByRole("switch", { name: "Exiger une PR approuvée avant PO" });
+  const interrupteur = page.getByRole("switch", { name: "Exiger une demande d'achat approuvée avant la commande" });
   const avant = (await interrupteur.getAttribute("aria-checked")) === "true";
   if (avant !== actif) {
     await interrupteur.click();
@@ -190,7 +190,7 @@ test("chaîne complète : commande → réception → facture hors tolérance re
     await panneau.getByRole("button", { name: /^Fermer( la fenêtre)?$/ }).first().click();
     await page.getByRole("tab", { name: /^Avoirs/ }).click();
     await expect(page.getByTestId("ap-credit-note-row").filter({ hasText: numero })).toContainText(`AVF-EXT-${RUN}`);
-    await page.getByRole("tab", { name: /^Factures/ }).click();
+    await page.getByRole("tab", { name: /^Factures( \(\d+\))?$/ }).click();
 
     obs.etape("paiement");
     await ligne(page, numero).getByRole("button", { name: /Pay/ }).click();
@@ -306,7 +306,7 @@ test("règlements par fournisseur : seules SES factures, répartition (paramètr
     await expect(page.getByTestId("ap-payment-row").filter({ hasText: `VIR-${RUN}-2` }), "une ligne par facture réglée").toHaveCount(2);
     await page.getByRole("tab", { name: /Approbations/ }).click();
     await expect(page.getByRole("cell", { name: ff1 }).first(), "décision de l'approbateur historisée").toBeVisible();
-    await page.getByRole("tab", { name: /Factures/ }).click();
+    await page.getByRole("tab", { name: /^Factures( \(\d+\))?$/ }).click();
 
     obs.etape("détail, export, paramètres rétablis");
     await ligne(page, ff1).locator("td").nth(1).click();
@@ -407,7 +407,7 @@ test("retenue à la source : catégorie du fournisseur, déduite du décaissemen
   await taux.getByLabel("Catégorie").fill(categorie);
   await taux.getByLabel("Taux (%)").fill("5");
   await taux.getByLabel("Base", { exact: true }).selectOption("net");
-  await taux.getByLabel("Compte (plan de la société)").fill("447");
+  await taux.getByLabel("Compte (plan de la société)").selectOption("447");
   await taux.getByTestId("withholding-save").click();
   await expect(taux.getByRole("cell", { name: categorie })).toBeVisible();
 

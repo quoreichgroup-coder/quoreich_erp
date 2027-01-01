@@ -15,7 +15,7 @@ test("pièces jointes : contrat joint au fournisseur, ouvert, supprimé avec mot
   obs.etape("paramètres : catégories créées au premier usage");
   await page.goto("/settings?tab=attachments");
   const reglages = page.getByTestId("attachment-settings");
-  await expect(reglages.getByTestId("attachment-category-row").filter({ hasText: "Contrat" })).toBeVisible();
+  await expect(reglages.getByTestId("attachment-category-row").filter({ hasText: /^Contrat [A-Z]/ })).toBeVisible();
   await expect(reglages.getByLabel("Taille maximale d'un fichier (Mo)")).toBeVisible();
 
   obs.etape("contrat joint à la fiche fournisseur");

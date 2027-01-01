@@ -63,6 +63,8 @@ public class PayableController {
       "advance_signatures", "credit_note_signatures",
       // V390 — date de base de l'échéance (modèle Oracle) et délai d'acceptation après réception.
       "terms_date_basis", "receipt_acceptance_days", "auto_lettering", "alert_due_days",
+      // V661 — seuils de la performance de paiement des fournisseurs.
+      "on_time_good_pct", "on_time_alert_pct",
       // V393 — reprise des dettes à la date de la reprise des soldes du grand livre.
       "opening_date_from_gl",
       // V610 — qui ne peut pas approuver : auteur et modificateurs, auteur seul, personne.

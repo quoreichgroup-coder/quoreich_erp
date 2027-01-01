@@ -43,17 +43,9 @@ export function ApprovalDelegations() {
   const canDelegate = settings?.enabled === true && (isAdmin || mine.length > 0);
   if (!canDelegate && list.length === 0 && !error) return null;
   const today = iso(new Date());
-
-  return (
-    <section aria-label={t("approval_delegation.title")} className="min-w-0 space-y-2 rounded-lg border border-border bg-card p-4" data-testid="approval-delegations">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2 text-sm font-semibold"><UserCheck className="h-4 w-4 text-primary" />{t("approval_delegation.title")}</h3>
-        {canDelegate && <Button ref={trigger} size="sm" variant="outline" className="text-xs max-sm:min-h-11" onClick={() => setOpen(true)}>{t("approval_delegation.new")}</Button>}
-      </div>
-      {error && <p className="text-xs text-destructive" role="alert">{error.message}</p>}
-      {!error && list.length === 0 && <p className="text-xs text-muted-foreground">{t("approval_delegation.empty")}</p>}
-      <ul className="divide-y divide-border">
-        {list.map((d) => {
+  const isPast = (d: ApprovalDelegation) => ["revoked", "ended"].includes(stateOf(d, today));
+  const current = list.filter((d) => !isPast(d)), past = list.filter(isPast);
+  const row = (d: ApprovalDelegation) => {
           const state = stateOf(d, today);
           return (
             <li key={d.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-xs" data-testid="approval-delegation">
@@ -71,8 +63,19 @@ export function ApprovalDelegations() {
               )}
             </li>
           );
-        })}
-      </ul>
+  };
+
+  return (
+    <section aria-label={t("approval_delegation.title")} className="min-w-0 space-y-2 rounded-lg border border-border bg-card p-4" data-testid="approval-delegations">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><UserCheck className="h-4 w-4 text-primary" />{t("approval_delegation.title")}</h3>
+        {canDelegate && <Button ref={trigger} size="sm" variant="outline" className="text-xs max-sm:min-h-11" onClick={() => setOpen(true)}>{t("approval_delegation.new")}</Button>}
+      </div>
+      {error && <p className="text-xs text-destructive" role="alert">{error.message}</p>}
+      {!error && list.length === 0 && <p className="text-xs text-muted-foreground">{t("approval_delegation.empty")}</p>}
+      {current.length > 0 && <ul className="divide-y divide-border">{current.map(row)}</ul>}
+      {past.length > 0 && <details className="text-xs"><summary className="flex min-h-11 cursor-pointer items-center text-muted-foreground sm:min-h-8">{t("approval_delegation.past", { count: past.length })}</summary>
+        <ul className="divide-y divide-border">{past.map(row)}</ul></details>}
       {open && settings && <DelegationDialog isAdmin={isAdmin} mine={mine} maxDays={settings.max_days} today={today} returnFocusRef={trigger} onClose={() => setOpen(false)} />}
     </section>
   );

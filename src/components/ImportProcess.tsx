@@ -2,6 +2,8 @@ import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { CountrySelect, IncotermSelect } from "@/components/ReferenceSelects";
+import { CustomsTariffsPanel, LandedCostTypesPanel } from "@/components/PurchasingReferenceSettings";
 import { TrackingSources } from "@/components/AutoTracking";
 import { CustomsClassification } from "@/components/CustomsClassification";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
@@ -31,6 +33,8 @@ const db = supabase as any;
 const P = "/api/v1/procurement";
 const fmt = (n: number) => formatNumber(Number(n || 0));
 const today = () => new Date().toISOString().slice(0, 10);
+const PICK = "h-11 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-base sm:h-8 sm:w-auto sm:max-w-[16rem] sm:text-xs";
+const MODES = ["sea", "air", "road", "rail", "multimodal"] as const;
 const PRESETS: [string, string][] = lazyValue(() => [["IMP-{YYYY}-{SEQ4}", "IMP-2026-0012"], ["{YYYY}-{FWD}-{MODE}-{SEQ3}", tr("procurement:import_process.2026_bol_mer_012_sage")]]);
 
 async function check<T>(p: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
@@ -50,7 +54,7 @@ function useRun<I>(run: (i: I) => Promise<unknown>, success: (r: any) => string)
 }
 
 /** Actions du processus dans le détail d'un dossier. */
-export function ImportFileProcess({ file, editable }: { file: any; editable: boolean }) {
+export function ImportFileProcess({ file, suppliers, editable }: { file: any; suppliers: any[]; editable: boolean }) {
   const { t } = useTranslation("procurement");
   const base = useBaseCurrency();
   const id = file.id as string;
@@ -69,7 +73,7 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
     (r) => t("import_process.transfer_completed_item", { count: r.lines, value: fmt(r.value), base }));
   const wh = (kind: string[]) => (warehouses as any[]).filter((w) => kind.includes(w.kind ?? "standard") && w.status !== "inactive");
   const select = (label: string, field: string, kinds: string[]) => (
-    <div className="space-y-1"><Label className="text-xs" htmlFor={`imp-${field}`}>{label}</Label>
+    <div className="grid min-w-0 gap-1"><Label className="text-xs" htmlFor={`imp-${field}`}>{label}</Label>
       <select id={`imp-${field}`} className="min-w-0 max-w-full h-8 px-2 rounded-md border border-input bg-background text-xs w-full sm:w-auto" value={file[field] ?? ""} disabled={!editable || setWarehouse.isPending}
         onChange={(e) => setWarehouse.mutate({ [field]: e.target.value || null })}>
         <option value="">—</option>{wh(kinds).map((w) => <option key={w.id} value={w.id}>{w.code} · {w.name}</option>)}</select></div>
@@ -77,6 +81,16 @@ export function ImportFileProcess({ file, editable }: { file: any; editable: boo
   return (
     <section className="space-y-3 border-t border-border pt-4" data-testid="import-process">
       <p className="text-xs font-medium">{t("import_process.import_process")}</p>
+      <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3" data-testid="import-transport-terms">
+        <div className="grid min-w-0 gap-1"><Label className="text-xs" htmlFor="imp-file-forwarder">{t("import_files.forwarder")}</Label>
+          <select id="imp-file-forwarder" className={PICK} value={file.forwarder_id ?? ""} disabled={!editable || setWarehouse.isPending} onChange={(e) => setWarehouse.mutate({ forwarder_id: e.target.value || null })}>
+            <option value="">—</option>{suppliers.filter((s) => s.id === file.forwarder_id || (s.status !== "inactive" && s.id !== file.supplier_id)).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
+        <div className="grid min-w-0 gap-1"><Label className="text-xs" htmlFor="imp-file-mode">{t("import_files.transport")}</Label>
+          <select id="imp-file-mode" className={PICK} value={file.transport_mode ?? ""} disabled={!editable || setWarehouse.isPending} onChange={(e) => setWarehouse.mutate({ transport_mode: e.target.value || null })}>
+            <option value="">—</option>{MODES.map((m) => <option key={m} value={m}>{t(m === "multimodal" ? "import_files.multimodal" : `shared.${m}`)}</option>)}</select></div>
+        <div className="grid min-w-0 gap-1"><Label className="text-xs" htmlFor="imp-file-incoterm">{t("shared.incoterm")}</Label>
+          <IncotermSelect id="imp-file-incoterm" className={PICK} value={file.incoterm ?? ""} disabled={!editable || setWarehouse.isPending} onChange={(v) => setWarehouse.mutate({ incoterm: v || null })} /></div>
+      </div>
       <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
         {select(t("import_process.consolidation_warehouse"), "consolidation_warehouse_id", ["consolidation"])}
         {select(t("import_process.transit_warehouse"), "transit_warehouse_id", ["transit"])}
@@ -229,6 +243,33 @@ function TrackingConnection({ canSettings }: { canSettings: boolean }) {
   );
 }
 
+/** Numéro d'expédition continu : le dernier numéro déjà utilisé (reprise d'un autre logiciel) et le code de chaque mode de transport. */
+export function ImportNumbering({ settings, canSettings, pending, onSave }: { settings: any; canSettings: boolean; pending: boolean; onSave: (v: Record<string, unknown>) => void }) {
+  const { t } = useTranslation("procurement");
+  // Le compteur avance à chaque dossier créé : il n'est envoyé que si l'utilisateur l'a changé, sinon il reculerait.
+  const [typed, setTyped] = useState<string | null>(null);
+  const current = Number(settings.last_sequence ?? 0);
+  const last = typed ?? String(current);
+  const [codes, setCodes] = useState<Record<string, string>>(() => Object.fromEntries(MODES.map((m) => [m, settings.mode_codes?.[m] ?? ""])));
+  const valid = /^\d{1,9}$/.test(last) && Object.values(codes).every((c) => /^[A-Z0-9]{0,5}$/.test(c));
+  const submit = async () => {
+    const moved = typed !== null && Number(typed) !== current;
+    if (moved && Number(typed) < current && !(await appConfirm(t("import_process.last_sequence_lower", { next: Number(typed) + 1 })))) return;
+    onSave({ mode_codes: Object.fromEntries(Object.entries({ ...(settings.mode_codes ?? {}), ...codes }).filter(([, c]) => c)), ...(moved ? { last_sequence: Number(typed) } : {}) });
+    setTyped(null);
+  };
+  return <fieldset className="space-y-2" data-testid="import-numbering"><legend className="font-medium">{t("import_process.mode_codes")}</legend>
+    <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
+      <div className="space-y-1"><Label className="text-xs" htmlFor="imp-last-sequence">{t("import_process.last_sequence")}</Label>
+        <Input id="imp-last-sequence" inputMode="numeric" className="h-11 text-base sm:h-8 sm:w-28 sm:text-xs" disabled={!canSettings} title={t("import_process.last_sequence_help")} value={last} onChange={(e) => setTyped(e.target.value)} /></div>
+      {MODES.map((m) => { const mode = t(m === "multimodal" ? "import_files.multimodal" : `shared.${m}`); return <div key={m} className="space-y-1"><Label className="text-xs" htmlFor={`imp-code-${m}`}>{t("import_process.mode_code_of", { mode })}</Label>
+        <Input id={`imp-code-${m}`} maxLength={5} className="h-11 text-base uppercase sm:h-8 sm:w-20 sm:text-xs" disabled={!canSettings} value={codes[m]} onChange={(e) => setCodes({ ...codes, [m]: e.target.value.toUpperCase() })} /></div>; })}
+      {canSettings && <Button size="sm" variant="outline" className="max-md:min-h-11 sm:h-8 sm:text-xs" disabled={!valid || pending}
+        onClick={submit}>{t("import_process.save_numbering")}</Button>}
+    </div>
+    <p className="text-muted-foreground">{t("import_process.last_sequence_help")}</p></fieldset>;
+}
+
 /** Paramètres des dossiers : format du numéro d'expédition, dépôts par défaut, transferts automatiques, règles de frais. */
 /** Paramètres de l'import : sous Paramètres → « Achats internationaux » (V188), ouverts d'emblée. */
 export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean } = {}) {
@@ -252,7 +293,8 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
   const rules = useQuery({ queryKey: ["landed-cost-rules", tenantId], enabled: Boolean(tenantId) && open,
     queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/landed-cost-rules`) : check<any[]>(db.from("landed_cost_rules").select("*").order("cost_type_id")) });
   const save = useRun(async (v: Record<string, unknown>) => isApiEnabled() ? apiPut(`${P}/import-settings`, v)
-    : check(db.from("import_settings").upsert({ ...(settings.data ?? {}), ...v, tenant_id: tenantId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id")),
+    // Seules les colonnes changées partent : renvoyer la ligne lue ferait reculer le compteur des dossiers.
+    : check(db.from("import_settings").upsert({ ...v, tenant_id: tenantId, updated_at: new Date().toISOString() }, { onConflict: "tenant_id" }).select("tenant_id")),
     () => t("import_process.file_settings_saved"));
   const addRule = useRun(async (r: Record<string, unknown>) => isApiEnabled() ? apiPost(`${P}/landed-cost-rules`, r)
     : check(db.from("landed_cost_rules").insert({ ...r, tenant_id: tenantId }).select("id")), () => t("import_process.cost_rule_added"));
@@ -260,7 +302,6 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
     () => t("import_process.rule_removed"));
   const [rule, setRule] = useState({ type: "", mode: "", method: "percent", value: "" });
   const s = settings.data ?? { number_format: "IMP-{YYYY}-{SEQ4}", auto_transit_transfers: false, auto_detect_import: true, uemoa_as_local: false, auto_create_file: true };
-  const [country, setCountry] = useState<string | null>(null);
   const typeLabel = new Map((types.data ?? []).map((t: any) => [t.id, t.label]));
   return (
     <div className="bg-card border border-border rounded-lg p-3 text-xs space-y-3" data-testid="import-settings">
@@ -271,9 +312,7 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
             <legend className="font-medium">{t("import_process.import_orders")}</legend>
             <div className="grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3">
               <div className="space-y-1"><Label className="text-xs" htmlFor="imp-home-country">{t("import_process.company_country_iso_code_e")}</Label>
-                <Input id="imp-home-country" maxLength={2} className="h-11 sm:h-8 text-base sm:text-xs w-full sm:w-24 uppercase" disabled={!canSettings}
-                  value={country ?? s.home_country ?? ""} onChange={(e) => setCountry(e.target.value.toUpperCase())}
-                  onBlur={() => { if (country != null && country !== (s.home_country ?? "") && (country === "" || /^[A-Z]{2}$/.test(country))) save.mutate({ home_country: country || null }); }} /></div>
+                <CountrySelect id="imp-home-country" className={PICK} disabled={!canSettings || save.isPending} value={s.home_country ?? ""} onChange={(v) => save.mutate({ home_country: v || null })} /></div>
               <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={s.auto_detect_import !== false} disabled={!canSettings}
                 onChange={(e) => save.mutate({ auto_detect_import: e.target.checked })} />{t("import_process.automatically_classify_order_foreign_supplier")}</label>
               <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.uemoa_as_local)} disabled={!canSettings}
@@ -301,7 +340,10 @@ export function ImportSettingsPanel({ embedded = false }: { embedded?: boolean }
             <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={Boolean(s.auto_transit_transfers)} disabled={!canSettings}
               onChange={(e) => save.mutate({ auto_transit_transfers: e.target.checked })} />{t("import_process.automatic_transfers_departure_delivery_actual")}</label>
           </div>
+          {s.number_format !== PRESETS[0][0] && <ImportNumbering key={`${s.last_sequence}|${JSON.stringify(s.mode_codes)}`} settings={s} canSettings={canSettings} pending={save.isPending} onSave={(v) => save.mutate(v)} />}
           <CustomsClassification canEdit={canSettings} />
+          <CustomsTariffsPanel />
+          <LandedCostTypesPanel />
           <TrackingSources settings={s} canSettings={canSettings} onSave={(v) => save.mutate(v)} />
           <TrackingConnection canSettings={canSettings} />
           <div className="space-y-1">

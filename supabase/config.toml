@@ -24,3 +24,7 @@ verify_jwt = false
 [functions.shipment-tracking]
 # Secret du planificateur, ou jeton utilisateur vérifié avant toute lecture.
 verify_jwt = false
+
+[functions.supplier-portal]
+# Fournisseur sans compte : lien, code à usage unique et session, vérifiés par la base.
+verify_jwt = false

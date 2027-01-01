@@ -18,7 +18,7 @@ function NestedRemoval() {
 it("garde un focus utilisable dans le dialogue parent si l’action confirmée disparaît", async () => {
   const user = userEvent.setup(); render(<NestedRemoval />);
   await user.click(screen.getByRole("button", { name: "Valider la variable" }));
-  await user.click(screen.getByRole("button", { name: "Confirmer" }));
+  await user.click(await screen.findByRole("button", { name: "Confirmer" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Valider la variable" })).not.toBeInTheDocument());
   await waitFor(() => expect(screen.getByRole("dialog", { name: "Variables de paie" })).toContainElement(document.activeElement as HTMLElement));
 });
@@ -37,7 +37,7 @@ it("attend le motif, conserve la réponse et rend le focus sans fenêtre native"
 it("annuler un motif empêche l'écriture", async () => {
   const user = userEvent.setup(); const saved = vi.fn();
   render(<MemoryRouter><AppDecisionDialogs /><button onClick={async () => { const reason = await appPrompt("Motif du rejet"); if (reason?.trim()) saved(reason); }}>Rejeter</button></MemoryRouter>);
-  await user.click(screen.getByRole("button", { name: "Rejeter" })); await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "Rejeter" })); await screen.findByRole("dialog"); await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument()); expect(saved).not.toHaveBeenCalled();
 });
 

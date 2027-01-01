@@ -19,8 +19,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PurchaseEmailSettingsCard } from "@/components/PurchaseOrderEmail";
-import { Settings, BookOpen, Users, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship, Mail } from "lucide-react";
+import { PortalSettingsCard } from "@/components/SupplierPortalAccess";
+import { Settings, BookOpen, Users, Handshake, Tag, Link, Scale, Timer, ShieldCheck, Printer, Ship, Mail } from "lucide-react";
 import { ImportSettingsPanel } from "@/components/ImportProcess";
+import { RfqSettingsCard } from "@/components/PurchasingReferenceSettings";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { PurchaseContractSettingsCard, SupplierScoreSettingsCard } from "@/components/PurchaseEvaluationSettings";
 import { PurchasingAlertsCard } from "@/components/PurchasingAlertSettings";
@@ -42,6 +44,7 @@ const tabs = lazyValue(() => [
   { id: "glposting", label: tr("procurement:settings.posting"), icon: BookOpen },
   { id: "printing", label: tr("procurement:settings.printing"), icon: Printer },
   { id: "email", label: tr("procurement:settings.email_tab"), icon: Mail },
+  { id: "portal", label: tr("procurement:portal.tab"), icon: Handshake },
   { id: "international", label: tr("procurement:settings.international_purchasing"), icon: Ship },
 ]);
 
@@ -120,8 +123,9 @@ export default function ProcurementSettings() {
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label={t("settings.purchasing_settings_sections")} className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
 
-      <TabsContent value="controls" className="space-y-4"><ProcurementControlSettings /><PurchaseContractSettingsCard /><SupplierScoreSettingsCard /><PurchasingAlertsCard /></TabsContent>
+      <TabsContent value="controls" className="space-y-4"><ProcurementControlSettings /><RfqSettingsCard /><PurchaseContractSettingsCard /><SupplierScoreSettingsCard /><PurchasingAlertsCard /></TabsContent>
       <TabsContent value="email"><PurchaseEmailSettingsCard /></TabsContent>
+      <TabsContent value="portal"><PortalSettingsCard /></TabsContent>
       <TabsContent value="international"><ImportSettingsPanel embedded /></TabsContent>
 
       <TabsContent value="general"><Card className="border-border max-w-2xl">

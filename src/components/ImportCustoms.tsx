@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CountrySelect } from "@/components/ReferenceSelects";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
@@ -42,8 +43,7 @@ export function ImportCustoms({ file, editable, base, onEnterActual }: { file: a
         <h4 className="text-sm font-semibold">{t("import_files.customs_classification")}</h4>
         <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
           <div className="space-y-1"><Label className="block text-xs" htmlFor="imp-file-dest">{t("import_files.customs_clearance_country")}</Label>
-            <Input key={file.destination_country ?? ""} id="imp-file-dest" maxLength={2} className="h-11 w-full text-base uppercase sm:h-8 sm:w-24 sm:text-xs" disabled={!editable} defaultValue={file.destination_country ?? ""}
-              onBlur={(e) => { const v = e.target.value.trim().toUpperCase(); if (v !== (file.destination_country ?? "") && (v === "" || /^[A-Z]{2}$/.test(v))) setFile.mutate({ destination_country: v || null }); }} /></div>
+            <CountrySelect id="imp-file-dest" className={fieldClass} disabled={!editable || busy} value={file.destination_country ?? ""} onChange={(v) => setFile.mutate({ destination_country: v || null })} /></div>
           <div className="space-y-1"><Label className="block text-xs" htmlFor="imp-file-tec">{t("import_customs.category_unclassified_items")}</Label>
             <select id="imp-file-tec" className={fieldClass} disabled={!editable || busy} value={file.tec_category == null ? "" : String(Number(file.tec_category))}
               onChange={(e) => setFile.mutate({ tec_category: e.target.value === "" ? null : Number(e.target.value) })}>
