@@ -124,7 +124,7 @@ Les décisions 1 à 8 suffisent pour les étapes 1 à 3. Les décisions 9 à 12 
 - Les points T1 à T14 de l'audit 74 n'ont pas été rejoués un par un.
 - Les fonctions ont été appelées directement, pas par les écrans.
 
-## 10. Ce qui est codé (V740 à V745)
+## 10. Ce qui est codé (V740 à V746)
 
 Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module/arrets-lien-maintenance`. Ni publié, ni déployé.
 
@@ -136,6 +136,7 @@ Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module
 | V743 | Un seul calcul du disponible et du seuil ; alertes de stock ; pièces critiques ; unité du parc protégée ; classe ABC calculée ; campagnes dans les écarts |
 | V744 | MTTR, MTBF et disponibilité sur les totaux |
 | V745 | Relecture : une panne partagée finit avec le dernier arrêt ; retrait de l'avis réservé à l'auteur ou au droit de correction ; envoi réessayé après un blocage ; alertes de stock qui suivent leur cause ; alertes et quantités lues selon les droits |
+| V746 | Registre rapide : deux fonctions d'une ligne annoncées comme telles, sinon le serveur compile chaque lecture (155 s en CI pour 500 arrêts) |
 
 **Un avis n'est jamais une intervention** : aucune de ces migrations ne crée ni ne libère un ordre.
 
