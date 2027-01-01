@@ -1,33 +1,10 @@
-import { useTranslation } from "react-i18next";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useRef, useSyncExternalStore } from "react";
 import { useLocation } from "react-router-dom";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { cancelAppDialogs, currentAppDialog, finishAppDialog, subscribeAppDialogs, type AppDialogRequest } from "@/lib/app-dialogs";
-import { restoreFocus } from "@/lib/focus-return";
+import { cancelAppDialogs, currentAppDialog, subscribeAppDialogs } from "@/lib/app-dialogs";
 
-function Decision({ request }: { request: AppDialogRequest }) {
-  const { t } = useTranslation("common");
-  const [value, setValue] = useState(request.initialValue);
-  const opener = useRef(request.opener);
-  const close = (accepted: boolean) => finishAppDialog(request.id, request.kind === "prompt" ? accepted ? value : null : accepted);
-  if (request.kind === "confirm") return <AlertDialog open onOpenChange={open => { if (!open) close(false); }}>
-    <AlertDialogContent onCloseAutoFocus={event => { event.preventDefault(); restoreFocus(opener.current, null); }}>
-      <AlertDialogHeader><AlertDialogTitle>{t("decision.confirm_title")}</AlertDialogTitle><AlertDialogDescription className="whitespace-pre-wrap break-words">{request.message}</AlertDialogDescription></AlertDialogHeader>
-      <AlertDialogFooter><AlertDialogCancel onClick={() => close(false)}>{t("actions.cancel")}</AlertDialogCancel><AlertDialogAction onClick={() => close(true)}>{t("decision.confirm")}</AlertDialogAction></AlertDialogFooter>
-    </AlertDialogContent>
-  </AlertDialog>;
-  return <Dialog open onOpenChange={open => { if (!open) close(false); }}><DialogContent returnFocusRef={opener}>
-    <DialogHeader><DialogTitle>{request.kind === "alert" ? t("decision.information") : t("decision.complete_title")}</DialogTitle><DialogDescription className="whitespace-pre-wrap break-words">{request.message}</DialogDescription></DialogHeader>
-    <form className="flex min-w-0 flex-col gap-4" onSubmit={event => { event.preventDefault(); close(true); }}>
-      {request.kind === "prompt" && <div className="flex min-w-0 flex-col gap-2"><Label htmlFor="app-dialog-answer" className="sr-only">{request.message}</Label><Input id="app-dialog-answer" value={value} onChange={event => setValue(event.target.value)} /></div>}
-      <DialogFooter>{request.kind === "prompt" && <Button type="button" variant="outline" onClick={() => close(false)}>{t("actions.cancel")}</Button>}<Button type="submit">{request.kind === "alert" ? t("decision.close") : t("decision.confirm")}</Button></DialogFooter>
-    </form>
-  </DialogContent></Dialog>;
-}
+/** Hors du premier écran : la demande attend dans la file pendant le chargement, aucune n'est perdue. */
+const loadDecision = () => import("@/components/AppDecision").then((m) => ({ default: m.AppDecision }));
+const AppDecision = lazy(loadDecision);
 
 export function AppDecisionDialogs() {
   const request = useSyncExternalStore(subscribeAppDialogs, currentAppDialog, () => null);
@@ -36,6 +13,6 @@ export function AppDecisionDialogs() {
   useEffect(() => {
     if (previousLocation.current !== location.key) { previousLocation.current = location.key; cancelAppDialogs(); }
   }, [location.key]);
-  useEffect(() => () => cancelAppDialogs(), []);
-  return request ? <Decision key={request.id} request={request} /> : null;
+  useEffect(() => { loadDecision().catch(() => undefined); return () => cancelAppDialogs(); }, []);
+  return request ? <Suspense fallback={null}><AppDecision key={request.id} request={request} /></Suspense> : null;
 }

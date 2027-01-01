@@ -9,7 +9,6 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 const ProductionEngineering = lazy(() => import("./pages/ProductionEngineering"));
 import { AuthProvider } from "@/contexts/AuthContext";
 import { LanguageProvider } from "@/i18n/LanguageProvider";
-import { SmartNotesMount } from "@/components/notes/SmartNotesMount";
 import { AppearanceProvider } from "@/contexts/AppearanceContext";
 import { queryClient } from "@/lib/query-client";
 import Login from "./pages/Login";
@@ -19,6 +18,8 @@ import Login from "./pages/Login";
 // pesait 3 145 kB (791 kB gzip) — mesuré le 9 novembre 2026.
 // `Login` reste en eager : c'est le premier écran d'un utilisateur non connecté,
 // le charger dynamiquement ajouterait un aller-retour inutile.
+// Notes : aucune utilité avant la connexion. Un téléchargement raté les laisse de côté, sans toucher à la page.
+const SmartNotesMount = lazy(() => import("@/components/notes/SmartNotesMount").then((m) => ({ default: m.SmartNotesMount }), () => ({ default: () => null })));
 const AccountPassword = lazy(() => import("./pages/AccountPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const EmailLink = lazy(() => import("./pages/EmailLink"));
@@ -336,7 +337,7 @@ const App = () => (
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
-          <SmartNotesMount />
+          <Suspense fallback={null}><SmartNotesMount /></Suspense>
           </LanguageProvider>
         </AuthProvider>
       </BrowserRouter>
