@@ -1,0 +1,34 @@
+# Mise en ligne des accès
+
+À suivre avant d'ouvrir une installation à ses utilisateurs, puis après chaque changement de serveur ou d'adresse.
+
+## Sur site
+
+1. **Adresse et HTTPS.** Partir de `infra/web/nginx.conf` : adresse, certificat, adresse de l'API. Le port de l'API ne doit pas être joignable de
+   l'extérieur.
+2. **Front.** `VITE_QERP_API_URL=https://<adresse> npm run build`, puis publier `dist/`.
+3. **API.** `SPRING_PROFILES_ACTIVE=prod`, `QERP_FORWARD_HEADERS=native`, `QERP_PUBLIC_URL=https://<adresse>`, `QERP_SMTP_*`. Ne pas poser
+   `QERP_IDENTITY_SIGNUP_ENABLED`, `QERP_IDENTITY_MFA_ENABLED` ni `QERP_IDENTITY_PASSWORD_MIN_LENGTH` : les valeurs par défaut sont les bonnes.
+4. **Secrets.** Sauvegarder `QERP_IDENTITY_KEY_FILE` et `QERP_IDENTITY_MFA_KEY_FILE` à part de la base.
+5. **Premier compte.** Le créer tout de suite : il est le seul à ne demander ni invitation ni confirmation.
+6. **Contrôle.** `npm run security:live -- https://<adresse>` : tous les points doivent être « ok ».
+7. **Essai d'un vrai courriel.** « Mot de passe oublié ? » avec un compte réel : reçu, hors des indésirables, lien utilisable. Si le message
+   est classé indésirable, vérifier SPF, DKIM et DMARC du domaine d'envoi.
+
+## Nuage (Supabase)
+
+1. **Publier ensemble** la base, le front et les fonctions.
+2. **Réglages du projet** (Authentication) : adresse du site et adresses de retour limitées à celle de QERP ; confirmation d'adresse active ;
+   connexions anonymes coupées ; TOTP actif ; 12 caractères au moins ; mot de passe actuel exigé pour le changer ; serveur SMTP propre à
+   QUOREICH (celui de Supabase est réservé aux essais) ; avis de changement de mot de passe actif.
+3. **Serveur web** : les mêmes en-têtes que dans `infra/web/nginx.conf`, à l'endroit prévu par l'hébergeur.
+4. **Contrôle.** `npm run security:live -- https://<adresse> https://<projet>.supabase.co <clé publiable>`, puis l'essai d'un vrai courriel.
+
+Recommandé : dans les modèles « Reset Password » et « Confirm signup », utiliser
+`{{ .SiteURL }}/email-link#type=recovery&token_hash={{ .TokenHash }}` (et `type=signup`), pour que l'antivirus d'une messagerie ne
+consomme pas le lien à la place de son destinataire.
+
+## Dans les deux cas
+
+- Prévenir les administrateurs, approbateurs et la trésorerie : une application d'authentification leur sera demandée.
+- Deux administrateurs actifs par société au moins.
