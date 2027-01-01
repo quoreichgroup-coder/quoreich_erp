@@ -297,7 +297,7 @@ public class IdentityStore {
     return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.enterprise_release(?, ?, ?)", Boolean.class, connection, userId, hash));
   }
 
-  // ─── Fournisseur OpenID Connect (V780) ───
+  // ─── Fournisseur de l'entreprise : OpenID Connect (V780), SAML (V800) ───
 
   /** Réglages en JSON, secret encore chiffré ; {@code null} si rien ne correspond. */
   String ssoRead(String code, UUID connection) {
@@ -322,6 +322,11 @@ public class IdentityStore {
 
   void ssoTested(UUID connection, String version) {
     jdbc.queryForList("SELECT public.sso_tested(?, ?::timestamptz)", connection, version);
+  }
+
+  /** {@code false} : cette réponse SAML a déjà servi. */
+  boolean ssoUse(UUID connection, String assertion, Instant until) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT public.sso_use(?, ?, ?::timestamptz)", Boolean.class, connection, assertion, until.toString()));
   }
 
   void ssoLink(UUID connection, String externalId, UUID userId, String version) {

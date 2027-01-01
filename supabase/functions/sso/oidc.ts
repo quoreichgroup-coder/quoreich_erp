@@ -7,13 +7,15 @@ const PERSONAL = "9188040d-6c67-4c5b-b112-36a304b66dad";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const usable = (email: unknown): email is string => typeof email === "string" && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
-export type Reason = "unavailable" | "secret" | "refused" | "domain" | "unknown" | "expired" | "not_linked";
+export type Reason = "unavailable" | "secret" | "refused" | "domain" | "unknown" | "expired" | "not_linked" | "encrypted" | "identifier" | "again";
 export class Refused extends Error {
   constructor(readonly reason: Reason, detail: string) { super(detail); }
 }
 export interface Config {
-  connection_id: string; tenant_id: string; label: string; enabled: boolean; provider: "microsoft" | "google" | "other"; issuer: string;
+  connection_id: string; tenant_id: string; label: string; enabled: boolean; provider: "microsoft" | "google" | "other" | "saml"; issuer: string;
   client_id: string; client_secret: string; hosted_domain: string | null; login_code: string; auto_create: boolean; version: string;
+  /** SAML (V800) : voir saml.ts. */
+  sso_url?: string | null; certificates?: string[] | null; id_attribute?: string | null;
 }
 /** `creatable` : l'adresse est garantie par le fournisseur, un compte QERP peut être créé avec elle. */
 export interface Person { externalId: string; email: string | null; name: string | null; creatable: boolean }

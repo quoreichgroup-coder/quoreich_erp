@@ -13,7 +13,7 @@ vi.mock("@/components/AuthShell", () => ({ AuthShell: ({ children }: { children:
 
 import SsoLogin from "@/components/SsoLogin";
 import { SsoResume } from "@/components/SsoResume";
-import { finishSso, lastCompany, rememberCompany, resumeWithCompany, takePending } from "@/lib/sso";
+import { finishSso, lastCompany, rememberCompany, resumeWithCompany, signInWithCompany, takePending } from "@/lib/sso";
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: { access_token: "a.b.c" } }) }));
 
 const choice = { id: "c-1", code: "ABCDE12345", label: "Microsoft", provider: "microsoft" as const };
@@ -79,6 +79,18 @@ describe("retour du fournisseur", () => {
     // Réponse arrivée à l'adresse d'une autre connexion.
     await expect(finishSso(pending, answer, "c-2")).rejects.toMatchObject({ code: "sso_state" });
     expect(fetched).not.toHaveBeenCalled();
+  });
+  it("SAML : la demande chiffrée reste dans l'onglet, la réponse reprend son numéro, et le motif de notre serveur est gardé", async () => {
+    const fetched = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ url: "https://idp.test/a?SAMLRequest=x&RelayState=_d1", state: "chiffre", connection: { ...choice, provider: "saml" } })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ purpose: "link" })));
+    vi.stubGlobal("fetch", fetched);
+    await signInWithCompany("ABCDE12345");
+    const waiting = takePending()!;
+    expect(waiting).toMatchObject({ state: "_d1", sealed: "chiffre" });
+    await expect(finishSso(waiting, new URLSearchParams("state=_d1&error=identifier"), "c-1")).rejects.toMatchObject({ code: "sso_identifier" });
+    await expect(finishSso(waiting, new URLSearchParams("state=_d1&error=invente"), "c-1")).rejects.toMatchObject({ code: "sso_refused" });
+    await finishSso(waiting, new URLSearchParams("state=_d1&code=c"), "c-1");
+    expect(JSON.parse(fetched.mock.calls[1][1].body)).toMatchObject({ state: "chiffre", code: "c", connection: "c-1" });
   });
   it("un lien fabriqué n'ouvre aucune connexion tout seul", async () => {
     const fetched = reply({});

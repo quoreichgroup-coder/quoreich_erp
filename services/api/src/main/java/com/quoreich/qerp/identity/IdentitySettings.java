@@ -43,6 +43,7 @@ public class IdentitySettings {
   private final boolean ssoEnabled;
   private final java.util.List<SsoIssuer> ssoIssuers;
   private final java.nio.file.Path ssoCaFile;
+  private final String apiUrl;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -77,7 +78,8 @@ public class IdentitySettings {
       @Value("${qerp.identity.kerberos-realms:}") String kerberosRealms,
       @Value("${qerp.identity.sso-enabled:true}") boolean ssoEnabled,
       @Value("${qerp.identity.sso-issuers:}") String ssoIssuers,
-      @Value("${qerp.identity.sso-ca-file:}") String ssoCaFile) {
+      @Value("${qerp.identity.sso-ca-file:}") String ssoCaFile,
+      @Value("${qerp.identity.api-url:}") String apiUrl) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -95,6 +97,7 @@ public class IdentitySettings {
     this.mfaKeyFile = mfaKeyFile;
     this.mfaMaxFailures = Math.max(5, mfaMaxFailures);
     this.publicUrl = publicUrl(publicUrl, allowedOrigins);
+    this.apiUrl = apiUrl.isBlank() ? this.publicUrl : publicUrl(apiUrl, "");
     this.emailRecovery = emailRecovery;
     this.emailConfirmation = emailConfirmation;
     this.emailNotices = emailNotices;
@@ -254,6 +257,11 @@ public class IdentitySettings {
     boolean allows(java.util.UUID forCompany, boolean single) {
       return company == null ? single : company.equals(forCompany);
     }
+  }
+
+  /** Adresse de l'API vue du navigateur, où un fournisseur SAML envoie sa réponse : celle de QERP, sauf réglage. */
+  public String apiUrl() {
+    return apiUrl;
   }
 
   /** Connexion avec un compte Microsoft, Google ou un autre fournisseur ; l'adresse publique est exigée, le fournisseur y renvoie le navigateur. */

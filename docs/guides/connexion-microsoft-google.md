@@ -4,7 +4,7 @@ Pour l'administrateur de la société et la personne qui gère les comptes Micro
 
 ## 1. Dans QERP : préparer la connexion
 
-Paramètres → Sécurité des accès → « Connexion avec Microsoft ou Google » → **Ajouter une connexion**. Le nom choisi sera celui du bouton
+Paramètres → Sécurité des accès → « Connexion avec Microsoft, Google ou SAML » → **Ajouter une connexion**. Le nom choisi sera celui du bouton
 (« Se connecter avec … »). Ouvrir **Réglages** et copier l'**adresse de retour** : elle est propre à cette
 connexion, ne la réutilisez pas pour une autre.
 

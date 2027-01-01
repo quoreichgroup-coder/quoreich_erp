@@ -180,6 +180,8 @@ qerp:
     # sociétés. Vide : Microsoft et Google seulement. sso-ca-file : autorité interne (PEM) d'un fournisseur de l'entreprise.
     sso-issuers: ${QERP_IDENTITY_SSO_ISSUERS:}
     sso-ca-file: ${QERP_IDENTITY_SSO_CA_FILE:}
+    # SAML : adresse de l'API vue du navigateur, où le fournisseur envoie sa réponse. À régler seulement si elle diffère de QERP_PUBLIC_URL.
+    api-url: ${QERP_API_PUBLIC_URL:}
     # Départs : relecture des personnes rattachées, toutes les 15 minutes.
     directory-check-enabled: ${QERP_IDENTITY_DIRECTORY_CHECK_ENABLED:true}
     directory-check-delay-ms: ${QERP_IDENTITY_DIRECTORY_CHECK_DELAY_MS:900000}

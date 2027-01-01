@@ -35,6 +35,7 @@ public class CorsConfig {
     UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
     source.registerCorsConfiguration("/api/**", cors);
     source.registerCorsConfiguration("/auth/v1/**", cors);
-    return source;
+    // Formulaire envoyé par le fournisseur SAML (V800), donc d'une autre origine : une navigation, dont aucune page tierce ne lit la réponse.
+    return request -> request.getRequestURI().startsWith(request.getContextPath() + "/auth/v1/sso/acs/") ? null : source.getCorsConfiguration(request);
   }
 }

@@ -73,9 +73,6 @@
     "name" : "Sauvegardes",
     "description" : "Demandes de sauvegarde et de rechargement de la société, exécutées par le service sur site"
   }, {
-    "name" : "Connexion d'entreprise (SSO)",
-    "description" : "Microsoft, Google, OpenID Connect : réglage, essai, rattachement, connexion"
-  }, {
     "name" : "Trésorerie",
     "description" : "Comptes, mouvements, relevés, rapprochements, prévisions, clôture"
   }, {
@@ -156,6 +153,9 @@
   }, {
     "name" : "Éditions de documents",
     "description" : "Modèles versionnés et archives des factures clients"
+  }, {
+    "name" : "Connexion d'entreprise (SSO)",
+    "description" : "Microsoft, Google, OpenID Connect, SAML : réglage, essai, rattachement, connexion"
   } ],
   "paths" : {
     "/auth/v1/user" : {
@@ -8031,6 +8031,67 @@
                 }
               }
             }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/sso/acs/{connection}" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Recevoir la réponse d'un fournisseur SAML et la remettre à la page de connexion",
+        "operationId" : "receiveSaml",
+        "parameters" : [ {
+          "name" : "connection",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "SAMLResponse",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "RelayState",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
           },
           "401" : {
             "description" : "Jeton absent, expiré ou invalide.",

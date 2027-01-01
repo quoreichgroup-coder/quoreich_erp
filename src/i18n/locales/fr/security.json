@@ -342,7 +342,7 @@
     "realm": "Domaine"
   },
   "sso": {
-    "title": "Connexion avec Microsoft ou Google",
+    "title": "Connexion avec Microsoft, Google ou SAML",
     "description": "Vos membres ouvrent QERP avec leur compte d’entreprise. QERP ne voit jamais leur mot de passe.",
     "empty": "Aucune connexion enregistrée.",
     "add": "Ajouter une connexion",
@@ -425,7 +425,32 @@
       "cancelled": "Vous avez quitté la connexion avant la fin.",
       "other_account": "Ce n’est pas le compte de la page verrouillée. Choisissez le même compte, ou quittez la session.",
       "not_configured": "La connexion d’entreprise n’est pas installée ici. Demandez à la personne qui exploite QERP.",
-      "taken": "Ce compte d’entreprise est déjà rattaché à un autre compte QERP."
+      "taken": "Ce compte d’entreprise est déjà rattaché à un autre compte QERP.",
+      "encrypted": "Le fournisseur chiffre sa réponse. Votre administrateur doit désactiver le chiffrement des assertions chez lui.",
+      "identifier": "Le fournisseur n’envoie pas d’identifiant permanent pour cette personne. Votre administrateur doit vérifier « Identifiant des personnes » dans les réglages.",
+      "again": "Par sécurité, identifiez-vous de nouveau chez votre fournisseur avant de rattacher votre compte : déconnectez-vous de votre compte d’entreprise, puis recommencez."
+    },
+    "saml": {
+      "add": "Ajouter une connexion SAML",
+      "settings_help": "Donnez d’abord les adresses de QERP à votre fournisseur, puis collez ici ses métadonnées.",
+      "give": "À déclarer chez votre fournisseur, sans rien y changer :",
+      "entity": "Identifiant de QERP (Entity ID, audience)",
+      "acs": "Adresse de réponse (ACS)",
+      "download": "Télécharger ces informations (XML)",
+      "current": "Fournisseur enregistré : {{issuer}}. Certificat valable jusqu’au {{date}}.",
+      "admin_only": "Seul un administrateur change le fournisseur, son certificat et l’identifiant des personnes.",
+      "metadata": "Métadonnées du fournisseur (XML)",
+      "metadata_replace": "Nouvelles métadonnées du fournisseur (XML)",
+      "metadata_help": "Le fichier que votre fournisseur nomme « métadonnées de fédération » ou « IdP metadata ». Il contient son adresse et son certificat.",
+      "metadata_keep": "Laissez vide pour garder le fournisseur enregistré. Collez les nouvelles avant que le certificat expire : la connexion continue sans interruption.",
+      "file": "Ou choisissez le fichier",
+      "identifier": "Identifiant des personnes",
+      "identifier_nameid": "Identifiant permanent SAML (NameID persistent)",
+      "identifier_microsoft": "Identifiant d’objet Microsoft Entra",
+      "identifier_other": "Un autre attribut",
+      "identifier_help": "QERP reconnaît chaque personne à cet identifiant, qui ne doit jamais changer ni resservir. Une adresse électronique est refusée.",
+      "attribute": "Nom exact de l’attribut",
+      "expiring": "Le certificat du fournisseur expire le {{date}}. Collez ses nouvelles métadonnées dans les réglages avant ce jour."
     }
   }
 }

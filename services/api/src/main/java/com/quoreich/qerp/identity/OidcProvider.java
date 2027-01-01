@@ -49,12 +49,18 @@ class OidcProvider {
   private static final int MAX_BYTES = 1_000_000;
 
   record Config(UUID connectionId, UUID companyId, String label, boolean enabled, String provider, String issuer, String clientId, String secret,
-      String hostedDomain, String code, boolean autoCreate, String version) {}
+      String hostedDomain, String code, boolean autoCreate, String version, SamlProvider.Trust saml) {
+
+    Config(UUID connectionId, UUID companyId, String label, boolean enabled, String provider, String issuer, String clientId, String secret, String hostedDomain, String code, boolean autoCreate,
+        String version) {
+      this(connectionId, companyId, label, enabled, provider, issuer, clientId, secret, hostedDomain, code, autoCreate, version, null);
+    }
+  }
 
   /** {@code creatable} : l'adresse est garantie par le fournisseur, un compte QERP peut être créé avec elle. */
   record Person(String externalId, String email, String name, boolean creatable) {}
 
-  /** {@code reason} : unavailable, secret, refused, domain. */
+  /** {@code reason} : unavailable, secret, refused, domain ; SAML : encrypted, identifier. */
   static class Refused extends Exception {
     final String reason;
 

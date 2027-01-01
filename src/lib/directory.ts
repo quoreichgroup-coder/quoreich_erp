@@ -43,7 +43,7 @@ async function action<T>(name: string, args: Record<string, unknown> = {}): Prom
 
 const PATH = "/api/v1/identity/directory";
 export const enterpriseConnections = () => action<EnterpriseConnection[]>("enterprise_connections");
-export const createConnection = (kind: "ldap" | "oidc", label: string) => action<string>("enterprise_connection_create", { _kind: kind, _label: label });
+export const createConnection = (kind: "ldap" | "oidc" | "saml", label: string) => action<string>("enterprise_connection_create", { _kind: kind, _label: label });
 export const createDirectory = (label: string) => createConnection("ldap", label);
 export const deleteConnection = (id: string) => action<null>("enterprise_connection_delete", { _connection_id: id });
 export const enableConnection = (id: string, enabled: boolean) => action<null>("enterprise_connection_enable", { _connection_id: id, _enabled: enabled });

@@ -22,26 +22,29 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Connexion avec un compte Microsoft, Google ou un autre fournisseur OpenID Connect (V780). Jumelle de la fonction « sso » du nuage.
+ * Connexion avec un compte Microsoft, Google, un autre fournisseur OpenID Connect (V780) ou SAML (V800). Jumelle de la fonction « sso » du nuage.
  *
  * <p>Le fournisseur renvoie le navigateur sur la page {@code /sso} de QERP, qui remet ici le code reçu, avec le secret PKCE resté dans cet
  * onglet : un code volé ou glissé dans le navigateur d'un autre ne sert à rien. {@code state} porte tout le reste, chiffré.
  */
 @RestController
 @ConditionalOnProperty(name = "qerp.identity.mode", havingValue = "local", matchIfMissing = true)
-@Tag(name = "Connexion d'entreprise (SSO)", description = "Microsoft, Google, OpenID Connect : réglage, essai, rattachement, connexion")
+@Tag(name = "Connexion d'entreprise (SSO)", description = "Microsoft, Google, OpenID Connect, SAML : réglage, essai, rattachement, connexion")
 public class SsoController {
 
   private static final Logger log = LoggerFactory.getLogger(SsoController.class);
   private static final UUID STATE = UUID.nameUUIDFromBytes("qerp-sso-state".getBytes(StandardCharsets.US_ASCII));
+  private static final UUID ANSWER = UUID.nameUUIDFromBytes("qerp-sso-saml".getBytes(StandardCharsets.US_ASCII));
   private static final int MINUTES = 10;
 
   private final IdentityStore store;
@@ -68,6 +71,11 @@ public class SsoController {
     return settings.publicUrl() + "/sso/" + c.connectionId();
   }
 
+  /** Où le fournisseur SAML d'une connexion envoie sa réponse. */
+  private String acs(OidcProvider.Config c) {
+    return settings.apiUrl() + "/auth/v1/sso/acs/" + c.connectionId();
+  }
+
   private OidcProvider.Config config(String code, UUID connection) {
     String row = settings.sso() ? store.ssoRead(code, connection) : null;
     if (row == null) return null;
@@ -76,6 +84,12 @@ public class SsoController {
     UUID company = UUID.fromString(c.path("tenant_id").asString());
     // L'exploitant a pu retirer ce fournisseur depuis.
     if (!allowed(c.path("provider").asString(), c.path("issuer").asString(), company)) return null;
+    if ("saml".equals(c.path("provider").asString())) {
+      SamlProvider.Trust trust = new SamlProvider.Trust(c.path("sso_url").asString(), c.path("certificates").valueStream().map(JsonNode::asString).toList(),
+          c.path("id_attribute").isNull() ? null : c.path("id_attribute").asString());
+      return new OidcProvider.Config(id, company, c.path("label").asString(), c.path("enabled").asBoolean(), "saml", c.path("issuer").asString(), null, null, null, c.path("login_code").asString(),
+          c.path("auto_create").asBoolean(), c.path("version").asString(), trust);
+    }
     String secret;
     try {
       secret = enterprise.unseal(id, c.path("client_secret").asString());
@@ -100,6 +114,8 @@ public class SsoController {
       case "unknown" -> AuthController.refus(HttpStatus.NOT_FOUND, "sso_unknown", "Aucune connexion d'entreprise active ne porte ce code");
       case "expired" -> AuthController.refus(HttpStatus.BAD_REQUEST, "sso_state", "Cette demande de connexion a expiré");
       case "not_linked" -> AuthController.refus(HttpStatus.FORBIDDEN, "sso_not_linked", "Ce compte n'est pas encore rattaché à QERP");
+      case "again" -> AuthController.refus(HttpStatus.FORBIDDEN, "sso_again", "Identifiez-vous de nouveau chez le fournisseur avant de rattacher votre compte");
+      case "used" -> AuthController.refus(HttpStatus.BAD_REQUEST, "sso_state", "Cette réponse a déjà servi");
       default -> AuthController.refus(HttpStatus.FORBIDDEN, "sso_refused", "Le fournisseur de connexion n'a pas confirmé votre identité");
     };
   }
@@ -107,7 +123,8 @@ public class SsoController {
   /** Demande d'un essai, d'un rattachement ou d'une connexion : l'adresse du fournisseur, où le navigateur se rend. */
   private ResponseEntity<Object> send(OidcProvider.Config c, String purpose, UUID userId, String challenge) {
     if (challenge == null || !challenge.matches("[A-Za-z0-9_-]{43}")) return AuthController.refus(HttpStatus.BAD_REQUEST, "validation_failed", "Demande invalide");
-    String nonce = AuthController.randomToken();
+    // SAML : identifiant de la demande, que la réponse doit reprendre. Un identifiant XML ne commence pas par un chiffre.
+    String nonce = c.saml() == null ? AuthController.randomToken() : "_" + UUID.randomUUID().toString().replace("-", "");
     Map<String, Object> state = new LinkedHashMap<>();
     state.put("c", c.connectionId());
     state.put("v", c.version());
@@ -116,8 +133,12 @@ public class SsoController {
     state.put("n", nonce);
     state.put("h", challenge);
     state.put("e", Instant.now().plusSeconds(MINUTES * 60L).getEpochSecond());
-    String sealed = enterprise.seal(STATE, json.writeValueAsString(state)).replace('+', '-').replace('/', '_').replace("=", "");
+    String sealed = sealed(STATE, state);
     try {
+      if (c.saml() != null) {
+        return ResponseEntity.ok(Map.of("url", SamlProvider.authorizationUrl(c.saml(), redirect(c), acs(c), nonce, Instant.now(), "link".equals(purpose)), "state", sealed,
+            "connection", Map.of("id", c.connectionId(), "code", c.code(), "label", c.label(), "provider", "saml")));
+      }
       return ResponseEntity.ok(Map.of("url", oidc.authorizationUrl(c, redirect(c), sealed, nonce, challenge, !"login".equals(purpose)),
           "connection", Map.of("id", c.connectionId(), "code", c.code(), "label", c.label(), "provider", c.provider())));
     } catch (OidcProvider.Refused e) {
@@ -139,6 +160,57 @@ public class SsoController {
     return send(c, "login", null, AuthController.str(b, "challenge"));
   }
 
+  /**
+   * Réponse d'un fournisseur SAML, envoyée par le navigateur. Elle est vérifiée ici, mais n'ouvre rien : elle repart chiffrée vers la page
+   * {@code /sso}, et seul l'onglet qui a fait la demande peut la terminer.
+   */
+  @PostMapping("/auth/v1/sso/acs/{connection}")
+  @Operation(operationId = "receiveSaml", summary = "Recevoir la réponse d'un fournisseur SAML et la remettre à la page de connexion")
+  public ResponseEntity<Void> receive(@PathVariable UUID connection, @RequestParam("SAMLResponse") String response, @RequestParam(name = "RelayState", required = false) String relay) {
+    OidcProvider.Config c = config(null, connection);
+    if (c == null || c.saml() == null) return to("/login");
+    String back = "/sso/" + c.connectionId() + "?state=" + (relay != null && relay.matches("[A-Za-z0-9_-]{1,80}") ? relay : "");
+    // Pas de limite de tentatives ici : une signature ne se devine pas, et n'importe quelle page visitée depuis l'entreprise pourrait l'épuiser.
+    try {
+      SamlProvider.Answer a = SamlProvider.check(c.saml(), c.issuer(), redirect(c), acs(c), response, Instant.now());
+      // Ouverte depuis le portail de l'entreprise, sans demande de QERP : la connexion repart d'ici, où elle est liée à l'onglet.
+      if (a.request() == null) return to("/login?entreprise=" + c.code());
+      Map<String, Object> m = new LinkedHashMap<>();
+      m.put("c", c.connectionId());
+      m.put("v", c.version());
+      m.put("r", a.request());
+      m.put("a", a.assertionId());
+      m.put("t", a.until().toString());
+      m.put("s", a.authenticated().getEpochSecond());
+      m.put("i", a.person().externalId());
+      m.put("m", a.person().email());
+      m.put("n", a.person().name());
+      m.put("k", a.person().creatable());
+      m.put("e", Instant.now().plusSeconds(120).getEpochSecond());
+      return to("/sso/" + c.connectionId() + "?state=" + java.net.URLEncoder.encode(a.request(), StandardCharsets.UTF_8) + "&code=" + sealed(ANSWER, m));
+    } catch (OidcProvider.Refused e) {
+      log.warn("Connexion d'entreprise {} : {} ({})", c.connectionId(), e.reason, e.getMessage());
+      return to(back + "&error=" + e.reason);
+    }
+  }
+
+  /** 303 : le navigateur quitte le formulaire reçu pour une page de QERP. */
+  private ResponseEntity<Void> to(String path) {
+    return ResponseEntity.status(HttpStatus.SEE_OTHER).header("Location", settings.publicUrl() + path).build();
+  }
+
+  /** Personne lue dans une réponse SAML déjà vérifiée, pour cette demande et une seule fois. */
+  private OidcProvider.Person answered(OidcProvider.Config c, String code, String request, Instant since) throws OidcProvider.Refused {
+    JsonNode a = opened(ANSWER, code, 6000);
+    if (a == null || !a.path("c").asString().equals(c.connectionId().toString()) || !a.path("v").asString().equals(c.version()) || !a.path("r").asString().equals(request)) {
+      throw new OidcProvider.Refused("expired", "réponse d'une autre demande, ou trop ancienne");
+    }
+    // Poste partagé : la session restée ouverte chez le fournisseur est peut-être celle de quelqu'un d'autre.
+    if (since != null && Instant.ofEpochSecond(a.path("s").asLong()).isBefore(since)) throw new OidcProvider.Refused("again", "identification antérieure à la demande");
+    if (!store.ssoUse(c.connectionId(), a.path("a").asString(), Instant.parse(a.path("t").asString()).plusSeconds(300))) throw new OidcProvider.Refused("used", "réponse déjà utilisée");
+    return new OidcProvider.Person(a.path("i").asString(), a.path("m").isNull() ? null : a.path("m").asString(), a.path("n").isNull() ? null : a.path("n").asString(), a.path("k").asBoolean());
+  }
+
   @PostMapping("/auth/v1/sso/finish")
   @Operation(operationId = "finishSso", summary = "Terminer la demande : ouvre la session, rattache le compte ou rend le résultat de l'essai")
   public ResponseEntity<Object> finish(@RequestBody Map<String, Object> b, HttpServletRequest request) {
@@ -148,7 +220,7 @@ public class SsoController {
     String verifier = AuthController.str(b, "verifier");
     String code = AuthController.str(b, "code");
     JsonNode s = state(AuthController.str(b, "state"));
-    if (s == null || verifier == null || code == null || code.length() > 4000 || !MessageDigest.isEqual(challenge(verifier).getBytes(StandardCharsets.US_ASCII),
+    if (s == null || verifier == null || code == null || code.length() > 6000 || !MessageDigest.isEqual(challenge(verifier).getBytes(StandardCharsets.US_ASCII),
         s.path("h").asString().getBytes(StandardCharsets.US_ASCII))) {
       return refused("expired");
     }
@@ -160,8 +232,8 @@ public class SsoController {
     if (!c.connectionId().toString().equals(AuthController.str(b, "connection"))) return refused("expired");
     OidcProvider.Person p;
     try {
-      oidc.checkIssuer(c, AuthController.str(b, "iss"));
-      p = oidc.person(c, redirect(c), code, verifier, s.path("n").asString());
+      if (c.saml() == null) oidc.checkIssuer(c, AuthController.str(b, "iss"));
+      p = c.saml() != null ? answered(c, code, s.path("n").asString(), "link".equals(purpose) ? Instant.ofEpochSecond(s.path("e").asLong()).minusSeconds(MINUTES * 60L + 120) : null) : oidc.person(c, redirect(c), code, verifier, s.path("n").asString());
     } catch (OidcProvider.Refused e) {
       log.warn("Connexion d'entreprise {} : {} ({})", c.connectionId(), e.reason, e.getMessage());
       return refused(e.reason);
@@ -208,11 +280,19 @@ public class SsoController {
     }
   }
 
+  private String sealed(UUID use, Map<String, Object> content) {
+    return enterprise.seal(use, json.writeValueAsString(content)).replace('+', '-').replace('/', '_').replace("=", "");
+  }
+
   private JsonNode state(String sealed) {
-    if (sealed == null || sealed.length() > 2000) return null;
+    return opened(STATE, sealed, 2000);
+  }
+
+  private JsonNode opened(UUID use, String sealed, int max) {
+    if (sealed == null || sealed.length() > max) return null;
     try {
       String padded = sealed.replace('-', '+').replace('_', '/') + "=".repeat((4 - sealed.length() % 4) % 4);
-      JsonNode s = json.readTree(enterprise.unseal(STATE, padded));
+      JsonNode s = json.readTree(enterprise.unseal(use, padded));
       return s.path("e").asLong() >= Instant.now().getEpochSecond() ? s : null;
     } catch (IllegalArgumentException | IllegalStateException | JacksonException e) {
       return null;
@@ -232,7 +312,8 @@ public class SsoController {
     UUID company = store.companyOf(UUID.fromString(jwt.getSubject()));
     boolean single = store.singleCompany();
     List<String> issuers = settings.ssoIssuers().stream().filter(i -> i.allows(company, single)).map(IdentitySettings.SsoIssuer::issuer).distinct().toList();
-    return Map.of("available", settings.sso(), "redirect_uri", settings.sso() ? settings.publicUrl() + "/sso/" : "", "issuers", issuers);
+    return Map.of("available", settings.sso(), "redirect_uri", settings.sso() ? settings.publicUrl() + "/sso/" : "", "issuers", issuers,
+        "acs_uri", settings.sso() ? settings.apiUrl() + "/auth/v1/sso/acs/" : "");
   }
 
   @PostMapping("/api/v1/identity/sso/save")
@@ -240,6 +321,7 @@ public class SsoController {
   public Map<String, Object> save(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> b) {
     UUID connection = connection(b);
     String provider = AuthController.str(b, "provider");
+    if ("saml".equals(provider)) return saveSaml(UUID.fromString(jwt.getSubject()), connection, b);
     String issuer = OidcProvider.issuer(provider, AuthController.str(b, "directory"), AuthController.str(b, "issuer"));
     if (issuer == null) {
       throw new ApiRefusal(422, "microsoft".equals(provider) ? "L'identifiant de l'annuaire Microsoft est une suite de 36 caractères, celui de votre entreprise" : "Adresse du fournisseur invalide");
@@ -259,6 +341,29 @@ public class SsoController {
     config.put("issuer", issuer);
     config.put("hosted_domain", "google".equals(provider) ? domain.trim() : null);
     store.ssoSave(actor, connection, json.writeValueAsString(config), secret == null || secret.isBlank() ? null : enterprise.seal(connection, secret.trim()));
+    return Map.of("saved", true);
+  }
+
+  /** Sans métadonnées : le fournisseur enregistré est gardé. */
+  private Map<String, Object> saveSaml(UUID actor, UUID connection, Map<String, Object> b) {
+    Map<String, Object> config = new LinkedHashMap<>(b);
+    List.of("metadata", "issuer", "sso_url", "certificates", "certificates_until").forEach(config::remove);
+    String metadata = AuthController.str(b, "metadata");
+    if (metadata != null && !metadata.isBlank()) {
+      if (metadata.length() > 500_000) throw new ApiRefusal(422, "Métadonnées trop longues");
+      try {
+        SamlProvider.Metadata m = SamlProvider.metadata(metadata);
+        config.put("issuer", m.entityId());
+        config.put("sso_url", m.ssoUrl());
+        config.put("certificates", m.certificates());
+        config.put("certificates_until", m.until().toString());
+      } catch (IllegalArgumentException e) {
+        throw new ApiRefusal(422, e.getMessage());
+      }
+    }
+    String attribute = AuthController.str(b, "id_attribute");
+    if (attribute != null && !attribute.trim().matches("\\S{0,300}")) throw new ApiRefusal(422, "Nom d'attribut invalide");
+    store.ssoSave(actor, connection, json.writeValueAsString(config), null);
     return Map.of("saved", true);
   }
 
