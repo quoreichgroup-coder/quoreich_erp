@@ -69,4 +69,4 @@ Documentation : guide utilisateur [français](guides/guide-utilisateur-maintenan
 
 ## Lien avec les Arrêts et les Stocks (01/01/2027, V741 et V744, non déployé)
 
-Classes A, B, C et « Non classée », avis de panne selon la classe, alerte de panne, indicateurs sur les totaux : couverts par `DowntimeAvisSelonClasseIT`, `StocksAlertesIT` et le parcours `173-arrets-maintenance-stocks`. UAT-18 se joue avec le scénario de [recette-arrets.md](recette-arrets.md). Recette du propriétaire à faire.
+Classes A, B, C et « Non classée », avis de panne selon la classe, alerte de panne, indicateurs sur les totaux : couverts par `DowntimeAvisSelonClasseIT`, `StocksAlertesIT` et le parcours `176-arrets-maintenance-stocks`. UAT-18 se joue avec le scénario de [recette-arrets.md](recette-arrets.md). Recette du propriétaire à faire.

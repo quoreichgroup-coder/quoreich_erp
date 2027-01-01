@@ -224,4 +224,4 @@ Règle du propriétaire : une machine de classe A en panne prévient la Maintena
 - **Annulation** : ses propres arrêts seulement, sauf droit `downtime.correct` (`cancel_own_only`, oui au départ).
 - **Machine datée** : `downtime_point_equipment` garde l'équipement de chaque période d'un point.
 
-Preuves : `DowntimeAvisSelonClasseIT`, `DowntimeStops.test.tsx`, parcours `173-arrets-maintenance-stocks`.
+Preuves : `DowntimeAvisSelonClasseIT`, `DowntimeStops.test.tsx`, parcours `176-arrets-maintenance-stocks`.

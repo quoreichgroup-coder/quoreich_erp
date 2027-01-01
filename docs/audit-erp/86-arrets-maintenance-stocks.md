@@ -148,4 +148,4 @@ Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module
 
 **Laissé de côté** : M-18, S-18, S-22, S-26.
 
-Preuves : `DowntimeAvisSelonClasseIT`, `StocksAlertesIT`, tests des écrans, parcours `173-arrets-maintenance-stocks`.
+Preuves : `DowntimeAvisSelonClasseIT`, `StocksAlertesIT`, tests des écrans, parcours `176-arrets-maintenance-stocks`.

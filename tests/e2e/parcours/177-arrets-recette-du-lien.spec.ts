@@ -4,7 +4,7 @@ import { chercherEquipement } from "./maintenance-outils";
 import { choisir, enregistrer, motifs, siteEtPoste } from "../sur-site/arrets-outils";
 
 /*
- * Recette du lien Arrêts ↔ Maintenance, étapes que le parcours 173 ne joue pas : machine non classée (avis proposé), classe C
+ * Recette du lien Arrêts ↔ Maintenance, étapes que le parcours 176 ne joue pas : machine non classée (avis proposé), classe C
  * (aucun avis), reprise annulée, heures corrigées, panne qui dure après la reprise, puis MTTR et MTBF recalculés à la main.
  */
 test.skip(!identifiants(), "identifiants du compte de test absents");
