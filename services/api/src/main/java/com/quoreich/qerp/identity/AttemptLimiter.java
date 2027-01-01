@@ -28,6 +28,17 @@ class AttemptLimiter {
     this.clock = clock;
   }
 
+  /** Adresse du visiteur pour une limite. En IPv6, le réseau /64 : un seul abonné y dispose de milliards d'adresses. */
+  static String source(String ip) {
+    if (ip == null || ip.indexOf(':') < 0) return String.valueOf(ip);
+    try {
+      byte[] b = java.net.InetAddress.ofLiteral(ip).getAddress();
+      return b.length == 16 ? java.util.HexFormat.of().formatHex(b, 0, 8) : ip;
+    } catch (IllegalArgumentException e) {
+      return ip;
+    }
+  }
+
   /** Compte une tentative. Renvoie 0 si elle est admise, sinon le nombre de secondes à attendre. */
   synchronized long acquire(String key, int max, int minutes) {
     long now = clock.millis();

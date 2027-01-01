@@ -1,6 +1,24 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin, type ResolvedConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { contentSecurityPolicy } from "./src/lib/content-security-policy.ts";
+
+/** À la construction seulement : le serveur de développement injecte ses propres scripts. */
+function securityPolicy(): Plugin {
+  let config: ResolvedConfig;
+  return {
+    name: "qerp-content-security-policy",
+    apply: "build",
+    configResolved(resolved) { config = resolved; },
+    // Juste après l'encodage, qui doit rester en tête, et avant toute ressource.
+    transformIndexHtml(html) {
+      const policy = contentSecurityPolicy([config.env.VITE_QERP_API_URL || config.env.VITE_SUPABASE_URL]);
+      const charset = '<meta charset="UTF-8" />';
+      if (!html.includes(charset)) throw new Error("index.html : balise d'encodage introuvable, politique de sécurité non posée");
+      return html.replace(charset, `${charset}\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />\n    <meta name="referrer" content="strict-origin-when-cross-origin" />`);
+    },
+  };
+}
 
 // https://vitejs.dev/config/
 export default defineConfig(() => ({
@@ -22,7 +40,7 @@ export default defineConfig(() => ({
   },
   // `lovable-tagger` a été retiré : outil de l'éditeur Lovable, il déclare un
   // pair `vite < 8` et bloquait la montée de Vite.
-  plugins: [react()],
+  plugins: [react(), securityPolicy()],
   resolve: {
     alias: {
       // `import.meta.dirname` (et non `__dirname`) : Vite 8 bascule vers un

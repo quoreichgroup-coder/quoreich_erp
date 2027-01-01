@@ -27,6 +27,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /**
  * Chaîne de sécurité de l'API.
@@ -68,6 +69,12 @@ public class SecurityConfig {
         .cors(Customizer.withDefaults())
         .csrf(AbstractHttpConfigurer::disable)
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        // L'API ne rend que des données : rien à afficher, à inclure ni à garder en cache (les autres en-têtes, dont HSTS en
+        // HTTPS, sont ceux que Spring Security pose par défaut).
+        .headers(headers -> {
+          headers.referrerPolicy(policy -> policy.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER));
+          if (!posteDeDeveloppement) headers.contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"));
+        })
         .httpBasic(AbstractHttpConfigurer::disable)
         .formLogin(AbstractHttpConfigurer::disable)
         .logout(AbstractHttpConfigurer::disable)
@@ -77,7 +84,7 @@ public class SecurityConfig {
                       "/health", "/actuator/health", "/actuator/health/**", "/actuator/info")
                   .permitAll();
               // Connexion sur site (identité locale) : ouvertes, protégées par la limite de tentatives et le verrou de compte.
-              auth.requestMatchers(HttpMethod.POST, "/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover").permitAll();
+              auth.requestMatchers(HttpMethod.POST, "/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/verify", "/auth/v1/resend").permitAll();
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/settings").permitAll();
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/user").authenticated();
               auth.requestMatchers(HttpMethod.PUT, "/auth/v1/user").authenticated();

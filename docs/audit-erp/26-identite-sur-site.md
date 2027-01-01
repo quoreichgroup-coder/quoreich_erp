@@ -28,7 +28,7 @@ renouvellement automatique, déconnexion, `getUser()` et les écrans de connexio
 | `POST /auth/v1/signup` | inscription : compte et profil **sans société** ; rattachement par création ou code d'invitation (V31) |
 | `GET` / `PUT /auth/v1/user` | compte connecté ; changement de mot de passe (ferme les autres sessions) |
 | `POST /auth/v1/logout?scope=local\|global\|others` | déconnexion |
-| `POST /auth/v1/recover` | réinitialisation par e-mail : refus explicite tant que la messagerie n'existe pas |
+| `POST /auth/v1/recover`, `/resend`, `/verify` | mot de passe oublié, renvoi du lien de confirmation, utilisation d'un lien reçu (§ 2 quinquies) |
 | `POST /api/v1/identity/members/{id}/temporary-password` | mot de passe provisoire fixé par un administrateur de la société pour un membre de **sa** société (affiché une fois, sessions du membre fermées) ; bouton dans Paramètres → Rôles et autorisations → Utilisateurs |
 
 Sécurité (OWASP ASVS V2 / V3, RFC 9700) :
@@ -131,6 +131,34 @@ de 32 minutes redemandent le mot de passe.
 
 Tests : `ComptesEtAppareilsIT`, `SessionSecurity.test.tsx`, `verrouillage-inactivite.spec.ts`.
 
+## 2 quinquies. Courriels de compte et protections du navigateur (V730, lot E, 1er janvier 2027)
+
+**Courriels (sur site).** Actifs dès que `QERP_SMTP_*` et l'adresse publique `QERP_PUBLIC_URL` sont réglés (à défaut, la première
+origine de `QERP_API_CORS_ALLOWED_ORIGINS`) ; sinon l'écran oriente vers l'administrateur, comme avant.
+
+| Courriel | Réglage (actif par défaut) |
+|---|---|
+| Mot de passe oublié | `QERP_IDENTITY_EMAIL_RECOVERY` |
+| Confirmation de l'adresse d'un nouveau compte, sauf le premier de l'installation | `QERP_IDENTITY_EMAIL_CONFIRMATION` |
+| Avis « votre mot de passe a été changé » | `QERP_IDENTITY_EMAIL_NOTICES` |
+
+- Un lien vaut `QERP_IDENTITY_EMAIL_LINK_MINUTES` (60) et sert une fois ; la base n'en garde que l'empreinte. Il mène toujours à
+  l'adresse réglée, jamais à celle que demande la requête. Il n'est utilisé qu'au clic sur `/email-link` : un antivirus de messagerie
+  qui l'ouvre ne le consomme pas.
+- La session ouverte par « mot de passe oublié » dure autant que le lien et ne sert qu'à choisir un nouveau mot de passe
+  (`qerp_recovery`) ; le second facteur reste exigé. Les autres appareils sont déconnectés ensuite.
+- Aucune réponse ne dit si une adresse est connue. Limites par heure : 20 demandes par adresse IP (`emails-per-address`), 3 par
+  destinataire (`emails-per-account`). Une inscription à une adresse prise prévient son titulaire.
+- Confirmer une adresse demande aussi le mot de passe choisi à l'inscription : personne ne confirme un compte préparé par un autre.
+- Un envoi manqué est journalisé par l'API sans l'adresse ; le mot de passe provisoire d'un administrateur reste la voie de secours.
+
+**Navigateur (nuage et sur site).** `npm run build` écrit dans `index.html` une politique de contenu
+(`src/lib/content-security-policy.ts`) : seuls les scripts de QERP s'exécutent, et la page ne parle qu'à son serveur. **Un service
+externe appelé depuis le navigateur doit y être ajouté.** Le serveur web pose le reste ; `infra/web/nginx.conf` est un modèle essayé.
+Mise en ligne : `docs/mise-en-ligne-acces.md`.
+
+Tests : `CourrielsDeCompteIT`, `EmailLink.test.tsx`, `auth-appearance-responsive.spec.ts`, `verifier-mise-en-ligne.test.mjs`.
+
 ## 3. Reprise des comptes
 
 ```bash
@@ -147,8 +175,5 @@ changements de mot de passe faits entre-temps sont repris).
 
 ## 4. Restes
 
-- Messagerie (SMTP, décision « plus tard ») : réinitialisation par e-mail et confirmation d'adresse. D'ici là, le
-  mot de passe provisoire par un administrateur est la voie de secours, et les comptes créés sur site sont
-  considérés comme confirmés.
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.

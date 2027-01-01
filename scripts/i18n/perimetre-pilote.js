@@ -428,6 +428,8 @@ export const FICHIERS_PILOTES = [
   "src/pages/ProjectTransactions.tsx",
   "src/pages/Reports.tsx",
   "src/pages/ResetPassword.tsx",
+  "src/pages/EmailLink.tsx",
+  "src/components/ResendConfirmation.tsx",
   "src/pages/RiskControl.tsx",
   "src/pages/RiskManagement.tsx",
   "src/pages/RiskMasterData.tsx",
