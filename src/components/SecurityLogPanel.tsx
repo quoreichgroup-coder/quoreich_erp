@@ -13,7 +13,7 @@ import { formatDateTime } from "@/lib/locale-format";
 import { securityLog, type LogKind, type SecurityEvent } from "@/lib/mfa";
 
 const KINDS = ["all", "alerts", "changes"] as const;
-const DETAILS = ["off", "on", "privileged", "everyone", "local", "global", "others", "device"];
+const DETAILS = ["off", "on", "privileged", "everyone", "local", "global", "others", "device", "missing", "last_admin"];
 
 /** Journal de sécurité de la société : lu du plus récent au plus ancien, page par page. */
 export function SecurityLogPanel({ members }: { members: { user_id: string; name: string }[] }) {

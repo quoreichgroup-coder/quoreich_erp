@@ -113,6 +113,8 @@
     "no_change": "No changes recorded.",
     "system_actor": "System",
     "deleted_role": "Deleted role",
+    "from_directory": "Your company has a directory: add its members without an invitation code, from",
+    "from_directory_link": "Access security → Link a member",
     "invitations_help": "To bring someone into the company, create an invitation and send them the code. The code can be used only once, expires on the chosen date and grants the initial role shown; the other roles are then assigned in the “Users” tab. Only a person who does not yet belong to any company can use it.",
     "initial_role": "Initial role",
     "validity_days": "Validity (days)",

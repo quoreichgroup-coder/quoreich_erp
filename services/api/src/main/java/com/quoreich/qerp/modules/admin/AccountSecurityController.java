@@ -21,7 +21,8 @@ public class AccountSecurityController {
 
   private static final Set<String> OWN = Set.of("mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable",
       "session_touch", "account_sessions", "account_close_sessions");
-  private static final Set<String> COMPANY = Set.of("security_settings", "set_mfa_policy", "mfa_admin_reset", "set_idle_timeout", "set_security_alerts",
+  private static final Set<String> COMPANY = Set.of("enterprise_connections", "enterprise_connection_create", "enterprise_connection_delete", "enterprise_connection_enable", "enterprise_members",
+      "security_settings", "set_mfa_policy", "mfa_admin_reset", "set_idle_timeout", "set_security_alerts",
       "member_suspend", "member_reactivate", "member_close_sessions", "security_log");
 
   private final Sql sql;
@@ -37,7 +38,7 @@ public class AccountSecurityController {
   }
 
   @PostMapping("/security/actions/{function}")
-  @Operation(operationId = "runSecurityAction", summary = "Société : réglages (security_settings, set_mfa_policy, set_idle_timeout, set_security_alerts), membres (mfa_admin_reset, member_suspend, member_reactivate, member_close_sessions), journal (security_log)")
+  @Operation(operationId = "runSecurityAction", summary = "Société : réglages (security_settings, set_mfa_policy, set_idle_timeout, set_security_alerts), membres (mfa_admin_reset, member_suspend, member_reactivate, member_close_sessions), journal (security_log), connexions d'entreprise (enterprise_connections, enterprise_connection_create, enterprise_connection_delete, enterprise_connection_enable, enterprise_members)")
   public JsonNode company(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
     return run(COMPANY, function, a);
   }

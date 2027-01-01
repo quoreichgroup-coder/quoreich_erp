@@ -10,6 +10,10 @@ export interface AuthSettings {
   /** Faux : aucun e-mail de réinitialisation, c'est l'administrateur de la société qui dépanne. */
   emailRecovery: boolean;
   passwordMinLength: number;
+  /** Un annuaire d'entreprise est actif : l'identifiant peut être un nom d'utilisateur. */
+  directory?: boolean;
+  /** La session Windows ou Linux de l'ordinateur ouvre QERP. */
+  sessionLogin?: boolean;
 }
 
 const CLOUD: AuthSettings = { openSignup: true, emailRecovery: true, passwordMinLength: PASSWORD_MIN_LENGTH };
@@ -25,8 +29,8 @@ export function useAuthSettings(): AuthSettings {
     queryFn: async (): Promise<AuthSettings> => {
       const r = await fetch(`${apiBaseUrl()}/auth/v1/settings`);
       if (!r.ok) throw new Error(String(r.status));
-      const s = await r.json() as { disable_signup?: boolean; email_recovery?: boolean; password_min_length?: number };
-      return { openSignup: !s.disable_signup, emailRecovery: Boolean(s.email_recovery), passwordMinLength: s.password_min_length ?? PASSWORD_MIN_LENGTH };
+      const s = await r.json() as { disable_signup?: boolean; email_recovery?: boolean; password_min_length?: number; directory?: boolean; session_login?: boolean };
+      return { openSignup: !s.disable_signup, emailRecovery: Boolean(s.email_recovery), passwordMinLength: s.password_min_length ?? PASSWORD_MIN_LENGTH, directory: Boolean(s.directory), sessionLogin: Boolean(s.session_login) };
     },
   });
   return data ?? (isApiEnabled() ? ON_SITE : CLOUD);

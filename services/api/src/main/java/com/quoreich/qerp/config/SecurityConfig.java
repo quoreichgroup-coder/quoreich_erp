@@ -84,7 +84,7 @@ public class SecurityConfig {
                       "/health", "/actuator/health", "/actuator/health/**", "/actuator/info")
                   .permitAll();
               // Connexion sur site (identité locale) : ouvertes, protégées par la limite de tentatives et le verrou de compte.
-              auth.requestMatchers(HttpMethod.POST, "/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/verify", "/auth/v1/resend").permitAll();
+              auth.requestMatchers(HttpMethod.POST, "/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/verify", "/auth/v1/resend", "/auth/v1/session-login").permitAll();
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/settings").permitAll();
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/user").authenticated();
               auth.requestMatchers(HttpMethod.PUT, "/auth/v1/user").authenticated();

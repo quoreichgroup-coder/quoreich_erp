@@ -57,14 +57,16 @@ public class AuthController {
   private final JwtEncoder encoder;
   private final AttemptLimiter limiter;
   private final IdentityMailer mailer;
+  private final EnterpriseLogin enterprise;
   private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(10);
 
-  public AuthController(IdentityStore store, IdentitySettings settings, JwtEncoder encoder, AttemptLimiter limiter, IdentityMailer mailer) {
+  public AuthController(IdentityStore store, IdentitySettings settings, JwtEncoder encoder, AttemptLimiter limiter, IdentityMailer mailer, EnterpriseLogin enterprise) {
     this.store = store;
     this.settings = settings;
     this.encoder = encoder;
     this.limiter = limiter;
     this.mailer = mailer;
+    this.enterprise = enterprise;
   }
 
   static ResponseEntity<Object> refus(HttpStatus status, String code, String message) {
@@ -117,6 +119,13 @@ public class AuthController {
     return v == null ? null : String.valueOf(v);
   }
 
+  /** Toujours une comparaison bcrypt, compte inconnu, verrouillé ou sans mot de passe compris : même durée, même réponse. */
+  private boolean matches(String password, IdentityStore.Login l) {
+    String hash = l == null ? null : l.passwordHash();
+    boolean same = bcrypt.matches(password.getBytes(StandardCharsets.UTF_8).length > 72 ? "" : password, hash == null ? DUMMY_HASH : hash);
+    return hash != null && same;
+  }
+
   private Map<String, Object> user(UUID userId) {
     Map<String, Object> a = store.account(userId);
     if (a == null) return null;
@@ -155,7 +164,7 @@ public class AuthController {
             Map.of("method", "password", "timestamp", now.getEpochSecond())));
       }
     }
-    if (user != null && user.get("app_metadata") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("must_change_password"))) {
+    if (user != null && user.get("app_metadata") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("must_change_password")) && !store.sessionByTicket(sessionId)) {
       claims.claim(IdentityConfig.PASSWORD_CHANGE, true);
     }
     if (store.sessionRecovery(sessionId)) claims.claim(IdentityConfig.PASSWORD_CHANGE, true).claim(IdentityConfig.RECOVERY, true);
@@ -168,6 +177,15 @@ public class AuthController {
     s.put("refresh_token", refreshToken);
     s.put("user", user);
     return s;
+  }
+
+  /** Session ouverte par le ticket de l'ordinateur (V750). */
+  Map<String, Object> ticketSession(UUID userId, String email, HttpServletRequest request) {
+    String refresh = randomToken();
+    UUID sid = store.openSession(userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
+        request.getRemoteAddr(), request.getHeader("User-Agent"));
+    store.sessionLogin(userId, sid, request.getRemoteAddr(), request.getHeader("User-Agent"));
+    return session(userId, email, sid, refresh);
   }
 
   private Map<String, Object> newSession(UUID userId, String email, HttpServletRequest request) {
@@ -209,21 +227,48 @@ public class AuthController {
     if (wait > 0) return tooMany(wait);
 
     IdentityStore.Login l = store.lookup(email);
-    // Toujours une comparaison bcrypt, compte inconnu ou verrouillé compris : même durée, même réponse.
-    boolean matches = bcrypt.matches(password.getBytes(StandardCharsets.UTF_8).length > 72 ? "" : password, l == null ? DUMMY_HASH : l.passwordHash());
+    boolean matches = matches(password, l);
+    // Annuaire de l'entreprise (V740) : consulté après tout refus du mot de passe QERP, compte inconnu compris.
+    EnterpriseLogin.Result directory = matches ? null
+        : enterprise.login(l, l != null && l.lockedUntil() != null && l.lockedUntil().isAfter(Instant.now()), email, password);
+    if (directory != null && directory.status() == EnterpriseLogin.Status.OK) {
+      // Relu : un compte créé à l'instant, ou que l'annuaire vient de rétablir.
+      l = store.lookup(String.valueOf(store.account(directory.userId()).get("email")));
+      matches = l != null;
+    }
+    // Identifiant d'annuaire d'un compte rattaché : l'échec compte pour ce compte, verrou compris.
+    if (l == null && directory != null && directory.userId() != null) l = store.lookup(String.valueOf(store.account(directory.userId()).get("email")));
     String outcome = l == null ? "login_unknown"
         : l.lockedUntil() != null && l.lockedUntil().isAfter(Instant.now()) ? "login_locked"
         : !matches ? "login_failed"
         : l.disabled() ? "login_disabled" : "login";
     if ("login".equals(outcome) && !l.confirmed()) return refus(HttpStatus.BAD_REQUEST, "email_not_confirmed", "Adresse non confirmée");
+    // Annuaire en panne et aucun mot de passe QERP : rien n'a été vérifié, ce n'est pas un échec de la personne.
+    if (directory != null && List.of(EnterpriseLogin.Status.UNAVAILABLE, EnterpriseLogin.Status.UNAVAILABLE_SILENT).contains(directory.status())
+        && "login_failed".equals(outcome) && l.passwordHash() == null) {
+      return directory.status() == EnterpriseLogin.Status.UNAVAILABLE ? directoryDown()
+          : refus(HttpStatus.BAD_REQUEST, "invalid_credentials", "Adresse ou mot de passe incorrect");
+    }
     store.loginResult(email, l == null ? null : l.userId(), outcome, settings.maxFailedAttempts(), settings.lockMinutes(), ip,
         request.getHeader("User-Agent"));
     // « Désactivé » n'est dit qu'à qui connaît le mot de passe ; un verrou n'est pas annoncé, l'écran rappelle l'attente.
     if ("login_disabled".equals(outcome)) return refus(HttpStatus.BAD_REQUEST, "user_banned", "Compte désactivé : contactez l'administrateur");
+    if (directory != null && directory.status() == EnterpriseLogin.Status.NOT_LINKED) {
+      // Dit seulement à qui vient de donner le bon mot de passe de l'annuaire.
+      return refus(HttpStatus.FORBIDDEN, "directory_not_linked", "Votre compte d'entreprise n'est pas encore rattaché à QERP");
+    }
+    if (directory != null && directory.status() == EnterpriseLogin.Status.UNAVAILABLE) {
+      return directoryDown();
+    }
     if (!"login".equals(outcome)) return refus(HttpStatus.BAD_REQUEST, "invalid_credentials", "Adresse ou mot de passe incorrect");
     limiter.release(fromAddress);
     limiter.reset(fromAccount);
     return ResponseEntity.ok(newSession(l.userId(), l.email(), request));
+  }
+
+  /** Pas 503 : supabase-js y voit une panne du réseau et masque le motif. */
+  static ResponseEntity<Object> directoryDown() {
+    return refus(HttpStatus.FAILED_DEPENDENCY, "directory_unavailable", "L'annuaire de l'entreprise ne répond pas");
   }
 
   @GetMapping("/auth/v1/settings")
@@ -237,6 +282,10 @@ public class AuthController {
     // Propres à QERP : l'écran n'annonce que ce que l'installation sait faire.
     s.put("password_min_length", settings.passwordMinLength());
     s.put("email_recovery", mailer.recovery());
+    // L'identifiant peut être un nom d'utilisateur, pas seulement une adresse.
+    s.put("directory", enterprise.byName());
+    // Bouton « Se connecter avec Windows ».
+    s.put("session_login", enterprise.sessionLogin());
     return ResponseEntity.ok(s);
   }
 
@@ -379,7 +428,11 @@ public class AuthController {
       long wait = limiter.acquire(key, settings.attemptsPerAccountAndAddress(), settings.lockMinutes());
       if (wait > 0) return tooMany(wait);
       IdentityStore.Login l = store.lookup(jwt.getClaimAsString("email"));
-      if (l == null || !userId.equals(l.userId()) || current.getBytes(StandardCharsets.UTF_8).length > 72 || !bcrypt.matches(current, l.passwordHash())) {
+      if (l != null && userId.equals(l.userId()) && l.passwordHash() == null) {
+        limiter.release(key);
+        return refus(HttpStatus.UNPROCESSABLE_ENTITY, "password_managed_by_company", "Le mot de passe de ce compte se change dans l'annuaire de l'entreprise");
+      }
+      if (l == null || !userId.equals(l.userId()) || current.getBytes(StandardCharsets.UTF_8).length > 72 || !matches(current, l)) {
         return refus(HttpStatus.BAD_REQUEST, "current_password_invalid", "Mot de passe actuel incorrect");
       }
       limiter.reset(key);
