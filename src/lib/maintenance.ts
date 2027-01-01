@@ -17,7 +17,7 @@ export type CriticalityAssessment = { [K in Consequence]: Criticality | null } &
 export type ReferenceKind = "symptom" | "cause" | "rejection_reason" | "postponement_reason" | "damage" | "object_part" | "detection" | "waiting_reason";
 
 export type MaintenanceWriteAction =
-  | "save_settings" | "save_location" | /* V750 */ "attach_locations" | "save_object" | "save_reference" | "notify" | "qualify_notification"
+  | "save_settings" | "save_location" | /* V790 */ "attach_locations" | "save_object" | "save_reference" | "notify" | "qualify_notification"
   | "reject_notification" | "create_order" | "save_order" | "release_order" | "issue_parts" | "issue_unplanned" | "return_parts" | "cancel_issue" | "save_object_bom"
   | "confirm" | "reverse_confirmation" | "close_technical" | "cancel_order"
   // V231–V269 : postes de travail, préventif, planification, approvisionnement, coûts.

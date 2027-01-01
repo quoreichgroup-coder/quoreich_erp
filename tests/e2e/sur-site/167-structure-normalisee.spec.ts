@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { RUN, surveiller } from "../parcours/outils";
 
 /*
- * V750 sur site : un site fictif complet dans chacun des trois modèles (Industrie, Simple, Personnalisé), le numéro proposé
+ * V790 sur site : un site fictif complet dans chacun des trois modèles (Industrie, Simple, Personnalisé), le numéro proposé
  * d'après le type de machine, puis un ancien code libre rattaché sans changer. Les structures créées ne sont pas par défaut :
  * les autres parcours gardent leurs codes libres.
  */

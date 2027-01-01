@@ -14,7 +14,7 @@ import {
 } from "@/lib/code-structures";
 
 /*
- * Structure normalisée (V750) : un modèle, puis un niveau par ligne. Le masque et les positions se calculent ; l'aperçu
+ * Structure normalisée (V790) : un modèle, puis un niveau par ligne. Le masque et les positions se calculent ; l'aperçu
  * montre le code obtenu à chaque niveau. Forme et niveaux figés dès le premier usage, libellés et règles modifiables.
  */
 type Kind = CodeStructure["object_kind"];

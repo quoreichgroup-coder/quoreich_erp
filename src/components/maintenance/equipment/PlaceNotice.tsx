@@ -3,7 +3,7 @@ import { tr } from "@/i18n";
 import { maskLevel, placeIssue } from "@/lib/code-structures";
 import type { MaintenanceSetup } from "@/lib/maintenance";
 
-/** V750 : prévient avant la pose quand l'emplacement n'est pas une position, ou que sa place unique est prise. La base décide. */
+/** V790 : prévient avant la pose quand l'emplacement n'est pas une position, ou que sa place unique est prise. La base décide. */
 export function PlaceNotice({ setup, locationId, equipmentId, mobile }: { setup: MaintenanceSetup; locationId: string; equipmentId?: string; mobile?: boolean }) {
   const structures = useCodeStructures();
   const location = setup.locations.find((l) => l.id === locationId);

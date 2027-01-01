@@ -1,4 +1,4 @@
--- V750 : structure normalisée des postes techniques, lot 1 (01/01/2027, accord du propriétaire).
+-- V790 : structure normalisée des postes techniques, lot 1 (01/01/2027, accord du propriétaire).
 -- 1. Chaque niveau d'une structure porte un rôle stable (site, usine, zone, système, position), quel que soit le nom choisi
 --    par la société. Une structure déjà créée reste sans rôle : rien ne change pour elle.
 -- 2. Réglages de la structure : machine hors d'une position (laisser, avertir, bloquer), une seule machine par position,
@@ -208,7 +208,7 @@ END $$;
 DO $migration$
 DECLARE _def text:=pg_get_functiondef('qerp_module_internal.eam_import_master_data(uuid,jsonb)'::regprocedure); _old text:='[A-Za-z0-9._/-]{0,39}$'; _new text:='[A-Za-z0-9._/=+;:-]{0,39}$';
 BEGIN
-  IF position(_old IN _def)=0 THEN RAISE EXCEPTION 'V750 : eam_import_master_data ne correspond pas à la définition attendue'; END IF;
+  IF position(_old IN _def)=0 THEN RAISE EXCEPTION 'V790 : eam_import_master_data ne correspond pas à la définition attendue'; END IF;
   EXECUTE replace(_def,_old,_new);
 END $migration$;
 

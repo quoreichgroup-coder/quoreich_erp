@@ -35,7 +35,7 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const structures = useCodeStructures();
-  // V750 : proposé seulement quand des codes libres peuvent entrer dans une structure active.
+  // V790 : proposé seulement quand des codes libres peuvent entrer dans une structure active.
   const usable = useMemo(() => (structures.data ?? []).filter((s) => s.object_kind === "functional_location" && s.active), [structures.data]);
   const canAttach = useMemo(() => usable.some((s) => attachable(s, setup.locations).ready.length > 0), [usable, setup.locations]);
   // Équipements portés directement par chaque emplacement ; la fiche compte aussi tout ce qui est dessous.

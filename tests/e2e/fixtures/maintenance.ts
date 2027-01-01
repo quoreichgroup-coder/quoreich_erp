@@ -302,7 +302,7 @@ export async function seedMaintenance(page: Page, droitsRetires: string[] = []) 
     const { _action, _data } = r.request().postDataJSON() as { _action: string; _data: Row };
     const reponse = REPONSES[_action];
     if (!reponse) inconnues.push(_action);
-    // V750 : un emplacement rattaché est relu dans sa structure.
+    // V790 : un emplacement rattaché est relu dans sa structure.
     if (_action === "attach_locations") (_data.ids as string[]).forEach((x) => rattaches.set(x, String(_data.structure_id)));
     if (_action === "read_setup" && rattaches.size > 0) {
       return r.fulfill({ json: { ...setup, locations: locations.map((l) => ({ ...l, structure_id: rattaches.get(l.id) ?? null })) } });

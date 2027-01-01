@@ -1,7 +1,7 @@
 import { ALL_PERMISSIONS, test, expect, type Page } from "./fixtures/test";
 import { seedMaintenance } from "./fixtures/maintenance";
 
-/* V750 : structure normalisée des postes techniques, du modèle au poste, puis à la pose d'une machine. */
+/* V790 : structure normalisée des postes techniques, du modèle au poste, puis à la pose d'une machine. */
 const debordement = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const envoi = (page: Page, action: string) => page.waitForRequest((r) => /rpc\/maintenance/.test(r.url()) && r.postDataJSON()._action === action)
   .then((r) => r.postDataJSON()._data as Record<string, unknown>);

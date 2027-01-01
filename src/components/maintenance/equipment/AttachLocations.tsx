@@ -9,7 +9,7 @@ import type { MaintenanceLocation } from "@/lib/maintenance";
 
 const t = (key: string, values?: Record<string, unknown>) => tr(`maintenance:location_attach.${key}`, values);
 
-/** V750 : fait entrer les emplacements à code libre dans une structure. Aucun code ne change ; ceux qui ne s'y prêtent pas disent pourquoi. */
+/** V790 : fait entrer les emplacements à code libre dans une structure. Aucun code ne change ; ceux qui ne s'y prêtent pas disent pourquoi. */
 export function AttachLocations({ structures, locations, busy, onClose, onSubmit }: {
   structures: CodeStructure[]; locations: MaintenanceLocation[]; busy: boolean; onClose: () => void; onSubmit: (data: { structure_id: string; ids: string[] }) => void;
 }) {

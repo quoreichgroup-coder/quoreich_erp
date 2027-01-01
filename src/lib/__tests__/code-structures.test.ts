@@ -47,7 +47,7 @@ const INDUSTRIE = [newLevel("Site", "site"), newLevel("Usine", "plant"), newLeve
 const structure = (x: Partial<CodeStructure> = {}) => ({ id: "s", object_kind: "functional_location", code: "IND", label: "Industrie", is_default: true, active: true,
   ...composeLevels(INDUSTRIE), machine_place_rule: "warn", single_machine: false, machine_types: [], ...x }) as CodeStructure;
 
-describe("niveaux saisis un par un (V750)", () => {
+describe("niveaux saisis un par un (V790)", () => {
   it("calcule le masque et les positions, et retrouve les mêmes niveaux", () => {
     const s = composeLevels(INDUSTRIE);
     expect(s).toMatchObject({ edit_mask: "XXX-XXX-XXX-XXX-AANNN", level_ends: [3, 7, 11, 15, 21], level_roles: ["site", "plant", "area", "system", "position"] });

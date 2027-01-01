@@ -89,7 +89,7 @@ class StructuresDeCodificationIT {
   }
 
   @Test
-  @DisplayName("V750 : rôles normalisés, niveaux sans séparateur, types de machine contrôlés, une seule structure par défaut")
+  @DisplayName("V790 : rôles normalisés, niveaux sans séparateur, types de machine contrôlés, une seule structure par défaut")
   void structureNormalisee() throws Exception {
     String industrie = normalisee("IND", "XXX-XXX-XXX-XXX-AANNN", "{3,7,11,15,21}", "{Site,Usine,Zone,Système,Position}",
         "{site,plant,area,system,position}", "warn", false);
@@ -115,7 +115,7 @@ class StructuresDeCodificationIT {
   }
 
   @Test
-  @DisplayName("V750 : un site fictif complet dans chacun des trois modèles, parents lus dans le code")
+  @DisplayName("V790 : un site fictif complet dans chacun des trois modèles, parents lus dans le code")
   void siteCompletDansLesTroisModeles() throws Exception {
     site("SIMPLE", "XXX-XXX-AANNN", "{3,7,13}", "{Site,Zone,Position}", "{site,area,position}",
         "KOS", "KOS-BRO", "KOS-BRO-CR001", "KOS-BRO-CR002", "KOS-ENE", "KOS-ENE-GE001");
@@ -140,7 +140,7 @@ class StructuresDeCodificationIT {
   }
 
   @Test
-  @DisplayName("V750 : pose d'une machine, avertir laisse faire, bloquer exige une position, place unique")
+  @DisplayName("V790 : pose d'une machine, avertir laisse faire, bloquer exige une position, place unique")
   void poseDesMachines() throws Exception {
     String id = normalisee("POSE", "XXX-AANNN", "{3,9}", "{Zone,Position}", "{area,position}", "warn", false);
     String zone = rpc(admin, "save_location", request().put("code", "BRO").put("name", "Broyage")).path("location").path("id").asString();
@@ -160,7 +160,7 @@ class StructuresDeCodificationIT {
   }
 
   @Test
-  @DisplayName("V750 : postes à code libre rattachés sans changer de code, tout ou rien, refus nommés")
+  @DisplayName("V790 : postes à code libre rattachés sans changer de code, tout ou rien, refus nommés")
   void rattachement() throws Exception {
     JsonNode site = rpc(admin, "save_location", request().put("code", "KOS").put("name", "Kossodo")).path("location");
     JsonNode zone = rpc(admin, "save_location", request().put("code", "KOS-BRO").put("name", "Broyage")).path("location");

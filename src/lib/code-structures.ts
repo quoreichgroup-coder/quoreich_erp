@@ -3,7 +3,7 @@
  * (code_mask_level, guard_code_structure, apply_location_structure), pour guider la saisie avant l'envoi.
  */
 
-/** V750 : rôle stable d'un niveau, quel que soit le nom choisi par la société ; du plus large au plus précis. */
+/** V790 : rôle stable d'un niveau, quel que soit le nom choisi par la société ; du plus large au plus précis. */
 export const LEVEL_ROLES = ["site", "plant", "area", "system", "position"] as const;
 export type LevelRole = (typeof LEVEL_ROLES)[number];
 export type MachinePlaceRule = "off" | "warn" | "block";
@@ -21,7 +21,7 @@ export interface CodeStructure {
   is_default: boolean;
   active: boolean;
   used?: boolean;
-  /** null = structure antérieure à V750 : aucun contrôle de pose. */
+  /** null = structure antérieure à V790 : aucun contrôle de pose. */
   level_roles?: LevelRole[] | null;
   machine_place_rule?: MachinePlaceRule;
   single_machine?: boolean;
@@ -92,7 +92,7 @@ export function levelsSummary(s: Pick<CodeStructure, "level_ends" | "level_names
   return s.level_names.map((n, i) => `${n} (${s.level_ends[i]})`).join(" › ");
 }
 
-// ─── Saisie niveau par niveau (V750) : le masque et les positions se calculent, ils ne se tapent plus ───
+// ─── Saisie niveau par niveau (V790) : le masque et les positions se calculent, ils ne se tapent plus ───
 
 /** `AN` = lettres puis chiffres (CR001) ; `raw` = bloc particulier d'une ancienne structure, gardé tel quel. */
 export type LevelKind = "X" | "A" | "N" | "AN" | "raw";
