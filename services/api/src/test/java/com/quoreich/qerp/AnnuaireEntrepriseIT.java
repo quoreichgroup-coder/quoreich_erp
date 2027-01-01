@@ -415,15 +415,14 @@ class AnnuaireEntrepriseIT {
     assertThat(lecture(jeton)).isEqualTo(200);
     assertThat(lire("SELECT count(*)::text FROM erp_alerts WHERE alert_type = 'security_directory_last_admin'")).isEqualTo("1");
 
-    // Un second administrateur : le départ du premier s'applique, y compris à une session ouverte pendant un arrêt de l'annuaire.
+    // Un second administrateur : le départ du premier s'applique, annuaire en marche ou arrêté.
     String second = connexion(membre(A, "admin") + "@exemple.invalid", MOT_DE_PASSE);
     controler();
     assertThat(lecture(jeton)).isNotEqualTo(200);
     assertThat(activer(second, c, false)).isEqualTo(200);
-    String entre = connexion(seul + "@exemple.invalid", MOT_DE_PASSE);
+    assertThat(code(essai(seul + "@exemple.invalid", MOT_DE_PASSE))).as("coupé aussi pendant l'arrêt de l'annuaire (V750)").isEqualTo("user_banned");
     assertThat(activer(second, c, true)).isEqualTo(200);
-    controler();
-    assertThat(lecture(entre)).isNotEqualTo(200);
+    assertThat(code(essai(seul + "@exemple.invalid", MOT_DE_PASSE))).isEqualTo("user_banned");
   }
 
   @Test

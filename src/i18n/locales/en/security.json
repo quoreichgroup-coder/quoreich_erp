@@ -223,7 +223,8 @@
       "connection_disabled": "Company sign-in turned off",
       "identity_blocked": "Access cut by the directory",
       "identity_restored": "Access restored by the directory",
-      "directory_alert": "Directory needs checking"
+      "directory_alert": "Directory needs checking",
+      "login_session": "Sign-in with the computer session"
     }
   },
   "directory": {
@@ -309,6 +310,30 @@
     "link_current": "Current QERP password",
     "link": "Link my account",
     "link_done": "Account linked. From now on, use your company password.",
-    "link_done_admin": "Account linked. Your QERP password still works, in case the directory is down."
+    "link_done_admin": "Account linked. Your QERP password still works, in case the directory is down.",
+    "associate": "Link a member",
+    "people_help": "Find a person in the directory, then link them to a member or add them to the company.",
+    "search": "Search",
+    "search_label": "Name, username or email in the directory",
+    "search_empty": "Nobody matches.",
+    "already": "Already linked",
+    "inactive": "Disabled",
+    "choose": "Link",
+    "choose_for": "Link {{name}}",
+    "target": "QERP account",
+    "target_new": "New member",
+    "target_new_help": "An account is created without a QERP password: the person signs in with their company account.",
+    "target_member_help": "This member keeps their QERP password and can also sign in with their company account.",
+    "role_member": "Role",
+    "confirm_password": "Your password, to confirm",
+    "add_member": "Add to the company",
+    "assign": "Link this member",
+    "added": "{{name}} is now part of the company",
+    "assigned": "{{name}} is linked to their QERP account",
+    "saved": "Setting saved",
+    "session": "Sign-in with the Windows or Linux session",
+    "session_help": "On a company computer, one button opens QERP without typing a username or password.",
+    "session_missing": "One-click sign-in with the Windows session: the person who runs QERP must install it first (setting QERP_IDENTITY_KERBEROS_KEYTAB).",
+    "realm": "Domain"
   }
 }

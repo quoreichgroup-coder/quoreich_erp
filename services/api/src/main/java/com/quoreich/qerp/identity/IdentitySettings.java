@@ -37,6 +37,9 @@ public class IdentitySettings {
   private final java.util.List<LdapHost> ldapHosts;
   private final int directoryAttempts;
   private final int directoryAttemptMinutes;
+  private final java.nio.file.Path kerberosKeytab;
+  private final String kerberosPrincipal;
+  private final java.util.List<Realm> kerberosRealms;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -65,7 +68,10 @@ public class IdentitySettings {
       @Value("${qerp.identity.emails-per-account:3}") int emailsPerAccount,
       @Value("${qerp.identity.ldap-hosts:}") String ldapHosts,
       @Value("${qerp.identity.directory-attempts-per-person:4}") int directoryAttempts,
-      @Value("${qerp.identity.directory-attempt-minutes:60}") int directoryAttemptMinutes) {
+      @Value("${qerp.identity.directory-attempt-minutes:60}") int directoryAttemptMinutes,
+      @Value("${qerp.identity.kerberos-keytab:}") String kerberosKeytab,
+      @Value("${qerp.identity.kerberos-principal:}") String kerberosPrincipal,
+      @Value("${qerp.identity.kerberos-realms:}") String kerberosRealms) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -92,6 +98,11 @@ public class IdentitySettings {
     this.ldapHosts = java.util.Arrays.stream(ldapHosts.split(",")).map(String::trim).filter(h -> !h.isEmpty()).map(LdapHost::parse).toList();
     this.directoryAttempts = Math.max(1, directoryAttempts);
     this.directoryAttemptMinutes = Math.max(1, directoryAttemptMinutes);
+    this.kerberosKeytab = kerberosKeytab.isBlank() ? null : java.nio.file.Path.of(kerberosKeytab.trim());
+    this.kerberosPrincipal = kerberosPrincipal.isBlank() ? null : kerberosPrincipal.trim();
+    // Sans liste, le domaine du service lui-même.
+    String realms = !kerberosRealms.isBlank() ? kerberosRealms : kerberosPrincipal.contains("@") ? kerberosPrincipal.substring(kerberosPrincipal.lastIndexOf('@') + 1) : "";
+    this.kerberosRealms = java.util.Arrays.stream(realms.split(",")).map(String::trim).filter(r -> !r.isEmpty()).map(Realm::parse).toList();
   }
 
   /** Adresse de QERP pour les liens des courriels : le réglage, sinon la première origine admise du client web. */
@@ -198,6 +209,38 @@ public class IdentitySettings {
       return (company == null ? single : company.equals(forCompany)) && host.equals(toHost.toLowerCase(java.util.Locale.ROOT))
           && (port == null ? toPort == ("ldaps".equals(scheme) ? 636 : 389) : toPort == port);
     }
+  }
+
+  /** Domaine Kerberos autorisé : {@code DOMAINE} ou {@code <id de société>=DOMAINE}, même règle que {@link LdapHost}. */
+  public record Realm(java.util.UUID company, String name) {
+
+    static Realm parse(String entry) {
+      int eq = entry.indexOf('=');
+      try {
+        return new Realm(eq < 0 ? null : java.util.UUID.fromString(entry.substring(0, eq).trim()), entry.substring(eq + 1).trim().toUpperCase(java.util.Locale.ROOT));
+      } catch (IllegalArgumentException e) {
+        throw new IllegalStateException("QERP_IDENTITY_KERBEROS_REALMS illisible : « " + entry + " ». Attendu : DOMAINE ou <id de société>=DOMAINE");
+      }
+    }
+
+    boolean allows(java.util.UUID forCompany, boolean single) {
+      return company == null ? single : company.equals(forCompany);
+    }
+  }
+
+  /** Domaines dont la session d'ordinateur peut ouvrir QERP. */
+  public java.util.List<Realm> kerberosRealms() {
+    return kerberosRealms;
+  }
+
+  /** Fichier de clés du service ; {@code null} : connexion avec la session de l'ordinateur indisponible. */
+  public java.nio.file.Path kerberosKeytab() {
+    return kerberosKeytab;
+  }
+
+  /** {@code HTTP/<adresse de QERP>@DOMAINE}. */
+  public String kerberosPrincipal() {
+    return kerberosPrincipal;
   }
 
   /** Vide : connexion par annuaire indisponible. */

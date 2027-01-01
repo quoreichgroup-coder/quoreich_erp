@@ -39,15 +39,19 @@ public class DirectoryController {
   private final LdapDirectory ldap;
   private final AttemptLimiter limiter;
   private final ObjectMapper json;
+  private final KerberosTickets tickets;
+  private final IdentityMailer mailer;
   private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(10);
 
-  DirectoryController(IdentityStore store, IdentitySettings settings, EnterpriseLogin enterprise, LdapDirectory ldap, AttemptLimiter limiter, ObjectMapper json) {
+  DirectoryController(IdentityStore store, IdentitySettings settings, EnterpriseLogin enterprise, LdapDirectory ldap, AttemptLimiter limiter, ObjectMapper json, KerberosTickets tickets, IdentityMailer mailer) {
     this.store = store;
     this.settings = settings;
     this.enterprise = enterprise;
     this.ldap = ldap;
     this.limiter = limiter;
     this.json = json;
+    this.tickets = tickets;
+    this.mailer = mailer;
   }
 
   @GetMapping
@@ -143,6 +147,97 @@ public class DirectoryController {
       r.put("reason", e.reason);
     }
     return r;
+  }
+
+  @GetMapping("/realms")
+  @Operation(operationId = "directoryRealms", summary = "Domaines dont la session d'ordinateur peut ouvrir QERP, autorisés par l'exploitant ; vide : non installé")
+  public List<String> realms(@AuthenticationPrincipal Jwt jwt) {
+    store.requireEnterpriseRight();
+    if (!tickets.available()) return List.of();
+    UUID company = store.companyOf(UUID.fromString(jwt.getSubject()));
+    boolean single = store.singleCompany();
+    return settings.kerberosRealms().stream().filter(r -> r.allows(company, single)).map(IdentitySettings.Realm::name).distinct().toList();
+  }
+
+  @PutMapping("/connections/{connection}/realm")
+  @Operation(operationId = "saveDirectoryRealm", summary = "Accepter la session d'ordinateur de ce domaine ; domaine absent : ne plus la proposer")
+  public Map<String, Object> realm(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID connection, @RequestBody Map<String, Object> b) {
+    store.requireEnterpriseConnection(connection);
+    String realm = AuthController.str(b, "realm");
+    if (realm != null && !enterprise.realmAllowed(store.companyOf(UUID.fromString(jwt.getSubject())), store.singleCompany(), realm.trim())) {
+      throw new ApiRefusal(422, "Ce domaine n'est pas autorisé sur cette installation : demandez à l'exploitant de l'ajouter (QERP_IDENTITY_KERBEROS_REALMS)");
+    }
+    store.realmSave(connection, realm);
+    return Map.of("saved", true);
+  }
+
+  @PostMapping("/connections/{connection}/people")
+  @Operation(operationId = "searchDirectoryPeople", summary = "Chercher des personnes de l'annuaire, et les membres pas encore associés (administrateur)")
+  public Map<String, Object> people(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID connection, @RequestBody Map<String, Object> b) {
+    JsonNode members = json.readTree(store.enterpriseUnlinked(connection));
+    String query = AuthController.str(b, "query");
+    if (query == null || query.trim().length() < 2) throw new ApiRefusal(422, "Saisissez au moins deux lettres");
+    if (limiter.acquire("annuaire-recherche:" + jwt.getSubject(), 120, 15) > 0) throw new ApiRefusal(429, "Trop de recherches : réessayez dans quelques minutes");
+    List<Map<String, Object>> people = new java.util.ArrayList<>();
+    try {
+      for (LdapDirectory.Person p : ldap.people(enterprise.one(connection), query.trim())) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", p.externalId());
+        row.put("name", p.name());
+        row.put("email", p.email());
+        row.put("active", p.active());
+        row.put("linked", store.enterpriseUser(connection, p.externalId()) != null);
+        people.add(row);
+      }
+    } catch (LdapDirectory.Unavailable e) {
+      throw new ApiRefusal(422, "L'annuaire de l'entreprise ne répond pas");
+    }
+    return Map.of("people", people, "members", members);
+  }
+
+  /** Associer une personne donne accès à un compte : l'administrateur confirme que c'est bien lui, une session laissée ouverte ne suffit pas. */
+  @PostMapping("/connections/{connection}/people/assign")
+  @Operation(operationId = "assignDirectoryPerson", summary = "Associer une personne de l'annuaire à un membre (user_id), ou l'ajouter comme membre (role_id)")
+  public ResponseEntity<Object> assign(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID connection, @RequestBody Map<String, Object> b) {
+    store.enterpriseUnlinked(connection);
+    UUID member = IdentityConfig.uuid(AuthController.str(b, "user_id"));
+    UUID role = IdentityConfig.uuid(AuthController.str(b, "role_id"));
+    String person = AuthController.str(b, "person");
+    if (person == null || (member == null) == (role == null)) return AuthController.refus(HttpStatus.BAD_REQUEST, "validation_failed", "Champs obligatoires manquants");
+    UUID admin = UUID.fromString(jwt.getSubject());
+    long wait = limiter.acquire("confirmation:" + admin, settings.attemptsPerAccountAndAddress(), settings.lockMinutes());
+    if (wait > 0) return AuthController.tooMany(wait);
+    if (!confirmed(jwt, AuthController.str(b, "current_password"))) {
+      return AuthController.refus(HttpStatus.BAD_REQUEST, "current_password_invalid", "Mot de passe actuel incorrect");
+    }
+    limiter.reset("confirmation:" + admin);
+    LdapDirectory.Config c = enterprise.one(connection);
+    LdapDirectory.Person p;
+    try {
+      p = ldap.findById(c, person);
+    } catch (LdapDirectory.Unavailable e) {
+      return AuthController.directoryDown();
+    } catch (IllegalArgumentException e) {
+      p = null;
+    }
+    if (p == null || !p.active()) throw new ApiRefusal(422, "Cette personne n'est plus active dans l'annuaire");
+    if (member != null) {
+      store.enterpriseAssign(connection, p.externalId(), member, c.version());
+      mailer.sendAssociated(member, p.name() == null ? String.valueOf(p.email()) : p.name());
+    } else {
+      if (!EnterpriseLogin.usable(p.email())) throw new ApiRefusal(422, "Cette personne n'a pas d'adresse email dans l'annuaire : ajoutez-la avant de créer son compte");
+      store.enterpriseAddMember(connection, p.externalId(), UUID.randomUUID(), p.email().trim().toLowerCase(java.util.Locale.ROOT), p.name(), role, c.version());
+    }
+    return ResponseEntity.ok(Map.of("linked", true));
+  }
+
+  /** Mot de passe QERP, ou celui de l'annuaire pour un administrateur qui n'en a pas. */
+  private boolean confirmed(Jwt jwt, String password) {
+    IdentityStore.Login l = store.lookup(jwt.getClaimAsString("email"));
+    if (password == null || password.isEmpty() || l == null || !l.userId().toString().equals(jwt.getSubject())) return false;
+    if (l.passwordHash() != null) return password.getBytes(StandardCharsets.UTF_8).length <= 72 && bcrypt.matches(password, l.passwordHash());
+    EnterpriseLogin.Result r = enterprise.login(l, false, l.email(), password);
+    return r.status() == EnterpriseLogin.Status.OK && l.userId().equals(r.userId());
   }
 
   private void tooManyTests(Jwt jwt) {

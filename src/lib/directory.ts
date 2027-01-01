@@ -9,13 +9,15 @@ export interface LdapSettings {
   required_group: string | null; ca_certificate: string | null; auto_create: boolean; default_role_id: string | null;
 }
 export interface EnterpriseConnection {
-  id: string; kind: "ldap" | "oidc" | "saml"; label: string; enabled: boolean; members: number; tested: boolean; ldap: LdapSettings | null;
+  id: string; kind: "ldap" | "oidc" | "saml"; label: string; enabled: boolean; members: number; tested: boolean; kerberos_realm?: string | null; ldap: LdapSettings | null;
 }
 export interface EnterpriseMember { user_id: string; full_name: string | null; linked_at: string; checked_at: string | null; blocked_at: string | null }
 export interface DirectoryTest {
   ok: boolean; reason?: "server" | "certificate" | "account" | "group" | "search" | "busy";
   person?: { name: string | null; email: string | null; active: boolean } | null;
 }
+export interface DirectoryPerson { id: string; name: string | null; email: string | null; active: boolean; linked: boolean }
+export interface DirectorySearch { people: DirectoryPerson[]; members: { user_id: string; full_name: string | null; email: string }[] }
 export interface OwnDirectory { has_password: boolean; connections: { id: string; label: string; linked: boolean }[] }
 
 /** Filtre et identifiant permanent usuels. `{0}` est l'identifiant saisi, protégé par le serveur. */
@@ -51,6 +53,13 @@ export const saveDirectory = (id: string, settings: LdapSettings & { bind_secret
 export const testDirectory = (id: string, identifier?: string) => apiPost<DirectoryTest>(`${PATH}/connections/${id}/test`, identifier ? { identifier } : {});
 /** Mot de passe provisoire, seulement si le membre n'en avait plus. */
 export const releaseMember = (id: string, userId: string) => apiPost<{ password?: string }>(`${PATH}/connections/${id}/members/${userId}/release`, {});
+/** Domaines dont la session d'ordinateur peut ouvrir QERP ; vide : l'exploitant ne l'a pas installé. */
+export const directoryRealms = () => apiGet<string[]>(`${PATH}/realms`);
+export const saveRealm = (id: string, realm: string | null) => apiPut<unknown>(`${PATH}/connections/${id}/realm`, { realm });
+export const searchPeople = (id: string, query: string) => apiPost<DirectorySearch>(`${PATH}/connections/${id}/people`, { query });
+/** Associer à un membre (`user_id`) ou créer le membre (`role_id`) ; l'administrateur confirme avec son mot de passe. */
+export const assignPerson = (id: string, b: { person: string; current_password: string } & ({ user_id: string } | { role_id: string })) =>
+  apiPost<unknown>(`${PATH}/connections/${id}/people/assign`, b);
 export const linkDirectory = (b: { connection: string; identifier: string; password: string; current_password: string }) =>
   apiPost<{ password_removed: boolean }>(`${PATH}/link`, b);
 

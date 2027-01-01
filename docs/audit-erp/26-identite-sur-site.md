@@ -187,8 +187,32 @@ qu'aucun annuaire n'est activé.
 - **Sauvegarde d'une société** : les connexions d'entreprise ne suivent pas (secret chiffré pour l'ancienne installation). Après la reprise,
   recréer la connexion ; en attendant, l'administrateur peut donner un mot de passe provisoire.
 
-Tests : `AnnuaireEntrepriseIT` (vrai serveur LDAP chiffré en mémoire), `EnterpriseLogin.test.tsx`. **Jamais essayé avec un vrai Active
-Directory** : l'appartenance par groupes imbriqués (`1.2.840.113556.1.4.1941`) et l'objectGUID binaire suivent la documentation Microsoft.
+Tests : `AnnuaireEntrepriseIT` (vrai serveur LDAP chiffré en mémoire), `EnterpriseLogin.test.tsx`. Groupes imbriqués et objectGUID essayés
+contre un contrôleur de domaine Samba (§ 2 septies), pas encore contre un vrai Windows Server.
+
+## 2 septies. « Se connecter avec Windows » et association par l'administrateur (V750, lot F étape 2 bis, 1er janvier 2027) — sur site
+
+Demande du propriétaire : choisir à la connexion entre la session de l'ordinateur, sans rien saisir, et le compte QERP ; et associer le compte
+Active Directory depuis QERP. Installation : `docs/guides/installer-connexion-windows.md`.
+
+- **Connexion** : `POST /auth/v1/session-login` (Kerberos / SPNEGO, RFC 4559). Le ticket est vérifié avec la clé du service ; aucun mot de passe ne
+  circule. NTLM, comptes d'ordinateur et de service refusés ; un ticket ne sert qu'une fois. L'en-tête `X-QERP-Login` empêche une page d'un autre
+  site d'ouvrir une session.
+- **Qui est-ce** : la personne est relue dans l'annuaire à chaque connexion, dans le domaine du ticket, puis reconnue par son identifiant
+  permanent. Dans Active Directory, le numéro du compte inscrit dans le ticket (PAC) doit être celui de la fiche (`objectSid`) : un nom peut être
+  emprunté, pas un SID. La signature du contrôleur de domaine sur ce numéro est vérifiée avec la clé AES du service. Ticket sans PAC, ou sans
+  signature valable : refusé.
+- **Ce qui ne change pas** : double authentification, suspension, inactivité, groupe exigé, journal (`login_session`). L'écran verrouillé
+  demande toujours un mot de passe. Un mot de passe provisoire à remplacer ne gêne pas cette connexion.
+- **Association** (administrateur, qui confirme avec son mot de passe) : à un membre, qui **garde** son mot de passe QERP et reçoit un courriel ; ou
+  comme nouveau membre, sans mot de passe QERP, jamais administrateur. Un administrateur rattache son propre compte lui-même (§ 2 sexies).
+- **Départs** : une personne coupée par l'annuaire le reste si l'annuaire est arrêté puis remis en marche, mot de passe QERP compris. Pour lui
+  rendre l'accès sans l'annuaire : « Détacher ».
+- **Réglages** : `QERP_IDENTITY_KERBEROS_KEYTAB`, `_PRINCIPAL`, `_REALMS` (par société s'il y en a plusieurs).
+
+Tests : `SessionWindowsIT` (vrai serveur Kerberos en mémoire), `TicketPacTest`, `SessionLogin.test.tsx`. **Essayé le 1er janvier 2027 contre un
+contrôleur de domaine Samba 4.19** (compatible Active Directory) : annuaire chiffré, objectGUID, groupe imbriqué, PAC, compte désactivé, nom
+emprunté. **Pas essayé** : un vrai Windows Server, ni l'échange automatique fait par Edge, Chrome ou Firefox (`curl` a présenté le ticket).
 
 ## 2 quinquies. Courriels de compte et protections du navigateur (V730, lot E, 1er janvier 2027)
 
@@ -236,4 +260,4 @@ changements de mot de passe faits entre-temps sont repris).
 
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.
-  Étapes 1 et 2 faites (§ 2 quater et 2 sexies). À suivre : SSO (Microsoft, Google, SAML), puis clés d'accès.
+  Étapes 1, 2 et 2 bis faites (§ 2 quater, 2 sexies et 2 septies). À suivre : SSO (Microsoft, Google, SAML), puis clés d'accès.

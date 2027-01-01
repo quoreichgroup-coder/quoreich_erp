@@ -524,6 +524,10 @@
       "security_directory_last_admin": {
         "title": "Last administrator missing from the directory",
         "message": "{{name}}: the last active administrator no longer has access there. Their QERP access is kept. Appoint another administrator."
+      },
+      "security_member_associated": {
+        "title": "Member linked to the directory",
+        "message": "{{name}} can now sign in with a company account, linked by an administrator."
       }
     }
   },

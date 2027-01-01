@@ -223,7 +223,8 @@
       "connection_disabled": "Connexion d’entreprise arrêtée",
       "identity_blocked": "Accès coupé par l’annuaire",
       "identity_restored": "Accès rétabli par l’annuaire",
-      "directory_alert": "Annuaire à vérifier"
+      "directory_alert": "Annuaire à vérifier",
+      "login_session": "Connexion avec la session de l’ordinateur"
     }
   },
   "directory": {
@@ -309,6 +310,30 @@
     "link_current": "Mot de passe QERP actuel",
     "link": "Rattacher mon compte",
     "link_done": "Compte rattaché. Utilisez désormais votre mot de passe d’entreprise.",
-    "link_done_admin": "Compte rattaché. Votre mot de passe QERP reste valable, pour les pannes de l’annuaire."
+    "link_done_admin": "Compte rattaché. Votre mot de passe QERP reste valable, pour les pannes de l’annuaire.",
+    "associate": "Associer un membre",
+    "people_help": "Cherchez une personne de l’annuaire, puis associez-la à un membre ou ajoutez-la à la société.",
+    "search": "Chercher",
+    "search_label": "Nom, identifiant ou email dans l’annuaire",
+    "search_empty": "Personne ne correspond.",
+    "already": "Déjà associé",
+    "inactive": "Désactivé",
+    "choose": "Associer",
+    "choose_for": "Associer {{name}}",
+    "target": "Compte QERP",
+    "target_new": "Nouveau membre",
+    "target_new_help": "Un compte est créé, sans mot de passe QERP : la personne se connecte avec son compte d’entreprise.",
+    "target_member_help": "Ce membre garde son mot de passe QERP et peut aussi se connecter avec son compte d’entreprise.",
+    "role_member": "Rôle",
+    "confirm_password": "Votre mot de passe, pour confirmer",
+    "add_member": "Ajouter à la société",
+    "assign": "Associer ce membre",
+    "added": "{{name}} fait partie de la société",
+    "assigned": "{{name}} est associé à son compte QERP",
+    "saved": "Réglage enregistré",
+    "session": "Connexion avec la session Windows ou Linux",
+    "session_help": "Sur un ordinateur de l’entreprise, un bouton ouvre QERP sans saisir d’identifiant ni de mot de passe.",
+    "session_missing": "Connexion en un clic avec la session Windows : la personne qui exploite QERP doit d’abord l’installer (réglage QERP_IDENTITY_KERBEROS_KEYTAB).",
+    "realm": "Domaine"
   }
 }

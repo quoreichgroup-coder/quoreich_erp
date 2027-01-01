@@ -164,7 +164,7 @@ public class AuthController {
             Map.of("method", "password", "timestamp", now.getEpochSecond())));
       }
     }
-    if (user != null && user.get("app_metadata") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("must_change_password"))) {
+    if (user != null && user.get("app_metadata") instanceof Map<?, ?> m && Boolean.TRUE.equals(m.get("must_change_password")) && !store.sessionByTicket(sessionId)) {
       claims.claim(IdentityConfig.PASSWORD_CHANGE, true);
     }
     if (store.sessionRecovery(sessionId)) claims.claim(IdentityConfig.PASSWORD_CHANGE, true).claim(IdentityConfig.RECOVERY, true);
@@ -177,6 +177,15 @@ public class AuthController {
     s.put("refresh_token", refreshToken);
     s.put("user", user);
     return s;
+  }
+
+  /** Session ouverte par le ticket de l'ordinateur (V750). */
+  Map<String, Object> ticketSession(UUID userId, String email, HttpServletRequest request) {
+    String refresh = randomToken();
+    UUID sid = store.openSession(userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
+        request.getRemoteAddr(), request.getHeader("User-Agent"));
+    store.sessionLogin(userId, sid, request.getRemoteAddr(), request.getHeader("User-Agent"));
+    return session(userId, email, sid, refresh);
   }
 
   private Map<String, Object> newSession(UUID userId, String email, HttpServletRequest request) {
@@ -275,6 +284,8 @@ public class AuthController {
     s.put("email_recovery", mailer.recovery());
     // L'identifiant peut être un nom d'utilisateur, pas seulement une adresse.
     s.put("directory", enterprise.byName());
+    // Bouton « Se connecter avec Windows ».
+    s.put("session_login", enterprise.sessionLogin());
     return ResponseEntity.ok(s);
   }
 

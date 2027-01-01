@@ -17,6 +17,7 @@ import { setPendingInvitation } from "@/lib/pending-invitation";
 // Règle et liste de mots courants : utiles à l'inscription seulement, hors du premier chargement.
 const explain = async (error: unknown, minLength?: number) => (await import("@/lib/auth-errors")).authErrorMessage(error, minLength);
 const ResendConfirmation = lazy(() => import("@/components/ResendConfirmation").then(m => ({ default: m.ResendConfirmation })));
+const SessionLoginButton = lazy(() => import("@/components/SessionLoginButton").then(m => ({ default: m.SessionLoginButton })));
 const PasswordHint = lazy(() => import("@/components/PasswordHint").then(m => ({ default: m.PasswordHint })));
 
 type AuthMode = "login" | "signup" | "forgot";
@@ -121,6 +122,7 @@ export default function Login() {
           {unconfirmed && <Suspense fallback={null}><ResendConfirmation key={unconfirmed} email={unconfirmed} /></Suspense>}
           {expiredLink && !errorMessage && <Alert><AlertDescription>{t("link_expired")}</AlertDescription></Alert>}
           {notice && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm leading-relaxed">{notice}</p>}
+          {mode === "login" && settings.sessionLogin && <Suspense fallback={null}><SessionLoginButton onError={setErrorMessage} /></Suspense>}
           {!recoveryByAdmin && <form onSubmit={handleSubmit} aria-label={copy.title} aria-busy={loading}>
             <fieldset disabled={loading} className="grid min-w-0 gap-5">
               <legend className="sr-only">{copy.title}</legend>
@@ -149,7 +151,7 @@ export default function Login() {
               </div>}
               {mode === "login" && <Button type="button" variant="link" className="h-auto min-h-11 justify-self-end whitespace-normal p-0 text-right"
                 onClick={() => changeMode("forgot")}>{t("forgot_link")}</Button>}
-              <Button type="submit" className="h-auto min-h-12 w-full whitespace-normal py-3">
+              <Button type="submit" variant={mode === "login" && settings.sessionLogin ? "outline" : "default"} className="h-auto min-h-12 w-full whitespace-normal py-3">
                 {loading ? <Loader2 aria-hidden="true" className="animate-spin" /> : <ArrowRight aria-hidden="true" />}
                 {loading ? t("wait") : copy.action}
               </Button>

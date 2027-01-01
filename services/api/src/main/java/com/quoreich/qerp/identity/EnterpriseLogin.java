@@ -26,13 +26,15 @@ class EnterpriseLogin {
   private final IdentitySettings settings;
   private final LdapDirectory ldap;
   private final AttemptLimiter limiter;
+  private final KerberosTickets tickets;
   private volatile byte[] key;
 
-  EnterpriseLogin(IdentityStore store, IdentitySettings settings, LdapDirectory ldap, AttemptLimiter limiter) {
+  EnterpriseLogin(IdentityStore store, IdentitySettings settings, LdapDirectory ldap, AttemptLimiter limiter, KerberosTickets tickets) {
     this.store = store;
     this.settings = settings;
     this.ldap = ldap;
     this.limiter = limiter;
+    this.tickets = tickets;
   }
 
   /** L'exploitant a autorisé au moins un serveur d'annuaire. */
@@ -43,6 +45,55 @@ class EnterpriseLogin {
   /** L'écran de connexion peut accepter un nom d'utilisateur : voir {@link #login}. */
   boolean byName() {
     return available() && store.singleCompany() && !store.ldapConnections(null).isEmpty();
+  }
+
+  /** « Se connecter avec Windows » : clé du service installée, et au moins un annuaire actif qui l'accepte. */
+  boolean sessionLogin() {
+    return available() && tickets.available() && !store.enterpriseRealms().isEmpty();
+  }
+
+  /**
+   * Personne prouvée par le ticket de sa session. Elle est relue dans l'annuaire de ce domaine : un départ s'applique aussitôt, et c'est son
+   * identifiant permanent, pas son nom, qui désigne le compte QERP.
+   */
+  Result session(KerberosTickets.Accepted ticket) {
+    String realm = ticket.realm();
+    Map<UUID, String> realms = store.enterpriseRealms();
+    List<LdapDirectory.Config> all = active();
+    boolean alone = oneDirectoryCompany(all);
+    boolean single = store.singleCompany();
+    boolean unavailable = false;
+    boolean unlinked = false;
+    UUID found = null;
+    for (LdapDirectory.Config c : all) {
+      if (!realm.equalsIgnoreCase(realms.get(c.connectionId())) || !realmAllowed(c.companyId(), alone, realm)) continue;
+      try {
+        LdapDirectory.Person p = ldap.findSession(c, ticket);
+        if (p == null || !p.active()) continue;
+        UUID user = store.enterpriseUser(c.connectionId(), p.externalId());
+        // Le filtre de la société peut réserver QERP à un service : il décide aussi des comptes créés d'un clic.
+        if (user == null && single && c.autoCreate()) {
+          LdapDirectory.Person allowed = ldap.find(c, ticket.name());
+          if (allowed != null && allowed.externalId().equals(p.externalId())) user = create(c, p);
+        }
+        if (user == null) {
+          unlinked = true;
+          continue;
+        }
+        // Deux sociétés sur le même domaine, et un compte dans chacune : on ne choisit pas à sa place.
+        if (found != null && !found.equals(user)) return new Result(Status.REFUSED, null);
+        store.enterpriseChecked(c.connectionId(), p.externalId(), true);
+        found = user;
+      } catch (LdapDirectory.Unavailable e) {
+        log.warn("Annuaire {} indisponible ({})", c.connectionId(), e.reason);
+        unavailable = true;
+      }
+    }
+    return new Result(found != null ? Status.OK : unlinked ? Status.NOT_LINKED : unavailable ? Status.UNAVAILABLE : Status.REFUSED, found);
+  }
+
+  boolean realmAllowed(UUID company, boolean single, String realm) {
+    return settings.kerberosRealms().stream().anyMatch(r -> r.name().equalsIgnoreCase(realm) && r.allows(company, single));
   }
 
   private synchronized byte[] key() {
@@ -166,8 +217,13 @@ class EnterpriseLogin {
     }
   }
 
+  /** Adresse utilisable pour un nouveau compte. */
+  static boolean usable(String email) {
+    return email != null && email.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+");
+  }
+
   private UUID create(LdapDirectory.Config c, LdapDirectory.Person p) {
-    if (p.email() == null || !p.email().trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) return null;
+    if (!usable(p.email())) return null;
     UUID id = UUID.randomUUID();
     try {
       store.enterpriseProvision(c.connectionId(), p.externalId(), id, p.email().trim().toLowerCase(), p.name(), c.version());
