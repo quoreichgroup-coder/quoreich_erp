@@ -59,7 +59,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const availabilityCheck = processing.availability_check ?? String((settings.data as { availability_check?: string } | undefined)?.availability_check ?? "off");
   // V553 : mouvement daté avant le dernier mouvement de l'article, accepté ou refusé à la saisie.
   const backdated = processing.backdated_movements ?? String((settings.data as { backdated_movements?: string } | undefined)?.backdated_movements ?? "allow");
-  // V743 : alertes de la cloche, ajustement daté dans le futur, unités réservées aux équipements inscrits.
+  // V763 : alertes de la cloche, ajustement daté dans le futur, unités réservées aux équipements inscrits.
   const extra = settings.data as { future_adjustments?: boolean; critical_part_alerts_enabled?: boolean; equipment_stock_control?: string } | undefined;
   const future = processing.future_adjustments ?? extra?.future_adjustments ?? false;
   const criticalAlerts = processing.critical_part_alerts_enabled ?? extra?.critical_part_alerts_enabled ?? true;

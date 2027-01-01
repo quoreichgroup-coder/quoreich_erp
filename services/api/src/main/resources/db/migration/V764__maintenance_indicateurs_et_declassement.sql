@@ -1,4 +1,4 @@
--- V744 : Maintenance, indicateurs de la société calculés sur les totaux, panne comptée une fois, déclassement (audit 86 : M4, M15, S-17).
+-- V764 : Maintenance, indicateurs de la société calculés sur les totaux, panne comptée une fois, déclassement (audit 86 : M4, M15, S-17).
 
 -- Une moyenne de moyennes donnait le même poids à une machine en panne une fois et à une machine en panne neuf fois.
 SELECT qerp_module_internal.patch_function('qerp_module_internal.eam_reliability(uuid,jsonb,boolean)'::regprocedure,v.old,v.new) FROM (VALUES

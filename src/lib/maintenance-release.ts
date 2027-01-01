@@ -4,7 +4,7 @@ import type { MaintenanceOrder } from "@/lib/maintenance";
 /** V467 : contrôles avant libération. Sans ligne pour un contrôle, la société ne le fait pas. */
 export type ReleaseCheckCode = "dates" | "work_center" | "scheduled_day" | "assignee" | "parts"
   | "close_parts" | "close_purchases" | "close_failure" | "description" | "planned_hours" | "crew_size";
-/** `close_breakdown` a son propre réglage (V741) : il ne se règle pas dans la liste des contrôles. */
+/** `close_breakdown` a son propre réglage (V761) : il ne se règle pas dans la liste des contrôles. */
 export type ReleaseFindingCode = ReleaseCheckCode | "close_breakdown";
 export type ReleaseMode = "warn" | "block";
 export interface ReleaseCheck { check: ReleaseCheckCode; mode: ReleaseMode; version: number }

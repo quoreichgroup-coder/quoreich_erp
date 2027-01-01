@@ -10,7 +10,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** V740 et V743 : quantités protégées, stock vraiment utilisable, seuil unique, pièces critiques en alerte. */
+/** V760 et V763 : quantités protégées, stock vraiment utilisable, seuil unique, pièces critiques en alerte. */
 @SpringBootTest
 class StocksAlertesIT {
   private static final String DB = "qerp_it_stocks_alertes";

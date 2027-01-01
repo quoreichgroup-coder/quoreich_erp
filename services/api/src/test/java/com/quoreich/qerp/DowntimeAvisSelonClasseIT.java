@@ -12,7 +12,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** V741 et V742 : l'avis suit la classe de la machine, ne crée jamais d'ordre, et reste d'accord avec l'arrêt. */
+/** V761 et V762 : l'avis suit la classe de la machine, ne crée jamais d'ordre, et reste d'accord avec l'arrêt. */
 @SpringBootTest
 class DowntimeAvisSelonClasseIT {
   private static final String DB = "qerp_it_downtime_avis";

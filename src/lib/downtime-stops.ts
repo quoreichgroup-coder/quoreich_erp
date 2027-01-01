@@ -7,7 +7,7 @@ import { getFormatLocale } from "@/lib/locale-format";
 export type DowntimePart = {
   from: string; until: string | null; minutes: number; reason_id: string | null; reason_code: string | null; reason_name: string | null;
   time_element: "scheduled" | "unscheduled" | "flow"; note: string | null;
-  /** Le motif de cette part est une panne (V742). */
+  /** Le motif de cette part est une panne (V762). */
   breakdown?: boolean;
 };
 /** Classe de la machine en Maintenance ; null : non classée. */
@@ -18,7 +18,7 @@ export type DowntimeStop = {
   id: string; number: string; status: "OPEN" | "CLOSED" | "CANCELLED"; version: number; point_id: string; point_code: string; point_name: string; line_code: string;
   timezone: string; equipment_code: string | null; started: string; ended: string | null; minutes: number; observation: string | null; cancel_reason: string | null;
   notice_number: string | null; notice_status: string | null; order_id: string | null; order_number: string | null; segments: DowntimePart[];
-  /** Avis (V742) : `notice_id` et l'ordre manquent sans accès à la Maintenance. */
+  /** Avis (V762) : `notice_id` et l'ordre manquent sans accès à la Maintenance. */
   notice_id?: string | null; notice_type?: string | null; notice_breakdown?: boolean | null; notice_end?: string | null; notice_created?: boolean | null;
   notice_gap?: NoticeGap | null; notice_error?: string | null; equipment_name?: string | null; criticality?: MachineClass;
   /** Au moins une part est une panne ; `own` : déclaré par la personne connectée. */

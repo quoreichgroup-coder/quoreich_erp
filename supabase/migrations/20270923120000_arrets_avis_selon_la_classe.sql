@@ -1,4 +1,4 @@
--- V742 : Arrêts, l'avis de maintenance suit la classe de la machine et la vie de l'arrêt (lot F : F1 à F3, F5, F7 à F11 ; audit 86 : A1 à A18).
+-- V762 : Arrêts, l'avis de maintenance suit la classe de la machine et la vie de l'arrêt (lot F : F1 à F3, F5, F7 à F11 ; audit 86 : A1 à A18).
 -- Un avis prévient la Maintenance. Il ne crée jamais d'ordre : qualifier, rejeter ou lancer un ordre reste sa décision.
 
 -- ───────────────────────────────────────────────────────────────────────────────

@@ -205,13 +205,13 @@ BEGIN
   END IF;
 END $$;
 
--- Alertes de stock (V743) : articles sous leur seuil et pièces critiques, même fonction que l'ordonnanceur de l'API sur site.
+-- Alertes de stock (V763) : articles sous leur seuil et pièces critiques, même fonction que l'ordonnanceur de l'API sur site.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
     RAISE NOTICE 'pg_cron absent : alertes de stock non planifiées';
   ELSIF to_regprocedure('qerp_jobs.inventory_alert_tick()') IS NULL THEN
-    RAISE NOTICE 'qerp_jobs.inventory_alert_tick absente (V743 non appliquée) : alertes de stock non planifiées';
+    RAISE NOTICE 'qerp_jobs.inventory_alert_tick absente (V763 non appliquée) : alertes de stock non planifiées';
   ELSE
     PERFORM cron.schedule('qerp-stocks-alertes', '8-59/10 * * * *', 'SELECT count(*) FROM qerp_jobs.inventory_alert_tick()');
   END IF;

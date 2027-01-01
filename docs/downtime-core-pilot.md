@@ -210,7 +210,7 @@ Accord du propriétaire : « Coder la finition ». Ni publié, ni déployé.
 
 **Reporté après le MVP, avec l'accord du propriétaire** : droits par site, délégation datée, correspondance des causes avec la Maintenance, simulation des réglages. **Plus tard** : import réel, connexion aux machines, saisie hors ligne.
 
-## V742 : avis de maintenance selon la classe de la machine (lot F, 1er janvier 2027)
+## V762 : avis de maintenance selon la classe de la machine (lot F, 1er janvier 2027)
 
 Règle du propriétaire : une machine de classe A en panne prévient la Maintenance ; **un avis n'est pas une intervention**. Audit et décisions : [86](audit-erp/86-arrets-maintenance-stocks.md). Ni publié, ni déployé.
 

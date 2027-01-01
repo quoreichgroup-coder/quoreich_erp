@@ -4,7 +4,7 @@ import { chercherEquipement } from "./maintenance-outils";
 import { choisir, enregistrer, motifs, siteEtPoste } from "../sur-site/arrets-outils";
 
 /*
- * V740 à V744 : un concasseur de classe A tombe en panne. La Maintenance reçoit un avis, jamais un ordre ; la reprise termine
+ * V760 à V764 : un concasseur de classe A tombe en panne. La Maintenance reçoit un avis, jamais un ordre ; la reprise termine
  * la panne ; un avis retiré ne revient pas ; l'arrêt se retrouve dans la fiche de la machine ; une pièce critique épuisée
  * sonne dans la cloche. Les données restent dans la société de test.
  */

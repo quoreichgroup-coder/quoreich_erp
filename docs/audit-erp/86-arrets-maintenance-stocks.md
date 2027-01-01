@@ -124,19 +124,19 @@ Les décisions 1 à 8 suffisent pour les étapes 1 à 3. Les décisions 9 à 12 
 - Les points T1 à T14 de l'audit 74 n'ont pas été rejoués un par un.
 - Les fonctions ont été appelées directement, pas par les écrans.
 
-## 10. Ce qui est codé (V740 à V746)
+## 10. Ce qui est codé (V760 à V766)
 
 Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module/arrets-lien-maintenance`. Ni publié, ni déployé.
 
 | Migration | Contenu |
 |---|---|
-| V740 | Quantités par dépôt et lots fermés à l'écriture directe ; correction d'un lot avec motif et trace ; un dépôt en stock ne se désactive pas ; quantités et coûts lisibles avec un rôle |
-| V741 | Classes A, B, C et « Non classée » ; fiche technique créée au premier avis ; priorité par classe ; alerte de panne ; rouvrir un avis ; panne encore ouverte signalée à la clôture ; déclassement refusé avec une panne ouverte |
-| V742 | Motif « panne » ; règle d'avis par classe ; avis envoyé au moment voulu ; écarts entre arrêt et avis ; retrait et annulation de reprise ; machine du point datée |
-| V743 | Un seul calcul du disponible et du seuil ; alertes de stock ; pièces critiques ; unité du parc protégée ; classe ABC calculée ; campagnes dans les écarts |
-| V744 | MTTR, MTBF et disponibilité sur les totaux |
-| V745 | Relecture : une panne partagée finit avec le dernier arrêt ; retrait de l'avis réservé à l'auteur ou au droit de correction ; envoi réessayé après un blocage ; alertes de stock qui suivent leur cause ; alertes et quantités lues selon les droits |
-| V746 | Registre rapide : deux fonctions d'une ligne annoncées comme telles, sinon le serveur compile chaque lecture (155 s en CI pour 500 arrêts) |
+| V760 | Quantités par dépôt et lots fermés à l'écriture directe ; correction d'un lot avec motif et trace ; un dépôt en stock ne se désactive pas ; quantités et coûts lisibles avec un rôle |
+| V761 | Classes A, B, C et « Non classée » ; fiche technique créée au premier avis ; priorité par classe ; alerte de panne ; rouvrir un avis ; panne encore ouverte signalée à la clôture ; déclassement refusé avec une panne ouverte |
+| V762 | Motif « panne » ; règle d'avis par classe ; avis envoyé au moment voulu ; écarts entre arrêt et avis ; retrait et annulation de reprise ; machine du point datée |
+| V763 | Un seul calcul du disponible et du seuil ; alertes de stock ; pièces critiques ; unité du parc protégée ; classe ABC calculée ; campagnes dans les écarts |
+| V764 | MTTR, MTBF et disponibilité sur les totaux |
+| V765 | Relecture : une panne partagée finit avec le dernier arrêt ; retrait de l'avis réservé à l'auteur ou au droit de correction ; envoi réessayé après un blocage ; alertes de stock qui suivent leur cause ; alertes et quantités lues selon les droits |
+| V766 | Registre rapide : deux fonctions d'une ligne annoncées comme telles, sinon le serveur compile chaque lecture (155 s en CI pour 500 arrêts) |
 
 **Un avis n'est jamais une intervention** : aucune de ces migrations ne crée ni ne libère un ordre.
 

@@ -1,4 +1,4 @@
--- V741 : Maintenance, base de l'avis créé depuis un arrêt (audit 86 : M1 à M3, M5 à M9, M11 à M14, M16 ; lot F : F4, F6).
+-- V761 : Maintenance, base de l'avis créé depuis un arrêt (audit 86 : M1 à M3, M5 à M9, M11 à M14, M16 ; lot F : F4, F6).
 
 -- ───────────────────────────────────────────────────────────────────────────────
 -- 1. « Non classée » n'est pas « B » (M2). Une classe moyenne jamais évaluée venait de la valeur par défaut : elle redevient non classée.

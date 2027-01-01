@@ -49,7 +49,7 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
   const [currencyEdited, setCurrencyEdited] = useState(false);
   const effectiveCurrency = !item && !currencyEdited && form.selling_price.trim() ? companyCurrency ?? "" : form.sales_price_currency;
   const mutation = useCatalogueMutation();
-  // Une règle active décide du seuil (V743) : la base le réécrirait.
+  // Une règle active décide du seuil (V763) : la base le réécrirait.
   const rules = useReplenishmentRules();
   const ruled = Boolean(item && rules.data?.some((rule) => rule.item_id === item.id && rule.active));
   const set = (key: keyof ItemFields, value: string) => setForm((current) => ({ ...current, [key]: value }));

@@ -121,7 +121,7 @@ export interface MaintenanceSetup {
     warranty_claim_days?: number | null; warranty_claim_second_person?: boolean;
     /** V462 : niveaux d'ordres admis (ordre supérieur et sous-ordres) ; 1 = sous-ordres désactivés. */
     order_max_depth?: number;
-    /** V741 : panne encore ouverte à la clôture, alertes des avis, priorité proposée selon la classe et l'état de la machine. */
+    /** V761 : panne encore ouverte à la clôture, alertes des avis, priorité proposée selon la classe et l'état de la machine. */
     close_breakdown_mode?: "off" | "warn" | "block"; finance_breakdown_end?: boolean; alert_notices?: "off" | "breakdown" | "all";
     priority_by_class?: PriorityByClass;
   };

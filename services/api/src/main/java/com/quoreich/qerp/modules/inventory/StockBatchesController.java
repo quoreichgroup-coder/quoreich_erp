@@ -16,7 +16,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Lots (V343, STK-LOT étape 1) : liste des lots avec leur stock, création à l'avance (numéro du fournisseur),
- * correction de la péremption (motif et trace dès que le lot a bougé, V740). La base crée les lots des entrées sans lot et applique le FEFO.
+ * correction de la péremption (motif et trace dès que le lot a bougé, V760). La base crée les lots des entrées sans lot et applique le FEFO.
  */
 @RestController
 @RequestMapping("/api/v1/inventory")

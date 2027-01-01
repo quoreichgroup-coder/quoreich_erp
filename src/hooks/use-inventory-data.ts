@@ -308,7 +308,7 @@ export function useStockValuation(enabled = true) {
 
 export function useLowStockAlerts() {
   return useInventoryRows<{ item_id: string; code: string; name: string; unit?: string | null; quantity_on_hand: number; threshold: number; gap: number;
-    /** V743 : stock utilisable (ni bloqué, ni périmé, ni réservé) et pièce critique d'un équipement. */
+    /** V763 : stock utilisable (ni bloqué, ni périmé, ni réservé) et pièce critique d'un équipement. */
     free_quantity: number; critical: boolean }>({
     key: "low-stock", table: "low_stock_alerts_view", endpoint: "/api/v1/inventory/views/low-stock", order: [["item_id"]],
   });

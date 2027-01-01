@@ -1,4 +1,4 @@
--- V745 : relecture du lot F (audit 86). Panne partagée par plusieurs arrêts, retrait d'avis, alertes qui suivent leur cause, lectures restantes.
+-- V765 : relecture du lot F (audit 86). Panne partagée par plusieurs arrêts, retrait d'avis, alertes qui suivent leur cause, lectures restantes.
 
 -- ───────────────────────────────────────────────────────────────────────────────
 -- 1. Une panne partagée finit avec le dernier de ses arrêts, pas avec le premier qui reprend.
@@ -131,7 +131,7 @@ SELECT qerp_module_internal.patch_function(v.f::regprocedure,v.old,v.new) FROM (
      OR EXISTS (SELECT 1 FROM public.erp_alerts a WHERE a.id = _alert_id AND a.permission IS NOT NULL AND public.has_permission(auth.uid(), a.permission) IS NOT TRUE) THEN')) v(f,old,new);
 
 -- ───────────────────────────────────────────────────────────────────────────────
--- 6. Emplacements, lots par mouvement, numéros de série et types de stock : même lecture que les quantités (V740, S-23).
+-- 6. Emplacements, lots par mouvement, numéros de série et types de stock : même lecture que les quantités (V760, S-23).
 -- ───────────────────────────────────────────────────────────────────────────────
 DO $$
 DECLARE _t text;

@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "746";
+  private static final String DERNIERE_MIGRATION = "766";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -77,9 +77,9 @@ class SchemaMigrationIT {
   private static final Set<String> FONCTIONS_RETIREES = Set.of("commit_budget_on_po", "post_monthly_depreciation", "post_asset_disposal",
       // V515 — remplacée par match_bank_lines.
       "trg_bsl_match_sync",
-      // V743 — écrivait dans des colonnes absentes ; remplacée par qerp_jobs.inventory_alert_tick.
+      // V763 — écrivait dans des colonnes absentes ; remplacée par qerp_jobs.inventory_alert_tick.
       "notify_inventory");
-  /** V743 — deux classements ABC fixes, remplacés par l'analyse réglable des inventaires tournants. */
+  /** V763 — deux classements ABC fixes, remplacés par l'analyse réglable des inventaires tournants. */
   private static final Set<String> VUES_RETIREES = Set.of("abc_analysis_view", "inventory_abc_view");
 
   /** V32 — user_roles, table de transition depuis V23, est supprimée avec ses politiques. */
@@ -191,7 +191,7 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
-          // V740, V742 — corrections de lots, machine datée d'un point d'arrêt.
+          // V760, V762 — corrections de lots, machine datée d'un point d'arrêt.
           "stock_batch_corrections", "downtime_point_equipment",
           // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "import_file_adjustments", "import_file_adjustment_lines",
@@ -483,7 +483,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
-          // V740, V743 — stocks protégés, stock utilisable et seuil unique.
+          // V760, V763 — stocks protégés, stock utilisable et seuil unique.
           "can_read_quantities_and_costs", "correct_stock_batch", "follow_replenishment_rule", "guard_registered_units",
           "inventory_campaign_results", "item_abc_classes", "stock_levels", "stock_unusable",
           // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
@@ -1136,7 +1136,7 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
-          // V740, V741.
+          // V760, V761.
           "erp_alerts/alert_permission_select", "stock_batch_corrections/Lecture société",
           // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "import_file_adjustments/Lecture société", "import_file_adjustment_lines/Lecture société",
@@ -1553,7 +1553,7 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
-          // V740 à V743.
+          // V760 à V763.
           "eam_notifications/trg_eam_notice_alert", "eam_notifications/trg_eam_notification_moved_equipment", "inventory_equipment/trg_zy_registered_units",
           "item_replenishment_rules/trg_follow_replenishment_rule", "items/trg_item_threshold_from_rule", "stock_movements/trg_zy_registered_units",
           "warehouses/trg_guard_warehouse_deactivation",

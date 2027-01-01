@@ -113,7 +113,7 @@ class WarehouseBinsApiIT {
         .isTrue();
     mvc.perform(patch("/api/v1/inventory/batches/" + avance.get("id").asString()).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
         .content("{\"expiry_date\":\"2041-06-01\"}")).andExpect(status().isOk());
-    // V740 : un lot déjà mouvementé ne se corrige qu'avec un motif.
+    // V760 : un lot déjà mouvementé ne se corrige qu'avec un motif.
     String mouvemente = lots.valueStream().filter(l -> l.get("batch_number").asString().startsWith("LOT-")).findFirst().orElseThrow().get("id").asString();
     mvc.perform(patch("/api/v1/inventory/batches/" + mouvemente).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
         .content("{\"expiry_date\":\"2041-06-01\"}")).andExpect(status().isUnprocessableEntity());

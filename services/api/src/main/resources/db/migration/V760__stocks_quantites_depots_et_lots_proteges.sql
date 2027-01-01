@@ -1,4 +1,4 @@
--- V740 : Stocks, rien ne change hors d'un mouvement (audit 86 : S-01, S-02, S-03, S-19, S-23).
+-- V760 : Stocks, rien ne change hors d'un mouvement (audit 86 : S-01, S-02, S-03, S-19, S-23).
 
 -- ───────────────────────────────────────────────────────────────────────────────
 -- 1. Quantités par dépôt : écrites par les mouvements seulement, comme stock_movements (S-01).

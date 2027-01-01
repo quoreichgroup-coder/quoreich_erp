@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Alertes de stock sur site (V743) : toutes les dix minutes, {@code qerp_jobs.inventory_alert_tick()} ouvre les alertes
+ * Alertes de stock sur site (V763) : toutes les dix minutes, {@code qerp_jobs.inventory_alert_tick()} ouvre les alertes
  * nouvelles et ferme celles dont la cause a disparu. Dans le nuage, la même fonction est lancée par pg_cron.
  */
 @Component

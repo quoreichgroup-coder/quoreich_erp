@@ -22,7 +22,7 @@ export type DowntimeRules = {
   long_stop_hours: number | null; publication_second_person: boolean;
   /** Alertes de la cloche (V601), en heures ; null : pas d'alerte. */
   alert_open_stop_hours: number | null; alert_shift_hours: number | null;
-  /** Avis de maintenance (V742) : ce que fait une panne selon la classe de la machine. */
+  /** Avis de maintenance (V762) : ce que fait une panne selon la classe de la machine. */
   notice_rules: Record<"high" | "medium" | "low" | "none", "auto" | "propose" | "none">;
   notice_delay_minutes: number; notice_link_hours: number; notice_gap_minutes: number; cancel_own_only: boolean;
   /** Performance, Qualité et TRS (V569), arrêtés au départ. */

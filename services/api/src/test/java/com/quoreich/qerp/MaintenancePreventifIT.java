@@ -78,7 +78,7 @@ class MaintenancePreventifIT {
     taskList("G-SIMPLE", 1, false, false);
     JsonNode a = plan("PL-A", 30, "G-SIMPLE", LocalDate.now().minusDays(20), "fixed", null);
     JsonNode b = plan("PL-B", 30, "G-PIECE", LocalDate.now().minusDays(20), "fixed", warehouse);
-    // V740 refuse de désactiver un dépôt qui a du stock ; une société peut en avoir un d'avant.
+    // V760 refuse de désactiver un dépôt qui a du stock ; une société peut en avoir un d'avant.
     execute("ALTER TABLE warehouses DISABLE TRIGGER trg_guard_warehouse_deactivation; UPDATE warehouses SET status='inactive' WHERE id='" + warehouse
         + "'; ALTER TABLE warehouses ENABLE TRIGGER trg_guard_warehouse_deactivation");
     assertThat(launch(null)).isEqualTo(1);

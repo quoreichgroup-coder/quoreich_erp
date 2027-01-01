@@ -1,4 +1,4 @@
--- V743 : Stocks, alertes qui arrivent, stock libre identique partout, pièces critiques protégées, un seul seuil (audit 86 : S-04 à S-16, S-21, S-24, S-25, M17).
+-- V763 : Stocks, alertes qui arrivent, stock libre identique partout, pièces critiques protégées, un seul seuil (audit 86 : S-04 à S-16, S-21, S-24, S-25, M17).
 
 -- ───────────────────────────────────────────────────────────────────────────────
 -- 1. Réglages de la société.

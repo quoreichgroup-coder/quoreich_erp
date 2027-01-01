@@ -138,7 +138,7 @@ class MaintenanceTechnicienIT {
     assertThat(read.path("findings").size()).isZero();
     java.util.List<String> codes = new java.util.ArrayList<>();
     read.path("close_findings").forEach(f -> codes.add(f.path("check").asString() + ":" + f.path("mode").asString()));
-    assertThat(codes).containsExactly("close_parts:warn", "close_failure:block", "close_breakdown:warn"); // V741 : panne encore ouverte
+    assertThat(codes).containsExactly("close_parts:warn", "close_failure:block", "close_breakdown:warn"); // V761 : panne encore ouverte
     assertThat(read.path("close_findings").get(0).path("message").asString()).contains("JOINT");
 
     // Bloqué sans dommage ni cause, puis avec la cause seule ; passe avec les deux, et garde l'avertissement.

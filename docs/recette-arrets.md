@@ -42,7 +42,7 @@ Application de test : <http://localhost:8299>. Société « E2E QUOREICH (sur si
 
 Les autres lignes et sites viennent des essais automatiques.
 
-# Recette du lien Arrêts, Maintenance et Stocks (V740 à V746)
+# Recette du lien Arrêts, Maintenance et Stocks (V760 à V766)
 
 À jouer après la publication du lot. Les parcours automatiques 176 et 177 jouent les neuf étapes dans l'application, avec une vraie base. Votre décision reste à donner.
 

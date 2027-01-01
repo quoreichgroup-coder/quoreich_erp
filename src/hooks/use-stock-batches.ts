@@ -7,14 +7,14 @@ import { tr } from "@/i18n";
 
 /*
  * Lots (V343) : la base crée les lots des entrées sans lot et applique le FEFO ; l'écran liste les lots, en crée à
- * l'avance (numéro du fournisseur) et corrige une date avec un motif (droit « Statut du stock », V740).
+ * l'avance (numéro du fournisseur) et corrige une date avec un motif (droit « Statut du stock », V760).
  */
 const db = supabase as any;
 
 export interface StockBatch {
   id: string; item_id: string; batch_number: string; production_date: string | null; expiry_date: string | null;
   created_at: string; quantity: string; item?: { code: string; name: string; unit: string | null } | null;
-  /** Dernière correction des dates (V740) : qui, quand, pourquoi. */
+  /** Dernière correction des dates (V760) : qui, quand, pourquoi. */
   correction?: { created_at: string; created_by_name: string | null; reason: string } | null;
 }
 
