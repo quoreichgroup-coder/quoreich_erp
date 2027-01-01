@@ -409,7 +409,7 @@ class LdapDirectory {
   }
 
   /** Autorités du système, ou celle que la société a donnée pour son annuaire interne. */
-  private static TrustManager[] trust(String pem) throws GeneralSecurityException {
+  static TrustManager[] trust(String pem) throws GeneralSecurityException {
     TrustManagerFactory factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
     if (pem == null) {
       factory.init((KeyStore) null);

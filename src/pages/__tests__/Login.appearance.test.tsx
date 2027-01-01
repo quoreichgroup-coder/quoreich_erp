@@ -34,7 +34,7 @@ it("conserve les champs d’inscription quand on change le thème puis utilise l
   const user = userEvent.setup();
   showLogin();
   await user.click(screen.getByRole("button", { name: "Créer un compte" }));
-  await user.type(screen.getByLabelText("Nom complet"), "Aïcha Diallo");
+  await user.type(await screen.findByLabelText("Nom complet"), "Aïcha Diallo");
   await user.type(screen.getByLabelText("Email professionnel"), "aicha@example.test");
   await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "mangue-baobab-7");
   await user.click(screen.getByRole("button", { name: "Apparence" }));
@@ -99,7 +99,7 @@ it("ouvre directement l’espace quand l’inscription connecte le compte (sur s
   auth.signUp.mockResolvedValue({ error: null, signedIn: true });
   showLogin();
   await user.click(screen.getByRole("button", { name: "Créer un compte" }));
-  await user.type(screen.getByLabelText("Nom complet"), "Aïcha Diallo");
+  await user.type(await screen.findByLabelText("Nom complet"), "Aïcha Diallo");
   await user.type(screen.getByLabelText("Email professionnel"), "aicha@example.test");
   await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "mangue-baobab-7");
   await user.click(screen.getByRole("button", { name: "Créer le compte" }));
@@ -140,7 +140,7 @@ it("refuse un mot de passe facile à deviner avant tout appel au serveur", async
   const user = userEvent.setup();
   showLogin();
   await user.click(screen.getByRole("button", { name: "Créer un compte" }));
-  await user.type(screen.getByLabelText("Nom complet"), "Aïcha Diallo");
+  await user.type(await screen.findByLabelText("Nom complet"), "Aïcha Diallo");
   await user.type(screen.getByLabelText("Email professionnel"), "aicha@example.test");
   await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "Bienvenue2026!");
   await user.click(screen.getByRole("button", { name: "Créer le compte" }));
@@ -158,7 +158,7 @@ it("sur site : code d’invitation demandé, et aucun e-mail promis pour un oubl
   await user.click(screen.getByRole("button", { name: "Se connecter" }));
   await user.click(screen.getByRole("button", { name: "Créer un compte" }));
   await user.type(screen.getByLabelText("Code d’invitation"), "AAAA-BBBB-CCCC-0001");
-  await user.type(screen.getByLabelText("Nom complet"), "Aïcha Diallo");
+  await user.type(await screen.findByLabelText("Nom complet"), "Aïcha Diallo");
   await user.type(screen.getByLabelText("Email professionnel"), "aicha@example.test");
   await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "mangue-baobab-7");
   await user.click(screen.getByRole("button", { name: "Créer le compte" }));

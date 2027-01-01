@@ -17,11 +17,14 @@ export interface MfaStatus {
   codes_left: number;
   /** Refus de la session elle-même, avant la question du code (V702). */
   refusal?: AccessRefusal | null;
+  /** Fournisseur de l'entreprise auquel ce compte est rattaché (V780) ; `required` : son mot de passe QERP n'ouvre plus rien. */
+  sso?: (SsoChoice & { required: boolean }) | null;
   /** Délai d'inactivité de la société ; absent : jamais. */
   idle_minutes?: number | null;
 }
 
-export type AccessRefusal = "suspended" | "closed" | "idle";
+export type AccessRefusal = "suspended" | "closed" | "idle" | "sso_expired" | "sso_required";
+export interface SsoChoice { code: string; label: string; provider: "microsoft" | "google" | "other" }
 export interface DeviceSession { id: string; created_at: string; last_at: string; ip: string | null; user_agent: string | null; current: boolean }
 export type LogKind = "alerts" | "changes";
 export interface SecurityEvent {

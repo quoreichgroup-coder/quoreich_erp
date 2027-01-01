@@ -40,6 +40,9 @@ public class IdentitySettings {
   private final java.nio.file.Path kerberosKeytab;
   private final String kerberosPrincipal;
   private final java.util.List<Realm> kerberosRealms;
+  private final boolean ssoEnabled;
+  private final java.util.List<SsoIssuer> ssoIssuers;
+  private final java.nio.file.Path ssoCaFile;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -71,7 +74,10 @@ public class IdentitySettings {
       @Value("${qerp.identity.directory-attempt-minutes:60}") int directoryAttemptMinutes,
       @Value("${qerp.identity.kerberos-keytab:}") String kerberosKeytab,
       @Value("${qerp.identity.kerberos-principal:}") String kerberosPrincipal,
-      @Value("${qerp.identity.kerberos-realms:}") String kerberosRealms) {
+      @Value("${qerp.identity.kerberos-realms:}") String kerberosRealms,
+      @Value("${qerp.identity.sso-enabled:true}") boolean ssoEnabled,
+      @Value("${qerp.identity.sso-issuers:}") String ssoIssuers,
+      @Value("${qerp.identity.sso-ca-file:}") String ssoCaFile) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -103,6 +109,9 @@ public class IdentitySettings {
     // Sans liste, le domaine du service lui-même.
     String realms = !kerberosRealms.isBlank() ? kerberosRealms : kerberosPrincipal.contains("@") ? kerberosPrincipal.substring(kerberosPrincipal.lastIndexOf('@') + 1) : "";
     this.kerberosRealms = java.util.Arrays.stream(realms.split(",")).map(String::trim).filter(r -> !r.isEmpty()).map(Realm::parse).toList();
+    this.ssoEnabled = ssoEnabled;
+    this.ssoIssuers = java.util.Arrays.stream(ssoIssuers.split(",")).map(String::trim).filter(i -> !i.isEmpty()).map(SsoIssuer::parse).toList();
+    this.ssoCaFile = ssoCaFile.isBlank() ? null : java.nio.file.Path.of(ssoCaFile.trim());
   }
 
   /** Adresse de QERP pour les liens des courriels : le réglage, sinon la première origine admise du client web. */
@@ -226,6 +235,39 @@ public class IdentitySettings {
     boolean allows(java.util.UUID forCompany, boolean single) {
       return company == null ? single : company.equals(forCompany);
     }
+  }
+
+  /** Fournisseur OpenID Connect autorisé, autre que Microsoft et Google : adresse de l'émetteur, ou {@code <id de société>=adresse}. */
+  public record SsoIssuer(java.util.UUID company, String issuer) {
+
+    static SsoIssuer parse(String entry) {
+      int eq = entry.startsWith("https://") ? -1 : entry.indexOf('=');
+      String issuer = entry.substring(eq + 1).trim();
+      try {
+        if (!issuer.matches("https://[^\\s?#@]+")) throw new IllegalArgumentException();
+        return new SsoIssuer(eq < 0 ? null : java.util.UUID.fromString(entry.substring(0, eq).trim()), issuer);
+      } catch (IllegalArgumentException e) {
+        throw new IllegalStateException("QERP_IDENTITY_SSO_ISSUERS illisible : « " + entry + " ». Attendu : https://fournisseur ou <id de société>=https://fournisseur");
+      }
+    }
+
+    boolean allows(java.util.UUID forCompany, boolean single) {
+      return company == null ? single : company.equals(forCompany);
+    }
+  }
+
+  /** Connexion avec un compte Microsoft, Google ou un autre fournisseur ; l'adresse publique est exigée, le fournisseur y renvoie le navigateur. */
+  public boolean sso() {
+    return ssoEnabled && !publicUrl.isEmpty();
+  }
+
+  public java.util.List<SsoIssuer> ssoIssuers() {
+    return ssoIssuers;
+  }
+
+  /** Autorité interne qui signe le certificat d'un fournisseur de l'entreprise ; {@code null} : autorités publiques seulement. */
+  public java.nio.file.Path ssoCaFile() {
+    return ssoCaFile;
   }
 
   /** Domaines dont la session d'ordinateur peut ouvrir QERP. */

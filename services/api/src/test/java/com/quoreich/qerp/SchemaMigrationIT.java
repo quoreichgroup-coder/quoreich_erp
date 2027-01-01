@@ -554,6 +554,7 @@ class SchemaMigrationIT {
           "session_touch", "account_sessions", "account_close_sessions", "member_suspend", "member_reactivate", "member_close_sessions", "set_idle_timeout", "set_security_alerts", "security_log", "guard_role_assignment_update", // V702
           "enterprise_connections", "enterprise_connection_create", "enterprise_connection_delete", // V720
           "enterprise_connection_enable", "enterprise_members", // V740
+          "sso_read", "sso_choices", "sso_user", "sso_save", "sso_tested", "sso_link", "sso_provision", "sso_session", "sso_own", "enterprise_member_release", // V780
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { SsoResume, useOwnSso } from "@/components/SsoResume";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +15,7 @@ import { checkUnlock, checkUnlockCode, finishUnlock, type Unlock } from "@/lib/u
 export function ReconnectForm({ onDone }: { onDone?: () => void }) {
   const { t } = useTranslation(["security", "auth"]);
   const { user, session } = useAuth();
+  const sso = useOwnSso();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [unlock, setUnlock] = useState<Unlock | null>(null);
@@ -47,6 +49,8 @@ export function ReconnectForm({ onDone }: { onDone?: () => void }) {
     finally { setBusy(false); }
   }
 
+  // Compte rattaché au fournisseur de l'entreprise : son mot de passe QERP n'ouvre plus rien, ou seulement en secours.
+  if (sso?.required) return <SsoResume onDone={onDone} />;
   return <form onSubmit={submit} aria-label={t("lock.title")} aria-busy={busy} className="grid gap-4 text-left">
     {error && <Alert variant="destructive" className="bg-destructive text-destructive-foreground"><AlertDescription>{error}</AlertDescription></Alert>}
     <p className="break-all text-sm font-medium">{user?.email}</p>
@@ -59,5 +63,6 @@ export function ReconnectForm({ onDone }: { onDone?: () => void }) {
         : <Input key="password" id="lock-field" autoFocus type="password" name="password" autoComplete="current-password" className="min-h-12" value={password} onChange={e => setPassword(e.target.value)} required />}
     </div>
     <Button type="submit" disabled={busy} className="min-h-12 w-full">{t(busy ? "auth:wait" : "lock.submit")}</Button>
+    {sso && <SsoResume onDone={onDone} secondary />}
   </form>;
 }

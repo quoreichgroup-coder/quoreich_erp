@@ -7,7 +7,7 @@ import { ReconnectForm } from "@/components/ReconnectForm";
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { idlePhase, readActivity, sessionId, TOUCH_MS, writeActivity, type IdlePhase } from "@/lib/idle";
+import { expireActivity, idlePhase, readActivity, sessionId, TOUCH_MS, writeActivity, type IdlePhase } from "@/lib/idle";
 
 const EVENTS = ["pointerdown", "keydown", "wheel", "touchmove"] as const;
 
@@ -34,8 +34,10 @@ export function IdleGuard({ minutes }: { minutes: number }) {
     touched.current = Date.now();
     const { data } = await moduleRpc("identity/mfa", "session_touch");
     // Refusée par le serveur (membre désactivé, session fermée ailleurs) : la garde des pages relit l'état et l'explique.
-    if (typeof data === "string") await queryClient.invalidateQueries({ queryKey: ["profile"] });
-  }, [queryClient]);
+    // Délai du fournisseur de l'entreprise passé (V780) : la page se verrouille sans perdre la saisie.
+    if (data === "sso_expired" && sid) expireActivity(sid);
+    else if (typeof data === "string") await queryClient.invalidateQueries({ queryKey: ["profile"] });
+  }, [queryClient, sid]);
 
   const check = useCallback(() => {
     const next = phaseNow();

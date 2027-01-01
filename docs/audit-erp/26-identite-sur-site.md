@@ -214,6 +214,33 @@ Tests : `SessionWindowsIT` (vrai serveur Kerberos en mémoire), `TicketPacTest`,
 contrôleur de domaine Samba 4.19** (compatible Active Directory) : annuaire chiffré, objectGUID, groupe imbriqué, PAC, compte désactivé, nom
 emprunté. **Pas essayé** : un vrai Windows Server, ni l'échange automatique fait par Edge, Chrome ou Firefox (`curl` a présenté le ticket).
 
+## 2 octies. Microsoft, Google et autres fournisseurs OpenID Connect (V780, lot F étape 3, 1er janvier 2027) — sur site et nuage
+
+Guide : `docs/guides/connexion-microsoft-google.md`. Deux jumelles appliquent les mêmes règles : `SsoController` / `OidcProvider` (API) et la
+fonction `sso` (nuage). Les fonctions SQL `sso_*` ne sont ouvertes qu'à elles.
+
+- **Quelle société** : celle de la connexion, désignée par un code tiré au hasard que l'administrateur remet (`/login?entreprise=<code>`). Jamais un
+  domaine d'adresse : n'importe quelle société pourrait déclarer celui d'une autre. Une seule société sur l'installation : le bouton est affiché.
+- **Qui** : l'identifiant permanent (`oid` chez Microsoft, `sub` ailleurs), dans un jeton signé reçu directement du fournisseur. Microsoft : l'annuaire de
+  l'entreprise seulement, ni « common » ni comptes personnels. Google : domaine de l'entreprise exigé. Autres fournisseurs : ceux que l'exploitant
+  autorise. Fournisseur figé tant que des membres sont rattachés.
+- **Dans le navigateur** : code d'autorisation et PKCE. Le fournisseur renvoie sur `/sso/<connexion>`, adresse **propre à chaque connexion** :
+  le fournisseur d'une société ne peut pas recevoir la réponse de celui d'une autre (RFC 9700 §4.4). La preuve reste dans l'onglet qui a commencé, et la
+  demande (`state`) est chiffrée, valable 10 minutes et liée à la version des réglages.
+- **Départs** : un fournisseur ne prévient pas QERP. La session s'arrête donc après `session_hours` (12 par défaut, réglable), et un membre
+  rattaché n'entre plus avec son mot de passe QERP (réglable ; administrateurs exceptés). Les deux refus sont dans `access_refusal`
+  (`sso_expired`, `sso_required`), donc valables partout.
+- **Ce qui ne change pas** : double authentification, suspension, inactivité, journal (`login_sso`). Écran verrouillé : le fournisseur s'ouvre dans
+  une petite fenêtre et la page garde la saisie.
+- **Rattachement** : par son titulaire, qui confirme avec son mot de passe QERP. Création automatique seulement si la société l'a choisie et si
+  l'adresse est garantie par le fournisseur ; jamais pour un invité, jamais à la place d'un compte existant, et jamais avec un « autre fournisseur » partagé entre
+  sociétés. Les réglages qui affaiblissent ces règles demandent un administrateur.
+- **Nuage** : la fonction remet un jeton à usage unique (sans courriel) ; le navigateur ouvre la session, puis la fait confirmer. Limite connue : sans cette confirmation, une session n'a pas de durée
+  maximale ; un membre dont le mot de passe QERP est refusé reste, lui, sans accès.
+
+Tests : `SsoIT` (vrai serveur HTTPS en mémoire, réponses falsifiées), `OidcProviderTest`, `sso-oidc.test.ts`, `Sso.test.tsx`,
+`connexion-entreprise.spec.ts`. **Pas essayé** : de vrais annuaires Microsoft et Google, ni la fonction du nuage déployée. À suivre : SAML.
+
 ## 2 quinquies. Courriels de compte et protections du navigateur (V730, lot E, 1er janvier 2027)
 
 **Courriels (sur site).** Actifs dès que `QERP_SMTP_*` et l'adresse publique `QERP_PUBLIC_URL` sont réglés (à défaut, la première
@@ -260,4 +287,5 @@ changements de mot de passe faits entre-temps sont repris).
 
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.
-  Étapes 1, 2 et 2 bis faites (§ 2 quater, 2 sexies et 2 septies). À suivre : SSO (Microsoft, Google, SAML), puis clés d'accès.
+  Étapes 1, 2 et 2 bis faites (§ 2 quater, 2 sexies et 2 septies). Étape 3 : Microsoft, Google et OpenID Connect faits (§ 2 octies) ;
+  reste SAML, puis les clés d'accès.

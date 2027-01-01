@@ -16,9 +16,10 @@ import { setPendingInvitation } from "@/lib/pending-invitation";
 
 // Règle et liste de mots courants : utiles à l'inscription seulement, hors du premier chargement.
 const explain = async (error: unknown, minLength?: number) => (await import("@/lib/auth-errors")).authErrorMessage(error, minLength);
-const ResendConfirmation = lazy(() => import("@/components/ResendConfirmation").then(m => ({ default: m.ResendConfirmation })));
-const SessionLoginButton = lazy(() => import("@/components/SessionLoginButton").then(m => ({ default: m.SessionLoginButton })));
-const PasswordHint = lazy(() => import("@/components/PasswordHint").then(m => ({ default: m.PasswordHint })));
+const ResendConfirmation = lazy(() => import("@/components/SignupFields").then(m => ({ default: m.ResendConfirmation })));
+const OtherLogin = lazy(() => import("@/components/SsoLogin"));
+const SignupFields = lazy(() => import("@/components/SignupFields").then(m => ({ default: m.SignupFields })));
+const PasswordHint = lazy(() => import("@/components/SignupFields").then(m => ({ default: m.PasswordHint })));
 
 type AuthMode = "login" | "signup" | "forgot";
 
@@ -122,21 +123,11 @@ export default function Login() {
           {unconfirmed && <Suspense fallback={null}><ResendConfirmation key={unconfirmed} email={unconfirmed} /></Suspense>}
           {expiredLink && !errorMessage && <Alert><AlertDescription>{t("link_expired")}</AlertDescription></Alert>}
           {notice && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm leading-relaxed">{notice}</p>}
-          {mode === "login" && settings.sessionLogin && <Suspense fallback={null}><SessionLoginButton onError={setErrorMessage} /></Suspense>}
+          {mode === "login" && settings.sessionLogin && <Suspense fallback={null}><OtherLogin onError={setErrorMessage} /></Suspense>}
           {!recoveryByAdmin && <form onSubmit={handleSubmit} aria-label={copy.title} aria-busy={loading}>
             <fieldset disabled={loading} className="grid min-w-0 gap-5">
               <legend className="sr-only">{copy.title}</legend>
-              {mode === "signup" && <div className="grid gap-2">
-                <Label htmlFor="auth-name">{t("full_name")}</Label>
-                <Input id="auth-name" name="name" type="text" autoComplete="name" placeholder={t("full_name_placeholder")}
-                  value={fullName} onChange={event => setFullName(event.target.value)} required className="h-12 text-base" />
-              </div>}
-              {mode === "signup" && !settings.openSignup && <div className="grid gap-2">
-                <Label htmlFor="auth-invitation">{t("invitation_code")}</Label>
-                <Input id="auth-invitation" name="invitation" autoComplete="off" autoCapitalize="characters" spellCheck={false} aria-describedby="invitation-help"
-                  value={invitation} onChange={event => setInvitation(event.target.value)} required className="h-12 text-base" />
-                <p id="invitation-help" className="text-xs leading-relaxed text-muted-foreground">{t("invitation_help")}</p>
-              </div>}
+              {mode === "signup" && <Suspense fallback={null}><SignupFields name={fullName} onName={setFullName} invitation={settings.openSignup ? null : invitation} onInvitation={setInvitation} /></Suspense>}
               <div className="grid gap-2">
                 <Label htmlFor="auth-email">{t(byName ? "identifier" : "email")}</Label>
                 <Input id="auth-email" name="email" type={byName ? "text" : "email"} inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
@@ -157,6 +148,7 @@ export default function Login() {
               </Button>
             </fieldset>
           </form>}
+          {mode === "login" && settings.sso && <Suspense fallback={null}><OtherLogin sso={settings.sso} from={destination} /></Suspense>}
         </div>
       </CardContent>
       <CardFooter className="flex flex-wrap justify-center gap-x-1 gap-y-0 px-6 pb-6 pt-5 text-center sm:px-8 sm:pb-8">

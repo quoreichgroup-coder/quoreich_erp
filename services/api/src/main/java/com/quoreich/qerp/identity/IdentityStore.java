@@ -297,6 +297,48 @@ public class IdentityStore {
     return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.enterprise_release(?, ?, ?)", Boolean.class, connection, userId, hash));
   }
 
+  // ─── Fournisseur OpenID Connect (V780) ───
+
+  /** Réglages en JSON, secret encore chiffré ; {@code null} si rien ne correspond. */
+  String ssoRead(String code, UUID connection) {
+    return jdbc.queryForObject("SELECT public.sso_read(?, ?)::text", String.class, code, connection);
+  }
+
+  String ssoChoices() {
+    return jdbc.queryForObject("SELECT public.sso_choices()::text", String.class);
+  }
+
+  UUID ssoUser(UUID connection, String externalId) {
+    return jdbc.queryForObject("SELECT public.sso_user(?, ?)", UUID.class, connection, externalId);
+  }
+
+  String ssoOwn() {
+    return jdbc.queryForObject("SELECT public.sso_own()::text", String.class);
+  }
+
+  void ssoSave(UUID actor, UUID connection, String config, String sealedSecret) {
+    jdbc.queryForList("SELECT public.sso_save(?, ?, ?::jsonb, ?)", actor, connection, config, sealedSecret);
+  }
+
+  void ssoTested(UUID connection, String version) {
+    jdbc.queryForList("SELECT public.sso_tested(?, ?::timestamptz)", connection, version);
+  }
+
+  void ssoLink(UUID connection, String externalId, UUID userId, String version) {
+    jdbc.queryForList("SELECT public.sso_link(?, ?, ?, ?::timestamptz)", connection, externalId, userId, version);
+  }
+
+  void ssoProvision(UUID connection, String externalId, UUID userId, String email, String fullName, String version) {
+    jdbc.queryForList("SELECT public.sso_provision(?, ?, ?, ?, ?, ?::timestamptz)", connection, externalId, userId, email, fullName, version);
+  }
+
+  /** Session de l'API et trace du fournisseur, ensemble ou pas du tout. */
+  UUID openSsoSession(UUID connection, UUID userId, String tokenHash, Instant expiresAt, String ip, String userAgent) {
+    UUID sessionId = openSession(userId, tokenHash, expiresAt, ip, userAgent);
+    jdbc.queryForList("SELECT public.sso_session(?, ?, ?, ?, ?)", connection, userId, sessionId, ip, userAgent);
+    return sessionId;
+  }
+
   public void adminReset(UUID actor, UUID target, String hash) {
     jdbc.queryForList("SELECT qerp_identity.account_admin_reset(?, ?, ?)", actor, target, hash);
   }

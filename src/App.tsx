@@ -23,6 +23,7 @@ const SmartNotesMount = lazy(() => import("@/components/notes/SmartNotesMount").
 const AccountPassword = lazy(() => import("./pages/AccountPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const EmailLink = lazy(() => import("./pages/EmailLink"));
+const SsoReturn = lazy(() => import("./pages/SsoReturn"));
 const DowntimePreview = lazy(() => import("./pages/DowntimePreview"));
 const DowntimeWorkspace = lazy(() => import("./pages/DowntimeWorkspace"));
 const ProtectedRoute = lazy(() => import("./components/ProtectedRoute").then(module => ({ default: module.ProtectedRoute })));
@@ -181,6 +182,7 @@ const App = () => (
               {/* Fournisseur sans compte : lien personnel, puis code reçu par courriel (V660). */}
               <Route path="/portail" element={<SupplierPortal />} />
               <Route path="/email-link" element={<EmailLink />} />
+              <Route path="/sso/:connection?" element={<SsoReturn />} />
               <Route path="/onboarding" element={<P><Onboarding /></P>} />
               {/* Protected routes */}
               <Route path="/account/password" element={<P><AccountPassword /></P>} />

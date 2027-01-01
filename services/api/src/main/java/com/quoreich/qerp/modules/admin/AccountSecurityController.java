@@ -20,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 public class AccountSecurityController {
 
   private static final Set<String> OWN = Set.of("mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable",
-      "session_touch", "account_sessions", "account_close_sessions");
+      "session_touch", "account_sessions", "account_close_sessions", "sso_own");
   private static final Set<String> COMPANY = Set.of("enterprise_connections", "enterprise_connection_create", "enterprise_connection_delete", "enterprise_connection_enable", "enterprise_members",
       "security_settings", "set_mfa_policy", "mfa_admin_reset", "set_idle_timeout", "set_security_alerts",
       "member_suspend", "member_reactivate", "member_close_sessions", "security_log");
@@ -32,7 +32,7 @@ public class AccountSecurityController {
   }
 
   @PostMapping("/mfa/actions/{function}")
-  @Operation(operationId = "runMfaAction", summary = "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions)")
+  @Operation(operationId = "runMfaAction", summary = "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions), connexions d'entreprise proposées (sso_own)")
   public JsonNode own(@PathVariable String function, @RequestBody(required = false) Map<String, Object> a) {
     return run(OWN, function, a);
   }

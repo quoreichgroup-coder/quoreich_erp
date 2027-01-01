@@ -165,13 +165,14 @@ function SettingsForm({ connection, hosts, isAdmin, onChange }: { connection: En
   </fieldset></form>;
 }
 
-function Members({ connection, isAdmin, onChange }: { connection: EnterpriseConnection; isAdmin: boolean; onChange: () => Promise<unknown> }) {
+/** Membres rattachés à un annuaire ou à un fournisseur. */
+export function Members({ connection, isAdmin, onChange }: { connection: EnterpriseConnection; isAdmin: boolean; onChange: () => Promise<unknown> }) {
   const { t } = useTranslation(["security", "common"]);
   const members = useQuery({ queryKey: ["enterprise-connections", connection.id, "members"], queryFn: () => enterpriseMembers(connection.id), retry: false });
   const [given, setGiven] = useState<{ name: string; password: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const release = async (id: string, name: string) => {
-    if (!await appConfirm(t("directory.release_confirm", { name }))) return;
+    if (!await appConfirm(t(connection.kind === "ldap" ? "directory.release_confirm" : "sso.release_confirm", { name }))) return;
     setBusy(true);
     setGiven(null);
     try {
@@ -189,7 +190,7 @@ function Members({ connection, isAdmin, onChange }: { connection: EnterpriseConn
       const name = m.full_name || t("members.unnamed");
       return <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-2 py-2"><div><p className="text-sm font-medium">{name}</p>
         <p className={`text-xs ${m.blocked_at ? "text-destructive" : "text-muted-foreground"}`}>{m.blocked_at ? t("directory.blocked", { date: formatDateTime(m.blocked_at) })
-          : m.checked_at ? t("directory.checked", { date: formatDateTime(m.checked_at) }) : t("directory.not_checked")}</p></div>
+          : connection.kind !== "ldap" ? t("sso.linked_on", { date: formatDateTime(m.linked_at) }) : m.checked_at ? t("directory.checked", { date: formatDateTime(m.checked_at) }) : t("directory.not_checked")}</p></div>
         {isAdmin && <Button variant="outline" size="sm" className="min-h-9" disabled={busy} aria-label={t("directory.release_for", { name })} onClick={() => void release(m.user_id, name)}>{t("directory.release")}</Button>}</li>;
     })}</ul></div>;
 }

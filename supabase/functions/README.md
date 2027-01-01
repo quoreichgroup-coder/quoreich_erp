@@ -49,6 +49,14 @@ Filtrer les logs avec `search="audit"` pour ne voir que la piste d'audit.
   `import-data insert error`.
 - **Audit.** Une ligne `audit:"import-data"` par requête réussie.
 
+### `sso`
+
+- **Auth.** `verify_jwt = false` : `start` et `finish` sont publiques, comme toute connexion ; les autres actions vérifient le jeton, puis le droit avec
+  les droits de l'appelant.
+- **Secrets.** `QERP_SSO_KEY` (32 octets en base64), `QERP_PUBLIC_URL`, `QERP_SSO_ISSUERS` (facultatif). Absents : 424 `sso_not_configured`.
+- **Diagnostic.** Le motif d'un refus est dans le journal (`sso refused signature : …`), jamais dans la réponse. `sso_secret` : secret expiré chez le
+  fournisseur. Guide : `docs/guides/connexion-microsoft-google.md`.
+
 ### `ai-scheduler`
 
 - **Auth.** Endpoint public (`verify_jwt = false` côté Edge Runtime) qui
