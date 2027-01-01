@@ -110,7 +110,9 @@ export function NotificationsTab({ tenantId, setup, onOrder, selected, onSelect 
   const [editing, setEditing] = useState<MaintenanceNotification | null>(null);
   // La fiche n'a pas de déclencheur Radix : à sa fermeture, le focus revient sur le numéro cliqué.
   const opener = useRef<HTMLButtonElement | null>(null);
-  const closeSheet = () => { setOpened(null); requestAnimationFrame(() => opener.current?.focus()); };
+  const closeSheet = () => setOpened(null);
+  // Sur téléphone, la liste ne revient qu'une fois l'adresse changée : le focus attend ce moment.
+  useEffect(() => { if (!selected) { opener.current?.focus(); opener.current = null; } }, [selected]);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
   // Le préparateur corrige tout avis ouvert ; son auteur, seulement tant qu'il est nouveau (règle de la base).
   const canEdit = (n: MaintenanceNotification) => can("plan") || (can("notify") && n.status === "new" && Boolean(user?.id) && n.reported_by === user?.id);

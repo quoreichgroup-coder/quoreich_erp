@@ -66,3 +66,7 @@ Les cibles de performance de NFR.yaml (p95 300 ms, etc.) n'ont pas été mesuré
 Parcours 111 à 127 non rejoués sur une pile qui porte V350 et V351.
 
 Documentation : guide utilisateur [français](guides/guide-utilisateur-maintenance.md) et [anglais](guides/user-guide-maintenance.en.md), documentation technique [maintenance-technique.md](maintenance-technique.md), fiche de réception métier [guides/maintenance-reception-metier.md](guides/maintenance-reception-metier.md).
+
+## Lien avec les Arrêts et les Stocks (01/01/2027, V741 et V744, non déployé)
+
+Classes A, B, C et « Non classée », avis de panne selon la classe, alerte de panne, indicateurs sur les totaux : couverts par `DowntimeAvisSelonClasseIT`, `StocksAlertesIT` et le parcours `173-arrets-maintenance-stocks`. UAT-18 se joue avec le scénario de [recette-arrets.md](recette-arrets.md). Recette du propriétaire à faire.

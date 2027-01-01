@@ -41,3 +41,19 @@ Application de test : <http://localhost:8299>. Société « E2E QUOREICH (sur si
 | Trace | À 15:02, la base ne contenait aucune saisie du 28/12 sur la ligne `RECETTE` : les étapes 1 à 8 n'y ont pas laissé de trace |
 
 Les autres lignes et sites viennent des essais automatiques.
+
+# Recette du lien Arrêts, Maintenance et Stocks (V740 à V744)
+
+À jouer après la publication du lot. Les essais automatiques sont verts le 01/01/2027. Votre décision reste à donner.
+
+| N° | À faire | Résultat attendu | OK ? | Remarque |
+|---|---|---|---|---|
+| 1 | **Maintenance → Données de base** : donner la classe « A · Élevée » à une machine, une autre reste « Non classée » | Les deux classes s'affichent | | |
+| 2 | **Arrêts → Données de base → Motifs** : cocher « Ce motif est une panne » | Le motif est marqué | | |
+| 3 | Déclarer une panne sur la machine de classe A | Un avis part à la Maintenance. **Aucun ordre n'est créé** | | |
+| 4 | Déclarer une panne sur la machine « Non classée » | L'arrêt propose de prévenir la Maintenance | | |
+| 5 | Saisir la reprise, « La panne est terminée » cochée | L'avis reçoit l'heure de fin de panne | | |
+| 6 | Reprise saisie par erreur : « Annuler la reprise », avec un motif | L'arrêt et la panne se rouvrent | | |
+| 7 | « Retirer l'avis », avec un motif | L'arrêt n'attend plus d'avis | | |
+| 8 | Stocks : une pièce critique sous son seuil | Une alerte arrive dans la cloche | | |
+| 9 | **Maintenance → Rapports** : MTTR et MTBF | Les chiffres viennent des totaux, pas d'une moyenne de moyennes | | |

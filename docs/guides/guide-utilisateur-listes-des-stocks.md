@@ -15,6 +15,17 @@
 - Cliquez une ligne pour ouvrir la fiche. L'adresse de la page contient alors ce mouvement : copiez-la pour la partager.
   La personne doit avoir accès à la même société.
 
+## Seuils, pièces critiques et alertes
+
+- **Seuil** : si l'article a une règle de réapprovisionnement active, son seuil vient de cette règle. Modifiez la règle, pas la fiche.
+- **Disponible** : le stock en contrôle qualité, bloqué, périmé ou réservé n'est pas disponible. L'alerte compare le disponible au seuil.
+- **Pièce critique** : une pièce critique sous son seuil, ou sans seuil, apparaît dans la cloche. Paramètres → « Alerter sur les pièces critiques » coupe cette alerte.
+- **Ajustement** : un article sans coût affiche un avertissement. Saisissez le coût unitaire, sinon le stock entre à 0.
+
+## Corriger un lot
+
+Un lot qui a déjà bougé se corrige avec un motif. Le système garde l'ancienne valeur, la nouvelle, la date et l'auteur.
+
 ## Actions groupées
 
 Cochez des lignes. La barre qui s'affiche propose les actions que vos droits permettent, comme exporter ou imprimer un bon.

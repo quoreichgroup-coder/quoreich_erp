@@ -15,6 +15,17 @@ Screens: Inventory → Transactions, Master data, Control, Reports and Settings.
 - Click a row to open its details. The page address then includes that movement: copy it to share it.
   The other person needs access to the same company.
 
+## Thresholds, critical parts and alerts
+
+- **Threshold**: when an item has an active replenishment rule, its threshold comes from that rule. Change the rule, not the item.
+- **Available**: stock in quality control, blocked, expired or reserved is not available. The alert compares available stock with the threshold.
+- **Critical part**: a critical part below its threshold, or without a threshold, appears in the bell. Settings → "Alert on critical parts" turns this alert off.
+- **Adjustment**: an item without a cost shows a warning. Enter the unit cost, otherwise the stock enters at 0.
+
+## Correct a batch
+
+A batch that has already moved is corrected with a reason. The system keeps the old value, the new value, the date and the author.
+
 ## Bulk actions
 
 Tick some rows. The bar that appears offers the actions your rights allow, such as exporting or printing a slip.
