@@ -270,13 +270,15 @@ class MaintenanceAuditProfondIT {
     assertThat(rpc(planner, "record_measurement", request().put("point_id", counter.path("id").asString()).put("value", 150))
         .path("calls").size()).isEqualTo(1);
     execute("UPDATE eam_plan_calls SET called_at=now()-interval '5 days' WHERE tenant_id='" + tenant + "'");
-    JsonNode kpis = rpc(planner, "read_kpis", JSON.createObjectNode());
+    // Période explicite : sans elle, les indicateurs lisent le mois en cours, où l'appel n'est pas en début de mois.
+    ObjectNode period = JSON.createObjectNode().put("from", LocalDate.now().minusDays(30).toString()).put("to", LocalDate.now().toString());
+    JsonNode kpis = rpc(planner, "read_kpis", period);
     assertThat(kpis.path("preventive_due").asInt()).isEqualTo(1);
     assertThat(kpis.path("availability_pct").isNull()).isTrue();
 
     JsonNode settings = rpc(planner, "read_setup", scope()).path("settings");
     rpc(planner, "save_settings", request().put("availability_includes_failure_free", true).put("expected_version", settings.path("version").asInt()));
-    kpis = rpc(planner, "read_kpis", JSON.createObjectNode());
+    kpis = rpc(planner, "read_kpis", period);
     assertThat(kpis.path("availability_pct").decimalValue()).isEqualByComparingTo("100");
     assertThat(kpis.path("availability_equipment_count").asInt()).isEqualTo(1);
   }
