@@ -28,6 +28,7 @@ import {
 } from "@/lib/maintenance";
 import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { tr } from "@/i18n";
+import { PlaceNotice } from "@/components/maintenance/equipment/PlaceNotice";
 import { useSave } from "@/components/maintenance/common/use-save";
 
 const STATUS_LABEL = TECHNICAL_STATUS_LABEL;
@@ -170,6 +171,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
         })}>{tr("maintenance:master_data.enregistrer")}</Button>}>
     <FieldSelect id="eam-object-location" label={tr("maintenance:master_data.emplacement_fonctionnel")} value={location} onChange={setLocation} placeholder="—"
       options={setup.locations.filter((l) => l.active).map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
+    {!parent && location !== (equipment.functional_location_id ?? "") && <PlaceNotice setup={setup} locationId={location} equipmentId={equipment.id} mobile={detail?.object?.is_mobile} />}
     <FieldSelect id="eam-object-parent" label={tr("maintenance:master_data.equipement_parent")} value={parent} onChange={setParent} placeholder="—"
       options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
     <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />

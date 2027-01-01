@@ -2,7 +2,8 @@ import { GridNoMatch, GridStatus, useGrid } from "@/components/maintenance/commo
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LocationSheet } from "@/components/maintenance/equipment/LocationSheet";
-import { suggestLocationCode } from "@/lib/maintenance-structure";
+import { AttachLocations } from "@/components/maintenance/equipment/AttachLocations";
+import { machineTypesUnder, suggestLocationCode } from "@/lib/maintenance-structure";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { LOCATION_LEVELS, locationTree, parentChoices, type LocationNode } from "@/lib/maintenance-views";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { MasterDataImportDialog } from "@/components/maintenance/MaintenanceImport";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { useCodeStructures } from "@/hooks/use-code-structures";
-import { levelsSummary, maskExample, maskLevel, parentCode } from "@/lib/code-structures";
+import { attachable, levelsSummary, maskExample, maskLevel, parentCode, type CodeStructure } from "@/lib/code-structures";
 import { type MaintenanceLocation, type MaintenanceSetup } from "@/lib/maintenance";
 import { SidePanel } from "@/components/maintenance/MaintenanceForms";
 import { tr } from "@/i18n";
@@ -26,6 +27,7 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const [params, setParams] = useSearchParams();
   const openId = params.get("location");
   const [importing, setImporting] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const [search, setSearch] = useState("");
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   const nodes = useMemo(() => locationTree(setup.locations, collapsed, search), [setup.locations, collapsed, search]);
@@ -33,6 +35,9 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   const { save, busy } = useSave(tenantId);
   const canEdit = setup.permissions["maintenance.master_data"] === true;
   const structures = useCodeStructures();
+  // V790 : proposé seulement quand des codes libres peuvent entrer dans une structure active.
+  const usable = useMemo(() => (structures.data ?? []).filter((s) => s.object_kind === "functional_location" && s.active), [structures.data]);
+  const canAttach = useMemo(() => usable.some((s) => attachable(s, setup.locations).ready.length > 0), [usable, setup.locations]);
   // Équipements portés directement par chaque emplacement ; la fiche compte aussi tout ce qui est dessous.
   const carried = useMemo(() => setup.equipment.reduce((m, e) => e.functional_location_id ? m.set(e.functional_location_id, (m.get(e.functional_location_id) ?? 0) + 1) : m,
     new Map<string, number>()), [setup.equipment]);
@@ -48,7 +53,7 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     { key: "level", label: tr("maintenance:master_data.niveau"), headClassName: "text-right", cellClassName: "text-right", cell: ({ depth }) => <>{depth + 1}</> },
     { key: "parent", label: tr("maintenance:master_data.parent"), cell: ({ location: l, depth, hasChildren }) => <>{setup.locations.find((p) => p.id === l.parent_id)?.code ?? "—"}</> },
     { key: "equipment", label: tr("maintenance:location_sheet.equipment"), headClassName: "text-right", cellClassName: "text-right", cell: ({ location: l }) => <>{carried.get(l.id) ?? 0}</> },
-    { key: "structure", label: tr("maintenance:master_data.structure"), render: ({ location: l, depth, hasChildren }) => <TableCell className="text-xs" data-testid="location-structure">{structures.data?.find((x) => x.id === l.structure_id)?.code
+    { key: "structure", label: tr("maintenance:master_data.structure"), render: ({ location: l, depth, hasChildren }) => <TableCell className="text-xs" data-testid="location-structure">{structureText(structures.data?.find((x) => x.id === l.structure_id), l.code)
               ?? ((structures.data?.length ?? 0) > 0 ? tr("maintenance:master_data.hors_structure") : "—")}</TableCell> },
     { key: "state", label: tr("maintenance:master_data.etat"), cell: ({ location: l, depth, hasChildren }) => <><Badge variant="outline">{l.active ? tr("maintenance:master_data.actif") : tr("maintenance:master_data.inactif")}</Badge></> },
     { key: "actions", label: tr("maintenance:master_data.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: ({ location: l, depth, hasChildren }) => <><Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(l)}>{tr("maintenance:master_data.modifier")}</Button></> },
@@ -61,10 +66,13 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{tr("maintenance:master_data.emplacements_fonctionnels")}</CardTitle>
       <div className="flex flex-wrap gap-2">
+        {canAttach && <Button variant="outline" disabled={!canEdit} onClick={() => setAttaching(true)}>{tr("maintenance:location_attach.open")}</Button>}
         <Button variant="outline" disabled={!canEdit} onClick={() => setImporting(true)}>{tr("maintenance:master_data.importer")}</Button>
         <Button disabled={!canEdit} onClick={() => setEditing("new")}>{tr("maintenance:master_data.nouvel_emplacement")}</Button>
       </div>
     </CardHeader>
+    {attaching && <AttachLocations structures={usable} locations={setup.locations} busy={busy} onClose={() => setAttaching(false)}
+      onSubmit={async (data) => { if (await save("attach_locations", data, tr("maintenance:location_attach.done", { count: data.ids.length }))) setAttaching(false); }} />}
     {importing && <MasterDataImportDialog tenantId={tenantId} onClose={() => setImporting(false)} />}
     <CardContent className="overflow-x-auto">
       <div className="mb-3 max-w-md space-y-1"><Label htmlFor="eam-location-search">{tr("maintenance:ui.search_location")}</Label>
@@ -84,6 +92,11 @@ export function LocationsTab({ tenantId, setup }: { tenantId: string; setup: Mai
   </Card>;
 }
 
+const structureText = (s: CodeStructure | undefined, code: string) => {
+  const level = s && maskLevel(s.edit_mask, s.level_ends, code);
+  return s && (level ? `${s.code} · ${s.level_names[level - 1]}` : s.code);
+};
+
 function LocationDialog({ setup, location, under, busy, onClose, onSubmit }: {
   setup: MaintenanceSetup; location: MaintenanceLocation | null; under: string; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;
@@ -100,9 +113,12 @@ function LocationDialog({ setup, location, under, busy, onClose, onSubmit }: {
   const [typed, setTyped] = useState<string | null>(location?.code ?? null);
   const [name, setName] = useState(location?.name ?? "");
   const [parent, setParent] = useState(location?.parent_id ?? under);
+  const [machine, setMachine] = useState("");
   const choices = useMemo(() => parentChoices(setup.locations, location), [setup.locations, location]);
   const above = setup.locations.find((l) => l.id === parent);
-  const code = typed ?? suggestLocationCode(structure, above?.code ?? null, setup.locations.map((l) => l.code));
+  const machines = location ? [] : machineTypesUnder(structure, above?.code ?? null);
+  const type = machines.some((m) => m.code === machine) ? machine : "";
+  const code = typed ?? suggestLocationCode(structure, above?.code ?? null, setup.locations.map((l) => l.code), type);
   const [active, setActive] = useState(location?.active ?? true);
   const level = structure ? maskLevel(structure.edit_mask, structure.level_ends, code) : null;
   const expectedParent = structure ? parentCode(structure.edit_mask, structure.level_ends, code) : null;
@@ -125,6 +141,8 @@ function LocationDialog({ setup, location, under, busy, onClose, onSubmit }: {
       onChange={(v) => { setParent(v); if (!location && structure) setTyped(null); }} disabled={Boolean(location && structure)}
       options={choices.map((l) => ({ value: l.id, label: `${l.code} — ${l.name}` }))} />
     {!structure && <p className="text-xs text-muted-foreground">{tr("maintenance:master_data.niveaux_max", { count: LOCATION_LEVELS })}</p>}
+    {machines.length > 0 && <FieldSelect id="eam-location-machine" label={tr("maintenance:location_sheet.machine_type")} value={type} placeholder="—"
+      onChange={(v) => { setMachine(v); setTyped(null); }} options={machines.map((m) => ({ value: m.code, label: `${m.code} — ${m.label}` }))} />}
     {structure && <p className="text-xs text-muted-foreground">{tr(location ? "maintenance:master_data.parent_deduit" : "maintenance:location_sheet.code_help")}</p>}
     <div className="space-y-1"><Label htmlFor="eam-location-code">{tr("maintenance:master_data.code_2")}</Label>
       <Input id="eam-location-code" value={code} maxLength={40} disabled={Boolean(location)} className="font-mono"

@@ -89,6 +89,105 @@ class StructuresDeCodificationIT {
   }
 
   @Test
+  @DisplayName("V790 : rôles normalisés, niveaux sans séparateur, types de machine contrôlés, une seule structure par défaut")
+  void structureNormalisee() throws Exception {
+    String industrie = normalisee("IND", "XXX-XXX-XXX-XXX-AANNN", "{3,7,11,15,21}", "{Site,Usine,Zone,Système,Position}",
+        "{site,plant,area,system,position}", "warn", false);
+    assertThat(observe("SELECT is_default::text FROM code_structures WHERE id='" + industrie + "'")).isEqualTo("true");
+    // Deux niveaux dans un même bloc, comme XX-XNN : la position suit la zone sans séparateur.
+    String compacte = normalisee("COMPACTE", "XX-XNN", "{2,4,6}", "{Site,Zone,Position}", "{site,area,position}", "warn", false);
+    assertThat(observe("SELECT string_agg(code,',') FROM code_structures WHERE tenant_id='" + tenant + "' AND is_default"))
+        .as("la nouvelle structure par défaut remplace l'ancienne").isEqualTo("COMPACTE");
+    rpc(admin, "save_location", request().put("code", "KO").put("name", "Kossodo"));
+    rpc(admin, "save_location", request().put("code", "KO-B").put("name", "Broyage"));
+    JsonNode pos = rpc(admin, "save_location", request().put("code", "KO-B01").put("name", "Broyeur 1")).path("location");
+    assertThat(pos.path("structure_id").asString()).isEqualTo(compacte);
+    assertThat(observe("SELECT p.code FROM eam_functional_locations l JOIN eam_functional_locations p ON p.id=l.parent_id WHERE l.id='"
+        + pos.path("id").asString() + "'")).isEqualTo("KO-B");
+
+    assertRefusal("QG051", () -> normalisee("DESORDRE", "XX-XX", "{2,5}", "{A,B}", "{area,site}", "warn", false));
+    assertRefusal("QG051", () -> normalisee("MILIEU", "XX-XX", "{2,5}", "{A,B}", "{position,position}", "warn", false));
+    assertRefusal("23514", () -> normalisee("INCOMPLET", "XX-XX", "{2,5}", "{A,B}", "{site}", "warn", false));
+    assertRefusal("QG051", () -> observeAs(admin, "UPDATE code_structures SET machine_types='[{\"code\":\"cr\",\"label\":\"X\"}]' WHERE id='" + industrie + "' RETURNING id::text"));
+    assertRefusal("QG051", () -> observeAs(admin, "UPDATE code_structures SET machine_types='[{\"code\":\"CR\",\"label\":\"X\"},{\"code\":\"CR\",\"label\":\"Y\"}]' WHERE id='" + industrie + "' RETURNING id::text"));
+    assertThat(observeAs(admin, "UPDATE code_structures SET machine_types='[{\"code\":\"CR\",\"label\":\"Concasseur\"}]', level_names='{Site,Secteur,Position}' WHERE id='"
+        + compacte + "' RETURNING level_names[2]")).as("libellés et types restent modifiables après usage").isEqualTo("Secteur");
+  }
+
+  @Test
+  @DisplayName("V790 : un site fictif complet dans chacun des trois modèles, parents lus dans le code")
+  void siteCompletDansLesTroisModeles() throws Exception {
+    site("SIMPLE", "XXX-XXX-AANNN", "{3,7,13}", "{Site,Zone,Position}", "{site,area,position}",
+        "KOS", "KOS-BRO", "KOS-BRO-CR001", "KOS-BRO-CR002", "KOS-ENE", "KOS-ENE-GE001");
+    site("INDUSTRIE", "XXX-XXX-XXX-XXX-AANNN", "{3,7,11,15,21}", "{Site,Usine,Zone,Système,Position}", "{site,plant,area,system,position}",
+        "BOB", "BOB-USN", "BOB-USN-BRO", "BOB-USN-BRO-PRI", "BOB-USN-BRO-PRI-CR001", "BOB-USN-BRO-PRI-CV001", "BOB-USN-BRO-SEC", "BOB-USN-BRO-SEC-BR001");
+    site("PERSO", "AA.NN/XX:N", "{2,5,8,10}", "{Région,Dépôt,Hall,Travée}", "{site,plant,area,area}",
+        "OU", "OU.01", "OU.01/H1", "OU.01/H1:1", "OU.01/H1:2");
+    ObjectNode fichier = request();
+    fichier.putArray("locations").add(JSON.createObjectNode().put("code", "OU.01/H1:3").put("name", "Travée 3").put("parent_code", "OU.01/H1"));
+    rpc(admin, "import_master_data", fichier);
+    assertThat(observe("SELECT count(*)::text FROM eam_functional_locations WHERE tenant_id='" + tenant + "'")).isEqualTo("20");
+  }
+
+  private void site(String code, String mask, String ends, String names, String roles, String... codes) throws Exception {
+    normalisee(code, mask, ends, names, roles, "warn", false);
+    for (String c : codes) {
+      JsonNode l = rpc(admin, "save_location", request().put("code", c).put("name", "Poste " + c)).path("location");
+      String parent = observe("SELECT coalesce((SELECT code FROM eam_functional_locations WHERE id=l.parent_id),'') FROM eam_functional_locations l WHERE id='"
+          + l.path("id").asString() + "'");
+      assertThat(parent).as(c).isEqualTo(c.contains("-") || c.contains(".") ? c.replaceFirst("[^A-Z0-9][A-Z0-9]+$", "") : "");
+    }
+  }
+
+  @Test
+  @DisplayName("V790 : pose d'une machine, avertir laisse faire, bloquer exige une position, place unique")
+  void poseDesMachines() throws Exception {
+    String id = normalisee("POSE", "XXX-AANNN", "{3,9}", "{Zone,Position}", "{area,position}", "warn", false);
+    String zone = rpc(admin, "save_location", request().put("code", "BRO").put("name", "Broyage")).path("location").path("id").asString();
+    String position = rpc(admin, "save_location", request().put("code", "BRO-CR001").put("name", "Concasseur")).path("location").path("id").asString();
+    String a = objet("Concasseur A"), b = objet("Concasseur B"), c = objet("Chargeuse");
+    installer(a, zone);
+    observeAs(admin, "UPDATE code_structures SET machine_place_rule='block', single_machine=true WHERE id='" + id + "' RETURNING id::text");
+    assertRefusal("QG051", () -> installer(b, zone));
+    installer(b, position);
+    assertRefusal("QG051", () -> installer(c, position));
+    assertThat(observe("SELECT functional_location_id::text FROM eam_technical_objects WHERE equipment_id='" + a + "'"))
+        .as("une machine déjà posée ne bouge pas").isEqualTo(zone);
+    rpc(admin, "save_object", request().put("equipment_id", c).put("expected_version", 1).put("is_mobile", true));
+    rpc(admin, "save_object", request().put("equipment_id", c).put("expected_version", 2).put("functional_location_id", zone));
+    assertThat(observe("SELECT functional_location_id::text FROM eam_technical_objects WHERE equipment_id='" + c + "'"))
+        .as("un engin mobile peut dépendre d'une zone").isEqualTo(zone);
+  }
+
+  @Test
+  @DisplayName("V790 : postes à code libre rattachés sans changer de code, tout ou rien, refus nommés")
+  void rattachement() throws Exception {
+    JsonNode site = rpc(admin, "save_location", request().put("code", "KOS").put("name", "Kossodo")).path("location");
+    JsonNode zone = rpc(admin, "save_location", request().put("code", "KOS-BRO").put("name", "Broyage")).path("location");
+    JsonNode libre = rpc(admin, "save_location", request().put("code", "ATELIER").put("name", "Atelier")).path("location");
+    String id = normalisee("RAT", "XXX-XXX", "{3,7}", "{Site,Zone}", "{site,area}", "warn", false);
+    String bacs = observeAs(admin, "INSERT INTO code_structures(tenant_id,object_kind,code,label,edit_mask,level_ends,level_names) VALUES ('"
+        + tenant + "','warehouse_bin','BACS','Bacs','XXX-XXX','{3,7}','{Allée,Bac}') RETURNING id::text");
+
+    ObjectNode tous = request().put("structure_id", id);
+    tous.putArray("ids").add(site.path("id").asString()).add(zone.path("id").asString()).add(libre.path("id").asString());
+    assertThatThrownBy(() -> rpc(admin, "attach_locations", tous)).isInstanceOf(SQLException.class)
+        .hasMessageContaining("Aucun poste rattaché").hasMessageContaining("ATELIER");
+    assertThat(observe("SELECT count(*)::text FROM eam_functional_locations WHERE tenant_id='" + tenant + "' AND structure_id IS NOT NULL")).isEqualTo("0");
+
+    ObjectNode deux = request().put("structure_id", id);
+    deux.putArray("ids").add(zone.path("id").asString()).add(site.path("id").asString());
+    assertRefusal("42501", () -> rpc(lecteur, "attach_locations", deux.deepCopy().put("request_id", uuid())));
+    assertThat(rpc(admin, "attach_locations", deux).path("attached").asInt()).isEqualTo(2);
+    assertThat(observe("SELECT code||'>'||parent_id::text FROM eam_functional_locations WHERE id='" + zone.path("id").asString() + "'"))
+        .isEqualTo("KOS-BRO>" + site.path("id").asString());
+
+    assertRefusal("QG051", () -> rpc(admin, "save_location", request().put("id", libre.path("id").asString()).put("expected_version", 1)
+        .put("name", "Atelier").put("structure_id", bacs)));
+    assertRefusal("QG051", () -> rpc(admin, "save_location", request().put("code", "ABC").put("name", "Bac").put("structure_id", bacs)));
+  }
+
+  @Test
   @DisplayName("équipements : numéro du registre sans code saisi, code saisi accepté et sauté, même code dans l'événement")
   void equipements() throws Exception {
     JsonNode premier = equipment("Compresseur", null);
@@ -100,6 +199,23 @@ class StructuresDeCodificationIT {
   }
 
   // ─── Outils ───
+
+  private String normalisee(String code, String mask, String ends, String names, String roles, String rule, boolean single) throws SQLException {
+    return observeAs(admin, "INSERT INTO code_structures(tenant_id,object_kind,code,label,edit_mask,level_ends,level_names,level_roles,machine_place_rule,single_machine,is_default)"
+        + " VALUES ('" + tenant + "','functional_location','" + code + "','Structure " + code + "','" + mask + "','" + ends + "','" + names + "','" + roles
+        + "','" + rule + "'," + single + ",true) RETURNING id::text");
+  }
+
+  private String objet(String name) throws Exception {
+    String id = equipment(name, null).path("id").asString();
+    rpc(admin, "save_object", request().put("equipment_id", id).put("expected_version", 0));
+    return id;
+  }
+
+  private void installer(String equipment, String location) throws Exception {
+    rpc(admin, "install", request().put("equipment_id", equipment).put("expected_version", 1).put("functional_location_id", location)
+        .put("installed_at", java.time.Instant.now().toString()));
+  }
 
   private JsonNode equipment(String name, String code) throws Exception {
     ObjectNode data = request().put("name", name).put("origin", "administrative");

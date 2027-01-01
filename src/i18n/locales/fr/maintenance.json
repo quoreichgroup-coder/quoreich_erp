@@ -2530,7 +2530,28 @@
     "install_help": "Seuls les équipements décrits et non installés sont proposés.",
     "install_none": "Aucun équipement libre. Démontez d’abord l’équipement depuis sa fiche, ou décrivez-en un nouveau.",
     "parent_missing": "Emplacement supérieur {{code}} absent : créez-le d’abord.",
-    "code_help": "Le code est proposé d’après l’emplacement parent. Vous pouvez le modifier."
+    "code_help": "Le code est proposé d’après l’emplacement parent. Vous pouvez le modifier.",
+    "machine_type": "Type de machine",
+    "place_warning": "{{code}} est un niveau « {{level}} », pas une position. Vous pouvez continuer, mais une machine se pose normalement sur une position.",
+    "place_blocked": "{{code}} est un niveau « {{level}} » : votre société n’accepte une machine que sur une position. Seul un engin mobile y est admis.",
+    "place_taken": "{{code}} porte déjà {{other}}. Votre société admet une seule machine par position : démontez-la d’abord."
+  },
+  "location_attach": {
+    "open": "Rattacher à une structure",
+    "title": "Rattacher des emplacements à une structure",
+    "help": "Les codes ne changent pas. Une fois rattaché, un emplacement suit les règles de la structure et n’en change plus.",
+    "submit": "Rattacher ({{count}})",
+    "done": "Emplacements rattachés : {{count}}",
+    "ready": "Peuvent entrer dans la structure ({{count}})",
+    "none": "Aucun emplacement ne convient à cette structure.",
+    "refused": "Ne conviennent pas ({{count}})",
+    "reasons": {
+      "mask": "le code ne suit pas la forme de la structure",
+      "case": "le code contient des minuscules",
+      "parent_missing": "l’emplacement supérieur attendu n’existe pas",
+      "parent_other": "il est placé sous un autre emplacement que celui donné par son code",
+      "parent_extra": "c’est un premier niveau, mais il a un emplacement supérieur"
+    }
   },
   "quick_work": {
     "minor_button": "Travail déjà fait",

@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
+import { PlaceNotice } from "@/components/maintenance/equipment/PlaceNotice";
 import { StructureTree } from "@/components/maintenance/equipment/StructureTree";
 import { FieldSelect, formatDate, formatMoment, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
@@ -66,15 +67,15 @@ export function LocationSheet({ tenantId, setup, id, onClose, onEdit, onAddChild
         <Section title={tr("maintenance:equipment_sheet.journal")}><ul className="space-y-0.5">{d.events.map((e) => <li key={e.seq}>{formatMoment(e.occurred_at)} · {eventLabel(e.action)} · {personName(e.actor_name)}</li>)}</ul></Section>
         {dialog === "bom" && <BomDialog setup={setup} title={t("bom_title", { code: d.location.code })} help={t("bom_help")} lines={d.bom.lines} busy={busy} onClose={close}
           onSubmit={async (data) => { if (await run("save_object_bom", { functional_location_id: id, expected_version: d.bom.version, ...data }, tr("maintenance:messages.nomenclature_enregistree"))) close(); }} />}
-        {dialog === "install" && <InstallDialog setup={setup} code={d.location.code} busy={busy} onClose={close}
+        {dialog === "install" && <InstallDialog setup={setup} id={id} code={d.location.code} busy={busy} onClose={close}
           onSubmit={async (data) => { if (await run("install", { ...data, functional_location_id: id }, t("installed"))) close(); }} />}
       </>}
     </CardContent>
   </Card>;
 }
 
-function InstallDialog({ setup, code, busy, onClose, onSubmit }: {
-  setup: MaintenanceSetup; code: string; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
+function InstallDialog({ setup, id, code, busy, onClose, onSubmit }: {
+  setup: MaintenanceSetup; id: string; code: string; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
   // Un équipement déjà placé se démonte d'abord depuis sa fiche : la base le refuserait.
   const free = setup.equipment.filter((e) => e.object_version > 0 && e.technical_status !== "decommissioned" && !e.functional_location_id && !e.parent_equipment_id);
@@ -85,6 +86,7 @@ function InstallDialog({ setup, code, busy, onClose, onSubmit }: {
     onSubmit={() => onSubmit({ equipment_id: chosen!.id, expected_version: chosen!.object_version, installed_at: new Date(at).toISOString() })}>
     <FieldSelect id="eam-location-install" label={tr("maintenance:reporting.equipement")} value={equipment} onChange={setEquipment} placeholder={tr("maintenance:equipment_sheet.choisir")}
       options={free.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+    <PlaceNotice setup={setup} locationId={id} equipmentId={equipment} />
     <TextField id="eam-location-install-at" label={tr("maintenance:equipment_sheet.date_et_heure")} type="datetime-local" value={at} onChange={setAt} />
     <p className="text-xs text-muted-foreground">{t(free.length ? "install_help" : "install_none")}</p>
   </FormDialog>;

@@ -1493,6 +1493,9 @@
               "type": "list",
               "items": [
                 "Functional locations: from site to station, ten levels at most, importable from Excel.",
+                "Structure of locations: three models (simple, industry, custom) in Settings, Numbering. Each level has a name, a role and a form; the preview shows the resulting code.",
+                "Position, equipment, parts: the location says where and for which function, the equipment says which machine, the bill of materials says which parts.",
+                "“Attach to a structure” brings older locations into a structure without changing their code.",
                 "Equipment: “Describe” (location, criticality, class), “Sheet” (commissioning, installation, removal), QR labels.",
                 "“Assess criticality”: safety, environment, production and cost give the machine its class A, B or C. The highest level wins.",
                 "Work centers: headcount, hours per day and hourly rate.",

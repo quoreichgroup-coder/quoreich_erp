@@ -1,4 +1,4 @@
-import { maskLevel, type CodeStructure } from "@/lib/code-structures";
+import { maskLevel, type CodeStructure, type MachineType } from "@/lib/code-structures";
 import type { MaintenanceBomLine, MaintenanceEvent, NotificationStatus, OrderStatus } from "@/lib/maintenance";
 
 /** V485 : arborescence dépliée d'un emplacement ou d'un équipement, dans l'ordre d'affichage rendu par la base. */
@@ -39,8 +39,9 @@ const next = (codes: string[], prefix: string, width: number): string | null => 
 /**
  * Code proposé pour un nouvel emplacement : code du poste supérieur, puis le numéro libre suivant, dans la forme fixée par
  * la structure de la société. Un niveau fait de lettres ne se devine pas : seul son début est proposé.
+ * `type` : lettres du type de machine, mises en tête de la position (CR puis 001).
  */
-export function suggestLocationCode(structure: CodeStructure | undefined, parent: string | null, codes: string[]): string {
+export function suggestLocationCode(structure: CodeStructure | undefined, parent: string | null, codes: string[], type = ""): string {
   if (!structure) return (parent ? next(codes, `${parent.toUpperCase()}-`, 2) : next(codes, "EMP-", 3)) ?? "";
   const { edit_mask: mask, level_ends: ends } = structure;
   const level = parent ? maskLevel(mask, ends, parent) : 0;
@@ -48,5 +49,18 @@ export function suggestLocationCode(structure: CodeStructure | undefined, parent
   const segment = mask.slice(level ? ends[level - 1] : 0, ends[level]);
   const separator = segment.match(/^[^NAX]*/)![0], body = segment.slice(separator.length);
   const prefix = (parent ?? "").toUpperCase() + separator;
+  if (type && typeFits(body, type)) return next(codes, prefix + type, body.length - type.length) ?? prefix + type;
   return (/^[NX]+$/.test(body) ? next(codes, prefix, body.length) : null) ?? prefix;
+}
+
+const typeFits = (body: string, type: string) => body.length > type.length && /^[NX]+$/.test(body.slice(type.length))
+  && [...type].every((c, i) => body[i] === "X" || (body[i] === "A" ? /[A-Z]/ : /[0-9]/).test(c));
+
+/** Types de machine à proposer sous ce poste : seulement si le niveau suivant est une position qui peut les porter. */
+export function machineTypesUnder(structure: CodeStructure | undefined, parent: string | null): MachineType[] {
+  if (!structure) return [];
+  const level = parent ? maskLevel(structure.edit_mask, structure.level_ends, parent) : 0;
+  if (level === null || structure.level_roles?.[level] !== "position") return [];
+  const body = structure.edit_mask.slice(level ? structure.level_ends[level - 1] : 0, structure.level_ends[level]).replace(/^[^NAX]*/, "");
+  return (structure.machine_types ?? []).filter((m) => typeFits(body, m.code));
 }
