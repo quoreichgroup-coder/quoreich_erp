@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("conserve les champs d’inscription quand on change la présentation puis utilise le même appel d’inscription", async () => {
+it("conserve les champs d’inscription quand on change le thème puis utilise le même appel d’inscription", async () => {
   const user = userEvent.setup();
   showLogin();
   await user.click(screen.getByRole("button", { name: "Créer un compte" }));
@@ -39,7 +39,7 @@ it("conserve les champs d’inscription quand on change la présentation puis ut
   await user.type(screen.getByLabelText("Mot de passe", { exact: true }), "mangue-baobab-7");
   await user.click(screen.getByRole("button", { name: "Apparence" }));
   const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("radio", { name: /Entreprise/ }));
+  await user.click(within(dialog).getByRole("radio", { name: "Clair" }));
   await user.click(within(dialog).getByRole("button", { name: "Terminer" }));
   expect(screen.getByLabelText("Nom complet")).toHaveValue("Aïcha Diallo");
   expect(screen.getByLabelText("Email professionnel")).toHaveValue("aicha@example.test");
@@ -48,7 +48,6 @@ it("conserve les champs d’inscription quand on change la présentation puis ut
   expect(auth.signUp).toHaveBeenCalledExactlyOnceWith("aicha@example.test", "mangue-baobab-7", "Aïcha Diallo");
   expect(await screen.findByRole("status")).toHaveTextContent("Vérifiez votre email");
   expect(screen.getByLabelText("Mot de passe", { exact: true })).toHaveValue("");
-  expect(localStorage.getItem("qerp-auth-layout")).toBe("enterprise");
 });
 
 it("affiche une erreur neutre de connexion et permet de corriger le mot de passe", async () => {
@@ -80,21 +79,19 @@ it("récupère après une erreur réseau inattendue et conserve l’email pour l
   expect(await screen.findByRole("status")).toHaveTextContent("Si un compte existe pour cette adresse");
 });
 
-it("restaure le thème et la présentation après un nouveau montage sans stocker les identifiants", async () => {
+it("restaure le thème après un nouveau montage sans stocker les identifiants", async () => {
   const user = userEvent.setup();
   const view = showLogin();
   await user.click(screen.getByRole("button", { name: "Apparence" }));
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("radio", { name: "Sombre" }));
-  await user.click(within(dialog).getByRole("radio", { name: /Entreprise/ }));
   await user.click(within(dialog).getByRole("button", { name: "Terminer" }));
   await waitFor(() => expect(document.documentElement).toHaveClass("dark"));
   view.unmount();
   showLogin();
   await user.click(screen.getByRole("button", { name: "Apparence" }));
   expect(await screen.findByRole("radio", { name: "Sombre" })).toBeChecked();
-  expect(screen.getByRole("radio", { name: /Entreprise/ })).toBeChecked();
-  expect(Object.keys(localStorage).sort()).toEqual(["qerp-auth-layout", "qerp-theme"]);
+  expect(Object.keys(localStorage).sort()).toEqual(["qerp-theme"]);
 });
 
 it("ouvre directement l’espace quand l’inscription connecte le compte (sur site, sans e-mail de confirmation)", async () => {
@@ -167,4 +164,21 @@ it("sur site : code d’invitation demandé, et aucun e-mail promis pour un oubl
   await user.click(screen.getByRole("button", { name: "Créer le compte" }));
   expect(auth.signUp).toHaveBeenCalledExactlyOnceWith("aicha@example.test", "mangue-baobab-7", "Aïcha Diallo", "AAAA-BBBB-CCCC-0001");
   expect(sessionStorage.getItem("qerp-invitation")).toBe("AAAA-BBBB-CCCC-0001");
+});
+
+it("reste sobre : aide pour la personne bloquée, liens et version seulement s’ils sont fournis", async () => {
+  const view = showLogin();
+  expect(screen.getByText(/Contactez l’administrateur de votre société/)).toBeInTheDocument();
+  expect(screen.queryByRole("link")).toBeNull();
+  view.unmount();
+  vi.stubEnv("VITE_QERP_SUPPORT_URL", "mailto:aide@exemple.test");
+  vi.stubEnv("VITE_QERP_PRIVACY_URL", "javascript:alert(1)");
+  vi.stubEnv("VITE_QERP_VERSION", "v1.2.3");
+  vi.resetModules();
+  const { AuthShell } = await import("@/components/AuthShell");
+  render(<AuthShell>contenu</AuthShell>);
+  expect(screen.getByRole("link", { name: "Assistance" })).toHaveAttribute("href", "mailto:aide@exemple.test");
+  expect(screen.queryByRole("link", { name: "Confidentialité" })).toBeNull();
+  expect(screen.getByText(/QERP v1\.2\.3/)).toBeInTheDocument();
+  vi.unstubAllEnvs();
 });

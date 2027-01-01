@@ -13,20 +13,20 @@ async function contained(page: Page) {
   }
 }
 
-for (const layout of ["essential", "enterprise"]) {
-  test(`${layout} : connexion, inscription et récupération restent lisibles du téléphone au bureau`, async ({ page }, info) => {
+for (const theme of ["light", "dark"] as const) {
+  test(`${theme} : connexion, inscription et récupération restent lisibles du téléphone au bureau`, async ({ page }, info) => {
     test.setTimeout(90_000);
-    await page.addInitScript(value => localStorage.setItem("qerp-auth-layout", value), layout);
+    await page.emulateMedia({ colorScheme: theme });
     await page.goto("/login");
     for (const width of [320, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: width < 768 ? 740 : 900 });
       await expect(page.getByRole("heading", { name: "Connexion", exact: true })).toBeVisible();
       await contained(page);
-      if (width === 390 || width === 1440) await page.screenshot({ path: info.outputPath(`${layout}-login-${width}.png`), fullPage: true });
+      if (width === 390 || width === 1440) await page.screenshot({ path: info.outputPath(`${theme}-login-${width}.png`), fullPage: true });
       await page.getByRole("button", { name: "Créer un compte", exact: true }).click();
       await expect(page.getByLabel("Nom complet")).toBeVisible();
       await contained(page);
-      if (width === 390 || width === 1440) await page.screenshot({ path: info.outputPath(`${layout}-signup-${width}.png`), fullPage: true });
+      if (width === 390 || width === 1440) await page.screenshot({ path: info.outputPath(`${theme}-signup-${width}.png`), fullPage: true });
       await page.getByRole("button", { name: "Se connecter", exact: true }).click();
       await page.getByRole("button", { name: "Mot de passe oublié ?", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Mot de passe oublié", exact: true })).toBeVisible();
@@ -46,7 +46,6 @@ test("les préférences restent accessibles au clavier et se retrouvent dans l�
   await page.keyboard.press("Enter");
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("radio", { name: "Sombre", exact: true }).click();
-  await dialog.getByRole("radio", { name: /Entreprise/ }).click();
   await page.screenshot({ path: info.outputPath("appearance-dark-mobile.png"), fullPage: true });
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
@@ -60,7 +59,6 @@ test("les préférences restent accessibles au clavier et se retrouvent dans l�
   await page.getByRole("menuitem", { name: "Apparence", exact: true }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole("radio", { name: "Sombre", exact: true })).toBeChecked();
-  await expect(dialog.getByRole("radio", { name: /Entreprise/ })).toBeChecked();
   await dialog.getByRole("radio", { name: "Clair", exact: true }).click();
   await dialog.getByRole("button", { name: "Terminer", exact: true }).click();
   await expect(account).toBeFocused();

@@ -32,6 +32,16 @@
 - Dès qu'un devis existe, le montant et la devise viennent du devis.
 - Les totaux sont en devise de la société. « Montant masqué » ou « sans cours de change » indique ce qui n'est pas compté. Pour un cours absent : **Paramètres → Devises et cours**.
 
+## Prévisions et résultats
+
+« Rapports » a trois onglets. Le choix du responsable s'applique aux trois.
+
+- **Prévision** : les affaires en cours, par mois de clôture prévue et par responsable. La valeur pondérée tient compte de la probabilité. « Date dépassée » montre les affaires dont la date est à revoir.
+- **Gagné et perdu** : les affaires closes sur la période choisie, le taux de gain, les motifs de perte et les résultats par responsable.
+- **Par étape** : toutes les affaires non archivées, étape par étape.
+
+Cliquez sur une ligne : la liste s'ouvre sur les affaires comptées, avec le même total. « Retirer ce filtre » revient à la liste complète. CSV, Excel et PDF exportent le tableau affiché.
+
 ## Réglages (administrateur CRM)
 
 **CRM → Paramètres → Règles de vente** : gain à la commande, devis exigé pour gagner, motif de perte, affaires des collègues, validité d'un devis. Plus bas, les rôles s'attribuent en choisissant un membre. Une personne ne peut pas être Agent et Responsable.

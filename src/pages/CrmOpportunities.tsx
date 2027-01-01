@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Archive, Columns3, List, Plus } from "lucide-react";
+import { Archive, Columns3, List, Plus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { BulkBar, useSelection } from "@/components/BulkSelection";
@@ -28,8 +28,10 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { appConfirm } from "@/lib/app-dialogs";
 import { assertBulkAllowed, type CrmBulkAction } from "@/lib/crm-bulk-actions";
+import { matchesScope, monthLabel, type ReportScope } from "@/lib/crm-forecast";
 import { inState, isClosedStage, OPPORTUNITY_STATES } from "@/lib/crm-lists";
 import { actionTooltip, opportunityAmount } from "@/lib/crm-roles";
+import { formatDate } from "@/lib/locale-format";
 import { matchesText } from "@/lib/search-text";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
@@ -54,9 +56,11 @@ export default function CrmOpportunities() {
   const view = address.get("view") ?? (isMobile ? "list" : "board");
   const state = OPPORTUNITY_STATES.find((x) => x === address.get("state")) ?? "all";
   const stage = address.get("stage");
+  const owner = address.get("owner");
+  // Venu d'un rapport : la même règle choisit les affaires comptées là-bas et affichées ici.
+  const [close, reason, from, to] = ["close", "reason", "from", "to"].map((key) => address.get(key));
   const [search, setSearch] = useState("");
   const [conversion, setConversion] = useState<Conversion>("all");
-  const [owner, setOwner] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const createTrigger = useRef<HTMLButtonElement | null>(null);
   /** Changement d'étape en attente de son motif de perte. */
@@ -73,9 +77,9 @@ export default function CrmOpportunities() {
     const keep: Record<Conversion, (o: CrmOpportunity) => boolean> = {
       all: () => true, quote: (o) => o.conversion_link_verified && !!o.converted_quotation_id, so: ordered, none: (o) => !o.converted_quotation_id,
     };
-    return opps.filter((o) => keep[conversion](o) && inState(o, state) && (!stage || o.stage === stage) && (!owner || o.owner_id === owner)
+    return opps.filter((o) => keep[conversion](o) && inState(o, state) && (!stage || o.stage === stage) && matchesScope(o, { close, owner, reason, from, to } satisfies ReportScope)
       && matchesText(search, [o.name, o.opportunity_number, o.customer_name, o.contact_name, o.owner_name]));
-  }, [opps, ordered, conversion, state, stage, owner, search]);
+  }, [opps, ordered, conversion, state, stage, close, owner, reason, from, to, search]);
   const sel = useSelection(visible, idOf);
   // Bouton de la ligne ouverte, cherché au moment de fermer : la fiche a pu s'ouvrir par son adresse.
   const openedName = opps.find((o) => o.id === openId)?.name;
@@ -117,6 +121,12 @@ export default function CrmOpportunities() {
   const exporter = (rows: CrmOpportunity[]) => (
     <ExportMenu size="sm" variant="outline" className="h-9 text-xs" disabled={!perms.canExport || rows.length === 0} title={actionTooltip(perms, "export", t("crm:shared.export_csv"))} onPick={(format) => download(format, rows)}>CSV</ExportMenu>
   );
+  const fromReport = [
+    close && t("crm:opportunities.scope_close", { value: monthLabel(close) }),
+    owner === "none" && t("crm:reporting.no_owner"),
+    reason && t("crm:opportunities.scope_reason", { value: reason === "none" ? t("crm:reporting.no_reason") : label("lost_reason", reason) }),
+    from && t("crm:opportunities.scope_from", { value: formatDate(from) }), to && t("crm:opportunities.scope_to", { value: formatDate(to) }),
+  ].filter(Boolean).join(" · ");
   const loading = isLoading || (listsLoading && !listsError);
   return (
     <PageShell>
@@ -150,7 +160,7 @@ export default function CrmOpportunities() {
                   <SelectItem value="none">{t("crm:opportunities.without_conversion")}</SelectItem>
                 </SelectContent>
               </Select>
-              <TeamMemberSelect label={t("crm:opportunities.filter_owner")} value={owner} onChange={setOwner} emptyLabel={t("crm:opportunities.all_owners")} className={FILTER} />
+              <TeamMemberSelect label={t("crm:opportunities.filter_owner")} value={owner === "none" ? null : owner} onChange={(next) => setAddress({ owner: next })} emptyLabel={t("crm:opportunities.all_owners")} className={FILTER} />
             </div>
             <div role="group" aria-label={t("crm:opportunities.view")} className="inline-flex">
               {([["board", Columns3], ["list", List]] as const).map(([key, Icon]) => (
@@ -164,6 +174,10 @@ export default function CrmOpportunities() {
               <Plus aria-hidden className="w-3.5 h-3.5 mr-1" /> {t("crm:opportunities.new")}
             </Button>
           </ListSearch>
+          {fromReport && <div className="flex flex-wrap items-center gap-2 px-3 pb-2 text-xs" data-testid="crm-report-scope">
+            <span className="min-w-0 rounded bg-muted px-2 py-1">{fromReport}</span>
+            <Button type="button" size="sm" variant="ghost" className="h-8 text-xs max-md:min-h-11" onClick={() => setAddress({ close: null, reason: null, from: null, to: null, owner: owner === "none" ? null : owner })}><X aria-hidden className="mr-1 h-3.5 w-3.5" />{t("crm:opportunities.scope_clear")}</Button>
+          </div>}
 
           <BulkBar count={sel.chosen.length} onClear={sel.clear} testId="crm-bulk">
             <Select value="" onValueChange={(stage) => withLostReason(stage, (reason) => runBulk("change_stage", { stage, ...reason }))}>
@@ -181,7 +195,7 @@ export default function CrmOpportunities() {
 
           {listsError && <p role="alert" className="p-3 text-xs text-destructive">{t("crm:lists.unavailable")}</p>}
           {loading ? <p className="p-3 text-xs text-muted-foreground">{t("crm:opportunities.loading")}</p>
-            : view === "list" ? <OpportunityList rows={visible} sel={sel} currency={base} scope={[search, conversion, state, stage, owner].join("|")} empty={t(opps.length ? "crm:opportunities.no_match" : "crm:opportunities.empty")} ordered={ordered} onOpen={open} tools={(rows) => <div className="px-3 pb-2">{exporter(rows)}</div>} />
+            : view === "list" ? <OpportunityList rows={visible} sel={sel} currency={base} scope={[search, conversion, state, stage, close, owner, reason, from, to].join("|")} empty={t(opps.length ? "crm:opportunities.no_match" : "crm:opportunities.empty")} ordered={ordered} onOpen={open} tools={(rows) => <div className="px-3 pb-2">{exporter(rows)}</div>} />
             : <div className="px-3 pb-3">
               {visible.length === 0 && <p className="pb-3 text-center text-xs text-muted-foreground">{t(opps.length ? "crm:opportunities.no_match" : "crm:opportunities.empty")}</p>}
               <OpportunityBoard rows={visible} sel={sel} currency={base} canEdit={perms.canEdit} ordered={ordered} onOpen={open} onMove={move} />
