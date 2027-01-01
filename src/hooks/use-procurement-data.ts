@@ -438,10 +438,12 @@ export function useProcurementSLA() {
   return useQuery({
     queryKey: ["procurement-sla"],
     queryFn: async () => {
-      if (isApiEnabled()) return apiGet<any[]>(`${P}/sla`);
+      // La date de commande n'a pas d'heure : une commande du jour même donnerait un délai négatif. Un délai commence à zéro.
+      const zero = (rows: any[]) => rows.map((r) => ({ ...r, ...Object.fromEntries(["pr_cycle_hours", "pr_to_po_hours", "po_to_gr_days", "gr_to_ap_days"].map((k) => [k, r[k] == null ? null : Math.max(0, Number(r[k]))])) }));
+      if (isApiEnabled()) return zero(await apiGet<any[]>(`${P}/sla`));
       const { data, error } = await supabase.from("procurement_sla_view" as any).select("*").order("po_date", { ascending: false }).limit(200);
       if (error) throw error;
-      return (data ?? []) as any[];
+      return zero((data ?? []) as any[]);
     },
   });
 }

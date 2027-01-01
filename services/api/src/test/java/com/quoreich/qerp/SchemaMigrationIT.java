@@ -187,6 +187,8 @@ class SchemaMigrationIT {
   /** V18 — paramétrage comptable : référentiels et comptes de comptabilisation par société. */
   private static final Set<String> TABLES_AJOUTEES =
       Set.of(
+          // V660 — portail fournisseur.
+          "purchase_portal_settings", "purchase_portal_submissions",
           // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "import_file_adjustments", "import_file_adjustment_lines",
           // V656 — suivi automatique des conteneurs.
@@ -477,6 +479,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          // V660 — portail fournisseur.
+          "purchase_portal_settings_read", "purchase_portal_settings_save", "purchase_portal_access_read", "purchase_portal_invite", "purchase_portal_revoke", "purchase_portal_decide", "purchase_portal_invited", "purchase_portal_code", "purchase_portal_open", "purchase_portal_call", "purchase_portal_document",
           // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "purchase_receipts_uninvoiced", "procurement_ledger_reconciliation", "import_cost_duplicates", "resolve_import_cost_duplicate", "allocate_import_adjustments", "import_costs_from_ap_credit_note", "import_files_to_allocate", "guard_receipt_cost", "freeze_receipt_cost", "po_line_receipt_cost", "purchase_document_entries",
           // V656 — suivi automatique des conteneurs.
@@ -1130,6 +1134,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_AJOUTEES =
       Set.of(
+          // V660 — portail fournisseur.
+          "purchase_portal_settings/Lecture société", "purchase_portal_submissions/Lecture habilitée",
           // V690 à V695 — réceptions non facturées, frais d'import, cours de réception (audit 85).
           "import_file_adjustments/Lecture société", "import_file_adjustment_lines/Lecture société",
           "profiles/Second facteur donné", "notification_preferences/Second facteur donné", // V701

@@ -97,6 +97,8 @@ public class SecurityConfig {
               auth.requestMatchers(HttpMethod.GET, "/api/v1/realtime").permitAll();
               // Suivi par un prestataire (V134) : adresse propre à la société, le jeton aléatoire est vérifié par la base.
               auth.requestMatchers(HttpMethod.POST, "/api/v1/tracking-webhook/*").permitAll();
+              // Portail fournisseur (V660) : lien personnel, code à usage unique puis session, tous vérifiés par la base.
+              auth.requestMatchers(HttpMethod.POST, "/api/v1/supplier-portal/*").permitAll();
               if (posteDeDeveloppement) {
                 auth.requestMatchers("/v3/api-docs", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html")
                     .permitAll();

@@ -5,7 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.hoisted(() => { vi.stubEnv("VITE_QERP_API_URL", "http://api.test"); });
 
-import { apiDownloadFile, apiGet } from "../client";
+import { apiDelete, apiDownloadFile, apiGet } from "../client";
 
 const respond = (status: number, body?: unknown) =>
   vi.spyOn(globalThis, "fetch").mockResolvedValue(
@@ -18,6 +18,12 @@ afterEach(() => {
 });
 
 describe("client API — messages d'erreur", () => {
+  it("une suppression réussie sans corps n'est pas une erreur, en 204 comme en 200", async () => {
+    respond(200); await expect(apiDelete("/x")).resolves.toBeUndefined();
+    respond(204); await expect(apiDelete("/x")).resolves.toBeUndefined();
+    respond(200, { deleted: 1 }); await expect(apiDelete("/x")).resolves.toEqual({ deleted: 1 });
+  });
+
   it("affiche tel quel un refus rédigé par l'API", async () => {
     respond(422, { error: "Code TVA inconnu ou inactif dans la société (ligne 1)" });
     await expect(apiGet("/x")).rejects.toMatchObject({ status: 422, message: "Code TVA inconnu ou inactif dans la société (ligne 1)" });

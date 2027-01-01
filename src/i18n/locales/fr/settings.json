@@ -181,7 +181,7 @@
     "deleted": "Seuil supprimé",
     "title": "Seuils d'approbation",
     "intro": "À la soumission, la pièce parcourt les niveaux du plus petit plafond au plus grand, jusqu'à celui qui couvre son montant (plafond vide = dernier niveau). Sans aucun seuil, un seul niveau L1 s'applique.",
-    "who": "Qui peut approuver un niveau : droits du catalogue « approve_l1 » à « approve_l{{max}} ».",
+    "who": "Chaque niveau a son droit, du niveau 1 au niveau {{max}} : par exemple « Approuver un achat (niveau 1) ». Donnez-le dans Paramètres → Rôles et autorisations.",
     "expense_author": "L'auteur d'une note ne l'approuve jamais.",
     "table": "Niveaux et seuils d’approbation",
     "level": "Niveau",
@@ -198,7 +198,11 @@
     "ceiling_input": "Plafond (vide = sans)",
     "approver_ph": "Directeur financier",
     "add": "Ajouter le niveau",
-    "reserved": "Modification réservée au droit « {{right}} »."
+    "reserved": "Modification réservée au droit « {{right}} ».",
+    "edit": "Modifier",
+    "edit_label": "Modifier le niveau {{level}}",
+    "save": "Enregistrer le niveau",
+    "cancel": "Annuler"
   },
   "capabilities": {
     "title": "Fonctionnalités par module",
@@ -305,6 +309,7 @@
     "max_label": "Durée maximale (jours)",
     "created": "Délégation enregistrée",
     "revoked": "Délégation retirée",
-    "saved": "Réglage enregistré"
+    "saved": "Réglage enregistré",
+    "past": "Délégations terminées ou retirées ({{count}})"
   }
 }

@@ -16,7 +16,7 @@ function LanguageButtons({ className, allowed, busy, onChoose }: SwitchProps) {
       <Languages aria-hidden="true" className="ml-1 size-3.5 text-muted-foreground" />
       {allowed.map((language) => (
         <Button variant="ghost" key={language} type="button" lang={language} aria-pressed={current === language}
-          aria-label={t(`language.${language}`)} title={t("language.switch_to", { language: t(`language.${language}`) })}
+          aria-label={`${language.toUpperCase()} ${t(`language.${language}`)}`} title={t("language.switch_to", { language: t(`language.${language}`) })}
           disabled={busy} data-testid={`language-${language}`}
           onClick={() => { if (language !== current) onChoose(language); }}
           className={cn("min-h-8 min-w-9 rounded px-2 text-xs font-medium uppercase focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",

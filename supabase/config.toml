@@ -28,3 +28,7 @@ verify_jwt = false
 [functions.sso]
 # Connexion : publique par nature ; les actions d'un membre vérifient son jeton dans la fonction.
 verify_jwt = false
+
+[functions.supplier-portal]
+# Fournisseur sans compte : lien, code à usage unique et session, vérifiés par la base.
+verify_jwt = false

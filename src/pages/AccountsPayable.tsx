@@ -62,7 +62,7 @@ export default function AccountsPayable() {
 
   return (
     <PageShell>
-      <Breadcrumb items={[{ label: tr("receivables:common.finance"), href: "/" }, { label: L("title"), href: "/payables" }, { label: L("crumb") }]} />
+      <Breadcrumb items={[{ label: tr("payables:reporting.breadcrumb_finance"), href: "/" }, { label: L("title"), href: "/payables" }, { label: L("crumb") }]} />
       <PageHeader title={L("title")} />
       <GuidanceBanner title={L("title")} description={L("banner")} />
       {error && <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-xs text-destructive">{tr("receivables:common.unavailable", { message: error.message })}</p>}
@@ -81,7 +81,7 @@ export default function AccountsPayable() {
           <PriorityCard icon={<FileWarning className="h-4 w-4 text-destructive" />} title={L("waiting")} count={waiting.length} empty={L("no_waiting")} to="/payables/transactions" action={L("see_invoices")}>
             {waiting.slice(0, 5).map((i) => (
               <div key={i.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <div className="min-w-0"><p className="truncate text-sm font-medium">{i.supplier?.name ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{i.invoice_number}</p></div>
+                <div className="min-w-0"><p className="break-words text-sm font-medium">{i.supplier?.name ?? "—"}</p><p className="break-words text-xs text-muted-foreground">{i.invoice_number}</p></div>
                 <div className="text-right"><p className="text-sm font-medium tabular-nums">{fmt(i.total)}</p><p className="text-[10px] text-muted-foreground">{formatDate(i.invoice_date)}</p></div>
               </div>
             ))}
@@ -89,7 +89,7 @@ export default function AccountsPayable() {
           <PriorityCard icon={<CalendarClock className="h-4 w-4 text-primary" />} title={L("upcoming")} count={upcoming.length} empty={L("no_upcoming")} to="/payables/payment-planning" action={L("plan")}>
             {upcoming.slice(0, 5).map((d) => (
               <div key={`${d.document_id}|${d.due_date}`} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <div className="min-w-0"><p className="truncate text-sm font-medium">{d.supplier_name ?? "—"}</p><p className="truncate text-xs text-muted-foreground">{d.document_number}</p></div>
+                <div className="min-w-0"><p className="break-words text-sm font-medium">{d.supplier_name ?? "—"}</p><p className="break-words text-xs text-muted-foreground">{d.document_number}</p></div>
                 <div className="text-right"><p className="text-sm font-medium tabular-nums">{fmt(d.outstanding)}</p><p className="text-[10px] text-muted-foreground">{formatDate(d.due_date)}</p></div>
               </div>
             ))}
@@ -97,7 +97,7 @@ export default function AccountsPayable() {
           <PriorityCard icon={<AlertTriangle className="h-4 w-4 text-destructive" />} title={L("late")} count={late.length} empty={L("no_late")} to="/payables/reporting" action={L("see_aging")}>
             {late.slice(0, 5).map((s) => (
               <div key={s.id} className="flex items-center justify-between gap-2 px-3 py-2.5">
-                <div className="min-w-0"><p className="truncate text-sm font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{L("invoices_count", { count: s.count })}</p></div>
+                <div className="min-w-0"><p className="break-words text-sm font-medium">{s.name}</p><p className="text-xs text-muted-foreground">{L("invoices_count", { count: s.count })}</p></div>
                 <div className="text-right"><p className="text-sm font-medium tabular-nums">{fmt(s.amount)}</p><p className="text-[10px] font-medium text-destructive">{s.days} {L("days")}</p></div>
               </div>
             ))}

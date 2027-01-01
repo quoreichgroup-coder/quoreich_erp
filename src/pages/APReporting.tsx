@@ -23,13 +23,13 @@ import { lazyValue } from "@/i18n/lazy-value";
 import { formatDate, formatNumber } from "@/lib/locale-format";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import { APReconciliation } from "@/components/APReconciliation";
-import { useAPAging, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
+import { useAPAging, useAPGeneralSettings, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { expenseAnalysis, weeklyPaymentForecast, type ExpenseRow } from "@/lib/ap-reporting";
 import { Input } from "@/components/ui/input";
 import { payableInstallments } from "@/lib/ap-payment-planning";
 import { useOpenInstallments } from "@/hooks/use-ap-payments";
-import { supplierPaymentPerformance } from "@/lib/ap-supplier-performance";
+import { onTimeThresholds, supplierPaymentPerformance } from "@/lib/ap-supplier-performance";
 import { agingBySupplier, agingLabels, agingTotals, DEFAULT_AGING_LIMITS, parseAgingLimits } from "@/lib/ap-aging";
 import { useReportTemplates, useSaveReportTemplate, useDeleteReportTemplate } from "@/hooks/use-ar-data";
 
@@ -109,8 +109,10 @@ export default function APReporting() {
   const labels = useMemo(() => agingLabels(limits), [limits, i18n.language]);
   const agingData = useMemo(() => labels.map((bucket, i) => ({ bucket, amount: agingSum.buckets[i] })), [labels, agingSum]);
 
+  const { data: apSettings } = useAPGeneralSettings();
+  const onTime = useMemo(() => onTimeThresholds(apSettings as any), [apSettings]);
   // GAP-019 : date de règlement (V392) contre échéance enregistrée (V390), pas « aujourd'hui ».
-  const supplierStats = useMemo(() => supplierPaymentPerformance(invoices), [invoices]);
+  const supplierStats = useMemo(() => supplierPaymentPerformance(invoices, onTime), [invoices, onTime]);
 
   // GAP-020 : semaine repérée par son lundi et son année (factures approuvées restant dues seulement).
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -185,7 +187,7 @@ export default function APReporting() {
             <ResponsiveContainer width="100%" height={260}>
               <PieChart>
                 <Pie data={agingData} dataKey="amount" nameKey="bucket" cx="50%" cy="50%" outerRadius={90}
-                  label={({ bucket, percent }) => `${bucket} ${formatNumber(percent ?? 0, { style: "percent", maximumFractionDigits: 0 })}`}>
+                  label={({ bucket, percent }) => (percent ? `${bucket} ${formatNumber(percent, { style: "percent", maximumFractionDigits: 0 })}` : null)} labelLine={false}>
                   {agingData.map((_, i) => <Cell key={i} fill={COLORS[i % COLORS.length]} />)}
                 </Pie>
                 <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} />
@@ -230,8 +232,8 @@ export default function APReporting() {
               { key: "on_time", label: tr("payables:reporting.col_on_time"), text: (s) => (s.onTimeRate === null ? null : String(s.onTimeRate)), sort: (s) => s.onTimeRate,
                 cell: (s) => s.onTimeRate === null ? <span className="text-muted-foreground">—</span> : (
                   <div className="flex min-w-24 items-center gap-2">
-                    <Progress value={s.onTimeRate} className={cn("h-1.5", s.onTimeRate < 70 ? "[&>div]:bg-destructive" : s.onTimeRate < 90 ? "[&>div]:bg-warning" : "")} />
-                    <span className={cn("text-[10px] tabular-nums", s.onTimeRate < 70 ? "text-destructive" : "")}>{formatNumber(s.onTimeRate / 100, { style: "percent", maximumFractionDigits: 0 })}</span>
+                    <Progress value={s.onTimeRate} className={cn("h-1.5", s.onTimeRate < onTime.alert ? "[&>div]:bg-destructive" : s.onTimeRate < onTime.good ? "[&>div]:bg-warning" : "")} />
+                    <span className={cn("text-[10px] tabular-nums", s.onTimeRate < onTime.alert ? "text-destructive" : "")}>{formatNumber(s.onTimeRate / 100, { style: "percent", maximumFractionDigits: 0 })}</span>
                   </div>) },
               { key: "status", label: tr("payables:reporting.col_status"), filter: "values", text: statusLabel, cell: (s) => s.status === "none"
                 ? <span className="text-muted-foreground">{statusLabel(s)}</span>

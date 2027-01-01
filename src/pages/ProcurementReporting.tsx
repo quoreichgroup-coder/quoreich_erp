@@ -105,7 +105,7 @@ export default function ProcurementReporting() {
                 <CardContent className="p-4 pt-0">
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={r.byMonth}><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                      <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" /><YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
+                      <XAxis dataKey="label" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" /><YAxis tick={{ fontSize: 11 }} tickFormatter={(v: number) => formatNumber(v, { notation: "compact", maximumFractionDigits: 1 })} stroke="hsl(var(--muted-foreground))" />
                       <Tooltip formatter={(v: number) => `${fmt(v)} ${base}`} contentStyle={tip} /><Bar dataKey="amount" name={t("shared.amount")} fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
