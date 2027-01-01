@@ -24,7 +24,7 @@ export interface MfaStatus {
 }
 
 export type AccessRefusal = "suspended" | "closed" | "idle" | "sso_expired" | "sso_required";
-export interface SsoChoice { code: string; label: string; provider: "microsoft" | "google" | "other" }
+export interface SsoChoice { code: string; label: string; provider: "microsoft" | "google" | "other" | "saml" }
 export interface DeviceSession { id: string; created_at: string; last_at: string; ip: string | null; user_agent: string | null; current: boolean }
 export type LogKind = "alerts" | "changes";
 export interface SecurityEvent {

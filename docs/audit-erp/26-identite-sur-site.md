@@ -241,6 +241,22 @@ fonction `sso` (nuage). Les fonctions SQL `sso_*` ne sont ouvertes qu'à elles.
 Tests : `SsoIT` (vrai serveur HTTPS en mémoire, réponses falsifiées), `OidcProviderTest`, `sso-oidc.test.ts`, `Sso.test.tsx`,
 `connexion-entreprise.spec.ts`. **Pas essayé** : de vrais annuaires Microsoft et Google, ni la fonction du nuage déployée. À suivre : SAML.
 
+## 2 nonies. SAML 2.0 (V800, lot F étape 3, 1er janvier 2027) — sur site et nuage
+
+Guide : `docs/guides/connexion-saml.md`. Mêmes règles que le § 2 octies (code de la société, identifiant permanent, durée de session, mot de passe
+QERP refusé aux membres rattachés) ; ce qui change :
+
+- **Parcours.** Demande par redirection, réponse par formulaire au serveur (`/auth/v1/sso/acs/<connexion>`, ou `<fonction sso>/acs/<connexion>`), qui la
+  vérifie sans rien ouvrir : elle repart chiffrée, pour deux minutes, vers `/sso/<connexion>`. Seul l'onglet qui a fait la demande la termine : la
+  réponse signée reprend le numéro de sa demande, et il en garde la preuve. Une réponse ne sert qu'une fois (`sso_use`).
+- **Rien n'est lu hors de ce qui est signé.** La signature est vérifiée avec le certificat des réglages, jamais celui de la réponse ; le texte signé est
+  relu à part, et lui seul donne la personne. Forme unique admise : une référence à l'élément lui-même, RSA et SHA-256 ou 512. DTD refusée.
+- **Certificat réglé par un administrateur seulement** : qui le remplace peut entrer au nom de tous. Il se renouvelle sans arrêter la connexion.
+- **Réponse non demandée** (clic dans le portail de l'entreprise) : elle n'ouvre rien et mène à la page de connexion, code rempli.
+- **Jumelles.** `SamlProvider` (Java) et `supabase/functions/sso/saml.ts` jouent les mêmes cas, attaques comprises : `saml-cases.json`.
+
+Limites : pas de déconnexion commune, pas de demande signée ni d'assertion chiffrée. Non essayé avec un vrai fournisseur.
+
 ## 2 quinquies. Courriels de compte et protections du navigateur (V730, lot E, 1er janvier 2027)
 
 **Courriels (sur site).** Actifs dès que `QERP_SMTP_*` et l'adresse publique `QERP_PUBLIC_URL` sont réglés (à défaut, la première

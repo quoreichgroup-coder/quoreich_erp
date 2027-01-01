@@ -183,3 +183,43 @@ test("réglage par l'administrateur : secret jamais relu, adresse de retour et c
   await expect(card.getByText("ABCDE-12345")).toBeVisible();
   await expect(card.getByRole("button", { name: "Copier le lien de connexion" })).toBeVisible();
 });
+
+test("SAML : adresses à déclarer, métadonnées chargées depuis un fichier, certificat bientôt expiré signalé, lisible au téléphone", async ({ page, context }) => {
+  const saved: Record<string, unknown>[] = [];
+  const connection = { id: "c-2", kind: "saml", label: "Portail", enabled: false, members: 0, tested: false, ldap: null, sso: null as object | null };
+  await context.route("**/functions/v1/sso", route => {
+    const b = route.request().postDataJSON();
+    if (b.action === "setup") return route.fulfill({ json: { available: true, redirect_uri: "https://erp.exemple.com/sso/", acs_uri: "https://api.exemple.com/acs/", issuers: [] } });
+    saved.push(b);
+    Object.assign(connection, { tested: true, sso: { provider: "saml", issuer: "http://idp.exemple.com/trust", client_id: null, hosted_domain: null, login_code: "ABCDE12345", session_hours: 12, required_for_members: true, auto_create: false, default_role_id: null, id_attribute: b.id_attribute, certificates_until: new Date(Date.now() + 10 * 86_400_000).toISOString() } });
+    return route.fulfill({ json: { saved: true } });
+  });
+  await context.route("**/rest/v1/rpc/enterprise_connections*", route => route.fulfill({ json: [connection] }));
+  await context.route("**/rest/v1/rpc/my_access*", route => route.fulfill({ json: { roles: ["admin"], permissions: ["security.enterprise_login"] } }));
+  await context.route("**/rest/v1/rpc/security_settings*", route => route.fulfill({ json: { enabled: true, mfa_policy: "privileged", idle_minutes: 30, alerts_enabled: true, members: [] } }));
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.goto("/settings?tab=security");
+  await expect(page.getByRole("button", { name: "Ajouter une connexion SAML" })).toBeVisible();
+  const card = page.getByRole("region", { name: "Portail" });
+  await card.getByRole("button", { name: "Réglages" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("https://erp.exemple.com/sso/c-2")).toBeVisible();
+  await expect(dialog.getByText("https://api.exemple.com/acs/c-2")).toBeVisible();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Télécharger ces informations (XML)" }).click();
+  expect((await download).suggestedFilename()).toBe("qerp-saml.xml");
+  await dialog.getByLabel("Ou choisissez le fichier").setInputFiles({ name: "idp.xml", mimeType: "text/xml", buffer: Buffer.from("<md:EntityDescriptor/>") });
+  await expect(dialog.getByLabel("Métadonnées du fournisseur (XML)")).toHaveValue("<md:EntityDescriptor/>");
+  await dialog.getByLabel("Identifiant des personnes").click();
+  await page.getByRole("option", { name: "Un autre attribut" }).click();
+  await dialog.getByLabel("Nom exact de l’attribut").fill("uid");
+  await readable(page, "[role=dialog]");
+  await dialog.getByRole("button", { name: "Enregistrer" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(saved[0]).toMatchObject({ action: "save", connection: "c-2", provider: "saml", metadata: "<md:EntityDescriptor/>", id_attribute: "uid", session_hours: 12 });
+  await expect(card.getByText(/Le certificat du fournisseur expire le/)).toBeVisible();
+  await readable(page);
+  await card.getByRole("button", { name: "Réglages" }).click();
+  await expect(dialog.getByText(/Fournisseur enregistré : http:\/\/idp\.exemple\.com\/trust/)).toBeVisible();
+  await expect(dialog.getByLabel("Nouvelles métadonnées du fournisseur (XML)")).toHaveValue("");
+});

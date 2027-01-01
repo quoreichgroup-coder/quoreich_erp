@@ -342,7 +342,7 @@
     "realm": "Domain"
   },
   "sso": {
-    "title": "Sign in with Microsoft or Google",
+    "title": "Sign in with Microsoft, Google or SAML",
     "description": "Your members open QERP with their company account. QERP never sees their password.",
     "empty": "No connection yet.",
     "add": "Add a connection",
@@ -425,7 +425,32 @@
       "cancelled": "You left before signing in was complete.",
       "other_account": "This is not the account of the locked page. Choose the same account, or leave the session.",
       "not_configured": "Company sign-in is not installed here. Ask the person who runs QERP.",
-      "taken": "This company account is already linked to another QERP account."
+      "taken": "This company account is already linked to another QERP account.",
+      "encrypted": "The provider encrypts its response. Your administrator must turn off assertion encryption there.",
+      "identifier": "The provider does not send a permanent identifier for this person. Your administrator must check “Identifier of people” in the settings.",
+      "again": "For security, sign in again with your provider before linking your account: sign out of your company account, then start again."
+    },
+    "saml": {
+      "add": "Add a SAML connection",
+      "settings_help": "First give QERP’s addresses to your provider, then paste its metadata here.",
+      "give": "To register with your provider, exactly as shown:",
+      "entity": "QERP identifier (Entity ID, audience)",
+      "acs": "Response address (ACS)",
+      "download": "Download this information (XML)",
+      "current": "Saved provider: {{issuer}}. Certificate valid until {{date}}.",
+      "admin_only": "Only an administrator changes the provider, its certificate and the identifier of people.",
+      "metadata": "Provider metadata (XML)",
+      "metadata_replace": "New provider metadata (XML)",
+      "metadata_help": "The file your provider calls “federation metadata” or “IdP metadata”. It holds its address and certificate.",
+      "metadata_keep": "Leave empty to keep the saved provider. Paste the new one before the certificate expires: sign-in continues without interruption.",
+      "file": "Or choose the file",
+      "identifier": "Identifier of people",
+      "identifier_nameid": "Permanent SAML identifier (persistent NameID)",
+      "identifier_microsoft": "Microsoft Entra object identifier",
+      "identifier_other": "Another attribute",
+      "identifier_help": "QERP recognises each person by this identifier, which must never change or be reused. An e-mail address is refused.",
+      "attribute": "Exact attribute name",
+      "expiring": "The provider’s certificate expires on {{date}}. Paste its new metadata in the settings before that day."
     }
   }
 }

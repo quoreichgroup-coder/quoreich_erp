@@ -8,14 +8,16 @@ import { setRecoveryUser } from "@/lib/auth-link";
 import { mfaStatus, type SsoChoice } from "@/lib/mfa";
 
 /**
- * Connexion avec le compte Microsoft, Google ou un autre fournisseur de l'entreprise (V780). Sur site, l'API Java ; dans le nuage, la
+ * Connexion avec le compte Microsoft, Google (V780), SAML (V800) ou un autre fournisseur de l'entreprise. Sur site, l'API Java ; dans le nuage, la
  * fonction « sso ». Le fournisseur renvoie le navigateur sur la page /sso avec un code, que seul cet onglet peut utiliser (PKCE).
  */
 export interface SsoSettings {
-  provider: SsoChoice["provider"]; issuer: string; client_id: string; hosted_domain: string | null; login_code: string; session_hours: number | null;
+  provider: SsoChoice["provider"]; issuer: string; client_id: string | null; hosted_domain: string | null; login_code: string; session_hours: number | null;
   required_for_members: boolean; auto_create: boolean; default_role_id: string | null;
+  /** SAML : attribut de l'identifiant permanent (`null` : NameID) et fin de validité du certificat. */
+  id_attribute?: string | null; certificates_until?: string | null;
 }
-export interface SsoSetup { available: boolean; redirect_uri: string; issuers: string[] }
+export interface SsoSetup { available: boolean; redirect_uri: string; acs_uri?: string; issuers: string[] }
 export interface OwnSso { id: string; label: string; provider: SsoChoice["provider"]; required: boolean; linked: boolean }
 export interface SsoPerson { name: string | null; email: string | null; linked: boolean; creatable: boolean }
 type Finished = { purpose: "test"; person: SsoPerson } | { purpose: "link" }
@@ -50,8 +52,8 @@ async function call<T>(action: string, body: Record<string, unknown> = {}, as?: 
 }
 
 export const ssoSetup = () => call<SsoSetup>("setup");
-/** `client_secret` absent : inchangé. `directory` : identifiant de l'annuaire Microsoft. */
-export const saveSso = (connection: string, settings: Omit<SsoSettings, "login_code" | "issuer"> & { issuer?: string; directory?: string; client_secret?: string }) =>
+/** `client_secret`, `metadata` (SAML) absents : inchangés. `directory` : identifiant de l'annuaire Microsoft. */
+export const saveSso = (connection: string, settings: Omit<SsoSettings, "login_code" | "issuer" | "certificates_until"> & { issuer?: string; directory?: string; client_secret?: string; metadata?: string }) =>
   call<unknown>("save", { connection, ...settings });
 export async function ownSso(): Promise<OwnSso[]> {
   const { data, error } = await moduleRpc("identity/mfa", "sso_own");
@@ -60,20 +62,44 @@ export async function ownSso(): Promise<OwnSso[]> {
   return (data as OwnSso[] | null) ?? [];
 }
 
+/** Microsoft envoie toujours l'identifiant permanent de la personne sous ce nom. */
+export const MICROSOFT_ID = "http://schemas.microsoft.com/identity/claims/objectidentifier";
+/** `identifier` : d'où vient l'identifiant permanent ; `attribute` : nom choisi pour « autre ». */
+export interface SamlDraft { metadata: string; identifier: "nameid" | "microsoft" | "other"; attribute: string }
+export const samlDraft = (saved?: SsoSettings | null): SamlDraft => ({
+  metadata: "", identifier: !saved?.id_attribute ? "nameid" : saved.id_attribute === MICROSOFT_ID ? "microsoft" : "other", attribute: saved?.id_attribute && saved.id_attribute !== MICROSOFT_ID ? saved.id_attribute : "",
+});
+export const samlSettings = (d: SamlDraft) => ({
+  id_attribute: d.identifier === "nameid" ? null : d.identifier === "microsoft" ? MICROSOFT_ID : d.attribute.trim(), ...(d.metadata.trim() ? { metadata: d.metadata.trim() } : {}),
+});
+/** Métadonnées de QERP, à charger chez un fournisseur SAML au lieu de recopier les deux adresses. */
+export function serviceMetadata(entity: string, acs: string): string {
+  const text = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${text(entity)}">
+  <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">
+    <md:NameIDFormat>urn:oasis:names:tc:SAML:2.0:nameid-format:persistent</md:NameIDFormat>
+    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${text(acs)}" index="0" isDefault="true"/>
+  </md:SPSSODescriptor>
+</md:EntityDescriptor>
+`;
+}
+
 // ─── Aller chez le fournisseur ───
 const PENDING = "qerp-sso";
 const LAST = "qerp-sso-company";
-interface Pending { state: string; verifier: string; from: string; connection: SsoChoice & { id: string }; resume: boolean }
+/** `state` : ce que la réponse doit reprendre ; `sealed` (SAML) : la demande chiffrée, trop longue pour voyager par le fournisseur. */
+interface Pending { state: string; sealed?: string; verifier: string; from: string; connection: SsoChoice & { id: string }; resume: boolean }
 
 const base64url = (data: Uint8Array) => btoa(String.fromCharCode(...data)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const challengeOf = async (verifier: string) => base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
 
 async function leave(action: "start" | "test" | "link", body: Record<string, unknown>, from: string, resume = false): Promise<void> {
   const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
-  const { url, connection } = await call<{ url: string; connection: SsoChoice & { id: string } }>(action, { ...body, challenge: await challengeOf(verifier) });
+  const { url, state, connection } = await call<{ url: string; state?: string; connection: SsoChoice & { id: string } }>(action, { ...body, challenge: await challengeOf(verifier) });
   const target = new URL(url);
   if (target.protocol !== "https:") throw new SsoError("sso_unavailable");
-  sessionStorage.setItem(PENDING, JSON.stringify({ state: target.searchParams.get("state") ?? "", verifier, from, connection, resume } satisfies Pending));
+  sessionStorage.setItem(PENDING, JSON.stringify({ state: target.searchParams.get(state ? "RelayState" : "state") ?? "", sealed: state, verifier, from, connection, resume } satisfies Pending));
   window.location.assign(url);
 }
 export const signInWithCompany = (code: string, from = "/", resume = false) => leave("start", { code }, from, resume);
@@ -114,8 +140,10 @@ export async function finishSso(pending: Pending, answer: URLSearchParams, at: s
   // `at` : connexion désignée par l'adresse de retour. La réponse d'un fournisseur ne va jamais à un autre.
   if (answer.get("state") !== pending.state || at !== pending.connection.id) throw new SsoError("sso_state");
   // Le texte du fournisseur n'est pas affiché : n'importe qui peut fabriquer cette adresse.
-  if (!code) throw new SsoError(answer.get("error") === "access_denied" ? "sso_cancelled" : "sso_refused");
-  const done = await call<Finished>("finish", { connection: at, code, state: pending.state, verifier: pending.verifier, iss: answer.get("iss") ?? undefined });
+  const refusal = answer.get("error") ?? "";
+  // Motifs que notre propre serveur ajoute, pour une réponse SAML.
+  if (!code) throw new SsoError(refusal === "access_denied" ? "sso_cancelled" : ["encrypted", "identifier", "unavailable"].includes(refusal) ? `sso_${refusal}` : "sso_refused");
+  const done = await call<Finished>("finish", { connection: at, code, state: pending.sealed ?? pending.state, verifier: pending.verifier, iss: answer.get("iss") ?? undefined });
   if (done.purpose !== "login") return done;
   const { data: { session: current } } = await supabase.auth.getSession();
   const { createClient } = await import("@supabase/supabase-js");

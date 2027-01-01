@@ -19,7 +19,7 @@
    `ldaps` (636) ou `ldap` avec StartTLS (389). Plusieurs sociétés : `<id de société>=serveur` pour chacune. Le reste se règle dans Paramètres → Sécurité des accès. Avant d'activer, essayer avec une
    personne présente, une personne désactivée et une personne hors du groupe exigé.
 9. **« Se connecter avec Windows » (facultatif).** Suivre `docs/guides/installer-connexion-windows.md`.
-10. **Microsoft ou Google (facultatif).** Suivre `docs/guides/connexion-microsoft-google.md`, partie 5.
+10. **Microsoft ou Google (facultatif).** Suivre `docs/guides/connexion-microsoft-google.md`, partie 5 (SAML : `docs/guides/connexion-saml.md`).
 
 ## Nuage (Supabase)
 

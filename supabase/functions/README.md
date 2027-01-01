@@ -53,6 +53,8 @@ Filtrer les logs avec `search="audit"` pour ne voir que la piste d'audit.
 
 - **Auth.** `verify_jwt = false` : `start` et `finish` sont publiques, comme toute connexion ; les autres actions vérifient le jeton, puis le droit avec
   les droits de l'appelant.
+- **SAML (V800).** Le navigateur envoie la réponse du fournisseur à `sso/acs/<connexion>` ; la fonction la vérifie (`saml.ts`, `xml.ts`) et renvoie vers
+  `/sso/<connexion>`. Aucun appel au fournisseur.
 - **Secrets.** `QERP_SSO_KEY` (32 octets en base64), `QERP_PUBLIC_URL`, `QERP_SSO_ISSUERS` (facultatif). Absents : 424 `sso_not_configured`.
 - **Diagnostic.** Le motif d'un refus est dans le journal (`sso refused signature : …`), jamais dans la réponse. `sso_secret` : secret expiré chez le
   fournisseur. Guide : `docs/guides/connexion-microsoft-google.md`.
