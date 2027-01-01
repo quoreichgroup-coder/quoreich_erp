@@ -10511,49 +10511,6 @@
       }
     },
     "/api/v1/procurement/replenishment-rules" : {
-      "get" : {
-        "tags" : [ "Approvisionnement" ],
-        "summary" : "Règles de réapprovisionnement par article",
-        "operationId" : "listReplenishmentRules",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      },
       "post" : {
         "tags" : [ "Approvisionnement" ],
         "summary" : "Créer une règle de réapprovisionnement",
@@ -38711,6 +38668,51 @@
       "get" : {
         "tags" : [ "stock-types-controller" ],
         "operationId" : "reservations",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/replenishment-rules" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Règles de réapprovisionnement par article",
+        "operationId" : "listReplenishmentRules",
         "responses" : {
           "200" : {
             "description" : "OK",

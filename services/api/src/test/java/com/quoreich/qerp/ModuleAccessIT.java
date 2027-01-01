@@ -109,6 +109,8 @@ class ModuleAccessIT {
         + "INSERT INTO erp_role_permissions(role_id,permission_code) VALUES ('" + CUSTOM_ROLE + "','inventory.export');"
         + "INSERT INTO user_role_assignments(user_id,role_id,tenant_id) VALUES ('" + CUSTOM + "','" + CUSTOM_ROLE + "','" + A + "')");
     mvc.perform(get("/api/v1/inventory/items").with(jwt().jwt(b -> b.subject(CUSTOM)))).andExpect(status().isOk());
+    // La fiche article lit le seuil venu de sa règle sans ouvrir l'Approvisionnement.
+    mvc.perform(get("/api/v1/inventory/replenishment-rules").with(jwt().jwt(b -> b.subject(CUSTOM)))).andExpect(status().isOk());
     mvc.perform(get("/api/v1/crm/contacts").with(jwt().jwt(b -> b.subject(CUSTOM)))).andExpect(status().isForbidden());
     owner("DELETE FROM erp_role_permissions WHERE role_id='" + CUSTOM_ROLE + "'");
     mvc.perform(get("/api/v1/inventory/items").with(jwt().jwt(b -> b.subject(CUSTOM)))).andExpect(status().isForbidden());

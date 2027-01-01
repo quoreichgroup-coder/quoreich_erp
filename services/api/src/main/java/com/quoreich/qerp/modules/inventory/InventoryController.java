@@ -121,6 +121,15 @@ public class InventoryController {
         + " FROM public.item_locations l WHERE l.item_id = ?::uuid", id.toString());
   }
 
+  /** Référentiel des Stocks : la fiche article le lit sans le module Approvisionnement. */
+  @GetMapping("/replenishment-rules")
+  @Operation(operationId = "listReplenishmentRules", summary = "Règles de réapprovisionnement par article")
+  public JsonNode replenishmentRules() {
+    return sql.list("SELECT r.*, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = r.item_id) x) AS item,"
+        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = r.warehouse_id) x) AS warehouse"
+        + " FROM public.item_replenishment_rules r ORDER BY r.created_at, r.id");
+  }
+
   @GetMapping("/warehouses")
   @Operation(operationId = "listWarehouses", summary = "Entrepôts")
   public JsonNode warehouses() {

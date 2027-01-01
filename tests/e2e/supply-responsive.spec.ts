@@ -40,7 +40,7 @@ test.beforeEach(async ({ page }) => {
   await rights(page);
   const data: [string, string, unknown][] = [
     ["items", "inventory/items", items], ["warehouses", "inventory/warehouses", warehouses], ["suppliers", "ap/suppliers", suppliers],
-    ["supplier_items", "procurement/supplier-items", catalog], ["item_replenishment_rules", "procurement/replenishment-rules", rules],
+    ["supplier_items", "procurement/supplier-items", catalog], ["item_replenishment_rules", "inventory/replenishment-rules", rules],
     ["replenishment_rule_scope_view", "procurement/replenishment-rule-scope", projection], ["replenishment_proposals", "procurement/replenishment-proposals", proposals],
     ["purchase_order_followup_view", "procurement/followup", followup],
   ];

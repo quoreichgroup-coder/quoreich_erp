@@ -63,7 +63,7 @@ export function useDeleteSupplierItem() {
 
 export function useReplenishmentRules() {
   return useInventoryRows<any>({
-    key: "replenishment-rules", table: "item_replenishment_rules", endpoint: P + "/replenishment-rules",
+    key: "replenishment-rules", table: "item_replenishment_rules", endpoint: "/api/v1/inventory/replenishment-rules",
     select: "*, item:items(code, name, unit), warehouse:warehouses(code, name)",
     order: [["created_at"], ["id"]],
   });

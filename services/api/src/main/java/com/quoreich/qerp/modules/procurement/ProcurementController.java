@@ -668,14 +668,6 @@ public class ProcurementController {
     sql.delete("supplier_items", id);
   }
 
-  @GetMapping("/replenishment-rules")
-  @Operation(operationId = "listReplenishmentRules", summary = "Règles de réapprovisionnement par article")
-  public JsonNode rules() {
-    return sql.list("SELECT r.*, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = r.item_id) x) AS item,"
-        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = r.warehouse_id) x) AS warehouse"
-        + " FROM public.item_replenishment_rules r ORDER BY r.created_at, r.id");
-  }
-
   @PostMapping("/replenishment-rules")
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createReplenishmentRule", summary = "Créer une règle de réapprovisionnement")
