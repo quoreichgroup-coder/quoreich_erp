@@ -160,6 +160,16 @@ qerp:
     email-confirmation: ${QERP_IDENTITY_EMAIL_CONFIRMATION:true}
     email-notices: ${QERP_IDENTITY_EMAIL_NOTICES:true}
     email-link-minutes: ${QERP_IDENTITY_EMAIL_LINK_MINUTES:60}
+    # Annuaire LDAP / Active Directory : serveurs autorisés, séparés par des virgules (ad1.exemple.local,ad2.exemple.local). Ports
+    # 636 (ldaps) et 389 (ldap + StartTLS), ou hôte:port. Plusieurs sociétés sur l'installation : <id de société>=hôte pour chacune.
+    # Vide : connexion par annuaire indisponible. Le reste se règle dans l'application.
+    ldap-hosts: ${QERP_IDENTITY_LDAP_HOSTS:}
+    # Mots de passe faux transmis à l'annuaire, par personne, avant une pause : à garder sous le seuil de verrouillage de l'annuaire.
+    directory-attempts-per-person: ${QERP_IDENTITY_DIRECTORY_ATTEMPTS:4}
+    directory-attempt-minutes: ${QERP_IDENTITY_DIRECTORY_ATTEMPT_MINUTES:60}
+    # Départs : relecture des personnes rattachées, toutes les 15 minutes.
+    directory-check-enabled: ${QERP_IDENTITY_DIRECTORY_CHECK_ENABLED:true}
+    directory-check-delay-ms: ${QERP_IDENTITY_DIRECTORY_CHECK_DELAY_MS:900000}
 
 springdoc:
   api-docs:

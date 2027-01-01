@@ -34,6 +34,9 @@ public class IdentitySettings {
   private final int emailLinkMinutes;
   private final int emailsPerAddress;
   private final int emailsPerAccount;
+  private final java.util.List<LdapHost> ldapHosts;
+  private final int directoryAttempts;
+  private final int directoryAttemptMinutes;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -59,7 +62,10 @@ public class IdentitySettings {
       @Value("${qerp.identity.email-notices:true}") boolean emailNotices,
       @Value("${qerp.identity.email-link-minutes:60}") int emailLinkMinutes,
       @Value("${qerp.identity.emails-per-address:20}") int emailsPerAddress,
-      @Value("${qerp.identity.emails-per-account:3}") int emailsPerAccount) {
+      @Value("${qerp.identity.emails-per-account:3}") int emailsPerAccount,
+      @Value("${qerp.identity.ldap-hosts:}") String ldapHosts,
+      @Value("${qerp.identity.directory-attempts-per-person:4}") int directoryAttempts,
+      @Value("${qerp.identity.directory-attempt-minutes:60}") int directoryAttemptMinutes) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -83,6 +89,9 @@ public class IdentitySettings {
     this.emailLinkMinutes = Math.max(5, emailLinkMinutes);
     this.emailsPerAddress = Math.max(1, emailsPerAddress);
     this.emailsPerAccount = Math.max(1, emailsPerAccount);
+    this.ldapHosts = java.util.Arrays.stream(ldapHosts.split(",")).map(String::trim).filter(h -> !h.isEmpty()).map(LdapHost::parse).toList();
+    this.directoryAttempts = Math.max(1, directoryAttempts);
+    this.directoryAttemptMinutes = Math.max(1, directoryAttemptMinutes);
   }
 
   /** Adresse de QERP pour les liens des courriels : le réglage, sinon la première origine admise du client web. */
@@ -165,6 +174,45 @@ public class IdentitySettings {
 
   public String mfaKeyFile() {
     return mfaKeyFile;
+  }
+
+  /**
+   * Serveur d'annuaire autorisé par l'exploitant : {@code hôte}, {@code hôte:port}, ou {@code <id de société>=hôte[:port]}. Sans société, il ne
+   * sert que si une seule société a des membres : l'annuaire d'une société ne doit pas être essayé, ni attaqué, par une autre.
+   */
+  public record LdapHost(java.util.UUID company, String host, Integer port) {
+
+    static LdapHost parse(String entry) {
+      int eq = entry.indexOf('=');
+      String address = entry.substring(eq + 1).trim().toLowerCase(java.util.Locale.ROOT);
+      int colon = address.lastIndexOf(':');
+      try {
+        return new LdapHost(eq < 0 ? null : java.util.UUID.fromString(entry.substring(0, eq).trim()), colon < 0 ? address : address.substring(0, colon),
+            colon < 0 ? null : Integer.valueOf(address.substring(colon + 1)));
+      } catch (IllegalArgumentException e) {
+        throw new IllegalStateException("QERP_IDENTITY_LDAP_HOSTS illisible : « " + entry + " ». Attendu : hôte, hôte:port ou <id de société>=hôte[:port]");
+      }
+    }
+
+    boolean allows(java.util.UUID forCompany, boolean single, String scheme, String toHost, int toPort) {
+      return (company == null ? single : company.equals(forCompany)) && host.equals(toHost.toLowerCase(java.util.Locale.ROOT))
+          && (port == null ? toPort == ("ldaps".equals(scheme) ? 636 : 389) : toPort == port);
+    }
+  }
+
+  /** Vide : connexion par annuaire indisponible. */
+  public java.util.List<LdapHost> ldapHosts() {
+    return ldapHosts;
+  }
+
+  /** Mots de passe refusés par l'annuaire, par personne et par fenêtre, toutes adresses confondues : sous le seuil de verrouillage usuel de Windows. */
+  public int directoryAttempts() {
+    return directoryAttempts;
+  }
+
+  /** Pause complète après ces essais ; plus longue que le délai de remise à zéro usuel de Windows (30 minutes). */
+  public int directoryAttemptMinutes() {
+    return directoryAttemptMinutes;
   }
 
   /**

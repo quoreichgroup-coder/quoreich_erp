@@ -55,6 +55,13 @@ class AttemptLimiter {
     return 0;
   }
 
+  /** Comme {@link #acquire}, mais la fenêtre repart à chaque tentative admise : jamais plus de {@code max} sans une pause complète. */
+  synchronized long acquireSliding(String key, int max, int minutes) {
+    long wait = acquire(key, max, minutes);
+    if (wait == 0) windows.computeIfPresent(key, (k, w) -> new Window(w.count(), clock.millis() + minutes * 60_000L));
+    return wait;
+  }
+
   /** Une tentative réussie ne compte pas. */
   synchronized void release(String key) {
     windows.computeIfPresent(key, (k, w) -> w.count() <= 1 ? null : new Window(w.count() - 1, w.endsAt()));

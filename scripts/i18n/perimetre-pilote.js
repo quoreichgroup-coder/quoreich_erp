@@ -237,6 +237,8 @@ export const FICHIERS_PILOTES = [
   "src/components/MfaSection.tsx",
   "src/components/RecoveryCodes.tsx",
   "src/components/SecuritySettingsPanel.tsx",
+  "src/components/EnterpriseLoginPanel.tsx",
+  "src/components/DirectorySection.tsx",
   "src/hooks/use-note-editor.ts",
   "src/hooks/use-panel-frame.ts",
   "src/hooks/use-smart-notes.ts",

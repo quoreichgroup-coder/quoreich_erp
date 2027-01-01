@@ -43,6 +43,8 @@ export default function Login() {
   const { t } = useTranslation("auth");
   const [expiredLink, setExpiredLink] = useState(() => linkError() !== null);
   useEffect(clearLinkError, []);
+  // Annuaire de l'entreprise : un nom d'utilisateur convient aussi.
+  const byName = mode === "login" && Boolean(settings.directory);
   const recoveryByAdmin = mode === "forgot" && !settings.emailRecovery;
   const copy = {
     title: t(`${mode}.title`), description: recoveryByAdmin ? t("forgot.by_admin") : t(`${mode}.description`), action: t(`${mode}.action`),
@@ -134,8 +136,8 @@ export default function Login() {
                 <p id="invitation-help" className="text-xs leading-relaxed text-muted-foreground">{t("invitation_help")}</p>
               </div>}
               <div className="grid gap-2">
-                <Label htmlFor="auth-email">{t("email")}</Label>
-                <Input id="auth-email" name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                <Label htmlFor="auth-email">{t(byName ? "identifier" : "email")}</Label>
+                <Input id="auth-email" name="email" type={byName ? "text" : "email"} inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
                   placeholder={t("email_placeholder")} value={email} onChange={event => setEmail(event.target.value)} required className="h-12 text-base" />
               </div>
               {mode !== "forgot" && <div className="grid gap-2">

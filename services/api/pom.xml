@@ -103,6 +103,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- Annuaire LDAP / Active Directory (V740) : client, et serveur en mémoire pour les essais. -->
+    <dependency>
+      <groupId>com.unboundid</groupId>
+      <artifactId>unboundid-ldapsdk</artifactId>
+    </dependency>
 
     <!--
       `spring-boot-starter-flyway` apporte flyway-core mais pas le support
