@@ -19,6 +19,7 @@
    `ldaps` (636) ou `ldap` avec StartTLS (389). Plusieurs sociétés : `<id de société>=serveur` pour chacune. Le reste se règle dans Paramètres → Sécurité des accès. Avant d'activer, essayer avec une
    personne présente, une personne désactivée et une personne hors du groupe exigé.
 9. **« Se connecter avec Windows » (facultatif).** Suivre `docs/guides/installer-connexion-windows.md`.
+10. **Microsoft ou Google (facultatif).** Suivre `docs/guides/connexion-microsoft-google.md`, partie 5.
 
 ## Nuage (Supabase)
 
@@ -27,7 +28,9 @@
    connexions anonymes coupées ; TOTP actif ; 12 caractères au moins ; mot de passe actuel exigé pour le changer ; serveur SMTP propre à
    QUOREICH (celui de Supabase est réservé aux essais) ; avis de changement de mot de passe actif.
 3. **Serveur web** : les mêmes en-têtes que dans `infra/web/nginx.conf`, à l'endroit prévu par l'hébergeur.
-4. **Contrôle.** `npm run security:live -- https://<adresse> https://<projet>.supabase.co <clé publiable>`, puis l'essai d'un vrai courriel.
+4. **Connexion d'entreprise.** Déployer la fonction `sso` et ses secrets : `docs/guides/connexion-microsoft-google.md`, partie 5. Sans elle, le bouton
+   « compte de mon entreprise » répond que la connexion n'est pas installée.
+5. **Contrôle.** `npm run security:live -- https://<adresse> https://<projet>.supabase.co <clé publiable>`, puis l'essai d'un vrai courriel.
 
 Recommandé : dans les modèles « Reset Password » et « Confirm signup », utiliser
 `{{ .SiteURL }}/email-link#type=recovery&token_hash={{ .TokenHash }}` (et `type=signup`), pour que l'antivirus d'une messagerie ne

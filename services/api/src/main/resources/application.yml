@@ -174,6 +174,12 @@ qerp:
     kerberos-keytab: ${QERP_IDENTITY_KERBEROS_KEYTAB:}
     kerberos-principal: ${QERP_IDENTITY_KERBEROS_PRINCIPAL:}
     kerberos-realms: ${QERP_IDENTITY_KERBEROS_REALMS:}
+    # Connexion avec un compte Microsoft ou Google : l'API doit joindre Internet, et QERP_PUBLIC_URL être réglée. Chaque société règle la sienne.
+    sso-enabled: ${QERP_IDENTITY_SSO_ENABLED:true}
+    # Autres fournisseurs OpenID Connect autorisés (Keycloak, ADFS, Okta…) : adresse de l'émetteur, ou <id de société>=adresse s'il y a plusieurs
+    # sociétés. Vide : Microsoft et Google seulement. sso-ca-file : autorité interne (PEM) d'un fournisseur de l'entreprise.
+    sso-issuers: ${QERP_IDENTITY_SSO_ISSUERS:}
+    sso-ca-file: ${QERP_IDENTITY_SSO_CA_FILE:}
     # Départs : relecture des personnes rattachées, toutes les 15 minutes.
     directory-check-enabled: ${QERP_IDENTITY_DIRECTORY_CHECK_ENABLED:true}
     directory-check-delay-ms: ${QERP_IDENTITY_DIRECTORY_CHECK_DELAY_MS:900000}

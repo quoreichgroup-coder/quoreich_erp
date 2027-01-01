@@ -5,6 +5,7 @@ import { Breadcrumb } from "@/components/Breadcrumb";
 import { ChangePasswordForm } from "@/components/ChangePasswordForm";
 import { DevicesSection } from "@/components/DevicesSection";
 import { DirectorySection } from "@/components/DirectorySection";
+import { SsoSection } from "@/components/SsoSection";
 import { MfaSection } from "@/components/MfaSection";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
@@ -23,6 +24,7 @@ export default function AccountPassword() {
       <MfaSection />
       <DevicesSection />
       {directory && <DirectorySection own={directory} />}
+      {directory?.has_password !== false && <SsoSection />}
       {directory?.has_password !== false && <Card className="max-w-lg"><CardHeader className="p-6"><h2 className="text-lg font-semibold">{t("change.title")}</h2><CardDescription>{t("change.description")}</CardDescription></CardHeader>
         <CardContent className="px-6 pb-6">
           <ChangePasswordForm onDone={() => { toast.success(t("common:password.updated")); navigate("/"); }} />

@@ -29,6 +29,9 @@ export function writeActivity(sid: string, at = Date.now()): void {
   try { localStorage.setItem(ACTIVITY_KEY, JSON.stringify({ sid, at })); } catch { /* stockage refusé : le serveur décide */ }
 }
 
+/** Session à reprendre tout de suite (délai du fournisseur de l'entreprise passé) : même écran verrouillé, saisie gardée. */
+export const expireActivity = (sid: string) => writeActivity(sid, 0);
+
 export function idlePhase(at: number, minutes: number, now = Date.now()): IdlePhase {
   const left = at + minutes * 60_000 - now;
   return left <= 0 ? "locked" : left <= WARNING_MS ? "warning" : "active";

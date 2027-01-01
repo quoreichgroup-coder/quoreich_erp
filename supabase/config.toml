@@ -24,3 +24,7 @@ verify_jwt = false
 [functions.shipment-tracking]
 # Secret du planificateur, ou jeton utilisateur vérifié avant toute lecture.
 verify_jwt = false
+
+[functions.sso]
+# Connexion : publique par nature ; les actions d'un membre vérifient son jeton dans la fonction.
+verify_jwt = false

@@ -63,7 +63,8 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (location.pathname === "/onboarding") return <>{children}</>;
-  const idle = profile.mfa?.idle_minutes;
+  // Sans délai d'inactivité, la garde sert encore au délai du fournisseur de l'entreprise (V780) : elle verrouille au lieu de vider la page.
+  const idle = profile.mfa?.idle_minutes || (profile.mfa?.sso ? 525_600 : 0);
   return <><CompanySetupGate><ModuleAccessGate>{children}</ModuleAccessGate></CompanySetupGate>
     {idle ? <Suspense fallback={null}><MfaScreen status={profile.mfa!} idle={idle} /></Suspense> : null}</>;
 }

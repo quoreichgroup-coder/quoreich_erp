@@ -70,6 +70,9 @@
     "name" : "Sauvegardes",
     "description" : "Demandes de sauvegarde et de rechargement de la société, exécutées par le service sur site"
   }, {
+    "name" : "Connexion d'entreprise (SSO)",
+    "description" : "Microsoft, Google, OpenID Connect : réglage, essai, rattachement, connexion"
+  }, {
     "name" : "Trésorerie",
     "description" : "Comptes, mouvements, relevés, rapprochements, prévisions, clôture"
   }, {
@@ -7841,6 +7844,118 @@
         }
       }
     },
+    "/auth/v1/sso/start" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Commencer une connexion par le fournisseur de l'entreprise, désignée par son code",
+        "operationId" : "startSso",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/sso/finish" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Terminer la demande : ouvre la session, rattache le compte ou rend le résultat de l'essai",
+        "operationId" : "finishSso",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/v1/signup" : {
       "post" : {
         "tags" : [ "Identité" ],
@@ -15323,6 +15438,221 @@
         }
       }
     },
+    "/api/v1/identity/sso/test" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Essayer les réglages enregistrés en se connectant chez le fournisseur ; n'ouvre aucune session",
+        "operationId" : "testSso",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/sso/setup" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Ce que l'administrateur recopie chez le fournisseur, et les autres fournisseurs autorisés par l'exploitant",
+        "operationId" : "ssoSetup",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/sso/save" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Enregistrer les réglages d'une connexion (secret absent : inchangé)",
+        "operationId" : "saveSso",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/sso/link" : {
+      "post" : {
+        "tags" : [ "Connexion d'entreprise (SSO)" ],
+        "summary" : "Rattacher son compte : mot de passe QERP actuel exigé, puis connexion chez le fournisseur",
+        "operationId" : "linkSso",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/identity/security/actions/{function}" : {
       "post" : {
         "tags" : [ "Sécurité des accès" ],
@@ -15389,7 +15719,7 @@
     "/api/v1/identity/mfa/actions/{function}" : {
       "post" : {
         "tags" : [ "Sécurité des accès" ],
-        "summary" : "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions)",
+        "summary" : "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions), connexions d'entreprise proposées (sso_own)",
         "operationId" : "runMfaAction",
         "parameters" : [ {
           "name" : "function",

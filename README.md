@@ -173,6 +173,7 @@ La [configuration serveur](services/api/src/main/resources/application.yml) déc
 | `QERP_PDF_URL`, `QERP_PDF_AUTHORIZATION`, `QERP_PDF_RENDERER_VERSION` | Moteur de conversion et authentification éventuelle du proxy. URL vide : rendu indisponible, échec visible et relançable. |
 | `QERP_IDENTITY_LDAP_HOSTS` | Serveurs LDAP / Active Directory autorisés pour la connexion, `hôte` ou `<id de société>=hôte` s'il y a plusieurs sociétés (vide : indisponible). |
 | `QERP_IDENTITY_KERBEROS_KEYTAB`, `QERP_IDENTITY_KERBEROS_PRINCIPAL`, `QERP_IDENTITY_KERBEROS_REALMS` | « Se connecter avec Windows » : voir [le guide](docs/guides/installer-connexion-windows.md) (vide : indisponible). |
+| `QERP_IDENTITY_SSO_ENABLED`, `QERP_IDENTITY_SSO_ISSUERS`, `QERP_IDENTITY_SSO_CA_FILE` | Connexion avec Microsoft, Google ou un autre fournisseur : voir [le guide](docs/guides/connexion-microsoft-google.md). Exige `QERP_PUBLIC_URL`. |
 | `QERP_SMTP_HOST`, `QERP_SMTP_PORT`, `QERP_SMTP_USERNAME`, `QERP_SMTP_PASSWORD`, `QERP_SMTP_FROM`, `QERP_SMTP_STARTTLS` | Transport serveur des relances manuelles, des bons de commande et des courriels de compte. |
 | `QERP_AI_BASE_URL`, `QERP_AI_API_KEY`, `QERP_AI_MODEL` | Fournisseur d'IA compatible OpenAI sur site. Sans configuration, l'analyse est refusée explicitement. |
 | `SUPABASE_DB_URL` | Connexion d'administration utilisée par le script de déploiement du schéma nuage, jamais par le front. |

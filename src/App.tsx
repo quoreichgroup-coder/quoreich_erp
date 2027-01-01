@@ -22,6 +22,7 @@ import Login from "./pages/Login";
 const AccountPassword = lazy(() => import("./pages/AccountPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const EmailLink = lazy(() => import("./pages/EmailLink"));
+const SsoReturn = lazy(() => import("./pages/SsoReturn"));
 const DowntimePreview = lazy(() => import("./pages/DowntimePreview"));
 const DowntimeWorkspace = lazy(() => import("./pages/DowntimeWorkspace"));
 const ProtectedRoute = lazy(() => import("./components/ProtectedRoute").then(module => ({ default: module.ProtectedRoute })));
@@ -177,6 +178,7 @@ const App = () => (
               <Route path="/login" element={<Login />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/email-link" element={<EmailLink />} />
+              <Route path="/sso/:connection?" element={<SsoReturn />} />
               <Route path="/onboarding" element={<P><Onboarding /></P>} />
               {/* Protected routes */}
               <Route path="/account/password" element={<P><AccountPassword /></P>} />

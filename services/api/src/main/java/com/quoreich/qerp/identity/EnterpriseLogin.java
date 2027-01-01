@@ -105,10 +105,14 @@ class EnterpriseLogin {
     return Totp.encrypt(key(), connection, secret.getBytes(StandardCharsets.UTF_8));
   }
 
+  String unseal(UUID connection, String sealed) {
+    return new String(Totp.decrypt(key(), connection, sealed), StandardCharsets.UTF_8);
+  }
+
   /** Secret déchiffré, et seulement les serveurs encore autorisés pour cette société. */
   private LdapDirectory.Config open(LdapDirectory.Config c, boolean single) {
     return new LdapDirectory.Config(c.connectionId(), c.companyId(), c.label(), c.servers().stream().filter(s -> ldap.refusedServer(c.companyId(), single, s) == null).toList(),
-        c.baseDn(), c.bindDn(), new String(Totp.decrypt(key(), c.connectionId(), c.secret()), StandardCharsets.UTF_8),
+        c.baseDn(), c.bindDn(), unseal(c.connectionId(), c.secret()),
         c.userFilter(), c.idAttribute(), c.requiredGroup(), c.caCertificate(), c.autoCreate(), c.version());
   }
 

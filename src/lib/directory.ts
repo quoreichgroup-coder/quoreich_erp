@@ -9,7 +9,7 @@ export interface LdapSettings {
   required_group: string | null; ca_certificate: string | null; auto_create: boolean; default_role_id: string | null;
 }
 export interface EnterpriseConnection {
-  id: string; kind: "ldap" | "oidc" | "saml"; label: string; enabled: boolean; members: number; tested: boolean; kerberos_realm?: string | null; ldap: LdapSettings | null;
+  id: string; kind: "ldap" | "oidc" | "saml"; label: string; enabled: boolean; members: number; tested: boolean; sso?: import("@/lib/sso").SsoSettings | null; kerberos_realm?: string | null; ldap: LdapSettings | null;
 }
 export interface EnterpriseMember { user_id: string; full_name: string | null; linked_at: string; checked_at: string | null; blocked_at: string | null }
 export interface DirectoryTest {
@@ -43,7 +43,8 @@ async function action<T>(name: string, args: Record<string, unknown> = {}): Prom
 
 const PATH = "/api/v1/identity/directory";
 export const enterpriseConnections = () => action<EnterpriseConnection[]>("enterprise_connections");
-export const createDirectory = (label: string) => action<string>("enterprise_connection_create", { _kind: "ldap", _label: label });
+export const createConnection = (kind: "ldap" | "oidc", label: string) => action<string>("enterprise_connection_create", { _kind: kind, _label: label });
+export const createDirectory = (label: string) => createConnection("ldap", label);
 export const deleteConnection = (id: string) => action<null>("enterprise_connection_delete", { _connection_id: id });
 export const enableConnection = (id: string, enabled: boolean) => action<null>("enterprise_connection_enable", { _connection_id: id, _enabled: enabled });
 export const enterpriseMembers = (id: string) => action<EnterpriseMember[]>("enterprise_members", { _connection_id: id });
@@ -51,8 +52,9 @@ export const directoryHosts = () => apiGet<string[]>(`${PATH}/hosts`);
 /** `bind_secret` absent : mot de passe du compte de lecture inchangé. */
 export const saveDirectory = (id: string, settings: LdapSettings & { bind_secret?: string }) => apiPut<unknown>(`${PATH}/connections/${id}`, settings);
 export const testDirectory = (id: string, identifier?: string) => apiPost<DirectoryTest>(`${PATH}/connections/${id}/test`, identifier ? { identifier } : {});
-/** Mot de passe provisoire, seulement si le membre n'en avait plus. */
-export const releaseMember = (id: string, userId: string) => apiPost<{ password?: string }>(`${PATH}/connections/${id}/members/${userId}/release`, {});
+/** Mot de passe provisoire, seulement si le membre n'en avait plus. Dans le nuage, il en choisit un avec « Mot de passe oublié ». */
+export const releaseMember = async (id: string, userId: string): Promise<{ password?: string }> => !isApiEnabled()
+  ? (await action<null>("enterprise_member_release", { _connection_id: id, _user_id: userId }), {}) : apiPost<{ password?: string }>(`${PATH}/connections/${id}/members/${userId}/release`, {});
 /** Domaines dont la session d'ordinateur peut ouvrir QERP ; vide : l'exploitant ne l'a pas installé. */
 export const directoryRealms = () => apiGet<string[]>(`${PATH}/realms`);
 export const saveRealm = (id: string, realm: string | null) => apiPut<unknown>(`${PATH}/connections/${id}/realm`, { realm });

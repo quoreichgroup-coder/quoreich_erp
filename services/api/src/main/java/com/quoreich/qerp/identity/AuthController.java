@@ -58,15 +58,18 @@ public class AuthController {
   private final AttemptLimiter limiter;
   private final IdentityMailer mailer;
   private final EnterpriseLogin enterprise;
+  private final tools.jackson.databind.ObjectMapper json;
   private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(10);
 
-  public AuthController(IdentityStore store, IdentitySettings settings, JwtEncoder encoder, AttemptLimiter limiter, IdentityMailer mailer, EnterpriseLogin enterprise) {
+  public AuthController(IdentityStore store, IdentitySettings settings, JwtEncoder encoder, AttemptLimiter limiter, IdentityMailer mailer, EnterpriseLogin enterprise,
+      tools.jackson.databind.ObjectMapper json) {
     this.store = store;
     this.settings = settings;
     this.encoder = encoder;
     this.limiter = limiter;
     this.mailer = mailer;
     this.enterprise = enterprise;
+    this.json = json;
   }
 
   static ResponseEntity<Object> refus(HttpStatus status, String code, String message) {
@@ -188,6 +191,14 @@ public class AuthController {
     return session(userId, email, sid, refresh);
   }
 
+  /** Session ouverte par le fournisseur de l'entreprise (V780). */
+  Map<String, Object> ssoSession(UUID connection, UUID userId, String email, HttpServletRequest request) {
+    String refresh = randomToken();
+    UUID sid = store.openSsoSession(connection, userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
+        request.getRemoteAddr(), request.getHeader("User-Agent"));
+    return session(userId, email, sid, refresh);
+  }
+
   private Map<String, Object> newSession(UUID userId, String email, HttpServletRequest request) {
     String refresh = randomToken();
     UUID sid = store.openSession(userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
@@ -286,6 +297,8 @@ public class AuthController {
     s.put("directory", enterprise.byName());
     // Bouton « Se connecter avec Windows ».
     s.put("session_login", enterprise.sessionLogin());
+    // Boutons « Microsoft », « Google »… ou saisie du code de connexion de la société.
+    s.put("sso", settings.sso() ? json.readTree(store.ssoChoices()) : null);
     return ResponseEntity.ok(s);
   }
 
