@@ -48,9 +48,9 @@ Les autres lignes et sites viennent des essais automatiques.
 
 | N° | À faire | Résultat attendu | OK ? | Remarque |
 |---|---|---|---|---|
-| 1 | **Maintenance → Données de base** : donner la classe « A · Élevée » à une machine, une autre reste « Non classée » | Les deux classes s'affichent | | |
+| 1 | **Maintenance → fiche de l'équipement → « Évaluer la criticité »** : donner la classe « A · Élevée » à une machine, une autre reste « Non classée » | Les deux classes s'affichent | | |
 | 2 | **Arrêts → Données de base → Motifs** : cocher « Ce motif est une panne » | Le motif est marqué | | |
-| 3 | Déclarer une panne sur la machine de classe A | Un avis part à la Maintenance. **Aucun ordre n'est créé** | | |
+| 3 | Déclarer une panne sur la machine de classe A, puis attendre 10 à 20 minutes | Un avis part seul à la Maintenance. **Aucun ordre n'est créé** | | |
 | 4 | Déclarer une panne sur la machine « Non classée » | L'arrêt propose de prévenir la Maintenance | | |
 | 5 | Saisir la reprise, « La panne est terminée » cochée | L'avis reçoit l'heure de fin de panne | | |
 | 6 | Reprise saisie par erreur : « Annuler la reprise », avec un motif | L'arrêt et la panne se rouvrent | | |
