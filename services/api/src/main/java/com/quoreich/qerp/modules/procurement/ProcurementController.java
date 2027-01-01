@@ -40,7 +40,7 @@ public class ProcurementController {
   static final Set<String> SETTINGS = Set.of("three_way_tolerance_pct", "three_way_tolerance_amount", "require_pr_before_po", "require_gr_before_ap",
       "sla_pr_hours", "sla_pr_to_po_hours", "sla_po_to_gr_days", "sla_gr_to_ap_days", "sla_warning_pct", "sla_critical_pct", "sla_color_ok",
       "sla_color_warning", "sla_color_critical", "bank_dual_control", "bank_control_methods", "followup_grace_days", "default_lead_time_days",
-      "replenishment_include_requisitions", "replenishment_include_reservations", "replenishment_include_production", "grni_on_receipt", "service_acceptance_second_person", "approval_separation", "updated_at",
+      "replenishment_include_requisitions", "replenishment_include_reservations", "replenishment_include_production", "replenishment_include_quality", "grni_on_receipt", "service_acceptance_second_person", "approval_separation", "updated_at",
       // V160 — impression des pièces d'achat.
       "print_requisition_terms", "print_po_terms", "print_receipt_terms", "print_rfq_terms", "print_return_terms", "print_signatures",
       "requisition_signatures", "po_signatures", "receipt_signatures", "rfq_signatures", "rfq_comparison_signatures", "return_signatures",
@@ -692,14 +692,6 @@ public class ProcurementController {
   @Operation(operationId = "deleteSupplierItem", summary = "Supprimer une ligne du catalogue fournisseur")
   public void deleteSupplierItem(@PathVariable UUID id) {
     sql.delete("supplier_items", id);
-  }
-
-  @GetMapping("/replenishment-rules")
-  @Operation(operationId = "listReplenishmentRules", summary = "Règles de réapprovisionnement par article")
-  public JsonNode rules() {
-    return sql.list("SELECT r.*, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = r.item_id) x) AS item,"
-        + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = r.warehouse_id) x) AS warehouse"
-        + " FROM public.item_replenishment_rules r ORDER BY r.created_at, r.id");
   }
 
   @PostMapping("/replenishment-rules")

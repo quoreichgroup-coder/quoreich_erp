@@ -1005,6 +1005,12 @@
       "permit_close": "Permis clos",
       "permit_cancel": "Permis annulé",
       "permit_requirement": "Permis exigé modifié"
+    },
+    "criticality_class": {
+      "high": "A · Élevée",
+      "medium": "B · Moyenne",
+      "low": "C · Faible",
+      "none": "Non classée"
     }
   },
   "lib": {
@@ -1292,7 +1298,18 @@
     "default_section_hint": "Reprise sur chaque nouvel ordre de l'équipement (avis, ordre direct, préventif) ; modifiable sur l'ordre.",
     "labour_timing": "Moment de la comptabilisation",
     "labour_timing_confirmation": "À chaque saisie de temps, au mois des travaux (recommandé)",
-    "labour_timing_close": "À la clôture financière de l'ordre"
+    "labour_timing_close": "À la clôture financière de l'ordre",
+    "alert_notices": "Alerter le planificateur (cloche)",
+    "alert_off": "Jamais",
+    "alert_breakdown": "Pour chaque panne",
+    "alert_all": "Pour chaque avis",
+    "close_breakdown": "Ordre terminé, panne encore ouverte",
+    "close_off": "Ne rien dire",
+    "close_warn": "Avertir",
+    "close_block": "Refuser la clôture technique",
+    "finance_breakdown_end": "Exiger la fin de la panne avant la clôture financière",
+    "priority_stopped": "Priorité proposée, machine à l'arrêt",
+    "priority_running": "Priorité proposée, machine en marche"
   },
   "ui": {
     "agenda": "Agenda",
@@ -2319,7 +2336,14 @@
     "references_link": "Compléter les références",
     "sheet_tabs": "Parties de l’avis",
     "tab_notice": "Avis",
-    "tab_failure": "Panne et dates"
+    "tab_failure": "Panne et dates",
+    "reopen": "Rouvrir",
+    "reopen_title": "Rouvrir l'avis {{number}}",
+    "reopen_help": "L'avis redevient nouveau et attend une décision. Le refus reste dans l'historique.",
+    "reopened": "Avis rouvert",
+    "machine_class": "Criticité de la machine : {{level}}.",
+    "already_open": "Avis déjà ouvert sur cette machine : {{list}}. Complétez-le plutôt que d'en créer un second.",
+    "breakdown_end_if_over": "Fin de la panne (si elle est terminée)"
   },
   "release": {
     "step_created": "Créé",
@@ -2684,7 +2708,10 @@
     "example_cost_low": "Exemple : réparation courante",
     "example_cost_medium": "Exemple : pièce coûteuse",
     "example_cost_high": "Exemple : remplacement",
-    "target_load": "Charge planifiée de la semaine, au moins (%)"
+    "target_load": "Charge planifiée de la semaine, au moins (%)",
+    "not_classified": "À évaluer : sans classe, la machine suit les règles « non classée ».",
+    "on_hand": "En stock : {{stock}}",
+    "parts_unset": "{{n}} pièce(s) critique(s) sans seuil : rien ne déclenche leur commande."
   },
   "links": {
     "tab": "Relations",

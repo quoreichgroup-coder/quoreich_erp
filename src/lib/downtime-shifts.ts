@@ -41,7 +41,7 @@ export type ShiftDetail = ShiftKey & {
   history: { version: number; action: "save_notes" | "submit" | "acknowledge" | "approve" | "return" | "reopen"; actor: string | null; at: string; reason: string | null }[];
   /** Absent sans accès à la Maintenance. */
   maintenance?: {
-    notices: { number: string; title: string; status: string; equipment_code: string }[];
+    notices: { number: string; title: string; status: string; equipment_code: string; type_code?: string | null; breakdown?: boolean; order_number?: string | null }[];
     permits: { number: string; status: "draft" | "issued"; order_number: string; equipment_code: string; valid_to: string }[];
   };
 };

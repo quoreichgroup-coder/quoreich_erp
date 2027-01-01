@@ -1,6 +1,6 @@
 import { StockClosingEntries } from "@/components/StockClosingEntries";
 import { StockLedgerReconciliation } from "@/components/StockLedgerReconciliation";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
@@ -34,7 +34,7 @@ import { tr } from "@/i18n";
 import { formatDateTime } from "@/lib/locale-format";
 
 const fmt = formatInventoryNumber;
-const COUNT_STATUSES = ["draft", "open", "in_progress", "submitted", "validated", "completed", "closed", "cancelled"];
+const COUNT_STATUSES = ["draft", "counting", "open", "in_progress", "submitted", "validated", "completed", "closed", "cancelled"];
 const currentPeriod = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -62,6 +62,10 @@ function InventoryControlContent() {
   const memberName = useMemberName();
   const closeMut = useCloseInventoryPeriod();
 
+  // Une alerte de la cloche mène à son article.
+  const [params, setParams] = useSearchParams();
+  const wantedItem = params.get("item") ?? "";
+  const shownLow = wantedItem ? lowStock.filter((a) => a.item_id === wantedItem) : lowStock;
   const [period, setPeriod] = useState(currentPeriod());
   const alreadyClosed = useMemo(() => closes.some((c) => c.period === period), [closes, period]);
   const periodValid = isValidPeriod(period);
@@ -84,7 +88,7 @@ function InventoryControlContent() {
     status === "invalid" ? <Badge variant="destructive" className="text-[10px]">{tr("inventory:control.invalid")}</Badge> :
                            <Badge variant="outline" className="text-[10px]">{tr("inventory:control.to_close")}</Badge>;
 
-  const severity = (a: { quantity_on_hand: number | string }) => tr(Number(a.quantity_on_hand) <= 0 ? "inventory:control.out" : "inventory:control.low");
+  const severity = (a: { free_quantity: number | string; critical: boolean }) => (a.critical ? `${tr("inventory:control.critical")} · ` : "") + tr(Number(a.free_quantity) <= 0 ? "inventory:control.out" : "inventory:control.low");
   const countStatus = (v: { status: string }) => (COUNT_STATUSES.includes(v.status) ? tr(`inventory:control.count_${v.status}`) : v.status);
 
   return (
@@ -175,18 +179,19 @@ function InventoryControlContent() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          {wantedItem && <p className="p-4 pb-0 text-sm">{tr("inventory:control.one_item")} <Button variant="outline" size="sm" onClick={() => setParams({}, { replace: true })}>{tr("inventory:control.all_items")}</Button></p>}
           {lowStockQuery.isError ? <Alert variant="destructive"><AlertDescription>{tr("inventory:control.alerts_error")}<Button variant="outline" onClick={() => void lowStockQuery.refetch()}>{tr("inventory:control.retry")}</Button></AlertDescription></Alert> : lsLoading ? (
             <div className="p-6 text-center text-xs text-muted-foreground">{tr("inventory:control.loading")}</div>
           ) : lowStock.length === 0 ? (
             <div className="p-6 text-center text-xs text-muted-foreground">{tr("inventory:control.no_low")}</div>
           ) : (
-            <LedgerList<(typeof lowStock)[number]> id="stock-low" rows={lowStock} rowKey={(a) => a.item_id} label={tr("inventory:control.low_stock")} empty={tr("inventory:control.no_low")} columns={[
+            <LedgerList<(typeof lowStock)[number]> id="stock-low" rows={shownLow} scope={wantedItem} rowKey={(a) => a.item_id} label={tr("inventory:control.low_stock")} empty={tr("inventory:control.no_low")} columns={[
               text("code", tr("inventory:control.l_code"), (a) => a.code, { kind: "primary", cellClassName: "font-mono text-primary" }),
               text("item", tr("inventory:control.l_item"), (a) => a.name, { wide: true, cellClassName: "font-medium" }),
-              quantity("available", tr("inventory:control.l_available"), (a) => a.quantity_on_hand), quantity("threshold", tr("inventory:control.l_threshold"), (a) => a.threshold),
+              quantity("on_hand", tr("inventory:control.l_on_hand"), (a) => a.quantity_on_hand), quantity("available", tr("inventory:control.l_available"), (a) => a.free_quantity), quantity("threshold", tr("inventory:control.l_threshold"), (a) => a.threshold),
               quantity("gap", tr("inventory:control.l_gap"), (a) => a.gap, { cellClassName: "text-right tabular-nums text-destructive" }),
               text("severity", tr("inventory:control.l_severity"), severity, { filter: "values",
-                cell: (a) => <Badge variant={Number(a.quantity_on_hand) <= 0 ? "destructive" : "secondary"} className="text-[10px]">{severity(a)}</Badge> }),
+                cell: (a) => <Badge variant={a.critical || Number(a.free_quantity) <= 0 ? "destructive" : "secondary"} className="text-[10px]">{severity(a)}</Badge> }),
               { key: "actions", label: tr("inventory:control.l_action"), kind: "actions", pin: "end",
                 cell: () => (canReplenish ? <Button asChild variant="outline" size="sm"><Link to="/procurement/transactions">{tr("inventory:control.prepare_purchase")}</Link></Button>
                   : <span className="text-muted-foreground">{tr("inventory:control.to_purchasing")}</span>) },
@@ -214,9 +219,9 @@ function InventoryControlContent() {
               text("warehouse", tr("inventory:control.v_warehouse"), (v) => v.warehouse_code, { filter: "values", cellClassName: "font-mono text-muted-foreground" }),
               text("status", tr("inventory:control.v_status"), countStatus, { filter: "values", cell: (v) => <Badge variant="outline" className="text-[10px]">{countStatus(v)}</Badge> }),
               amount("counted", tr("inventory:control.v_counted"), (v) => v.items_checked), amount("matched", tr("inventory:control.v_matched"), (v) => v.items_matched),
-              amount("variances", tr("inventory:control.v_variances"), (v) => v.items_variance),
+              { ...amount<(typeof variances)[number]>("variances", tr("inventory:control.v_variances"), (v) => v.items_variance ?? 0), cell: (v) => (v.items_variance == null ? "—" : fmt(v.items_variance)) },
               { ...amount("gap", tr("inventory:control.v_value_gap_cur", { currency }), (v) => Number(v.total_value_diff)),
-                cell: (v) => <span className={Number(v.total_value_diff) < 0 ? "text-destructive" : "text-success"}>{fmt(v.total_value_diff)}</span> },
+                cell: (v) => v.total_value_diff == null ? "—" : <span className={Number(v.total_value_diff) < 0 ? "text-destructive" : "text-success"}>{fmt(v.total_value_diff)}</span> },
             ]} total={(rows) => <TotalBar testId="stock-variances-total" label={`${tr("inventory:control.variances")} : ${rows.length}`}
               values={[[tr("inventory:control.v_value_gap_cur", { currency }), fmt(rows.reduce((sum, v) => sum + Number(v.total_value_diff), 0))]]} />} />
           )}

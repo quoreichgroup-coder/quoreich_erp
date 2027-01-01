@@ -206,7 +206,10 @@
       "sequence": "The format must contain exactly one {SEQn} segment."
     },
     "numberingFormat": "{{code}} series · format {{format}} · for example {{example}}",
-    "numberingNeedsCategory": "choose a category"
+    "numberingNeedsCategory": "choose a category",
+    "abcNotSet": "Not calculated: set up cycle counting",
+    "thresholdFromRule": "The threshold and safety stock come from the replenishment rule.",
+    "openRules": "Open the rules"
   },
   "equipment": {
     "reload": "Reload equipment record",
@@ -529,6 +532,26 @@
         "title": "Security rule relaxed by {{name}}",
         "message": "One of the company's access controls has just been turned off."
       },
+      "maintenance_breakdown_notice": {
+        "title": "Breakdown to process: {{number}}",
+        "message": "{{equipment}} · {{title}}"
+      },
+      "maintenance_notice": {
+        "title": "Notification to process: {{number}}",
+        "message": "{{equipment}} · {{title}}"
+      },
+      "stock_critical_part": {
+        "title": "Critical part to order: {{code}}",
+        "message": "{{name}}: {{free}} {{unit}} available, threshold {{threshold}}."
+      },
+      "stock_critical_no_threshold": {
+        "title": "Critical part without threshold: {{code}}",
+        "message": "{{name}}: no threshold triggers its order. Create its replenishment rule."
+      },
+      "stock_low": {
+        "title": "Items below their threshold: {{count}}",
+        "message": "First items: {{codes}}."
+      },
       "security_directory_missing": {
         "title": "Company directory needs checking",
         "message": "{{name}}: most members are no longer found there. Nobody lost access. Check the search base, the required group and the read-only account."
@@ -681,9 +704,13 @@
     "quantity": "Stock",
     "noExpiry": "no expiry",
     "expired": "expired",
-    "save": "Save",
-    "editExpiry": "Change expiry",
-    "saved": "Batch saved"
+    "saved": "Batch saved",
+    "correct": "Correct",
+    "correctOf": "Correct batch {{number}}",
+    "correctHelp": "The batch number and item do not change. Each correction keeps its author and reason.",
+    "production": "Production date",
+    "reason": "Reason for the correction",
+    "corrected": "Corrected by {{name}} on {{date}}: {{reason}}"
   },
   "inventorySerials": {
     "title": "Serial numbers",

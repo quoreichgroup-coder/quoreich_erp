@@ -16,7 +16,8 @@ import { downtimeStopsKey } from "@/hooks/use-downtime-stops";
 import { notifyDone } from "@/lib/maintenance-feedback";
 import type { DowntimeMaster, DowntimeRules } from "@/lib/downtime-master";
 
-const TABS = ["calculation", "entry", "approval", "alerts"] as const;
+const TABS = ["calculation", "entry", "approval", "alerts", "maintenance"] as const;
+const CLASSES = ["high", "medium", "low", "none"] as const;
 
 /** Règles de la société : calcul des indicateurs et saisie des arrêts. */
 export function DowntimeRulesCard({ tenant, canEdit }: { tenant: string; canEdit: boolean }) {
@@ -33,7 +34,8 @@ function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit
   const { saved } = useUnsavedZone();
   const [params, setParams] = useSearchParams();
   const tab = TABS.find((value) => value === params.get("tab")) ?? "calculation";
-  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? ""), long_stop_hours: String(rules.long_stop_hours ?? ""), alert_open_stop_hours: String(rules.alert_open_stop_hours ?? ""), alert_shift_hours: String(rules.alert_shift_hours ?? "") });
+  const [form, setForm] = useState({ ...rules, minor_stop_minutes: String(rules.minor_stop_minutes), check_grace_minutes: String(rules.check_grace_minutes), late_entry_hours: String(rules.late_entry_hours ?? ""), long_stop_hours: String(rules.long_stop_hours ?? ""), alert_open_stop_hours: String(rules.alert_open_stop_hours ?? ""), alert_shift_hours: String(rules.alert_shift_hours ?? ""),
+    notice_delay_minutes: String(rules.notice_delay_minutes), notice_link_hours: String(rules.notice_link_hours), notice_gap_minutes: String(rules.notice_gap_minutes) });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -49,7 +51,7 @@ function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit
       setError(refusal instanceof Error ? refusal.message : t("actionFailed"));
     } finally { setBusy(false); }
   }
-  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack" | "publication_second_person" | "oee_enabled") => <label className="flex min-h-10 items-center gap-2 text-sm">
+  const check = (name: "include_minor_stops" | "exclude_scheduled" | "reason_required" | "approval_second_person" | "approval_requires_proof" | "approval_requires_ack" | "publication_second_person" | "oee_enabled" | "cancel_own_only") => <label className="flex min-h-10 items-center gap-2 text-sm">
     <input type="checkbox" checked={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.checked })} />{t(`rules.${name}`)}</label>;
 
   return <form onSubmit={(event) => void save(event)}><fieldset disabled={!canEdit || busy} className="min-w-0 space-y-4">
@@ -77,7 +79,7 @@ function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit
         <p className="text-sm text-muted-foreground sm:col-span-2">{t("rules.entryHelp")}</p>
         <div><Label htmlFor="dt-r-late">{t("rules.late_entry_hours")}</Label>
           <Input id="dt-r-late" type="number" min={1} max={8760} placeholder={t("rules.noLimit")} value={form.late_entry_hours} onChange={(event) => setForm({ ...form, late_entry_hours: event.target.value })} /></div>
-        <div className="self-end">{check("reason_required")}</div>
+        <div className="self-end">{check("reason_required")}{check("cancel_own_only")}</div>
       </TabsContent>
       <TabsContent value="approval" className="space-y-2">
         <p className="text-sm text-muted-foreground">{t("rules.approvalHelp")}</p>
@@ -92,6 +94,14 @@ function RulesForm({ tenant, canEdit, rules, source }: { tenant: string; canEdit
         <p className="text-sm text-muted-foreground sm:col-span-2">{t("rules.alertsHelp")}</p>
         {(["alert_open_stop_hours", "alert_shift_hours"] as const).map((name) => <div key={name}><Label htmlFor={`dt-r-${name}`}>{t(`rules.${name}`)}</Label>
           <Input id={`dt-r-${name}`} type="number" min={1} max={8760} placeholder={t("rules.noAlert")} value={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.value })} /></div>)}
+      </TabsContent>
+      <TabsContent value="maintenance" className="grid gap-4 sm:grid-cols-2">
+        <p className="text-sm text-muted-foreground sm:col-span-2">{t("rules.maintenanceHelp")}</p>
+        {CLASSES.map((one) => <div key={one}><Label htmlFor={`dt-r-class-${one}`}>{t(`notice.classes.${one}`)}</Label>
+          <select id={`dt-r-class-${one}`} className={FIELD} value={form.notice_rules[one]} onChange={(event) => setForm({ ...form, notice_rules: { ...form.notice_rules, [one]: event.target.value as DowntimeRules["notice_rules"]["high"] } })}>
+            {(["auto", "propose", "none"] as const).map((rule) => <option key={rule} value={rule}>{t(`rules.notice.${rule}`)}</option>)}</select></div>)}
+        {([["notice_delay_minutes", 1440], ["notice_gap_minutes", 1440], ["notice_link_hours", 720]] as const).map(([name, max]) => <div key={name}><Label htmlFor={`dt-r-${name}`}>{t(`rules.${name}`)}</Label>
+          <Input id={`dt-r-${name}`} type="number" min={0} max={max} required value={form[name]} onChange={(event) => setForm({ ...form, [name]: event.target.value })} /></div>)}
       </TabsContent>
     </Tabs>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

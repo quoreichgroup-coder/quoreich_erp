@@ -4,9 +4,11 @@ import type { MaintenanceOrder } from "@/lib/maintenance";
 /** V467 : contrôles avant libération. Sans ligne pour un contrôle, la société ne le fait pas. */
 export type ReleaseCheckCode = "dates" | "work_center" | "scheduled_day" | "assignee" | "parts"
   | "close_parts" | "close_purchases" | "close_failure" | "description" | "planned_hours" | "crew_size";
+/** `close_breakdown` a son propre réglage (V761) : il ne se règle pas dans la liste des contrôles. */
+export type ReleaseFindingCode = ReleaseCheckCode | "close_breakdown";
 export type ReleaseMode = "warn" | "block";
 export interface ReleaseCheck { check: ReleaseCheckCode; mode: ReleaseMode; version: number }
-export interface ReleaseFinding { check: ReleaseCheckCode; mode: ReleaseMode; message: string }
+export interface ReleaseFinding { check: ReleaseFindingCode; mode: ReleaseMode; message: string }
 export interface ReleaseChecksData { checks: ReleaseCheck[]; findings: ReleaseFinding[]; close_findings?: ReleaseFinding[] }
 
 export const RELEASE_CHECKS: readonly ReleaseCheckCode[] = ["description", "dates", "planned_hours", "crew_size", "work_center", "scheduled_day", "assignee", "parts"];
@@ -47,8 +49,8 @@ export function orderSteps(o: Pick<MaintenanceOrder, "status" | "operations" | "
 export const CLOSE_CHECKS: readonly ReleaseCheckCode[] = ["close_parts", "close_purchases", "close_failure"];
 
 /** Constats de clôture au fil de la saisie : dommage et cause choisis lèvent le constat de panne avant l'envoi. */
-export function liveCloseFindings(findings: ReleaseFinding[], chosen: { cause: boolean; damage: boolean }): ReleaseFinding[] {
-  return findings.filter((f) => f.check !== "close_failure" || !(chosen.cause && chosen.damage));
+export function liveCloseFindings(findings: ReleaseFinding[], chosen: { cause: boolean; damage: boolean; end?: boolean }): ReleaseFinding[] {
+  return findings.filter((f) => (f.check !== "close_failure" || !(chosen.cause && chosen.damage)) && (f.check !== "close_breakdown" || !chosen.end));
 }
 
 /** Début, fin (champs « datetime-local ») et travail restant d'une saisie de temps. */

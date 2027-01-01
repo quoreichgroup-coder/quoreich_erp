@@ -58,10 +58,11 @@ class ReapprovisionnementIT {
 
   @Test
   @DisplayName("alerte au point de commande : stock 8, seuil 10, sécurité 3 → alerté (avant V54 : seuil pris = 3, rien)")
-  void alerteAuPointDeCommande() {
+  void alerteAuPointDeCommande() throws SQLException {
     String art = article(A, 8, 10, 3);
-    assertThat(texte("SELECT threshold::text || ' ' || gap::text || ' ' || below_safety::text FROM low_stock_alerts_view WHERE item_id = '" + art + "'"))
-        .isEqualTo("10.00 2.00 false");
+    // V763 : le stock libre se calcule pour la société du lecteur.
+    assertThat(asUser(ADMIN, "SELECT trim_scale(threshold) || ' ' || trim_scale(gap) || ' ' || below_safety FROM low_stock_alerts_view WHERE item_id = '" + art + "'"))
+        .isEqualTo("10 2 false");
   }
 
   @Test

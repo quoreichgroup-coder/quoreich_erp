@@ -432,6 +432,8 @@ class CompanySetupIT {
         + " 'enterprise_connections','enterprise_connection_create','enterprise_connection_delete','enterprise_connection_enable','enterprise_members',"
         // V413 : la sauvegarde couvre toute la société, quels que soient ses modules ; droit et société vérifiés dans chaque fonction.
         + " 'request_company_dump','request_company_load','decide_company_load','cancel_backup_request','backup_overview',"
+        // V760 : aide des politiques de lecture (rôle de la société), sans donnée ; le module est contrôlé par company_module_read.
+        + " 'can_read_quantities_and_costs',"
         + " 'can_access_alert_module','mark_all_erp_alerts_read','resolve_all_erp_alerts','resolve_erp_alert')"))
         .as("only explicit bootstrap/authorization and per-row alert entry points bypass the common business guard").isEmpty();
   }

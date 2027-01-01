@@ -684,7 +684,7 @@ test("production : ordre lancé compté dans le réapprovisionnement, puis plus 
     await expect(reglage).toBeEnabled();
     if ((await reglage.getAttribute("aria-checked")) === String(actif)) return;
     await reglage.click();
-    await page.getByRole("button", { name: "Enregistrer" }).click();
+    await page.getByTestId("procurement-controls").getByRole("button", { name: "Enregistrer" }).click();
     await dernierToast(page);
   };
 

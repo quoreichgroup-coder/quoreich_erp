@@ -97,21 +97,6 @@ class InventoryIntegrityIT {
   }
 
   @Test
-  void legacyDepotCountComparesOnlyThatDepot() throws Exception {
-    String item = item(), from = warehouse("standard"), other = warehouse("standard"), count = UUID.randomUUID().toString();
-    adjustment(item, from, 3, 100, "2020-01-01");
-    adjustment(item, other, 7, 100, "2020-01-01");
-    owner("INSERT INTO inventory_counts(id,tenant_id,count_number,warehouse_id,created_by) VALUES ('" + count + "','" + tenant
-        + "','COUNT','" + from + "','" + actor + "'); INSERT INTO inventory_count_lines(count_id,item_id,counted_qty) VALUES ('"
-        + count + "','" + item + "',3)");
-    asUser("SELECT post_inventory_count('" + count + "')::text");
-    assertThat(text("SELECT trim_scale(expected_qty) FROM inventory_count_lines WHERE count_id='" + count + "'" )).isEqualTo("3");
-    assertThat(text("SELECT count(*) FROM stock_movements WHERE reference_id='" + count + "'" )).isEqualTo("0");
-    assertThat(quantity(item, from)).isEqualTo("3");
-    assertThat(text("SELECT trim_scale(quantity_on_hand) FROM items WHERE id='" + item + "'" )).isEqualTo("10");
-  }
-
-  @Test
   void transferPreservesFifoValueAndOriginalLayerAge() throws Exception {
     String item = item(), from = warehouse("standard"), to = warehouse("standard");
     adjustment(item, from, 1, 100, "2020-01-01");

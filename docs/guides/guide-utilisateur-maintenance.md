@@ -37,7 +37,7 @@ Le module doit être actif pour la société (**Administration → Gestion des m
 
 ## 2. Qui fait quoi : droits
 
-Les droits se donnent dans **Paramètres → Rôles et autorisations**. Par défaut, seul l'administrateur de la société les détient tous : créez des rôles sur mesure (technicien, préparateur, responsable) à partir du catalogue. L'onglet **Utilisateurs** montre le nom et l'adresse de chacun ; le crayon corrige un nom, et le changement va au journal.
+Les droits se donnent dans **Paramètres → Rôles et autorisations**. Trois rôles sont fournis : **Technicien maintenance**, **Planificateur maintenance** et **Responsable maintenance**. Aucun ne modifie les paramètres du module : ce droit reste à l'administrateur, ou à un rôle que vous créez à partir du catalogue. L'onglet **Utilisateurs** montre le nom et l'adresse de chacun ; le crayon corrige un nom, et le changement va au journal.
 
 | Droit | Libellé | Utilisé pour |
 |---|---|---|
@@ -97,7 +97,7 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
    - **Rattacher à une structure** : les anciens emplacements qui suivent déjà la forme entrent dans la structure, sans changer de code. L'écran donne la raison pour les autres.
    - Un emplacement ne se place jamais sous lui-même, même par import. Pour **désactiver** un emplacement, déplacez ou désactivez d'abord ce qu'il porte.
 2. **Équipements** : la liste vient du registre Stocks. Pour chaque équipement :
-   - **Décrire** : emplacement fonctionnel, équipement parent, criticité (faible, moyenne, élevée), classe ;
+   - **Décrire** : emplacement fonctionnel, équipement parent, criticité (A · Élevée, B · Moyenne, C · Faible ; vide : non classée), classe ;
    - **Fiche** : mise en service, installation sur un emplacement, démontage, déclassement. Une installation ne peut pas chevaucher une autre ;
    - **Évaluer la criticité** : une réponse par conséquence (sécurité, environnement, production, coût). Le niveau le plus haut l'emporte. Tant qu'il n'y a pas d'évaluation, la criticité choisie à la main reste valable ;
    - **Valeur de remplacement** : elle sert à comparer le coût d'entretien au prix d'un équipement neuf ;
@@ -118,7 +118,7 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
    - un poste **sans équipe** suit son effectif et son calendrier de jours ouvrés.
    La maintenance voit seulement « absent », jamais le motif.
 8. **Garanties** : couverture de chaque équipement, à une date ou à une valeur de compteur.
-9. **Pièces critiques** : pièces dont le manque arrête un équipement critique, avec leur stock et leurs seuils.
+9. **Pièces critiques** : pièces dont le manque arrête un équipement critique, avec leur stock disponible et leur seuil. Le seuil vient de la règle de réapprovisionnement des Stocks. Une pièce critique sous son seuil, ou sans seuil, arrive dans la cloche.
 
 ---
 
@@ -129,6 +129,12 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 Onglet **Notifications**, droit `maintenance.notify`. Saisir le type d'avis, l'équipement, le symptôme, la priorité et la description. Le type d'avis dit quels champs sont attendus et propose le type d'ordre. L'écran fonctionne sur téléphone. Un clic sur une ligne ouvre la fiche de l'avis, avec ses onglets (avis, opérations, composants, pièces jointes, historique) et l'impression. « Modifier » ouvre un panneau sur le côté : la fiche reste visible derrière.
 
 Le préparateur (`maintenance.plan`) **qualifie**, **refuse avec un motif**, ou **crée l'ordre**. L'ordre reprend le titre, la priorité et l'équipement ; la notification passe à « Ordre créé ». L'équipement ne change plus une fois l'ordre créé.
+
+**Priorité** : proposée selon la classe de la machine, et selon qu'elle est arrêtée ou en marche. Elle reste modifiable. Le tableau se règle dans Paramètres.
+
+**Avis refusé par erreur** : « Rouvrir » avec un motif. **Avis dont l'ordre est fini** : « Clore ».
+
+**Alerte** : une panne déclarée arrive dans la cloche des préparateurs. Elle se ferme quand l'avis est traité.
 
 Deux raccourcis :
 - **Urgence** : cocher « Urgence : créer et libérer l'ordre tout de suite » dans la déclaration, puis « Déclarer et lancer l'ordre ». Les contrôles de la société restent appliqués : si la libération est refusée, l'ordre reste en brouillon avec le motif ;
@@ -167,6 +173,7 @@ La fiche de l'ordre a un en-tête et des onglets : Opérations, Composants, Temp
 **Rouvrir l'ordre** (droit `maintenance.close`) : un ordre clôturé techniquement redevient « En cours », avec un motif.
 - Possible tant que la clôture financière n'est pas faite. Le compte rendu est gardé, à compléter à la prochaine clôture ;
 - l'avis clos avec l'ordre ne se rouvre que si la case est cochée ;
+- une panne encore ouverte est signalée à la clôture : donnez l'heure de remise en marche (règle réglable : avertir, refuser, rien) ;
 - pour un travail de plus, **ajouter une opération**. Un sous-ordre se rouvre après son ordre supérieur ;
 - pour un ordre préventif, la date de réalisation est mise à jour à la nouvelle clôture. Les appels suivants ne changent pas.
 
@@ -289,7 +296,8 @@ Le respect du préventif compte à part les appels sautés. Un indicateur sans d
 | Fournisseurs | Prestation facturée et approuvée : elle passe de l'**engagé** au **réel** de l'ordre. |
 | Grand livre | Pièces sorties et, si activé, main-d'œuvre, avec la section analytique de l'ordre. Rapprochement dans Contrôle. |
 | RH | Matricules, équipes, congés approuvés et jours fériés, déduits de la capacité. |
-| Arrêts (Downtime) | Un arrêt de production peut citer l'avis et le poste de travail concernés. |
+| Arrêts (Downtime) | Une panne déclarée en production crée ou propose un avis, selon la classe de la machine. Elle ne crée jamais d'ordre. La reprise donne la fin de la panne. La fiche de l'équipement montre ses derniers arrêts. |
+| Stocks | Le disponible et le seuil d'une pièce critique sont ceux des Stocks. Une unité inscrite au parc d'équipements ne se consomme pas comme une pièce. |
 | Production | Les opérations de fabrication citent les postes de travail de la Maintenance. |
 
 **Engagé** : ce qui reste à recevoir (pièces) ou à facturer (prestations). La clôture financière attend que l'engagé soit à zéro.

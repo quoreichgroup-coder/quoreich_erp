@@ -125,6 +125,6 @@ function Maintenance({ detail, when }: { detail: ShiftDetail; when: (value: stri
     <ul className="space-y-1">{permits.map((one) => <li key={one.number}><Link className="text-primary underline-offset-4 hover:underline" to="/maintenance/control?tab=permits">{one.number}</Link>
       {` · ${t(`shifts.permits.${one.status}`)} · ${one.equipment_code} · ${t("stops.order", { number: one.order_number })} · ${t("shifts.validTo", { at: when(one.valid_to) })}`}</li>)}
       {notices.map((one) => <li key={one.number}><Link className="text-primary underline-offset-4 hover:underline" to={`/maintenance/transactions?tab=notifications&search=${encodeURIComponent(one.number)}`}>{one.number}</Link>
-        {` · ${one.equipment_code} · ${one.title}`}</li>)}</ul></section>;
+        {` · ${[one.type_code, one.equipment_code, one.title, one.breakdown && t("notice.stillOn"), one.order_number && t("stops.order", { number: one.order_number })].filter(Boolean).join(" · ")}`}</li>)}</ul></section>;
 }
 

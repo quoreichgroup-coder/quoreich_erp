@@ -1,6 +1,8 @@
 import { ReferenceForm } from "./InventoryCatalogueSettings";
 import { useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { useReplenishmentRules } from "@/hooks/use-replenishment";
 import { useAccountSets } from "@/hooks/use-account-sets";
 import { AccountSetSelect } from "@/components/AccountSets";
 import { Button } from "@/components/ui/button";
@@ -47,6 +49,9 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
   const [currencyEdited, setCurrencyEdited] = useState(false);
   const effectiveCurrency = !item && !currencyEdited && form.selling_price.trim() ? companyCurrency ?? "" : form.sales_price_currency;
   const mutation = useCatalogueMutation();
+  // Une règle active décide du seuil (V763) : la base le réécrirait.
+  const rules = useReplenishmentRules();
+  const ruled = Boolean(item && rules.data?.some((rule) => rule.item_id === item.id && rule.active));
   const set = (key: keyof ItemFields, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const canPrice = catalogue.permissions["inventory.manage_prices"];
   const category = catalogue.categories.find((entry) => entry.id === form.category_id);
@@ -175,7 +180,8 @@ export function ItemCatalogueForm({ item, catalogue, warehouses, companyCurrency
       {(priceError || missingPrice) && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("pricePair")}</p>}
     </>}
     {form.item_type === "stock" && (["reorder_level", "safety_stock", "max_stock"] as const).map((key) =>
-      <CatalogueInput key={key} id={`catalogue-item-${key}`} label={t(key)} value={form[key]} inputMode="decimal" onChange={(event) => set(key, event.target.value)} />)}
+      <CatalogueInput key={key} id={`catalogue-item-${key}`} label={t(key)} value={form[key]} inputMode="decimal" disabled={ruled && key !== "max_stock"} onChange={(event) => set(key, event.target.value)} />)}
+    {form.item_type === "stock" && ruled && <p className="text-sm text-muted-foreground sm:col-span-2">{t("thresholdFromRule")} <Link className="text-primary underline" to="/inventory/master-data?tab=replenishment">{t("openRules")}</Link></p>}
     {decimalError && <p role="alert" className="text-sm text-destructive sm:col-span-2">{t("decimalError")}</p>}
     {item && dropdown("status", t("status"), ["active", "inactive"].map((value) => ({ value, label: t(value) })))}
   </CatalogueFormDialog>

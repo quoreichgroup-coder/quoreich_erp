@@ -1005,6 +1005,12 @@
       "permit_close": "Permit closed",
       "permit_cancel": "Permit cancelled",
       "permit_requirement": "Required permit changed"
+    },
+    "criticality_class": {
+      "high": "A · High",
+      "medium": "B · Medium",
+      "low": "C · Low",
+      "none": "Not classified"
     }
   },
   "lib": {
@@ -1292,7 +1298,18 @@
     "default_section_hint": "Copied to every new order of this equipment (notification, direct order, preventive); can be changed on the order.",
     "labour_timing": "Posting timing",
     "labour_timing_confirmation": "At each time entry, in the month of work (recommended)",
-    "labour_timing_close": "At the order's financial close"
+    "labour_timing_close": "At the order's financial close",
+    "alert_notices": "Alert the planner (bell)",
+    "alert_off": "Never",
+    "alert_breakdown": "For each breakdown",
+    "alert_all": "For each notification",
+    "close_breakdown": "Order finished, breakdown still open",
+    "close_off": "Say nothing",
+    "close_warn": "Warn",
+    "close_block": "Refuse technical closing",
+    "finance_breakdown_end": "Require the breakdown end before financial closing",
+    "priority_stopped": "Suggested priority, machine stopped",
+    "priority_running": "Suggested priority, machine running"
   },
   "ui": {
     "agenda": "Agenda",
@@ -2319,7 +2336,14 @@
     "references_link": "Complete the references",
     "sheet_tabs": "Parts of the notification",
     "tab_notice": "Notification",
-    "tab_failure": "Failure and dates"
+    "tab_failure": "Failure and dates",
+    "reopen": "Reopen",
+    "reopen_title": "Reopen notification {{number}}",
+    "reopen_help": "The notification is new again and waits for a decision. The rejection stays in the history.",
+    "reopened": "Notification reopened",
+    "machine_class": "Machine criticality: {{level}}.",
+    "already_open": "Notification already open on this machine: {{list}}. Complete it instead of creating another one.",
+    "breakdown_end_if_over": "Breakdown end (if it is over)"
   },
   "release": {
     "step_created": "Created",
@@ -2684,7 +2708,10 @@
     "example_cost_low": "Example: routine repair",
     "example_cost_medium": "Example: expensive part",
     "example_cost_high": "Example: replacement",
-    "target_load": "Planned weekly load, at least (%)"
+    "target_load": "Planned weekly load, at least (%)",
+    "not_classified": "To assess: without a class, the machine follows the \"not classified\" rules.",
+    "on_hand": "On hand: {{stock}}",
+    "parts_unset": "{{n}} critical part(s) without a threshold: nothing triggers their order."
   },
   "links": {
     "tab": "Relationships",

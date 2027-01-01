@@ -1,10 +1,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { downtimeStopRequest } from "@/api/downtime";
-import type { DowntimePlans, DowntimeRegister, DowntimeStop, DowntimeStopDetail } from "@/lib/downtime-stops";
+import type { DowntimeGaps, DowntimePlans, DowntimeRegister, DowntimeStop, DowntimeStopDetail } from "@/lib/downtime-stops";
 
 export const downtimeStopsKey = (tenant: string) => ["downtime-stops", tenant];
 /** `todo` : encore ouvert, sans motif, ou de durée à vérifier. */
-export type StopFilter = { status: string; point_id: string; from: string; to: string; to_qualify: boolean; search: string; todo?: boolean; to_review?: boolean };
+export type StopFilter = { status: string; point_id: string; from: string; to: string; to_qualify: boolean; search: string; todo?: boolean; to_review?: boolean; equipment_id?: string };
 export const NO_FILTER: StopFilter = { status: "", point_id: "", from: "", to: "", to_qualify: false, search: "" };
 
 /** Les 500 arrêts les plus récents du filtre ; `total` dit s'il en existe d'autres. */
@@ -36,6 +36,13 @@ export async function allStops(tenant: string, filter: StopFilter): Promise<Down
 export function plannedPeriod(today = new Date()) {
   const day = (shift: number) => new Date(today.getTime() - today.getTimezoneOffset() * 60_000 + shift * 86_400_000).toISOString().slice(0, 10);
   return { from: day(-7), to: day(30) };
+}
+/** Écarts entre les arrêts et les avis de maintenance, sur un an au plus. */
+export function useDowntimeGaps(tenant: string, period: { from: string; to: string }) {
+  return useQuery({
+    queryKey: [...downtimeStopsKey(tenant), "gaps", period], retry: false, placeholderData: keepPreviousData,
+    queryFn: () => downtimeStopRequest<DowntimeGaps>(tenant, "gaps", period),
+  });
 }
 export function useDowntimePlans(tenant: string, period: { from: string; to: string }) {
   return useQuery({

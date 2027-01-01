@@ -44,7 +44,7 @@ test("contrôle du grand livre : ligne Stock non comparable, hors des livres non
 const closes = [{ id: "c1", period: "2026-11", closed_at: "2026-11-30T18:00:00Z", closed_by: "0b1c2d3e-aaaa", total_qty: 12, total_value: 1_250_000, items_count: 3,
   snapshot: { currency: "XOF", basis: "month_end_movement_history", as_of: "2026-11-30", lines: [] } }];
 const alertes = [
-  { item_id: "i1", code: "VIS-M8", name: "Vis à tête hexagonale M8 × 40, acier zingué, boîte de 100", quantity_on_hand: 0, threshold: 20, gap: -20 },
+  { item_id: "i1", code: "VIS-M8", name: "Vis à tête hexagonale M8 × 40, acier zingué, boîte de 100", quantity_on_hand: 0, free_quantity: 0, threshold: 20, gap: -20 },
   { item_id: "i2", code: "GANT", name: "Gants de protection", quantity_on_hand: 4, threshold: 10, gap: -6 },
 ];
 const ecarts = [{ count_id: "k1", count_number: "INV-2026-0004", count_date: "2026-11-28", warehouse_code: "DEP", status: "validated", items_checked: 40, items_matched: 38, items_variance: 2, total_value_diff: -15_000 }];

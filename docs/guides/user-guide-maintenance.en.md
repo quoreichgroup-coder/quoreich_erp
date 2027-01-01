@@ -37,7 +37,7 @@ The module must be active for the company (**Administration → Module managemen
 
 ## 2. Who does what: rights
 
-Rights are granted in **Settings → Roles and authorizations**. By default only the company administrator holds them all: create custom roles (technician, planner, manager) from the catalogue. The **Users** tab shows each person's name and email address; the pencil corrects a name, and the change is logged.
+Rights are granted in **Settings → Roles and authorizations**. Three roles are supplied: **Technicien maintenance** (technician), **Planificateur maintenance** (planner) and **Responsable maintenance** (manager). None of them changes the module settings: that right stays with the administrator, or with a role you create from the catalogue. The **Users** tab shows each person's name and email address; the pencil corrects a name, and the change is logged.
 
 | Right | Label | Used for |
 |---|---|---|
@@ -97,7 +97,7 @@ When the chart of accounts replaces an account chosen here (account replacement 
    - **Attach to a structure**: older locations that already follow the form join the structure without changing their code. The screen gives the reason for the others.
    - A location can never sit under itself, even by import. To **deactivate** a location, first move or deactivate what it holds.
 2. **Equipment**: the list comes from the Inventory register. For each item:
-   - **Describe**: functional location, parent equipment, criticality (low, medium, high), class;
+   - **Describe**: functional location, parent equipment, criticality (A · High, B · Medium, C · Low; empty: not classified), class;
    - **Sheet**: commission, install on a location, dismantle, decommission. Installations cannot overlap;
    - **Assess criticality**: one answer per consequence (safety, environment, production, cost). The highest level wins. Until it is assessed, the criticality chosen by hand still applies;
    - **Replacement value**: used to compare maintenance cost with the price of new equipment;
@@ -118,7 +118,7 @@ When the chart of accounts replaces an account chosen here (account replacement 
    - a work center **without a crew** follows its headcount and its working-day calendar.
    Maintenance only sees "absent", never the reason.
 8. **Warranties**: cover for each asset, until a date or a counter value.
-9. **Critical parts**: parts whose shortage stops critical equipment, with their stock and thresholds.
+9. **Critical parts**: parts whose shortage stops critical equipment, with their available stock and threshold. The threshold comes from the replenishment rule in Inventory. A critical part below its threshold, or without one, shows in the bell.
 
 ---
 
@@ -129,6 +129,12 @@ When the chart of accounts replaces an account chosen here (account replacement 
 Tab **Notifications**, right `maintenance.notify`. Enter the notification type, equipment, symptom, priority and description. The type says which fields are expected and suggests the order type. The screen works on a phone. Click a row to open the notification sheet, with its tabs (notification, operations, components, attachments, history) and printing. "Edit" opens a side panel: the sheet stays visible behind it.
 
 The planner (`maintenance.plan`) **qualifies** it, **rejects it with a reason**, or **creates the order**. The order takes the title, priority and equipment; the notification becomes "Order created". The equipment can no longer change once the order exists.
+
+**Priority**: suggested from the class of the machine, and from whether it is stopped or running. You can change it. The table is in Settings.
+
+**Notification rejected by mistake**: reopen it with a reason. **Notification whose order is finished**: close it.
+
+**Alert**: a reported breakdown shows in the planners' bell. It closes when the notification is handled.
 
 Two shortcuts:
 - **Emergency**: tick the emergency box in the report form, then "Report and launch the order". The company's checks still apply: if release is refused, the order stays a draft and the reason is shown;
@@ -167,6 +173,7 @@ The order sheet has a header and tabs: Operations, Components, Times, Costs and 
 **Reopen the order** (right `maintenance.close`): a technically completed order goes back to "In progress", with a reason.
 - Possible until financial closing. The report is kept, and you complete it at the next closing;
 - the notification closed with the order reopens only if you tick the box;
+- a breakdown still open is flagged at closure: give the restart time (the rule can warn, refuse or do nothing);
 - for extra work, **add an operation**. A sub-order reopens after its superior order;
 - for a preventive order, the completion date is updated at the new closing. The following calls do not change.
 
@@ -289,7 +296,8 @@ Preventive compliance counts skipped calls separately. An indicator without data
 | Payables | An approved service invoice moves from the order's **committed** to its **actual** cost. |
 | General ledger | Issued parts and, if enabled, labour, with the order's analytic section. Reconciliation in Control. |
 | HR | Employee numbers, crews, approved leave and public holidays, deducted from capacity. |
-| Downtime | A production stop can cite the notification and the work center involved. |
+| Downtime | A breakdown reported in production creates or suggests a notification, by class of the machine. It never creates an order. The restart gives the end of the breakdown. The equipment sheet shows its latest stops. |
+| Inventory | The available stock and threshold of a critical part are those of Inventory. A unit registered as equipment is not consumed as a part. |
 | Production | Manufacturing operations cite the Maintenance work centers. |
 
 **Committed**: what is still to be received (parts) or invoiced (services). Financial closing waits until committed is zero.

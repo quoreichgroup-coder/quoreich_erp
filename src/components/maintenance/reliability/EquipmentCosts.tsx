@@ -11,7 +11,7 @@ import { usePaged } from "@/components/maintenance/common/lists";
 import { useMaintenanceRead } from "@/hooks/use-maintenance";
 import { targetMet, topN } from "@/lib/charts";
 import { formatNumber } from "@/lib/locale-format";
-import { CRITICALITY_LABEL } from "@/lib/maintenance";
+import { criticalityLabel } from "@/lib/maintenance";
 import type { EquipmentCostRow, EquipmentCosts, ReliabilitySettings } from "@/lib/maintenance-reliability";
 import { tr } from "@/i18n";
 
@@ -27,7 +27,7 @@ export function EquipmentCostsReport({ tenantId, period, canExport }: { tenantId
   const grid = useGrid<EquipmentCostRow>("equipment-costs", [
     { key: "equipment", label: tr("maintenance:indicators.equipement"), kind: "primary", text: (e) => `${e.equipment_code} — ${e.equipment_name}`,
       cell: (e) => <Link className="underline underline-offset-4" to={`/maintenance/master-data?tab=equipment&equipment=${e.equipment_id}`}>{e.equipment_code} — {e.equipment_name}</Link> },
-    { key: "criticality", label: tr("maintenance:master_data.criticite"), filter: "values", text: (e) => (e.criticality ? CRITICALITY_LABEL[e.criticality] : "—") },
+    { key: "criticality", label: tr("maintenance:master_data.criticite"), filter: "values", text: (e) => criticalityLabel(e.criticality) },
     { key: "labour", label: tr("maintenance:trends.labour"), text: (e) => formatMoney(e.labour), sort: (e) => Number(e.labour), ...right },
     { key: "parts", label: tr("maintenance:trends.parts"), text: (e) => formatMoney(e.parts), sort: (e) => Number(e.parts), ...right },
     { key: "services", label: tr("maintenance:trends.services"), text: (e) => formatMoney(e.services), sort: (e) => Number(e.services), ...right },
@@ -42,7 +42,7 @@ export function EquipmentCostsReport({ tenantId, period, canExport }: { tenantId
     <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
       <CardTitle>{t("ratio_title")}</CardTitle>
       <ExportButtons label={t("export")} filename="couts-par-equipement" disabled={!canExport}
-        rows={grid.rows.map((e): Record<string, string | number> => ({ code: e.equipment_code, equipement: e.equipment_name, criticite: e.criticality ? CRITICALITY_LABEL[e.criticality] : "",
+        rows={grid.rows.map((e): Record<string, string | number> => ({ code: e.equipment_code, equipement: e.equipment_name, criticite: criticalityLabel(e.criticality),
           main_oeuvre: Number(e.labour), pieces: Number(e.parts), prestations: Number(e.services), total: Number(e.total), valeur: e.replacement_value ?? "", ratio_pct: e.ratio_pct ?? "" }))}
         columns={[{ key: "code", header: tr("maintenance:indicators.code") }, { key: "equipement", header: tr("maintenance:indicators.equipement") }, { key: "criticite", header: tr("maintenance:master_data.criticite") },
           { key: "main_oeuvre", header: tr("maintenance:trends.labour") }, { key: "pieces", header: tr("maintenance:trends.parts") }, { key: "prestations", header: tr("maintenance:trends.services") },

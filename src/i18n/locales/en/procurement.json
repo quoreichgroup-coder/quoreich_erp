@@ -135,7 +135,9 @@
     "receipt_rate": "Exchange rate of foreign currency receipts",
     "receipt_rate_help": "Value of stock and of goods received not invoiced. Applies to future receipts.",
     "receipt_rate_receipt": "Rate on the receipt date",
-    "receipt_rate_order": "Order rate"
+    "receipt_rate_order": "Order rate",
+    "projected_stock_include_quality": "Projected stock counts stock in quality inspection",
+    "projected_stock_include_quality_help": "Avoids reordering an item already received and awaiting inspection."
   },
   "customs": {
     "category_pct": "Category ({{inherited}}%)",

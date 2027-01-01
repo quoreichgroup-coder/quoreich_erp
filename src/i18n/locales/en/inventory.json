@@ -86,7 +86,12 @@
     "gl_empty": "No inventory account to compare: check the accounting setup and the General Ledger module.",
     "gl_periodic": "Periodic inventory at this date: the inventory account only moves at the count, so differences are expected.",
     "gl_other_help": "Entries posted without an inventory document (manual entry, opening balance, reversal). They often explain a difference.",
-    "gl_error": "Reconciliation unavailable."
+    "gl_error": "Reconciliation unavailable.",
+    "critical": "Critical part",
+    "l_on_hand": "On hand",
+    "count_counting": "Count in progress",
+    "one_item": "Only one item is shown.",
+    "all_items": "All items"
   },
   "settings": {
     "tab_processing": "Processing",
@@ -149,7 +154,15 @@
     "mode_counterpart": "Offset: {{account}}, {{amount}}",
     "mode_confirm": "Change method",
     "mode_cancel": "Cancel",
-    "mode_done": "Inventory method changed"
+    "mode_done": "Inventory method changed",
+    "future": "Accept an adjustment dated in the future",
+    "future_help": "An adjustment corrects a stock that was observed: its date is today or earlier.",
+    "units": "Units registered as equipment",
+    "units_block": "Protect: they cannot be consumed",
+    "units_off": "No control",
+    "units_help": "A registered machine stays in the stock of its warehouse. The protection prevents issuing it as a part.",
+    "critical_alerts": "Alert on critical parts",
+    "critical_alerts_help": "Bell: critical part below its threshold, or without a threshold."
   },
   "dashboard": {
     "unassigned": "Unassigned",
@@ -268,7 +281,8 @@
     "cancel": "Cancel",
     "load_error": "Unable to load the items or warehouses.",
     "reload_loc": "Reload the warehouse stock",
-    "tab_opening": "Opening stock"
+    "tab_opening": "Opening stock",
+    "zero_cost": "This item has no cost: without a unit cost, this stock enters at 0."
   },
   "reporting": {
     "act_close": "Close",
