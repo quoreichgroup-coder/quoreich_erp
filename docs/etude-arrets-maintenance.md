@@ -114,6 +114,26 @@ Base locale (V680), un arrêt de 2 h la veille, chaque cas annulé après lectur
 - **Criticité et goulot sont deux choses.** La criticité dit la gravité d'une défaillance. Le goulot dit si la machine arrête la ligne. Arrêts utilise déjà le goulot.
 - Le score de risque dépend des pannes bien déclarées : les cas A et B le faussent aussi.
 
+**Classe ABC.** La criticité est l'ABC des équipements : A élevée, B moyenne, C faible. Un seul champ, affiché « A · Élevée », « B · Moyenne », « C · Faible » dans les deux modules.
+
+## 3 quater. Codes des avis et ABC des stocks
+
+**Chez SAP** (les mentions « extrait » n'ont été lues que dans un résultat de recherche)
+
+| Sujet | Règle |
+|---|---|
+| Types | M1 demande, M2 panne, M3 compte rendu, livrés ; chaque société peut créer les siens ([4.6C](https://help.sap.com/saphelp_46c/helpdata/en/44/158bc7dd3c11d29a520000e8a529f3/content.htm?no_cache=true) ; extrait pour S/4HANA). Le modèle S/4HANA récent ajoute Y1, travail réactif ([SAP Learning](https://learning.sap.com/courses/implementing-sap-s-4hana-cloud-public-edition-asset-management/planning-and-approving-maintenance_da03cb70-7173-43ed-9af1-a20fda3dea76)) |
+| Numéros | Tranches réglables ; plusieurs types peuvent partager la même (extrait). Aucune source ne dit que le type figure dans le numéro |
+| Pièce, dommage, cause | Catalogues et codes que la société peut compléter (extrait) |
+| Avis → ordre | Jamais automatique par défaut. Un responsable accepte, rejette ou renvoie l'avis ([SAP Learning](https://learning.sap.com/courses/implementing-sap-s-4hana-cloud-public-edition-asset-management/initiating-and-screening-maintenance_c2b7750e-916c-485a-b22c-b3964f75fb7a)). Exception : l'urgence, où le système crée l'ordre ([SAP Learning](https://learning.sap.com/courses/exploring-functions-and-innovations-in-sap-s-4hana-asset-management/modelling-maintenance-processing_b8e0e043-315c-42e3-bc4f-7f0dfaa12325)) |
+| Arrêt → avis | L'utilisateur choisit l'arrêt et peut créer l'avis ([guide SAP ME OEE](https://help.sap.com/doc/6863c71dfbc64c9680df490247309a46/15.2/en-US/sap_me_oee_how_to_guide_en.pdf)). **Aucune création selon l'ABC trouvée : F10 est un choix de QUOREICH** |
+
+**Dans QERP.** Les types portent un code modifiable (DEM, PAN, CRA). Les numéros suivent une seule série par société et par an, AVM-2027-0001, réglable dans Paramètres → Numérotation des pièces. Dommages, causes, pièces et symptômes sont des listes de la société. Un avis ne crée pas d'ordre, sauf « Lancer tout de suite ».
+
+**Recommandation.** Garder une seule série et afficher le code du type à côté : « PAN · AVM-2027-0012 ». Le type d'un avis peut changer après sa création ; un numéro qui contiendrait le type deviendrait faux.
+
+**ABC des stocks.** C'est un autre classement : il range les articles par valeur pour fixer la fréquence d'inventaire. QERP le calcule par dépôt, selon une règle de la société (base, seuils, fréquences), comme le calcul MIBC de SAP. Un défaut : la fiche article affiche une autre classe, enregistrée sur l'article, que ce calcul n'alimente pas. À corriger dans Stocks, hors du lot F : montrer la classe calculée par dépôt. Une pièce de classe C peut être vitale pour une machine A : c'est la liste des pièces critiques de la Maintenance qui le dit, pas l'ABC des stocks.
+
 ## 4. Le lot F
 
 | N° | Contenu | Défauts |
@@ -127,6 +147,8 @@ Base locale (V680), un arrêt de 2 h la veille, chaque cas annulé après lectur
 | F7 | **Fiche équipement** : ses arrêts, avec durée, motif et avis | 6 |
 | F8 | **Liste des écarts** dans Contrôle : arrêt de panne sans avis, panne encore ouverte après la reprise, heures différentes au-delà d'un seuil, avis rejeté ou d'une autre période, avis « machine en marche » lié à un arrêt, panne déclarée en Maintenance sans arrêt sur une machine suivie (cas Q) | 1, 2, 10 |
 | F9 | Relevé de quart : ajouter les pannes en réparation | 8 |
+| F10 | **Avis selon la classe ABC** (demande du propriétaire, 01/01/2027) : une panne déclarée dans Arrêts crée l'avis toute seule, le propose ou ne fait rien, selon la classe de la machine. L'avis naît « nouveau » : la Maintenance décide ensuite de le qualifier, de le rejeter ou de créer un ordre. Jamais d'ordre automatique. Un avis déjà ouvert pour cette panne est repris, pas doublé. Un réglage, une attente ou un arrêt prévu ne crée rien | 3, 5 |
+| F11 | Code du type affiché devant le numéro de l'avis | |
 
 Chaque automatisme est réglable par société. Les deux calculs restent séparés : la Maintenance compte par équipement et par heures d'ouverture, Arrêts par quart.
 
@@ -152,6 +174,7 @@ Une migration à réserver au moment de coder. Elle doit dépasser la dernière 
 | D1 | Qui peut prévenir la Maintenance depuis un arrêt ? | Un droit limité, donné à l'opérateur Arrêts : il crée l'avis, sans lire la Maintenance |
 | D2 | Comment donner la fin de panne ? | Case proposée et cochée, confirmée par la personne qui déclare la reprise |
 | D3 | Clôture d'un ordre sans fin de panne ? | Avertir, réglable |
+| D5 | Avis selon la classe ? | A : créé automatiquement. B : proposé. C : rien, mais le bouton reste. Réglable par société |
 | D4 | Priorité selon la criticité ? | Machine en marche : faible → basse, moyenne → moyenne, élevée → haute. Machine arrêtée : faible → moyenne, moyenne et élevée → haute. « Urgente » reste un choix humain |
 
 D2 change la règle écrite en V561 (« la reprise de la panne appartient à la Maintenance ») : l'opérateur pourra la donner, et la Maintenance pourra toujours la corriger.
@@ -160,7 +183,7 @@ D2 change la règle écrite en V561 (« la reprise de la panne appartient à la 
 
 1. L'essai de la section 3 donne 2 h dans les deux modules, et une panne annulée ne compte plus. Chaque cas de la section 3 bis est rejoué.
 2. Un opérateur sans accès à la Maintenance la prévient depuis la déclaration.
-3. Un test et un parcours réel couvrent chaque ligne de F1 à F9, avec téléphone et anglais.
+3. Un test et un parcours réel couvrent chaque ligne de F1 à F11, avec téléphone et anglais.
 4. Les parcours 160 à 166 restent verts.
 5. Vous acceptez la recette, puis la mise en production est autorisée à part.
 
