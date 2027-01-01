@@ -7,9 +7,19 @@
 | Avant | Après |
 |---|---|
 | Coordonnées dictées ou recopiées à la main | **Ma carte** : un QR code que le téléphone de l'autre personne enregistre, sans Internet |
-| Rien à remettre ni à joindre | Carte en image, à imprimer ou envoyer, et fichier contact `.vcf` |
+| Rien à remettre ni à joindre | Vraie carte recto verso, en trois modèles, à imprimer, et fichier contact `.vcf` |
 | Coordonnées d'un contact recopiées pour un collègue | Bouton **QR code** sur la fiche du contact |
 | Carte reçue ressaisie | **Scanner une carte** : caméra, image d'un QR code ou fichier `.vcf`, fiche préremplie |
+
+## Carte à imprimer
+
+- Trois modèles : **Classique**, **Moderne**, **Élégant**. L'administrateur en choisit un pour toute la société, avec sa couleur. Le logo vient de Paramètres → Société ; sans logo, le nom le remplace.
+- **PDF pour l'imprimeur** : 85 × 55 mm, marge de coupe de 3 mm, coupe indiquée dans le fichier (`TrimBox`), textes nets, polices jointes. Les couleurs sont en RVB : l'imprimeur les convertit.
+- **PDF A4** : dix cartes, traits de coupe, verso en miroir (retourner sur le bord long).
+- **Image** : recto et verso à 300 points par pouce.
+- Le dessin est décrit une fois, en millimètres (`src/lib/card-design.ts`), puis rendu à l'écran, en image et en PDF (`src/lib/card-render.ts`). L'aperçu montre donc ce qui sera imprimé.
+- Une couleur trop claire ou trop foncée est corrigée pour que le texte se lise. Le QR code reste noir sur blanc. Un texte long se replie, puis rétrécit.
+- Un nom hors de l'alphabet latin (arabe, par exemple) est imprimé comme une image à 600 points par pouce.
 
 ## Règles
 
@@ -32,8 +42,10 @@
 
 - Base et API : `crm-cartes-visite.sql` (`CrmChaineFiableIT`), `StocksCrmAssetsApiIT`.
 - Format des cartes : `vcard.test.ts` (iPhone, ancien Android, version 4, MECARD, séparateurs, textes hostiles).
+- Dessin : `card-design.test.ts` (textes longs, marges, chevauchements, contraste, planche A4).
+- PDF rendus en images et QR codes relus par un décodeur indépendant, pour les trois modèles, le 01/01/2027.
 - Écrans simulés : `crm-cartes-visite.spec.ts` (1440, 768, 390 et 320 px, accès WCAG A et AA, téléchargements, caméra simulée, anglais).
-- Pas encore fait : lecture du QR code par un vrai téléphone (recette, n° 13 et 14).
+- Pas encore fait : lecture du QR code par un vrai téléphone (recette, n° 13 et 14), impression sur papier (n° 16).
 
 ## Plus tard
 

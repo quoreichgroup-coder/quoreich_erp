@@ -71,11 +71,12 @@ Every opportunity gets a number, for example AFF-2026-00012. Its format is set i
 **CRM → Master data**:
 
 - **My card**: your name, your company and, when HR entered them, your job title and phone are already there. Check, correct, save.
-- **Share**: the other person scans the QR code with their phone camera and saves the contact. No Internet is needed. Use **Image** to print or send, **Contact file (.vcf)** to attach to a message.
+- **Share**: the other person scans the QR code with their phone camera and saves the contact. No Internet is needed. Attach the **Contact file (.vcf)** to a message.
+- **Print**: the card shows its front and back. **PDF for the print shop**: 85 × 55 mm with bleed. **A4 PDF, 10 cards**: for your own printer, double-sided at 100%, flipped on the long edge. **Image**: to send it.
 - **A contact's card**: open the record, then **QR code**. Notes are never included. Downloading needs the export right.
 - **Scan a card**: camera, image of a QR code or .vcf file. The record opens prefilled: check it, then save. If the email is already known, open the existing record.
 - **No camera**: it mostly works with Chrome on Android. On iPhone, ask for the .vcf file.
-- **Settings** (CRM administrator): **CRM → Settings → Business cards** to offer cards or not, choose the information shown and set the company website. The address comes from **Settings → Company**.
+- **Settings** (CRM administrator): **CRM → Settings → Business cards** to offer cards or not, choose the information shown, set the company website, and pick the template (Classic, Modern, Elegant) and colour. The address and logo come from **Settings → Company**.
 
 ## Importing contacts
 

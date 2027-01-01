@@ -19,7 +19,7 @@ async function seed(page: Page, calls: Call[] = [], refusal?: string) {
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions: [...ALL_PERMISSIONS, "crm.settings"] } }));
   await page.route("**/rest/v1/rpc/crm_opportunities_read", (r) => r.fulfill({ json: [deal] }));
   await page.route("**/rest/v1/rpc/crm_lists_get", (r) => r.fulfill({ json: lists() }));
-  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 30, cards_enabled: true, card_fields: ["position", "phone", "email", "address", "website"], card_website: null } }));
+  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 30, cards_enabled: true, card_fields: ["position", "phone", "email", "address", "website"], card_website: null, card_template: "classic", card_color: "#0062db" } }));
   for (const name of ["crm_opportunity_save", "crm_opportunities_bulk", "crm_list_save"]) {
     await page.route(`**/rest/v1/rpc/${name}`, (r) => {
       calls.push({ name, args: r.request().postDataJSON() });

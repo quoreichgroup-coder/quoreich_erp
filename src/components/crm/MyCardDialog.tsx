@@ -21,7 +21,7 @@ export function MyCardDialog({ onClose }: { onClose: () => void }) {
   const fields = EDITABLE.filter((k) => card?.fields.includes(k));
 
   return (
-    <CardDialog title={t("cards.mine")} card={card?.full_name ? { ...card, full_name: card.full_name } : null} canDownload onClose={() => void leave(onClose)}>
+    <CardDialog title={t("cards.mine")} card={card?.full_name ? { ...card, full_name: card.full_name } : null} style={card && { template: card.template, color: card.color, logo: card.logo }} canDownload onClose={() => void leave(onClose)}>
       {error && <p role="alert" className="text-xs text-destructive">{error.message}</p>}
       {!card && !error && <p role="status" className="text-xs text-muted-foreground">{t("shared.loading")}</p>}
       {card && !card.full_name && <p role="alert" className="text-xs text-destructive">{t("cards.no_name")}</p>}

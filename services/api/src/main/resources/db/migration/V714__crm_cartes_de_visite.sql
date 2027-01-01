@@ -8,10 +8,14 @@ ALTER TABLE public.crm_settings
   ADD COLUMN cards_enabled boolean NOT NULL DEFAULT true,
   ADD COLUMN card_fields text[] NOT NULL DEFAULT '{position,phone,email,address,website}'
     CHECK (card_fields <@ '{position,phone,email,address,website}'::text[] AND array_position(card_fields, NULL) IS NULL),
-  ADD COLUMN card_website text CHECK (card_website ~ '^https?://[^\s]+$' AND length(card_website) <= 200);
+  ADD COLUMN card_website text CHECK (card_website ~ '^https?://[^\s]+$' AND length(card_website) <= 200),
+  ADD COLUMN card_template text NOT NULL DEFAULT 'classic' CHECK (card_template IN ('classic','modern','elegant')),
+  ADD COLUMN card_color text NOT NULL DEFAULT '#0062db' CHECK (card_color ~ '^#[0-9a-f]{6}$');
 COMMENT ON COLUMN public.crm_settings.cards_enabled IS 'Cartes de visite et QR codes proposés dans le CRM (V714)';
 COMMENT ON COLUMN public.crm_settings.card_fields IS 'Informations montrées par les cartes, en plus du nom et de la société (V714)';
 COMMENT ON COLUMN public.crm_settings.card_website IS 'Site de la société imprimé sur les cartes (V714)';
+COMMENT ON COLUMN public.crm_settings.card_template IS 'Modèle des cartes à imprimer, le même pour toute la société (V714)';
+COMMENT ON COLUMN public.crm_settings.card_color IS 'Couleur de la société sur les cartes, #rrggbb (V714)';
 
 CREATE OR REPLACE FUNCTION public.crm_settings_get() RETURNS jsonb
 LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
@@ -20,13 +24,13 @@ LANGUAGE sql STABLE SET search_path=pg_catalog AS $fn$
     'lost_reason_required', coalesce(s.lost_reason_required, true), 'colleagues_visible', coalesce(s.colleagues_visible, true),
     'unique_contact_email', coalesce(s.unique_contact_email, true), 'quote_validity_days', coalesce(s.quote_validity_days, 30),
     'cards_enabled', coalesce(s.cards_enabled, true), 'card_fields', coalesce(s.card_fields, '{position,phone,email,address,website}'::text[]),
-    'card_website', s.card_website)
+    'card_website', s.card_website, 'card_template', coalesce(s.card_template, 'classic'), 'card_color', coalesce(s.card_color, '#0062db'))
   FROM (SELECT public.get_user_tenant_id(auth.uid()) AS tenant) t LEFT JOIN public.crm_settings s ON s.tenant_id = t.tenant
 $fn$;
 
 CREATE OR REPLACE FUNCTION public.crm_settings_save(_data jsonb) RETURNS jsonb
 LANGUAGE plpgsql SET search_path=pg_catalog AS $fn$
-DECLARE _now jsonb := public.crm_settings_get() || coalesce(_data, '{}'::jsonb); _site text := nullif(btrim(_now->>'card_website'), ''); _fields text[];
+DECLARE _now jsonb := public.crm_settings_get() || coalesce(_data, '{}'::jsonb); _site text := nullif(btrim(_now->>'card_website'), ''); _fields text[]; _color text := lower(btrim(_now->>'card_color'));
 BEGIN
   IF public.has_permission(auth.uid(), 'crm.settings') IS NOT TRUE THEN
     RAISE EXCEPTION 'Droit « Paramétrer le CRM » requis' USING ERRCODE = '42501';
@@ -37,19 +41,22 @@ BEGIN
   IF jsonb_typeof(_now->'card_fields') IS DISTINCT FROM 'array' OR NOT _now->'card_fields' <@ '["position","phone","email","address","website"]'::jsonb THEN
     RAISE EXCEPTION 'Information inconnue pour la carte de visite' USING ERRCODE = 'QG100';
   END IF;
+  IF coalesce(_now->>'card_template' NOT IN ('classic','modern','elegant'), true) THEN RAISE EXCEPTION 'Modèle de carte inconnu' USING ERRCODE = 'QG100'; END IF;
+  IF coalesce(_color !~ '^#[0-9a-f]{6}$', true) THEN RAISE EXCEPTION 'Couleur invalide : attendue sous la forme #0062db' USING ERRCODE = 'QG100'; END IF;
   SELECT coalesce(array_agg(DISTINCT f), '{}') INTO _fields FROM jsonb_array_elements_text(_now->'card_fields') f;
   IF _site !~* '^https?://' THEN _site := 'https://' || _site; END IF;
   IF _site ~ '\s' OR length(_site) > 200 THEN RAISE EXCEPTION 'Adresse du site invalide' USING ERRCODE = 'QG100'; END IF;
   _site := regexp_replace(_site, '^https?://', lower(substring(_site FROM '^[^:]+://')), 'i');
   INSERT INTO public.crm_settings AS s (tenant_id, win_on_order, won_requires_quote, lost_reason_required, colleagues_visible, unique_contact_email, quote_validity_days,
-    cards_enabled, card_fields, card_website, updated_by)
+    cards_enabled, card_fields, card_website, card_template, card_color, updated_by)
   VALUES (public.get_user_tenant_id(auth.uid()), (_now->>'win_on_order')::boolean, (_now->>'won_requires_quote')::boolean,
     (_now->>'lost_reason_required')::boolean, (_now->>'colleagues_visible')::boolean, (_now->>'unique_contact_email')::boolean,
-    (_now->>'quote_validity_days')::integer, (_now->>'cards_enabled')::boolean, _fields, _site, auth.uid())
+    (_now->>'quote_validity_days')::integer, (_now->>'cards_enabled')::boolean, _fields, _site, _now->>'card_template', _color, auth.uid())
   ON CONFLICT (tenant_id) DO UPDATE SET win_on_order = excluded.win_on_order, won_requires_quote = excluded.won_requires_quote,
     lost_reason_required = excluded.lost_reason_required, colleagues_visible = excluded.colleagues_visible,
     unique_contact_email = excluded.unique_contact_email, quote_validity_days = excluded.quote_validity_days,
     cards_enabled = excluded.cards_enabled, card_fields = excluded.card_fields, card_website = excluded.card_website,
+    card_template = excluded.card_template, card_color = excluded.card_color,
     updated_by = excluded.updated_by, updated_at = now();
   RETURN public.crm_settings_get();
 END $fn$;
@@ -95,7 +102,8 @@ BEGIN
     LEFT JOIN public.hr_movement_references r ON r.tenant_id = t.id AND r.kind = 'job_title' AND r.code = e.job_title
    WHERE t.id = _tenant;
   SELECT coalesce(jsonb_object_agg(f.key, f.value), '{}') INTO _card FROM jsonb_each(_card) f WHERE _set->'card_fields' ? f.key;
-  RETURN _card || jsonb_build_object('fields', _set->'card_fields',
+  RETURN _card || jsonb_build_object('fields', _set->'card_fields', 'template', _set->'card_template', 'color', _set->'card_color',
+    'logo', (SELECT t.logo FROM public.tenants t WHERE t.id = _tenant),
     'full_name', (SELECT nullif(btrim(p.full_name), '') FROM public.profiles p WHERE p.id = auth.uid()),
     'company', (SELECT coalesce(nullif(btrim(t.legal_name), ''), t.name) FROM public.tenants t WHERE t.id = _tenant),
     'saved', EXISTS (SELECT 1 FROM public.crm_cards c WHERE c.tenant_id = _tenant AND c.user_id = auth.uid()));

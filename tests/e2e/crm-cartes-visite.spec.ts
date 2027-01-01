@@ -7,8 +7,8 @@ import { readCards } from "../../src/lib/vcard";
 
 // CRM, lot 6 « Cartes de visite » (V714) : ma carte et son QR, carte d'un contact, lecture d'une carte reçue, réglages de la société.
 const FIELDS = ["position", "phone", "email", "address", "website"];
-const settings = { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 30, cards_enabled: true, card_fields: FIELDS, card_website: "https://www.exemple.invalid" };
-const mine = { full_name: "Mariam Traoré", company: "Société exemple SARL", position: "Responsable commerciale", phone: "+226 70 11 22 33", email: "mariam@exemple.invalid", address: "Avenue de la Paix, Ouagadougou", website: "https://www.exemple.invalid", fields: FIELDS, saved: false };
+const settings = { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 30, cards_enabled: true, card_fields: FIELDS, card_website: "https://www.exemple.invalid", card_template: "classic", card_color: "#0062db" };
+const mine = { full_name: "Mariam Traoré", company: "Société exemple SARL", position: "Responsable commerciale", phone: "+226 70 11 22 33", email: "mariam@exemple.invalid", address: "Avenue de la Paix, Ouagadougou", website: "https://www.exemple.invalid", fields: FIELDS, saved: false, template: "classic", color: "#0062db", logo: null as string | null };
 const awa = { id: "c1", tenant_id: "t-1", full_name: "Awa Diop", email: "awa@exemple.invalid", phone: "+226 70 00 00 00", company: "Forages du Sahel", position: null, owner_id: E2E_USER_ID, customer_id: null, status: "active",
   source: null, tags: [], notes: "Note interne", anonymized_at: null, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z" };
 type Call = { name: string; args: any };
@@ -92,7 +92,7 @@ test("ma carte : rien à saisir, puis correction, fichier et image", async ({ pa
   expect(file.suggestedFilename()).toBe("mariam-traore.vcf");
   expect(readCards(await readFile(await file.path(), "utf8"))).toEqual([{ full_name: "Mariam Traoré", company: "Société exemple SARL", position: "Responsable commerciale", phone: "+226 76 00 00 00",
     email: "mariam@exemple.invalid", address: "Avenue de la Paix, Ouagadougou", website: "https://www.exemple.invalid" }]);
-  const [image] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Image" }).click()]);
+  const [image] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name: "Image (recto et verso)" }).click()]);
   expect(image.suggestedFilename()).toBe("mariam-traore.png");
   await image.saveAs(info.outputPath("carte.png"));
   expect((await readFile(info.outputPath("carte.png"))).subarray(1, 4).toString()).toBe("PNG");
@@ -106,7 +106,51 @@ test("carte d'un contact : sans ses notes ; télécharger demande le droit d'exp
   await expect(dialog.getByRole("img", { name: "QR code de la carte de Awa Diop" })).toBeVisible();
   await expect(dialog).not.toContainText("Note interne");
   await expect(dialog.getByRole("button", { name: "Fichier contact (.vcf)" })).toBeDisabled();
-  await expect(dialog.getByRole("button", { name: "Image" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Image (recto et verso)" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: /PDF/ })).toHaveCount(0); // ni logo ni modèle de la société sur la carte d'une autre personne
+});
+
+/** Logo d'essai large, dessiné par le navigateur. */
+const logoOf = (page: Page) => page.evaluate(() => {
+  const c = Object.assign(document.createElement("canvas"), { width: 600, height: 200 }), g = c.getContext("2d")!;
+  g.fillStyle = "#c8102e"; g.beginPath(); g.arc(100, 100, 90, 0, 7); g.fill();
+  g.fillStyle = "#111827"; g.font = "bold 110px sans-serif"; g.fillText("SAHEL", 215, 140);
+  return c.toDataURL("image/png");
+});
+for (const [template, color] of [["classic", "#0062db"], ["modern", "#c8102e"], ["elegant", "#d4a72c"]]) {
+  test(`à imprimer, modèle ${template} : aperçu, PDF de l'imprimeur et planche A4`, async ({ page }, info) => {
+    await seed(page, { card: { ...mine, template, color, logo: await logoOf(page) } });
+    await page.goto("/crm/contacts");
+    await page.getByRole("button", { name: "Ma carte" }).click();
+    const dialog = page.getByRole("dialog", { name: "Ma carte" });
+    const save = async (name: string, file: string) => {
+      const [download] = await Promise.all([page.waitForEvent("download"), dialog.getByRole("button", { name }).click()]);
+      expect(download.suggestedFilename()).toBe(file);
+      const path = info.outputPath(`${template}-${file}`);
+      await download.saveAs(path);
+      return readFile(path, "latin1");
+    };
+    const print = await save("PDF pour l'imprimeur", "mariam-traore-imprimeur.pdf");
+    // 91 × 61 mm, coupe à 3 mm du bord, deux faces, polices jointes.
+    expect(print.match(/\/Type \/Page\b/g)).toHaveLength(2);
+    expect(print).toMatch(/\/MediaBox \[0 0 257\.9\d* 172\.9\d*\]/);
+    expect(print.match(/\/TrimBox \[8\.5\d* 8\.5\d* 249\.4\d* 164\.4\d*\]/g)).toHaveLength(2);
+    expect(print).toContain("CIDFontType2");
+    const sheet = await save("PDF A4, 10 cartes", "mariam-traore-a4.pdf");
+    expect(sheet.match(/\/Type \/Page\b/g)).toHaveLength(2);
+    expect(sheet.length).toBeLessThan(1_500_000);
+    await save("Image (recto et verso)", "mariam-traore.png");
+    await page.getByTestId("crm-card-preview").screenshot({ path: info.outputPath(`${template}-apercu.png`) });
+  });
+}
+
+test("à imprimer : nom hors de l'alphabet latin, logo illisible", async ({ page }, info) => {
+  await seed(page, { card: { ...mine, full_name: "مريم تراوري", logo: "data:image/png;base64,iVBORw0KGgo=" } });
+  await page.goto("/crm/contacts");
+  await page.getByRole("button", { name: "Ma carte" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "PDF pour l'imprimeur" }).click()]);
+  await download.saveAs(info.outputPath("arabe.pdf"));
+  expect(await readFile(info.outputPath("arabe.pdf"), "latin1")).toContain("/Subtype /Image");
 });
 
 test("scanner : la fiche s'ouvre préremplie et ne s'enregistre qu'après vérification", async ({ page }) => {
@@ -171,8 +215,12 @@ test("réglages : informations montrées, site, puis cartes désactivées", asyn
   const card = page.getByTestId("crm-cards-settings");
   await card.getByLabel("Adresse").uncheck();
   await card.getByLabel("Site de la société").fill("www.autre.invalid");
+  await card.getByLabel("Modèle").click();
+  await page.getByRole("option", { name: "Élégant" }).click();
+  await card.getByLabel("Couleur").fill("#c8102e");
+  await expect(card.getByRole("img", { name: "Recto de la carte de Mariam Traoré" })).toBeVisible();
   await card.getByRole("button", { name: "Enregistrer les cartes" }).click();
-  await expect.poll(() => calls[0]?.args).toEqual({ _data: { card_fields: ["position", "phone", "email", "website"], card_website: "www.autre.invalid" } });
+  await expect.poll(() => calls[0]?.args).toEqual({ _data: { card_fields: ["position", "phone", "email", "website"], card_website: "www.autre.invalid", card_template: "elegant", card_color: "#c8102e" } });
   await expect(card.getByRole("button", { name: "Enregistrer les cartes" })).toBeDisabled();
   await card.getByLabel("Proposer les cartes de visite").click();
   await card.getByRole("button", { name: "Enregistrer les cartes" }).click();

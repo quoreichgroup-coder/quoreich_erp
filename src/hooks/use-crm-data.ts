@@ -6,6 +6,7 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { CrmPerms, CrmRole } from "@/lib/crm-roles";
+import type { CardTemplate } from "@/lib/card-design";
 import { crmListHelpers, type CrmListKind, type CrmLists } from "@/lib/crm-lists";
 import { ALL_CRM_ROLES } from "@/lib/crm-roles";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
@@ -353,6 +354,8 @@ export type CrmSettings = {
   cards_enabled: boolean;
   card_fields: CardField[];
   card_website: string | null;
+  card_template: CardTemplate;
+  card_color: string;
 };
 export const CARD_FIELDS = ["position", "phone", "email", "address", "website"] as const;
 export type CardField = (typeof CARD_FIELDS)[number];
@@ -386,6 +389,9 @@ export type MyCard = Partial<Record<CardField, string | null>> & {
   full_name: string | null;
   company: string;
   fields: CardField[];
+  template: CardTemplate;
+  color: string;
+  logo: string | null;
   /** Faux : valeurs proposées par le système, à vérifier. */
   saved: boolean;
 };

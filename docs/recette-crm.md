@@ -21,7 +21,8 @@
 | 13 | **Contacts → Ma carte** : scanner le QR code avec un vrai téléphone, Android puis iPhone | Le contact proposé porte le bon nom, la société, le téléphone et l'e-mail | | |
 | 14 | **Scanner une carte** avec Chrome sur Android, puis avec un fichier .vcf | La fiche est préremplie ; rien n'est enregistré avant votre accord | | |
 | 15 | **Paramètres → Cartes de visite** : retirer le téléphone | Il disparaît des cartes de tous les membres | | |
-| 16 | Refaire les n° 2, 6 et 11 au téléphone, puis en anglais | Même résultat | | |
+| 16 | **Paramètres → Cartes de visite** : choisir un modèle et une couleur, puis **Ma carte → PDF A4** imprimé recto verso à 100 % | Le recto et le verso se superposent, la carte coupée mesure 85 × 55 mm et son QR code se lit | | |
+| 17 | Refaire les n° 2, 6 et 11 au téléphone, puis en anglais | Même résultat | | |
 
 ## À juger pendant le parcours
 

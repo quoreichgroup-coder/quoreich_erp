@@ -49,13 +49,20 @@ BEGIN
   ASSERT public.crm_settings_save('{"card_website":"HTTPS://exemple.invalid/Accueil"}')->>'card_website' = 'https://exemple.invalid/Accueil';
   r := public.crm_settings_save('{"card_website":" www.exemple.invalid ","card_fields":["email","website","email"]}');
   ASSERT r->>'card_website' = 'https://www.exemple.invalid' AND r->'card_fields' = '["email","website"]' AND (r->>'win_on_order')::boolean, r::text;
+  PERFORM pg_temp.refused($q$SELECT public.crm_settings_save('{"card_template":"baroque"}')$q$, 'QG100', 'Modèle%');
+  PERFORM pg_temp.refused($q$SELECT public.crm_settings_save('{"card_template":null}')$q$, 'QG100', 'Modèle%');
+  PERFORM pg_temp.refused($q$SELECT public.crm_settings_save('{"card_color":"rouge"}')$q$, 'QG100', 'Couleur%');
+  PERFORM public.crm_settings_save('{"card_template":"elegant","card_color":"#C8102E"}');
+  PERFORM public.set_company_identity((SELECT to_jsonb(t) FROM public.tenants t WHERE t.id = a) || '{"logo":"data:image/png;base64,iVBORw0KGgo="}');
   PERFORM test_support.sales_act(1, 'crm_agent');
   r := public.crm_card_read();
+  ASSERT r @> '{"template":"elegant","color":"#c8102e","logo":"data:image/png;base64,iVBORw0KGgo="}', r::text;
   ASSERT r->>'website' = 'https://www.exemple.invalid' AND NOT r ? 'phone' AND NOT r ? 'position' AND NOT r ? 'address', r::text;
   PERFORM public.crm_card_save('{"email":"awa.diop@exemple.invalid"}');
   ASSERT (SELECT (c.phone, c.email) = ('+226 70 00 00 00', 'awa.diop@exemple.invalid') FROM public.crm_cards c), 'une information masquée garde sa valeur';
   PERFORM test_support.sales_act(2, 'crm_agent');
-  ASSERT public.crm_card_read()->>'website' IS NULL, 'le réglage reste dans sa société';
+  r := public.crm_card_read();
+  ASSERT r->>'website' IS NULL AND r->>'logo' IS NULL AND r->>'template' = 'classic', 'le réglage reste dans sa société';
 
   -- ─── Désactivées ───
   PERFORM test_support.sales_act(1, 'admin');
