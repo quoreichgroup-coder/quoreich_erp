@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class IdentityStore {
 
+  /** {@code passwordHash} est nul pour un compte ouvert seulement par la connexion d'entreprise (V720). */
   public record Login(UUID userId, String email, String passwordHash, boolean confirmed, boolean disabled, Instant lockedUntil) {}
 
   public record Refresh(String status, UUID userId, UUID sessionId, String email) {}
