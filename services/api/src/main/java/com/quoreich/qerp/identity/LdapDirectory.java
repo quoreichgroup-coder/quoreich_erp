@@ -1,11 +1,14 @@
 package com.quoreich.qerp.identity;
 
+import com.unboundid.ldap.sdk.DN;
 import com.unboundid.ldap.sdk.Entry;
 import com.unboundid.ldap.sdk.Filter;
 import com.unboundid.ldap.sdk.LDAPConnection;
 import com.unboundid.ldap.sdk.LDAPConnectionOptions;
 import com.unboundid.ldap.sdk.LDAPException;
+import com.unboundid.ldap.sdk.LDAPSearchException;
 import com.unboundid.ldap.sdk.LDAPURL;
+import com.unboundid.ldap.sdk.RDN;
 import com.unboundid.ldap.sdk.ResultCode;
 import com.unboundid.ldap.sdk.SearchRequest;
 import com.unboundid.ldap.sdk.SearchResultEntry;
@@ -21,6 +24,7 @@ import java.security.KeyStore;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -116,6 +120,76 @@ class LdapDirectory {
     return with(c, l -> search(l, c, byId(c, externalId)));
   }
 
+  /**
+   * La personne d'une session d'ordinateur. Jamais le filtre de la société, qui accepte aussi une adresse. Le domaine du ticket doit être celui
+   * de la fiche trouvée, et dans Active Directory le numéro du compte inscrit dans le ticket doit être le sien : un nom se prête, pas un SID.
+   */
+  Person findSession(Config c, KerberosTickets.Accepted ticket) throws Unavailable {
+    String realm = ticket.realm().toUpperCase(Locale.ROOT);
+    Filter uid = Filter.createEqualityFilter("uid", ticket.name());
+    Filter account = binary(c)
+        ? Filter.createANDFilter(Filter.createEqualityFilter("objectCategory", "person"), Filter.createEqualityFilter("sAMAccountName", ticket.name()))
+        : Filter.createORFilter(Filter.createEqualityFilter("krbPrincipalName", ticket.name() + "@" + realm),
+            Filter.createANDFilter(uid, Filter.createNOTFilter(Filter.createPresenceFilter("krbPrincipalName"))));
+    return with(c, l -> {
+      List<SearchResultEntry> found;
+      SearchRequest request = new SearchRequest(c.baseDn(), SearchScope.SUB, account, "objectSid", "krbPrincipalName");
+      request.setSizeLimit(2);
+      request.setTimeLimitSeconds(TIMEOUT_MS / 1000);
+      try {
+        found = l.search(request).getSearchEntries();
+      } catch (LDAPSearchException e) {
+        if (e.getResultCode() == ResultCode.SIZE_LIMIT_EXCEEDED) return null;
+        throw e;
+      }
+      if (found.size() != 1) return null;
+      SearchResultEntry e = found.getFirst();
+      if (!e.hasAttribute("krbPrincipalName") && !realm.equals(domain(e.getDN()))) {
+        log.warn("Session refusée : la fiche {} n'est pas dans le domaine {}", e.getDN(), realm);
+        return null;
+      }
+      if (binary(c)) {
+        byte[] sid = e.getAttributeValueBytes("objectSid");
+        if (ticket.windowsId() == null || sid == null || sid.length < 12 || TicketPac.lastOf(sid) != ticket.windowsId()) {
+          log.warn("Session refusée : le compte Windows du ticket n'est pas celui de {} (objectSid illisible, ou nom usurpé)", e.getDN());
+          return null;
+        }
+      }
+      return search(l, c, account);
+    });
+  }
+
+  /** {@code DC=exemple,DC=local} → {@code EXEMPLE.LOCAL}. */
+  private static String domain(String dn) throws LDAPException {
+    List<String> parts = new ArrayList<>();
+    for (RDN rdn : new DN(dn).getRDNs()) if (rdn.hasAttribute("dc")) parts.add(rdn.getAttributeValues()[0]);
+    return String.join(".", parts).toUpperCase(Locale.ROOT);
+  }
+
+  /** Personnes dont le nom, l'identifiant ou l'adresse commence par ce texte ; vingt au plus. */
+  List<Person> people(Config c, String text) throws Unavailable {
+    List<Filter> any = new ArrayList<>();
+    for (String attribute : List.of("cn", "displayName", "sn", "mail", "sAMAccountName", "uid")) any.add(Filter.createSubstringFilter(attribute, text, null, null));
+    Filter kind = binary(c) ? Filter.createEqualityFilter("objectCategory", "person") : Filter.createPresenceFilter("mail");
+    return with(c, l -> {
+      SearchRequest request = request(c, Filter.createANDFilter(kind, Filter.createORFilter(any)), 20);
+      List<SearchResultEntry> found;
+      try {
+        found = l.search(request).getSearchEntries();
+      } catch (LDAPSearchException e) {
+        // Plus de vingt : les vingt premières suffisent, la recherche se précise.
+        if (e.getResultCode() != ResultCode.SIZE_LIMIT_EXCEEDED) throw e;
+        found = e.getSearchEntries();
+      }
+      List<Person> people = new ArrayList<>();
+      for (SearchResultEntry e : found) {
+        Person p = person(l, c, e);
+        if (p != null) people.add(p);
+      }
+      return people;
+    });
+  }
+
   /** Essai demandé par un administrateur : toujours fait, sans effet sur les connexions en cours ; le groupe exigé doit exister. */
   Person probe(Config c, String identifier) throws Unavailable {
     Person found = first(c, l -> {
@@ -201,11 +275,16 @@ class LdapDirectory {
     return BINARY_IDS.contains(c.idAttribute().toLowerCase(Locale.ROOT));
   }
 
-  private static Person search(LDAPConnection l, Config c, Filter filter) throws LDAPException {
+  private static SearchRequest request(Config c, Filter filter, int limit) {
     SearchRequest request = new SearchRequest(c.baseDn(), SearchScope.SUB, filter, c.idAttribute(), "mail", "userPrincipalName", "displayName", "cn",
         "userAccountControl", "nsAccountLock", "accountExpires");
-    request.setSizeLimit(2);
+    request.setSizeLimit(limit);
     request.setTimeLimitSeconds(TIMEOUT_MS / 1000);
+    return request;
+  }
+
+  private static Person search(LDAPConnection l, Config c, Filter filter) throws LDAPException {
+    SearchRequest request = request(c, filter, 2);
     List<SearchResultEntry> found;
     try {
       found = l.search(request).getSearchEntries();
@@ -214,8 +293,10 @@ class LdapDirectory {
       throw e;
     }
     // Deux personnes pour un même identifiant : on ne choisit pas.
-    if (found.size() != 1) return null;
-    SearchResultEntry e = found.getFirst();
+    return found.size() == 1 ? person(l, c, found.getFirst()) : null;
+  }
+
+  private static Person person(LDAPConnection l, Config c, SearchResultEntry e) throws LDAPException {
     String id;
     if (binary(c)) {
       byte[] raw = e.getAttributeValueBytes(c.idAttribute());

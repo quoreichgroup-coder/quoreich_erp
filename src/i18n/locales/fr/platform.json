@@ -113,6 +113,8 @@
     "no_change": "Aucun changement enregistré.",
     "system_actor": "Système",
     "deleted_role": "Rôle supprimé",
+    "from_directory": "Votre société a un annuaire : ajoutez ses membres sans code d’invitation, depuis",
+    "from_directory_link": "Sécurité des accès → Associer un membre",
     "invitations_help": "Pour faire entrer quelqu'un dans la société, créez une invitation et transmettez-lui le code. Le code sert une seule fois, expire à la date choisie et donne le rôle d'arrivée indiqué ; les autres rôles s'affectent ensuite dans l'onglet « Utilisateurs ». Seule une personne qui n'appartient encore à aucune société peut l'utiliser.",
     "initial_role": "Rôle d'arrivée",
     "validity_days": "Validité (jours)",

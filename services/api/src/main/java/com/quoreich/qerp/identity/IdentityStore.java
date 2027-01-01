@@ -251,6 +251,40 @@ public class IdentityStore {
     if (mustExist && !Boolean.TRUE.equals(own)) throw new com.quoreich.qerp.platform.ApiRefusal(404, "Connexion d'entreprise introuvable");
   }
 
+  /** Annuaire actif → domaine dont la session d'ordinateur est acceptée. */
+  Map<UUID, String> enterpriseRealms() {
+    Map<UUID, String> realms = new java.util.HashMap<>();
+    jdbc.query("SELECT * FROM qerp_identity.enterprise_realms()", rs -> {
+      realms.put(rs.getObject("connection_id", UUID.class), rs.getString("realm"));
+    });
+    return realms;
+  }
+
+  boolean sessionByTicket(UUID sessionId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.session_by_ticket(?)", Boolean.class, sessionId));
+  }
+
+  void sessionLogin(UUID userId, UUID sessionId, String ip, String userAgent) {
+    jdbc.queryForList("SELECT qerp_identity.session_login(?, ?, ?, ?)", userId, sessionId, ip, userAgent);
+  }
+
+  void realmSave(UUID connection, String realm) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_realm_save(?, ?)", connection, realm);
+  }
+
+  /** Membres pas encore associés ; refus 42501 si l'appelant n'est pas administrateur. */
+  String enterpriseUnlinked(UUID connection) {
+    return jdbc.queryForObject("SELECT qerp_identity.enterprise_unlinked(?)::text", String.class, connection);
+  }
+
+  void enterpriseAssign(UUID connection, String externalId, UUID userId, java.time.OffsetDateTime version) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_assign(?, ?, ?, ?)", connection, externalId, userId, version);
+  }
+
+  void enterpriseAddMember(UUID connection, String externalId, UUID userId, String email, String fullName, UUID role, java.time.OffsetDateTime version) {
+    jdbc.queryForList("SELECT qerp_identity.enterprise_add_member(?, ?, ?, ?, ?, ?, ?)", connection, externalId, userId, email, fullName, role, version);
+  }
+
   void ldapSave(UUID connection, String config, String sealedSecret, boolean tested) {
     jdbc.queryForList("SELECT qerp_identity.enterprise_ldap_save(?, ?::jsonb, ?, ?)", connection, config, sealedSecret, tested);
   }

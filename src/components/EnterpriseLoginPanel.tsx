@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { DirectoryPeople } from "@/components/DirectoryPeople";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
@@ -15,12 +16,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { useAuthorizations } from "@/hooks/use-authorizations";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import {
-  createDirectory, deleteConnection, directoryHosts, enableConnection, enterpriseConnections, enterpriseMembers, ID_ATTRIBUTES, LDAP_EXAMPLES, LDAP_PRESETS, releaseMember, saveDirectory,
+  createDirectory, deleteConnection, directoryHosts, directoryRealms, enableConnection, enterpriseConnections, enterpriseMembers, ID_ATTRIBUTES, LDAP_EXAMPLES, LDAP_PRESETS, releaseMember, saveDirectory, saveRealm,
   serverList, testDirectory, type DirectoryTest, type EnterpriseConnection,
 } from "@/lib/directory";
 import { formatDateTime } from "@/lib/locale-format";
 
-type Open = { kind: "settings" | "members"; connection: EnterpriseConnection } | null;
+type Open = { kind: "settings" | "members" | "people"; connection: EnterpriseConnection } | null;
 const text = (e: unknown) => e instanceof Error ? e.message : String(e);
 
 /** Annuaire de l'entreprise : réglage, essai, activation, membres rattachés. */
@@ -29,6 +30,7 @@ export function EnterpriseLoginPanel({ isAdmin = true }: { isAdmin?: boolean }) 
   const queryClient = useQueryClient();
   const connections = useQuery({ queryKey: ["enterprise-connections"], queryFn: enterpriseConnections, retry: false });
   const hosts = useQuery({ queryKey: ["directory-hosts"], queryFn: directoryHosts, retry: false });
+  const realms = useQuery({ queryKey: ["directory-realms"], queryFn: directoryRealms, retry: false }).data ?? [];
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const refresh = () => Promise.all(["enterprise-connections", "security-log"].map(key => queryClient.invalidateQueries({ queryKey: [key] })));
@@ -66,15 +68,25 @@ export function EnterpriseLoginPanel({ isAdmin = true }: { isAdmin?: boolean }) 
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" className="min-h-9" disabled={busy || !allowed.length} onClick={() => setOpen({ kind: "settings", connection: c })}>{t("directory.settings")}</Button>
           {(c.enabled || c.tested) && <Button variant={c.enabled ? "outline" : "default"} size="sm" className="min-h-9" disabled={busy} onClick={() => void toggle(c)}>{t(c.enabled ? "directory.disable" : "directory.enable")}</Button>}
+          {isAdmin && c.enabled && <Button size="sm" className="min-h-9" disabled={busy} onClick={() => setOpen({ kind: "people", connection: c })}>{t("directory.associate")}</Button>}
           {c.members > 0 ? <Button variant="outline" size="sm" className="min-h-9" disabled={busy} onClick={() => setOpen({ kind: "members", connection: c })}>{t("directory.see_members")}</Button>
             : !c.enabled && <Button variant="outline" size="sm" className="min-h-9" disabled={busy} onClick={() => void remove(c)}>{t("directory.delete")}</Button>}
-        </div></section>)}
+        </div>
+        {c.ldap && (realms.length > 0 || c.kerberos_realm) ? <div className="flex items-start gap-3 border-t border-border pt-3">
+          <Switch id={`realm-${c.id}`} checked={Boolean(c.kerberos_realm)} disabled={busy} aria-describedby={`realm-help-${c.id}`} onCheckedChange={v => void run(() => saveRealm(c.id, v ? realms[0] : null), t("directory.saved"))} />
+          <div className="grid gap-1"><Label htmlFor={`realm-${c.id}`}>{t("directory.session")}</Label><p id={`realm-help-${c.id}`} className="text-xs leading-relaxed text-muted-foreground">{t("directory.session_help")}</p>
+            {c.kerberos_realm && realms.length > 1 && <Select value={c.kerberos_realm} disabled={busy} onValueChange={v => void run(() => saveRealm(c.id, v), t("directory.saved"))}>
+              <SelectTrigger aria-label={t("directory.realm")} className="w-64"><SelectValue /></SelectTrigger><SelectContent>{realms.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}</SelectContent></Select>}
+            {c.kerberos_realm && realms.length <= 1 && <p className="text-xs text-muted-foreground">{t("directory.realm")} : {c.kerberos_realm}</p>}</div></div>
+          : c.enabled && <p className="border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">{t("directory.session_missing")}</p>}
+      </section>)}
       {connections.isSuccess && <div><Button variant="outline" disabled={busy || !allowed.length} onClick={() => void create()}>{t("directory.add")}</Button></div>}
     </CardContent>
     <Dialog open={open !== null} onOpenChange={o => { if (!o) setOpen(null); }}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader><DialogTitle>{open?.connection.label}</DialogTitle><DialogDescription>{t(open?.kind === "members" ? "directory.members_help" : "directory.settings_help")}</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>{open?.connection.label}</DialogTitle><DialogDescription>{t(open?.kind === "members" ? "directory.members_help" : open?.kind === "people" ? "directory.people_help" : "directory.settings_help")}</DialogDescription></DialogHeader>
         {open?.kind === "settings" && <SettingsForm connection={open.connection} hosts={allowed} isAdmin={isAdmin} onChange={refresh} />}
+        {open?.kind === "people" && <DirectoryPeople connection={open.connection} onChange={refresh} />}
         {open?.kind === "members" && <Members connection={open.connection} isAdmin={isAdmin} onChange={refresh} />}
       </DialogContent>
     </Dialog>

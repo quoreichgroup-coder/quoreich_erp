@@ -524,6 +524,10 @@
       "security_directory_last_admin": {
         "title": "Dernier administrateur absent de l’annuaire",
         "message": "{{name}} : le dernier administrateur actif n’y a plus accès. Son accès à QERP est gardé. Nommez un autre administrateur."
+      },
+      "security_member_associated": {
+        "title": "Membre associé à l’annuaire",
+        "message": "{{name}} peut maintenant entrer avec un compte d’entreprise, associé par un administrateur."
       }
     }
   },
