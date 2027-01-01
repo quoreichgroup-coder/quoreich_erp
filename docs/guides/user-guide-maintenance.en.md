@@ -90,6 +90,11 @@ When the chart of accounts replaces an account chosen here (account replacement 
 1. **Functional locations**: the site tree (workshop, line, station). Excel import available. Click one to open the **location sheet**: installed equipment, open notifications and orders, plans, parts of the location itself. "Structure and parts" expands the equipment and its components down to the last level.
    - **Ten levels at most**, from the site down to the smallest location. The **Level** column shows where you are. Example: Site (1) → Workshop (2) → Line (3) → Station (4). Equipment and its parts come on top.
    - With a code structure (Settings), the code gives the level and the superior location: `KOS-BRY-L1` goes under `KOS-BRY`.
+   - **Set up the structure** (Settings → Numbering → Coding structures): choose a model, **Simple** (`KOS-BRO-CR001`), **Industry** (`KOS-USN-BRO-PRI-CR001`) or **Custom**, then adjust each level: name, role, content, length, separator. The preview shows the resulting code. The form is frozen with the first location created; names and rules can still change.
+   - **Role of a level**: site, plant, area, system or position. It stays the same whatever name you choose. The location says where and for which function, the equipment says which machine, the bill of materials says which parts.
+   - **Machine type**: under an area or a system, choosing `CR — Crusher` suggests `CR001`, then `CR002`. The list is set in the structure.
+   - **Machine outside a position**: warn (default), refuse or allow. Mobile equipment is never refused. "Only one machine per position" is optional.
+   - **Attach to a structure**: older locations that already follow the form join the structure without changing their code. The screen gives the reason for the others.
    - A location can never sit under itself, even by import. To **deactivate** a location, first move or deactivate what it holds.
 2. **Equipment**: the list comes from the Inventory register. For each item:
    - **Describe**: functional location, parent equipment, criticality (A · High, B · Medium, C · Low; empty: not classified), class;

@@ -5,7 +5,7 @@ export function useSave(tenantId: string) {
   const mutation = useMaintenanceMutation(tenantId);
   return {
     busy: mutation.isPending,
-    save: async (action: "save_object" | "save_location", data: Record<string, unknown>, done: string) => {
+    save: async (action: "save_object" | "save_location" | "attach_locations", data: Record<string, unknown>, done: string) => {
       clearDialogError();
       try {
         notifyDone(done, await mutation.mutateAsync({ action, data }));

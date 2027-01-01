@@ -133,7 +133,7 @@
     "edit": "Edit",
     "cancel": "Cancel",
     "saved": "Structure saved",
-    "intro": "Like SAP structure indicators: the mask sets the form of the codes (functional locations or warehouse bins) and their levels; for a functional location, the superior location is derived from the code. The mask and levels no longer change once an object uses the structure.",
+    "intro": "A structure sets the form of the codes (functional locations or warehouse bins) and their levels. For a functional location, the superior location is read from the code. The form no longer changes once an object uses the structure.",
     "empty": "No structure: functional location codes are free.",
     "newTitle": "New coding structure",
     "editTitle": "Structure {{code}}",
@@ -141,17 +141,12 @@
       "code": "Code",
       "label": "Label",
       "mask": "Edit mask",
-      "ends": "Level ends (positions)",
-      "names": "Level names",
+      "names": "Levels",
       "default": "Default structure",
       "active": "Active",
       "kind": "Coded object"
     },
-    "maskHint": "N = digit, A = letter, X = letter or digit; separators - . / _ = + ; : (40 characters at most).",
-    "endsHint": "Position of the last character of each level, separated by commas (e.g. 4, 8, 11).",
-    "namesHint": "One name per level, separated by commas (e.g. Site, Area, Position).",
-    "suggest": "Suggest",
-    "example": "Example of a full code: {{example}}",
+    "maskHint": "Worked out from the levels. You can also type it: N = digit, A = letter, X = letter or digit; separators - . / _ = + ; : (40 characters at most).",
     "locked": "Structure already in use: the mask and levels are frozen. Create another structure for another format.",
     "status": "Status",
     "default": "Default",
@@ -159,15 +154,104 @@
     "used": "In use",
     "issues": {
       "code": "Code: capital letters, digits or _ (20 characters at most).",
-      "mask": "Invalid mask: it starts with N, A or X and contains only N, A, X and the allowed separators.",
-      "levels": "Level ends: 1 to 10 increasing positions within the mask, one name for each.",
-      "levelEnd": "Each level must end on a code character followed by a separator or the end of the mask.",
+      "mask": "Code too long or invalid mask: 40 characters at most, N, A, X and the allowed separators, with no separator at the start or end.",
+      "levels": "1 to 10 levels, each with a name.",
+      "levelEnd": "Each level must end on a letter or a digit.",
       "levelName": "Each level needs a name.",
-      "label": "The label is required."
+      "label": "The label is required.",
+      "roles": "Give every level a role, or none of them.",
+      "rolesOrder": "Roles: from site to position, in this order. The position is the last level.",
+      "machineTypes": "Machine types: 1 to 6 letters or digits, a label, no duplicates."
     },
     "kinds": {
       "functional_location": "Functional locations",
       "warehouse_bin": "Warehouse bins"
+    },
+    "editor": {
+      "model": "Starting model",
+      "models": {
+        "simple": {
+          "name": "Simple",
+          "code": "SIMPLE",
+          "help": "Three levels: site, area, position. For a workshop or a small site."
+        },
+        "industry": {
+          "name": "Industry",
+          "code": "INDUSTRY",
+          "help": "Five levels: site, plant, area, system, position. For a plant or a mine."
+        },
+        "custom": {
+          "name": "Custom",
+          "code": "CUSTOM",
+          "help": "You add your own levels, ten at most."
+        }
+      },
+      "bins": {
+        "name": "Warehouse bins",
+        "code": "BINS",
+        "aisle": "Aisle",
+        "bay": "Bay",
+        "level": "Level"
+      },
+      "preview": "Code preview",
+      "total": "Full code: {{count}} characters out of 40.",
+      "levels": "Levels",
+      "level": "Level {{n}}",
+      "name": "Name",
+      "role": "Role",
+      "no_role": "No role",
+      "roles": {
+        "site": "Site",
+        "plant": "Plant",
+        "area": "Area",
+        "system": "System",
+        "position": "Position"
+      },
+      "content": "Content",
+      "kinds": {
+        "X": "Letters or digits",
+        "A": "Letters",
+        "N": "Digits",
+        "AN": "Letters then digits",
+        "raw": "Original form ({{mask}})"
+      },
+      "length": "Length",
+      "letters": "Letters",
+      "digits": "Digits",
+      "separator": "Separator before",
+      "none": "None",
+      "up": "Move level {{n}} up",
+      "down": "Move level {{n}} down",
+      "remove": "Remove level {{n}}",
+      "add_level": "Add a level",
+      "rules": "Machines",
+      "place_rule": "Machine installed elsewhere than on a position",
+      "place_rules": {
+        "warn": "Warn, without blocking",
+        "block": "Refuse",
+        "off": "Allow"
+      },
+      "place_help": "A machine is normally installed on a position. Mobile equipment and sub-equipment are never refused.",
+      "place_no_role": "With no role on the levels, no check applies.",
+      "single": "Only one machine per position",
+      "machine_types": "Machine types",
+      "machine_help": "These letters are suggested at the start of a position code: CR001, CR002…",
+      "machine_code": "Letters of type {{n}}",
+      "machine_label": "Label of type {{n}}",
+      "machine_remove": "Remove type {{code}}",
+      "machine_add": "Add a type",
+      "machines": {
+        "CR": "Crusher",
+        "BR": "Mill",
+        "CV": "Conveyor",
+        "PU": "Pump",
+        "MO": "Motor",
+        "RE": "Gearbox",
+        "VE": "Fan",
+        "CP": "Compressor",
+        "GE": "Generator set",
+        "TR": "Transformer"
+      }
     }
   },
   "approval_thresholds": {

@@ -2530,7 +2530,28 @@
     "install_help": "Only described equipment that is not installed is listed.",
     "install_none": "No free equipment. Dismantle it from its sheet first, or describe a new one.",
     "parent_missing": "Superior location {{code}} is missing: create it first.",
-    "code_help": "The code is suggested from the parent location. You can change it."
+    "code_help": "The code is suggested from the parent location. You can change it.",
+    "machine_type": "Machine type",
+    "place_warning": "{{code}} is a “{{level}}” level, not a position. You can continue, but a machine is normally installed on a position.",
+    "place_blocked": "{{code}} is a “{{level}}” level: your company only accepts a machine on a position. Only mobile equipment is allowed there.",
+    "place_taken": "{{code}} already holds {{other}}. Your company allows one machine per position: dismantle it first."
+  },
+  "location_attach": {
+    "open": "Attach to a structure",
+    "title": "Attach locations to a structure",
+    "help": "The codes do not change. Once attached, a location follows the rules of the structure and stays in it.",
+    "submit": "Attach ({{count}})",
+    "done": "Locations attached: {{count}}",
+    "ready": "Can join the structure ({{count}})",
+    "none": "No location fits this structure.",
+    "refused": "Do not fit ({{count}})",
+    "reasons": {
+      "mask": "the code does not follow the form of the structure",
+      "case": "the code contains lower-case letters",
+      "parent_missing": "the expected superior location does not exist",
+      "parent_other": "it sits under a location other than the one given by its code",
+      "parent_extra": "it is a first level but has a superior location"
+    }
   },
   "quick_work": {
     "minor_button": "Work already done",
