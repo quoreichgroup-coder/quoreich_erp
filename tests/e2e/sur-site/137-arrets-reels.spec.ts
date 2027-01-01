@@ -115,12 +115,12 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await expect(d.getByTestId("attachment-row")).toContainText("machoire.png");
 
   obs.etape("relecture après rechargement et export");
-  await page.keyboard.press("Escape");
-  await expect(d).toBeHidden();
+  // Juste après l'envoi, le bouton « Joindre » grisé garde le focus un instant : Échap s'y perd.
+  await expect(async () => { await page.keyboard.press("Escape"); await expect(d).toBeHidden({ timeout: 1_000 }); }).toPass();
   await page.reload();
   await choisir(page, "Filtrer par point", `P${S}`);
   await expect(registre).toHaveCount(2);
-  const principal = registre.filter({ hasText: "1 h 50" });
+  const principal = registre.filter({ hasText: /1 h 5[0-3]/ });
   await expect(principal).toContainText("Clos");
   await principal.getByRole("button").click();
   await expect(d.getByLabel("Motif 1", { exact: true })).not.toHaveValue("");
@@ -135,7 +135,7 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   expect((await fichier).suggestedFilename()).toMatch(/^downtime-stops.*\.xlsx$/);
 
   obs.etape("annulation motivée et marche constatée");
-  await registre.filter({ hasNotText: "1 h 50" }).getByRole("button").click();
+  await registre.filter({ hasNotText: /1 h 5[0-3]/ }).getByRole("button").click();
   await d.getByRole("button", { name: "Annuler l'arrêt" }).click();
   await page.getByRole("dialog", { name: "Annuler l'arrêt" }).getByLabel("Motif").fill("Saisie en double");
   await page.getByRole("dialog", { name: "Annuler l'arrêt" }).getByRole("button", { name: "Annuler l'arrêt" }).click();

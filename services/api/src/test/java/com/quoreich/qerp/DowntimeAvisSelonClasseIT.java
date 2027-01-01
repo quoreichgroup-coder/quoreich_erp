@@ -117,13 +117,13 @@ class DowntimeAvisSelonClasseIT {
     String clore = "jsonb_build_object('id',f,'expected_version',r->'version','closing_notes','Fait','equipment_condition','serviceable')";
     scenario("high", "s:=" + arret(300, null, "m1") + ";" + lire("x", AVIS)
         + "f:=(" + maintenance("create_order", "jsonb_build_object('notification_id',x->'id','expected_version',x->'version')") + "->'order'->>'id')::uuid;"
-        + proprietaire("UPDATE eam_work_orders SET status='released',released_at=now() WHERE id=f;")
+        + proprietaire("UPDATE eam_work_orders SET status='in_progress',released_at=now() WHERE id=f; INSERT INTO eam_confirmations(tenant_id,work_order_id,work_date,hours,is_final,technician_name,created_by,created_by_name) VALUES ('" + A + "',f,current_date,1,true,'Issa','" + ADMIN + "','Issa');")
         + "PERFORM " + maintenance("save_settings", "jsonb_build_object('close_breakdown_mode','block','expected_version',0)") + ";" + lire("r", ordre)
         + refused(maintenance("close_technical", clore), "QG050", "Panne encore ouverte")
         + "PERFORM " + maintenance("close_technical", clore + "||jsonb_build_object('breakdown_end',now()-interval '1 min')") + ";"
         + lire("x", AVIS) + check("x->>'breakdown_end' IS NOT NULL AND x->>'status'='closed'", "fin donnée à la clôture", "x")
         // Panne rouverte après coup : la clôture financière attend sa fin.
-        + proprietaire("UPDATE eam_notifications SET breakdown_end=NULL,status='converted' WHERE id=(x->>'id')::uuid;") + lire("r", ordre)
+        + proprietaire("UPDATE eam_notifications SET breakdown_end=NULL WHERE id=(x->>'id')::uuid;") + lire("r", ordre)
         + refused(maintenance("financial_close", "jsonb_build_object('id',f,'expected_version',r->'version')"), "QG050", "la panne est encore ouverte"));
     scenario(null, "x:=" + maintenance("notify", "jsonb_build_object('equipment_id','" + E1 + "','title','Bruit')") + "->'notification';"
         + "x:=" + maintenance("reject_notification", "jsonb_build_object('id',x->'id','expected_version',x->'version','reason','Erreur')") + "->'notification';"
