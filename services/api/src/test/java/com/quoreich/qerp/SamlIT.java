@@ -186,7 +186,9 @@ class SamlIT {
     String xml(String personne) {
       Instant now = Instant.now();
       return cas.path("template").asString().replace("{NOW}", now.toString()).replace("{SOON}", now.plusSeconds(300).toString()).replace("{ACS}", "https://api.exemple.invalid/auth/v1/sso/acs/" + connexion)
-          .replace("{ISSUER}", cas.path("issuer").asString()).replace("{ENTITY}", "https://erp.exemple.invalid/sso/" + connexion).replace("_d1", id).replace("_a1", "_" + UUID.randomUUID())
+          .replace("{ISSUER}", cas.path("issuer").asString()).replace("{ENTITY}", "https://erp.exemple.invalid/sso/" + connexion)
+          // Guillemets compris : un numéro tiré au hasard peut commencer par _a1 ou _d1.
+          .replace("\"_a1\"", "\"_" + UUID.randomUUID() + "\"").replace("\"_d1\"", "\"" + id + "\"")
           .replace("perso-42", personne);
     }
 
