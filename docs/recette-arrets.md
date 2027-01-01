@@ -42,7 +42,7 @@ Application de test : <http://localhost:8299>. Société « E2E QUOREICH (sur si
 
 Les autres lignes et sites viennent des essais automatiques.
 
-# Recette du lien Arrêts, Maintenance et Stocks (V740 à V744)
+# Recette du lien Arrêts, Maintenance et Stocks (V740 à V745)
 
 À jouer après la publication du lot. Les essais automatiques sont verts le 01/01/2027. Votre décision reste à donner.
 

@@ -70,8 +70,8 @@ When the reason is a breakdown, the class of the machine decides:
 
 - **Tell them now**: tick the box when you report the stop, or use the button in the stop.
 - **A notification already exists**: an open breakdown on the same machine is reused. Otherwise, link it in the notification tab.
-- **The machine restarts**: the "breakdown is over" box is ticked. Untick it if the machine runs but is still faulty.
-- **False alarm**: withdraw the notification with a reason. It does not come back for this stop.
+- **The machine restarts**: the "breakdown is over" box is ticked. Untick it if the machine runs but is still faulty. When several stops share the notification, the breakdown ends with the last one.
+- **False alarm**: withdraw the notification with a reason. It does not come back for this stop. For a stop declared by someone else, you need the correction right.
 - **Restart entered by mistake**: undo the restart with a reason. The stop and the breakdown reopen.
 - **Corrected times**: the notification follows, as long as Maintenance has not handled it.
 

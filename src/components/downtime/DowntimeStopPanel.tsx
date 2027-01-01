@@ -55,7 +55,7 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, rules, onClose 
         {work.editable && <div className="flex flex-wrap gap-2">
           {(work.stop.notice_gap === "missing" || work.stop.notice_gap === "waiting" || work.stop.notice_gap === "failed" || work.stop.notice_gap === "rejected") && <Button size="sm" disabled={busy} onClick={() => void send("notify_maintenance")}>{t("notice.send")}</Button>}
           {work.stop.notice_gap === "end_missing" && <Button size="sm" disabled={busy} onClick={() => void send("end_breakdown")}>{t("notice.giveEnd")}</Button>}
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("withdraw")}>{t(work.stop.notice_number ? "notice.withdraw" : "notice.notNeeded")}</Button></div>}</div>}
+          {cancellable && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("withdraw")}>{t(work.stop.notice_number ? "notice.withdraw" : "notice.notNeeded")}</Button>}</div>}</div>}
       {work.stop.shutdown && <p>{t("planned.confirms", { plan: work.stop.shutdown })}</p>}
       {work.stop.observation && <p>{work.stop.observation}</p>}
       {work.stop.cancel_reason && <p>{t("stops.cancelledFor", { reason: work.stop.cancel_reason })}</p>}
@@ -63,7 +63,7 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, rules, onClose 
       {/* Une correction faite ailleurs ne remplace jamais une saisie en cours. */}
       <div><UnsavedZone version={work.stop.version}><Qualification {...work} reasons={reasons} /></UnsavedZone></div>
       <PartTabs label={t("stops.details")} tabs={[
-        { key: "notice", label: t("stops.notice"), count: work.stop.notice_number ? 1 : 0, content: <MaintenanceNotice {...work} onWithdraw={() => setAsked("withdraw")} /> },
+        { key: "notice", label: t("stops.notice"), count: work.stop.notice_number ? 1 : 0, content: <MaintenanceNotice {...work} onWithdraw={cancellable ? () => setAsked("withdraw") : undefined} /> },
         { key: "shifts", label: t("stops.shifts"), count: data.shifts.length, content: <ShiftFacts detail={data} /> },
         { key: "files", label: t("stops.files"), content: <Attachments docType="downtime_stop" docId={work.stop.id} compact /> },
         { key: "history", label: t("stops.history"), count: data.history.length, content: <HistoryFacts detail={data} /> }]} />
@@ -134,7 +134,7 @@ function Correction({ stop, busy, send, onClose }: Pick<WorkProps, "stop" | "bus
   </DialogContent></GuardedDialog>;
 }
 
-function MaintenanceNotice({ tenant, stop, editable, busy, send, onWithdraw }: WorkProps & { onWithdraw: () => void }) {
+function MaintenanceNotice({ tenant, stop, editable, busy, send, onWithdraw }: WorkProps & { onWithdraw?: () => void }) {
   const { t } = useTranslation("downtime");
   const [picked, setNotice] = useState<string>();
   const [breakdown, setBreakdown] = useState(false);
@@ -150,7 +150,7 @@ function MaintenanceNotice({ tenant, stop, editable, busy, send, onWithdraw }: W
     {stop.notice_number && <div className="flex flex-wrap items-center gap-2">{stop.notice_id ? <Link className="text-primary underline-offset-4 hover:underline" to={`/maintenance/transactions?notification=${stop.notice_id}`}>{noticeLabel(stop)}</Link> : <span className="font-medium">{noticeLabel(stop)}</span>}
       {stop.notice_status && <span>{t(`notice.statuses.${stop.notice_status}`)}</span>}{stop.notice_breakdown && <span className="text-muted-foreground">{t(stop.notice_end ? "notice.ended" : "notice.stillOn", { at: showSiteTime(stop.notice_end ?? null) })}</span>}
       {stop.order_id && <Link className="text-primary underline-offset-4 hover:underline" to={`/maintenance/transactions?tab=orders&order=${stop.order_id}`}>{t("stops.order", { number: stop.order_number })}</Link>}
-      {editable && <Button variant="outline" size="sm" disabled={busy} onClick={onWithdraw}>{t("notice.withdraw")}</Button>}</div>}
+      {onWithdraw && <Button variant="outline" size="sm" disabled={busy} onClick={onWithdraw}>{t("notice.withdraw")}</Button>}</div>}
     {!stop.notice_number && !searchable && <p className="text-muted-foreground">{t(stop.equipment_code ? "stops.noNotice" : "stops.noEquipment")}</p>}
     {searchable && <div className="space-y-3">
       {found.length > 0 && <div className="flex flex-wrap items-end gap-2"><div className="min-w-0"><Label htmlFor="dt-n">{t("stops.existingNotice")}</Label>

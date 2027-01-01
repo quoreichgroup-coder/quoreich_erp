@@ -88,6 +88,17 @@ class DowntimeAvisSelonClasseIT {
         + check("s->>'notice_number' IS NULL AND s->>'notice_gap' IS NULL", "pas de nouvel avis", "s"));
   }
 
+  @Test @DisplayName("panne partagée par deux arrêts : elle finit avec le dernier, et annuler une reprise la rouvre")
+  void pannePartagee() {
+    scenario("high", "s:=" + arret(120, null, "m1") + ";x:=pg_temp.arret(q,pg_temp.il_y_a(100),NULL,jsonb_build_object('reason_id',m1));"
+        + proprietaire("UPDATE downtime_stops SET notification_id=(SELECT notification_id FROM downtime_stops WHERE id=(s->>'id')::uuid),notice_origin='linked',equipment_id='" + E1 + "' WHERE id=(x->>'id')::uuid;")
+        + "x:=pg_temp.agir('resume',x,jsonb_build_object('ended',pg_temp.il_y_a(60)));" + lire("r", AVIS)
+        + check("r->'breakdown_end'='null' AND x->>'notice_gap' IS NULL", "l''autre arrêt dure encore", "r")
+        + "s:=pg_temp.agir('resume',s,jsonb_build_object('ended',pg_temp.il_y_a(80)));" + lire("r", AVIS)
+        + check("(r->>'breakdown_end')::timestamptz>now()-interval '62 min'", "fin du dernier arrêt", "r")
+        + "s:=pg_temp.agir('undo_resume',s,'{\"reason\":\"Pas repartie\"}');" + lire("r", AVIS) + check("r->'breakdown_end'='null'", "panne rouverte", "r"));
+  }
+
   @Test @DisplayName("un opérateur sans accès Maintenance prévient, sans voir l'avis ni ses liens")
   void operateur() {
     scenario("high", "RESET ROLE; DELETE FROM user_role_assignments WHERE user_id='" + AUTRE + "'; PERFORM test_support.grant_role('" + AUTRE + "','downtime_operator','" + A + "');"
@@ -98,7 +109,12 @@ class DowntimeAvisSelonClasseIT {
         + "BEGIN PERFORM " + maintenance("read_notifications", "'{}'") + "; RAISE EXCEPTION 'lecture' USING ERRCODE='P0099'; EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;"
         // L'arrêt d'une autre personne ne s'annule pas sans le droit de correction.
         + "PERFORM set_config('request.jwt.claim.sub','" + ADMIN + "',true); x:=pg_temp.arret(q,pg_temp.il_y_a(60)); PERFORM set_config('request.jwt.claim.sub','" + AUTRE + "',true);"
-        + "BEGIN PERFORM pg_temp.agir('cancel',x,'{\"reason\":\"x\"}'); RAISE EXCEPTION 'annulation' USING ERRCODE='P0099'; EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;");
+        + "BEGIN PERFORM pg_temp.agir('cancel',x,'{\"reason\":\"x\"}'); RAISE EXCEPTION 'annulation' USING ERRCODE='P0099'; EXCEPTION WHEN SQLSTATE '42501' THEN NULL; END;"
+        // Ni retirer ni délier l'avis d'un arrêt déclaré par un autre ; ni marquer lue l'alerte des planificateurs.
+        + proprietaire("UPDATE downtime_stops SET notification_id=(SELECT notification_id FROM downtime_stops WHERE id=(s->>'id')::uuid),notice_origin='linked',equipment_id='" + E1 + "' WHERE id=(x->>'id')::uuid;")
+        + refused("pg_temp.agir('withdraw_notice',x,'{\"reason\":\"x\"}')", "42501", "autre personne") + refused("pg_temp.agir('link_notice',x)", "42501", "Maintenance requis")
+        + "PERFORM mark_all_erp_alerts_read();" + lire("r", "(SELECT to_jsonb(count(*)) FROM erp_alerts WHERE permission='maintenance.plan' AND read_at IS NOT NULL)") + check("r='0'", "alerte toujours non lue", "r")
+        + "s:=pg_temp.agir('withdraw_notice',s,'{\"reason\":\"Fausse alerte\"}');" + check("s->>'notice_number' IS NULL", "son propre arrêt", "s"));
   }
 
   @Test @DisplayName("un envoi impossible n'empêche jamais l'arrêt : il est gardé, montré et relançable")

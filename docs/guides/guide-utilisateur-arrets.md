@@ -70,8 +70,8 @@ Quand le motif est une panne, la classe de la machine décide :
 
 - **Prévenir tout de suite** : cochez « C'est une panne : prévenir la Maintenance maintenant » dans la déclaration, ou cliquez « Prévenir la Maintenance » dans l'arrêt.
 - **Un avis existe déjà** : une panne ouverte sur la même machine est reprise. Sinon, liez l'avis dans l'onglet « Avis de maintenance ».
-- **La machine repart** : la case « La panne est terminée » est cochée. Décochez-la si la machine tourne mais reste en panne.
-- **Fausse alerte** : « Retirer l'avis » avec un motif. Un avis retiré ne revient pas pour cet arrêt.
+- **La machine repart** : la case « La panne est terminée » est cochée. Décochez-la si la machine tourne mais reste en panne. Si plusieurs arrêts partagent l'avis, la panne finit avec le dernier.
+- **Fausse alerte** : « Retirer l'avis » avec un motif. Un avis retiré ne revient pas pour cet arrêt. L'avis d'un arrêt déclaré par une autre personne demande le droit de correction.
 - **Reprise saisie par erreur** : « Annuler la reprise » avec un motif. L'arrêt et la panne se rouvrent.
 - **Heures corrigées** : l'avis suit, tant que la Maintenance ne l'a pas traité.
 

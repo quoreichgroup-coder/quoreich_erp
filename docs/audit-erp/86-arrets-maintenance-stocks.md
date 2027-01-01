@@ -124,7 +124,7 @@ Les décisions 1 à 8 suffisent pour les étapes 1 à 3. Les décisions 9 à 12 
 - Les points T1 à T14 de l'audit 74 n'ont pas été rejoués un par un.
 - Les fonctions ont été appelées directement, pas par les écrans.
 
-## 10. Ce qui est codé (V740 à V744)
+## 10. Ce qui est codé (V740 à V745)
 
 Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module/arrets-lien-maintenance`. Ni publié, ni déployé.
 
@@ -135,6 +135,7 @@ Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module
 | V742 | Motif « panne » ; règle d'avis par classe ; avis envoyé au moment voulu ; écarts entre arrêt et avis ; retrait et annulation de reprise ; machine du point datée |
 | V743 | Un seul calcul du disponible et du seuil ; alertes de stock ; pièces critiques ; unité du parc protégée ; classe ABC calculée ; campagnes dans les écarts |
 | V744 | MTTR, MTBF et disponibilité sur les totaux |
+| V745 | Relecture : une panne partagée finit avec le dernier arrêt ; retrait de l'avis réservé à l'auteur ou au droit de correction ; envoi réessayé après un blocage ; alertes de stock qui suivent leur cause ; alertes et quantités lues selon les droits |
 
 **Un avis n'est jamais une intervention** : aucune de ces migrations ne crée ni ne libère un ordre.
 

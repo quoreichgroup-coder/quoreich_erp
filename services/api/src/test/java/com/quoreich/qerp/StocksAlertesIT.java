@@ -57,7 +57,8 @@ class StocksAlertesIT {
         + "BEGIN UPDATE warehouses SET status='inactive' WHERE id=w; RAISE EXCEPTION 'dépôt désactivé' USING ERRCODE='P0099'; EXCEPTION WHEN SQLSTATE 'P0099' THEN RAISE; WHEN OTHERS THEN NULL; END;"
         + "r:=to_jsonb((SELECT status FROM warehouses WHERE id=w));" + check("r='\"active\"'", "dépôt actif", "r")
         + proprietaire("DELETE FROM user_role_assignments WHERE user_id='" + MAGASINIER + "'; PERFORM set_config('request.jwt.claim.sub','" + MAGASINIER + "',true);")
-        + "r:=to_jsonb((SELECT count(*) FROM stock_movements));" + check("r='0'", "sans rôle, aucun mouvement lisible", "r"));
+        + "r:=to_jsonb((SELECT count(*) FROM stock_movements));" + check("r='0'", "sans rôle, aucun mouvement lisible", "r")
+        + "r:=to_jsonb((SELECT count(*) FROM stock_serials)+(SELECT count(*) FROM item_bin_stock)+(SELECT count(*) FROM item_stock_types));" + check("r='0'", "ni par les numéros, emplacements ou types", "r"));
   }
 
   @Test @DisplayName("lot : dates corrigées seulement par la fonction, avec motif, droit et trace")
@@ -91,7 +92,10 @@ class StocksAlertesIT {
         + REGLE + "PERFORM pg_temp.bouge(i,w,-25);" + proprietaire("PERFORM qerp_jobs.inventory_alert_tick();PERFORM qerp_jobs.inventory_alert_tick();") + "r:=" + ALERTES + ";"
         + check("r @> '[{\"alert_type\":\"stock_critical_part\"}]' AND NOT r @> '[{\"alert_type\":\"stock_critical_no_threshold\"}]'", "sous le seuil", "r")
         + "x:=" + maintenance("read_critical_parts", "'{}'") + "->'parts'->0;" + check("x->>'status'='low' AND (x->>'available')::numeric=5", "même chiffre en Maintenance", "x")
-        + "PERFORM pg_temp.bouge(i,w,40);" + proprietaire("PERFORM qerp_jobs.inventory_alert_tick();") + "r:=" + ALERTES + ";" + check("r='[]'", "fermées", "r")
+        // Le stock tombe à zéro : la même alerte devient critique et redevient non lue.
+        + "PERFORM mark_all_erp_alerts_read();PERFORM pg_temp.bouge(i,w,-5);" + proprietaire("PERFORM qerp_jobs.inventory_alert_tick();") + "r:=" + ALERTES + ";"
+        + check("r->0->>'severity'='critical' AND r->0->'params'->>'free'='0' AND r->0->'read_at'='null'", "aggravée", "r")
+        + "PERFORM pg_temp.bouge(i,w,45);" + proprietaire("PERFORM qerp_jobs.inventory_alert_tick();") + "r:=" + ALERTES + ";" + check("r='[]'", "fermées", "r")
         // Éteint par la société.
         + "PERFORM pg_temp.bouge(i,w,-44);" + proprietaire("UPDATE inventory_settings SET critical_part_alerts_enabled=false,low_stock_alerts_enabled=false WHERE tenant_id='" + A + "';PERFORM qerp_jobs.inventory_alert_tick();")
         + "r:=" + ALERTES + ";" + check("r='[]'", "éteint", "r"));
