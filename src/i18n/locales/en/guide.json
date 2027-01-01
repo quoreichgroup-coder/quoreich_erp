@@ -2362,6 +2362,10 @@
             {
               "type": "p",
               "text": "“Reports” gives the forecast by month and by owner, the opportunities won and lost over a period, and the pipeline by stage. Each row opens the opportunities it counts, with the same total. An open opportunity whose closing date has passed appears under “Past date”: update its date."
+            },
+            {
+              "type": "p",
+              "text": "“Master data → My card” shows your business card and its QR code: the other person scans it and saves your contact. “Scan a card” reads a QR code or a .vcf file and prefills a contact, which you check before saving."
             }
           ]
         }

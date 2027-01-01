@@ -92,6 +92,7 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [75 — Vitesse et montée en charge](75-vitesse-et-montee-en-charge.md) : règles d'accès lues une fois par requête, index, essai jusqu'à 200 utilisateurs (V600).
 - [81 — CRM, lot 3 : contacts et clients](81-crm-contacts-clients.md) : e-mail unique, client proposé puis validé, commercial par nom, fusion et anonymisation (V712 et V713).
 - [82 — CRM, lot 4 : écrans au standard commun](82-crm-ecrans.md) : pipeline ou liste, panneaux, adresses, rappels reliés, contrôle par noms (sans migration).
+- [84 — CRM, lot 6 : cartes de visite](84-crm-cartes-de-visite.md) : carte de chaque membre et QR code, lecture d'une carte reçue, réglages de la société (V714).
 - [83 — CRM, lot 5 : prévisions et rapports](83-crm-previsions-rapports.md) : prévision par mois et par responsable, gagné et perdu par motif, mêmes totaux que la liste (sans migration).
 - [80 — CRM, lot 2 : paramètres](80-crm-parametres.md) : étapes, sources, motifs de perte, types d'activité et numéro d'affaire propres à la société (V710 et V711).
 - [79 — CRM, lot 1 : chaîne fiable](79-crm-chaine-fiable.md) : devis en devise depuis une affaire ouverte, affaire gagnée à la commande, montants protégés par la base, réglages (V620 à V622).

@@ -19,7 +19,7 @@ async function seed(page: Page, { calls = [], matches = [], permissions = [...AL
   { calls?: Call[]; matches?: { id: string; name: string }[]; permissions?: string[]; proposals?: boolean } = {}) {
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions } }));
   await page.route("**/rest/v1/rpc/crm_lists_get", (r) => r.fulfill({ json: crmLists() }));
-  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 30 } }));
+  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 30, cards_enabled: true, card_fields: ["position", "phone", "email", "address", "website"], card_website: null, card_template: "classic", card_color: "#0062db" } }));
   await page.route("**/rest/v1/rpc/crm_customer_proposals_read", (r) => r.fulfill({ json: { defaults: { credit_limit: 500000, payment_terms: 45, currency: null }, proposals: proposals ? [{ ...proposal, matches }] : [] } }));
   await page.route("**/rest/v1/customers?*", (r) => r.fulfill({ json: [{ id: "k1", name: "Énergie du Faso" }, { id: "k2", name: "Mines de Kaya" }] }));
   await page.route("**/rest/v1/profiles?*", (r) => new URL(r.request().url()).searchParams.has("id") ? r.fallback()

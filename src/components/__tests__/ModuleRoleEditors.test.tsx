@@ -41,6 +41,7 @@ vi.mock("@/hooks/use-crm-data", () => ({
   useMyCrmRoles: () => ({ canManageSettings: mocks.canManage }),
   useCrmLists: () => ({ lists: null }), useSaveCrmList: mutation,
   useCrmSettings: () => ({ data: null }), useSaveCrmSettings: mutation,
+  useMyCard: () => ({ data: null }),
 }));
 
 import { MemoryRouter } from "react-router-dom";
