@@ -32,11 +32,11 @@ import tools.jackson.databind.JsonNode;
 @Tag(name = "Stocks", description = "Articles, entrepôts, mouvements, inventaires, campagnes, clôtures et indicateurs")
 public class InventoryController {
 
-  static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "post_inventory_count", "close_inventory_period",
+  static final Set<String> ACTIONS = Set.of("create_stock_adjustment", "transfer_stock", "close_inventory_period",
       "assign_inventory_role", "inventory_campaign", "inventory_campaign_control", "inventory_campaign_policy", "inventory_campaign_numbering",
       "inventory_campaign_catalog", "inventory_campaign_preview", "inventory_campaign_timeline", "inventory_campaign_save_counts", "inventory_campaign_save_bin_counts", "item_units_save", "item_unit_to_base",
       "create_stock_adjustment_in_unit", "set_stock_accounting_mode", "post_stock_closing_entry", "post_stock_writedown", "save_item_realisable_values", "transfer_stock_in_unit", "stock_reservation",
-      "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment");
+      "inventory_cycle_policy", "inventory_cycle_prepare", "inventory_cycle_analysis", "inventory_catalog", "inventory_import", "inventory_equipment", "item_abc_classes");
   static final Set<String> ITEM = Set.of("code", "name", "category", "unit", "unit_cost", "selling_price", "reorder_level", "status", "valuation_method", "item_type",
       "default_warehouse_id", "safety_stock", "max_stock", "abc_class", "account_set_id", "category_id", "unit_id", "series_id",
       "external_id", "sales_price_currency", "procurement_mode", "usage_tags");
@@ -48,7 +48,8 @@ public class InventoryController {
       "adjustment_reason_required", "campaign_tolerance_percent", "campaign_tolerance_value", "default_warehouse_id", "campaign_item_scope",
       "campaign_document_prefix", "campaign_document_width", "updated_at", "expired_batch_policy", "availability_check", "backdated_movements",
       "opening_counterpart_account_id", "opening_concordance", "closing_entry_control", "realisable_basis", "realisable_selling_cost_pct",
-      "price_variance", "adjustment_reason_from_list", "count_reason_id", "scrap_reason_id");
+      "price_variance", "adjustment_reason_from_list", "count_reason_id", "scrap_reason_id",
+      "critical_part_alerts_enabled", "future_adjustments", "equipment_stock_control");
   /** V574 : motifs d'ajustement ; écriture avec inventory.settings (RLS), un motif se désactive. */
   static final Set<String> REASON = Set.of("code", "label", "direction", "account_id", "analytic_value_id", "is_active");
   private static final Map<String, String> VIEWS = Map.ofEntries(
@@ -224,13 +225,6 @@ public class InventoryController {
   public JsonNode countLines(@PathVariable UUID id) {
     return sql.list("SELECT l.*, (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = l.item_id) x) AS item"
         + " FROM public.inventory_count_lines l WHERE l.count_id = ?::uuid", id.toString());
-  }
-
-  @PostMapping("/counts")
-  @ResponseStatus(HttpStatus.CREATED)
-  @Operation(operationId = "createInventoryCount", summary = "Créer un inventaire en brouillon (droit inventory.count)")
-  public JsonNode createCount(@RequestBody Map<String, Object> body) {
-    return sql.insert("inventory_counts", body, Set.of("count_number", "warehouse_id", "count_date", "notes"), Map.of("created_by", "auth.uid()", "status", "'draft'"));
   }
 
   // ─── Clôtures, journaux, indicateurs ───
