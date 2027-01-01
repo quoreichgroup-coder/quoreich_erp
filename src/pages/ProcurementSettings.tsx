@@ -3,7 +3,7 @@ import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { GlTransferPanel } from "@/components/GlTransferPanel";
 import { PageHeader } from "@/components/PageHeader";
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { DelegationSetting } from "@/components/ApprovalDelegations";
 import { ProcurementSeparationSetting } from "@/components/ApprovalSeparationSetting";
@@ -122,6 +122,8 @@ export default function ProcurementSettings() {
       <PageHeader title={t("settings.purchasing_settings")} />
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 space-y-4"><TabsList aria-label={t("settings.purchasing_settings_sections")} className="mb-4">{tabs.map(t => <TabsTrigger key={t.id} value={t.id} className="gap-1.5"><t.icon className="size-3.5" aria-hidden="true" />{t.label}</TabsTrigger>)}</TabsList>
+      {/* Les textes d'une section arrivent à son ouverture : seule la section attend, sinon toute la page disparaît et l'onglet perd le focus. */}
+      <Suspense fallback={null}>
 
       <TabsContent value="controls" className="space-y-4"><ProcurementControlSettings /><RfqSettingsCard /><PurchaseContractSettingsCard /><SupplierScoreSettingsCard /><PurchasingAlertsCard /></TabsContent>
       <TabsContent value="email"><PurchaseEmailSettingsCard /></TabsContent>
@@ -198,6 +200,7 @@ export default function ProcurementSettings() {
       <TabsContent value="glposting"><div className="flex flex-col gap-4"><ModulePostingSettings modules={["AP", "STK"]} kinds={["supplier", "item"]} /><GlTransferPanel module="PURCHASING" /></div></TabsContent>
 
 
+      </Suspense>
     </Tabs>
     </PageShell>
   );

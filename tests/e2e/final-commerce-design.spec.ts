@@ -67,6 +67,10 @@ test("les paramètres des achats se parcourent au clavier sur téléphone", asyn
   await expect(selected).toBeFocused();
   await expect(selected).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tabpanel", { name: "Contrôles et suivi", exact: true })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Contrôles et suivi", exact: true }).getByRole("heading").first()).toBeVisible();
+  // Le chargement des textes de la section ne doit pas faire perdre l'onglet.
+  await page.waitForLoadState("networkidle");
+  await expect(selected).toBeFocused();
   expect(await page.locator("main").evaluate(element => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(1);
 });
 
