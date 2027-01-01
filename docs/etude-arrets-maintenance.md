@@ -52,20 +52,80 @@ Essai du 1er janvier 2027, base locale en V680, transaction annulée : arrêt cl
 | 9 | Une panne passée est refusée si une panne plus récente existe | Code ; V561:368-374 |
 | 10 | On peut lier un avis d'une autre période, et corriger les heures ne signale pas l'avis lié | Code ; V561:306-357 |
 
-Les défauts 3 et 5 à 10 viennent d'une lecture du code. Chacun aura d'abord un test qui échoue.
+Les défauts 3, 4, 7, 9 et 10 sont confirmés par les essais de la section 3 bis. Les défauts 5, 6 et 8 viennent d'une lecture du code. Chacun aura d'abord un test qui échoue.
+
+## 3 bis. Comment les deux modules interagissent, type d'avis par type d'avis
+
+Base locale (V680), un arrêt de 2 h la veille, chaque cas annulé après lecture. Les heures de panne encore ouverte vont jusqu'au moment de l'essai (environ 24 h).
+
+**Les trois types livrés** (modifiables par société), mêmes familles que SAP : demande, panne, compte rendu ([liste SAP](https://help.sap.com/saphelp_470/helpdata/EN/32/543d3854126956e10000009b38f842/content.htm)).
+
+| Type | Sert à | Peut porter « machine à l'arrêt » | Ordre proposé |
+|---|---|---|---|
+| DEM, demande de travaux (par défaut) | Un besoin, la machine tourne | Non | Correctif |
+| PAN, panne | Une défaillance, avec ou sans arrêt | Oui, coché d'office dans la Maintenance | Correctif |
+| CRA, compte rendu d'activité | Un travail déjà fait | Non | Aucun |
+
+**Seule la case « machine à l'arrêt » d'un avis PAN compte dans le MTTR, le MTBF et la disponibilité.** Le type seul ne suffit pas.
+
+| Cas | Ce que compte la Maintenance | Jugement |
+|---|---|---|
+| A. Arrêt sans avis | 0 panne, 0 h | Normal pour une attente ou un réglage ; une vraie panne est perdue |
+| B. Avis créé depuis l'arrêt, case panne non cochée | DEM, 0 panne | La case n'est pas cochée d'office : une vraie panne peut être perdue |
+| C. Panne, fin saisie aussi dans la Maintenance | 1 panne, 2 h, MTTR 2 h, disponibilité 93,76 % | **Juste**, mais double saisie |
+| D. Compte rendu lié à l'arrêt | 0 panne | Juste : une trace |
+| E. Avis PAN, machine en marche, lié à un arrêt | 0 panne | La contradiction n'est pas signalée |
+| F. Avis rejeté | 0 panne, mais l'arrêt garde le lien | À signaler |
+| G. Ordre créé puis annulé | L'avis redevient « qualifié », la panne court : 24 h | Juste pour l'avis ; la fin manque |
+| H. Avis sans ordre clos sans fin de panne | Refusé | **Juste** |
+| P. Ordre clos sans fin de panne | **Accepté** : ordre clos, avis resté « converti », 24 h, disponibilité 25 % | Incohérent avec H |
+| I. Deux arrêts (2 h et 1 h) sur un même avis | 1 panne, **5 h** | Juste si la machine n'était pas réparée entre les deux ; sinon ce sont deux pannes |
+| J. Panne du matin déclarée après celle de midi | Refusé | Défaut : les deux périodes ne se touchent pas |
+| L. Avis vieux de 90 jours lié à l'arrêt d'hier | Accepté | À signaler |
+| M. Début de l'arrêt corrigé de 08:00 à 09:00 | L'avis reste à 08:00 | À signaler |
+| Q. « Lancer tout de suite » dans la Maintenance | Ordre urgent, **aucun arrêt** proposé dans Arrêts | À mettre dans la liste des écarts |
+| R. Opérateur Arrêts qui crée l'avis | Refusé : « Accès Maintenance requis » | Défaut |
+
+**Statut de la machine :** il reste « en service » après un arrêt (N), et même après un ordre clos avec « machine hors service » (P). C'est une donnée de cycle de vie (en service, déposé, déclassé), pas un état du moment. L'état du moment se lit dans Arrêts.
+
+**Quel avis pour quel arrêt :**
+
+| Ce qui arrive | À faire |
+|---|---|
+| La machine est tombée en panne | Avis PAN, machine à l'arrêt, début et fin de l'arrêt |
+| La machine tourne mais se comporte mal | Avis PAN ou DEM, sans arrêt |
+| Attente de matière, réglage, pas d'opérateur | Arrêt seul, aucun avis |
+| Entretien prévu | Arrêt lié au plan de la Maintenance, aucun avis |
+| Petite intervention déjà faite | Compte rendu d'activité |
+
+## 3 ter. La criticité, aujourd'hui
+
+- **Trois niveaux** : faible, moyenne (par défaut), élevée.
+- **Deux façons de la fixer** : à la main, ou par évaluation. L'évaluation note la sécurité, l'environnement, la production et le coût ; **le niveau le plus haut l'emporte**. Une société peut retirer une conséquence et décrire chaque niveau.
+- Une machine évaluée ne change de criticité que par une nouvelle évaluation. Chaque changement est tracé.
+
+| Elle sert à | Elle ne sert pas à |
+|---|---|
+| Filtrer les équipements et les coûts | La priorité de l'avis ou de l'ordre : une machine critique part en « moyenne » (cas K) |
+| Score de risque : faible 1, moyenne 2, élevée 3, × nombre de pannes | Les dates souhaitées, qui suivent la priorité |
+| Matrice criticité × pannes | Les alertes et le tri des avis |
+| Proposer les pièces critiques (machines de niveau élevé) | Arrêts : aucune trace |
+
+- **Criticité et goulot sont deux choses.** La criticité dit la gravité d'une défaillance. Le goulot dit si la machine arrête la ligne. Arrêts utilise déjà le goulot.
+- Le score de risque dépend des pannes bien déclarées : les cas A et B le faussent aussi.
 
 ## 4. Le lot F
 
 | N° | Contenu | Défauts |
 |---|---|---|
-| F1 | **Prévenir la Maintenance en un geste** : case « C'est une panne : prévenir la Maintenance » dans la déclaration et sur l'arrêt. S'il existe déjà un avis ouvert sur la machine, l'écran le propose | 3, 9 |
-| F2 | **Fin de panne** : à la reprise, l'écran propose « La panne est terminée à cette heure ». Un avis créé depuis un arrêt clos reçoit la proposition tout de suite | 1 |
+| F1 | **Prévenir la Maintenance en un geste** : case « C'est une panne : prévenir la Maintenance » dans la déclaration et sur l'arrêt. Le type est choisi selon la réponse (machine arrêtée, ou elle tourne mais se comporte mal). S'il existe déjà un avis ouvert sur la machine, l'écran le propose. Une panne passée n'est refusée que si les périodes se touchent | 3, 9 |
+| F2 | **Fin de panne** : à la reprise, l'écran propose « La panne est terminée à cette heure ». Si la machine redémarre sans être réparée, la personne décoche : l'arrêt suivant rejoint le même avis (cas I). Un avis créé depuis un arrêt clos reçoit la proposition tout de suite | 1 |
 | F3 | **Annulation et correction** : l'écran nomme l'avis lié et propose de retirer la panne ou d'aligner ses heures | 2, 10 |
 | F4 | **Clôture de l'ordre** : avertir si la panne n'a pas de fin ou si l'arrêt est encore ouvert. Réglage : rien, avertir, bloquer | 7 |
 | F5 | **Criticité** : affichée et triable dans la liste, le tableau de bord et les alertes d'Arrêts ; lue dans la Maintenance, jamais copiée | 5 |
-| F6 | **Priorité proposée** selon la criticité, d'après une table réglable par société ; la personne peut la changer | 4 |
+| F6 | **Priorité proposée** selon la criticité et l'état de la machine (arrêtée ou en marche), d'après une table réglable par société ; la personne peut la changer. Même proposition dans l'avis saisi en Maintenance | 4 |
 | F7 | **Fiche équipement** : ses arrêts, avec durée, motif et avis | 6 |
-| F8 | **Liste des écarts** dans Contrôle : arrêt de panne sans avis, panne encore ouverte après la reprise, heures différentes au-delà d'un seuil, avis rejeté ou d'une autre période | 1, 2, 10 |
+| F8 | **Liste des écarts** dans Contrôle : arrêt de panne sans avis, panne encore ouverte après la reprise, heures différentes au-delà d'un seuil, avis rejeté ou d'une autre période, avis « machine en marche » lié à un arrêt, panne déclarée en Maintenance sans arrêt sur une machine suivie (cas Q) | 1, 2, 10 |
 | F9 | Relevé de quart : ajouter les pannes en réparation | 8 |
 
 Chaque automatisme est réglable par société. Les deux calculs restent séparés : la Maintenance compte par équipement et par heures d'ouverture, Arrêts par quart.
@@ -92,13 +152,13 @@ Une migration à réserver au moment de coder. Elle doit dépasser la dernière 
 | D1 | Qui peut prévenir la Maintenance depuis un arrêt ? | Un droit limité, donné à l'opérateur Arrêts : il crée l'avis, sans lire la Maintenance |
 | D2 | Comment donner la fin de panne ? | Case proposée et cochée, confirmée par la personne qui déclare la reprise |
 | D3 | Clôture d'un ordre sans fin de panne ? | Avertir, réglable |
-| D4 | Priorité selon la criticité ? | Faible → basse, moyenne → moyenne, élevée → haute ; « urgente » reste un choix humain |
+| D4 | Priorité selon la criticité ? | Machine en marche : faible → basse, moyenne → moyenne, élevée → haute. Machine arrêtée : faible → moyenne, moyenne et élevée → haute. « Urgente » reste un choix humain |
 
 D2 change la règle écrite en V561 (« la reprise de la panne appartient à la Maintenance ») : l'opérateur pourra la donner, et la Maintenance pourra toujours la corriger.
 
 ## 7. Critères de clôture du module
 
-1. L'essai de la section 3 donne 2 h dans les deux modules, et une panne annulée ne compte plus.
+1. L'essai de la section 3 donne 2 h dans les deux modules, et une panne annulée ne compte plus. Chaque cas de la section 3 bis est rejoué.
 2. Un opérateur sans accès à la Maintenance la prévient depuis la déclaration.
 3. Un test et un parcours réel couvrent chaque ligne de F1 à F9, avec téléphone et anglais.
 4. Les parcours 160 à 166 restent verts.
