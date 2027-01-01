@@ -179,6 +179,8 @@ Une migration à réserver au moment de coder. Elle doit dépasser la dernière 
 
 D2 change la règle écrite en V561 (« la reprise de la panne appartient à la Maintenance ») : l'opérateur pourra la donner, et la Maintenance pourra toujours la corriger.
 
+**Audit commun du 01/01/2027.** Le lot F demande d'abord dix corrections (motif « panne », machine non classée, alerte, fin de panne par un rôle Arrêts). Voir [l'audit 86](audit-erp/86-arrets-maintenance-stocks.md), sections 3, 4, 7 et 8. Il corrige D1, F2, F8 et F10 de cette étude.
+
 ## 7. Critères de clôture du module
 
 1. L'essai de la section 3 donne 2 h dans les deux modules, et une panne annulée ne compte plus. Chaque cas de la section 3 bis est rejoué.
