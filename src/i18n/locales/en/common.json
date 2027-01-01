@@ -521,17 +521,12 @@
   },
   "appearance": {
     "title": "Your appearance",
-    "description": "Choose the layout that suits you.",
+    "description": "Choose the theme that suits you.",
     "theme": "Application theme",
     "theme_light": "Light",
     "theme_dark": "Dark",
     "theme_system": "Device",
     "theme_hint": "“Device” follows your system theme automatically.",
-    "layout": "Sign-in page layout",
-    "layout_essential": "Essential",
-    "layout_essential_hint": "A centred form, straight to the point.",
-    "layout_enterprise": "Enterprise",
-    "layout_enterprise_hint": "A presentation panel on large screens.",
     "persisted": "Your choices apply immediately and are kept on this device.",
     "button": "Appearance"
   },

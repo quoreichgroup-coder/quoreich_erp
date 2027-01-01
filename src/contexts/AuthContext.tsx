@@ -3,7 +3,8 @@ import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { queryClient } from "@/lib/query-client";
 import { isApiEnabled } from "@/api/client";
-import { consumeRecoveryLink, linkRecoveryToken, mustChangePassword, recoveryUser, setRecoveryUser } from "@/lib/auth-link";
+import { i18n } from "@/i18n";
+import { consumeRecoveryLink, isRecoverySession, linkRecoveryToken, mustChangePassword, recoveryUser, setRecoveryUser } from "@/lib/auth-link";
 
 interface AuthContextType {
   session: Session | null;
@@ -41,7 +42,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const signedOut = event === "SIGNED_OUT";
       if (nextId && (event === "PASSWORD_RECOVERY" || (linkRecoveryToken() !== null && next?.access_token === linkRecoveryToken()))) setRecoveryUser(nextId);
       if (signedOut) setRecoveryUser(null);
-      setRecovery(nextId !== null && recoveryUser() === nextId);
+      setRecovery(nextId !== null && (recoveryUser() === nextId || isRecoverySession(next?.access_token)));
       // A direct sign-in can replace an account without emitting SIGNED_OUT.
       // Tenant and business caches must never survive that identity change.
       if (signedOut || previousUserId.current !== nextId) queryClient.clear();
@@ -71,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       email,
       password,
       options: {
-        data: { full_name: fullName, ...(invitationCode ? { invitation_code: invitationCode } : {}) },
+        data: { full_name: fullName, language: i18n.language, ...(invitationCode ? { invitation_code: invitationCode } : {}) },
         emailRedirectTo: window.location.origin,
       },
     });

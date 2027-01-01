@@ -71,7 +71,8 @@ public class MfaController {
   @Operation(operationId = "authMfaEnroll", summary = "Enregistrer une application d'authentification (secret rendu une seule fois, à confirmer par un code)")
   public ResponseEntity<Object> enroll(@AuthenticationPrincipal Jwt jwt, @RequestBody Map<String, Object> b) {
     if (!settings.mfaEnabled()) return AuthController.refus(HttpStatus.UNPROCESSABLE_ENTITY, "mfa_totp_enroll_not_enabled", "Double authentification désactivée sur cette installation");
-    if (store.accessRefusal() != null) return refused();
+    // Avoir ouvert un lien reçu par courriel ne permet pas d'enregistrer un téléphone : le mot de passe d'abord.
+    if (store.accessRefusal() != null || store.sessionRecovery(session(jwt))) return refused();
     if (!"totp".equals(AuthController.str(b, "factor_type"))) return AuthController.refus(HttpStatus.BAD_REQUEST, "validation_failed", "Type de second facteur non pris en charge");
     UUID factor = UUID.randomUUID();
     byte[] secret = Totp.newSecret();

@@ -7585,6 +7585,61 @@
         }
       }
     },
+    "/auth/v1/verify" : {
+      "post" : {
+        "tags" : [ "Identité" ],
+        "summary" : "Utiliser un lien reçu par courriel (type=recovery : session limitée au changement de mot de passe ; type=signup : adresse confirmée, avec le mot de passe choisi à l'inscription)",
+        "operationId" : "authVerify",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/v1/token" : {
       "post" : {
         "tags" : [ "Identité" ],
@@ -7704,11 +7759,76 @@
         }
       }
     },
+    "/auth/v1/resend" : {
+      "post" : {
+        "tags" : [ "Identité" ],
+        "summary" : "Renvoyer le lien de confirmation d'adresse",
+        "operationId" : "authResend",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/v1/recover" : {
       "post" : {
         "tags" : [ "Identité" ],
-        "summary" : "Réinitialisation par e-mail (pas encore disponible sur site)",
+        "summary" : "Mot de passe oublié : envoie un lien à usage unique, si la messagerie est réglée",
         "operationId" : "authRecover",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          }
+        },
         "responses" : {
           "200" : {
             "description" : "OK",

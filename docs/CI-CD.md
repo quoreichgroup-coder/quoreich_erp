@@ -35,6 +35,9 @@ universel :
 - **sur site** : construit à l'installation avec l'adresse de l'API du client :
   `VITE_QERP_API_URL=https://erp.client.example npm run build`.
 
+Pied des écrans d'accès, facultatif : `VITE_QERP_SUPPORT_URL` et `VITE_QERP_PRIVACY_URL` (`https://`, `mailto:` ou `tel:` ; toute
+autre valeur est ignorée) et `VITE_QERP_VERSION` (l'étiquette, posée par `livraison.yml`). Une valeur absente n'affiche rien.
+
 ## 3. Mise en place (une fois, par un administrateur du dépôt)
 
 ### Environnements GitHub (Settings → Environments)

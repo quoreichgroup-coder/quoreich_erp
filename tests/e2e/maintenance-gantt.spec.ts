@@ -57,6 +57,8 @@ test("gantt : tableau des ordres, situations, opérations, indicateur, légende 
   await page.goto(PLANNING);
   const gantt = page.getByTestId("eam-gantt");
   await expect(gantt).toBeVisible({ timeout: 30_000 });
+  // En début de mois, l'ordre en retard appartient au mois d'avant : l'essai ne dépend pas du jour où il tourne.
+  await page.getByRole("button", { name: "Période précédente" }).click();
 
   // Le tableau porte le numéro, l'objet, l'équipement et le statut ; la barre n'a plus de texte coupé.
   // Équipement et statut apparaissent quand on élargit le tableau.
@@ -197,6 +199,9 @@ test("ressources : un seul ascenseur horizontal, des dates dans l'en-tête, et l
   await expect(bas.getByTestId("eam-gantt-load-row")).toHaveCount(2);
   // La molette horizontale du bas déplace les deux cadres.
   const gauche = () => page.evaluate(() => [document.querySelector('[data-testid="eam-gantt"]')!.parentElement!.scrollLeft, document.getElementById("eam-gantt-bottom-panel")!.scrollLeft]);
+  // Départ fixe : en début de mois, la frise s'ouvre déjà calée à gauche.
+  await page.evaluate(() => { document.querySelector('[data-testid="eam-gantt"]')!.parentElement!.scrollLeft = 200; });
+  await expect.poll(async () => (await gauche())[1]).toBeGreaterThan(0);
   const [avant] = await gauche();
   await bas.hover();
   await page.mouse.wheel(-120, 0);

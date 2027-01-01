@@ -41,4 +41,10 @@ class AttemptLimiterTest {
     l.reset("a");
     assertThat(l.acquire("a", 2, 15)).isZero();
   }
+
+  @Test
+  void uneSourceIpv6EstSonReseau() {
+    assertThat(AttemptLimiter.source("2001:db8:1:2::1")).isEqualTo(AttemptLimiter.source("2001:db8:1:2:ffff::9")).isNotEqualTo(AttemptLimiter.source("2001:db8:1:3::1"));
+    assertThat(AttemptLimiter.source("203.0.113.7")).isEqualTo("203.0.113.7");
+  }
 }
