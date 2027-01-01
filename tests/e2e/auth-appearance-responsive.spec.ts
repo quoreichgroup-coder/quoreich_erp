@@ -188,3 +188,31 @@ test("un lien expiré est expliqué, et la page demandée est rouverte après la
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   await expect(page).toHaveURL(/\/procurement\/transactions\?tab=po/);
 });
+
+test("lien reçu par courriel : rien n’est utilisé avant le clic, et l’écran tient sur un téléphone", async ({ page }) => {
+  const used: unknown[] = [];
+  await page.route("**/auth/v1/verify*", route => { used.push(route.request().postDataJSON()); return route.fulfill({ status: 403, json: { code: 403, error_code: "otp_expired", msg: "expired" } }); });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/email-link#type=signup&token_hash=jeton");
+  await expect(page.getByRole("heading", { name: "Confirmer votre adresse" })).toBeVisible();
+  await contained(page);
+  expect(used).toEqual([]);
+  await page.getByRole("button", { name: "Confirmer mon adresse" }).click();
+  await expect(page.getByRole("heading", { name: "Ce lien ne peut plus servir" })).toBeVisible();
+  await contained(page);
+  expect(used).toEqual([expect.objectContaining({ type: "signup", token_hash: "jeton" })]);
+  expect(new URL(page.url()).hash).toBe("");
+});
+
+test("adresse non confirmée : le lien se redemande depuis la connexion", async ({ page }) => {
+  await page.route("**/auth/v1/token*", route => route.fulfill({ status: 400, json: { code: 400, error_code: "email_not_confirmed", msg: "x" } }));
+  const asked: unknown[] = [];
+  await page.route("**/auth/v1/resend*", route => { asked.push(route.request().postDataJSON()); return route.fulfill({ json: {} }); });
+  await page.goto("/login");
+  await page.getByLabel("Email professionnel").fill("aicha@example.test");
+  await page.getByLabel("Mot de passe", { exact: true }).fill("password-123");
+  await page.getByRole("button", { name: "Se connecter", exact: true }).click();
+  await page.getByRole("button", { name: "Renvoyer le lien de confirmation" }).click();
+  await expect(page.getByRole("status")).toContainText("un nouveau lien vient d’y être envoyé");
+  expect(asked).toEqual([expect.objectContaining({ type: "signup", email: "aicha@example.test" })]);
+});
