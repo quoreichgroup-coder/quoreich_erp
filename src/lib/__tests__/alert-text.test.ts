@@ -32,8 +32,18 @@ describe("alertes de la cloche", () => {
     }
   });
 
+  it("compose les alertes de stock dans la langue du lecteur", async () => {
+    await switchLanguage("en");
+    const params = { code: "RLT-743", name: "Roulement", free: "5", threshold: "12", unit: "u", count: "3", codes: "RLT-743, VIS-M8" };
+    for (const alert_type of ["stock_critical_part", "stock_critical_no_threshold", "stock_low"]) {
+      const text = alertText({ ...stop, alert_type, params }, i18n.t);
+      expect(text.title).toContain(alert_type === "stock_low" ? "3" : "RLT-743");
+      expect(text.message).not.toMatch(/[{}]|notifications\./);
+    }
+  });
+
   it("garde le texte de la base pour les autres alertes", () => {
-    expect(alertText({ ...stop, alert_type: "stock_low" }, i18n.t)).toEqual({ title: "Texte français", message: "Message français" });
+    expect(alertText({ ...stop, alert_type: "autre_alerte" }, i18n.t)).toEqual({ title: "Texte français", message: "Message français" });
     expect(alertText({ ...stop, params: null }, i18n.t).title).toBe("Texte français");
   });
 
