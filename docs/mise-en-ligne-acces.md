@@ -15,6 +15,11 @@
 7. **Essai d'un vrai courriel.** « Mot de passe oublié ? » avec un compte réel : reçu, hors des indésirables, lien utilisable. Si le message
    est classé indésirable, vérifier SPF, DKIM et DMARC du domaine d'envoi.
 
+8. **Annuaire d'entreprise (facultatif).** `QERP_IDENTITY_LDAP_HOSTS` avec le nom des serveurs LDAP / Active Directory, joignables depuis l'API en
+   `ldaps` (636) ou `ldap` avec StartTLS (389). Plusieurs sociétés : `<id de société>=serveur` pour chacune. Le reste se règle dans Paramètres → Sécurité des accès. Avant d'activer, essayer avec une
+   personne présente, une personne désactivée et une personne hors du groupe exigé.
+9. **« Se connecter avec Windows » (facultatif).** Suivre `docs/guides/installer-connexion-windows.md`.
+
 ## Nuage (Supabase)
 
 1. **Publier ensemble** la base, le front et les fonctions.

@@ -91,6 +91,16 @@ public class IdentityMailer {
             + "Si ce n'était pas vous, prévenez tout de suite l'administrateur de votre société.")));
   }
 
+  /** Son mot de passe marche toujours : sans ce message, le membre ne saurait pas qu'un compte d'entreprise ouvre le sien (V750). */
+  void sendAssociated(UUID userId, String person) {
+    if (!settings.emailNotices() || !mailer.configured()) return;
+    later(() -> send(String.valueOf(store.account(userId).get("email")), english(store.language(userId))
+        ? new Text("Your QERP account was linked to a company account", "An administrator linked your QERP account to the company account “" + person + "”. "
+            + "You can now sign in with either one.\n\nIf this is not your company account, contact your company administrator right away.")
+        : new Text("Votre compte QERP a été associé à un compte d'entreprise", "Un administrateur a associé votre compte QERP au compte d'entreprise « " + person + " ». "
+            + "Vous pouvez maintenant vous connecter avec l'un ou l'autre.\n\nSi ce n'est pas votre compte d'entreprise, prévenez tout de suite l'administrateur de votre société.")));
+  }
+
   private record Text(String subject, String body) {}
 
   private static boolean english(String language) {
