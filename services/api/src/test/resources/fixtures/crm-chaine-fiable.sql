@@ -24,7 +24,7 @@ BEGIN
 
   -- ─── Réglages : valeurs de départ, droit exigé ───
   PERFORM test_support.sales_act(1, 'crm_manager');
-  ASSERT public.crm_settings_get() = '{"win_on_order":true,"won_requires_quote":true,"lost_reason_required":true,"colleagues_visible":true,"unique_contact_email":true,"quote_validity_days":30}'::jsonb;
+  ASSERT public.crm_settings_get() = '{"win_on_order":true,"won_requires_quote":true,"lost_reason_required":true,"colleagues_visible":true,"unique_contact_email":true,"quote_validity_days":30,"cards_enabled":true,"card_fields":["position","phone","email","address","website"],"card_website":null,"card_template":"classic","card_color":"#0062db"}'::jsonb;
   PERFORM pg_temp.refused($q$SELECT public.crm_settings_save('{"win_on_order":false}')$q$, '42501');
   PERFORM test_support.sales_act(1, 'admin');
   PERFORM pg_temp.refused($q$SELECT public.crm_settings_save('{"quote_validity_days":0}')$q$, 'QG100');

@@ -2365,6 +2365,10 @@
             {
               "type": "p",
               "text": "« Rapports » donne la prévision par mois et par responsable, les affaires gagnées et perdues sur une période, et le portefeuille par étape. Chaque ligne ouvre les affaires qu'elle compte, avec le même total. Une affaire en cours dont la date de clôture est passée apparaît dans « Date dépassée » : mettez sa date à jour."
+            },
+            {
+              "type": "p",
+              "text": "« Données de base → Ma carte » affiche votre carte de visite et son QR code : la personne le scanne et enregistre votre contact. « Scanner une carte » lit un QR code ou un fichier .vcf et préremplit un contact, que vous vérifiez avant d'enregistrer."
             }
           ]
         }

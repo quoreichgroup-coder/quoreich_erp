@@ -34,7 +34,8 @@ public class CrmController {
 
   static final Set<String> ACTIONS = Set.of("convert_opportunity_to_quote", "convert_quote_to_so", "review_crm_conversion_link", "log_crm_export", "assign_crm_role",
       "crm_settings_get", "crm_settings_save", "crm_lists_get", "crm_list_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
-      "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize");
+      "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize",
+      "crm_card_read", "crm_card_save");
   static final Set<String> CONTACT = Set.of("full_name", "email", "phone", "company", "position", "owner_id", "customer_id", "status", "source", "tags", "notes");
   static final Set<String> ACTIVITY = Set.of("opportunity_id", "contact_id", "type", "subject", "notes", "due_at", "assigned_to", "completed_at");
   private static final ObjectMapper JSON = new ObjectMapper();
