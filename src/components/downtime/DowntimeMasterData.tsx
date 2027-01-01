@@ -24,10 +24,10 @@ import { formatBreaks, parseBreaks, reasonTree, shiftMinutes, type DowntimeMaste
 const TABS = ["lines", "points", "reasons", "shifts"] as const;
 type Tab = (typeof TABS)[number];
 /** Colonnes à peu de valeurs : filtre par cases à cocher. */
-const FEW = new Set(["site", "status", "line", "bottleneck", "level", "timeElement", "calendar"]);
+const FEW = new Set(["site", "status", "line", "bottleneck", "level", "timeElement", "calendar", "breakdown"]);
 const ACTION = { lines: "save_line", points: "save_point", reasons: "save_reason", shifts: "save_shift" } as const;
 /** Valeurs du formulaire : tout est texte, sauf les cases et la liste de points. */
-type Draft = { id?: string; version?: number; active: boolean; bottleneck: boolean; point_ids: string[]; text: Record<string, string> };
+type Draft = { id?: string; version?: number; active: boolean; bottleneck: boolean; breakdown: boolean; point_ids: string[]; text: Record<string, string> };
 type Row = { id: string; active: boolean; values: string[]; indent: number; sorts: Record<string, string | number>; draft: Draft };
 const idOf = (row: Row) => row.id;
 
@@ -53,7 +53,7 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
   const validity = (row: { valid_from: string; valid_to: string | null }) => `${day(row.valid_from)} → ${day(row.valid_to) || t("master.noEnd")}`;
   const status = (active: boolean) => t(active ? "master.active" : "master.inactive");
   const base = (row: { id: string; version: number; active: boolean }, text: Record<string, string | null>, extra: Partial<Draft> = {}): Draft => ({
-    id: row.id, version: row.version, active: row.active, bottleneck: false, point_ids: [],
+    id: row.id, version: row.version, active: row.active, bottleneck: false, breakdown: false, point_ids: [],
     text: Object.fromEntries(Object.entries(text).map(([key, value]) => [key, value ?? ""])), ...extra });
   const row = (item: { id: string; active: boolean }, values: string[], draftOf: Draft, indent = 0, sorts: Row["sorts"] = {}): Row => ({ id: item.id, active: item.active, values: [...values, status(item.active)], indent, sorts, draft: draftOf });
 
@@ -64,10 +64,10 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
       [point.code, point.name, code(data.lines, point.line_id), code(data.work_centers, point.work_center_id), point.equipment_code ?? "", t(point.bottleneck ? "master.yes" : "master.no"), validity(point)],
       base(point, { code: point.code, name: point.name, line_id: point.line_id, work_center_id: point.work_center_id, equipment_code: point.equipment_code, valid_from: point.valid_from, valid_to: point.valid_to, line_from: today() },
         { bottleneck: point.bottleneck }), 0, { validity: point.valid_from })) },
-    reasons: { columns: ["code", "name", "level", "timeElement", "limitedTo", "status"], rows: reasonTree(data.reasons).map((reason) => row(reason,
-      [reason.code, reason.name, t(`master.levels.${reason.level}`), reason.time_element ? t(`master.elements.${reason.time_element}`) : "",
+    reasons: { columns: ["code", "name", "level", "timeElement", "breakdown", "limitedTo", "status"], rows: reasonTree(data.reasons).map((reason) => row(reason,
+      [reason.code, reason.name, t(`master.levels.${reason.level}`), reason.time_element ? t(`master.elements.${reason.time_element}`) : "", reason.level < 3 ? "" : t(reason.breakdown ? "master.yes" : "master.no"),
         reason.level < 3 ? "" : reason.point_ids.map((id) => code(data.points, id)).join(", ") || t("master.everyPoint")],
-      base(reason, { code: reason.code, name: reason.name, parent_id: reason.parent_id, time_element: reason.time_element }, { point_ids: reason.point_ids }), reason.level - 1)) },
+      base(reason, { code: reason.code, name: reason.name, parent_id: reason.parent_id, time_element: reason.time_element }, { point_ids: reason.point_ids, breakdown: reason.breakdown ?? false }), reason.level - 1)) },
     shifts: { columns: ["code", "name", "site", "line", "calendar", "schedule", "presence", "validity", "status"], rows: data.shifts.map((shift) => row(shift,
       [shift.code, shift.name, code(data.sites, shift.site_id), code(data.lines, shift.line_id) || t("master.everyLine"), code(data.calendars, shift.calendar_id) || t("master.everyDay"),
         `${shift.start_time} – ${shift.end_time}`, t("master.minutes", { count: shiftMinutes(shift) }), validity(shift)],
@@ -82,7 +82,7 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
     : tab === "points" ? (data.lines.length === 0 ? "needLine" : data.work_centers.length === 0 ? "needWorkCenter" : "") : "";
 
   const change = (values: Record<string, string>) => setDraft((current) => current && { ...current, text: { ...current.text, ...values } });
-  const create = () => setDraft({ active: true, bottleneck: tab === "points", point_ids: [], text: { valid_from: today(),
+  const create = () => setDraft({ active: true, bottleneck: tab === "points", breakdown: false, point_ids: [], text: { valid_from: today(),
     site_id: data.sites.filter((site) => site.active).length === 1 ? data.sites.find((site) => site.active)!.id : "" } });
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: downtimeMasterKey(tenant) });
@@ -99,7 +99,7 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
     } finally { setBusy(false); }
   }
   const payloadOf = (one: Draft, breaks: unknown) => ({ ...one.text, id: one.id, version: one.version, active: one.active,
-    ...(tab === "points" && { bottleneck: one.bottleneck }), ...(tab === "reasons" && { point_ids: one.point_ids }), ...(tab === "shifts" && { breaks }) });
+    ...(tab === "points" && { bottleneck: one.bottleneck }), ...(tab === "reasons" && { point_ids: one.point_ids, breakdown: one.breakdown && one.text.time_element === "unscheduled" }), ...(tab === "shifts" && { breaks }) });
   function save() {
     if (!draft) return;
     const breaks = parseBreaks(draft.text.breaks ?? "");
@@ -123,7 +123,7 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
     <Label htmlFor={`dt-m-${name}`}>{t(`master.fields.${name}`)}</Label>
     <select id={`dt-m-${name}`} className={FIELD} value={text[name] ?? ""} required={empty === undefined} onChange={(event) => change({ ...resets, [name]: event.target.value })}>
       <option value="">{empty ?? t("master.choose")}</option>{options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></div>;
-  const check = (name: "active" | "bottleneck") => <label key={name} className="flex min-h-10 items-center gap-2 text-sm">
+  const check = (name: "active" | "bottleneck" | "breakdown") => <label key={name} className="flex min-h-10 items-center gap-2 text-sm">
     <input type="checkbox" checked={draft?.[name] ?? false} onChange={(event) => setDraft((current) => current && { ...current, [name]: event.target.checked })} />{t(`master.fields.${name}`)}</label>;
   /** Les valeurs actives, plus celle déjà enregistrée même si elle est devenue inactive. */
   const options = (items: { id: string; code: string; name: string; active: boolean }[], current?: string) =>
@@ -146,7 +146,7 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
       <datalist id="dt-m-equipment">{equipment.data?.equipment.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</datalist>
       {input("valid_from", { type: "date", required: true })}{input("valid_to", { type: "date" })}{pastWarning}
       {check("bottleneck")}
-      {savedPoint?.active && draft?.active && text.line_id && (text.line_id !== savedPoint.line_id || draft.bottleneck !== savedPoint.bottleneck) && <>{input("line_from", { type: "date", required: true })}
+      {savedPoint?.active && draft?.active && text.line_id && (text.line_id !== savedPoint.line_id || draft.bottleneck !== savedPoint.bottleneck || (text.equipment_code ?? "").trim().toUpperCase() !== (savedPoint.equipment_code ?? "").toUpperCase()) && <>{input("line_from", { type: "date", required: true })}
         <p className="text-xs text-muted-foreground sm:col-span-2">{t("master.lineFromHelp")}</p></>}
     </>,
     reasons: () => <>
@@ -154,6 +154,7 @@ export function DowntimeMasterData({ tenant, canManage, canExport }: { tenant: s
         edited ? undefined : t("master.newFamily"), { time_element: "" })}
       {parent?.level === 2 && <>
         {select("time_element", (["unscheduled", "scheduled", "flow"] as const).map((value) => ({ value, label: t(`master.elements.${value}`) })))}
+        {text.time_element === "unscheduled" && <div className="self-end">{check("breakdown")}<p className="text-xs text-muted-foreground">{t("master.breakdownHelp")}</p></div>}
         <fieldset className="sm:col-span-2"><legend className="text-sm font-medium">{t("master.fields.point_ids")}</legend>
           <p className="text-xs text-muted-foreground">{t("master.pointsHelp")}</p>
           <div className="flex flex-wrap gap-x-4">{data.points.filter((point) => point.active || draft?.point_ids.includes(point.id)).map((point) => <label key={point.id} className="flex min-h-10 items-center gap-2 text-sm">

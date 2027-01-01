@@ -14,8 +14,8 @@ const exported = vi.hoisted(() => vi.fn());
 vi.mock("@/api/downtime", () => ({ downtimeStopRequest: request, downtimeShiftRequest: request }));
 vi.mock("@/lib/table-export", async (original) => ({ ...(await original<object>()), exportTable: exported }));
 vi.mock("@/components/Attachments", () => ({ Attachments: ({ docId }: { docId: string }) => <p>pièces de {docId}</p> }));
-vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data: { reasons: [
-  { id: "m1", code: "M1", name: "Panne", level: 3, active: true, point_ids: [] },
+vi.mock("@/hooks/use-downtime-master", () => ({ useDowntimeMaster: () => ({ data: { settings: { notice_rules: { high: "auto", medium: "propose", low: "none", none: "propose" }, notice_delay_minutes: 10, notice_link_hours: 24, notice_gap_minutes: 15, cancel_own_only: true }, reasons: [
+  { id: "m1", code: "M1", name: "Panne", level: 3, active: true, breakdown: true, time_element: "unscheduled", point_ids: [] },
   { id: "m2", code: "M2", name: "Boulets", level: 3, active: true, point_ids: ["p2"] },
   { id: "m3", code: "M3", name: "Ancien", level: 3, active: false, point_ids: [] },
   { id: "m4", code: "M4", name: "Révision", level: 3, active: true, point_ids: ["p3"], time_element: "scheduled" },
@@ -55,6 +55,7 @@ beforeEach(() => {
         { version: 2, action: "correct", actor: "Issa", at: "2026-03-02T13:00", reason: "Heure du cahier", started: "2026-03-02T08:30", ended: "2026-03-02T12:00" }],
       shifts: [{ code: "JOUR", name: "Jour", day: "2026-03-02", from: "2026-03-02T09:00", until: "2026-03-02T12:00", minutes: 180 }] };
     if (action === "planned") return plans;
+    if (action === "gaps") return { tenant_id: "t-1", total: 1, gaps: [{ kind: "end_missing", stop_id: "s1", stop_number: "ARR-2026-00001", notice_id: "n1", notice_number: "AVM-1", notice_type: "PAN", equipment_code: "EQ-1", equipment_name: "Concasseur", criticality: "high", point_code: "P1", started: "2026-03-02T08:00", detail: null }] };
     if (action === "search_notices") return { notices };
     if (action === "checks") return { tenant_id: "t-1", checks: [{ id: "k1", observed: "2026-03-02T08:05", recorded: "2026-03-02T17:00", actor: "Awa", reason: "Oubli", withdrawn: null, withdrawn_by: null, withdraw_reason: null },
       { id: "k2", observed: "2026-03-01T08:00", recorded: "2026-03-01T08:00", actor: "Awa", reason: null, withdrawn: "2026-03-01T09:00", withdrawn_by: "Issa", withdraw_reason: "Mauvaise machine" }] };
@@ -212,6 +213,62 @@ describe("Arrêts réels", () => {
     expect(dialog.getByText(/Heures corrigées/)).toHaveTextContent(/08:00.*⇒.*08:30.*Heure du cahier/);
   });
 
+  it("prévient la Maintenance dès la déclaration d'une panne, sans jamais créer d'ordre", async () => {
+    show();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Déclarer un arrêt" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Déclarer un arrêt" }));
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.queryByRole("checkbox")).toBeNull();
+    fireEvent.change(dialog.getByLabelText("Point d'arrêt"), { target: { value: "p1" } });
+    fireEvent.change(dialog.getByLabelText("Motif"), { target: { value: "m1" } });
+    expect(dialog.getByText("Machine EQ-1, non classée.")).toBeInTheDocument();
+    expect(dialog.getByText(/ne lance aucune intervention/)).toBeInTheDocument();
+    fireEvent.click(dialog.getByRole("checkbox", { name: /prévenir la Maintenance maintenant/ }));
+    fireEvent.click(dialog.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(sent("notify_maintenance")).toEqual([{ stop_id: "s1", version: 4, breakdown: true }]));
+  });
+
+  it("montre l'écart avec l'avis : prévenir, donner la fin de panne, ou dire qu'aucun avis n'est nécessaire", async () => {
+    stops = [stop({ criticality: "medium", breakdown: true, notice_gap: "missing" })];
+    const { unmount } = show("transactions", true, "/downtime?stop=s1");
+    fireEvent.click((await screen.findAllByRole("button", { name: "Prévenir la Maintenance" }))[0]);
+    await waitFor(() => expect(sent("notify_maintenance")).toEqual([{ stop_id: "s1", version: 4 }]));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Pas d'avis nécessaire" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Pas d'avis nécessaire" }));
+    const window = within(screen.getByRole("dialog", { name: "Pas d'avis nécessaire" }));
+    fireEvent.change(window.getByLabelText("Motif"), { target: { value: "Réglage fait sur place" } });
+    fireEvent.click(window.getByRole("button", { name: "Pas d'avis nécessaire" }));
+    await waitFor(() => expect(sent("withdraw_notice")[0]).toMatchObject({ reason: "Réglage fait sur place" }));
+    unmount();
+    stops = [stop({ status: "CLOSED", ended: "2026-03-02T12:00", notice_number: "AVM-1", notice_type: "PAN", notice_breakdown: true, notice_gap: "end_missing" })];
+    show("transactions", true, "/downtime?stop=s1");
+    fireEvent.click(await screen.findByRole("button", { name: "Donner la fin de la panne" }));
+    await waitFor(() => expect(sent("end_breakdown")).toEqual([{ stop_id: "s1", version: 4 }]));
+  });
+
+  it("demande à la reprise si la panne est terminée, et annule une reprise faite par erreur", async () => {
+    stops = [stop({ notice_number: "AVM-1", notice_breakdown: true })];
+    const { unmount } = show("transactions", true, "/downtime?stop=s1");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "La panne est terminée (avis AVM-1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer la reprise" }));
+    await waitFor(() => expect(sent("resume")[0]).toMatchObject({ end_breakdown: false }));
+    unmount();
+    stops = [stop({ status: "CLOSED", ended: "2026-03-02T12:00" })];
+    show("transactions", true, "/downtime?stop=s1");
+    fireEvent.click(await screen.findByRole("button", { name: "Annuler la reprise" }));
+    const window = within(screen.getByRole("dialog", { name: "Annuler la reprise" }));
+    fireEvent.change(window.getByLabelText("Motif"), { target: { value: "Pas repartie" } });
+    fireEvent.click(window.getByRole("button", { name: "Annuler la reprise" }));
+    await waitFor(() => expect(sent("undo_resume")[0]).toMatchObject({ reason: "Pas repartie" }));
+  });
+
+  it("liste les écarts avec la Maintenance et mène à l'arrêt et à l'avis", async () => {
+    show("control", true, "/downtime/control?tab=gaps");
+    expect(await screen.findByText("Fin de panne manquante")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ARR-2026-00001" })).toHaveAttribute("href", "/downtime/transactions?stop=s1");
+    expect(screen.getByRole("link", { name: "PAN · AVM-1" })).toHaveAttribute("href", "/maintenance/transactions?notification=n1");
+  });
+
   it("crée un avis simple par défaut, une panne seulement si on la coche, et propose l'avis de la panne en cours", async () => {
     notices = [{ number: "AVM-9", title: "Panne", status: "new", breakdown: true }, ...notices];
     show();
@@ -220,19 +277,19 @@ describe("Arrêts réels", () => {
     expect(await dialog.findByLabelText("Avis de cet équipement")).toHaveValue("AVM-9");
     const breakdown = dialog.getByRole("checkbox", { name: /C'est une panne/ });
     expect(breakdown).not.toBeChecked();
-    fireEvent.click(dialog.getByRole("button", { name: "Créer un avis" }));
-    await waitFor(() => expect(sent("create_notice")[0]).toEqual({ stop_id: "s1", version: 4 }));
-    await waitFor(() => expect(dialog.getByRole("button", { name: "Créer un avis" })).toBeEnabled());
+    fireEvent.click(dialog.getByRole("button", { name: "Prévenir la Maintenance" }));
+    await waitFor(() => expect(sent("notify_maintenance")[0]).toEqual({ stop_id: "s1", version: 4 }));
+    await waitFor(() => expect(dialog.getByRole("button", { name: "Prévenir la Maintenance" })).toBeEnabled());
     fireEvent.click(breakdown);
-    fireEvent.click(dialog.getByRole("button", { name: "Créer un avis" }));
-    await waitFor(() => expect(sent("create_notice")[1]).toMatchObject({ breakdown: true }));
+    fireEvent.click(dialog.getByRole("button", { name: "Prévenir la Maintenance" }));
+    await waitFor(() => expect(sent("notify_maintenance")[1]).toMatchObject({ breakdown: true }));
   });
 
   it("mène à l'avis et à son ordre de travail", async () => {
-    stops = [stop({ notice_number: "AVM-1", order_id: "o1", order_number: "OT-7" })];
+    stops = [stop({ notice_id: "n1", notice_number: "AVM-1", order_id: "o1", order_number: "OT-7" })];
     show();
     fireEvent.click(await screen.findByRole("button", { name: "ARR-2026-00001" }));
-    expect(await screen.findByRole("link", { name: "AVM-1" })).toHaveAttribute("href", "/maintenance/transactions?tab=notifications&search=AVM-1");
+    expect(await screen.findByRole("link", { name: "AVM-1" })).toHaveAttribute("href", "/maintenance/transactions?notification=n1");
     expect(screen.getByRole("link", { name: "Ordre OT-7" })).toHaveAttribute("href", "/maintenance/transactions?tab=orders&order=o1");
   });
 

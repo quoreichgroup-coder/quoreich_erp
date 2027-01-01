@@ -7,7 +7,7 @@ import { LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { TextField } from "@/components/maintenance/MaintenanceForms";
 import { UnsavedZone, useUnsavedZone } from "@/components/maintenance/common/unsaved";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
-import { CRITICALITY_LABEL, parseAmount } from "@/lib/maintenance";
+import { LEVEL_LABEL, parseAmount } from "@/lib/maintenance";
 import { CONSEQUENCES, LEVELS, TARGETS, targetValid, type ReliabilitySettings } from "@/lib/maintenance-reliability";
 import { tr } from "@/i18n";
 
@@ -63,7 +63,7 @@ function ConsequencesCard({ tenantId, settings, canEdit }: Props) {
           onCheckedChange={(active) => setForm((f) => ({ ...f, [k]: { ...f[k], active } }))} />
           <Label htmlFor={`eam-consequence-${k}`}>{t(`consequence_${k}`)}</Label></div>
         {form[k].active && <div className="grid gap-3 md:grid-cols-3">{LEVELS.map((l) => <TextField key={l} id={`eam-consequence-${k}-${l}`} disabled={!canEdit}
-          label={CRITICALITY_LABEL[l]} value={form[k][l] ?? ""} placeholder={t(`example_${k}_${l}`)}
+          label={LEVEL_LABEL[l]} value={form[k][l] ?? ""} placeholder={t(`example_${k}_${l}`)}
           onChange={(v) => setForm((f) => ({ ...f, [k]: { ...f[k], [l]: v.slice(0, 300) || null } }))} />)}</div>}
       </fieldset>)}
       {none && <p role="alert" className="text-xs text-destructive">{t("consequences_none")}</p>}

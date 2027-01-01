@@ -45,6 +45,8 @@ export async function measure(page: Page, where: string, failures: string[]) {
   if ((page.viewportSize()?.width ?? 1440) < 768) {
     // Cibles tactiles : 44 px sur téléphone (docs/design-system.md, « Densité »).
     const small = await page.locator('main button:visible, main a[href]:visible, main [role="tab"]:visible, main [role="checkbox"]:visible').evaluateAll(els => els
+      // Un changement d'onglet peut retirer un élément entre sa recherche et sa mesure : il vaut alors 0×0.
+      .filter(el => el.getClientRects().length)
       .map(el => ({ el, r: el.getBoundingClientRect() }))
       .filter(({ el, r }) => r.height < 43.5 && !(el.getAttribute("role") === "switch" && parseFloat(getComputedStyle(el, "::after").height) >= 43.5) && !el.closest("nav[aria-label*='Fil'], nav[aria-label*='fil']") && !el.closest("p, li > span"))
       .map(({ el, r }) => `${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 22)} ${Math.round(r.width)}×${Math.round(r.height)}`));

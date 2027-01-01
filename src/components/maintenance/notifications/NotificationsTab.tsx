@@ -21,7 +21,7 @@ import { useTableFeatures } from "@/hooks/use-table-features";
 import { maintenanceAction, useMaintenanceNotificationList, useMaintenanceRun } from "@/hooks/use-maintenance";
 import {
   NOTIFICATION_STATUS_LABEL, PRIORITY_LABEL, toLocalInput, type MaintenanceNotification, type MaintenancePriority, type MaintenanceSetup,
-  parseAmount, personName, defaultNotificationType, desiredWindow, type MaintenanceNotificationType, type MaintenancePriorityDelay, type MaintenanceWriteAction,
+  parseAmount, personName, defaultNotificationType, desiredWindow, type MaintenanceNotificationType, type MaintenancePriorityDelay, type MaintenanceWriteAction, criticalityLabel,
 } from "@/lib/maintenance";
 import { useNotificationTypes } from "@/components/maintenance/notifications/NotificationTypes";
 import { EditNotificationDialog, NotificationSheet } from "@/components/maintenance/notifications/NotificationSheet";
@@ -41,7 +41,9 @@ import { PAGE_SIZE, PRIORITIES, ListToolbar, useListFilter, useRun } from "@/com
 /** Entre 768 et 1279 px, ces colonnes passent sous l'objet : le statut et les actions restent à l'écran. */
 const notificationId = (n: MaintenanceNotification) => n.id;
 
-export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void }) {
+export function NotificationsTab({ tenantId, setup, onOrder, selected, onSelect }: {
+  tenantId: string; setup: MaintenanceSetup; onOrder: (id: string) => void; selected: string | null; onSelect: (id: string | null) => void;
+}) {
   const [filter, filterState] = useListFilter();
   const list = useMaintenanceNotificationList(tenantId, filter);
   const rows = list.data?.rows ?? [];
@@ -50,7 +52,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const { user } = useAuth();
   const sel = useSelection(rows, notificationId);
   // Fiche ouverte à côté de la liste (comme un ordre) : la liste ne garde alors que numéro, objet et statut.
-  const [opened, setOpened] = useState<string | null>(null);
+  // Elle vit dans l'adresse : une alerte ou un arrêt y mène directement.
+  const opened = selected, setOpened = onSelect;
   const WIDE_ONLY = opened ? "md:hidden" : "md:max-xl:hidden";
   // Les actions d'un avis sont les mêmes dans la liste et dans sa fiche.
   const rowActions = (n: MaintenanceNotification) => <>
@@ -64,6 +67,8 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
     </>}
     {(n.status === "converted" || (n.status === "closed" && n.work_order_id)) && <Button size="sm" variant="outline" disabled={busy || !can("plan")}
       onClick={() => setEditing(n)}>{tr("maintenance:notice_types.notice_edit")}</Button>}
+    {n.status === "converted" && <Button size="sm" variant="ghost" disabled={busy || !can("plan")} onClick={() => setClosing(n)}>{tr("maintenance:notice_types.close")}</Button>}
+    {n.status === "rejected" && <Button size="sm" variant="outline" disabled={busy || !can("plan")} onClick={() => setReopening(n)}>{tr("maintenance:notice_types.reopen")}</Button>}
     {n.status !== "rejected" && <Button size="sm" variant="ghost" disabled={busy || (!can("execute") && !can("plan"))}
       onClick={() => setQualifying(n)}>{tr("maintenance:transactions.defaillance_2")}</Button>}
   </>;
@@ -100,11 +105,14 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
   const [rejecting, setRejecting] = useState<MaintenanceNotification | null>(null);
   const [qualifying, setQualifying] = useState<MaintenanceNotification | null>(null);
   const [assessing, setAssessing] = useState<MaintenanceNotification | null>(null);
+  const [reopening, setReopening] = useState<MaintenanceNotification | null>(null);
   const [closing, setClosing] = useState<MaintenanceNotification | null>(null);
   const [editing, setEditing] = useState<MaintenanceNotification | null>(null);
   // La fiche n'a pas de déclencheur Radix : à sa fermeture, le focus revient sur le numéro cliqué.
   const opener = useRef<HTMLButtonElement | null>(null);
-  const closeSheet = () => { setOpened(null); requestAnimationFrame(() => opener.current?.focus()); };
+  const closeSheet = () => setOpened(null);
+  // Sur téléphone, la liste ne revient qu'une fois l'adresse changée : le focus attend ce moment.
+  useEffect(() => { if (!selected) { opener.current?.focus(); opener.current = null; } }, [selected]);
   const can = (code: string) => setup.permissions[`maintenance.${code}`] === true;
   // Le préparateur corrige tout avis ouvert ; son auteur, seulement tant qu'il est nouveau (règle de la base).
   const canEdit = (n: MaintenanceNotification) => can("plan") || (can("notify") && n.status === "new" && Boolean(user?.id) && n.reported_by === user?.id);
@@ -195,6 +203,11 @@ export function NotificationsTab({ tenantId, setup, onOrder }: { tenantId: strin
     {assessing && <QualifyDialog setup={setup} notification={assessing} busy={busy} onClose={() => setAssessing(null)}
       onSubmit={async (data) => {
         if (await run("qualify_notification", { id: assessing.id, expected_version: assessing.version, ...data }, tr("maintenance:messages.notification_qualifiee"))) setAssessing(null);
+      }} />}
+    {reopening && <ReasonDialog title={tr("maintenance:notice_types.reopen_title", { number: reopening.number })} busy={busy}
+      help={tr("maintenance:notice_types.reopen_help")} onClose={() => setReopening(null)}
+      onSubmit={async (reason) => {
+        if (await run("reopen_notification", { id: reopening.id, expected_version: reopening.version, reason }, tr("maintenance:notice_types.reopened"))) setReopening(null);
       }} />}
     {closing && <ReasonDialog title={tr("maintenance:notice_types.close_title", { number: closing.number })} busy={busy}
       help={tr("maintenance:notice_types.close_help")} onClose={() => setClosing(null)}
@@ -301,12 +314,18 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit,
   const [equipment, setEquipment] = useState("");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [chosenPriority, setPriority] = useState<MaintenancePriority>("medium");
+  const [chosenPriority, setPriority] = useState<MaintenancePriority | null>(null);
+  const [breakdownEnd, setBreakdownEnd] = useState("");
+  const machine = setup.equipment.find((e) => e.id === equipment);
+  // Un avis déjà ouvert sur cette machine se complète, au lieu d'en créer un second.
+  const open = useMaintenanceNotificationList(machine ? tenantId : undefined, { status: "new,qualified,converted", search: machine?.code ?? "" });
+  const already = (machine ? open.data?.rows ?? [] : []).filter((n) => n.equipment_id === equipment);
   // Urgence : réservée à qui peut créer l'ordre ; un compte rendu d'activité ne lance pas d'ordre.
   const mayLaunch = setup.permissions["maintenance.plan"] === true && type?.category !== "activity";
   const [wantsLaunch, setWantsLaunch] = useState(false);
   const launch = mayLaunch && wantsLaunch;
-  const priority: MaintenancePriority = launch ? "urgent" : chosenPriority;
+  const priority: MaintenancePriority = launch ? "urgent" : chosenPriority
+    ?? setup.settings.priority_by_class?.[breakdown ? "stopped" : "running"][machine?.criticality ?? "none"] ?? "medium";
   const [technician, setTechnician] = useState("");
   const [hours, setHours] = useState("");
   const people = useTechnicians(tenantId, launch);
@@ -316,7 +335,8 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit,
   const symptoms = setup.references.filter((r) => r.kind === "symptom" && r.active);
   const desired = observed ? desiredWindow(observed, priority, delays) : null;
   const inFuture = (value: string) => value !== "" && new Date(value).getTime() > Date.now() + 5 * 60_000;
-  const datesOk = observed !== "" && !inFuture(observed) && !inFuture(breakdownStart);
+  const datesOk = observed !== "" && !inFuture(observed) && !inFuture(breakdownStart)
+    && (!breakdown || launch || !breakdownEnd || (!inFuture(breakdownEnd) && breakdownEnd >= (breakdownStart || observed)));
   return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.declarer_une_anomalie")}
     footer={<Button disabled={busy || !equipment || !title.trim() || !datesOk || !hoursOk} onClick={() => (launch ? onEmergency : onSubmit)({
           equipment_id: equipment, title, description: description || null,
@@ -324,11 +344,15 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit,
           observed_at: new Date(observed).toISOString(),
           ...(type ? { type_id: type.id } : {}),
           ...(breakdown ? { breakdown: true, breakdown_start: new Date(breakdownStart || observed).toISOString() } : {}),
+          ...(breakdown && !launch && breakdownEnd ? { breakdown_end: new Date(breakdownEnd).toISOString() } : {}),
         })}>{tr(launch ? "maintenance:quick_work.launch_button" : "maintenance:transactions.declarer")}</Button>}>
     {active.length > 1 && <FieldSelect id="eam-notify-type" label={tr("maintenance:notice_types.field_type")} value={type?.id ?? ""}
       onChange={(v) => { setTypeId(v); setBreakdownChoice(null); }} options={active.map((t) => ({ value: t.id, label: t.name }))} />}
     <FieldSelect id="eam-notify-equipment" label={tr("maintenance:transactions.equipement_2")} value={equipment} onChange={setEquipment} placeholder={tr("maintenance:transactions.choisir")}
       options={setup.equipment.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
+    {machine && <p className="text-xs text-muted-foreground">{tr("maintenance:notice_types.machine_class", { level: criticalityLabel(machine.criticality) })}</p>}
+    {already.length > 0 && <p role="note" className="rounded-md border border-warning/40 bg-warning/10 p-2 text-sm" data-testid="eam-notify-already">
+      {tr("maintenance:notice_types.already_open", { list: already.slice(0, 3).map((n) => `${n.number} (${n.title})`).join(", "), count: already.length })}</p>}
     <WarrantyNotice tenantId={tenantId} equipmentId={equipment} />
     {(type?.required_fields ?? []).length > 0 && <p className="text-xs text-muted-foreground" data-testid="eam-notify-expected">
       {tr("maintenance:notice_types.expected_later", { fields: type!.required_fields!.map((f) => tr(`maintenance:notice_types.need_${f}`)).join(", ") })}</p>}
@@ -356,6 +380,8 @@ function NotifyDialog({ tenantId, setup, busy, types, delays, onClose, onSubmit,
       <Label htmlFor="eam-notify-breakdown">{tr("maintenance:notice_types.field_breakdown")}</Label></div>}
     {breakdown && <div className="space-y-1"><Label htmlFor="eam-notify-breakdown-start">{tr("maintenance:notice_types.field_breakdown_start")}</Label>
       <Input id="eam-notify-breakdown-start" type="datetime-local" value={breakdownStart || observed} onChange={(e) => setBreakdownStart(e.target.value)} /></div>}
+    {breakdown && !launch && <div className="space-y-1"><Label htmlFor="eam-notify-breakdown-end">{tr("maintenance:notice_types.breakdown_end_if_over")}</Label>
+      <Input id="eam-notify-breakdown-end" type="datetime-local" value={breakdownEnd} onChange={(e) => setBreakdownEnd(e.target.value)} /></div>}
     {symptoms.length > 0 && <FieldSelect id="eam-notify-symptom" label={tr("maintenance:transactions.symptome")} value={symptom} onChange={setSymptom}
       placeholder="—" options={symptoms.map((s) => ({ value: s.id, label: s.label }))} />}
   </SidePanel>;

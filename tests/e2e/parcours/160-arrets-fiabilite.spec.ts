@@ -4,7 +4,7 @@ import { choisir, enregistrer, filtrer, motifs, siteEtPoste } from "../sur-site/
 
 /*
  * V560 et V561 : un quart d'hier, 08:00 à 18:00 (600 min), sur un concasseur. Constat oublié puis retiré, heures corrigées,
- * avis créé comme panne, point déplacé sur une autre ligne, relève du quart. Les données restent dans la société de test.
+ * Maintenance prévenue, point déplacé sur une autre ligne, relève du quart. Les données restent dans la société de test.
  */
 const S = `F${RUN.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(-5)}`;
 const HIER = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
@@ -101,9 +101,10 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
   await d.getByRole("button", { name: "Confirmer le retrait" }).click();
   await expect(d.getByText(/Retiré le .* : Autre machine/)).toBeVisible();
 
-  obs.etape("heures corrigées avec motif, puis avis créé comme panne");
+  obs.etape("heures corrigées avec motif, puis Maintenance prévenue");
   await page.goto("/downtime/transactions");
   await choisir(page, "Filtrer par point", `P${S}`);
+  await expect(registre).toHaveCount(1);
   await registre.first().getByRole("button").click();
   await d.getByText("Corriger les heures").click();
   await d.getByLabel("Début de l'arrêt").fill(`${HIER}T09:30`);
@@ -111,15 +112,15 @@ test("arrêts fiables : preuve, correction, panne, ligne datée et relève", asy
   await d.getByRole("button", { name: "Enregistrer la correction" }).click();
   await d.getByRole("tab", { name: /Historique/ }).click();
   await expect(d.getByRole("region", { name: "Historique" })).toContainText("Heure relue sur le cahier de quart");
+  await expect(d.getByRole("note")).toContainText("Panne sans avis");
+  await d.getByRole("note").getByRole("button", { name: "Prévenir la Maintenance" }).click();
   await d.getByRole("tab", { name: /Avis/ }).click();
-  await d.getByRole("checkbox", { name: /C'est une panne/ }).check();
-  await d.getByRole("button", { name: "Créer un avis" }).click();
-  const avis = d.getByRole("link", { name: /^AV/ });
+  const avis = d.getByRole("link", { name: /AVM-/ });
   await expect(avis).toBeVisible();
-  const numero = await avis.innerText();
+  const numero = (await avis.innerText()).match(/AVM-[\d-]+/)![0];
   await page.screenshot({ path: test.info().outputPath("arret.png") });
   await avis.click();
-  await expect(page).toHaveURL(/\/maintenance\/transactions\?tab=notifications/);
+  await expect(page).toHaveURL(/\/maintenance\/transactions\?notification=/);
   await expect(page.getByText(numero).first()).toBeVisible();
   await rapport(page);
   await expect(disponibilite(page)).toContainText("entre 80 % et 95 %");

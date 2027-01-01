@@ -35,7 +35,8 @@ export default function MaintenanceTransactions() {
         {setup.permissions["maintenance.execute"] === true && <TabsTrigger value="my-work">{tr("maintenance:technicians.tab")}</TabsTrigger>}
         {canReadClaims(setup) && <TabsTrigger value="claims">{tr("maintenance:claims.tab")}</TabsTrigger>}
       </TabsList>
-      <TabsContent value="notifications"><NotificationsTab tenantId={tenantId} setup={setup}
+      <TabsContent value="notifications"><NotificationsTab tenantId={tenantId} setup={setup} selected={params.get("notification")}
+        onSelect={(id) => setParams(id ? { tab: "notifications", notification: id } : { tab: "notifications" })}
         onOrder={(id) => setParams({ tab: "orders", order: id })} /></TabsContent>
       <TabsContent value="orders"><OrdersTab tenantId={tenantId} setup={setup} selected={params.get("order")}
         onSelect={(id) => setParams(id ? { tab: "orders", order: id } : { tab: "orders" })} /></TabsContent>

@@ -86,7 +86,12 @@
     "gl_empty": "Aucun compte de stock à comparer : vérifiez le paramétrage comptable et le module Grand livre.",
     "gl_periodic": "Inventaire intermittent à cette date : le compte de stock ne bouge qu’à l’inventaire, les écarts sont normaux.",
     "gl_other_help": "Écritures passées sans document de stock (saisie manuelle, reprise, contre-passation). Elles expliquent souvent un écart.",
-    "gl_error": "Concordance indisponible."
+    "gl_error": "Concordance indisponible.",
+    "critical": "Pièce critique",
+    "l_on_hand": "En stock",
+    "count_counting": "Comptage en cours",
+    "one_item": "Un seul article affiché.",
+    "all_items": "Tous les articles"
   },
   "settings": {
     "tab_processing": "Traitement",
@@ -149,7 +154,15 @@
     "mode_counterpart": "Contrepartie : {{account}}, {{amount}}",
     "mode_confirm": "Changer de régime",
     "mode_cancel": "Annuler",
-    "mode_done": "Régime d’inventaire changé"
+    "mode_done": "Régime d’inventaire changé",
+    "future": "Accepter un ajustement daté dans le futur",
+    "future_help": "Un ajustement corrige un stock constaté : il se date du jour ou d'avant.",
+    "units": "Unités inscrites comme équipements",
+    "units_block": "Protéger : elles ne se consomment pas",
+    "units_off": "Ne pas contrôler",
+    "units_help": "Une machine inscrite au parc reste dans le stock de son dépôt. La protection empêche de la sortir comme une pièce.",
+    "critical_alerts": "Alerter sur les pièces critiques",
+    "critical_alerts_help": "Cloche : pièce critique sous son seuil, ou sans seuil."
   },
   "dashboard": {
     "unassigned": "Non affecté",
@@ -268,7 +281,8 @@
     "cancel": "Annuler",
     "load_error": "Impossible de charger les articles ou les dépôts.",
     "reload_loc": "Recharger le stock du dépôt",
-    "tab_opening": "Stock de départ"
+    "tab_opening": "Stock de départ",
+    "zero_cost": "Cet article n'a pas de coût : sans coût unitaire, ce stock entre à 0."
   },
   "reporting": {
     "act_close": "Clôture",

@@ -5,6 +5,7 @@ import com.quoreich.qerp.platform.ExactJsonPayload;
 import com.quoreich.qerp.platform.Sql;
 import io.swagger.v3.oas.annotations.Operation;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -16,6 +17,11 @@ import tools.jackson.databind.JsonNode;
 @RestController
 @RequestMapping("/api/v1/downtime")
 public class DowntimeController {
+  /** Mêmes actions que la fonction de la base : DowntimeAvisSelonClasseIT compare les deux listes. */
+  public static final Set<String> STOP_ACTIONS = Set.of("snapshot", "detail", "planned", "declare", "resume", "qualify", "cancel", "correct", "accept_duration",
+      "confirm_running", "checks", "withdraw_check", "search_notices", "link_notice", "create_notice", "notify_maintenance", "end_breakdown", "withdraw_notice",
+      "undo_resume", "gaps");
+
   private final Sql sql;
 
   public DowntimeController(Sql sql) { this.sql = sql; }
@@ -49,8 +55,7 @@ public class DowntimeController {
   @PostMapping("/stop/{action}")
   @Operation(operationId = "downtimeStop", summary = "Arrêts réels : registre, reprise, parts de motif et avis de maintenance")
   public JsonNode stop(@PathVariable String action, @RequestBody ExactJsonPayload body) {
-    if (!java.util.Set.of("snapshot", "detail", "planned", "declare", "resume", "qualify", "cancel", "correct", "accept_duration", "confirm_running", "checks", "withdraw_check", "search_notices", "link_notice",
-        "create_notice").contains(action)) {
+    if (!STOP_ACTIONS.contains(action)) {
       throw new ApiRefusal(404, "Action Downtime inconnue");
     }
     return sql.call("downtime_stop", Map.of("_action", action, "_data", body));

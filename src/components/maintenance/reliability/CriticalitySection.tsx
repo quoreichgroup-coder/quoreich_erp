@@ -4,7 +4,7 @@ import { Section } from "@/components/maintenance/common/lines";
 import { FieldSelect, formatDate, formatMoney, LoadError } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
-import { CRITICALITY_LABEL, parseAmount, personName, type Consequence, type Criticality, type MaintenanceEquipmentDetail } from "@/lib/maintenance";
+import { CRITICALITY_LABEL, criticalityLabel, LEVEL_LABEL, parseAmount, personName, type Consequence, type Criticality, type MaintenanceEquipmentDetail } from "@/lib/maintenance";
 import { CONSEQUENCES, criticalityOf, LEVELS, type ReliabilitySettings } from "@/lib/maintenance-reliability";
 import { tr } from "@/i18n";
 
@@ -29,10 +29,10 @@ export function CriticalitySection({ tenantId, detail, canEdit }: { tenantId: st
   </div>}>
     <LoadError query={settings} />
     <div className="space-y-2" data-testid="eam-criticality">
-      <p><span className="font-medium">{tr("maintenance:master_data.criticite")} : {level ? CRITICALITY_LABEL[level] : "—"}</span>{" "}
-        <span className="text-muted-foreground">{a ? t("assessed_by", { name: personName(a.assessed_by_name), date: formatDate(a.assessed_at) }) : t("not_assessed")}</span></p>
+      <p><span className="font-medium">{tr("maintenance:master_data.criticite")} : {criticalityLabel(level)}</span>{" "}
+        <span className="text-muted-foreground">{a ? t("assessed_by", { name: personName(a.assessed_by_name), date: formatDate(a.assessed_at) }) : level ? t("not_assessed") : t("not_classified")}</span></p>
       {a && <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-2">{CONSEQUENCES.filter((k) => a[k]).map((k) => <div key={k}>
-        <dt className="inline text-muted-foreground">{t(`consequence_${k}`)} : </dt><dd className="inline">{CRITICALITY_LABEL[a[k]!]}</dd></div>)}</dl>}
+        <dt className="inline text-muted-foreground">{t(`consequence_${k}`)} : </dt><dd className="inline">{LEVEL_LABEL[a[k]!]}</dd></div>)}</dl>}
       {a?.note && <p className="text-muted-foreground">{a.note}</p>}
       {a && <Button size="sm" variant="ghost" className="-ml-3" disabled={!canEdit || busy} onClick={() => save("assess_criticality", { clear: true }, t("cleared"))}>{t("clear")}</Button>}
       {seesValue && <p><span className="font-medium">{t("replacement_value")} : {object.replacement_value == null ? "—" : formatMoney(object.replacement_value)}</span>
@@ -58,7 +58,7 @@ function AssessDialog({ settings, detail, busy, onClose, onSubmit }: {
     {active.map((k) => <FieldSelect key={k} id={`eam-assess-${k}`} label={t(`consequence_${k}`)} value={answers[k] ?? ""} placeholder={tr("maintenance:equipment_sheet.choisir")}
       onChange={(v) => setAnswers((x) => ({ ...x, [k]: v as Criticality | "" }))}
       // La description de la société complète le niveau : deux personnes répondent alors la même chose.
-      options={LEVELS.map((l) => ({ value: l, label: settings.criteria[k][l] ? `${CRITICALITY_LABEL[l]} : ${settings.criteria[k][l]}` : CRITICALITY_LABEL[l] }))} />)}
+      options={LEVELS.map((l) => ({ value: l, label: settings.criteria[k][l] ? `${LEVEL_LABEL[l]} : ${settings.criteria[k][l]}` : LEVEL_LABEL[l] }))} />)}
     <TextField id="eam-assess-note" label={t("note")} value={note} onChange={(v) => setNote(v.slice(0, 1000))} />
     <p className="text-sm font-medium" role="status">{level ? t("result", { level: CRITICALITY_LABEL[level] }) : t("result_pending")}</p>
   </FormDialog>;

@@ -290,7 +290,7 @@ export function CloseDialog({ tenantId, order, setup, busy, onClose, onSubmit }:
   const damages = setup.references.filter((r) => r.kind === "damage" && r.active);
   const checks = useMaintenanceRead<ReleaseChecksData>(tenantId, "read_release_checks", { id: order.id ?? "" }, Boolean(order.id));
   const { blocked, warnings } = releaseVerdict(liveCloseFindings(checks.data?.close_findings ?? [],
-    { cause: cause !== "" || Boolean(notice?.cause_id), damage: damage !== "" || Boolean(notice?.damage_id) }));
+    { cause: cause !== "" || Boolean(notice?.cause_id), damage: damage !== "" || Boolean(notice?.damage_id), end: openBreakdown && backInService !== "" }));
   return <SidePanel busy={busy} onClose={onClose} title={tr("maintenance:transactions.cloture_technique")}
     footer={<Button disabled={busy || !notes.trim() || !condition || !backOk || blocked.length > 0} onClick={() => onSubmit({
           closing_notes: notes, equipment_condition: condition, ...(cause ? { cause_id: cause } : {}), ...(damage ? { damage_id: damage } : {}),

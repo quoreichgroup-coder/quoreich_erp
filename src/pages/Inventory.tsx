@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStockValuation, useStockMovements, useWarehouses, useInventoryCounts, useItems } from "@/hooks/use-inventory-data";
+import { useLowStockAlerts, useStockValuation, useStockMovements, useWarehouses, useInventoryVariance } from "@/hooks/use-inventory-data";
 import { useTenantId } from "@/hooks/use-tenant";
 import { useTenantInfo } from "@/hooks/use-tenant-currency";
 import { useMyAccess } from "@/hooks/use-my-access";
@@ -34,25 +34,22 @@ function InventoryPosition() {
   useTranslation("inventory");
   const [warehouseId, setWarehouseId] = useState("");
   const today = new Date().toISOString().slice(0, 10);
-  const items = useItems();
+  const low = useLowStockAlerts();
   const valuation = useStockValuation();
   const warehouses = useWarehouses();
   const movements = useStockMovements({ from: `${today.slice(0, 7)}-01`, to: today, ...(warehouseId ? { warehouseId } : {}) });
-  const counts = useInventoryCounts();
+  const counts = useInventoryVariance();
   const company = useTenantInfo();
   const { data: access } = useMyAccess();
   const currency = company.data?.currency;
-  const queries = [items, valuation, warehouses, movements, counts, company];
+  const queries = [low, valuation, warehouses, movements, counts, company];
   const failed = queries.filter((query) => query.isError);
   const loading = queries.some((query) => query.isPending);
   const data = useMemo(() => inventoryDashboard({
     warehouseId, today, valuation: valuation.data ?? [], movements: movements.data ?? [],
-    counts: (counts.data ?? []).map((row) => ({ status: String(row.status), warehouse_id: row.warehouse_id as string | null })),
-    alerts: (items.data ?? []).filter((row) => row.status === "active" && (row.item_type ?? "stock") === "stock").map((row) => ({
-      item_id: row.id, code: row.code, name: row.name, unit: row.unit,
-      quantity_on_hand: Number(row.quantity_on_hand), threshold: Number(row.safety_stock || row.reorder_level || 0),
-    })),
-  }), [warehouseId, today, valuation.data, movements.data, counts.data, items.data]);
+    counts: counts.data ?? [],
+    alerts: low.data ?? [],
+  }), [warehouseId, today, valuation.data, movements.data, counts.data, low.data]);
   const byWarehouse = useMemo(() => {
     const values = new Map<string, number>();
     for (const row of data.position) {
@@ -110,8 +107,8 @@ function InventoryPosition() {
                   : <Table aria-label={tr("inventory:dashboard.below_table")} mobileColumns={[{ label: tr("inventory:control.l_item"), kind: "primary", wide: true }, { label: tr("inventory:control.l_available") }, { label: tr("inventory:dashboard.item_threshold") }, { label: tr("inventory:dashboard.state") }]}>
                     <TableHeader><TableRow>{[tr("inventory:control.l_item"), tr("inventory:control.l_available"), tr("inventory:dashboard.item_threshold"), tr("inventory:dashboard.state")].map((label) => <TableHead key={label}>{label}</TableHead>)}</TableRow></TableHeader>
                     <TableBody>{data.alerts.slice(0, 10).map((row) => <TableRow key={row.item_id}>
-                      <TableCell>{row.code} · {row.name}</TableCell><TableCell>{fmt(row.quantity_on_hand)} {row.unit}</TableCell><TableCell>{fmt(row.threshold)} {row.unit}</TableCell>
-                      <TableCell><Badge variant="outline">{row.quantity_on_hand <= 0 ? tr("inventory:control.out") : tr("inventory:control.low")}</Badge></TableCell>
+                      <TableCell>{row.code} · {row.name}{row.critical && <Badge variant="destructive" className="ml-2">{tr("inventory:control.critical")}</Badge>}</TableCell><TableCell>{fmt(Number(row.free_quantity))} {row.unit}</TableCell><TableCell>{fmt(Number(row.threshold))} {row.unit}</TableCell>
+                      <TableCell><Badge variant="outline">{Number(row.free_quantity) <= 0 ? tr("inventory:control.out") : tr("inventory:control.low")}</Badge></TableCell>
                     </TableRow>)}</TableBody>
                   </Table>}
                 {data.alerts.length > 10 && <p className="p-3 text-xs text-muted-foreground">{tr("inventory:dashboard.shown", { count: data.alerts.length })}</p>}

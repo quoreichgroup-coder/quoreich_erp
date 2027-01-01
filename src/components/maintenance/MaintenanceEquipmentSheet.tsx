@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link } from "react-router-dom";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { EquipmentPermit } from "@/components/maintenance/PermitSettings";
+import { EquipmentStops } from "@/components/downtime/EquipmentStops";
 import { CriticalitySection } from "@/components/maintenance/reliability/CriticalitySection";
 import { StructureTree } from "@/components/maintenance/equipment/StructureTree";
 import type { Structure } from "@/lib/maintenance-structure";
@@ -108,9 +109,10 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
           <Section id="eam-sheet-notifications" title={tr("maintenance:equipment_sheet.notifications")}>
             <LinesTable label={tr("maintenance:equipment_sheet.notifications")} empty={tr("maintenance:equipment_sheet.aucune")}
               columns={[{ label: tr("maintenance:ui.number"), whole: true, wide: true }, { label: tr("maintenance:ui.title"), primary: true }, { label: tr("maintenance:ui.status") }, { label: tr("maintenance:ui.reported"), whole: true, wide: true }]}
-              rows={d!.notifications.map((n) => ({ key: n.id, cells: [<Link className={link} to={`/maintenance/transactions?tab=notifications&search=${encodeURIComponent(n.number)}`}>{n.number}</Link>, n.title,
+              rows={d!.notifications.map((n) => ({ key: n.id, cells: [<Link className={link} to={`/maintenance/transactions?notification=${n.id}`}>{n.number}</Link>, n.title,
                 <MaintenanceStatus status={n.status} label={NOTIFICATION_STATUS_LABEL[n.status]} />, formatDate(n.reported_at)] }))} />
           </Section>
+          <EquipmentStops tenantId={tenantId} equipmentId={id} />
           <Section id="eam-sheet-bom" title={tr("maintenance:equipment_sheet.nomenclature")} action={<Button size="sm" variant="outline" disabled={!canEngineer || busy}
             onClick={() => setBom(true)}>{tr("maintenance:equipment_sheet.modifier_la_nomenclature")}</Button>}>
             <LinesTable label={tr("maintenance:equipment_sheet.nomenclature")} testId="eam-equipment-bom" empty={tr("maintenance:equipment_sheet.aucune_piece")}

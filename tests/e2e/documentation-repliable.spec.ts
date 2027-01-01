@@ -33,7 +33,7 @@ for (const viewport of [{ name: "ordinateur", width: 1440, height: 900 }, { name
     const droits = page.getByRole("button", { name: "13.1 Droits", exact: true });
     await expect(droits).toHaveAttribute("aria-expanded", "false");
     await droits.click();
-    await expect(page.getByText(/créez des rôles sur mesure/)).toBeVisible();
+    await expect(page.getByText(/Trois rôles sont fournis/)).toBeVisible();
     await noHorizontalScroll(page);
     await droits.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath(`docs-${viewport.name}-maintenance.png`) });
