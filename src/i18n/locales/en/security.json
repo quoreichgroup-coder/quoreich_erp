@@ -207,6 +207,9 @@
       "member_suspended": "Access disabled",
       "member_reactivated": "Access restored",
       "member_signed_out": "Devices signed out",
+      "recovery_requested": "Forgotten password link sent",
+      "recovery_used": "Forgotten password link used",
+      "email_confirmed": "Address confirmed",
       "idle_policy": "Inactivity delay",
       "alerts_policy": "Administrator alerts"
     }

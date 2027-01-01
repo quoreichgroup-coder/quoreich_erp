@@ -54,8 +54,56 @@ public class IdentityStore {
     jdbc.queryForList("SELECT qerp_identity.session_close(?, ?, ?)", sessionId, userId, scope);
   }
 
-  public void createAccount(UUID userId, String email, String hash, String fullName) {
-    jdbc.queryForList("SELECT qerp_identity.account_create(?, ?, ?, ?)", userId, email, hash, fullName);
+  /** « created », « pending » (adresse à confirmer) ou « exists ». */
+  public String signup(UUID userId, String email, String hash, String fullName, String language, boolean confirm) {
+    return jdbc.queryForObject("SELECT qerp_identity.account_signup(?, ?, ?, ?, ?, ?)", String.class, userId, email, hash, fullName, language, confirm);
+  }
+
+  public boolean firstAccount() {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.first_account()", Boolean.class));
+  }
+
+  public record Recipient(UUID userId, String email, String language) {}
+
+  /** {@code null} : aucun courriel à envoyer (adresse inconnue, compte fermé, adresse déjà confirmée). */
+  public Recipient createEmailLink(String email, String purpose, String tokenHash, int minutes, String ip) {
+    List<Recipient> rows = jdbc.query("SELECT * FROM qerp_identity.email_link_create(?, ?, ?, ?, ?)",
+        (rs, i) -> new Recipient(rs.getObject("user_id", UUID.class), rs.getString("email"), rs.getString("language")), email, purpose, tokenHash, minutes, ip);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  /** {@code null} : lien inconnu, expiré ou déjà utilisé. */
+  public UUID useEmailLink(String tokenHash, String purpose, String ip, String userAgent) {
+    return jdbc.queryForObject("SELECT qerp_identity.email_link_use(?, ?, ?, ?)", UUID.class, tokenHash, purpose, ip, userAgent);
+  }
+
+  public record RecoverySession(UUID userId, UUID sessionId) {}
+
+  /** Lien « mot de passe oublié » consommé et session limitée ouverte, ensemble ou pas du tout. */
+  public RecoverySession openRecovery(String linkHash, String tokenHash, int minutes, String ip, String userAgent) {
+    UUID userId = useEmailLink(linkHash, "recovery", ip, userAgent);
+    if (userId == null) return null;
+    UUID sessionId = openSession(userId, tokenHash, Instant.now().plusSeconds(minutes * 60L), ip, userAgent);
+    jdbc.queryForList("SELECT qerp_identity.session_start_recovery(?, ?)", sessionId, minutes);
+    return new RecoverySession(userId, sessionId);
+  }
+
+  /** Session ouverte par un lien « mot de passe oublié » : elle ne sert qu'à en choisir un autre. */
+  public boolean sessionRecovery(UUID sessionId) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT qerp_identity.session_recovery(?)", Boolean.class, sessionId));
+  }
+
+  public record Pending(UUID userId, String email, String passwordHash) {}
+
+  /** Compte à confirmer par ce lien, sans l'utiliser ; {@code null} si le lien ne vaut plus rien. */
+  public Pending pendingSignup(String tokenHash) {
+    List<Pending> rows = jdbc.query("SELECT * FROM qerp_identity.email_link_signup(?)",
+        (rs, i) -> new Pending(rs.getObject("user_id", UUID.class), rs.getString("email"), rs.getString("password_hash")), tokenHash);
+    return rows.isEmpty() ? null : rows.get(0);
+  }
+
+  public String language(UUID userId) {
+    return jdbc.queryForObject("SELECT qerp_identity.account_language(?)", String.class, userId);
   }
 
   public Map<String, Object> account(UUID userId) {

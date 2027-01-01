@@ -152,6 +152,14 @@ qerp:
     mfa-enabled: ${QERP_IDENTITY_MFA_ENABLED:true}
     # Clé qui chiffre les secrets des applications d'authentification : à sauvegarder avec la clé de signature.
     mfa-key-file: ${QERP_IDENTITY_MFA_KEY_FILE:./data/identity/mfa.key}
+    # Adresse de QERP écrite dans les courriels, par exemple https://erp.exemple.com. Vide : première origine de
+    # QERP_API_CORS_ALLOWED_ORIGINS. Sans elle ou sans QERP_SMTP_*, aucun courriel de compte n'est envoyé.
+    public-url: ${QERP_PUBLIC_URL:}
+    # Courriels de compte, chacun désactivable : mot de passe oublié, confirmation d'adresse, avis de changement.
+    email-recovery: ${QERP_IDENTITY_EMAIL_RECOVERY:true}
+    email-confirmation: ${QERP_IDENTITY_EMAIL_CONFIRMATION:true}
+    email-notices: ${QERP_IDENTITY_EMAIL_NOTICES:true}
+    email-link-minutes: ${QERP_IDENTITY_EMAIL_LINK_MINUTES:60}
 
 springdoc:
   api-docs:

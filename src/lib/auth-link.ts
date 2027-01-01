@@ -45,10 +45,15 @@ export function setRecoveryUser(userId: string | null): void {
   try { if (userId) sessionStorage.setItem(KEY, userId); else sessionStorage.removeItem(KEY); } catch { /* stockage refusé */ }
 }
 
-/** Jeton d'une session ouverte avec un mot de passe provisoire (API sur site) : elle ne sert qu'à le remplacer. */
-export function mustChangePassword(accessToken: string | undefined): boolean {
+function claim(accessToken: string | undefined, name: string): boolean {
   try {
     const payload = (accessToken ?? "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    return JSON.parse(atob(payload)).qerp_password_change === true;
+    return JSON.parse(atob(payload))[name] === true;
   } catch { return false; }
 }
+
+/** Jeton d'une session ouverte avec un mot de passe provisoire (API sur site) : elle ne sert qu'à le remplacer. */
+export const mustChangePassword = (accessToken: string | undefined): boolean => claim(accessToken, "qerp_password_change");
+
+/** Jeton d'une session ouverte par un lien « mot de passe oublié » (API sur site), y compris dans un autre onglet. */
+export const isRecoverySession = (accessToken: string | undefined): boolean => claim(accessToken, "qerp_recovery");
