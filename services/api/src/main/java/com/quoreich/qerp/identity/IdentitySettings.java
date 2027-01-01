@@ -27,6 +27,13 @@ public class IdentitySettings {
   private final boolean mfaEnabled;
   private final String mfaKeyFile;
   private final int mfaMaxFailures;
+  private final String publicUrl;
+  private final boolean emailRecovery;
+  private final boolean emailConfirmation;
+  private final boolean emailNotices;
+  private final int emailLinkMinutes;
+  private final int emailsPerAddress;
+  private final int emailsPerAccount;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -44,7 +51,15 @@ public class IdentitySettings {
       @Value("${qerp.identity.signups-per-address:10}") int signupsPerAddress,
       @Value("${qerp.identity.mfa-enabled:true}") boolean mfaEnabled,
       @Value("${qerp.identity.mfa-key-file:./data/identity/mfa.key}") String mfaKeyFile,
-      @Value("${qerp.identity.mfa-max-failures:50}") int mfaMaxFailures) {
+      @Value("${qerp.identity.mfa-max-failures:50}") int mfaMaxFailures,
+      @Value("${qerp.identity.public-url:}") String publicUrl,
+      @Value("${qerp.api.cors.allowed-origins:}") String allowedOrigins,
+      @Value("${qerp.identity.email-recovery:true}") boolean emailRecovery,
+      @Value("${qerp.identity.email-confirmation:true}") boolean emailConfirmation,
+      @Value("${qerp.identity.email-notices:true}") boolean emailNotices,
+      @Value("${qerp.identity.email-link-minutes:60}") int emailLinkMinutes,
+      @Value("${qerp.identity.emails-per-address:20}") int emailsPerAddress,
+      @Value("${qerp.identity.emails-per-account:3}") int emailsPerAccount) {
     this.mode = mode;
     this.issuer = issuer;
     this.keyFile = keyFile;
@@ -61,6 +76,20 @@ public class IdentitySettings {
     this.mfaEnabled = mfaEnabled;
     this.mfaKeyFile = mfaKeyFile;
     this.mfaMaxFailures = Math.max(5, mfaMaxFailures);
+    this.publicUrl = publicUrl(publicUrl, allowedOrigins);
+    this.emailRecovery = emailRecovery;
+    this.emailConfirmation = emailConfirmation;
+    this.emailNotices = emailNotices;
+    this.emailLinkMinutes = Math.max(5, emailLinkMinutes);
+    this.emailsPerAddress = Math.max(1, emailsPerAddress);
+    this.emailsPerAccount = Math.max(1, emailsPerAccount);
+  }
+
+  /** Adresse de QERP pour les liens des courriels : le réglage, sinon la première origine admise du client web. */
+  static String publicUrl(String configured, String allowedOrigins) {
+    String url = configured.isBlank() ? allowedOrigins.split(",")[0] : configured;
+    url = url.trim().replaceAll("/+$", "");
+    return url.matches("https?://[^\\s/?#@]+(/[^\\s?#@]*)?") ? url : "";
   }
 
   public boolean local() {
@@ -136,5 +165,43 @@ public class IdentitySettings {
 
   public String mfaKeyFile() {
     return mfaKeyFile;
+  }
+
+  /**
+   * Adresse publique de QERP, sans barre finale, ou vide. Jamais celle que la requête demande : un lien envoyé par courriel
+   * ne doit pas pouvoir mener ailleurs.
+   */
+  public String publicUrl() {
+    return publicUrl;
+  }
+
+  /** Mot de passe oublié par courriel, dès que la messagerie et l'adresse publique sont réglées. */
+  public boolean emailRecovery() {
+    return emailRecovery;
+  }
+
+  /** Un nouveau compte attend la confirmation de son adresse (sauf le premier de l'installation). */
+  public boolean emailConfirmation() {
+    return emailConfirmation;
+  }
+
+  /** Avertir le titulaire quand son mot de passe change. */
+  public boolean emailNotices() {
+    return emailNotices;
+  }
+
+  /** Durée de validité d'un lien, et de la session qui ne sert qu'à choisir un nouveau mot de passe. */
+  public int emailLinkMinutes() {
+    return emailLinkMinutes;
+  }
+
+  /** Courriels demandés depuis une adresse IP par heure. */
+  public int emailsPerAddress() {
+    return emailsPerAddress;
+  }
+
+  /** Courriels demandés pour une même adresse de messagerie par heure. */
+  public int emailsPerAccount() {
+    return emailsPerAccount;
   }
 }

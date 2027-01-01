@@ -21,6 +21,7 @@ import Login from "./pages/Login";
 // le charger dynamiquement ajouterait un aller-retour inutile.
 const AccountPassword = lazy(() => import("./pages/AccountPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const EmailLink = lazy(() => import("./pages/EmailLink"));
 const DowntimePreview = lazy(() => import("./pages/DowntimePreview"));
 const DowntimeWorkspace = lazy(() => import("./pages/DowntimeWorkspace"));
 const ProtectedRoute = lazy(() => import("./components/ProtectedRoute").then(module => ({ default: module.ProtectedRoute })));
@@ -178,6 +179,7 @@ const App = () => (
               <Route path="/reset-password" element={<ResetPassword />} />
               {/* Fournisseur sans compte : lien personnel, puis code reçu par courriel (V660). */}
               <Route path="/portail" element={<SupplierPortal />} />
+              <Route path="/email-link" element={<EmailLink />} />
               <Route path="/onboarding" element={<P><Onboarding /></P>} />
               {/* Protected routes */}
               <Route path="/account/password" element={<P><AccountPassword /></P>} />

@@ -533,17 +533,12 @@
   },
   "appearance": {
     "title": "Votre apparence",
-    "description": "Choisissez une présentation qui vous convient.",
+    "description": "Choisissez le thème qui vous convient.",
     "theme": "Thème de l’application",
     "theme_light": "Clair",
     "theme_dark": "Sombre",
     "theme_system": "Appareil",
     "theme_hint": "« Appareil » suit automatiquement le thème de votre système.",
-    "layout": "Présentation de l’accueil",
-    "layout_essential": "Essentiel",
-    "layout_essential_hint": "Un formulaire centré, pour aller à l’essentiel.",
-    "layout_enterprise": "Entreprise",
-    "layout_enterprise_hint": "Un panneau de présentation sur grand écran.",
     "persisted": "Vos choix s’appliquent immédiatement et sont conservés sur cet appareil.",
     "button": "Apparence"
   },

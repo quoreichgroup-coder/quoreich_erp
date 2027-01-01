@@ -80,6 +80,8 @@ services:
       QERP_IDENTITY_PASSWORD_MIN_LENGTH: ${QERP_IDENTITY_PASSWORD_MIN_LENGTH:-10}
       # Les parcours automatiques n'ont pas de téléphone ; mettre true pour essayer la double authentification.
       QERP_IDENTITY_MFA_ENABLED: ${QERP_IDENTITY_MFA_ENABLED:-false}
+      # Avec QERP_SMTP_*, mettre true pour essayer la confirmation d'adresse ; les parcours créent leurs comptes sans messagerie.
+      QERP_IDENTITY_EMAIL_CONFIRMATION: ${QERP_IDENTITY_EMAIL_CONFIRMATION:-false}
       # Origine du client web publiée par ce fichier : suit QERP_WEB_PORT, sinon
       # un port surchargé ferait refuser chaque appel par le navigateur (CORS).
       QERP_API_CORS_ALLOWED_ORIGINS: http://localhost:${QERP_WEB_PORT:-8081},http://127.0.0.1:${QERP_WEB_PORT:-8081}
