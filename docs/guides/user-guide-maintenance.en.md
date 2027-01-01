@@ -37,7 +37,7 @@ The module must be active for the company (**Administration → Module managemen
 
 ## 2. Who does what: rights
 
-Rights are granted in **Settings → Roles and authorizations**. By default only the company administrator holds them all: create custom roles (technician, planner, manager) from the catalogue. The **Users** tab shows each person's name and email address; the pencil corrects a name, and the change is logged.
+Rights are granted in **Settings → Roles and authorizations**. Three roles are supplied: **Technicien maintenance** (technician), **Planificateur maintenance** (planner) and **Responsable maintenance** (manager). None of them changes the module settings: that right stays with the administrator, or with a role you create from the catalogue. The **Users** tab shows each person's name and email address; the pencil corrects a name, and the change is logged.
 
 | Right | Label | Used for |
 |---|---|---|

@@ -1337,6 +1337,25 @@
             {
               "type": "p",
               "text": "Définissez les seuils par article et par dépôt dans Données de base. Calculez ensuite les propositions dans Approvisionnement et convertissez-les en demandes d'achat. Le calcul tient compte du stock, des commandes et des réservations."
+            },
+            {
+              "type": "p",
+              "text": "Si un article a une règle de réapprovisionnement active, son seuil vient de cette règle. Modifiez la règle, pas la fiche."
+            }
+          ]
+        },
+        {
+          "id": "stock-alertes",
+          "title": "Seuils, pièces critiques et alertes",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "L'alerte compare le stock disponible au seuil. Le stock bloqué, en contrôle qualité, périmé ou réservé n'est pas disponible.",
+                "Une pièce critique sous son seuil, ou sans seuil, apparaît dans la cloche. L'alerte se ferme quand le problème est réglé.",
+                "Les pièces critiques se choisissent dans Maintenance, Données de base.",
+                "Paramètres, « Alerter sur les pièces critiques » coupe cette alerte."
+              ]
             }
           ]
         },
@@ -1439,7 +1458,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "Par défaut, seul l'administrateur a tous les droits du module : créez des rôles sur mesure (technicien, préparateur, responsable) dans « Rôles et autorisations »."
+              "text": "Trois rôles sont fournis : Technicien maintenance, Planificateur maintenance et Responsable maintenance. Aucun ne modifie les paramètres du module. Vous pouvez aussi créer vos rôles dans « Rôles et autorisations »."
             },
             {
               "type": "list",
@@ -1475,6 +1494,7 @@
               "items": [
                 "Emplacements fonctionnels : du site au poste, dix niveaux au plus, importables depuis Excel.",
                 "Équipements : « Décrire » (emplacement, criticité, classe), « Fiche » (mise en service, installation, démontage), étiquettes QR.",
+                "« Évaluer la criticité » : sécurité, environnement, production et coût donnent la classe A, B ou C de la machine. Le niveau le plus haut l'emporte.",
                 "Postes de travail : effectif, heures par jour et taux horaire.",
                 "Gammes : opérations, heures, contrôles et pièces. Seule une version libérée s'applique.",
                 "Équipes : cycle de rotation (7/7, 14/14 ou le vôtre), jour de montée et de descente."
@@ -1499,6 +1519,7 @@
             {
               "type": "list",
               "items": [
+                "Une panne déclarée dans Arrêts crée ou propose un avis, selon la classe de la machine. Elle ne crée jamais d'ordre.",
                 "« Prélèvement » : préparez et imprimez la liste des pièces de plusieurs ordres, puis « Sortir du stock ».",
                 "« Annuler la sortie » corrige une erreur. « Retourner des pièces » rend les pièces non utilisées.",
                 "« Mettre en attente » dit pourquoi l'ordre n'avance pas. « Reprendre les travaux » termine l'attente.",
@@ -1533,6 +1554,10 @@
             {
               "type": "p",
               "text": "Suivez les coûts par ordre, le respect du préventif, le temps moyen de réparation (MTTR), le temps moyen entre pannes (MTBF) et la disponibilité. Un indicateur sans données n'affiche jamais zéro : il est marqué « non disponible »."
+            },
+            {
+              "type": "p",
+              "text": "Le MTTR et le MTBF se calculent sur les totaux de la période, jamais en moyenne de moyennes."
             }
           ]
         },
@@ -1548,6 +1573,7 @@
                 "Achats : demandes d'achat, dates de livraison et réceptions.",
                 "Grand livre : coût des pièces et, si le réglage est actif, de la main-d'œuvre.",
                 "RH : techniciens, congés et jours fériés. La maintenance voit « absent », jamais le motif.",
+                "Arrêts : la panne arrive en avis, et la reprise de la machine donne la fin de la panne. La fiche de l'équipement montre ses derniers arrêts.",
                 "Arrêts et Production utilisent les mêmes postes de travail."
               ]
             }
@@ -2180,7 +2206,7 @@
             {
               "path": "/downtime/transactions",
               "name": "Transactions",
-              "desc": "Déclarer, reprendre et qualifier les arrêts"
+              "desc": "Déclarer, reprendre et qualifier les arrêts ; arrêts prévus par la Maintenance"
             },
             {
               "path": "/downtime/shifts",
@@ -2200,12 +2226,12 @@
             {
               "path": "/downtime/control",
               "name": "Contrôle",
-              "desc": "Constater la marche et déclarer un arrêt"
+              "desc": "Constater la marche, déclarer un arrêt, TRS à compléter, écarts avec la Maintenance"
             },
             {
               "path": "/downtime/settings",
               "name": "Paramètres",
-              "desc": "Calcul, Saisie, Approbation et publication"
+              "desc": "Calcul, Saisie, Approbation et publication, Alertes, Avis de maintenance"
             }
           ]
         }
@@ -2234,7 +2260,7 @@
               "items": [
                 "Créez les lignes, puis les points d'arrêt : une machine suivie, son poste et son équipement.",
                 "Cochez « goulot » si l'arrêt de la machine arrête la ligne. Sans goulot, la disponibilité de la ligne n'est pas calculable.",
-                "Créez les motifs et les quarts."
+                "Créez les motifs et les quarts. Cochez « Ce motif est une panne » pour les pannes de machine."
               ]
             }
           ]
@@ -2254,7 +2280,57 @@
             },
             {
               "type": "p",
-              "text": "« Créer un avis » prévient la Maintenance depuis l'arrêt."
+              "text": "Un arrêt prévu par la Maintenance apparaît dans « Arrêts prévus ». Rien n'est déclaré d'office : confirmez-le avec l'heure réelle."
+            },
+            {
+              "type": "p",
+              "text": "La cloche signale un arrêt ouvert trop longtemps, un quart à approuver et une passation non reçue. Les délais se règlent dans Paramètres, « Alertes »."
+            }
+          ]
+        },
+        {
+          "id": "arrets-maintenance",
+          "title": "Prévenir la Maintenance",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "Un avis prévient la Maintenance. Il ne lance jamais d'intervention : elle décide de le qualifier, de le refuser ou de créer un ordre."
+            },
+            {
+              "type": "table",
+              "head": [
+                "Classe de la machine",
+                "Quand le motif est une panne"
+              ],
+              "rows": [
+                [
+                  "A · Élevée",
+                  "L'avis part seul, après 10 minutes d'arrêt"
+                ],
+                [
+                  "B · Moyenne",
+                  "L'écran propose l'avis"
+                ],
+                [
+                  "C · Faible",
+                  "Aucun avis"
+                ],
+                [
+                  "Non classée",
+                  "L'écran propose l'avis"
+                ]
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "Ces règles sont celles de départ. Changez-les dans Paramètres, « Avis de maintenance ».",
+                "« Prévenir la Maintenance » envoie l'avis tout de suite, depuis l'arrêt.",
+                "À la reprise, la case « La panne est terminée » est cochée. Décochez-la si la machine tourne mais reste en panne.",
+                "Fausse alerte : « Retirer l'avis », avec un motif.",
+                "Reprise saisie par erreur : « Annuler la reprise », avec un motif. L'arrêt et la panne se rouvrent.",
+                "Contrôle, « Écarts avec la Maintenance » : ce que l'arrêt et son avis ne disent pas de la même façon, et les machines non classées."
+              ]
             }
           ]
         },
@@ -2555,6 +2631,10 @@
             {
               "q": "Un message dit qu'un compte n'est pas paramétré. Que faire ?",
               "a": "Le message nomme le compte manquant. Choisissez-le dans les Paramètres du module, onglet « Comptabilisation »."
+            },
+            {
+              "q": "Un avis de maintenance lance-t-il une intervention ?",
+              "a": "Non. L'avis prévient la Maintenance, qui décide. Seul un ordre de travail libéré lance une intervention."
             },
             {
               "q": "Comment exporter une liste ?",

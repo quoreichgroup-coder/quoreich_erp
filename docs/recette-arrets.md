@@ -44,7 +44,7 @@ Les autres lignes et sites viennent des essais automatiques.
 
 # Recette du lien Arrêts, Maintenance et Stocks (V740 à V746)
 
-À jouer après la publication du lot. Les essais automatiques sont verts le 01/01/2027. Votre décision reste à donner.
+À jouer après la publication du lot. Les parcours automatiques 173 et 174 jouent les neuf étapes dans l'application, avec une vraie base. Votre décision reste à donner.
 
 | N° | À faire | Résultat attendu | OK ? | Remarque |
 |---|---|---|---|---|
