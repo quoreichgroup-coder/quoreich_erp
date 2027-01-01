@@ -1,41 +1,22 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 
-type AuthLayout = "essential" | "enterprise";
-const layoutKey = "qerp-auth-layout";
-const AppearanceContext = createContext<{
-  authLayout: AuthLayout;
-  setAuthLayout: (layout: AuthLayout) => void;
-} | null>(null);
+const STORAGE_KEY = "qerp-theme";
 
-function readLayout(): AuthLayout {
-  try { return localStorage.getItem(layoutKey) === "enterprise" ? "enterprise" : "essential"; }
-  catch { return "essential"; }
+/** Thème posé avant le premier affichage : next-themes ne l'applique qu'après, et la page passait du clair au sombre sous les yeux. */
+export function applyInitialTheme(): void {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    const theme = stored === "light" || stored === "dark" ? stored : window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.classList.add(theme);
+    document.documentElement.style.colorScheme = theme;
+  } catch { /* stockage refusé : next-themes appliquera le thème de l'appareil */ }
 }
 
+/** Thème clair, sombre ou de l'appareil, gardé sur cet appareil. */
 export function AppearanceProvider({ children }: { children: ReactNode }) {
-  const [authLayout, updateLayout] = useState<AuthLayout>(readLayout);
-  const setAuthLayout = (layout: AuthLayout) => {
-    updateLayout(layout);
-    try { localStorage.setItem(layoutKey, layout); } catch { /* La préférence reste utilisable pour cette visite. */ }
-  };
-  useEffect(() => {
-    const syncLayout = (event: StorageEvent) => {
-      if (event.key === layoutKey || event.key === null) updateLayout(readLayout());
-    };
-    window.addEventListener("storage", syncLayout);
-    return () => window.removeEventListener("storage", syncLayout);
-  }, []);
   // Application monopage : le script anti-flash de next-themes n'est jamais exécuté côté client, mais React 19
   // signale toute balise <script> rendue. Un type non JavaScript en fait un bloc de données, sans avertissement.
-  return <ThemeProvider attribute="class" storageKey="qerp-theme" defaultTheme="system" enableSystem disableTransitionOnChange
-    scriptProps={{ type: "application/json" }}>
-    <AppearanceContext.Provider value={{ authLayout, setAuthLayout }}>{children}</AppearanceContext.Provider>
-  </ThemeProvider>;
-}
-
-export function useAppearance() {
-  const context = useContext(AppearanceContext);
-  if (!context) throw new Error("useAppearance must be used within AppearanceProvider");
-  return context;
+  return <ThemeProvider attribute="class" storageKey={STORAGE_KEY} defaultTheme="system" enableSystem disableTransitionOnChange
+    scriptProps={{ type: "application/json" }}>{children}</ThemeProvider>;
 }

@@ -197,6 +197,8 @@ class ConnexionsEntrepriseIT {
     assertThat(appel(post("/api/v1/identity/members/" + m + "/temporary-password"), admin, "{}").getStatus()).isEqualTo(422);
     assertThat(lire("SELECT (password_hash IS NULL)::text FROM qerp_identity.accounts WHERE user_id = '" + m + "'")).isEqualTo("true");
     assertThat(appel(get("/api/v1/me"), jeton, null).getStatus()).as("le refus n'a pas fermé la session").isEqualTo(200);
+    assertThat(lire("SELECT count(*)::text FROM qerp_identity.email_link_create((SELECT email FROM qerp_identity.accounts WHERE user_id = '" + m
+        + "'), 'recovery', repeat('a', 64), 60, NULL)")).as("aucun lien « mot de passe oublié »").isEqualTo("0");
     assertThatThrownBy(() -> lire("SELECT qerp_identity.enterprise_unlink('" + id + "', '" + m + "', NULL)::text"))
         .as("le détacher lui fermerait tout accès").hasStackTraceContaining("pas de mot de passe QERP");
   }

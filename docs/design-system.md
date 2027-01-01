@@ -19,9 +19,9 @@ La vérification des routes à 320/390/768/1440 px est définie dans `tests/e2e/
 ## Accueil et préférences d’apparence
 
 - `AppearanceProvider` applique le thème **Clair**, **Sombre** ou **Appareil** à toute l’application via `next-themes`, déjà installé. Le thème Appareil réagit aux changements du système.
-- L’utilisateur choisit aussi **Essentiel**, formulaire centré par défaut, ou **Entreprise**, avec un panneau de présentation à partir de 1 024 px. Le formulaire reste identique et monté pendant ce changement : les champs saisis sont conservés.
+- Les écrans d’accès restent sobres (décision du propriétaire, 31 décembre 2026) : la personne a déjà le produit. Aucun message commercial, tarif ou contact de vente ; ils vont sur le site. Le pied n’affiche l’assistance, la confidentialité et la version que si l’installation les fournit (`src/lib/product-links.ts`).
 - Le bouton **Apparence** est disponible avant la connexion. Après connexion, le même réglage se trouve dans **Compte utilisateur → Apparence**. Ce dialogue contrôlé restitue le focus au bouton du compte.
-- Les préférences sont enregistrées sur l’appareil dans `qerp-theme` et `qerp-auth-layout`. Elles ne contiennent aucun identifiant ni mot de passe ; elles ne sont pas synchronisées avec le compte.
+- Le thème est enregistré sur l’appareil dans `qerp-theme`, sans identifiant ni mot de passe ; il n’est pas synchronisé avec le compte.
 - `AuthShell` est commun à la connexion, à l’inscription, au mot de passe oublié et à la réinitialisation. Un seul formulaire est affiché, les libellés sont associés aux champs, les entrées mesurent 48 px et les mots de passe proposent un contrôle d’affichage explicite.
 - Le petit écran conserve une seule colonne et un défilement vertical naturel, y compris en paysage ou lorsque le clavier réduit la hauteur disponible. Les champs utilisent une taille de texte de 16 px.
 - Les erreurs de connexion et d’inscription restent visibles dans le formulaire. Le thème sombre utilise du texte noir sur les boutons primaires bleus et du texte clair sur les alertes destructives, pour conserver un contraste lisible au repos et au survol.
@@ -33,7 +33,7 @@ La vérification des routes à 320/390/768/1440 px est définie dans `tests/e2e/
 - Le logo QUOREICH GROUP appartient à la société mère. L'identité des sociétés utilisatrices et de leurs pièces comptables reste indépendante.
 - Bleu de marque : **#0062db** ; accent orange : **#ff8a51**. Les composantes HSL de `src/index.css` conservent ces valeurs sans arrondi visible d'un canal RGB. Le thème sombre conserve ses adaptations de contraste.
 - Employer les couleurs sémantiques `primary`, `success`, `destructive`, `warning`, `info`, `muted` et leurs variantes de fond ; éviter de redéfinir les couleurs de statut dans chaque page.
-- Montserrat compose la navigation, les données et les contrôles. Playfair Display compose les titres principaux (`h1`) et le titre de présentation Entreprise. Cette affectation est notre choix d'application des deux familles de la charte, qui ne décrit pas les composants de l'ERP.
+- Montserrat compose la navigation, les données et les contrôles. Playfair Display compose les titres principaux (`h1`). Cette affectation est notre choix d'application des deux familles de la charte, qui ne décrit pas les composants de l'ERP.
 - Les deux familles variables sont livrées localement dans `public/fonts`, avec leurs licences OFL et leurs sources. `src/styles/brand-fonts.css` fournit leurs sous-ensembles Unicode ; le rendu ne dépend plus d'un appel à Google Fonts.
 - En thème clair, la navigation utilise le bleu exact de la charte et du texte blanc. L'entrée active a un fond blanc, du texte bleu et un repère orange. Les titres de `PageHeader` associent le bleu à un trait orange ; les tableaux gardent leurs surfaces neutres. En thème sombre, les surfaces et le bleu des textes s'adaptent au contraste.
 - Les inversions texte/fond au survol du menu sont immédiates : une interpolation simultanée du blanc vers le bleu et du bleu vers le blanc crée une phase de contraste insuffisant. Les transitions de dimensions et de chevrons peuvent rester animées.

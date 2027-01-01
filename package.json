@@ -31,6 +31,7 @@
     "i18n:budget": "node scripts/i18n/verifier-budget-entree.mjs",
     "branding:icons": "node scripts/branding/generate-favicons.mjs",
     "design:check": "node scripts/design-system/audit.mjs",
+    "security:live": "node scripts/security/verifier-mise-en-ligne.mjs",
     "security:check": "node --test scripts/security/*.test.mjs"
   },
   "dependencies": {

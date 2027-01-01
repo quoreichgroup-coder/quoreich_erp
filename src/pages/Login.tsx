@@ -16,6 +16,7 @@ import { setPendingInvitation } from "@/lib/pending-invitation";
 
 // Règle et liste de mots courants : utiles à l'inscription seulement, hors du premier chargement.
 const explain = async (error: unknown, minLength?: number) => (await import("@/lib/auth-errors")).authErrorMessage(error, minLength);
+const ResendConfirmation = lazy(() => import("@/components/ResendConfirmation").then(m => ({ default: m.ResendConfirmation })));
 const PasswordHint = lazy(() => import("@/components/PasswordHint").then(m => ({ default: m.PasswordHint })));
 
 type AuthMode = "login" | "signup" | "forgot";
@@ -36,6 +37,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<AuthMode>(params.get("mode") === "forgot" ? "forgot" : "login");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const { t } = useTranslation("auth");
@@ -52,6 +54,7 @@ export default function Login() {
     setErrorMessage(null);
     setNotice(null);
     setExpiredLink(false);
+    setUnconfirmed(null);
     heading.current?.focus();
   }
 
@@ -59,6 +62,7 @@ export default function Login() {
     event.preventDefault();
     if (loading) return;
     setExpiredLink(false);
+    setUnconfirmed(null);
     setLoading(true);
     setErrorMessage(null);
     setNotice(null);
@@ -76,12 +80,11 @@ export default function Login() {
         const refusal = passwordRefusal(password, email, settings.passwordMinLength);
         if (refusal) return setErrorMessage(t(`policy.${refusal}`, { min: settings.passwordMinLength }));
         const { error, signedIn } = await (settings.openSignup ? signUp(email, password, fullName) : signUp(email, password, fullName, invitation.trim()));
-        if (error) setErrorMessage(await explain(error, settings.passwordMinLength));
+        if (error) return setErrorMessage(await explain(error, settings.passwordMinLength));
+        if (!settings.openSignup) setPendingInvitation(invitation.trim());
         // Account usable at once (no confirmation e-mail): go straight to company setup.
-        else if (signedIn) {
-          if (!settings.openSignup) setPendingInvitation(invitation.trim());
-          navigate("/");
-        } else {
+        if (signedIn) navigate("/");
+        else {
           setNotice(t("check_email"));
           setMode("login");
           setPassword("");
@@ -91,6 +94,7 @@ export default function Login() {
         if (error) {
           const attempts = failures + 1;
           setFailures(attempts);
+          if (error.code === "email_not_confirmed") setUnconfirmed(email);
           // Le serveur ne dit pas qu'un compte est verrouillé (cela révélerait qu'il existe) : l'attente est rappelée à tous.
           setErrorMessage(await explain(error) + (error.code === "invalid_credentials" && attempts >= 3 ? ` ${t("wrong_login_again")}` : ""));
         } else navigate(destination, { replace: true });
@@ -112,6 +116,7 @@ export default function Login() {
       <CardContent className="px-6 pb-0 pt-0 sm:px-8">
         <div className="grid gap-4">
           {errorMessage && <Alert variant="destructive" className="bg-destructive text-destructive-foreground"><AlertDescription>{errorMessage}</AlertDescription></Alert>}
+          {unconfirmed && <Suspense fallback={null}><ResendConfirmation key={unconfirmed} email={unconfirmed} /></Suspense>}
           {expiredLink && !errorMessage && <Alert><AlertDescription>{t("link_expired")}</AlertDescription></Alert>}
           {notice && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm leading-relaxed">{notice}</p>}
           {!recoveryByAdmin && <form onSubmit={handleSubmit} aria-label={copy.title} aria-busy={loading}>
@@ -156,6 +161,7 @@ export default function Login() {
           onClick={() => changeMode(mode === "login" ? "signup" : "login")}>
           {mode === "login" ? t("signup.title") : t("login.action")}
         </Button>
+        {mode === "login" && <p className="basis-full pt-2 text-xs leading-relaxed text-muted-foreground">{t("help")}</p>}
       </CardFooter>
     </Card>
   </AuthShell>;

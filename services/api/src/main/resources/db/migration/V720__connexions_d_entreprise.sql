@@ -67,12 +67,22 @@ END;
 $$;
 
 -- ─── 4. Journal ─────────────────────────────────────────────────────────────────────────────────────────────
-ALTER TABLE qerp_identity.events DROP CONSTRAINT events_event_check;
-ALTER TABLE qerp_identity.events ADD CONSTRAINT events_event_check CHECK (event IN ('signup', 'login', 'login_failed',
-  'login_locked', 'login_unknown', 'login_disabled', 'refresh_reuse', 'logout', 'password_changed', 'admin_reset',
-  'mfa_enrolled', 'mfa_verified', 'mfa_failed', 'mfa_codes_created', 'mfa_code_used', 'mfa_code_failed', 'mfa_removed',
-  'mfa_admin_reset', 'mfa_policy', 'member_suspended', 'member_reactivated', 'member_signed_out', 'idle_policy', 'alerts_policy',
-  'connection_created', 'connection_deleted', 'identity_linked', 'identity_unlinked'));
+-- La liste est complétée, pas réécrite : V730 l'allonge aussi, et les migrations peuvent s'appliquer dans le désordre.
+DO $$
+DECLARE
+  _def text;
+BEGIN
+  SELECT pg_get_constraintdef(c.oid) INTO _def FROM pg_catalog.pg_constraint c
+   WHERE c.conrelid = 'qerp_identity.events'::regclass AND c.conname = 'events_event_check';
+  IF (length(_def) - length(replace(_def, '''alerts_policy''::text', ''))) / length('''alerts_policy''::text') <> 1 THEN
+    RAISE EXCEPTION 'V720 : events_event_check n''a pas la forme attendue (%)', _def;
+  END IF;
+  ALTER TABLE qerp_identity.events DROP CONSTRAINT events_event_check;
+  EXECUTE 'ALTER TABLE qerp_identity.events ADD CONSTRAINT events_event_check '
+    || replace(_def, '''alerts_policy''::text', '''alerts_policy''::text, ''connection_created''::text, ''connection_deleted''::text, '
+      '''identity_linked''::text, ''identity_unlinked''::text');
+END;
+$$;
 SELECT qerp_module_internal.patch_function('public.security_log(bigint,integer,uuid,text)'::regprocedure,
   '''idle_policy'', ''alerts_policy'']',
   '''idle_policy'', ''alerts_policy'', ''connection_created'', ''connection_deleted'', ''identity_linked'', ''identity_unlinked'']');

@@ -37,10 +37,14 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 public class IdentityConfig {
 
   /** Routes publiques de connexion : on n'y lit aucun porteur (supabase-js y envoie sa clé publique, qui n'est pas un jeton). */
-  static final List<String> PUBLIC_AUTH = List.of("/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/settings");
+  static final List<String> PUBLIC_AUTH = List.of("/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/verify", "/auth/v1/resend",
+      "/auth/v1/settings");
 
   /** Revendication d'un jeton émis pour un mot de passe provisoire : il ne sert qu'à le remplacer (V700). */
   public static final String PASSWORD_CHANGE = "qerp_password_change";
+
+  /** Jeton d'une session ouverte par un lien « mot de passe oublié » (V730) : même limite, et le mot de passe actuel n'est pas demandé. */
+  static final String RECOVERY = "qerp_recovery";
 
   @Bean
   ECKey qerpSigningKey(IdentitySettings settings) {
