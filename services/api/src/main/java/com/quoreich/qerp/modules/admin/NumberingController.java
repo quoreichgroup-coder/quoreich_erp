@@ -43,7 +43,8 @@ public class NumberingController {
   }
 
   /** Structures de codification (V341) : masque N/A/X et niveaux, figés par la base dès le premier usage. */
-  static final Set<String> STRUCTURE = Set.of("object_kind", "code", "label", "edit_mask", "level_ends", "level_names", "is_default", "active");
+  static final Set<String> STRUCTURE = Set.of("object_kind", "code", "label", "edit_mask", "level_ends", "level_names", "is_default", "active",
+      "level_roles", "machine_place_rule", "single_machine", "machine_types");
 
   @GetMapping("/structures")
   public JsonNode structures() {

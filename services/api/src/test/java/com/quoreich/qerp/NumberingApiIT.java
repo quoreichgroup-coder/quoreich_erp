@@ -105,7 +105,10 @@ class NumberingApiIT {
     assertThat(s.get("used").asBoolean()).isFalse();
     assertThat(s.get("level_ends").get(1).asInt()).isEqualTo(8);
     mvc.perform(put("/api/v1/numbering/structures/" + id).with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
-            .content("{\"label\":\"Sites et zones\"}"))
-        .andExpect(status().isOk());
+            .content("{\"label\":\"Sites et zones\",\"level_roles\":[\"site\",\"area\"],\"machine_place_rule\":\"block\",\"single_machine\":true,"
+                + "\"machine_types\":[{\"code\":\"CR\",\"label\":\"Concasseur\"}]}"))
+        .andExpect(status().isOk())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.level_roles[1]").value("area"))
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.machine_types[0].code").value("CR"));
   }
 }

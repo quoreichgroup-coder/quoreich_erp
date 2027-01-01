@@ -90,6 +90,11 @@ Si le plan comptable remplace un compte choisi ici (remplacement de compte ou mi
 1. **Emplacements fonctionnels** : arborescence du site (atelier, ligne, poste). Import possible depuis Excel. Un clic ouvre la **fiche de l'emplacement** : équipements installés, avis et ordres ouverts, plans, pièces propres à l'emplacement. « Structure et pièces » déplie les équipements et leurs composants jusqu'au dernier niveau.
    - **Dix niveaux au plus**, du site au plus petit poste. La colonne **Niveau** dit où vous êtes. Exemple : Site (1) → Atelier (2) → Ligne (3) → Poste (4). Les équipements et leurs pièces viennent en plus.
    - Avec une structure de codification (Paramètres), le code donne le niveau et l'emplacement supérieur : `KOS-BRY-L1` se range sous `KOS-BRY`.
+   - **Régler la structure** (Paramètres → Numérotation → Structures de codification) : choisir un modèle, **Simple** (`KOS-BRO-CR001`), **Industrie** (`KOS-USN-BRO-PRI-CR001`) ou **Personnalisé**, puis ajuster chaque niveau : nom, rôle, contenu, longueur, séparateur. L'aperçu montre le code obtenu. La forme se fige au premier emplacement créé ; les noms et les règles restent modifiables.
+   - **Rôle d'un niveau** : site, usine, zone, système ou position. Il reste le même quel que soit le nom choisi. L'emplacement dit où et pour quelle fonction, l'équipement dit quelle machine, la nomenclature dit quelles pièces.
+   - **Type de machine** : sous une zone ou un système, choisir `CR — Concasseur` propose `CR001`, puis `CR002`. La liste se règle dans la structure.
+   - **Machine hors d'une position** : avertir (par défaut), refuser ou laisser faire. Un engin mobile n'est jamais refusé. « Une seule machine par position » est facultatif.
+   - **Rattacher à une structure** : les anciens emplacements qui suivent déjà la forme entrent dans la structure, sans changer de code. L'écran donne la raison pour les autres.
    - Un emplacement ne se place jamais sous lui-même, même par import. Pour **désactiver** un emplacement, déplacez ou désactivez d'abord ce qu'il porte.
 2. **Équipements** : la liste vient du registre Stocks. Pour chaque équipement :
    - **Décrire** : emplacement fonctionnel, équipement parent, criticité (faible, moyenne, élevée), classe ;

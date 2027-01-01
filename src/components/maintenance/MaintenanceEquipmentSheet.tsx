@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { LinesTable, Section } from "@/components/maintenance/common/lines";
 import { EquipmentPermit } from "@/components/maintenance/PermitSettings";
 import { CriticalitySection } from "@/components/maintenance/reliability/CriticalitySection";
+import { PlaceNotice } from "@/components/maintenance/equipment/PlaceNotice";
 import { StructureTree } from "@/components/maintenance/equipment/StructureTree";
 import type { Structure } from "@/lib/maintenance-structure";
 import { MaintenanceStatus } from "@/components/maintenance/common/status";
@@ -139,7 +140,7 @@ export function EquipmentSheet({ tenantId, setup, id, onClose }: {
         </div>}
       {bom && d && <BomDialog setup={setup} lines={d.bom ?? []} busy={busy} onClose={() => setBom(false)}
         onSubmit={async (data) => { if (await run("save_bom", { equipment_id: d.equipment.id, expected_version: d.bom_version ?? 0, ...data }, tr("maintenance:messages.nomenclature_enregistree"))) setBom(false); }} />}
-      {step && d?.object && <StepDialog step={step} setup={setup} equipmentId={d.equipment.id}
+      {step && d?.object && <StepDialog step={step} setup={setup} mobile={d.object.is_mobile} equipmentId={d.equipment.id}
         version={d.object.version} busy={busy} onClose={() => setStep(null)}
         onSubmit={async (data) => { if (await run(step, data, tr("maintenance:tpl.step_saved", { step: STEP_TITLE[step] }))) setStep(null); }} />}
     </CardContent>
@@ -181,8 +182,8 @@ function TimeModelSection({ tenantId, equipmentId, object, canEdit }: {
   </div>;
 }
 
-function StepDialog({ step, setup, equipmentId, version, busy, onClose, onSubmit }: {
-  step: Step; setup: MaintenanceSetup; equipmentId: string; version: number; busy: boolean; onClose: () => void;
+function StepDialog({ step, setup, mobile, equipmentId, version, busy, onClose, onSubmit }: {
+  step: Step; setup: MaintenanceSetup; mobile: boolean; equipmentId: string; version: number; busy: boolean; onClose: () => void;
   onSubmit: (data: Record<string, unknown>) => void;
 }) {
   const now = toLocalInput(new Date().toISOString());
@@ -217,6 +218,7 @@ function StepDialog({ step, setup, equipmentId, version, busy, onClose, onSubmit
         : <FieldSelect id="eam-step-parent" label={tr("maintenance:equipment_sheet.equipement_parent")} value={parent} onChange={setParent} placeholder={tr("maintenance:equipment_sheet.choisir")}
           options={setup.equipment.filter((e) => e.id !== equipmentId && e.object_version > 0 && e.technical_status !== "decommissioned")
             .map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />}
+      {target === "location" && <PlaceNotice setup={setup} locationId={location} equipmentId={equipmentId} mobile={mobile} />}
     </>}
     <div className="space-y-1"><Label htmlFor="eam-step-date">{timed ? tr("maintenance:equipment_sheet.date_et_heure") : tr("maintenance:equipment_sheet.date")}</Label>
       <Input id="eam-step-date" type={timed ? "datetime-local" : "date"} value={moment} onChange={(e) => setMoment(e.target.value)} /></div>

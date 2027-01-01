@@ -1474,6 +1474,9 @@
               "type": "list",
               "items": [
                 "Emplacements fonctionnels : du site au poste, dix niveaux au plus, importables depuis Excel.",
+                "Structure des emplacements : trois modèles (simple, industrie, personnalisé) dans Paramètres, Numérotation. Chaque niveau a un nom, un rôle et une forme ; l'aperçu montre le code obtenu.",
+                "Poste, équipement, pièces : l'emplacement dit où et pour quelle fonction, l'équipement dit quelle machine, la nomenclature dit quelles pièces.",
+                "« Rattacher à une structure » fait entrer les anciens emplacements dans une structure, sans changer leur code.",
                 "Équipements : « Décrire » (emplacement, criticité, classe), « Fiche » (mise en service, installation, démontage), étiquettes QR.",
                 "Postes de travail : effectif, heures par jour et taux horaire.",
                 "Gammes : opérations, heures, contrôles et pièces. Seule une version libérée s'applique.",

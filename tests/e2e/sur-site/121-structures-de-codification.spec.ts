@@ -14,16 +14,22 @@ test("structures de codification : postes techniques guidés et équipement num�
   const structure = `S${suffixe}`;
   const site = `${suffixe}`;
 
-  obs.etape("structure : masque et niveaux proposés");
+  obs.etape("structure : modèle personnalisé, masque saisi, niveaux déduits");
   await page.goto("/settings?tab=numbering");
   await page.getByRole("button", { name: "Nouvelle structure" }).click();
   const d = page.getByRole("dialog");
+  await d.getByRole("radio", { name: /^Personnalisé/ }).check();
   await d.getByLabel("Code", { exact: true }).fill(structure);
-  await d.getByLabel("Libellé").fill(`Sites ${RUN}`);
+  await d.getByLabel("Libellé", { exact: true }).fill(`Sites ${RUN}`);
   await d.getByLabel("Masque").fill("XXXX-XXX-NN");
-  await d.getByRole("button", { name: "Proposer" }).click();
-  await expect(d.getByLabel("Fins de niveau (positions)")).toHaveValue("4, 8, 11");
-  await d.getByLabel("Noms des niveaux").fill("Site, Zone, Poste");
+  await expect(d.getByTestId("structure-level")).toHaveCount(3);
+  for (const [n, nom, role] of [["1", "Site", "site"], ["2", "Zone", "area"], ["3", "Poste", "position"]]) {
+    const niveau = d.getByRole("group", { name: `Niveau ${n}`, exact: true });
+    await niveau.getByLabel("Nom").fill(nom);
+    await niveau.getByLabel("Rôle").selectOption(role);
+  }
+  // Les autres parcours créent des codes libres dans cette société : pas de structure par défaut ici.
+  await d.getByLabel("Structure par défaut").uncheck();
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(page.getByTestId("code-structure-row").filter({ hasText: structure })).toContainText("Site (4) › Zone (8) › Poste (11)");

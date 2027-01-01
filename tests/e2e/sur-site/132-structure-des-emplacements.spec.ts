@@ -19,11 +19,11 @@ test("structure des emplacements : génération guidée et structure figée", as
   const d = page.getByRole("dialog");
   await d.getByLabel("Objet codifié").selectOption("warehouse_bin");
   await d.getByLabel("Code", { exact: true }).fill(structure);
-  await d.getByLabel("Libellé").fill(`Allées ${RUN}`);
+  await d.getByLabel("Libellé", { exact: true }).fill(`Allées ${RUN}`);
   await d.getByLabel("Masque").fill("ANN-N");
-  await d.getByRole("button", { name: "Proposer" }).click();
-  await expect(d.getByLabel("Fins de niveau (positions)")).toHaveValue("3, 5");
-  await d.getByLabel("Noms des niveaux").fill("Allée, Niveau");
+  await expect(d.getByTestId("structure-level")).toHaveCount(2);
+  await d.getByRole("group", { name: "Niveau 1", exact: true }).getByLabel("Nom").fill("Allée");
+  await d.getByRole("group", { name: "Niveau 2", exact: true }).getByLabel("Nom").fill("Niveau");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   const ligne = page.getByTestId("code-structure-row").filter({ hasText: structure });
