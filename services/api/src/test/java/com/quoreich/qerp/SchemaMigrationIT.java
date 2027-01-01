@@ -228,6 +228,7 @@ class SchemaMigrationIT {
           "crm_settings",
           "crm_list_values", // V710 — listes du CRM par société
           "crm_customer_proposals", // V713 — clients proposés par le CRM
+          "crm_cards", // V714 — carte de visite de chaque membre
           // V565 et V566 — Downtime : durées acceptées et rapports officiels.
           "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -492,6 +493,7 @@ class SchemaMigrationIT {
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           "crm_list_defaults", "crm_list_rows", "crm_lists_get", "crm_list_save", // V710
           "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize", // V713
+          "crm_card_read", "crm_card_save", // V714
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
@@ -1141,6 +1143,7 @@ class SchemaMigrationIT {
           "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
           "crm_list_values/crm_list_values_select", // V710
           "crm_customer_proposals/crm_customer_proposals_select", // V713
+          "crm_cards/crm_cards_select", // V714
           "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",

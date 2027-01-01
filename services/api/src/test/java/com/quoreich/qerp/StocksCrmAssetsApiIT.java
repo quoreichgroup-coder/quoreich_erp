@@ -136,6 +136,10 @@ class StocksCrmAssetsApiIT {
     envoyer("/api/v1/crm/actions/crm_opportunity_reopen", "{\"_id\":\"" + opp + "\",\"_stage\":\"lead\",\"_reason\":\"Erreur\"}", 200);
     mvc.perform(get("/api/v1/crm/opportunities").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.id == '" + opp + "')].stage").value("lead"));
     assertThat(envoyer("/api/v1/crm/actions/crm_settings_save", "{\"_data\":{\"quote_validity_days\":15}}", 200).get("quote_validity_days").asInt()).isEqualTo(15);
+    // V714 — ma carte de visite.
+    assertThat(envoyer("/api/v1/crm/actions/crm_card_save", "{\"_data\":{\"phone\":\"+226 70 00 00 00\"}}", 200).get("phone").asString()).isEqualTo("+226 70 00 00 00");
+    envoyer("/api/v1/crm/actions/crm_card_save", "{\"_data\":{\"phone\":\"appelez-moi\"}}", 422);
+    assertThat(envoyer("/api/v1/crm/actions/crm_card_read", "{}", 200).get("saved").asBoolean()).isTrue();
 
     mvc.perform(put("/api/v1/ar/settings/payment-terms").with(as(ADMIN)).contentType(MediaType.APPLICATION_JSON)
         .content("{\"code\":\"N45\",\"label\":\"45 jours\",\"days\":45}")).andExpect(status().isOk()).andExpect(jsonPath("$.days").value(45));
