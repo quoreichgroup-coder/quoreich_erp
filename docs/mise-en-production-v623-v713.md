@@ -42,7 +42,7 @@ Avec les correctifs :
 
 - **Double authentification** : active par défaut pour les administrateurs et les titulaires d'un droit sensible, sans réglage préalable. Sans second facteur, la base leur refuse toute donnée. Essai sur la copie : tous les comptes sensibles refusés, tous ouverts avec le second facteur ; le compte « Lecteur » n'est pas touché. Aucun des 12 comptes n'a de second facteur enregistré.
 - **Inactivité** : session refusée après 30 minutes, réglable de 5 à 480 minutes ou jamais.
-- **Alertes d'achat** : une tâche toutes les dix minutes. Sur la copie, le premier passage traite 6 alertes.
+- **Alertes d'achat** : une tâche toutes les dix minutes. Un passage examine les 6 sociétés.
 - **CRM** : un e-mail ne sert qu'à un contact (réglable ; aucun doublon dans la copie). Un client se crée par proposition, validée par un titulaire du droit sur les clients.
 - **GRNI** : reste éteint dans les 6 sociétés.
 
@@ -83,7 +83,7 @@ Aucun écran n'est hébergé au nuage. Il faut un écran construit depuis `main`
 - 21 fonctions normalisées, puis 34 migrations par `deploy-supabase.sh` par le port 6543, de 07:28 à 07:48 UTC. Registre : 490.
 - 497 tables comparées sur leurs colonnes d'origine : 488 identiques. Les 9 autres sont celles de la répétition.
 - Débit et crédit inchangés (293 577 668,56), aucune écriture déséquilibrée, aucun contrôle d'intégrité en échec, une ligne de contrôle nouvelle (en-cours de production, concordante).
-- Quatre déclencheurs du journal de sécurité et tâche `qerp-achats-alertes` en place.
+- Quatre déclencheurs du journal de sécurité en place. Tâche `qerp-achats-alertes` : premier passage réussi à 07:55 UTC, aucune alerte créée.
 - Lecture simulée sous un administrateur de la société de test : refusée sans second facteur ; fournisseurs, écritures et droits lus sans cette contrainte.
 - Aucun écran n'a été ouvert sur la production. L'enregistrement d'un second facteur n'a pas été essayé, et le réglage TOTP du projet Supabase n'a pas été lu.
 - `purchase-email` et `shipment-tracking` n'ont pas été déployées.
