@@ -35,4 +35,4 @@
 
 ## Suite
 
-Recette par le propriétaire, puis lot 6 : cartes de visite.
+Lot 6 : [cartes de visite](84-crm-cartes-de-visite.md). Recette par le propriétaire.

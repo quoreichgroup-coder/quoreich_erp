@@ -17,6 +17,7 @@ import { setPendingInvitation } from "@/lib/pending-invitation";
 // Règle et liste de mots courants : utiles à l'inscription seulement, hors du premier chargement.
 const explain = async (error: unknown, minLength?: number) => (await import("@/lib/auth-errors")).authErrorMessage(error, minLength);
 const ResendConfirmation = lazy(() => import("@/components/ResendConfirmation").then(m => ({ default: m.ResendConfirmation })));
+const SessionLoginButton = lazy(() => import("@/components/SessionLoginButton").then(m => ({ default: m.SessionLoginButton })));
 const PasswordHint = lazy(() => import("@/components/PasswordHint").then(m => ({ default: m.PasswordHint })));
 
 type AuthMode = "login" | "signup" | "forgot";
@@ -43,6 +44,8 @@ export default function Login() {
   const { t } = useTranslation("auth");
   const [expiredLink, setExpiredLink] = useState(() => linkError() !== null);
   useEffect(clearLinkError, []);
+  // Annuaire de l'entreprise : un nom d'utilisateur convient aussi.
+  const byName = mode === "login" && Boolean(settings.directory);
   const recoveryByAdmin = mode === "forgot" && !settings.emailRecovery;
   const copy = {
     title: t(`${mode}.title`), description: recoveryByAdmin ? t("forgot.by_admin") : t(`${mode}.description`), action: t(`${mode}.action`),
@@ -119,6 +122,7 @@ export default function Login() {
           {unconfirmed && <Suspense fallback={null}><ResendConfirmation key={unconfirmed} email={unconfirmed} /></Suspense>}
           {expiredLink && !errorMessage && <Alert><AlertDescription>{t("link_expired")}</AlertDescription></Alert>}
           {notice && <p role="status" className="rounded-md border border-border bg-muted p-3 text-sm leading-relaxed">{notice}</p>}
+          {mode === "login" && settings.sessionLogin && <Suspense fallback={null}><SessionLoginButton onError={setErrorMessage} /></Suspense>}
           {!recoveryByAdmin && <form onSubmit={handleSubmit} aria-label={copy.title} aria-busy={loading}>
             <fieldset disabled={loading} className="grid min-w-0 gap-5">
               <legend className="sr-only">{copy.title}</legend>
@@ -134,8 +138,8 @@ export default function Login() {
                 <p id="invitation-help" className="text-xs leading-relaxed text-muted-foreground">{t("invitation_help")}</p>
               </div>}
               <div className="grid gap-2">
-                <Label htmlFor="auth-email">{t("email")}</Label>
-                <Input id="auth-email" name="email" type="email" inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
+                <Label htmlFor="auth-email">{t(byName ? "identifier" : "email")}</Label>
+                <Input id="auth-email" name="email" type={byName ? "text" : "email"} inputMode="email" autoComplete="username" autoCapitalize="none" spellCheck={false}
                   placeholder={t("email_placeholder")} value={email} onChange={event => setEmail(event.target.value)} required className="h-12 text-base" />
               </div>
               {mode !== "forgot" && <div className="grid gap-2">
@@ -147,7 +151,7 @@ export default function Login() {
               </div>}
               {mode === "login" && <Button type="button" variant="link" className="h-auto min-h-11 justify-self-end whitespace-normal p-0 text-right"
                 onClick={() => changeMode("forgot")}>{t("forgot_link")}</Button>}
-              <Button type="submit" className="h-auto min-h-12 w-full whitespace-normal py-3">
+              <Button type="submit" variant={mode === "login" && settings.sessionLogin ? "outline" : "default"} className="h-auto min-h-12 w-full whitespace-normal py-3">
                 {loading ? <Loader2 aria-hidden="true" className="animate-spin" /> : <ArrowRight aria-hidden="true" />}
                 {loading ? t("wait") : copy.action}
               </Button>

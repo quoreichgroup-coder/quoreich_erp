@@ -103,6 +103,11 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
+    <!-- Annuaire LDAP / Active Directory (V740) : client, et serveur en mémoire pour les essais. -->
+    <dependency>
+      <groupId>com.unboundid</groupId>
+      <artifactId>unboundid-ldapsdk</artifactId>
+    </dependency>
 
     <!--
       `spring-boot-starter-flyway` apporte flyway-core mais pas le support
@@ -187,6 +192,13 @@
       et la classe du conteneur a changé de paquet
       (`org.testcontainers.postgresql.PostgreSQLContainer`).
     -->
+    <!-- Vrai serveur Kerberos en mémoire pour « Se connecter avec Windows » (V750). -->
+    <dependency>
+      <groupId>org.apache.kerby</groupId>
+      <artifactId>kerb-simplekdc</artifactId>
+      <version>2.1.2</version>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-postgresql</artifactId>

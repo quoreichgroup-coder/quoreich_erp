@@ -17,7 +17,7 @@ const opportunities = () => [
 async function seed(page: Page, calls: { name: string; args: any }[] = [], permissions = [...ALL_PERMISSIONS, "crm.settings", "sales.create"]) {
   await page.route("**/rest/v1/rpc/my_access", (r) => r.fulfill({ json: { roles: [], permissions } }));
   await page.route("**/rest/v1/rpc/crm_opportunities_read", (r) => r.fulfill({ json: opportunities() }));
-  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, quote_validity_days: 45 } }));
+  await page.route("**/rest/v1/rpc/crm_settings_get", (r) => r.fulfill({ json: { win_on_order: true, won_requires_quote: true, lost_reason_required: true, colleagues_visible: true, unique_contact_email: true, quote_validity_days: 45, cards_enabled: true, card_fields: ["position", "phone", "email", "address", "website"], card_website: null, card_template: "classic", card_color: "#0062db" } }));
   await page.route("**/rest/v1/rpc/crm_lists_get", (r) => r.fulfill({ json: crmLists() }));
   await page.route("**/rest/v1/customers?*", (r) => r.fulfill({ json: [{ id: "c1", name: "Client Sahel" }] }));
   await page.route("**/rest/v1/tax_codes?*", (r) => r.fulfill({ json: [{ id: "tva", code: "TVA18", name: "TVA", rate: 18, gl_account_id: null, is_active: true, gl_accounts: null, exigibility: "debit", deferred_account_id: null, deferred: null }] }));

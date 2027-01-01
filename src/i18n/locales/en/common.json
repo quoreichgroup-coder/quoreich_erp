@@ -528,6 +528,18 @@
       "security_policy_relaxed": {
         "title": "Security rule relaxed by {{name}}",
         "message": "One of the company's access controls has just been turned off."
+      },
+      "security_directory_missing": {
+        "title": "Company directory needs checking",
+        "message": "{{name}}: most members are no longer found there. Nobody lost access. Check the search base, the required group and the read-only account."
+      },
+      "security_directory_last_admin": {
+        "title": "Last administrator missing from the directory",
+        "message": "{{name}}: the last active administrator no longer has access there. Their QERP access is kept. Appoint another administrator."
+      },
+      "security_member_associated": {
+        "title": "Member linked to the directory",
+        "message": "{{name}} can now sign in with a company account, linked by an administrator."
       }
     }
   },

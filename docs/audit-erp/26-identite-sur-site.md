@@ -131,6 +131,89 @@ de 32 minutes redemandent le mot de passe.
 
 Tests : `ComptesEtAppareilsIT`, `SessionSecurity.test.tsx`, `verrouillage-inactivite.spec.ts`.
 
+## 2 quater. Connexion d'entreprise : base commune (V720, lot F étape 1, 31 décembre 2026)
+
+Cette étape prépare LDAP / Active Directory puis le SSO. **Les connexions actuelles ne changent pas** et aucune connexion
+d'entreprise ne peut encore être activée : la vérification auprès de l'annuaire vient à l'étape 2.
+
+- **Connexions** (`qerp_identity.enterprise_connections`) : type `ldap`, `oidc` ou `saml`, nom, active ou non. Chacune appartient à
+  une seule société. **La société d'une personne vient de la connexion**, jamais d'une information envoyée par l'annuaire.
+- **Identités** (`qerp_identity.enterprise_identities`) : un membre est reconnu par l'identifiant permanent de l'annuaire
+  (objectGUID, `tid` et `oid`, `iss` et `sub`, NameID), **jamais par son adresse**. Un identifiant ou un membre déjà rattaché n'est
+  jamais remplacé en silence. Le rattachement est réservé au serveur d'identité.
+- **Compte sans mot de passe QERP** (`accounts.password_hash` nul, sur site) : aucun mot de passe local ne l'ouvre, et ni le membre ni
+  un administrateur ne peut lui en donner un (`password_managed_by_company`). Il ne peut pas être détaché tant qu'il n'en a pas.
+- **Droit** `security.enterprise_login` (administrateur, second facteur demandé) : lister, créer, supprimer une connexion. La
+  suppression est refusée tant que des membres y sont rattachés.
+- **Journal** : connexion ajoutée ou supprimée, compte rattaché ou détaché.
+
+Tests : `ConnexionsEntrepriseIT`.
+
+## 2 sexies. Annuaire LDAP / Active Directory (V740, lot F étape 2, 1er janvier 2027) — sur site
+
+Une société relie son annuaire dans **Paramètres → Sécurité des accès → Connexion par l'annuaire de l'entreprise**. Rien ne change tant
+qu'aucun annuaire n'est activé.
+
+- **L'exploitant autorise les serveurs** : `QERP_IDENTITY_LDAP_HOSTS=ad1.exemple.local,ad2.exemple.local` (ports 636 et 389, ou `hôte:port`). Vide :
+  connexion par annuaire indisponible. Une société ne peut donc pas sonder le réseau.
+- **Plusieurs sociétés sur la même installation** : chaque serveur est attribué à une société, `<id de société>=ad1.exemple.local`. Un serveur
+  sans société reste utilisable tant qu'une seule a un annuaire, mais ne peut plus être enregistré. Les membres se connectent avec leur **adresse QERP** : un nom d'utilisateur ne dit pas à quel annuaire
+  confier le mot de passe, et n'est donc présenté à aucun. La création automatique n'est pas disponible. Un mot de passe ne part jamais vers
+  l'annuaire d'une autre société.
+- **Toujours chiffré** : `ldaps://`, ou `ldap://` avec StartTLS obligatoire. Certificat et nom du serveur vérifiés ; une autorité interne se
+  colle au format PEM. Trois serveurs au plus, essayés dans l'ordre, cinq secondes chacun. Les renvois vers d'autres serveurs sont ignorés. Dix échanges à la fois
+  par annuaire ; après une panne, quinze secondes de pause, pour ne pas ralentir les autres connexions.
+- **Compte de lecture** : son mot de passe est chiffré avec `QERP_IDENTITY_MFA_KEY_FILE` et n'est jamais rendu. Changer de serveur ou de compte
+  oblige à le ressaisir.
+- **Identifiant permanent** : `objectGUID`, `entryUUID`, `nsUniqueId` ou `ipaUniqueID` seulement. Une adresse ou un nom pourrait être recopié pour
+  prendre le compte d'un autre.
+- **Essai obligatoire** avant d'activer. Sur un annuaire actif, de nouveaux réglages sont essayés avant d'être enregistrés. Un identifiant facultatif dit si une personne
+  est trouvée, sans demander son mot de passe.
+- **Connexion** : même écran, même route, mêmes limites, même double authentification. Le mot de passe QERP est vérifié d'abord, puis
+  l'annuaire. Un mot de passe vide est refusé avant l'annuaire (RFC 4513 §5.1.2). Après quatre mots de passe faux
+  pour une personne (`QERP_IDENTITY_DIRECTORY_ATTEMPTS`), plus rien n'est transmis à l'annuaire pendant une heure
+  (`QERP_IDENTITY_DIRECTORY_ATTEMPT_MINUTES`), pour que QERP ne serve pas à verrouiller des comptes Windows. Contrepartie acceptée : quatre essais
+  malveillants suffisent à suspendre la connexion de cette personne à QERP pendant ce temps, pas celle de son poste.
+- **Rattachement** : chaque titulaire le fait dans « Sécurité du compte », avec son mot de passe QERP **et** celui de l'annuaire. Une adresse
+  identique ne suffit jamais. Son mot de passe QERP disparaît ensuite, sauf pour un **administrateur**, qui garde le sien pour les pannes.
+- **Création à la première connexion** : arrêtée par défaut. Si la société la choisit, avec un rôle qui n'est jamais Administrateur. Seul un
+  administrateur règle ce choix.
+- **Départs** : toutes les quinze minutes, une personne désactivée, expirée, absente ou sortie du groupe exigé perd l'accès et ses sessions se
+  ferment. Un annuaire injoignable ne coupe personne. Si plus de la moitié des membres devient introuvable d'un coup, personne n'est coupé et les
+  administrateurs sont alertés : c'est presque toujours un réglage. **Un départ réel peut donc attendre leur vérification** ; un compte
+  *désactivé* dans l'annuaire, lui, est toujours coupé. Le dernier administrateur actif n'est jamais coupé, avec une alerte.
+- **Détacher un membre** (administrateur seulement) : il reçoit un mot de passe provisoire, affiché une seule fois.
+- **Membre rattaché puis nommé administrateur** : lui donner un mot de passe provisoire (Rôles et autorisations), pour les pannes de l'annuaire.
+- **Sauvegarde d'une société** : les connexions d'entreprise ne suivent pas (secret chiffré pour l'ancienne installation). Après la reprise,
+  recréer la connexion ; en attendant, l'administrateur peut donner un mot de passe provisoire.
+
+Tests : `AnnuaireEntrepriseIT` (vrai serveur LDAP chiffré en mémoire), `EnterpriseLogin.test.tsx`. Groupes imbriqués et objectGUID essayés
+contre un contrôleur de domaine Samba (§ 2 septies), pas encore contre un vrai Windows Server.
+
+## 2 septies. « Se connecter avec Windows » et association par l'administrateur (V750, lot F étape 2 bis, 1er janvier 2027) — sur site
+
+Demande du propriétaire : choisir à la connexion entre la session de l'ordinateur, sans rien saisir, et le compte QERP ; et associer le compte
+Active Directory depuis QERP. Installation : `docs/guides/installer-connexion-windows.md`.
+
+- **Connexion** : `POST /auth/v1/session-login` (Kerberos / SPNEGO, RFC 4559). Le ticket est vérifié avec la clé du service ; aucun mot de passe ne
+  circule. NTLM, comptes d'ordinateur et de service refusés ; un ticket ne sert qu'une fois. L'en-tête `X-QERP-Login` empêche une page d'un autre
+  site d'ouvrir une session.
+- **Qui est-ce** : la personne est relue dans l'annuaire à chaque connexion, dans le domaine du ticket, puis reconnue par son identifiant
+  permanent. Dans Active Directory, le numéro du compte inscrit dans le ticket (PAC) doit être celui de la fiche (`objectSid`) : un nom peut être
+  emprunté, pas un SID. La signature du contrôleur de domaine sur ce numéro est vérifiée avec la clé AES du service. Ticket sans PAC, ou sans
+  signature valable : refusé.
+- **Ce qui ne change pas** : double authentification, suspension, inactivité, groupe exigé, journal (`login_session`). L'écran verrouillé
+  demande toujours un mot de passe. Un mot de passe provisoire à remplacer ne gêne pas cette connexion.
+- **Association** (administrateur, qui confirme avec son mot de passe) : à un membre, qui **garde** son mot de passe QERP et reçoit un courriel ; ou
+  comme nouveau membre, sans mot de passe QERP, jamais administrateur. Un administrateur rattache son propre compte lui-même (§ 2 sexies).
+- **Départs** : une personne coupée par l'annuaire le reste si l'annuaire est arrêté puis remis en marche, mot de passe QERP compris. Pour lui
+  rendre l'accès sans l'annuaire : « Détacher ».
+- **Réglages** : `QERP_IDENTITY_KERBEROS_KEYTAB`, `_PRINCIPAL`, `_REALMS` (par société s'il y en a plusieurs).
+
+Tests : `SessionWindowsIT` (vrai serveur Kerberos en mémoire), `TicketPacTest`, `SessionLogin.test.tsx`. **Essayé le 1er janvier 2027 contre un
+contrôleur de domaine Samba 4.19** (compatible Active Directory) : annuaire chiffré, objectGUID, groupe imbriqué, PAC, compte désactivé, nom
+emprunté. **Pas essayé** : un vrai Windows Server, ni l'échange automatique fait par Edge, Chrome ou Firefox (`curl` a présenté le ticket).
+
 ## 2 quinquies. Courriels de compte et protections du navigateur (V730, lot E, 1er janvier 2027)
 
 **Courriels (sur site).** Actifs dès que `QERP_SMTP_*` et l'adresse publique `QERP_PUBLIC_URL` sont réglés (à défaut, la première
@@ -177,3 +260,4 @@ changements de mot de passe faits entre-temps sont repris).
 
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.
+  Étapes 1, 2 et 2 bis faites (§ 2 quater, 2 sexies et 2 septies). À suivre : SSO (Microsoft, Google, SAML), puis clés d'accès.

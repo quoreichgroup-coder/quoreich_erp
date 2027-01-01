@@ -528,6 +528,18 @@
       "security_policy_relaxed": {
         "title": "Règle de sécurité assouplie par {{name}}",
         "message": "Un contrôle d'accès de la société vient d'être arrêté."
+      },
+      "security_directory_missing": {
+        "title": "Annuaire de l’entreprise à vérifier",
+        "message": "{{name}} : la plupart des membres n’y sont plus trouvés. Personne n’a été coupé. Vérifiez la base de recherche, le groupe exigé et le compte de lecture."
+      },
+      "security_directory_last_admin": {
+        "title": "Dernier administrateur absent de l’annuaire",
+        "message": "{{name}} : le dernier administrateur actif n’y a plus accès. Son accès à QERP est gardé. Nommez un autre administrateur."
+      },
+      "security_member_associated": {
+        "title": "Membre associé à l’annuaire",
+        "message": "{{name}} peut maintenant entrer avec un compte d’entreprise, associé par un administrateur."
       }
     }
   },

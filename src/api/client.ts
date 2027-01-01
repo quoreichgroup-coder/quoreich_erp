@@ -64,8 +64,9 @@ async function authorizedFetch(path: string, init: RequestInit = {}): Promise<Re
     let key: string | undefined;
     let params: unknown;
     try {
-      const body = (await response.json()) as { error?: string; status?: number; path?: string; code?: string; key?: string; params?: unknown };
-      code = body.code;
+      const body = (await response.json()) as { error?: string; status?: number; path?: string; code?: string; error_code?: string; msg?: string; key?: string; params?: unknown };
+      // Serveur d'identité : « code » y est le statut HTTP, le motif est dans « error_code ».
+      code = body.error_code ?? body.code;
       key = typeof body.key === "string" ? body.key : undefined;
       params = body.params;
       // Seuls les refus rédigés par l'API ({"error": "…"}) sont affichés tels quels. Le corps

@@ -15,6 +15,7 @@ import {
   useRenameMember, useRevokeRole, useSetRolePermissions, useUpdateRole,
 } from "@/hooks/use-authorizations";
 import { AUDIT_LABELS, MODULE_LABELS, catalogByModule, isLastAdmin, type Authorizations, type Role } from "@/lib/authorizations";
+import { useOwnDirectory } from "@/lib/directory";
 import { useCreateInvitation, useInvitations, useRevokeInvitation } from "@/hooks/use-invitations";
 import { INVITATION_STATUS_LABELS, invitationStatus, sortInvitations } from "@/lib/invitations";
 
@@ -427,6 +428,7 @@ function AuditTab() {
 function InvitationsTab({ view }: { view: Authorizations }) {
   const { t } = useTranslation("platform");
   const invitations = useInvitations(true);
+  const directory = (useOwnDirectory().data?.connections.length ?? 0) > 0;
   const create = useCreateInvitation();
   const revoke = useRevokeInvitation();
   const assignable = useMemo(() => view.roles.filter((r) => !r.needsReview), [view.roles]);
@@ -453,6 +455,8 @@ function InvitationsTab({ view }: { view: Authorizations }) {
         <p className="text-xs text-muted-foreground max-w-3xl">
           {t("authorizations.invitations_help")}
         </p>
+        {directory && <p className="max-w-3xl text-xs text-muted-foreground">{t("authorizations.from_directory")}{" "}
+          <a className="font-medium text-primary underline" href="/settings?tab=security">{t("authorizations.from_directory_link")}</a></p>}
         <div className="flex flex-wrap items-end gap-3">
           <label className="text-xs space-y-1">
             <span className="block text-muted-foreground">{t("authorizations.initial_role")}</span>

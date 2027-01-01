@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "730";
+  private static final String DERNIERE_MIGRATION = "750";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -230,6 +230,7 @@ class SchemaMigrationIT {
           "crm_settings",
           "crm_list_values", // V710 — listes du CRM par société
           "crm_customer_proposals", // V713 — clients proposés par le CRM
+          "crm_cards", // V714 — carte de visite de chaque membre
           // V565 et V566 — Downtime : durées acceptées et rapports officiels.
           "downtime_stop_reviews", "downtime_reports", "downtime_report_versions", "downtime_report_shifts",
           // V340 — registre transverse des numérotations, pièces de stock numérotées.
@@ -496,6 +497,7 @@ class SchemaMigrationIT {
           "crm_settings_get", "crm_settings_save", "crm_opportunities_read", "crm_opportunity_save", "crm_opportunities_bulk", "crm_opportunity_reopen",
           "crm_list_defaults", "crm_list_rows", "crm_lists_get", "crm_list_save", // V710
           "crm_customer_propose", "crm_customer_proposals_read", "crm_customer_decide", "crm_contacts_merge", "crm_contact_anonymize", // V713
+          "crm_card_read", "crm_card_save", // V714
           // V600 — totaux du tableau de bord et du cockpit, additionnés par la base.
           "pilotage_totals",
           // V575 — fonctionnalités activables et notes personnelles (tables dans des schémas fermés).
@@ -541,6 +543,8 @@ class SchemaMigrationIT {
           "landed_cost_estimate", "supplier_overview", // V623
           "mfa_status", "mfa_generate_recovery_codes", "mfa_use_recovery_code", "mfa_disable", "mfa_admin_reset", "security_settings", "set_mfa_policy", // V701
           "session_touch", "account_sessions", "account_close_sessions", "member_suspend", "member_reactivate", "member_close_sessions", "set_idle_timeout", "set_security_alerts", "security_log", "guard_role_assignment_update", // V702
+          "enterprise_connections", "enterprise_connection_create", "enterprise_connection_delete", // V720
+          "enterprise_connection_enable", "enterprise_members", // V740
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614
@@ -1147,6 +1151,7 @@ class SchemaMigrationIT {
           "crm_settings/crm_settings_select", "crm_settings/crm_settings_insert", "crm_settings/crm_settings_update", // V620
           "crm_list_values/crm_list_values_select", // V710
           "crm_customer_proposals/crm_customer_proposals_select", // V713
+          "crm_cards/crm_cards_select", // V714
           "production_signals/Lecture société", // V556
           // V372 — sites.
           "sites/Lecture société", "sites/Paramétrage habilité",

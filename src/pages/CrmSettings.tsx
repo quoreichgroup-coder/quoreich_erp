@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/PageHeader";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
 import { useState } from "react";
+import { CrmCardsCard } from "@/components/crm/CrmCardsCard";
 import { CrmListsCard } from "@/components/crm/CrmListsCard";
 import { CrmRulesCard } from "@/components/crm/CrmRulesCard";
 import { TeamMemberSelect } from "@/components/crm/TeamMemberSelect";
@@ -61,6 +62,7 @@ export default function CrmSettings() {
 
         <CrmRulesCard />
         <CrmListsCard />
+        <CrmCardsCard />
 
         <Card>
           <CardHeader className="py-2"><CardTitle className="text-xs">{tr("crm:settings.grant_revoke")}</CardTitle></CardHeader>
