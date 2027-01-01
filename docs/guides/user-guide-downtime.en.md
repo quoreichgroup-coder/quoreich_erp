@@ -10,7 +10,7 @@ The module shows when a machine ran, when it stopped, and why. Indicators are **
 | Chef de quart (shift lead) | Also: correct stop times, withdraw a wrong check, approve or return a shift |
 | Responsable des arrêts (downtime manager) | Also: lines, stop points, reasons, shifts and rules; reopen an approved shift; publish or withdraw an official report |
 
-Assign these roles in Settings → Roles and permissions. To create a maintenance notification, add a Maintenance role.
+Assign these roles in Settings → Roles and permissions. Telling Maintenance needs no extra role. Opening the notification or the order needs a Maintenance role.
 
 ## Set up (once)
 
@@ -18,7 +18,7 @@ In **Downtime → Master data**, in this order:
 
 1. **Lines**: for example "Primary crushing", on one site.
 2. **Stop points**: the machine you follow, its work center and its equipment. Tick the bottleneck box if stopping it stops the line.
-3. **Reasons**: click "Suggest a starting list", then adapt it.
+3. **Reasons**: click "Suggest a starting list", then adapt it. Tick the breakdown box for machine failures.
 4. **Shifts**: site hours and breaks.
 
 "Valid from" suggests today. A past date is allowed: past shifts without a check will count as "without proof".
@@ -57,8 +57,29 @@ A duration to check blocks the official report, never the shift approval.
 
 ## Tell Maintenance
 
-In the stop, click "Create a notification". Tick **"This is a breakdown"** only if the machine broke down: the notification starts at the stop time.
-Maintenance records the end of the breakdown. If a notification already exists, link it. The links open the notification and the order.
+**A notification tells Maintenance. It never starts any work**: they decide to qualify it, reject it or create an order.
+
+When the reason is a breakdown, the class of the machine decides:
+
+| Class of the machine | At first |
+|---|---|
+| A · High | The notification leaves by itself after 10 minutes of stop (checked every 10 minutes) |
+| B · Medium | The screen suggests it |
+| C · Low | No notification |
+| Not classified | The screen suggests it |
+
+- **Tell them now**: tick the box when you report the stop, or use the button in the stop.
+- **A notification already exists**: an open breakdown on the same machine is reused. Otherwise, link it in the notification tab.
+- **The machine restarts**: the "breakdown is over" box is ticked. Untick it if the machine runs but is still faulty.
+- **False alarm**: withdraw the notification with a reason. It does not come back for this stop.
+- **Restart entered by mistake**: undo the restart with a reason. The stop and the breakdown reopen.
+- **Corrected times**: the notification follows, as long as Maintenance has not handled it.
+
+**Control → Gaps with Maintenance** names what the stop and its notification do not say the same way, and what to do. It also names the machines without a class.
+
+**Settings → Maintenance notifications** changes the rule of each class, the waiting time and the tolerances. The class is set in Maintenance: equipment sheet → "Assess criticality".
+
+**Cancel a stop**: each person cancels their own. The shift lead cancels those of others.
 
 ## Read availability
 

@@ -14426,105 +14426,6 @@
         }
       }
     },
-    "/api/v1/inventory/counts" : {
-      "get" : {
-        "tags" : [ "Stocks" ],
-        "summary" : "Inventaires, avec l'entrepôt",
-        "operationId" : "listInventoryCounts",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      },
-      "post" : {
-        "tags" : [ "Stocks" ],
-        "summary" : "Créer un inventaire en brouillon (droit inventory.count)",
-        "operationId" : "createInventoryCount",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "type" : "object",
-                "additionalProperties" : { }
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "description" : "Created",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JsonNode"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Jeton absent, expiré ou invalide.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "properties" : {
-                    "error" : { }
-                  },
-                  "required" : [ "error" ]
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/inventory/bins" : {
       "get" : {
         "tags" : [ "warehouse-bins-controller" ],
@@ -38738,6 +38639,51 @@
             "format" : "uuid"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/inventory/counts" : {
+      "get" : {
+        "tags" : [ "Stocks" ],
+        "summary" : "Inventaires, avec l'entrepôt",
+        "operationId" : "listInventoryCounts",
         "responses" : {
           "200" : {
             "description" : "OK",

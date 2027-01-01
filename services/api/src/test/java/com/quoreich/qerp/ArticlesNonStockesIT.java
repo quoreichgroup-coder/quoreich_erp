@@ -115,15 +115,18 @@ class ArticlesNonStockesIT {
     owner("INSERT INTO item_replenishment_rules (tenant_id, item_id, method, reorder_point, order_qty) VALUES ('" + T + "', '" + STK + "', 'reorder_point', 1, 1)");
     assertThatThrownBy(() -> asUser("UPDATE items SET item_type = 'non_stock' WHERE id = '" + STK + "' RETURNING id::text"))
         .hasMessageContaining("réapprovisionnement");
-    owner("DELETE FROM item_replenishment_rules WHERE item_id = '" + STK + "'");
+    // V743 : la fiche garde le seuil de la règle supprimée ; il s'efface avec elle avant de changer le type.
+    owner("DELETE FROM item_replenishment_rules WHERE item_id = '" + STK + "'; UPDATE items SET reorder_level = 0, safety_stock = 0 WHERE id = '" + STK + "'");
     owner("INSERT INTO warehouses (id, tenant_id, code, name) VALUES ('00000000-0000-0000-0000-0000000c1140', '" + T + "', 'DEP2', 'Depot 2');"
         + "INSERT INTO item_locations (tenant_id, item_id, warehouse_id, quantity_on_hand) VALUES ('" + T + "', '" + STK + "', '" + WH + "', 5),"
         + " ('" + T + "', '" + STK + "', '00000000-0000-0000-0000-0000000c1140', -5)");
     assertThatThrownBy(() -> asUser("UPDATE items SET item_type = 'service' WHERE id = '" + STK + "' RETURNING id::text"))
         .as("stock global nul mais quantites restantes dans les depots").hasMessageContaining("soldé");
     owner("DELETE FROM item_locations WHERE item_id = '" + STK + "'");
-    assertThatThrownBy(() -> asUser("INSERT INTO item_locations (tenant_id, item_id, warehouse_id, quantity_on_hand) VALUES ('" + T + "', '" + SVC + "', '" + WH + "', 1) RETURNING item_id::text"))
-        .as("pas de stock de service par ecriture directe en depot").hasMessageContaining("non stocké");
+    // V740 : aucune écriture directe pour un utilisateur ; la garde tient aussi pour le propriétaire de la base.
+    String direct = "INSERT INTO item_locations (tenant_id, item_id, warehouse_id, quantity_on_hand) VALUES ('" + T + "', '" + SVC + "', '" + WH + "', 1)";
+    assertThatThrownBy(() -> asUser(direct + " RETURNING item_id::text")).hasMessageContaining("permission denied");
+    assertThatThrownBy(() -> owner(direct)).as("pas de stock de service par ecriture directe en depot").hasStackTraceContaining("non stocké");
 
     // Service à 30 % et 4 cartouches : un seul mouvement de stock, celui de l'article stocké.
     recevoir("00000000-0000-0000-0000-0000000e1140", "0.3", "4");

@@ -28,6 +28,7 @@ export function ProcurementControlSettings() {
   const [inclReq, setInclReq] = useState(true);
   const [inclRes, setInclRes] = useState(true);
   const [inclProd, setInclProd] = useState(true);
+  const [inclQuality, setInclQuality] = useState(true);
   const [serviceSecond, setServiceSecond] = useState(false);
 
   // Copie des réglages dans le formulaire une seule fois par ligne : une relecture en arrière-plan
@@ -42,6 +43,7 @@ export function ProcurementControlSettings() {
     setInclReq(s.replenishment_include_requisitions ?? true);
     setInclRes(s.replenishment_include_reservations ?? true);
     setInclProd(s.replenishment_include_production ?? true);
+    setInclQuality(s.replenishment_include_quality ?? true);
     setGrni(s.grni_on_receipt ?? false);
     setReceiptControl(s.uninvoiced_receipt_control ?? "warning");
     setImportControl(s.import_cost_close_control ?? "warning");
@@ -109,6 +111,7 @@ export function ProcurementControlSettings() {
           t("controls.reserves_stock_promised_customers_before"), inclRes, setInclRes)}
         {row("set-prod", t("controls.projected_stock_include_released_production"),
           t("controls.adds_expected_products_reserves_components"), inclProd, setInclProd)}
+        {row("set-quality", t("controls.projected_stock_include_quality"), t("controls.projected_stock_include_quality_help"), inclQuality, setInclQuality)}
         {row("set-grni", t("controls.post_receipts_as_goods_received"),
           t("controls.receipt_purchases_408_order_price"), grni, setGrni)}
         {choice("set-uninvoiced", t("controls.uninvoiced_receipts"), t("controls.uninvoiced_receipts_help"), receiptControl, setReceiptControl, levels)}
@@ -121,7 +124,7 @@ export function ProcurementControlSettings() {
         {canEdit && (
           <Button size="sm" disabled={!!error || update.isPending || !s?.id} onClick={() => update.mutate({
             id: s.id, bank_control_methods: methods, followup_grace_days: g, default_lead_time_days: l,
-            replenishment_include_requisitions: inclReq, replenishment_include_reservations: inclRes, replenishment_include_production: inclProd, grni_on_receipt: grni,
+            replenishment_include_requisitions: inclReq, replenishment_include_reservations: inclRes, replenishment_include_production: inclProd, replenishment_include_quality: inclQuality, grni_on_receipt: grni,
             uninvoiced_receipt_control: receiptControl, import_cost_close_control: importControl, receipt_rate_basis: rateBasis,
             service_acceptance_second_person: serviceSecond,
           })}>{t("common:actions.save")}</Button>

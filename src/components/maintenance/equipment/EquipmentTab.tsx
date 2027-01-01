@@ -22,7 +22,7 @@ import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { FieldSelect, formatDate, formatHours } from "@/components/maintenance/MaintenanceCommon";
 import { useMaintenanceEquipment, useMaintenanceRead } from "@/hooks/use-maintenance";
 import {
-  CRITICALITY_LABEL, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
+  CRITICALITY_LABEL, criticalityLabel, NOTIFICATION_STATUS_LABEL, ORDER_STATUS_LABEL, TECHNICAL_STATUS_LABEL, characteristicInput, characteristicText,
   type MaintenanceEngineering, type MaintenanceEquipment, type MaintenanceEquipmentDetail, type MaintenanceSetup,
   personName,
 } from "@/lib/maintenance";
@@ -67,7 +67,7 @@ export function EquipmentTab({ tenantId, setup }: { tenantId: string; setup: Mai
     { key: "code", label: tr("maintenance:master_data.code"), text: (e) => e.code, cellClassName: "font-mono text-xs", cell: (e) => <>{e.code}</> },
     { key: "name", label: tr("maintenance:master_data.designation"), kind: "primary", text: (e) => e.name, cell: (e) => <>{e.name}{e.asset_code && <div className="text-xs text-muted-foreground">{tr("maintenance:master_data.immobilisation")} {e.asset_code}</div>}</> },
     { key: "location", label: tr("maintenance:master_data.emplacement_fonctionnel"), text: (e) => e.functional_location_id ? locationName(e.functional_location_id) : "", cell: (e) => <>{locationName(e.functional_location_id)}</> },
-    { key: "criticality", label: tr("maintenance:master_data.criticite"), filter: "values", text: (e) => e.criticality ? CRITICALITY_LABEL[e.criticality] : "", cell: (e) => <>{e.criticality ? CRITICALITY_LABEL[e.criticality] : "—"}</> },
+    { key: "criticality", label: tr("maintenance:master_data.criticite"), filter: "values", text: (e) => criticalityLabel(e.criticality) },
     { key: "status", label: tr("maintenance:master_data.statut_technique"), filter: "values", text: (e) => e.technical_status ? STATUS_LABEL[e.technical_status] : tr("maintenance:master_data.non_decrit"), cell: (e) => <>{e.technical_status ? <MaintenanceStatus status={e.technical_status} label={STATUS_LABEL[e.technical_status]} /> : tr("maintenance:master_data.non_decrit")}</> },
     { key: "actions", label: tr("maintenance:master_data.actions"), kind: "actions", pin: "end", headClassName: "text-right", cellClassName: "text-right", cell: (e) => <><div className="flex flex-wrap justify-end gap-1 max-md:justify-start">
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={() => setEditing(e)}>{tr("maintenance:master_data.decrire")}</Button>
@@ -152,7 +152,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
     .map((x) => (engineering?.characteristics ?? []).find((c) => c.id === x.characteristic_id)?.code).filter(Boolean) as string[]);
   const [location, setLocation] = useState(equipment.functional_location_id ?? "");
   const [parent, setParent] = useState(equipment.parent_equipment_id ?? "");
-  const [criticality, setCriticality] = useState<string>(equipment.criticality ?? "medium");
+  const [criticality, setCriticality] = useState<string>(equipment.criticality ?? "");
   const [status, setStatus] = useState(equipment.technical_status ?? "in_service");
   // D-B (gel du 20/12/2026) : section reprise sur chaque nouvel ordre de l'équipement.
   const analytics = useAnalyticsSetup();
@@ -164,7 +164,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
   return <SidePanel busy={busy} onClose={onClose} title={<>{equipment.code} — {equipment.name}</>}
     footer={<Button disabled={busy} onClick={() => onSubmit({
           equipment_id: equipment.id, expected_version: equipment.object_version, functional_location_id: location || null,
-          parent_equipment_id: parent || null, criticality, technical_status: status, class_id: classId || null,
+          parent_equipment_id: parent || null, criticality: criticality || null, technical_status: status, class_id: classId || null,
           analytic_value_id: section || null,
           ...(classId ? { characteristics: Object.fromEntries([...classCodes].map((code) => [code, characteristicInput(values[code] ?? "")])) } : {}),
         })}>{tr("maintenance:master_data.enregistrer")}</Button>}>
@@ -173,7 +173,7 @@ function ObjectDialog({ setup, equipment, busy, onClose, onSubmit, engineering, 
     <FieldSelect id="eam-object-parent" label={tr("maintenance:master_data.equipement_parent")} value={parent} onChange={setParent} placeholder="—"
       options={parents.map((e) => ({ value: e.id, label: `${e.code} — ${e.name}` }))} />
     <ObjectClassFields engineering={engineering} classId={classId} onClassChange={setClassId} values={values} onValuesChange={setValues} />
-    <FieldSelect id="eam-object-criticality" label={tr("maintenance:master_data.criticite")} value={criticality} onChange={setCriticality}
+    <FieldSelect id="eam-object-criticality" label={tr("maintenance:master_data.criticite")} value={criticality} onChange={setCriticality} placeholder={criticalityLabel(null)}
       disabled={Boolean(detail?.assessment)} options={Object.entries(CRITICALITY_LABEL).map(([value, label]) => ({ value, label }))} />
     {detail?.assessment && <p className="text-xs text-muted-foreground">{tr("maintenance:reliability.assessed_locked")}</p>}
     <FieldSelect id="eam-object-status" label={tr("maintenance:master_data.statut_technique")} value={status} onChange={setStatus}

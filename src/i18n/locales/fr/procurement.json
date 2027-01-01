@@ -128,7 +128,9 @@
     "receipt_rate": "Cours des réceptions en devise",
     "receipt_rate_help": "Valeur du stock et des factures non parvenues. S'applique aux prochaines réceptions.",
     "receipt_rate_receipt": "Cours du jour de réception",
-    "receipt_rate_order": "Cours de la commande"
+    "receipt_rate_order": "Cours de la commande",
+    "projected_stock_include_quality": "Le stock projeté compte le stock en contrôle qualité",
+    "projected_stock_include_quality_help": "Évite de recommander un article déjà reçu et en attente de contrôle."
   },
   "customs": {
     "category_pct": "Catégorie ({{inherited}} %)",

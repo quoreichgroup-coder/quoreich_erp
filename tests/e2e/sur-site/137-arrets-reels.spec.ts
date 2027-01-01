@@ -106,8 +106,8 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await d.getByRole("button", { name: "Enregistrer les motifs" }).click();
   await expect(page.getByText("Motifs enregistrés").first()).toBeVisible();
   await expect(d.getByLabel("Motif 2", { exact: true })).toHaveValue("");
-  await d.getByRole("button", { name: "Créer un avis" }).click();
-  await expect(d.getByRole("button", { name: "Délier" })).toBeVisible();
+  await d.getByRole("button", { name: "Prévenir la Maintenance" }).first().click();
+  await expect(d.getByRole("button", { name: "Retirer l'avis" })).toBeVisible();
   await d.getByRole("tab", { name: "Pièces jointes" }).click();
   await d.getByTestId("attachments").locator("input[type=file]").setInputFiles({ name: "machoire.png", mimeType: "image/png",
     buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
@@ -124,7 +124,7 @@ test("arrêt réel : déclarer, reprendre, qualifier, relier et exporter", async
   await expect(principal).toContainText("Clos");
   await principal.getByRole("button").click();
   await expect(d.getByLabel("Motif 1", { exact: true })).not.toHaveValue("");
-  await expect(d.getByRole("button", { name: "Délier" })).toBeVisible();
+  await expect(d.getByRole("button", { name: "Retirer l'avis" })).toBeVisible();
   await d.getByRole("tab", { name: "Pièces jointes" }).click();
   await expect(d.getByTestId("attachment-row")).toHaveCount(1);
   await d.getByRole("tab", { name: /Temps par quart/ }).click();

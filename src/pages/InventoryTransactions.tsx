@@ -304,6 +304,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
           {entry.chosen && entry.base !== null && qty && <p className="text-xs text-muted-foreground" data-testid="entry-unit-base">
             {tr("inventory:transactions.base_cost", { qty: fmt(entry.base), unit: item?.unit ?? "", entry: entry.chosen.unit?.code ?? "" })}</p>}
           {locations.isError && <Button variant="outline" onClick={() => void locations.refetch()}>{tr("inventory:transactions.reload_loc")}</Button>}
+          {item && q > 0 && !num(cost) && !Number(item.average_cost ?? 0) && <p className="rounded-md border border-warning bg-warning/10 p-2 text-xs" role="note" data-testid="adj-zero-cost">{tr("inventory:transactions.zero_cost")}</p>}
           {error && (itemId || qty || reason) && <p className="text-xs text-destructive" role="alert">{error}</p>}
         </div>
         <DialogFooter>

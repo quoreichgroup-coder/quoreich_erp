@@ -394,7 +394,7 @@ SELECT qerp_module_internal.patch_function('public.downtime_stop(text,jsonb)'::r
     ELSIF _action=''withdraw_notice'' THEN
       _note := nullif(btrim(_data->>''reason''),'''');
       IF _note IS NULL OR length(_note)>500 THEN RAISE EXCEPTION ''Motif du retrait requis (500 caractères au plus)'' USING ERRCODE=''22023''; END IF;
-      IF stop.notification_id IS NULL AND stop.notice_error IS NULL AND qerp_module_internal.dt_notice_gap(t,stop.id) IS DISTINCT FROM ''missing'' THEN RAISE EXCEPTION ''L''''arrêt % ne porte pas d''''avis'',stop.number USING ERRCODE=''22023''; END IF;
+      IF stop.notification_id IS NULL AND stop.notice_error IS NULL AND coalesce(qerp_module_internal.dt_notice_gap(t,stop.id),'''') NOT IN (''missing'',''waiting'') THEN RAISE EXCEPTION ''L''''arrêt % ne porte pas d''''avis'',stop.number USING ERRCODE=''22023''; END IF;
       PERFORM qerp_module_internal.dt_drop_notice(t,stop.id,_note);
       UPDATE public.downtime_stops SET notification_id=NULL,notice_origin=NULL,notice_error=NULL,notice_waived=true WHERE tenant_id=t AND id=stop.id;
 

@@ -148,7 +148,8 @@
       "limitedTo": "Limited to",
       "calendar": "Calendar",
       "schedule": "Hours",
-      "presence": "Presence without breaks"
+      "presence": "Presence without breaks",
+      "breakdown": "Breakdown"
     },
     "fields": {
       "code": "Code",
@@ -168,17 +169,19 @@
       "end_time": "End",
       "calendar_id": "Working days",
       "breaks": "Breaks",
-      "line_from": "Change valid from"
+      "line_from": "Change valid from",
+      "breakdown": "This reason is a breakdown"
     },
     "pastWarning": "Past date: since {{day}}, shifts without a check will count as time without proof.",
-    "lineFromHelp": "Before this date, the point keeps its former line and bottleneck setting.",
+    "lineFromHelp": "Before this date, the point keeps its former line, machine and bottleneck setting.",
     "breaksExample": "12:00-12:30, 15:00-15:10",
     "enable": "Reactivate",
     "disable": "Deactivate",
     "enableAsk_one": "Reactivate {{count}} record?",
     "enableAsk_other": "Reactivate {{count}} records?",
     "disableAsk_one": "Deactivate {{count}} record?",
-    "disableAsk_other": "Deactivate {{count}} records?"
+    "disableAsk_other": "Deactivate {{count}} records?",
+    "breakdownHelp": "A breakdown can notify Maintenance."
   },
   "rules": {
     "minor_stop_minutes": "Minor stop: up to (minutes)",
@@ -194,7 +197,8 @@
       "calculation": "Calculation",
       "entry": "Data entry",
       "approval": "Approval and publication",
-      "alerts": "Alerts"
+      "alerts": "Alerts",
+      "maintenance": "Maintenance notifications"
     },
     "alertsHelp": "Alerts appear in the bell at the top of the screen. They close by themselves when the work is done. A scheduled stop raises no alert.",
     "alert_open_stop_hours": "Stop still open after (hours)",
@@ -216,7 +220,17 @@
     "oeeHelp": "Performance, Quality and OEE come from Production confirmations. They stay provisional: neither the approved shift nor the official report contains them.",
     "oeeTimes": "Production does not require start and end times: a confirmation without times makes OEE incomplete.",
     "oeeProduction": "The Production module is inactive: OEE cannot be calculated.",
-    "toProduction": "Open Production settings"
+    "toProduction": "Open Production settings",
+    "cancel_own_only": "People cancel only their own stops, unless they have the correction right",
+    "maintenanceHelp": "When a machine breaks down, its class decides on the notification. A notification informs Maintenance; it never starts work.",
+    "notice": {
+      "auto": "Automatic notification",
+      "propose": "Suggested notification",
+      "none": "Nothing"
+    },
+    "notice_delay_minutes": "Wait before the notification (minutes of stop)",
+    "notice_gap_minutes": "Accepted time difference with the notification (minutes)",
+    "notice_link_hours": "Reuse a breakdown opened less than (hours) ago"
   },
   "stops": {
     "title": "Stop register",
@@ -257,8 +271,6 @@
     "noEquipment": "This point has no equipment: set it in Master data to link a notification.",
     "existingNotice": "Notifications for this equipment",
     "link": "Link notification",
-    "unlink": "Unlink",
-    "createNotice": "Create a notification",
     "cancelStop": "Cancel the stop",
     "shifts": "Time per shift",
     "offShift": "Outside shifts",
@@ -291,7 +303,11 @@
       "link_notice": "Notification linked or unlinked",
       "create_notice": "Notification created",
       "correct": "Times corrected",
-      "accept_duration": "Duration accepted"
+      "accept_duration": "Duration accepted",
+      "undo_resume": "Restart undone",
+      "notify_maintenance": "Maintenance notified",
+      "end_breakdown": "Breakdown end given",
+      "withdraw_notice": "Notification withdrawn or unlinked"
     },
     "correct": "Correct the times",
     "correctReason": "Correction reason",
@@ -299,7 +315,6 @@
     "order": "Order {{number}}",
     "breakdownNow": "breakdown during this stop",
     "asBreakdown": "This is a breakdown: the notification starts at the stop time",
-    "cannotNotify": "You need the Maintenance right to create a notification.",
     "details": "Details",
     "files": "Attachments",
     "document": "Stop sheet",
@@ -308,7 +323,13 @@
     "longDuration": "Duration to check: {{duration}}. Correct the times, or accept the duration if it is right.",
     "acceptDuration": "Accept the duration",
     "acceptHelp": "The duration will be quoted in the official report, with your name and this reason.",
-    "durationAccepted": "Duration accepted by {{name}} on {{at}}: {{reason}}"
+    "durationAccepted": "Duration accepted by {{name}} on {{at}}: {{reason}}",
+    "searchPoint": "Find a stop point",
+    "searchPointHint": "Code, name, line or equipment",
+    "matches_one": "{{count}} point found",
+    "matches_other": "{{count}} points found",
+    "undoResume": "Undo the restart",
+    "undoHelp": "The stop is open again, as if the machine had not restarted. The reason stays in the history."
   },
   "report": {
     "title": "Downtime indicators",
@@ -544,7 +565,6 @@
     "correct": "Times corrected",
     "cancel": "Stop cancelled",
     "link_notice": "Notification linked or unlinked",
-    "create_notice": "Notification created",
     "confirm_running": "Running confirmed",
     "withdraw_check": "Check withdrawn",
     "save_notes": "Instructions saved",
@@ -563,7 +583,11 @@
     "bulkAcknowledge": "shift(s) acknowledged",
     "accept_duration": "Duration accepted",
     "publish": "Report published",
-    "withdraw": "Report withdrawn"
+    "withdraw": "Report withdrawn",
+    "undo_resume": "Stop reopened",
+    "notify_maintenance": "Maintenance notified",
+    "end_breakdown": "Breakdown end given",
+    "withdraw_notice": "Notification withdrawn or unlinked"
   },
   "control": {
     "nav": "Downtime checks",
@@ -743,5 +767,101 @@
     "noIssue": "Nothing to correct for OEE.",
     "toOrders": "See the orders",
     "daysHelp": "Daily OEE is that of the lines, or of the chosen point."
+  },
+  "notice": {
+    "machine": "Machine {{code}}, {{class}}.",
+    "classes": {
+      "high": "class A (high)",
+      "medium": "class B (medium)",
+      "low": "class C (low)",
+      "none": "not classified"
+    },
+    "short": {
+      "high": "A",
+      "medium": "B",
+      "low": "C",
+      "none": "not classified"
+    },
+    "now": "This is a breakdown: notify Maintenance now",
+    "send": "Notify Maintenance",
+    "auto_one": "Critical machine: a notification is sent automatically after {{count}} minute of stop. It starts no work.",
+    "auto_other": "Critical machine: a notification is sent automatically after {{count}} minutes of stop. It starts no work.",
+    "auto_zero": "Critical machine: a notification is sent automatically. It starts no work.",
+    "noOrder": "A notification starts no work: Maintenance decides.",
+    "giveEnd": "Give the breakdown end",
+    "withdraw": "Withdraw the notification",
+    "notNeeded": "No notification needed",
+    "withdrawHelp": "Maintenance has not processed this notification yet: it is rejected with this reason.",
+    "unlinkHelp": "The stop is no longer linked to this notification. Maintenance keeps it and decides what to do.",
+    "notNeededHelp": "The application will no longer suggest a notification for this stop.",
+    "over": "The breakdown is over (notification {{number}})",
+    "ended": "breakdown ended on {{at}}",
+    "stillOn": "breakdown still open",
+    "statuses": {
+      "new": "New",
+      "qualified": "Qualified",
+      "converted": "In a work order",
+      "rejected": "Rejected",
+      "closed": "Closed"
+    },
+    "gaps": {
+      "missing": "Breakdown without a notification: notify Maintenance, or say that none is needed.",
+      "waiting": "A notification will be sent automatically if the stop lasts.",
+      "failed": "The notification was not sent.",
+      "rejected": "Maintenance rejected the notification.",
+      "other_machine": "The notification is about another machine.",
+      "other_period": "The notification and the stop do not overlap in time.",
+      "running": "The stop is a breakdown, but the linked notification reports none.",
+      "not_breakdown": "The reason is no longer a breakdown, but the notification reports one.",
+      "end_missing": "The machine has restarted, but the breakdown is still open in Maintenance.",
+      "hours": "The notification and the stop have different times.",
+      "cancelled_stop": "The stop is cancelled, but its notification is still open."
+    }
+  },
+  "gaps": {
+    "title": "Gaps with Maintenance",
+    "help": "Where a stop and its notification disagree, and machines that Maintenance does not know yet.",
+    "done": "No gap in this period.",
+    "kind": "Gap",
+    "todo": "What to do",
+    "kinds": {
+      "missing": "Breakdown without notification",
+      "failed": "Notification not sent",
+      "rejected": "Notification rejected",
+      "other_machine": "Other machine",
+      "other_period": "Other period",
+      "running": "Notification without breakdown",
+      "not_breakdown": "Reason without breakdown",
+      "end_missing": "Breakdown end missing",
+      "hours": "Different times",
+      "cancelled_stop": "Cancelled stop",
+      "notice_without_stop": "Notification without stop",
+      "no_object": "Machine without Maintenance record",
+      "not_classified": "Machine not classified",
+      "two_points": "Machine on two points"
+    },
+    "fixes": {
+      "missing": "Open the stop and notify Maintenance.",
+      "failed": "Open the stop and try again.",
+      "rejected": "Check the stop reason with Maintenance.",
+      "other_machine": "Withdraw the notification and link the right one.",
+      "other_period": "Correct the times, or withdraw the notification.",
+      "running": "Ask Maintenance to report the breakdown, or link another notification.",
+      "not_breakdown": "Withdraw the notification, or correct the reason.",
+      "end_missing": "Open the stop and give the breakdown end.",
+      "hours": "Correct the stop or the notification.",
+      "cancelled_stop": "Ask Maintenance to close the notification.",
+      "notice_without_stop": "Report the stop if it happened.",
+      "no_object": "The record is created with the first notification; classify the machine in Maintenance.",
+      "not_classified": "Assess its criticality in Maintenance.",
+      "two_points": "Keep one point per machine:"
+    }
+  },
+  "equipment": {
+    "title": "Production stops",
+    "empty": "No stop reported on this machine.",
+    "all": "See all {{n}} stops",
+    "filtered": "Stops of machine {{code}} only.",
+    "clear": "All machines"
   }
 }

@@ -33,8 +33,8 @@ public class StockBatchesController {
     return sql.list("SELECT b.id, b.item_id, b.batch_number, b.production_date, b.expiry_date, b.created_at,"
         + " coalesce((SELECT sum(s.quantity) FROM public.item_batch_stock s WHERE s.batch_id = b.id), 0)::text AS quantity,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = b.item_id) x) AS item,"
-        + " (SELECT to_jsonb(x) FROM (SELECT corrected_at, corrected_by, reason FROM public.stock_batch_corrections WHERE batch_id = b.id"
-        + " ORDER BY corrected_at DESC LIMIT 1) x) AS correction"
+        + " (SELECT to_jsonb(x) FROM (SELECT created_at, created_by_name, reason FROM public.stock_batch_corrections WHERE batch_id = b.id"
+        + " ORDER BY id DESC LIMIT 1) x) AS correction"
         + " FROM public.stock_batches b WHERE (?::uuid IS NULL OR b.item_id = ?::uuid)"
         + " ORDER BY b.expiry_date NULLS LAST, b.created_at DESC LIMIT 2000", i, i);
   }

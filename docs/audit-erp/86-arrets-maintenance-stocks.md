@@ -123,3 +123,27 @@ Les décisions 1 à 8 suffisent pour les étapes 1 à 3. Les décisions 9 à 12 
 - Campagne d'inventaire, sortie de production, sortie et retour de pièces de maintenance : code lu, non rejoués.
 - Les points T1 à T14 de l'audit 74 n'ont pas été rejoués un par un.
 - Les fonctions ont été appelées directement, pas par les écrans.
+
+## 10. Ce qui est codé (V740 à V744)
+
+Accord du propriétaire le 01/01/2027 : choix 1 à 12 acceptés. Branche `module/arrets-lien-maintenance`. Ni publié, ni déployé.
+
+| Migration | Contenu |
+|---|---|
+| V740 | Quantités par dépôt et lots fermés à l'écriture directe ; correction d'un lot avec motif et trace ; un dépôt en stock ne se désactive pas ; quantités et coûts lisibles avec un rôle |
+| V741 | Classes A, B, C et « Non classée » ; fiche technique créée au premier avis ; priorité par classe ; alerte de panne ; rouvrir un avis ; panne encore ouverte signalée à la clôture ; déclassement refusé avec une panne ouverte |
+| V742 | Motif « panne » ; règle d'avis par classe ; avis envoyé au moment voulu ; écarts entre arrêt et avis ; retrait et annulation de reprise ; machine du point datée |
+| V743 | Un seul calcul du disponible et du seuil ; alertes de stock ; pièces critiques ; unité du parc protégée ; classe ABC calculée ; campagnes dans les écarts |
+| V744 | MTTR, MTBF et disponibilité sur les totaux |
+
+**Un avis n'est jamais une intervention** : aucune de ces migrations ne crée ni ne libère un ordre.
+
+**À savoir**
+
+- Une machine « moyenne » jamais évaluée devient « Non classée ». L'ancienne valeur venait du remplissage automatique.
+- Le stock bloqué et le stock périmé d'un même article ne s'additionnent pas : la plus grande des deux quantités est retirée.
+- La fiche d'un article garde le seuil d'une règle supprimée.
+
+**Laissé de côté** : M-18, S-18, S-22, S-26.
+
+Preuves : `DowntimeAvisSelonClasseIT`, `StocksAlertesIT`, tests des écrans, parcours `173-arrets-maintenance-stocks`.

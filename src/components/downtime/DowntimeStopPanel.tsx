@@ -14,19 +14,19 @@ import { DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTit
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { downtimeStopsKey, useDowntimeStop } from "@/hooks/use-downtime-stops";
-import type { DowntimeReason } from "@/lib/downtime-master";
-import { duration, partDrafts, partsPayload, reasonsFor, showSiteTime, siteNow, splitLast, stopDocument, type DowntimeRights, type DowntimeStop, type DowntimeStopDetail, type PartDraft } from "@/lib/downtime-stops";
+import type { DowntimeReason, DowntimeRules } from "@/lib/downtime-master";
+import { duration, noticeLabel, partDrafts, partsPayload, reasonsFor, showSiteTime, siteNow, splitLast, stopDocument, type DowntimeRights, type DowntimeStop, type DowntimeStopDetail, type PartDraft } from "@/lib/downtime-stops";
 
-type StopAction = "resume" | "qualify" | "correct" | "cancel" | "link_notice" | "create_notice" | "accept_duration";
+type StopAction = "resume" | "qualify" | "correct" | "cancel" | "link_notice" | "notify_maintenance" | "end_breakdown" | "withdraw_notice" | "undo_resume" | "accept_duration";
 type Send = (action: StopAction, payload?: Record<string, unknown>) => Promise<boolean>;
 type WorkProps = { tenant: string; stop: DowntimeStop; editable: boolean; busy: boolean; send: Send };
 
 /** Un arrêt en panneau : ce qui reste à saisir d'abord (reprise, motifs), puis l'avis, les quarts, les pièces et l'historique par onglets. */
-export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { tenant: string; id: string; rights: DowntimeRights; reasons: DowntimeReason[]; onClose: () => void }) {
+export function DowntimeStopPanel({ tenant, id, rights, reasons, rules, onClose }: { tenant: string; id: string; rights: DowntimeRights; reasons: DowntimeReason[]; rules?: DowntimeRules; onClose: () => void }) {
   const { t } = useTranslation("downtime");
   const detail = useDowntimeStop(tenant, id);
   const { busy, run } = useDowntimeAction(tenant);
-  const [asked, setAsked] = useState<"correct" | "cancel" | "accept">();
+  const [asked, setAsked] = useState<"correct" | "cancel" | "accept" | "undo" | "withdraw">();
   const data = detail.data, stop = data?.stop;
   const send: Send = async (action, payload = {}) => {
     if (!stop) return false;
@@ -36,17 +36,26 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
   };
   const live = stop && stop.status !== "CANCELLED";
   const work = stop && { tenant, stop, editable: rights.declare && stop.status !== "CANCELLED", busy, send };
+  // Chacun revient sur ses propres arrêts ; ceux des autres demandent le droit de correction.
+  const cancellable = work?.editable && (rights.correct || stop?.own !== false || rules?.cancel_own_only === false);
   return <DowntimeSheet title={stop ? `${stop.number} · ${stop.point_code}` : t("stops.title")} busy={busy} onClose={onClose}
     description={stop ? <span className="flex flex-wrap items-center gap-2"><StopStatus status={stop.status} />{`${showSiteTime(stop.started)} → ${showSiteTime(stop.ended)} · ${duration(stop.minutes)}`}</span> : t("loading")}>
     <LoadError query={detail} />
     {data && work && <div className="space-y-5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         {live && rights.correct && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("correct")}>{t("stops.correct")}</Button>}
-        {work.editable && <Button size="sm" variant="outline" className="text-destructive" disabled={busy} onClick={() => setAsked("cancel")}>{t("stops.cancelStop")}</Button>}
+        {live && rights.correct && work.stop.status === "CLOSED" && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("undo")}>{t("stops.undoResume")}</Button>}
+        {cancellable && <Button size="sm" variant="outline" className="text-destructive" disabled={busy} onClick={() => setAsked("cancel")}>{t("stops.cancelStop")}</Button>}
         <div className="ml-auto"><DocumentPrintButtons testId="dt-arret-print" build={() => stopDocument(data, t)} /></div></div>
       {work.stop.to_review && <div role="note" className="space-y-2 rounded-md border border-warning bg-warning/10 p-3"><p>{t("stops.longDuration", { duration: duration(work.stop.minutes) })}</p>
         {rights.approve && <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("accept")}>{t("stops.acceptDuration")}</Button>}</div>}
       {work.stop.review && <p>{t("stops.durationAccepted", { name: work.stop.review.actor ?? "—", at: showSiteTime(work.stop.review.at), reason: work.stop.review.reason })}</p>}
+      {work.stop.equipment_code && <p>{t("notice.machine", { code: [work.stop.equipment_code, work.stop.equipment_name].filter(Boolean).join(" · "), class: t(`notice.classes.${work.stop.criticality ?? "none"}`) })}</p>}
+      {work.stop.notice_gap && <div role="note" className={`space-y-2 rounded-md border p-3 ${work.stop.notice_gap === "waiting" ? "" : "border-warning bg-warning/10"}`}><p>{t(`notice.gaps.${work.stop.notice_gap}`)}{work.stop.notice_error && ` ${work.stop.notice_error}`}</p>
+        {work.editable && <div className="flex flex-wrap gap-2">
+          {(work.stop.notice_gap === "missing" || work.stop.notice_gap === "waiting" || work.stop.notice_gap === "failed" || work.stop.notice_gap === "rejected") && <Button size="sm" disabled={busy} onClick={() => void send("notify_maintenance")}>{t("notice.send")}</Button>}
+          {work.stop.notice_gap === "end_missing" && <Button size="sm" disabled={busy} onClick={() => void send("end_breakdown")}>{t("notice.giveEnd")}</Button>}
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => setAsked("withdraw")}>{t(work.stop.notice_number ? "notice.withdraw" : "notice.notNeeded")}</Button></div>}</div>}
       {work.stop.shutdown && <p>{t("planned.confirms", { plan: work.stop.shutdown })}</p>}
       {work.stop.observation && <p>{work.stop.observation}</p>}
       {work.stop.cancel_reason && <p>{t("stops.cancelledFor", { reason: work.stop.cancel_reason })}</p>}
@@ -54,13 +63,15 @@ export function DowntimeStopPanel({ tenant, id, rights, reasons, onClose }: { te
       {/* Une correction faite ailleurs ne remplace jamais une saisie en cours. */}
       <div><UnsavedZone version={work.stop.version}><Qualification {...work} reasons={reasons} /></UnsavedZone></div>
       <PartTabs label={t("stops.details")} tabs={[
-        { key: "notice", label: t("stops.notice"), count: work.stop.notice_number ? 1 : 0, content: <MaintenanceNotice {...work} canCreate={rights.notify} /> },
+        { key: "notice", label: t("stops.notice"), count: work.stop.notice_number ? 1 : 0, content: <MaintenanceNotice {...work} onWithdraw={() => setAsked("withdraw")} /> },
         { key: "shifts", label: t("stops.shifts"), count: data.shifts.length, content: <ShiftFacts detail={data} /> },
         { key: "files", label: t("stops.files"), content: <Attachments docType="downtime_stop" docId={work.stop.id} compact /> },
         { key: "history", label: t("stops.history"), count: data.history.length, content: <HistoryFacts detail={data} /> }]} />
     </div>}
     {stop && asked === "correct" && <Correction stop={stop} busy={busy} send={send} onClose={() => setAsked(undefined)} />}
     {stop && asked === "accept" && <ReasonWindow title={t("stops.acceptDuration")} help={t("stops.acceptHelp")} busy={busy} onClose={() => setAsked(undefined)} onSend={(reason) => void send("accept_duration", { reason })} />}
+    {stop && asked === "undo" && <ReasonWindow title={t("stops.undoResume")} help={t("stops.undoHelp")} busy={busy} onClose={() => setAsked(undefined)} onSend={(reason) => void send("undo_resume", { reason })} />}
+    {stop && asked === "withdraw" && <ReasonWindow title={t(stop.notice_number ? "notice.withdraw" : "notice.notNeeded")} help={t(stop.notice_created && stop.notice_status === "new" ? "notice.withdrawHelp" : stop.notice_number ? "notice.unlinkHelp" : "notice.notNeededHelp")} busy={busy} onClose={() => setAsked(undefined)} onSend={(reason) => void send("withdraw_notice", { reason })} />}
     {stop && asked === "cancel" && <ReasonWindow title={t("stops.cancelStop")} help={t("stops.cancelHelp")} busy={busy} onClose={() => setAsked(undefined)} onSend={(reason) => void send("cancel", { reason })} />}
   </DowntimeSheet>;
 }
@@ -69,8 +80,11 @@ function Resume({ stop, busy, send }: WorkProps) {
   const { t } = useTranslation("downtime");
   const { saved } = useUnsavedZone();
   const [ended, setEnded] = useState(() => siteNow(stop.timezone));
-  return <form className="flex flex-wrap items-end gap-2" onSubmit={async (event) => { event.preventDefault(); if (await send("resume", { ended })) saved(); }}>
+  const [over, setOver] = useState(true);
+  const running = Boolean(stop.notice_breakdown && !stop.notice_end);
+  return <form className="flex flex-wrap items-end gap-2" onSubmit={async (event) => { event.preventDefault(); if (await send("resume", { ended, ...(running && { end_breakdown: over }) })) saved(); }}>
     <div><Label htmlFor="dt-r-end">{t("resumedAt")}</Label><Input id="dt-r-end" type="datetime-local" required value={ended} onChange={(event) => setEnded(event.target.value)} /></div>
+    {running && <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={over} onChange={(event) => setOver(event.target.checked)} />{t("notice.over", { number: stop.notice_number })}</label>}
     <Button type="submit" disabled={busy}>{t("stops.resume")}</Button></form>;
 }
 
@@ -120,7 +134,7 @@ function Correction({ stop, busy, send, onClose }: Pick<WorkProps, "stop" | "bus
   </DialogContent></GuardedDialog>;
 }
 
-function MaintenanceNotice({ tenant, stop, editable, busy, send, canCreate }: WorkProps & { canCreate: boolean }) {
+function MaintenanceNotice({ tenant, stop, editable, busy, send, onWithdraw }: WorkProps & { onWithdraw: () => void }) {
   const { t } = useTranslation("downtime");
   const [picked, setNotice] = useState<string>();
   const [breakdown, setBreakdown] = useState(false);
@@ -133,20 +147,20 @@ function MaintenanceNotice({ tenant, stop, editable, busy, send, canCreate }: Wo
   // Une panne déjà déclarée pendant l'arrêt : c'est l'avis à lier, il est proposé d'office.
   const notice = picked ?? found.find((one) => one.breakdown)?.number ?? "";
   return <section aria-label={t("stops.notice")} className="space-y-2">
-    {stop.notice_number && <div className="flex flex-wrap items-center gap-2"><Link className="text-primary underline-offset-4 hover:underline" to={`/maintenance/transactions?tab=notifications&search=${encodeURIComponent(stop.notice_number)}`}>{stop.notice_number}</Link>
+    {stop.notice_number && <div className="flex flex-wrap items-center gap-2">{stop.notice_id ? <Link className="text-primary underline-offset-4 hover:underline" to={`/maintenance/transactions?notification=${stop.notice_id}`}>{noticeLabel(stop)}</Link> : <span className="font-medium">{noticeLabel(stop)}</span>}
+      {stop.notice_status && <span>{t(`notice.statuses.${stop.notice_status}`)}</span>}{stop.notice_breakdown && <span className="text-muted-foreground">{t(stop.notice_end ? "notice.ended" : "notice.stillOn", { at: showSiteTime(stop.notice_end ?? null) })}</span>}
       {stop.order_id && <Link className="text-primary underline-offset-4 hover:underline" to={`/maintenance/transactions?tab=orders&order=${stop.order_id}`}>{t("stops.order", { number: stop.order_number })}</Link>}
-      {editable && <Button variant="outline" size="sm" disabled={busy} onClick={() => void send("link_notice", { notice_number: "" })}>{t("stops.unlink")}</Button>}</div>}
+      {editable && <Button variant="outline" size="sm" disabled={busy} onClick={onWithdraw}>{t("notice.withdraw")}</Button>}</div>}
     {!stop.notice_number && !searchable && <p className="text-muted-foreground">{t(stop.equipment_code ? "stops.noNotice" : "stops.noEquipment")}</p>}
-    {searchable && notices.isError && <p className="text-muted-foreground">{notices.error.message}</p>}
-    {searchable && !notices.isError && <div className="space-y-3">
+    {searchable && <div className="space-y-3">
       {found.length > 0 && <div className="flex flex-wrap items-end gap-2"><div className="min-w-0"><Label htmlFor="dt-n">{t("stops.existingNotice")}</Label>
         <select id="dt-n" className={FIELD} value={notice} onChange={(event) => setNotice(event.target.value)}><option value="">{t("master.choose")}</option>
           {found.map((one) => <option key={one.number} value={one.number}>{one.number} · {one.title}{one.breakdown && ` · ${t("stops.breakdownNow")}`}</option>)}</select></div>
         <Button variant="outline" disabled={busy || !notice} onClick={() => void send("link_notice", { notice_number: notice })}>{t("stops.link")}</Button></div>}
-      {canCreate ? <div className="flex flex-wrap items-center gap-3">
-        <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={breakdown} onChange={(event) => setBreakdown(event.target.checked)} />{t("stops.asBreakdown")}</label>
-        <Button variant="outline" disabled={busy || notices.isPending} onClick={() => void send("create_notice", breakdown ? { breakdown } : {})}>{t("stops.createNotice")}</Button></div>
-        : <p className="text-muted-foreground">{t("stops.cannotNotify")}</p>}</div>}
+      <div className="flex flex-wrap items-center gap-3">
+        {!stop.breakdown && <label className="flex min-h-10 items-center gap-2"><input type="checkbox" checked={breakdown} onChange={(event) => setBreakdown(event.target.checked)} />{t("stops.asBreakdown")}</label>}
+        <Button variant="outline" disabled={busy || notices.isPending} onClick={() => void send("notify_maintenance", breakdown ? { breakdown } : {})}>{t("notice.send")}</Button></div>
+      <p className="text-muted-foreground">{t("notice.noOrder")}</p></div>}
   </section>;
 }
 

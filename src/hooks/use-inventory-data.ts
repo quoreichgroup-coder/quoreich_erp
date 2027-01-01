@@ -294,41 +294,6 @@ export function useInventoryCountLines(countId?: string) {
   });
 }
 
-export function useCreateInventoryCount() {
-  const qc = useQueryClient();
-  const { data: tenantId } = useTenantId();
-  const { user } = useAuth();
-  return useMutation({
-    mutationFn: async (input: { count_number: string; warehouse_id?: string; count_date?: string; notes?: string }) => {
-      if (isApiEnabled()) { await apiPost("/api/v1/inventory/counts", input); return; }
-      const { error } = await supabase.from("inventory_counts" as never).insert({
-        ...input, tenant_id: tenantId!, created_by: user?.id, status: "draft",
-      } as never);
-      if (error) throw error;
-    },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["inventory-counts"] }); toast.success(tr("inventory:messages.inventory_count_created")); },
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
-
-export function usePostInventoryCount() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: async (countId: string) => {
-      const { error } = await invRpc("post_inventory_count", { _count_id: countId } as never);
-      if (error) throw error;
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["inventory-counts"] });
-      qc.invalidateQueries({ queryKey: ["items"] });
-      qc.invalidateQueries({ queryKey: ["stock-movements"] });
-      for (const key of INVENTORY_QUERY_KEYS) qc.invalidateQueries({ queryKey: [key] });
-      toast.success(tr("inventory:messages.inventory_count_validated"));
-    },
-    onError: (e: Error) => toast.error(e.message),
-  });
-}
-
 /* ============================================================
  * Reporting views
  * ============================================================ */
@@ -342,8 +307,22 @@ export function useStockValuation(enabled = true) {
 }
 
 export function useLowStockAlerts() {
-  return useInventoryRows<{ item_id: string; code: string; name: string; quantity_on_hand: number; threshold: number; gap: number }>({
+  return useInventoryRows<{ item_id: string; code: string; name: string; unit?: string | null; quantity_on_hand: number; threshold: number; gap: number;
+    /** V743 : stock utilisable (ni bloqué, ni périmé, ni réservé) et pièce critique d'un équipement. */
+    free_quantity: number; critical: boolean }>({
     key: "low-stock", table: "low_stock_alerts_view", endpoint: "/api/v1/inventory/views/low-stock", order: [["item_id"]],
+  });
+}
+
+/** Classe ABC calculée par dépôt (analyse des inventaires tournants) ; `configured` : la société a réglé les seuils. */
+export function useItemAbcClasses(itemId?: string) {
+  const tenant = useTenantId();
+  return useQuery({ queryKey: ["item-abc", tenant.data, itemId], enabled: Boolean(tenant.data && itemId), retry: false,
+    queryFn: async () => {
+      const { data, error } = await invRpc("item_abc_classes", { _item: itemId } as never);
+      if (error) throw error;
+      return data as unknown as { configured: boolean; classes: { warehouse: string; class: string }[] };
+    },
   });
 }
 
@@ -364,7 +343,7 @@ export function useSlowMovingItems() {
   return useInventoryRows<SlowMovingRow>({ key: "inventory-slow-moving", table: "inventory_slow_moving_view", endpoint: "/api/v1/inventory/views/slow-moving", order: [["item_id"]] });
 }
 
-export type InventoryVarianceRow = { count_id: string; count_number: string; count_date: string; status: string; warehouse_code: string | null; warehouse_name: string | null; items_checked: number; items_matched: number; items_variance: number; total_value_diff: number };
+export type InventoryVarianceRow = { count_id: string; count_number: string; count_date: string; status: string; warehouse_id?: string | null; warehouse_code: string | null; warehouse_name: string | null; items_checked: number; items_matched: number; items_variance: number | null; /** Vide tant que l'inventaire n'est pas validé. */ total_value_diff: number | null };
 export function useInventoryVariance() {
   return useInventoryRows<InventoryVarianceRow>({ key: "inventory-variance", table: "inventory_variance_view", endpoint: "/api/v1/inventory/views/variance", order: [["count_date", false], ["count_id"]] });
 }

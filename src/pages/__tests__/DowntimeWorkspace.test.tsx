@@ -11,7 +11,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: un
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: ReactNode }) => <main>{children}</main> }));
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "t-1" }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { roles: [], permissions: access.permissions } }) }));
-const settings = { minor_stop_minutes: 10, include_minor_stops: false, line_rule: "all_bottlenecks", late_entry_hours: null, reason_required: false, oee_enabled: false, check_grace_minutes: 15, exclude_scheduled: true, version: 3 };
+const settings = { minor_stop_minutes: 10, include_minor_stops: false, line_rule: "all_bottlenecks", late_entry_hours: null, reason_required: false, oee_enabled: false, notice_rules: { high: "auto", medium: "propose", low: "none", none: "propose" }, notice_delay_minutes: 10, notice_link_hours: 24, notice_gap_minutes: 15, cancel_own_only: true, check_grace_minutes: 15, exclude_scheduled: true, version: 3 };
 const show = (view: DowntimeView, url = "/downtime") => render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[url]}><DowntimeWorkspace view={view} /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => {

@@ -7,7 +7,7 @@ export type DowntimeStopPoint = {
 };
 export type DowntimeReason = {
   id: string; code: string; name: string; parent_id: string | null; level: 1 | 2 | 3;
-  time_element: "scheduled" | "unscheduled" | "flow" | null; point_ids: string[]; active: boolean; version: number;
+  time_element: "scheduled" | "unscheduled" | "flow" | null; breakdown?: boolean; point_ids: string[]; active: boolean; version: number;
 };
 export type DowntimeBreak = { start: string; end: string };
 export type DowntimeShift = {
@@ -22,6 +22,9 @@ export type DowntimeRules = {
   long_stop_hours: number | null; publication_second_person: boolean;
   /** Alertes de la cloche (V601), en heures ; null : pas d'alerte. */
   alert_open_stop_hours: number | null; alert_shift_hours: number | null;
+  /** Avis de maintenance (V742) : ce que fait une panne selon la classe de la machine. */
+  notice_rules: Record<"high" | "medium" | "low" | "none", "auto" | "propose" | "none">;
+  notice_delay_minutes: number; notice_link_hours: number; notice_gap_minutes: number; cancel_own_only: boolean;
   /** Performance, Qualité et TRS (V569), arrêtés au départ. */
   oee_enabled: boolean; version: number;
 };

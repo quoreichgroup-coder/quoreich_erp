@@ -55,7 +55,7 @@ export type MaintenanceWriteAction =
   // V501 : relations logiques entre ordres.
   | "save_order_link" | "delete_order_link" | "realign_successors"
   // V503 : ordre en attente, reprise, réouverture après la clôture technique.
-  | "wait_order" | "resume_order" | "reopen_order"
+  | "wait_order" | "resume_order" | "reopen_order" | "reopen_notification"
   // V523 : permis de travail et consignation.
   | "save_permit_settings" | "save_permit_type" | "set_permit_requirement" | "save_permit" | "permit_lock_step" | "issue_permit" | "end_permit";
 
@@ -94,6 +94,8 @@ export interface MaintenanceEquipment {
   condition: string | null; functional_location_id: string | null; parent_equipment_id: string | null;
   criticality: "low" | "medium" | "high" | null; technical_status: string | null; object_version: number;
 }
+export type PriorityByClass = Record<"running" | "stopped", Record<Criticality | "none", "low" | "medium" | "high">>;
+export const criticalityLabel = (level: string | null | undefined) => CRITICALITY_LABEL[level as Criticality] ?? tr("maintenance:labels.criticality_class.none");
 export interface MaintenanceSetup {
   tenant_id: string; today: string;
   settings: {
@@ -119,6 +121,9 @@ export interface MaintenanceSetup {
     warranty_claim_days?: number | null; warranty_claim_second_person?: boolean;
     /** V462 : niveaux d'ordres admis (ordre supérieur et sous-ordres) ; 1 = sous-ordres désactivés. */
     order_max_depth?: number;
+    /** V741 : panne encore ouverte à la clôture, alertes des avis, priorité proposée selon la classe et l'état de la machine. */
+    close_breakdown_mode?: "off" | "warn" | "block"; finance_breakdown_end?: boolean; alert_notices?: "off" | "breakdown" | "all";
+    priority_by_class?: PriorityByClass;
   };
   permissions: Record<string, boolean>;
   locations: MaintenanceLocation[]; references: MaintenanceReference[]; equipment: MaintenanceEquipment[];
@@ -272,7 +277,10 @@ export const NOTIFICATION_STATUS_LABEL: Record<NotificationStatus, string> = laz
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = lazyValue(() => ({ draft: tr("maintenance:labels.order_status.draft"), released: tr("maintenance:labels.order_status.released"), in_progress: tr("maintenance:labels.order_status.in_progress"), technically_closed: tr("maintenance:labels.order_status.technically_closed"), cancelled: tr("maintenance:labels.order_status.cancelled") }));
 export const CONDITION_LABEL: Record<EquipmentCondition, string> = lazyValue(() => ({ serviceable: tr("maintenance:labels.condition.serviceable"), degraded: tr("maintenance:labels.condition.degraded"), unserviceable: tr("maintenance:labels.condition.unserviceable") }));
 export const REFERENCE_KIND_LABEL: Record<ReferenceKind, string> = lazyValue(() => ({ symptom: tr("maintenance:labels.reference_kind.symptom"), cause: tr("maintenance:labels.reference_kind.cause"), rejection_reason: tr("maintenance:labels.reference_kind.rejection_reason"), postponement_reason: tr("maintenance:labels.reference_kind.postponement_reason"), damage: tr("maintenance:labels.reference_kind.damage"), object_part: tr("maintenance:labels.reference_kind.object_part"), detection: tr("maintenance:labels.reference_kind.detection"), waiting_reason: tr("maintenance:labels.reference_kind.waiting_reason") }));
-export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") } as const));
+/** Niveau d'une conséquence : élevée, moyenne, faible. */
+export const LEVEL_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality.low"), medium: tr("maintenance:labels.criticality.medium"), high: tr("maintenance:labels.criticality.high") }));
+/** Classe d'un équipement : A · Élevée, B · Moyenne, C · Faible. */
+export const CRITICALITY_LABEL = lazyValue(() => ({ low: tr("maintenance:labels.criticality_class.low"), medium: tr("maintenance:labels.criticality_class.medium"), high: tr("maintenance:labels.criticality_class.high") } as const));
 
 /** Ce que l'écran propose pour un ordre ; la base refuse de toute façon ce qui n'est pas permis. */
 export function orderActions(order: Pick<MaintenanceOrder, "status" | "created_by" | "confirmations" | "operations">, me: string | undefined,
