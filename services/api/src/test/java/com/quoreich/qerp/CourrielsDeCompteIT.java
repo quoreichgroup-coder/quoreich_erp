@@ -290,6 +290,21 @@ class CourrielsDeCompteIT {
   }
 
   @Test
+  @DisplayName("mot de passe oublié sur un compte en attente : l'adresse n'est confirmée qu'avec le nouveau mot de passe")
+  void oubliAvantConfirmation() throws Exception {
+    String email = "attente-" + System.nanoTime() + "@exemple.test";
+    inscrire(email, "Phrase-de-l-intrus", "fr");
+    recu();
+    oubli(email);
+    String session = lire(utiliser("recovery", recu().jeton("recovery"))).get("access_token").asString();
+    // Le titulaire a cliqué sans aller plus loin : le mot de passe posé à l'inscription n'ouvre toujours rien.
+    assertThat(lire(connexion(email, "Phrase-de-l-intrus")).get("error_code").asString()).isEqualTo("email_not_confirmed");
+    assertThat(choisir(session, "Phrase-du-titulaire").getStatus()).isEqualTo(200);
+    assertThat(connexion(email, "Phrase-de-l-intrus").getStatus()).isEqualTo(400);
+    assertThat(connexion(email, "Phrase-du-titulaire").getStatus()).isEqualTo(200);
+  }
+
+  @Test
   @DisplayName("en-têtes de protection sur les réponses de l'API")
   void enTetes() throws Exception {
     MockHttpServletResponse r = mvc.perform(get("/auth/v1/settings").secure(true)).andReturn().getResponse();

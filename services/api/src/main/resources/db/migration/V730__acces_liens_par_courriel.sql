@@ -80,8 +80,9 @@ BEGIN
 END;
 $$;
 
--- Consomme un lien. NULL : inconnu, expiré, déjà utilisé, ou compte fermé entre-temps (même réponse). Avoir reçu le courriel prouve
--- l'adresse, quel que soit le lien.
+-- Consomme un lien. NULL : inconnu, expiré, déjà utilisé, ou compte fermé entre-temps (même réponse). Un lien
+-- « mot de passe oublié » ne confirme pas l'adresse ici, mais au choix du nouveau mot de passe : celui de l'inscription, peut-être posé par
+-- un autre, vaudrait sinon entre les deux.
 CREATE FUNCTION qerp_identity.email_link_use(_token_hash text, _purpose text, _ip text, _user_agent text)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
@@ -97,7 +98,7 @@ BEGIN
    WHERE a.user_id = _user AND a.disabled_at IS NULL AND a.password_hash IS NOT NULL FOR UPDATE;
   IF NOT FOUND OR EXISTS (SELECT 1 FROM qerp_identity.suspended_members s WHERE s.user_id = _user) THEN RETURN NULL; END IF;
   DELETE FROM qerp_identity.email_links l WHERE l.user_id = _user;
-  IF _confirmed IS NULL THEN
+  IF _confirmed IS NULL AND _purpose = 'signup' THEN
     UPDATE qerp_identity.accounts a SET email_confirmed_at = now() WHERE a.user_id = _user;
     INSERT INTO qerp_identity.events (user_id, event, ip, user_agent) VALUES (_user, 'email_confirmed', left(_ip, 64), left(_user_agent, 300));
   END IF;
@@ -141,6 +142,11 @@ SELECT qerp_module_internal.patch_function('qerp_identity.session_refresh(text,t
 SELECT qerp_module_internal.patch_function('qerp_identity.account_set_password(uuid,text,uuid)'::regprocedure,
   'AND id IS DISTINCT FROM _keep_session;',
   'AND id IS DISTINCT FROM _keep_session;
+  UPDATE qerp_identity.accounts SET email_confirmed_at = now() WHERE user_id = _user_id AND email_confirmed_at IS NULL
+    AND EXISTS (SELECT 1 FROM qerp_identity.sessions s WHERE s.id = _keep_session AND s.user_id = _user_id AND s.recovery_until IS NOT NULL);
+  IF FOUND THEN
+    INSERT INTO qerp_identity.events (user_id, event) VALUES (_user_id, ''email_confirmed'');
+  END IF;
   UPDATE qerp_identity.sessions SET recovery_until = NULL WHERE id = _keep_session AND user_id = _user_id;
   DELETE FROM qerp_identity.email_links WHERE user_id = _user_id;');
 SELECT qerp_module_internal.patch_function('qerp_identity.account_admin_reset(uuid,uuid,text)'::regprocedure,
