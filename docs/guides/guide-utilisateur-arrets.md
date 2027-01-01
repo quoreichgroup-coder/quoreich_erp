@@ -10,7 +10,7 @@ Le module dit quand une machine a tourné, quand elle s'est arrêtée, et pourqu
 | Chef de quart | En plus : corriger les heures d'un arrêt, retirer un constat faux, approuver ou renvoyer un quart |
 | Responsable des arrêts | En plus : lignes, points d'arrêt, motifs, quarts et règles ; rouvrir un quart approuvé ; publier ou retirer un rapport officiel |
 
-Ces rôles se donnent dans Paramètres → Rôles et autorisations. Pour créer un avis de maintenance, ajoutez un rôle de la Maintenance.
+Ces rôles se donnent dans Paramètres → Rôles et autorisations. Prévenir la Maintenance ne demande aucun rôle de plus. Ouvrir l'avis ou l'ordre demande un rôle de la Maintenance.
 
 ## Préparer (une fois)
 
@@ -18,7 +18,7 @@ Dans **Arrêts → Données de base**, dans cet ordre :
 
 1. **Lignes** : par exemple « Concassage primaire », sur un site.
 2. **Points d'arrêt** : la machine suivie, son poste et son équipement. Cochez « Goulot de la ligne » si son arrêt arrête la ligne.
-3. **Motifs** : cliquez « Proposer une liste de départ », puis adaptez.
+3. **Motifs** : cliquez « Proposer une liste de départ », puis adaptez. Cochez « Ce motif est une panne » pour les pannes de machine.
 4. **Quarts** : heures du site et pauses.
 
 « Valable du » propose aujourd'hui. Une date passée est permise : les quarts passés sans constat compteront « sans preuve ».
@@ -57,8 +57,29 @@ Une durée à vérifier bloque le rapport officiel, jamais l'approbation du quar
 
 ## Prévenir la Maintenance
 
-Dans l'arrêt, « Créer un avis ». Cochez **« C'est une panne »** seulement si la machine est en panne : l'avis part de l'heure de début.
-La Maintenance enregistre elle-même la fin de la panne. Si un avis existe déjà, liez-le. Les liens ouvrent l'avis et l'ordre.
+**Un avis prévient la Maintenance. Il ne lance jamais d'intervention** : elle décide de qualifier, de refuser ou de créer un ordre.
+
+Quand le motif est une panne, la classe de la machine décide :
+
+| Classe de la machine | Au départ |
+|---|---|
+| A · Élevée | L'avis part seul, après 10 minutes d'arrêt (contrôle toutes les 10 minutes) |
+| B · Moyenne | L'écran propose l'avis |
+| C · Faible | Aucun avis |
+| Non classée | L'écran propose l'avis |
+
+- **Prévenir tout de suite** : cochez « C'est une panne : prévenir la Maintenance maintenant » dans la déclaration, ou cliquez « Prévenir la Maintenance » dans l'arrêt.
+- **Un avis existe déjà** : une panne ouverte sur la même machine est reprise. Sinon, liez l'avis dans l'onglet « Avis de maintenance ».
+- **La machine repart** : la case « La panne est terminée » est cochée. Décochez-la si la machine tourne mais reste en panne. Si plusieurs arrêts partagent l'avis, la panne finit avec le dernier.
+- **Fausse alerte** : « Retirer l'avis » avec un motif. Un avis retiré ne revient pas pour cet arrêt. L'avis d'un arrêt déclaré par une autre personne demande le droit de correction.
+- **Reprise saisie par erreur** : « Annuler la reprise » avec un motif. L'arrêt et la panne se rouvrent.
+- **Heures corrigées** : l'avis suit, tant que la Maintenance ne l'a pas traité.
+
+**Contrôle → Écarts avec la Maintenance** nomme ce que l'arrêt et son avis ne disent pas de la même façon, avec le geste à faire. L'écran nomme aussi les machines non classées.
+
+**Paramètres → Avis de maintenance** change la règle de chaque classe, l'attente et les tolérances. La classe se donne en Maintenance : fiche de l'équipement → « Évaluer la criticité ».
+
+**Annuler un arrêt** : chacun annule les siens. Le chef de quart annule ceux des autres.
 
 ## Lire la disponibilité
 
@@ -200,6 +221,7 @@ Modifiez le point, puis la date « Changement valable depuis le ». Avant cette 
 | L'arrêt … couvre déjà une partie de cette période | Corrigez l'arrêt cité, ou vos heures |
 | Le point a été constaté en marche le … | Vérifiez l'heure, ou faites retirer ce constat |
 | L'avis … déclare déjà une panne pendant cet arrêt | Liez cet avis |
+| L'avis n'est pas parti | L'arrêt est bien enregistré. Lisez la cause, puis cliquez « Prévenir la Maintenance » |
 | Les quarts ont changé depuis l'aperçu | Relisez l'aperçu, puis publiez |
 | Des quarts ont été approuvés avant la mise à jour | Faites-les rouvrir, puis approuver de nouveau |
 | Saisie tardive refusée | Le délai se règle dans Paramètres → Saisie |

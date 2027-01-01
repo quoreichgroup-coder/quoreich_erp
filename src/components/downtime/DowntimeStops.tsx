@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { allStops, plannedPeriod, useDowntimePlans, useDowntimeRegister, type StopFilter } from "@/hooks/use-downtime-stops";
 import type { DowntimeReason as Reason } from "@/lib/downtime-master";
-import { duration, exportRows, reasonsFor, showSiteTime, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
+import { duration, exportRows, noticeLabel, reasonsFor, showSiteTime, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
 import { notifyRefused } from "@/lib/maintenance-feedback";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
@@ -34,7 +34,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
   const [params, setParams] = useSearchParams();
   const asked = params.get("situation") ?? "";
   const situation: Situation = asked in SITUATIONS ? asked as Situation : "";
-  const filter: StopFilter = { status: "", to_qualify: false, point_id: params.get("point") ?? "", from: params.get("from") ?? "", to: params.get("to") ?? "", search: params.get("search") ?? "", ...SITUATIONS[situation] };
+  const filter: StopFilter = { status: "", to_qualify: false, point_id: params.get("point") ?? "", from: params.get("from") ?? "", to: params.get("to") ?? "", search: params.get("search") ?? "", ...(params.get("equipment") ? { equipment_id: params.get("equipment")! } : {}), ...SITUATIONS[situation] };
   const register = useDowntimeRegister(tenant, filter);
   const plans = useDowntimePlans(tenant, plannedPeriod());
   const master = useDowntimeMaster(tenant);
@@ -66,7 +66,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
         keys.map((key) => ({ key, header: t(`stops.columns.${key}`) })), "downtime-stops", t("stops.title"));
     } catch (refusal) { notifyRefused(refusal instanceof Error ? refusal.message : t("actionFailed")); } finally { setExporting(false); }
   };
-  const qualifiable = sel.chosen.filter(unqualified), cancellable = sel.chosen.filter((stop) => stop.status !== "CANCELLED");
+  const qualifiable = sel.chosen.filter(unqualified), cancellable = sel.chosen.filter((stop) => stop.status !== "CANCELLED" && (rights.correct || stop.own !== false || master.data?.settings.cancel_own_only === false));
   const act = (list: DowntimeStop[], done: string, send: (stop: DowntimeStop) => [string, Record<string, unknown>]) => bulk.mutate({
     ids: list.map(idOf), done, invalidate: ["downtime-stops"],
     run: async (id) => { const stop = list.find((one) => one.id === id)!, [action, payload] = send(stop); await downtimeStopRequest(tenant, action, { ...payload, stop_id: id, version: stop.version }); },
@@ -91,6 +91,7 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
       <div><Label htmlFor="dt-f-from">{t("stops.from")}</Label><Input id="dt-f-from" type="date" value={filter.from} onChange={(event) => narrow({ from: event.target.value })} /></div>
       <div><Label htmlFor="dt-f-to">{t("stops.to")}</Label><Input id="dt-f-to" type="date" value={filter.to} onChange={(event) => narrow({ to: event.target.value })} /></div>
     </div>
+    {filter.equipment_id && <p className="flex flex-wrap items-center gap-2 text-sm">{t("equipment.filtered", { code: stops[0]?.equipment_code ?? "" })}<Button variant="outline" size="sm" onClick={() => narrow({ equipment: "" })}>{t("equipment.clear")}</Button></p>}
     <LoadError query={register} />
     {register.isPending && <p role="status">{t("loading")}</p>}
     {data && points.length === 0 && <p>{t("stops.noPoint")}</p>}
@@ -111,15 +112,17 @@ export function DowntimeStops({ tenant, rights }: { tenant: string; rights: Down
         { key: "end", label: t("stops.columns.end"), text: (stop) => showSiteTime(stop.ended), sort: (stop) => stop.ended },
         { key: "duration", label: t("stops.columns.duration"), cellClassName: "whitespace-nowrap tabular-nums", text: (stop) => duration(stop.minutes), sort: (stop) => stop.minutes },
         { key: "reason", label: t("stops.columns.reason"), wide: true, text: reasonsOf },
+        text("equipment", t("stops.columns.equipment"), (stop) => stop.equipment_code ? `${stop.equipment_code} · ${t(`notice.short.${stop.criticality ?? "none"}`)}` : ""),
+        text("notice", t("stops.columns.notice"), noticeLabel),
         { key: "status", label: t("stops.columns.status"), filter: "values", text: (stop) => t(`stops.statuses.${stop.status}`), cell: (stop) => <StopStatus status={stop.status} /> },
       ]} /></Refreshing>}</>}
 
-    {declaring && <DowntimeDeclaration tenant={tenant} points={points} reasons={reasons} pointId={filter.point_id || (points.length === 1 ? points[0].id : "")} onClose={() => setDeclaring(false)} />}
+    {declaring && <DowntimeDeclaration tenant={tenant} points={points} rules={master.data?.settings} reasons={reasons} pointId={filter.point_id || (points.length === 1 ? points[0].id : "")} onClose={() => setDeclaring(false)} />}
     {asking === "qualify" && <CommonReason stops={qualifiable} reasons={reasons} busy={bulk.isPending} onClose={() => setAsking(undefined)}
       onSend={(reason) => act(qualifiable, t("done.bulkQualify"), (stop) => ["qualify", { segments: [{ reason_id: reason, note: stop.segments[0].note ?? "" }] }])} />}
     {asking === "cancel" && <DowntimeReason title={t("stops.cancelStop")} help={t("list.cancelHelp", { count: cancellable.length })} busy={bulk.isPending} onClose={() => setAsking(undefined)}
       onSend={(reason) => act(cancellable, t("done.bulkCancel"), () => ["cancel", { reason }])} />}
-    {opened && <DowntimeStopPanel key={opened} tenant={tenant} id={opened} rights={rights} reasons={reasons} onClose={() => open(null)} />}
+    {opened && <DowntimeStopPanel key={opened} tenant={tenant} id={opened} rights={rights} reasons={reasons} rules={master.data?.settings} onClose={() => open(null)} />}
   </section>;
 }
 

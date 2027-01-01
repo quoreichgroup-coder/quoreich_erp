@@ -206,7 +206,10 @@
       "sequence": "Le format doit contenir exactement un segment {SEQn}."
     },
     "numberingFormat": "Série {{code}} · format {{format}} · par exemple {{example}}",
-    "numberingNeedsCategory": "choisissez une catégorie"
+    "numberingNeedsCategory": "choisissez une catégorie",
+    "abcNotSet": "Non calculée : réglez les inventaires tournants",
+    "thresholdFromRule": "Le seuil et le stock de sécurité viennent de la règle de réapprovisionnement.",
+    "openRules": "Ouvrir les règles"
   },
   "equipment": {
     "reload": "Recharger la fiche",
@@ -529,6 +532,26 @@
         "title": "Règle de sécurité assouplie par {{name}}",
         "message": "Un contrôle d'accès de la société vient d'être arrêté."
       },
+      "maintenance_breakdown_notice": {
+        "title": "Panne à traiter : {{number}}",
+        "message": "{{equipment}} · {{title}}"
+      },
+      "maintenance_notice": {
+        "title": "Avis à traiter : {{number}}",
+        "message": "{{equipment}} · {{title}}"
+      },
+      "stock_critical_part": {
+        "title": "Pièce critique à commander : {{code}}",
+        "message": "{{name}} : {{free}} {{unit}} disponible, seuil {{threshold}}."
+      },
+      "stock_critical_no_threshold": {
+        "title": "Pièce critique sans seuil : {{code}}",
+        "message": "{{name}} : aucun seuil ne déclenche sa commande. Créez sa règle de réapprovisionnement."
+      },
+      "stock_low": {
+        "title": "Articles sous leur seuil : {{count}}",
+        "message": "Premiers articles : {{codes}}."
+      },
       "security_directory_missing": {
         "title": "Annuaire de l’entreprise à vérifier",
         "message": "{{name}} : la plupart des membres n’y sont plus trouvés. Personne n’a été coupé. Vérifiez la base de recherche, le groupe exigé et le compte de lecture."
@@ -681,9 +704,13 @@
     "quantity": "Stock",
     "noExpiry": "sans péremption",
     "expired": "périmé",
-    "save": "Enregistrer",
-    "editExpiry": "Modifier la péremption",
-    "saved": "Lot enregistré"
+    "saved": "Lot enregistré",
+    "correct": "Corriger",
+    "correctOf": "Corriger le lot {{number}}",
+    "correctHelp": "Le numéro et l'article du lot ne changent pas. Chaque correction garde son auteur et son motif.",
+    "production": "Fabrication",
+    "reason": "Motif de la correction",
+    "corrected": "Corrigé par {{name}} le {{date}} : {{reason}}"
   },
   "inventorySerials": {
     "title": "Numéros de série",

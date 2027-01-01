@@ -1337,6 +1337,25 @@
             {
               "type": "p",
               "text": "Set the thresholds by item and warehouse in Master data. Then calculate the proposals in Procurement and convert them into purchase requisitions. The calculation takes stock, orders and reservations into account."
+            },
+            {
+              "type": "p",
+              "text": "If an item has an active replenishment rule, its threshold comes from that rule. Change the rule, not the item."
+            }
+          ]
+        },
+        {
+          "id": "stock-alertes",
+          "title": "Thresholds, critical parts and alerts",
+          "blocks": [
+            {
+              "type": "list",
+              "items": [
+                "The alert compares available stock with the threshold. Blocked, quality inspection, expired or reserved stock is not available.",
+                "A critical part below its threshold, or without one, appears in the bell. The alert closes when the problem is solved.",
+                "Critical parts are chosen in Maintenance, Master data.",
+                "Settings, “Alert on critical parts” turns this alert off."
+              ]
             }
           ]
         },
@@ -1439,7 +1458,7 @@
           "blocks": [
             {
               "type": "p",
-              "text": "By default, only the administrator has every right in this module: create custom roles (technician, planner, manager) in “Roles and permissions”."
+              "text": "Three roles are supplied: Technician (Technicien maintenance), Planner (Planificateur maintenance) and Manager (Responsable maintenance). None of them changes the module settings. You can also create your own in “Roles and permissions”."
             },
             {
               "type": "list",
@@ -1475,6 +1494,7 @@
               "items": [
                 "Functional locations: from site to station, ten levels at most, importable from Excel.",
                 "Equipment: “Describe” (location, criticality, class), “Sheet” (commissioning, installation, removal), QR labels.",
+                "“Assess criticality”: safety, environment, production and cost give the machine its class A, B or C. The highest level wins.",
                 "Work centers: headcount, hours per day and hourly rate.",
                 "Task lists: operations, hours, checks and parts. Only a released version applies.",
                 "Crews: rotation cycle (7/7, 14/14 or your own), first and last working day."
@@ -1499,6 +1519,7 @@
             {
               "type": "list",
               "items": [
+                "A breakdown reported in Downtime creates or suggests a notification, depending on the machine class. It never creates an order.",
                 "“Picking”: prepare and print the parts list for several orders, then “Issue from stock”.",
                 "“Cancel issue” corrects a mistake. “Return parts” gives back unused parts.",
                 "“Put on hold” says why the order is not moving. “Resume work” ends the wait.",
@@ -1533,6 +1554,10 @@
             {
               "type": "p",
               "text": "Follow costs by order, preventive compliance, mean time to repair (MTTR), mean time between failures (MTBF) and availability. An indicator without data never shows zero: it is marked as not available."
+            },
+            {
+              "type": "p",
+              "text": "MTTR and MTBF are calculated on the totals of the period, never as an average of averages."
             }
           ]
         },
@@ -1548,6 +1573,7 @@
                 "Purchasing: requisitions, delivery dates and receipts.",
                 "General ledger: cost of parts and, if the setting is on, of labour.",
                 "HR: technicians, leave and public holidays. Maintenance sees “absent”, never the reason.",
+                "Downtime: the breakdown arrives as a notification, and the machine restart gives the end of the breakdown. The equipment record shows its latest stops.",
                 "Downtime and Production use the same work centers."
               ]
             }
@@ -2180,7 +2206,7 @@
             {
               "path": "/downtime/transactions",
               "name": "Transactions",
-              "desc": "Report, restart and qualify stops"
+              "desc": "Report, restart and qualify stops; stops planned by Maintenance"
             },
             {
               "path": "/downtime/shifts",
@@ -2200,12 +2226,12 @@
             {
               "path": "/downtime/control",
               "name": "Control",
-              "desc": "Confirm running and report a stop"
+              "desc": "Confirm running, report a stop, OEE to complete, gaps with Maintenance"
             },
             {
               "path": "/downtime/settings",
               "name": "Settings",
-              "desc": "Calculation, Data entry, Approval and publication"
+              "desc": "Calculation, Data entry, Approval and publication, Alerts, Maintenance notifications"
             }
           ]
         }
@@ -2234,7 +2260,7 @@
               "items": [
                 "Create the lines, then the stop points: a machine to follow, its work center and its equipment.",
                 "Tick the bottleneck box if stopping the machine stops the line. Without a bottleneck, the line's availability cannot be calculated.",
-                "Create the reasons and the shifts."
+                "Create the reasons and the shifts. Tick “This reason is a breakdown” for machine breakdowns."
               ]
             }
           ]
@@ -2254,7 +2280,57 @@
             },
             {
               "type": "p",
-              "text": "“Create a notification” tells Maintenance directly from the stop."
+              "text": "A stop planned by Maintenance appears in “Planned stops”. Nothing is recorded automatically: confirm it with the actual time."
+            },
+            {
+              "type": "p",
+              "text": "The bell reports a stop open for too long, a shift to approve and a handover not received. Set the delays in Settings, “Alerts”."
+            }
+          ]
+        },
+        {
+          "id": "arrets-maintenance",
+          "title": "Notify Maintenance",
+          "blocks": [
+            {
+              "type": "p",
+              "text": "A notification informs Maintenance. It never starts any work: Maintenance decides to qualify it, reject it or create an order."
+            },
+            {
+              "type": "table",
+              "head": [
+                "Machine class",
+                "When the reason is a breakdown"
+              ],
+              "rows": [
+                [
+                  "A · High",
+                  "The notification is sent automatically after 10 minutes of stop"
+                ],
+                [
+                  "B · Medium",
+                  "The screen suggests the notification"
+                ],
+                [
+                  "C · Low",
+                  "No notification"
+                ],
+                [
+                  "Not classified",
+                  "The screen suggests the notification"
+                ]
+              ]
+            },
+            {
+              "type": "list",
+              "items": [
+                "These are the starting rules. Change them in Settings, “Maintenance notifications”.",
+                "“Notify Maintenance” sends the notification at once, from the stop.",
+                "At restart, the box saying the breakdown is over is ticked. Untick it if the machine runs but is still faulty.",
+                "False alarm: “Withdraw the notification”, with a reason.",
+                "Restart entered by mistake: “Undo the restart”, with a reason. The stop and the breakdown reopen.",
+                "Control, “Gaps with Maintenance”: where a stop and its notification disagree, and the machines not classified."
+              ]
             }
           ]
         },
@@ -2555,6 +2631,10 @@
             {
               "q": "A message says an account is not set up. What should I do?",
               "a": "The message names the missing account. Choose it in the module's Settings, “Posting” tab."
+            },
+            {
+              "q": "Does a maintenance notification start work?",
+              "a": "No. The notification informs Maintenance, which decides. Only a released work order starts work."
             },
             {
               "q": "How do I export a list?",

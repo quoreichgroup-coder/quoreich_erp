@@ -5,7 +5,7 @@ import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { Button } from "@/components/ui/button";
 import { CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useStockValuation, type InventoryCatalogueItem, type InventoryWarehouse } from "@/hooks/use-inventory-data";
+import { useItemAbcClasses, useStockValuation, type InventoryCatalogueItem, type InventoryWarehouse } from "@/hooks/use-inventory-data";
 import { useAccountSets } from "@/hooks/use-account-sets";
 import { storedDecimal } from "@/lib/decimal-text";
 import type { InventoryCatalogue } from "@/hooks/use-inventory-catalog";
@@ -60,6 +60,7 @@ function ItemFacts({ item, catalogue, warehouses, currency, navigate }: {
 }) {
   const { t } = useTranslation("common", { keyPrefix: "inventoryCatalogue" });
   const accounts = useAccountSets("item");
+  const abc = useItemAbcClasses((item.item_type ?? "stock") === "stock" ? item.id : undefined);
   const precision = catalogue?.units.find(u => u.id === item.unit_id)?.precision;
   const quantity = decimalValue(item, "quantity_on_hand");
   const [whole, fraction = ""] = quantity.split(".");
@@ -80,7 +81,7 @@ function ItemFacts({ item, catalogue, warehouses, currency, navigate }: {
     ...(item.item_type === "stock" || !item.item_type ? [
       [t("quantity"), [displayQuantity, item.unit].filter(Boolean).join(" ") || "—"],
       [t("average"), [decimalValue(item, "average_cost"), currency].filter(Boolean).join(" ") || "—"],
-      [t("valuationMethod"), item.valuation_method === "FIFO" || item.valuation_method === "CMP" ? t(`valuationValue.${item.valuation_method}`) : item.valuation_method], [t("abc"), item.abc_class],
+      [t("valuationMethod"), item.valuation_method === "FIFO" || item.valuation_method === "CMP" ? t(`valuationValue.${item.valuation_method}`) : item.valuation_method], [t("abc"), abc.data ? !abc.data.configured ? t("abcNotSet") : abc.data.classes.map((one) => `${one.warehouse} : ${one.class}`).join(", ") || "—" : abc.isError ? abc.error.message : "…"],
       ...(["reorder_level", "safety_stock", "max_stock"] as const).map((key) => [t(key), decimalValue(item, key) || "—"] as [string, string]),
     ] as [string, React.ReactNode][] : []),
   ]} />;

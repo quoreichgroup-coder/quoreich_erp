@@ -54,7 +54,7 @@ export function costBridge(orders: readonly MaintenanceCostRow[], labels: { plan
 export type PartStatus = "out" | "low" | "no_threshold" | "ok";
 export interface CriticalPart {
   item_id: string; item_code: string; item_name: string; unit: string | null; marked: boolean; reason: string | null;
-  marked_by_name: string | null; marked_at: string | null; on_hand: number; threshold: number | null; lead_time_days: number | null;
+  marked_by_name: string | null; marked_at: string | null; on_hand: number; /** V763 : ce qu'un ordre peut vraiment prendre (ni bloqué, ni périmé, ni réservé). */ available?: number; threshold: number | null; lead_time_days: number | null;
   equipment_count: number; equipment_codes: string | null; status: PartStatus;
 }
 export interface EquipmentCostRow {

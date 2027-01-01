@@ -51,10 +51,10 @@ test("maintenance : criticité évaluée, pièce critique, détection, objectifs
   d = page.getByRole("dialog");
   for (const champ of await d.locator("select[id^='eam-assess-']").all()) await champ.selectOption("low");
   await d.locator("#eam-assess-production").selectOption("high");
-  await expect(d.getByRole("status")).toHaveText("Criticité obtenue : Élevée");
+  await expect(d.getByRole("status")).toHaveText("Criticité obtenue : A · Élevée");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(toast(page, "Criticité évaluée")).toBeVisible();
-  await expect(zone).toContainText("Criticité : Élevée");
+  await expect(zone).toContainText("Criticité : A · Élevée");
   await zone.getByRole("button", { name: "Valeur de remplacement" }).click();
   d = page.getByRole("dialog");
   await d.locator("#eam-replacement-value").fill("45000000");

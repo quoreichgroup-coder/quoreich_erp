@@ -16,11 +16,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDowntimeMaster } from "@/hooks/use-downtime-master";
 import { useDowntimeShifts } from "@/hooks/use-downtime-shifts";
-import { NO_FILTER, plannedPeriod, useDowntimePlans, useDowntimeRegister } from "@/hooks/use-downtime-stops";
+import { NO_FILTER, plannedPeriod, useDowntimeGaps, useDowntimePlans, useDowntimeRegister } from "@/hooks/use-downtime-stops";
 import { lastSevenDays } from "@/lib/downtime-report";
 import { awaits, shiftAddress, statusText, todoText, type ShiftRow } from "@/lib/downtime-shifts";
-import { duration, showSiteTime, type DowntimePointState, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
-import { formatDate } from "@/lib/locale-format";
+import { duration, noticeLabel, showSiteTime, type DowntimeGap, type DowntimePointState, type DowntimeRights, type DowntimeStop } from "@/lib/downtime-stops";
+import { formatDate, localIsoDate } from "@/lib/locale-format";
 
 const TODO = { ...NO_FILTER, todo: true };
 const LINK = "text-primary underline-offset-4 hover:underline";
@@ -30,6 +30,8 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
   const { t } = useTranslation("downtime");
   const [params, setParams] = useSearchParams();
   const [week, setWeek] = useState(() => { const { from, to } = lastSevenDays(); return { from, to, line_id: "", status: "" }; });
+  const [month, setMonth] = useState(() => ({ from: localIsoDate(new Date(Date.now() - 30 * 86_400_000)), to: localIsoDate() }));
+  const gaps = useDowntimeGaps(tenant, month);
   const [declared, setDeclared] = useState<string>();
   const [checked, setChecked] = useState<string>();
   const register = useDowntimeRegister(tenant, TODO);
@@ -86,9 +88,24 @@ export function DowntimeControl({ tenant, rights }: { tenant: string; rights: Do
           text("line", t("shifts.columns.line"), (row) => `${row.line_code} · ${row.line_name}`),
           { key: "status", label: t("shifts.columns.status"), filter: "values", text: (row) => statusText(row, t), cell: (row) => <ShiftStatusBadge row={row} /> },
           text("todo", t("shifts.columns.todo"), (row) => todoText(row, t), { wide: true })]} /></Refreshing>}</> },
+      { key: "gaps", label: t("gaps.title"), count: gaps.data?.total, content: <>
+        <p className="text-sm text-muted-foreground">{t("gaps.help")}</p>
+        <div className="grid gap-3 sm:grid-cols-2 lg:max-w-xl">{(["from", "to"] as const).map((key) => <div key={key}><Label htmlFor={`dt-g-${key}`}>{t(`stops.${key}`)}</Label>
+          <Input id={`dt-g-${key}`} type="date" required value={month[key]} onChange={(event) => { if (event.target.value) setMonth({ ...month, [key]: event.target.value }); }} /></div>)}</div>
+        <LoadError query={gaps} />
+        {gaps.isPending && <p role="status">{t("loading")}</p>}
+        {gaps.data && <Refreshing stale={gaps.isPlaceholderData}><Truncated shown={gaps.data.gaps.length} total={gaps.data.total} /><LedgerList<DowntimeGap> id="downtime-control-gaps" label={t("gaps.title")} empty={t("gaps.done")} rows={gaps.data.gaps}
+          rowKey={(gap) => [gap.kind, gap.stop_id, gap.notice_number, gap.point_code].join(":")} columns={[
+            { key: "kind", label: t("gaps.kind"), kind: "primary", filter: "values", text: (gap) => t(`gaps.kinds.${gap.kind}`) },
+            { key: "equipment", label: t("stops.columns.equipment"), text: (gap) => `${gap.equipment_code ?? "—"} · ${t(`notice.short.${gap.criticality ?? "none"}`)}` },
+            text("point", t("stops.columns.point"), (gap) => gap.point_code),
+            { key: "stop", label: t("stops.columns.number"), text: (gap) => gap.stop_number ?? "", cell: (gap) => gap.stop_id ? <Link className={LINK} to={`/downtime/transactions?stop=${gap.stop_id}`}>{gap.stop_number}</Link> : "—" },
+            { key: "notice", label: t("stops.columns.notice"), text: noticeLabel, cell: (gap) => gap.notice_id ? <Link className={LINK} to={`/maintenance/transactions?notification=${gap.notice_id}`}>{noticeLabel(gap)}</Link> : noticeLabel(gap) || "—" },
+            { key: "start", label: t("stops.columns.start"), text: (gap) => showSiteTime(gap.started), sort: (gap) => gap.started },
+            text("todo", t("gaps.todo"), (gap) => [t(`gaps.fixes.${gap.kind}`), gap.detail].filter(Boolean).join(" "), { wide: true })]} /></Refreshing>}</> },
       ...(plans.data?.available ? [{ key: "planned", label: t("planned.title"), count: plans.data.late, content: <DowntimePlanned tenant={tenant} points={points} reasons={master.data?.reasons ?? []} canDeclare={rights.declare} /> }] : []),
       ...(master.data?.settings?.oee_enabled ? [{ key: "oee", label: t("oee.title"), content: <DowntimeOeeControl tenant={tenant} /> }] : [])]} />}
-    {declared && <DowntimeDeclaration tenant={tenant} points={points} reasons={master.data?.reasons ?? []} pointId={declared} onClose={() => setDeclared(undefined)} />}
+    {declared && <DowntimeDeclaration tenant={tenant} points={points} rules={master.data?.settings} reasons={master.data?.reasons ?? []} pointId={declared} onClose={() => setDeclared(undefined)} />}
     {points.filter((point) => point.id === checked).map((point) => <DowntimeChecks key={point.id} tenant={tenant} point={point} rights={rights} onClose={() => setChecked(undefined)} />)}
   </section>;
 }

@@ -38,18 +38,18 @@ describe("Documentation repliable", { timeout: 30_000 }, () => {
     fireEvent.click(maintenance);
     const droits = button("13.1 Droits");
     expect(droits).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText(/créez des rôles sur mesure/)).toBeNull();
+    expect(screen.queryByText(/Trois rôles sont fournis/)).toBeNull();
 
     fireEvent.click(droits);
     expect(droits).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/créez des rôles sur mesure/)).toBeInTheDocument();
+    expect(screen.getByText(/Trois rôles sont fournis/)).toBeInTheDocument();
   });
 
   it("déplie et replie tout", () => {
     renderPage();
     fireEvent.click(button(/Tout déplier/));
     expect(button("14.5 Cycle de paie")).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByText(/créez des rôles sur mesure/)).toBeInTheDocument();
+    expect(screen.getByText(/Trois rôles sont fournis/)).toBeInTheDocument();
 
     fireEvent.click(button(/Tout replier/));
     expect(section(/^1\. Introduction/)).toHaveAttribute("aria-expanded", "false");

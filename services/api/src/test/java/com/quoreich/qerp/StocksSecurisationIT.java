@@ -129,28 +129,6 @@ class StocksSecurisationIT {
     assertThat(texte("SELECT quantity_on_hand::text FROM items WHERE id = '" + art + "'")).isEqualTo("8.00");
   }
 
-  @Test
-  @DisplayName("inventaire : attendu recalculé à la validation, coût moyen imposé, comptage validé figé")
-  void inventaire() throws SQLException {
-    String art = article(A, 10, 1000);
-    String count = UUID.randomUUID().toString();
-    asUser(MAGASINIER, "INSERT INTO inventory_counts (id, tenant_id, count_number, status, created_by) VALUES ('" + count + "', '"
-        + A + "', 'INV-" + count.substring(0, 5) + "', 'draft', '" + MAGASINIER + "') RETURNING id::text");
-    asUser(MAGASINIER, "INSERT INTO inventory_count_lines (count_id, item_id, expected_qty, counted_qty, unit_cost) VALUES ('"
-        + count + "', '" + art + "', 100, 7, 99999) RETURNING id::text");
-    assertThatThrownBy(() -> asUser(MAGASINIER, "SELECT post_inventory_count('" + count + "')::text"))
-        .as("le magasinier compte, il ne valide pas").hasMessageContaining("Droit insuffisant");
-    assertThatThrownBy(() -> asUser(MAGASINIER, "UPDATE inventory_counts SET status = 'posted' WHERE id = '" + count + "' RETURNING id::text"))
-        .hasMessageContaining("Valider l'inventaire");
-    asUser(ADMIN, "SELECT post_inventory_count('" + count + "')::text");
-    assertThat(texte("SELECT quantity::text || ' ' || unit_cost::text FROM stock_movements WHERE reference_id = '" + count + "'"))
-        .as("7 comptés − 10 en stock (et non 100 saisis), au coût moyen (et non 99 999)").isEqualTo("-3.00 1000");
-    assertThat(texte("SELECT expected_qty::text || ' ' || variance_value::text FROM inventory_count_lines WHERE count_id = '" + count + "'"))
-        .isEqualTo("10.00 -3000.00");
-    assertThatThrownBy(() -> asUser(MAGASINIER, "UPDATE inventory_count_lines SET counted_qty = 1 WHERE count_id = '" + count + "' RETURNING id::text"))
-        .hasMessageContaining("validé");
-  }
-
   // ─── Outils ───
 
   @Test

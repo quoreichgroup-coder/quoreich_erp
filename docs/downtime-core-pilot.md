@@ -209,3 +209,19 @@ Accord du propriétaire : « Coder la finition ». Ni publié, ni déployé.
 - **Tests** : `DowntimeAlertesIT`, `NotificationBell.test.tsx`, `alert-text.test.ts`, parcours `166-arrets-alertes`.
 
 **Reporté après le MVP, avec l'accord du propriétaire** : droits par site, délégation datée, correspondance des causes avec la Maintenance, simulation des réglages. **Plus tard** : import réel, connexion aux machines, saisie hors ligne.
+
+## V762 : avis de maintenance selon la classe de la machine (lot F, 1er janvier 2027)
+
+Règle du propriétaire : une machine de classe A en panne prévient la Maintenance ; **un avis n'est pas une intervention**. Audit et décisions : [86](audit-erp/86-arrets-maintenance-stocks.md). Ni publié, ni déployé.
+
+- **Panne** : `downtime_reasons.breakdown`, permis seulement sur un motif non planifié de niveau 3. `PANNE-MECA`, `PANNE-ELEC` et `PANNE-INSTR` le portent au départ.
+- **Règle** : `downtime_settings.notice_rules` donne `auto`, `propose` ou `none` pour `high`, `medium`, `low` et `none`. Au départ : auto, propose, none, propose.
+- **Attente** : `notice_delay_minutes` (10) évite les avis de micro-arrêt. `qerp_jobs.downtime_notice_tick()` envoie ceux dont l'attente est finie ; il passe avec les alertes.
+- **Jamais bloquant** : si l'avis ne part pas, l'arrêt est gardé, `notice_error` dit pourquoi, l'écran propose de relancer.
+- **Une panne, un avis** : une panne déjà ouverte sur la machine depuis moins de `notice_link_hours` (24) est reprise.
+- **Écart** : `dt_notice_gap(société, arrêt)` est la seule définition. La fiche, la liste et `downtime_stop('gaps')` la lisent.
+- **Droits** : `downtime.record` suffit pour prévenir. `notice_id` et `order_id` ne sont rendus qu'avec un accès à la Maintenance.
+- **Annulation** : ses propres arrêts seulement, sauf droit `downtime.correct` (`cancel_own_only`, oui au départ).
+- **Machine datée** : `downtime_point_equipment` garde l'équipement de chaque période d'un point.
+
+Preuves : `DowntimeAvisSelonClasseIT`, `DowntimeStops.test.tsx`, parcours `176-arrets-maintenance-stocks`.

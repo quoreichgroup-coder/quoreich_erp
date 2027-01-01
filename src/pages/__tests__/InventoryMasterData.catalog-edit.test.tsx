@@ -29,11 +29,14 @@ vi.mock("@/hooks/use-inventory-catalog", () => ({
   useCatalogueMutation: () => ({ mutate, reset: vi.fn() }),
 }));
 const noItemUnits = vi.hoisted(() => ({ data: [] as unknown[], isPending: false, isSuccess: true, error: null }));
+const noRules = vi.hoisted(() => ({ data: [], isSuccess: true }));
+vi.mock("@/hooks/use-replenishment", () => ({ useReplenishmentRules: () => noRules }));
 vi.mock("@/hooks/use-item-units", () => ({
   useItemUnits: () => noItemUnits,
   useSaveItemUnits: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 vi.mock("@/hooks/use-inventory-data", () => ({
+  useItemAbcClasses: () => ({ data: { configured: false, classes: [] }, isSuccess: true }),
   useInventoryItemCatalog: () => {
     scope.reads();
     return { data: scope.tenant === "a" ? [

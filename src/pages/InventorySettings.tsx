@@ -49,7 +49,7 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const update = useUpdateInventorySettings();
   const { data: perms } = useMyInventoryRoles();
   const canEdit = Boolean(perms?.canSettings);
-  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string; availability_check?: string; backdated_movements?: string }>({});
+  const [processing, setProcessing] = useState<{ negative_stock_allowed?: boolean; adjustment_reason_required?: boolean; expired_batch_policy?: string; availability_check?: string; backdated_movements?: string; future_adjustments?: boolean; critical_part_alerts_enabled?: boolean; equipment_stock_control?: string }>({});
   const [depot, setDepot] = useState<string>();
   const [scope, setScope] = useState<CampaignSettingsItemScope>();
   const formsDisabled = !canEdit || !settings.isSuccess || update.isPending;
@@ -59,6 +59,11 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
   const availabilityCheck = processing.availability_check ?? String((settings.data as { availability_check?: string } | undefined)?.availability_check ?? "off");
   // V553 : mouvement daté avant le dernier mouvement de l'article, accepté ou refusé à la saisie.
   const backdated = processing.backdated_movements ?? String((settings.data as { backdated_movements?: string } | undefined)?.backdated_movements ?? "allow");
+  // V763 : alertes de la cloche, ajustement daté dans le futur, unités réservées aux équipements inscrits.
+  const extra = settings.data as { future_adjustments?: boolean; critical_part_alerts_enabled?: boolean; equipment_stock_control?: string } | undefined;
+  const future = processing.future_adjustments ?? extra?.future_adjustments ?? false;
+  const criticalAlerts = processing.critical_part_alerts_enabled ?? extra?.critical_part_alerts_enabled ?? true;
+  const unitControl = processing.equipment_stock_control ?? extra?.equipment_stock_control ?? "block";
   const expiredPolicy = processing.expired_batch_policy ?? String((settings.data as { expired_batch_policy?: string } | undefined)?.expired_batch_policy ?? "block_deliveries");
   const defaultDepot = depot ?? String(settings.data?.default_warehouse_id ?? "");
   const itemScope = scope ?? (settings.data?.campaign_item_scope as CampaignSettingsItemScope | undefined) ?? "warehouse";
@@ -129,6 +134,31 @@ function InventorySettingsSections({ tenantId }: { tenantId?: string }) {
               <option value="block">{tr("inventory:settings.backdated_block")}</option>
             </select>
             <p className="text-xs text-muted-foreground">{tr("inventory:settings.backdated_help")}</p>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="inventory-unit-control">{tr("inventory:settings.units")}</Label>
+            <select id="inventory-unit-control" className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              value={unitControl} disabled={formsDisabled} onChange={(e) => setProcessing({ ...processing, equipment_stock_control: e.target.value })}>
+              <option value="block">{tr("inventory:settings.units_block")}</option>
+              <option value="off">{tr("inventory:settings.units_off")}</option>
+            </select>
+            <p className="text-xs text-muted-foreground">{tr("inventory:settings.units_help")}</p>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="inventory-future">{tr("inventory:settings.future")}</Label>
+            <div className="flex items-center gap-2">
+              <Switch id="inventory-future" checked={future} disabled={formsDisabled}
+                onCheckedChange={(value) => setProcessing({ ...processing, future_adjustments: value })} />
+              <span className="text-sm text-muted-foreground">{tr("inventory:settings.future_help")}</span>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="inventory-critical-alerts">{tr("inventory:settings.critical_alerts")}</Label>
+            <div className="flex items-center gap-2">
+              <Switch id="inventory-critical-alerts" checked={criticalAlerts} disabled={formsDisabled}
+                onCheckedChange={(value) => setProcessing({ ...processing, critical_part_alerts_enabled: value })} />
+              <span className="text-sm text-muted-foreground">{tr("inventory:settings.critical_alerts_help")}</span>
+            </div>
           </div>
           {readOnly}
           <Button size="sm" disabled={formsDisabled || !Object.keys(processing).length}

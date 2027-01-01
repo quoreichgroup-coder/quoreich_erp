@@ -11,7 +11,7 @@ vi.mock("@/api/downtime", () => ({ downtimeMasterRequest: request }));
 const common = { active: true, version: 3 };
 const master = {
   tenant_id: "t-1",
-  settings: { minor_stop_minutes: 10, include_minor_stops: false, line_rule: "any_bottleneck", late_entry_hours: null, reason_required: false, oee_enabled: false, check_grace_minutes: 15, exclude_scheduled: true, version: 0 },
+  settings: { minor_stop_minutes: 10, include_minor_stops: false, line_rule: "any_bottleneck", late_entry_hours: null, reason_required: false, oee_enabled: false, notice_rules: { high: "auto", medium: "propose", low: "none", none: "propose" }, notice_delay_minutes: 10, notice_link_hours: 24, notice_gap_minutes: 15, cancel_own_only: true, check_grace_minutes: 15, exclude_scheduled: true, version: 0 },
   sites: [{ id: "s1", code: "S1", name: "Usine", timezone: "Africa/Ouagadougou", active: true }, { id: "s2", code: "S2", name: "Annexe", timezone: "UTC", active: true }],
   work_centers: [{ id: "w1", code: "W1", name: "Concassage", site_id: "s1", active: true }, { id: "w2", code: "W2", name: "Broyage", site_id: "s2", active: true }],
   calendars: [],
@@ -138,5 +138,14 @@ describe("Données de base Downtime", () => {
     expect(within(screen.getByRole("note")).getByRole("link", { name: "Ouvrir les réglages de Production" })).toHaveAttribute("href", "/production/settings");
     fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
     await waitFor(() => expect(saved("save_settings")).toMatchObject({ oee_enabled: true }));
+  });
+
+  it("règle l'avis de maintenance selon la classe de la machine", async () => {
+    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><DowntimeRulesCard tenant="t-1" canEdit /></MemoryRouter></QueryClientProvider>);
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Avis de maintenance" }));
+    expect(screen.getByLabelText("classe A (élevée)")).toHaveValue("auto");
+    fireEvent.change(screen.getByLabelText("classe B (moyenne)"), { target: { value: "auto" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    await waitFor(() => expect(saved("save_settings")).toMatchObject({ notice_rules: { high: "auto", medium: "auto", low: "none", none: "propose" }, notice_delay_minutes: "10" }));
   });
 });

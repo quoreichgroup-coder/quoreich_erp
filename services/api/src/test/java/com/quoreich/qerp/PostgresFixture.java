@@ -125,6 +125,7 @@ public final class PostgresFixture {
     registry.add("qerp.maintenance.scheduler-enabled", () -> false);
     registry.add("qerp.downtime.alerts-enabled", () -> false);
     registry.add("qerp.purchasing.alerts-enabled", () -> false);
+    registry.add("qerp.inventory.alerts-enabled", () -> false);
     registry.add("qerp.purchasing.tracking-enabled", () -> false);
     registry.add("qerp.identity.directory-check-enabled", () -> false);
     // Les migrations : rôle propriétaire, distinct. Spring Boot fabrique pour

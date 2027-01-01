@@ -47,7 +47,7 @@ for (const largeur of [390, 1440]) {
     const envoyee = ecritures(page);
     await page.goto("/maintenance/master-data?tab=equipment&equipment=e2");
     const zone = page.locator("#eam-sheet-criticality");
-    await expect(zone).toContainText("Criticité : Élevée", { timeout: 30_000 });
+    await expect(zone).toContainText("Criticité : A · Élevée", { timeout: 30_000 });
     await expect(zone).toContainText("Aucun broyeur de secours");
     await zone.getByRole("button", { name: "Refaire l’évaluation" }).click();
     const d = page.getByRole("dialog");
@@ -55,7 +55,7 @@ for (const largeur of [390, 1440]) {
     await expect(d.getByLabel("Environnement")).toHaveCount(0);
     await expect(d.getByLabel("Production").locator("option:checked")).toHaveText("Élevée : Usine arrêtée plus d'une journée");
     await d.getByLabel("Production").selectOption("low");
-    await expect(d.getByRole("status")).toHaveText("Criticité obtenue : Moyenne");
+    await expect(d.getByRole("status")).toHaveText("Criticité obtenue : B · Moyenne");
     await d.getByRole("button", { name: "Enregistrer" }).click();
     await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Criticité évaluée" })).toBeVisible();
     expect(envoyee("assess_criticality")).toMatchObject({ equipment_id: "e2", safety: "low", production: "low", cost: "medium", expected_version: 1 });
