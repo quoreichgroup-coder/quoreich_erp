@@ -24,7 +24,7 @@ test("achats : coût rendu avant commande, facture annoncée par la cloche, fich
   await page.getByRole("button", { name: fournisseur, exact: true }).click();
   await expect(fiche.getByTestId("supplier-payables")).toContainText("Solde net dû");
   await fiche.getByRole("button", { name: "Modifier la fiche" }).click();
-  await d.getByLabel(/^Pays/).fill("CN");
+  await d.getByLabel("Pays", { exact: true }).selectOption("CN");
   await d.getByLabel("Incoterm par défaut").selectOption("FOB");
   await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(d).toBeHidden();

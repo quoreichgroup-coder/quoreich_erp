@@ -38,8 +38,7 @@ test("dossier d'importation : commande, frais, droits estimés, répartition dan
   const pays = reglages.getByLabel(/Pays de la société/);
   // Enregistré à la sortie du champ, seulement s'il change : on vérifie la valeur relue, pas le message.
   await expect(reglages.getByLabel(/Ouvrir le dossier d'import à l'approbation/)).toBeEnabled();
-  await pays.fill("BF");
-  await pays.blur();
+  await pays.selectOption("BF");
   await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(reglages.getByLabel(/Pays de la société/)).toHaveValue("BF");

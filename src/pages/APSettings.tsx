@@ -14,7 +14,7 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Settings, CreditCard, Globe, Percent, BookOpen, Users, Printer } from "lucide-react";
+import { Settings, CreditCard, Percent, BookOpen, Users, Printer } from "lucide-react";
 import { PurchasePrintSettings } from "@/components/PurchasePrintSettings";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
@@ -38,13 +38,11 @@ const tabs = lazyValue(() => [
   { id: "approval", label: tr("payables:settings.tab_approval"), icon: Users },
   { id: "payment", label: tr("payables:settings.tab_payment"), icon: CreditCard },
   { id: "withholding", label: tr("payables:settings.tab_withholding"), icon: Percent },
-  { id: "currency", label: tr("payables:settings.tab_currency"), icon: Globe },
   { id: "printing", label: tr("payables:settings.tab_printing"), icon: Printer },
 ]);
 
 export default function APSettings() {
   useTranslation(["payables", "maintenance"]);
-  const base = useBaseCurrency();
   const [address, setAddress] = useAddress();
   const activeTab = tabs.some((x) => x.id === address.get("tab")) ? address.get("tab")! : "general";
 
@@ -129,13 +127,19 @@ export default function APSettings() {
               </select>
               <p className="text-[11px] text-muted-foreground">{tr("payables:settings.close_control_hint")}</p></div>
           </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {([["on_time_good_pct", 90, "on_time_good"], ["on_time_alert_pct", 70, "on_time_alert"]] as const).map(([key, standard, label]) => (
+              <div key={key} className="space-y-1.5"><Label className="text-xs" htmlFor={`ap-${key}`}>{tr(`payables:settings.${label}`)}</Label>
+                <Input id={`ap-${key}`} type="number" min={0} max={100} className="h-9 text-xs" value={form[key] ?? standard} onChange={(e) => setForm({ ...form, [key]: Number(e.target.value) })} /></div>))}
+            <p className="text-[11px] text-muted-foreground sm:col-span-2">{tr("payables:settings.on_time_hint")}</p>
+          </div>
           <label className="flex items-start gap-2 text-xs" htmlFor="ap-auto-lettering">
             <input id="ap-auto-lettering" type="checkbox" className="mt-0.5" checked={form.auto_lettering ?? true}
               onChange={(e) => setForm({ ...form, auto_lettering: e.target.checked })} />
             <span>{tr("payables:settings.auto_lettering")}
               <span className="block text-[11px] text-muted-foreground">{tr("payables:settings.auto_lettering_hint")}</span></span>
           </label>
-          <Button size="sm" className="text-xs" onClick={saveGeneral} disabled={updateGeneral.isPending}>{tr("payables:settings.save")}</Button>
+          <Button size="sm" className="text-xs" onClick={saveGeneral} disabled={updateGeneral.isPending || Number(form.on_time_alert_pct ?? 70) >= Number(form.on_time_good_pct ?? 90)}>{tr("payables:settings.save")}</Button>
         </div>
       )}{activeTab === "general" && <PayablesAlertsCard />}</TabsContent>
 
@@ -173,13 +177,6 @@ export default function APSettings() {
           <WithholdingSettingsCard />
           <WithholdingRatesPanel />
           <WithholdingStatement />
-        </div>
-      )}</TabsContent>
-
-      <TabsContent value="currency">{activeTab === "currency" && (
-        <div className="bg-card border border-border rounded-lg p-5 space-y-4 max-w-2xl">
-          <h3 className="text-sm font-semibold text-foreground">{tr("payables:settings.currency_title")}</h3>
-          <p className="text-xs text-muted-foreground">{tr("payables:settings.currency_text", { currency: base })}</p>
         </div>
       )}</TabsContent>
 

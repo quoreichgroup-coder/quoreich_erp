@@ -32,7 +32,7 @@ export default function ProcurementMasterData() {
         <TabsContent value="suppliers">
           <Card className="border-border"><CardContent className="p-4 text-xs space-y-2">
             <p>{t("master_data.supplier_records_contact_details_tax")}</p>
-            <Link to="/suppliers" className="text-primary underline">{t("master_data.open_supplier_records")}</Link>
+            <Link to="/suppliers" className="inline-flex min-h-11 items-center text-primary underline sm:min-h-0">{t("master_data.open_supplier_records")}</Link>
           </CardContent></Card>
         </TabsContent>
       </Tabs>

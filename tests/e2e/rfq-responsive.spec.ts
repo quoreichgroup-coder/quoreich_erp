@@ -102,6 +102,7 @@ test("la création reste tactile, conserve la saisie après erreur et rend le fo
 });
 
 test("l'offre attend les lignes puis garde ses prix et paramètres après erreur", async ({ page }, info) => {
+  await page.route("**/rest/v1/exchange_rates?*", route => route.fulfill({ json: [{ id: "eur", tenant_id: null, currency: "EUR", rate_date: "1999-01-01", rate: 655.957 }] }));
   let release!: () => void; const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/rest/v1/rfq_lines?*", async route => { await gate; await route.fulfill({ json: lines }); });
   const calls: Record<string, unknown>[] = []; await page.route("**/rest/v1/rpc/record_rfq_quote", route => { calls.push(route.request().postDataJSON()); return calls.length === 1 ? route.fulfill({ status: 400, json: { message: "Offre indisponible, réessayez" } }) : route.fulfill({ json: 1 }); });
@@ -109,7 +110,7 @@ test("l'offre attend les lignes puis garde ses prix et paramètres après erreur
   const trigger = page.getByTestId("rfq-supplier-row").filter({ hasText: party("A") }).getByTestId("rfq-enter-quote"); await expect(trigger).toBeDisabled(); release(); await expect(trigger).toBeEnabled(); await trigger.click();
   const dialog = page.getByRole("dialog", { name: /^Offre de/ }); await touchFields(dialog, ["q-cur", "q-valid", "q-terms", "q-inco"].map(id => dialog.locator(`#${id}`))); await contained(page, dialog);
   const grid = dialog.getByRole("region", { name: "Prix et délais de l'offre", exact: true }); expect(await grid.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(true);
-  await dialog.locator("#q-cur").fill("EUR"); await dialog.locator("#q-valid").fill(date(10)); await dialog.locator("#q-terms").fill("30"); await dialog.locator("#q-inco").fill(" CIP ");
+  await dialog.locator("#q-cur").selectOption("EUR"); await dialog.locator("#q-valid").fill(date(10)); await dialog.locator("#q-terms").fill("30"); await dialog.locator("#q-inco").selectOption("CIP");
   await dialog.getByLabel("Prix unitaire ligne 1", { exact: true }).fill("12,5"); await dialog.getByLabel("Délai ligne 1", { exact: true }).fill("4"); await dialog.getByLabel("Prix unitaire ligne 2", { exact: true }).fill("");
   await page.setViewportSize({ width: 1440, height: 900 }); await expect(dialog.locator("#q-cur")).toHaveValue("EUR"); await page.setViewportSize({ width: 390, height: 720 }); await dialog.screenshot({ path: info.outputPath("offre-rfq-390.png") });
   await dialog.getByTestId("rfq-save-quote").click(); await expect(page.getByText("Offre indisponible, réessayez", { exact: true })).toBeVisible(); await expect(dialog.getByLabel("Prix unitaire ligne 1", { exact: true })).toHaveValue("12,5");

@@ -181,7 +181,7 @@
     "deleted": "Threshold deleted",
     "title": "Approval thresholds",
     "intro": "On submission, the document goes through the levels from the lowest ceiling to the highest, up to the one that covers its amount (empty ceiling = last level). Without any threshold, a single level L1 applies.",
-    "who": "Who can approve a level: catalogue rights “approve_l1” to “approve_l{{max}}”.",
+    "who": "Each level has its own right, from level 1 to level {{max}}: for example “Approve a purchase (level 1)”. Grant it in Settings → Roles and authorizations.",
     "expense_author": "The author of a report never approves it.",
     "table": "Approval levels and thresholds",
     "level": "Level",
@@ -198,7 +198,11 @@
     "ceiling_input": "Ceiling (empty = none)",
     "approver_ph": "Finance director",
     "add": "Add the level",
-    "reserved": "Changes require the right “{{right}}”."
+    "reserved": "Changes require the right “{{right}}”.",
+    "edit": "Edit",
+    "edit_label": "Edit level {{level}}",
+    "save": "Save the level",
+    "cancel": "Cancel"
   },
   "capabilities": {
     "title": "Features by module",
@@ -304,6 +308,7 @@
     "max_label": "Maximum duration (days)",
     "created": "Delegation saved",
     "revoked": "Delegation withdrawn",
-    "saved": "Setting saved"
+    "saved": "Setting saved",
+    "past": "Ended or withdrawn delegations ({{count}})"
   }
 }

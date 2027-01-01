@@ -500,6 +500,18 @@
         "title": "Contrat presque consommé : {{number}}",
         "message": "{{supplier}}, consommé à {{pct}} %."
       },
+      "purchase_portal_confirmation": {
+        "title": "Date proposée : {{number}}",
+        "message": "{{supplier}} attend votre réponse sur le portail."
+      },
+      "purchase_portal_shipment": {
+        "title": "Expédition annoncée : {{number}}",
+        "message": "{{supplier}} attend votre réponse sur le portail."
+      },
+      "purchase_portal_invoice": {
+        "title": "Facture déposée : {{number}}",
+        "message": "{{supplier}} attend votre réponse sur le portail."
+      },
       "security_login_locked": {
         "title": "Connexions bloquées : {{name}}",
         "message": "Plusieurs mots de passe faux. Demandez à ce membre s'il s'agit bien de lui."
@@ -1080,5 +1092,9 @@
     "expired": "Session expirée, reconnectez-vous",
     "outdated": "Service introuvable sur le serveur : l'API est plus ancienne que l'application, redémarrez-la",
     "other": "Erreur {{status}}"
+  },
+  "countries": {
+    "cfa_zone": "Zone franc CFA",
+    "others": "Autres pays"
   }
 }

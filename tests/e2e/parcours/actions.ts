@@ -42,7 +42,7 @@ export async function assurerPlanComptable(page: Page): Promise<string> {
 export async function demandeObligatoire(page: Page, actif: boolean) {
   await page.goto("/procurement/settings");
   await page.waitForLoadState("networkidle");
-  const interrupteur = page.getByRole("switch", { name: "Exiger une PR approuvée avant PO" });
+  const interrupteur = page.getByRole("switch", { name: "Exiger une demande d'achat approuvée avant la commande" });
   await expect(interrupteur).toBeVisible();
   if ((await interrupteur.getAttribute("aria-checked")) !== String(actif)) await interrupteur.click();
   await page.getByRole("button", { name: "Enregistrer", exact: true }).first().click();

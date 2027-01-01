@@ -4,7 +4,7 @@
     "tab_budget": "Budget alerts",
     "tab_audit": "Audit trail",
     "tab_thresholds": "Approval thresholds",
-    "crumb_finance": "Finance",
+    "crumb_finance": "Purchasing and suppliers",
     "crumb_ap": "Accounts payable",
     "crumb_control": "Control and approval",
     "title": "Accounts payable control",
@@ -50,7 +50,7 @@
     "delay_ratio": "{{elapsed}} h / {{target}} h"
   },
   "planning": {
-    "breadcrumb_finance": "Finance",
+    "breadcrumb_finance": "Purchasing and suppliers",
     "breadcrumb_payables": "Accounts payable",
     "title": "Payment planning",
     "banner": "Approved supplier invoices still due, by due date, against the cash of active accounts. \"Pay\" opens the supplier settlement.",
@@ -100,7 +100,7 @@
     "tab_withholding": "Withholding tax",
     "tab_currency": "Currencies",
     "tab_printing": "Printing",
-    "breadcrumb_finance": "Finance",
+    "breadcrumb_finance": "Purchasing and suppliers",
     "breadcrumb_payables": "Accounts payable",
     "breadcrumb_settings": "Settings",
     "title": "Accounts payable settings",
@@ -146,7 +146,10 @@
     "terms_entry": "Entry date",
     "no_method": "No payment method.",
     "alert_days": "Alert before the due date (days)",
-    "alert_days_hint": "The bell announces approved invoices to pay, then overdue ones. Blank: no alert."
+    "alert_days_hint": "The bell announces approved invoices to pay, then overdue ones. Blank: no alert.",
+    "on_time_good": "Paid on time: good from (%)",
+    "on_time_alert": "Paid on time: alert below (%)",
+    "on_time_hint": "Colours of the “Supplier performance” report. The good threshold must exceed the alert threshold."
   },
   "reporting": {
     "tab_aging": "Aged payables",
@@ -155,7 +158,7 @@
     "tab_forecast": "Payment forecast",
     "tab_withholding": "Withholding tax",
     "tab_templates": "Saved templates",
-    "breadcrumb_finance": "Finance",
+    "breadcrumb_finance": "Purchasing and suppliers",
     "breadcrumb_payables": "Accounts payable",
     "breadcrumb_reports": "Reports",
     "title": "Supplier reports",
@@ -489,7 +492,8 @@
     "accept_variance_q": "Reason for accepting the variance between the invoice, the receipt and the order",
     "variance_accepted": "Variance accepted",
     "on_behalf_of": " · on behalf of {{name}}",
-    "col_decided_by": "Decided by"
+    "col_decided_by": "Decided by",
+    "tab_deposited": "Submitted invoices"
   },
   "suppliers": {
     "breadcrumb_group": "Purchasing and suppliers",
@@ -539,7 +543,7 @@
     "phone": "Phone",
     "address": "Address",
     "city": "City",
-    "country": "Country (ISO code, e.g. BF, CI, FR)",
+    "country": "Country",
     "terms": "Purchasing terms",
     "payment_terms": "Payment terms (days)",
     "terms_basis": "Payment terms start",

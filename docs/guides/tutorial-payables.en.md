@@ -210,7 +210,42 @@ ShipsGo charges one credit per tracked bill of lading, or per container without 
 
 A stop in an intermediate port shows **Transshipment**: the file stays in transit.
 
-## 19. Import costs and month end
+## 19. Let the supplier answer directly
+
+Once, in **Procurement → Settings → Supplier portal**: open the portal and check its Internet address. It must open from outside the company.
+
+1. **Invite**: supplier record, **Portal access**, then **Invite the supplier**. The message goes to the address on the record.
+2. **Ask for a price**: in the sent request, **Notify by email**. The quotation reaches the comparison by itself.
+3. **Process an answer**: **Transactions → Supplier answers**. Accept, or refuse with a reason the supplier will read.
+4. **Process an invoice**: **Accounts payable → Transactions → Submitted invoices**, then **Create the draft invoice**. Nothing is posted at this stage.
+
+The supplier opens the link, gets a code by email and enters. There is no account and no password. Suppliers only see their own documents.
+
+| Situation | What to do |
+|---|---|
+| Lost link | **Send the invitation again** |
+| Address changed on the record | Invite again: the old link no longer works |
+| End of the relationship | **Close access**: current visits stop too |
+
+A change of bank account never goes through the portal. Call the supplier, then follow the dual control.
+
+## 20. Set up purchasing once
+
+| Need | Where |
+|---|---|
+| Customs rates confirmed by your forwarder | **Purchasing → Settings → International purchasing → Customs rates by country** |
+| Allocation of freight, insurance and forwarding | same tab, **Landed cost types** |
+| Last shipment number already used and transport codes | same tab, **Transport mode codes** |
+| Minimum number of quotations and proposed validity | **Controls and follow-up → Requests for quotation** |
+| Texts of the portal invitations | **Supplier portal → Email texts** |
+| Colours of the "Supplier performance" report | **Accounts payable → Settings → General** |
+
+A company rate replaces the reference rate. Remove it and the reference applies again.
+A blank email text restores the standard text. The word `{lien}` must stay in the message.
+
+Country, currency and Incoterm are chosen from a list. The default warehouse, the supplier's terms and the account's usual VAT code are proposed: correct only what changes.
+
+## 21. Import costs and month end
 
 **Settings, once**: **Procurement → Settings → Controls and follow-up**.
 

@@ -26,7 +26,7 @@ vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "t-1" }), fet
 vi.mock("@/hooks/use-gl-data", () => ({ useGLAccounts: () => q(state.accounts) }));
 vi.mock("@/hooks/use-ap-payments", () => ({ useOpenInstallments: () => q([]) }));
 vi.mock("@/hooks/use-ap-data", () => ({
-  useAPAging: () => q(state.aging), useAPLedgerAt: () => q({ payable: 100000, payable_pending: 60000 }), useAPInvoices: () => q(state.invoices), useAPInvoiceLinesForAnalysis: () => q(state.lines), useSuppliers: () => q(NONE),
+  useAPAging: () => q(state.aging), useAPLedgerAt: () => q({ payable: 100000, payable_pending: 60000 }), useAPInvoices: () => q(state.invoices), useAPInvoiceLinesForAnalysis: () => q(state.lines), useSuppliers: () => q(NONE), useAPGeneralSettings: () => q(undefined),
 }));
 vi.mock("@/hooks/use-ar-data", () => ({ useReportTemplates: () => q(NONE), useSaveReportTemplate: () => ({ mutate: vi.fn() }), useDeleteReportTemplate: () => ({ mutate: vi.fn() }) }));
 
