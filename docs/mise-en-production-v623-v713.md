@@ -1,6 +1,6 @@
-# Mise en production V623 à V713 (préparée le 31/12/2026, non appliquée)
+# Mise en production V623 à V713 (appliquée le 01/01/2027)
 
-Rien n'a été appliqué en production. L'application demande un accord séparé du propriétaire.
+Préparée le 31/12/2026, appliquée le 01/01/2027 sur un accord séparé du propriétaire.
 Source de la répétition : `main` au commit `4a255411`, CI verte. Registre attendu en production : 456 avant, 490 après (non relu ce jour).
 
 | Module | Versions | Nombre |
@@ -76,3 +76,14 @@ Aucun écran n'est hébergé au nuage. Il faut un écran construit depuis `main`
 - La sauvegarde date d'avant V524 à V622. Ce qui a été saisi depuis n'est pas dans la répétition.
 - Les droits n'ont pas été comparés objet par objet à la référence sur site.
 - Aucun écran n'a été ouvert sur cette copie.
+
+## Résultat du 01/01/2027
+
+- Sauvegarde `supabase-prod-avant-v623-v713-20270101-complete.dump` (dossier des sauvegardes, hors dépôt), doublée en trois parties : relues en entier sans erreur. Les essais de la veille avaient échoué sur des coupures de la liaison du poste.
+- 21 fonctions normalisées, puis 34 migrations par `deploy-supabase.sh` par le port 6543, de 07:28 à 07:48 UTC. Registre : 490.
+- 497 tables comparées sur leurs colonnes d'origine : 488 identiques. Les 9 autres sont celles de la répétition.
+- Débit et crédit inchangés (293 577 668,56), aucune écriture déséquilibrée, aucun contrôle d'intégrité en échec, une ligne de contrôle nouvelle (en-cours de production, concordante).
+- Quatre déclencheurs du journal de sécurité et tâche `qerp-achats-alertes` en place.
+- Lecture simulée sous un administrateur de la société de test : refusée sans second facteur ; fournisseurs, écritures et droits lus sans cette contrainte.
+- Aucun écran n'a été ouvert sur la production. L'enregistrement d'un second facteur n'a pas été essayé, et le réglage TOTP du projet Supabase n'a pas été lu.
+- `purchase-email` et `shipment-tracking` n'ont pas été déployées.
