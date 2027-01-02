@@ -1,0 +1,18 @@
+# Seulement ce que le site demande ; jamais de .env, qui entrerait dans le code livré.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig*.json
+!tailwind.config.ts
+!postcss.config.js
+!components.json
+!public
+!src
+# Listes communes au site et à l'API ou aux fonctions.
+!services/api/src/main/resources/*.json
+!services/api/src/main/resources/i18n/*.json
+!supabase/functions/_shared
+!infra/web/nginx.conf
+!infra/client/images/web-demarrer.sh

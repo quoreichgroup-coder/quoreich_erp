@@ -32,8 +32,9 @@ Chaque nuit ──► Parcours métier sur la RECETTE (main validé, pas de rapp
 Vite écrit les variables `VITE_*` dans le code au moment de la construction. Il n'existe donc pas de paquet front
 universel :
 - **nuage** : construit par `livraison.yml` avec les variables de l'environnement `supabase-production` ;
-- **sur site** : construit à l'installation avec l'adresse de l'API du client :
-  `VITE_QERP_API_URL=https://erp.client.example npm run build`.
+- **sur site** : paquet unique pour tous les clients, `bash infra/client/construire-paquet.sh <version>` ; l'adresse du client est posée au
+  démarrage de son serveur web. Le paquet n'est pas publié par la CI : il se construit et s'essaie (`infra/client/essai.sh`) avant remise.
+  Guide : `docs/guides/installer-qerp-sur-site.md`.
 
 Pied des écrans d'accès, facultatif : `VITE_QERP_SUPPORT_URL` et `VITE_QERP_PRIVACY_URL` (`https://`, `mailto:` ou `tel:` ; toute
 autre valeur est ignorée) et `VITE_QERP_VERSION` (l'étiquette, posée par `livraison.yml`). Une valeur absente n'affiche rien.

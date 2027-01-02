@@ -4,6 +4,9 @@
 
 ## Sur site
 
+Avec le paquet d'installation (`docs/guides/installer-qerp-sur-site.md`), les points 1 à 4 et 6 sont faits par `qerp.sh` ; il reste le premier
+compte, la messagerie et l'essai d'un vrai courriel. Sans lui :
+
 1. **Adresse et HTTPS.** Partir de `infra/web/nginx.conf` : adresse, certificat, adresse de l'API. Le port de l'API ne doit pas être joignable de
    l'extérieur.
 2. **Front.** `VITE_QERP_API_URL=https://<adresse> npm run build`, puis publier `dist/`.
