@@ -143,7 +143,7 @@ Write-Host "Pour suivre : Gestionnaire Hyper-V, double-clic sur « $Nom ». Si l
 $systeme = Get-CimInstance -Namespace root\virtualization\v2 -ClassName Msvm_ComputerSystem -Filter "ElementName='$Nom'"
 while ((Get-VM $Nom).State -ne 'Off') {
   $minutes = ((Get-Date) - $debut).TotalMinutes
-  if ($minutes -gt 90) { throw "L'installation dure trop longtemps : ouvrir « $Nom » dans le Gestionnaire Hyper-V pour lire l'écran." }
+  if ($minutes -gt 90) { throw "L'installation dure trop longtemps : ouvrir « $Nom » dans le Gestionnaire Hyper-V pour lire l'écran. Supprimer ensuite « $graine » : il contient le mot de passe de la machine." }
   # Pas avant : le menu de démarrage prendrait ces touches pour lui.
   if ($minutes -gt 1.5 -and $minutes -lt 12) {
     $clavier = Get-CimAssociatedInstance $systeme -ResultClassName Msvm_Keyboard -ErrorAction SilentlyContinue
@@ -176,7 +176,7 @@ while (-not $pret -and (Get-Date) -lt $fin) {
 if (-not $pret) { throw "La machine est installée mais ne répond pas à l'adresse $ip : vérifier l'adresse, le masque et la passerelle." }
 
 # 6. Paquet copié, console ouverte : la suite se fait dans le navigateur.
-$code = $null
+$code = $null; $expire = -not $admises
 if ($paquet) {
   try {
     $options = @('-i', "$acces\cle", '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownHostsFile=$acces\hotes", '-o', 'BatchMode=yes', '-o', 'LogLevel=ERROR')
@@ -189,14 +189,14 @@ if ($paquet) {
     $reussi = $LASTEXITCODE -eq 0
     if (($sortie -join "`n") -match 'ouverture : ([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})') { $code = $Matches[1] }
     $fin = if ($CleSsh) { 'true' } else { 'chage -d 0 qerp' }
-    $motDePasse | ssh @options "qerp@$ip" "sed -i '/ qerp-provisoire`$/d' .ssh/authorized_keys; (tr -cd a-z0-9; echo) | sudo -S -p '' $fin"
+    $motDePasse | ssh @options "qerp@$ip" "sed -i '/ qerp-provisoire`$/d' .ssh/authorized_keys; (tr -cd a-z0-9; echo) | sudo -S -p '' $fin"; $expire = -not $CleSsh -and $LASTEXITCODE -eq 0
     if (-not $reussi -or -not $code) { $sortie | Write-Host; throw 'console non ouverte' }
   } catch { Write-Warning "Le paquet n'est pas en place ($_). Suivre LISEZ-MOI.md, « Copier le paquet à la main »." }
   finally { Remove-Item -Recurse -Force $acces -ErrorAction SilentlyContinue }
 }
 
 $texte = @("Serveur Linux        : $ip", 'Utilisateur          : qerp', "Mot de passe         : $motDePasse")
-if (-not $CleSsh) { $texte += '  (à changer à la première connexion sur la machine)' }
+if ($expire) { $texte += '  (à changer à la première connexion sur la machine)' }
 if ($code) {
   $texte += @('', "Console du serveur   : https://${ip}:8443", "Code d'ouverture     : $code", '', "Le navigateur avertit que le certificat est inconnu : c'est normal ici, continuer.",
     'Dans la console : choisir un mot de passe, puis installer QERP.')
