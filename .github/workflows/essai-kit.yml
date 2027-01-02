@@ -111,7 +111,8 @@ jobs:
           $mot = [regex]::Match((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw), 'Mot de passe +: ([a-z0-9]{16})').Groups[1].Value
           $o = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR', 'qerp@10.99.0.10')
           ssh-keygen -q -t ed25519 -N '""' -C qerp-provisoire -f "$env:RUNNER_TEMP\provisoire"
-          Get-Content "$env:RUNNER_TEMP\provisoire.pub" | ssh @o "tr -d '\r' >> .ssh/authorized_keys"
+          # Par fichier : un tube de PowerShell ajoute des octets devant le texte, et la clé serait refusée.
+          scp @($o | Select-Object -First 6) "$env:RUNNER_TEMP\provisoire.pub" qerp@10.99.0.10:; ssh @o '(echo; cat provisoire.pub) >> .ssh/authorized_keys; rm provisoire.pub'; if ($LASTEXITCODE) { throw 'Clé provisoire non posée' }
           $code = & C:\qerp-essai\windows\poser-paquet.ps1 -Ip 10.99.0.10 -Paquet C:\qerp-essai -Cle "$env:RUNNER_TEMP\provisoire" -MotDePasse $mot
           "CODE=$code" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
           ssh @o 'systemctl is-active qerp-console; if grep provisoire .ssh/authorized_keys; then exit 1; fi'; if ($LASTEXITCODE) { throw 'La clé provisoire est restée, ou la console ne tourne pas' }
