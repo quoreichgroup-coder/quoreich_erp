@@ -178,20 +178,8 @@ if (-not $pret) { throw "La machine est installée mais ne répond pas à l'adre
 # 6. Paquet copié, console ouverte : la suite se fait dans le navigateur.
 $code = $null; $expire = -not $admises
 if ($paquet) {
-  try {
-    $options = @('-i', "$acces\cle", '-o', 'StrictHostKeyChecking=accept-new', '-o', "UserKnownHostsFile=$acces\hotes", '-o', 'BatchMode=yes', '-o', 'LogLevel=ERROR')
-    for ($n = 0; $n -lt 30; $n++) { ssh @options "qerp@$ip" 'cloud-init status --wait > /dev/null 2>&1; docker compose version > /dev/null 2>&1'; if ($LASTEXITCODE -eq 0) { break }; Start-Sleep 10 }
-    if ($LASTEXITCODE) { throw 'la machine refuse la connexion' }
-    Write-Host 'Copie de QERP sur la machine...'
-    scp @options -q -r $paquet "qerp@${ip}:qerp-paquet"; if ($LASTEXITCODE) { throw 'copie interrompue' }
-    $suite = 'chmod 755 qerp-paquet/qerp.sh qerp-paquet/postgres/*.sh && chown -R root:root qerp-paquet && mv qerp-paquet /opt/qerp && /opt/qerp/qerp.sh console 2>&1'
-    $sortie = $motDePasse | ssh @options "qerp@$ip" "(tr -cd a-z0-9; echo) | sudo -S -p '' bash -c '$suite'"
-    $reussi = $LASTEXITCODE -eq 0
-    if (($sortie -join "`n") -match 'ouverture : ([A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4})') { $code = $Matches[1] }
-    $fin = if ($CleSsh) { 'true' } else { 'chage -d 0 qerp' }
-    $motDePasse | ssh @options "qerp@$ip" "sed -i '/ qerp-provisoire`$/d' .ssh/authorized_keys; (tr -cd a-z0-9; echo) | sudo -S -p '' $fin"; $expire = -not $CleSsh -and $LASTEXITCODE -eq 0
-    if (-not $reussi -or -not $code) { $sortie | Write-Host; throw 'console non ouverte' }
-  } catch { Write-Warning "Le paquet n'est pas en place ($_). Suivre LISEZ-MOI.md, « Copier le paquet à la main »." }
+  try { $code = & "$PSScriptRoot\poser-paquet.ps1" -Ip $ip -Paquet $paquet -Cle "$acces\cle" -MotDePasse $motDePasse -Expirer:(-not $CleSsh); $expire = -not $CleSsh }
+  catch { Write-Warning "Le paquet n'est pas en place ($_). Suivre LISEZ-MOI.md, « Copier le paquet à la main »." }
   finally { Remove-Item -Recurse -Force $acces -ErrorAction SilentlyContinue }
 }
 

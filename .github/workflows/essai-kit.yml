@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  actions: read # reprendre le paquet du premier essai
 
 concurrency:
   group: essai-kit-${{ github.ref }}
@@ -28,19 +27,11 @@ jobs:
         run: bash infra/client/construire-paquet.sh essai "$RUNNER_TEMP/paquet"
       - name: Installer, sauvegarder, tout perdre, restaurer
         run: sudo bash infra/client/essai.sh "$RUNNER_TEMP/paquet/qerp-essai"
-      # Pour l'essai suivant seulement : programmes construits depuis ce dépôt public, gardés un jour.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: paquet-essai
-          path: ${{ runner.temp }}/paquet/qerp-essai.tar
-          retention-days: 1
-          compression-level: 0
 
   windows:
     name: Serveur Linux sous Windows Server
-    needs: linux
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,20 +67,13 @@ jobs:
           $r = $f.ShowDialog()
           if ($script:refus -notmatch 'passerelle') { throw "Passerelle d'un autre réseau acceptée : $($script:refus)" }
           if ($r -ne 'OK' -or $f.Tag.Ip -ne '10.99.0.10' -or $f.Tag.Dns.Count -ne 2 -or $f.Tag.Memoire -ne 8) { throw "Réponses perdues : $r $($f.Erreur.Text)" }
-      - name: Paquet
-        shell: powershell
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download ${{ github.run_id }} -n paquet-essai -D C:\paquet; if ($LASTEXITCODE) { exit 1 }
-          tar.exe -xf C:\paquet\qerp-essai.tar -C C:\paquet; Remove-Item C:\paquet\qerp-essai.tar; Get-ChildItem C:\paquet\qerp-essai
       - name: Création de la machine
         shell: powershell
         run: |
           ssh-keygen -q -t ed25519 -N '""' -f "$env:RUNNER_TEMP\cle"
-          $travail = Start-Job -ArgumentList (Get-Content "$env:RUNNER_TEMP\cle.pub") {
-            param($cle)
-            & C:\paquet\qerp-essai\windows\creer-serveur-linux.ps1 -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
+          $travail = Start-Job -ArgumentList (Get-Location).Path, (Get-Content "$env:RUNNER_TEMP\cle.pub") {
+            param($depot, $cle)
+            & "$depot\infra\client\windows\creer-serveur-linux.ps1" -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
               -Commutateur essai -MemoireGo 7 -DisqueGo 40 -CleSsh $cle 6>&1
           }
           # L'écran de la machine, en image dans le journal : seul moyen de voir où l'installation s'arrête.
@@ -100,19 +84,41 @@ jobs:
           }
           Receive-Job $travail -ErrorAction Continue | Tee-Object -Append -FilePath "$env:RUNNER_TEMP\sortie.txt"
           if ($travail.State -ne 'Completed') { & .\infra\client\windows\photo-essai.ps1; throw "Création non terminée : $($travail.State)" }
-      - name: La machine est prête, et rien de provisoire n'y reste
+      - name: La machine est prête
         shell: powershell
         run: |
           $ssh = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR', 'qerp@10.99.0.10')
-          ssh @ssh 'hostname; docker --version; docker compose version; systemctl is-active docker qerp-console; free -g; df -h /; if grep provisoire .ssh/authorized_keys; then exit 1; fi'
+          ssh @ssh 'hostname; docker --version; docker compose version; openssl version; systemctl is-active docker; free -g; df -h /'
           if ($LASTEXITCODE) { exit 1 }
           if (Get-VMDvdDrive -VMName QERP) { throw 'Le disque des réponses est encore là' }
           if (Test-Path C:\QERP\QERP\reponses.iso) { throw 'Le mot de passe est resté sur le disque' }
+      # Construit dans cette machine : aucun fichier ne passe d'un essai à l'autre.
+      - name: Paquet, construit puis rapporté sous Windows
+        shell: powershell
+        run: |
+          $mot = [regex]::Match((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw), 'Mot de passe +: ([a-z0-9]{16})').Groups[1].Value; if (-not $mot) { throw 'Mot de passe non affiché' }
+          git archive --format=tar -o "$env:RUNNER_TEMP\source.tar" HEAD; if ($LASTEXITCODE) { exit 1 }
+          $o = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR')
+          scp @o "$env:RUNNER_TEMP\source.tar" qerp@10.99.0.10:; if ($LASTEXITCODE) { exit 1 }
+          $suite = 'mkdir source && tar -xf source.tar -C source && cd source && git init -q && git -c user.name=essai -c user.email=essai@essai.test commit -q --allow-empty -m essai && BROUILLON=oui bash infra/client/construire-paquet.sh essai /tmp/paquet && chown -R qerp /tmp/paquet && docker image rm -f qerp-api:essai qerp-web:essai qerp-outils:essai qerp-pdf:essai > /dev/null && docker system prune -af > /dev/null && rm -rf /home/qerp/source*'
+          $mot | ssh @o qerp@10.99.0.10 "(tr -cd a-z0-9; echo) | sudo -S -p '' bash -c '$suite' 2>&1 | tail -40; exit `${PIPESTATUS[0]}"
+          scp @o -q qerp@10.99.0.10:/tmp/paquet/qerp-essai.tar C:\; if ($LASTEXITCODE) { throw 'Paquet non construit' }
+          ssh @o qerp@10.99.0.10 'rm -rf /tmp/paquet/*'
+          tar.exe -xf C:\qerp-essai.tar -C C:\; Remove-Item C:\qerp-essai.tar; Get-ChildItem C:\qerp-essai, C:\qerp-essai\windows
+      - name: Poser le paquet et ouvrir la console, comme chez un client
+        shell: powershell
+        run: |
+          $mot = [regex]::Match((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw), 'Mot de passe +: ([a-z0-9]{16})').Groups[1].Value
+          $o = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR', 'qerp@10.99.0.10')
+          ssh-keygen -q -t ed25519 -N '""' -C qerp-provisoire -f "$env:RUNNER_TEMP\provisoire"
+          Get-Content "$env:RUNNER_TEMP\provisoire.pub" | ssh @o "tr -d '\r' >> .ssh/authorized_keys"
+          $code = & C:\qerp-essai\windows\poser-paquet.ps1 -Ip 10.99.0.10 -Paquet C:\qerp-essai -Cle "$env:RUNNER_TEMP\provisoire" -MotDePasse $mot
+          "CODE=$code" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          ssh @o 'systemctl is-active qerp-console; if grep provisoire .ssh/authorized_keys; then exit 1; fi'; if ($LASTEXITCODE) { throw 'La clé provisoire est restée, ou la console ne tourne pas' }
       - name: Installer QERP depuis un navigateur sous Windows, puis arrêter et rallumer la machine
         shell: powershell
         run: |
-          if ((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw) -notmatch "ouverture +: ([A-Z0-9-]{14})") { throw "Code d'ouverture non affiché" }
-          $env:CONSOLE = 'https://10.99.0.10:8443'; node infra\client\essai-console.mjs $Matches[1] erp.essai-qerp.test; if ($LASTEXITCODE) { exit 1 }
+          $env:CONSOLE = 'https://10.99.0.10:8443'; node infra\client\essai-console.mjs $env:CODE erp.essai-qerp.test; if ($LASTEXITCODE) { exit 1 }
           function Attendre($adresse) { for ($i = 0; $i -lt 60; $i++) { curl.exe -ksSf -o NUL --resolve erp.essai-qerp.test:443:10.99.0.10 $adresse; if ($LASTEXITCODE -eq 0) { "  ok  $adresse"; return }; Start-Sleep 5 }; throw "Ne répond pas : $adresse" }
           Attendre https://erp.essai-qerp.test/auth/v1/settings
           Stop-VM QERP; Start-VM QERP; Start-Sleep 30
