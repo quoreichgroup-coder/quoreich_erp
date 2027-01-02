@@ -1,5 +1,7 @@
 # 14 — Factures fournisseurs à lignes et factures non parvenues (lot A4, V72)
 
+Actualisation du 5 décembre 2026 : [41 — Comptes fournisseurs sans ressaisie](41-comptes-fournisseurs-sans-ressaisie.md), échéance fournisseur, reprise automatique des lignes reçues et protection des saisies, livrées sur les deux interfaces. Les constats ci-dessous décrivent le lot historique V72 ; la liste « Restant » n'a pas été réauditée intégralement dans ce complément.
+
 Audit de l'existant du 15 nov. 2026, comparé à SAP, Sage et au SYSCOHADA révisé, puis livraison.
 Écarts traités : **G-17** (facture à lignes, 3 voies ligne à ligne) et **G-18** (écriture de réception sur
 408). Étape 3 de la priorité P1 de la feuille de route (09).

@@ -1,0 +1,20 @@
+﻿id,titre,statut
+PRC-MVP-01,Benchmark & Gap Analysis,proposé
+PRC-MVP-02,Strategic Vision & MVP Scope,proposé
+PRC-MVP-03,Supplier Master Data & Onboarding,proposé
+PRC-MVP-04,Supplier Qualification & Risk,proposé
+PRC-MVP-05,Purchase Requisitions & Budget,proposé
+PRC-MVP-06,RFQ Tendering & Supplier Selection,proposé
+PRC-MVP-07,Contracts & Purchase Orders,proposé
+PRC-MVP-08,Goods & Services Receipts,proposé
+PRC-MVP-09,Invoice Matching & AP Coordination,proposé
+PRC-MVP-10,International Procurement & Landed Cost,proposé
+PRC-MVP-11,Workflow RBAC RLS SoD,proposé
+PRC-MVP-12,Cross-Module Integration,proposé
+PRC-MVP-13,UI/UX & Responsive,proposé
+PRC-MVP-14,Technical Architecture & Security,proposé
+PRC-MVP-15,Reporting KPI & Spend Analytics,proposé
+PRC-MVP-16,Migration Performance & Scalability,proposé
+PRC-MVP-17,QA & Operational Readiness,proposé
+PRC-MVP-18,MVP Prioritization & Roadmap,proposé
+PRC-MVP-19,Strategic Closure & Master Package,proposé

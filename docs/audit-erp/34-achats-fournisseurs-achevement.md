@@ -1,5 +1,7 @@
 # 34 — Achats et fournisseurs : achèvement du module (27 nov. 2026)
 
+Actualisation du 5 décembre 2026 : [41 — Comptes fournisseurs sans ressaisie](41-comptes-fournisseurs-sans-ressaisie.md) complète ce lot avec les échéances héritées, la reprise des commandes et une recette connectée sur les deux interfaces. Les résultats et restes ci-dessous gardent la date et la portée de la revue de novembre.
+
 Méthode « module par module » : audit, responsive mesuré, pièces imprimées relues, parcours connectés.
 Périmètre : `/procurement` (6 pages), `/payables` (6 pages), `/suppliers`. Ventes et clients : session
 « Avancement du LOT 2 » ; Grand livre : session « approve-merge-pr-12 ».

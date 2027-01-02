@@ -1,0 +1,31 @@
+decision_id,domain,option,status,conditions_announced,reservations_announced,date,observations,source
+D-FA-001,Vision et périmètre,C,APPROVED,50,10,2026-12-09,Respecter le standard UI existant; vérifier les dépôts,validation conversationnelle; intitulé synthétique
+D-FA-002,Référentiels comptables et conformité,C,APPROVED,100,15,2026-12-09,Vérifier la standardisation UI/UX dans chaque module,validation conversationnelle; intitulé synthétique
+D-FA-003,Architecture fonctionnelle et navigation,C,APPROVED,100,15,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-004,Registre et données de référence,C,APPROVED,120,20,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-005,Catégories classes et familles,C,APPROVED,120,20,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-006,Acquisition et capitalisation,C,APPROVED,150,25,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-007,Reprise initiale migration et imports,C,APPROVED,140,25,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-008,Immobilisations en cours,C,APPROVED,160,30,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-009,Moteur d’amortissement,C,APPROVED,180,35,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-010,Plans simulations et prévisions,C,APPROVED,150,30,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-011,Modifications de valeur et durée,C,APPROVED,160,30,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-012,Localisations transferts et affectations,C,APPROVED,150,30,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-013,Inventaire physique QR et codes-barres,C,APPROVED,180,35,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-014,Cessions mises au rebut et sorties,C,APPROVED,200,40,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-015,Intégration comptable GL et rapprochements,C,APPROVED,220,45,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-016,Intégrations intermodules,C,APPROVED,240,50,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-017,Workflows et approbations,C,APPROVED,200,40,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-018,RBAC et SoD,C,APPROVED,240,50,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-019,Cybersécurité et intégrité,C,APPROVED,260,60,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-020,Dashboard KPI,C,APPROVED,240,55,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-021,Reporting et états financiers,C,APPROVED,220,50,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-022,UI UX et responsive,C,APPROVED,240,55,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-023,Architecture technique,C,APPROVED,280,65,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-024,Tests et recette,C,APPROVED,300,70,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-025,DevOps et exploitation,C,APPROVED,300,70,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-026,Documentation formation adoption,C,APPROVED,240,50,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-027,Performance et capacité,C,APPROVED,300,70,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-028,Migration transition cutover,C,APPROVED,300,70,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-029,Périmètre MVP backlog roadmap,C,APPROVED,200,40,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique
+D-FA-030,Baseline Approval Strategic Closure & Consolidated Master Package,C,APPROVED,200,40,2026-12-09,Aucune,validation conversationnelle; intitulé synthétique

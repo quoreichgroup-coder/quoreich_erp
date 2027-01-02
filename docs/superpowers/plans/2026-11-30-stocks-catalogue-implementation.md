@@ -134,19 +134,42 @@
 
 **Files:** nouvelle migration corrective et jumelle si nécessaires, tests PostgreSQL avec rôle applicatif et lecteurs intermodules réellement affectés.
 
-- [ ] Trier l’écart préexistant d’autorisation des SELECT Sales directs en Supabase, documenté par la revue Task 4 (V12/V161). Vérifier avec un acteur de la même société sans rôle Sales ; corriger la frontière d’accès nécessaire sans élargir les droits des autres modules, ou consigner explicitement un blocage de livraison justifié. Ne pas assimiler la protection Java à celle de Supabase.
-- [ ] Rechercher une collision de numéro avant création ; ne pas réécrire les migrations déjà approuvées. Vérifier les usages intermodules concernés par le changement de politique et conserver les seuls agrégats autorisés.
-- [ ] Fournir la reproduction, les tests avec rôles réels et le rapport pour revue ciblée.
+- [x] Trier l’écart préexistant d’autorisation des SELECT Sales directs en Supabase, documenté par la revue Task 4 (V12/V161). Vérifier avec un acteur de la même société sans rôle Sales ; corriger la frontière d’accès nécessaire sans élargir les droits des autres modules, ou consigner explicitement un blocage de livraison justifié. Ne pas assimiler la protection Java à celle de Supabase.
+- [x] Rechercher une collision de numéro avant création ; ne pas réécrire les migrations déjà approuvées. Vérifier les usages intermodules concernés par le changement de politique et conserver les seuls agrégats autorisés.
+- [x] Fournir la reproduction, les tests avec rôles réels et le rapport pour revue ciblée.
 
 ### Task 7c: Intégration, contrats et recette complète
 
 **Files:** tests IT/Playwright, OpenAPI/client généré, schéma Supabase nécessaire, `SchemaMigrationIT`, index de migrations, README et fiche de livraison.
 
-- [ ] Exécuter suite frontend complète, typage, build, lint ciblé ; tests serveur catalogue/import/prix/réappro/garde et régression V166/V162 sur Testcontainers.
-- [ ] Générer OpenAPI et client, vérifier correspondance, jumelles, design system et i18n dans leur portée. Aucun avertissement ancien n'est masqué par une règle de lint désactivée.
-- [ ] Recette navigateur des parcours article/import/achat/vente/ajustement/réappro/équipement et quatre largeurs avec données fictives ; relire documents imprimés concernés. Distinguer mocks frontend de preuve backend.
+- [x] Exécuter suite frontend complète, typage, build, lint ciblé ; tests serveur catalogue/import/prix/réappro/garde et régression V166/V162 sur Testcontainers.
+- [x] Générer OpenAPI et client, vérifier correspondance, jumelles, design system et i18n dans leur portée. Aucun avertissement ancien n'est masqué par une règle de lint désactivée.
+- [x] Recette navigateur des parcours article/import/achat/vente/ajustement/réappro/équipement et quatre largeurs avec données fictives ; relire documents imprimés concernés. Distinguer mocks frontend de preuve backend.
 - [ ] Relecture indépendante du diff complet du lot et correction des points importants ; pas de redéploiement automatique ni mutation du client.
 - [ ] Réintégrer les seuls fichiers du lot dans l'arbre principal si leurs empreintes initiales sont inchangées, sinon résolution explicite à trois versions. Mettre à jour la conclusion, la portée réellement testée et les restes sans annoncer de mise en production.
+
+### Task 7d: Réconcilier les métadonnées avec le travail Trésorerie concurrent
+
+**Files:** les trois conflits `services/api/openapi/qerp-api.json`, `src/api/qerp-schema.ts`, `SchemaMigrationIT.java`, déclarations Supabase si nécessaires ; copie de validation des fichiers Trésorerie déjà présents dans l'arbre principal.
+
+- [x] Conserver le baseline initial immuable. Relever les empreintes des fichiers source concurrents et de leurs ajouts (dont V176), sans modifier l'arbre principal. L'overlay de validation est distinct du travail du lot et ne doit pas être réécrit lors de l'intégration.
+- [x] Réconcilier à trois versions l'inventaire de schéma : conserver V167–V172 du catalogue et les ajouts Trésorerie V176 ; ne retirer ni les ensembles d'objets explicites ni les assertions d'accès. Régénérer OpenAPI depuis le code combiné et le client correspondant en préservant les routes et schémas des deux côtés.
+- [x] Valider le schéma et le contrat combinés, compiler et exécuter les tests Trésorerie affectés, puis vérifier les tests frontend après overlay de ces changements de production. Les preuves du lot acquises restent valables pour les fichiers inchangés.
+- [x] Fournir un rapport et une proposition de résolution limitée aux trois conflits, avec les empreintes avant/après. Aucune copie source avant revue ciblée et revue globale. Pas de modification fonctionnelle du travail Trésorerie, pas de déploiement, pas de mutation Git.
+
+### Task 8: Vague unique de correction de la revue globale
+
+**Requirements:** `output/stocks-catalogue-implementation/whole-lot-review.md`, six constats Important et six Minor. Cette étape est la vague consolidée finale, suivie d'une seule contre-revue ciblée.
+
+- [ ] Invalider les recherches de prix après édition, import et opérations groupées ou fournisseur ; une nouvelle sélection exploite sa réponse fraîche. Conserver les prix déjà acceptés sur les pièces et les choix manuels.
+- [ ] Revalider sous verrou la quantité proposée avec le même calcul, la projection et les conditions fournisseur actuelles avant conversion ; refuser atomiquement une proposition obsolète et fournir un parcours explicite de rafraîchissement.
+- [ ] Lier les lectures/écritures du catalogue à la société affichée par assertion du tenant authentifié, avant accès ; verrouiller le profil pour les mutations, conserver les anciens appels compatibles et vérifier les deux transports.
+- [ ] Vérifier complètement la première provenance tarifaire avec le résolveur ; distinguer un véritable snapshot conservé de document/ligne source et un remplacement négocié manuel. Ne pas fabriquer de preuve à partir des valeurs soumises.
+- [ ] Compléter les opérations groupées prévues (prix, dépôt par défaut, seuils), avec aperçu exact des valeurs avant/après, montant/devise associés et droits serveur maintenus.
+- [ ] Valider strictement minimum/multiple décimaux non négatifs et délai entier ; aucun texte invalide ou délai fractionnaire ne devient zéro ou n'est arrondi silencieusement. Préserver les quantités exactes.
+- [ ] Traiter les six ajustements locaux de la revue : source du prix visible, devise réelle par défaut en création sans confirmer l'historique, précision d'unité comme aide sans troncature, liens de consultation autorisés, création rapide de référence avec conservation du formulaire et focus, recette clavier à 200 %.
+- [ ] Corrections DB par migration additive jumelle après V176, numéro et timestamp libres vérifiés ; ne réécrire ni V167–V172 ni V176. Mettre à jour métadonnées et inventaires combinés, en conservant la réconciliation concurrente.
+- [ ] Reproductions ciblées avant/après, puis vérifications proportionnées des modifications ; rapport unique, gel, une contre-revue des constats et de la vague, puis intégration contrôlée par empreintes. Aucun déploiement, redémarrage réel, changement Git ou modification fonctionnelle Trésorerie.
 
 ## Autorisation et méthode
 

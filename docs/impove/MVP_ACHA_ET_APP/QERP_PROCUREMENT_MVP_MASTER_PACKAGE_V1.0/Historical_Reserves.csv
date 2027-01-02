@@ -1,0 +1,21 @@
+﻿id,texte
+RES-QA-001,Historique des tests instables
+RES-QA-002,Nombre exact de tests
+RES-QA-003,Couverture du code
+RES-QA-004,Valeur gzip exacte
+RES-QA-005,Historique recettes nocturnes inaccessible
+RES-QA-006,Historique déploiements inaccessible
+RES-QA-007,Migrations staging effectives
+RES-QA-008,Migrations production effectives
+RES-QA-009,Versions On-premise
+RES-QA-010,Parité fonctionnelle complète
+RES-QA-011,Détail ruleset et exceptions
+RES-QA-012,Approbateurs environnements
+RES-QA-013,Ordre de fusion et dépendances PR
+RES-QA-014,Tests de charge
+RES-QA-015,Restauration et rollback
+RES-QA-016,Textes normatifs MASTER SGF QBMG et Gates non récupérés intégralement
+RES-QA-017,Rapports originaux 00.01–00.05 incomplets; chemins et lignes non récupérés non inventés
+RES-QA-018,L4 complément local non committé à vérifier
+RES-QA-019,Validation professionnelle fiscalité douane et comptes
+RES-QA-020,Tests intrusion non exécutés

@@ -1,0 +1,236 @@
+# D-SGF-016 — Option C approuvée
+
+09 décembre 2026. Observations : Aucune.
+
+- SGF-16-C001 : Préserver les 16 chantiers stratégiques SGF.
+- SGF-16-C002 : Préserver les décisions D-SGF-001 à D-SGF-016.
+- SGF-16-C003 : Préserver l'addendum D-SGF-015-A01.
+- SGF-16-C004 : Préserver les options approuvées.
+- SGF-16-C005 : Préserver les dates d'approbation.
+- SGF-16-C006 : Préserver les observations originales.
+- SGF-16-C007 : Préserver les réserves acceptées.
+- SGF-16-C008 : Identifier les preuves d'approbation disponibles.
+- SGF-16-C009 : Distinguer clôture stratégique et qualification documentaire.
+- SGF-16-C010 : Interdire la modification silencieuse des arbitrages.
+- SGF-16-C011 : Inventorier les sources originales.
+- SGF-16-C012 : Identifier les conversations d'arbitrage.
+- SGF-16-C013 : Identifier les documents sources.
+- SGF-16-C014 : Identifier les archives sources.
+- SGF-16-C015 : Enregistrer leur provenance.
+- SGF-16-C016 : Enregistrer leurs versions disponibles.
+- SGF-16-C017 : Calculer les empreintes des fichiers récupérés.
+- SGF-16-C018 : Identifier les sources manquantes.
+- SGF-16-C019 : Identifier les sources partielles.
+- SGF-16-C020 : Interdire la fabrication de sources historiques.
+- SGF-16-C021 : Créer un registre canonique des décisions.
+- SGF-16-C022 : Préserver les identifiants originaux.
+- SGF-16-C023 : Identifier les relations entre décisions.
+- SGF-16-C024 : Identifier les addendums.
+- SGF-16-C025 : Identifier les décisions remplacées.
+- SGF-16-C026 : Identifier les décisions encore applicables.
+- SGF-16-C027 : Référencer les autorités d'approbation.
+- SGF-16-C028 : Référencer les preuves disponibles.
+- SGF-16-C029 : Vérifier l'intégrité du registre.
+- SGF-16-C030 : Interdire les approbations historiques inventées.
+- SGF-16-C031 : Préserver chaque condition originale récupérée.
+- SGF-16-C032 : Préserver son identifiant.
+- SGF-16-C033 : Préserver son texte original.
+- SGF-16-C034 : Préserver sa décision source.
+- SGF-16-C035 : Préserver son statut documenté.
+- SGF-16-C036 : Identifier les conditions non récupérées.
+- SGF-16-C037 : Recompter les conditions réellement disponibles.
+- SGF-16-C038 : Comparer les décomptes annoncés et vérifiés.
+- SGF-16-C039 : Documenter les écarts.
+- SGF-16-C040 : Interdire les compléments artificiels de décompte.
+- SGF-16-C041 : Identifier les exigences opérationnelles équivalentes.
+- SGF-16-C042 : Créer les correspondances canoniques.
+- SGF-16-C043 : Préserver les nuances métier.
+- SGF-16-C044 : Préserver les restrictions spécifiques.
+- SGF-16-C045 : Identifier les exigences transversales.
+- SGF-16-C046 : Identifier les exigences propres aux modules.
+- SGF-16-C047 : Réutiliser les contrôles communs.
+- SGF-16-C048 : Vérifier la couverture des conditions sources.
+- SGF-16-C049 : Soumettre les équivalences ambiguës à arbitrage.
+- SGF-16-C050 : Interdire les suppressions d'exigences par déduplication.
+- SGF-16-C051 : Consolider les réserves originales.
+- SGF-16-C052 : Préserver leurs identifiants.
+- SGF-16-C053 : Identifier leurs décisions sources.
+- SGF-16-C054 : Classifier les réserves documentaires.
+- SGF-16-C055 : Classifier les réserves techniques.
+- SGF-16-C056 : Identifier les réserves bloquantes.
+- SGF-16-C057 : Identifier les preuves de résolution attendues.
+- SGF-16-C058 : Identifier les responsables à désigner.
+- SGF-16-C059 : Vérifier les conditions de clôture.
+- SGF-16-C060 : Interdire la clôture automatique des réserves.
+- SGF-16-C061 : Préserver l'autorité du MASTER PROGRAM.
+- SGF-16-C062 : Référencer MASTER-01 à MASTER-14.
+- SGF-16-C063 : Préserver les restrictions MASTER.
+- SGF-16-C064 : Réconcilier les décisions architecturales.
+- SGF-16-C065 : Réconcilier les décisions de gouvernance.
+- SGF-16-C066 : Réconcilier les politiques de sécurité.
+- SGF-16-C067 : Réconcilier les cycles d'exécution.
+- SGF-16-C068 : Identifier les divergences documentaires.
+- SGF-16-C069 : Soumettre les contradictions à arbitrage.
+- SGF-16-C070 : Interdire la substitution de SGF au MASTER.
+- SGF-16-C071 : Réconcilier la vision stratégique 2026–2030.
+- SGF-16-C072 : Réconcilier le programme Production.
+- SGF-16-C073 : Réconcilier le programme EAM.
+- SGF-16-C074 : Réconcilier le programme Downtime.
+- SGF-16-C075 : Réconcilier les travaux RH & Paie.
+- SGF-16-C076 : Réconcilier les capacités du Core ERP.
+- SGF-16-C077 : Réconcilier les standards i18n.
+- SGF-16-C078 : Réconcilier le Design System.
+- SGF-16-C079 : Prévoir la réconciliation des futurs programmes.
+- SGF-16-C080 : Interdire les réconciliations déclarées sans preuves.
+- SGF-16-C081 : Consolider l'arborescence cible.
+- SGF-16-C082 : Identifier les sources de vérité.
+- SGF-16-C083 : Identifier les documents normatifs.
+- SGF-16-C084 : Identifier les documents informatifs.
+- SGF-16-C085 : Identifier les documents générés.
+- SGF-16-C086 : Préserver les archives historiques.
+- SGF-16-C087 : Préserver les références existantes.
+- SGF-16-C088 : Éviter les structures redondantes.
+- SGF-16-C089 : Vérifier les liens documentaires.
+- SGF-16-C090 : Interdire les déplacements destructifs non autorisés.
+- SGF-16-C091 : Consolider le métamodèle SGF.
+- SGF-16-C092 : Consolider le registre des schémas.
+- SGF-16-C093 : Consolider les manifests modules.
+- SGF-16-C094 : Consolider les manifests capacités.
+- SGF-16-C095 : Consolider les manifests contrats.
+- SGF-16-C096 : Consolider les manifests dépôts.
+- SGF-16-C097 : Consolider les manifests baselines.
+- SGF-16-C098 : Consolider les manifests extensions.
+- SGF-16-C099 : Vérifier la cohérence des références.
+- SGF-16-C100 : Distinguer schémas candidats et schémas qualifiés.
+- SGF-16-C101 : Consolider l'architecture du moteur.
+- SGF-16-C102 : Préserver les fonctions sources réutilisables.
+- SGF-16-C103 : Identifier les adaptations nécessaires.
+- SGF-16-C104 : Identifier les composants à remplacer.
+- SGF-16-C105 : Identifier les composants à créer.
+- SGF-16-C106 : Préserver la compatibilité CLI applicable.
+- SGF-16-C107 : Préparer les contrôles indépendants.
+- SGF-16-C108 : Préparer la stratégie de migration du moteur.
+- SGF-16-C109 : Préparer les tests de caractérisation.
+- SGF-16-C110 : Interdire l'activation prématurée du moteur.
+- SGF-16-C111 : Consolider le Dynamic Module Registry.
+- SGF-16-C112 : Consolider le Module Onboarding Protocol.
+- SGF-16-C113 : Consolider l'Enterprise Capability Registry.
+- SGF-16-C114 : Préserver la découverte dynamique.
+- SGF-16-C115 : Préserver la propriété des capacités.
+- SGF-16-C116 : Préserver les dépendances déclarées.
+- SGF-16-C117 : Préserver les règles de réutilisation.
+- SGF-16-C118 : Préserver l'autonomie des modules.
+- SGF-16-C119 : Prévoir les futurs modules sans modification structurelle injustifiée.
+- SGF-16-C120 : Interdire les registres concurrents non gouvernés.
+- SGF-16-C121 : Consolider les politiques de versionnement.
+- SGF-16-C122 : Consolider les politiques de compatibilité.
+- SGF-16-C123 : Consolider les politiques d'extension.
+- SGF-16-C124 : Consolider les politiques de migration.
+- SGF-16-C125 : Consolider les politiques de dépréciation.
+- SGF-16-C126 : Préserver le Protected Core.
+- SGF-16-C127 : Préserver les règles historiques.
+- SGF-16-C128 : Prévoir les compositions de releases.
+- SGF-16-C129 : Prévoir l'évolution du framework lui-même.
+- SGF-16-C130 : Interdire les ruptures de compatibilité non autorisées.
+- SGF-16-C131 : Consolider la politique QBMG.
+- SGF-16-C132 : Préserver les 40 conditions de l'addendum.
+- SGF-16-C133 : Préserver ses cinq réserves.
+- SGF-16-C134 : Intégrer les branches modules aux manifests.
+- SGF-16-C135 : Préparer les règles de protection de main.
+- SGF-16-C136 : Préparer les contrôles des Pull Requests.
+- SGF-16-C137 : Préparer les contrôles de périmètre Git.
+- SGF-16-C138 : Préparer la coordination intermodules.
+- SGF-16-C139 : Préparer les tests de contournement Git.
+- SGF-16-C140 : Interdire les modifications distantes non autorisées.
+- SGF-16-C141 : Consolider les instructions canoniques AGENTS.md.
+- SGF-16-C142 : Préparer l'adaptateur Claude Code.
+- SGF-16-C143 : Préparer l'adaptateur Codex.
+- SGF-16-C144 : Consolider les profils d'agents.
+- SGF-16-C145 : Consolider les compétences réutilisables.
+- SGF-16-C146 : Consolider les context packs.
+- SGF-16-C147 : Consolider les mécanismes de handoff.
+- SGF-16-C148 : Préserver la séparation des permissions.
+- SGF-16-C149 : Préserver les contrôles indépendants.
+- SGF-16-C150 : Interdire l'auto-autorisation des agents.
+- SGF-16-C151 : Identifier les baselines candidates.
+- SGF-16-C152 : Identifier les ressources couvertes.
+- SGF-16-C153 : Identifier leurs versions.
+- SGF-16-C154 : Identifier leurs empreintes.
+- SGF-16-C155 : Identifier les réserves applicables.
+- SGF-16-C156 : Identifier les critères de qualification.
+- SGF-16-C157 : Préserver Gate A.
+- SGF-16-C158 : Préserver Gate B.
+- SGF-16-C159 : Préserver les autorisations de release distinctes.
+- SGF-16-C160 : Interdire toute ouverture implicite des Gates.
+- SGF-16-C161 : Préparer le programme technique SGF-EXEC.
+- SGF-16-C162 : Définir le périmètre MVP candidat.
+- SGF-16-C163 : Identifier les dépendances d'exécution.
+- SGF-16-C164 : Identifier les prérequis techniques.
+- SGF-16-C165 : Identifier les tâches candidates.
+- SGF-16-C166 : Définir leurs critères d'acceptation.
+- SGF-16-C167 : Identifier les preuves attendues.
+- SGF-16-C168 : Préparer les stratégies de récupération.
+- SGF-16-C169 : Préserver les restrictions EXEC-000 et EXEC-001.
+- SGF-16-C170 : Interdire l'exécution avant autorisation applicable.
+- SGF-16-C171 : Préparer la stratégie de tests globale.
+- SGF-16-C172 : Préparer les tests documentaires.
+- SGF-16-C173 : Préparer les tests des schémas.
+- SGF-16-C174 : Préparer les tests de gouvernance.
+- SGF-16-C175 : Préparer les tests de sécurité.
+- SGF-16-C176 : Préparer les tests Git et CI/CD.
+- SGF-16-C177 : Préparer les tests de compatibilité.
+- SGF-16-C178 : Préparer les tests de non-régression.
+- SGF-16-C179 : Préparer une qualification indépendante.
+- SGF-16-C180 : Interdire les déclarations de tests non exécutés.
+- SGF-16-C181 : Produire les spécifications Markdown.
+- SGF-16-C182 : Produire les registres CSV.
+- SGF-16-C183 : Produire les manifests YAML.
+- SGF-16-C184 : Produire les schémas JSON candidats.
+- SGF-16-C185 : Produire le manifeste du package.
+- SGF-16-C186 : Produire les empreintes SHA-256.
+- SGF-16-C187 : Produire l'inventaire des fichiers.
+- SGF-16-C188 : Produire le package ZIP.
+- SGF-16-C189 : Vérifier l'intégrité des fichiers livrés.
+- SGF-16-C190 : Interdire la déclaration d'exhaustivité non vérifiée.
+- SGF-16-C191 : Produire le rapport final de consolidation.
+- SGF-16-C192 : Produire le rapport des sources manquantes.
+- SGF-16-C193 : Produire le rapport des contradictions.
+- SGF-16-C194 : Produire le rapport des réserves bloquantes.
+- SGF-16-C195 : Produire le rapport de couverture des exigences.
+- SGF-16-C196 : Identifier le statut documentaire réel.
+- SGF-16-C197 : Soumettre la baseline documentaire à acceptation.
+- SGF-16-C198 : Préserver l'historique des versions du package.
+- SGF-16-C199 : Préparer la continuité du programme technique.
+- SGF-16-C200 : Interdire toute assimilation entre approbation stratégique et autorisation d'implémentation.
+
+## Réserves
+- SGF-16-RT001 : Les textes originaux des 16 chantiers doivent être intégralement récupérés.
+- SGF-16-RT002 : Les preuves d'approbation doivent être archivées.
+- SGF-16-RT003 : Les décomptes historiques doivent être vérifiés.
+- SGF-16-RT004 : Les conditions non récupérées doivent être signalées.
+- SGF-16-RT005 : Les réserves historiques doivent être intégralement préservées.
+- SGF-16-RT006 : La déduplication canonique doit être vérifiée.
+- SGF-16-RT007 : Les contradictions doivent être soumises à arbitrage.
+- SGF-16-RT008 : La réconciliation MASTER demeure partielle.
+- SGF-16-RT009 : La vision stratégique doit être réconciliée dans sa version applicable.
+- SGF-16-RT010 : Le programme Production doit être intégralement réconcilié.
+- SGF-16-RT011 : Les 800 conditions annoncées du programme EAM doivent être vérifiées contre le registre complet.
+- SGF-16-RT012 : Le programme Downtime doit être réconcilié.
+- SGF-16-RT013 : Les travaux RH & Paie doivent être réconciliés.
+- SGF-16-RT014 : L'archive originale du framework doit être préservée.
+- SGF-16-RT015 : Les tests du framework source restent à exécuter dans un périmètre autorisé.
+- SGF-16-RT016 : Les dépôts applicatifs actuels restent à auditer selon les autorisations applicables.
+- SGF-16-RT017 : La topologie Git réelle doit être confirmée.
+- SGF-16-RT018 : Les protections Git réelles doivent être vérifiées.
+- SGF-16-RT019 : Les responsables d'approbation doivent être confirmés.
+- SGF-16-RT020 : Les schémas définitifs doivent être qualifiés.
+- SGF-16-RT021 : Les commandes CLI doivent être implémentées et testées.
+- SGF-16-RT022 : Les adaptateurs Claude Code et Codex doivent être qualifiés.
+- SGF-16-RT023 : Les contrôles CI/CD doivent être vérifiés indépendamment.
+- SGF-16-RT024 : Les mécanismes de sécurité et de stockage des preuves doivent être qualifiés.
+- SGF-16-RT025 : Les performances du Governance Engine restent à mesurer.
+- SGF-16-RT026 : Le périmètre MVP technique doit être confronté à l'existant.
+- SGF-16-RT027 : La baseline d'exécution reste à établir et approuver.
+- SGF-16-RT028 : Les autorisations MASTER applicables restent à vérifier.
+- SGF-16-RT029 : Le package ne pourra être déclaré complet qu'après vérification des sources et registres.
+- SGF-16-RT030 : La validation de D-SGF-016 n'autorise aucune ouverture de Gate, implémentation, fusion Git ou mise en production.

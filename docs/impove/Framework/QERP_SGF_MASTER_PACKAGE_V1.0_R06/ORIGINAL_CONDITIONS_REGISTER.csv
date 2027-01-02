@@ -1,0 +1,1381 @@
+﻿decision_id,original_id,original_text,status,source
+D-SGF-015-A01,QBMG-C001,Définir une branche principale protégée par dépôt.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C002,Définir une branche de développement par module et dépôt concerné.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C003,Enregistrer les branches dans les manifests.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C004,Découvrir dynamiquement les branches des modules.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C005,Définir les conventions de nommage.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C006,Créer des branches temporaires par tâche.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C007,Associer chaque branche de travail à une tâche identifiable.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C008,Prévoir les branches d'intégration intermodules.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C009,Prévoir les branches de release lorsque nécessaires.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C010,Intégrer la politique Git au protocole QMOP.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C011,Vérifier la branche avant toute modification.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C012,Vérifier les autorisations applicables avant toute opération d'écriture.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C013,Vérifier le périmètre des fichiers modifiés.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C014,Préserver les changements des autres contributeurs.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C015,Interdire les commits de fichiers hors périmètre.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C016,Interdire les push directs vers main.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C017,Protéger les branches d'intégration des modules.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C018,Interdire les force push sur les branches protégées.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C019,Associer les commits aux tâches et décisions applicables.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C020,Journaliser les opérations Git sensibles.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C021,Exiger une Pull Request pour intégrer une branche protégée.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C022,Vérifier les modifications par rapport au périmètre autorisé.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C023,Exiger les contrôles CI applicables.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C024,Exiger les tests de non-régression applicables.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C025,Exiger les contrôles de compatibilité intermodules.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C026,Exiger les revues humaines applicables.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C027,Invalider les approbations devenues obsolètes après modification significative.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C028,Interdire l'auto-approbation des agents IA.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C029,Bloquer la fusion lorsque les contrôles obligatoires échouent.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C030,Vérifier le résultat de fusion avant intégration définitive.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C031,Synchroniser régulièrement les branches des modules.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C032,Détecter les divergences et conflits anticipés.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C033,Coordonner les modifications intermodules.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C034,Préserver la cohérence de la branche principale.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C035,Encadrer les procédures de correction urgente.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C036,Protéger les règles Git par des contrôles indépendants.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C037,"Appliquer les mêmes politiques aux humains, Claude Code et Codex.",APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C038,"Distinguer fusion, release et déploiement.",APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C039,Tester les tentatives de contournement des protections.,APPROVED,conversation visible
+D-SGF-015-A01,QBMG-C040,Interdire tout contournement de Gate A et Gate B par les opérations Git.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C001,Préserver les 16 chantiers stratégiques SGF.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C002,Préserver les décisions D-SGF-001 à D-SGF-016.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C003,Préserver l'addendum D-SGF-015-A01.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C004,Préserver les options approuvées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C005,Préserver les dates d'approbation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C006,Préserver les observations originales.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C007,Préserver les réserves acceptées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C008,Identifier les preuves d'approbation disponibles.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C009,Distinguer clôture stratégique et qualification documentaire.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C010,Interdire la modification silencieuse des arbitrages.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C011,Inventorier les sources originales.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C012,Identifier les conversations d'arbitrage.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C013,Identifier les documents sources.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C014,Identifier les archives sources.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C015,Enregistrer leur provenance.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C016,Enregistrer leurs versions disponibles.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C017,Calculer les empreintes des fichiers récupérés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C018,Identifier les sources manquantes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C019,Identifier les sources partielles.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C020,Interdire la fabrication de sources historiques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C021,Créer un registre canonique des décisions.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C022,Préserver les identifiants originaux.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C023,Identifier les relations entre décisions.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C024,Identifier les addendums.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C025,Identifier les décisions remplacées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C026,Identifier les décisions encore applicables.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C027,Référencer les autorités d'approbation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C028,Référencer les preuves disponibles.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C029,Vérifier l'intégrité du registre.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C030,Interdire les approbations historiques inventées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C031,Préserver chaque condition originale récupérée.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C032,Préserver son identifiant.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C033,Préserver son texte original.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C034,Préserver sa décision source.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C035,Préserver son statut documenté.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C036,Identifier les conditions non récupérées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C037,Recompter les conditions réellement disponibles.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C038,Comparer les décomptes annoncés et vérifiés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C039,Documenter les écarts.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C040,Interdire les compléments artificiels de décompte.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C041,Identifier les exigences opérationnelles équivalentes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C042,Créer les correspondances canoniques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C043,Préserver les nuances métier.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C044,Préserver les restrictions spécifiques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C045,Identifier les exigences transversales.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C046,Identifier les exigences propres aux modules.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C047,Réutiliser les contrôles communs.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C048,Vérifier la couverture des conditions sources.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C049,Soumettre les équivalences ambiguës à arbitrage.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C050,Interdire les suppressions d'exigences par déduplication.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C051,Consolider les réserves originales.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C052,Préserver leurs identifiants.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C053,Identifier leurs décisions sources.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C054,Classifier les réserves documentaires.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C055,Classifier les réserves techniques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C056,Identifier les réserves bloquantes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C057,Identifier les preuves de résolution attendues.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C058,Identifier les responsables à désigner.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C059,Vérifier les conditions de clôture.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C060,Interdire la clôture automatique des réserves.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C061,Préserver l'autorité du MASTER PROGRAM.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C062,Référencer MASTER-01 à MASTER-14.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C063,Préserver les restrictions MASTER.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C064,Réconcilier les décisions architecturales.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C065,Réconcilier les décisions de gouvernance.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C066,Réconcilier les politiques de sécurité.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C067,Réconcilier les cycles d'exécution.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C068,Identifier les divergences documentaires.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C069,Soumettre les contradictions à arbitrage.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C070,Interdire la substitution de SGF au MASTER.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C071,Réconcilier la vision stratégique 2026–2030.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C072,Réconcilier le programme Production.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C073,Réconcilier le programme EAM.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C074,Réconcilier le programme Downtime.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C075,Réconcilier les travaux RH & Paie.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C076,Réconcilier les capacités du Core ERP.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C077,Réconcilier les standards i18n.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C078,Réconcilier le Design System.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C079,Prévoir la réconciliation des futurs programmes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C080,Interdire les réconciliations déclarées sans preuves.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C081,Consolider l'arborescence cible.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C082,Identifier les sources de vérité.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C083,Identifier les documents normatifs.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C084,Identifier les documents informatifs.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C085,Identifier les documents générés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C086,Préserver les archives historiques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C087,Préserver les références existantes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C088,Éviter les structures redondantes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C089,Vérifier les liens documentaires.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C090,Interdire les déplacements destructifs non autorisés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C091,Consolider le métamodèle SGF.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C092,Consolider le registre des schémas.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C093,Consolider les manifests modules.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C094,Consolider les manifests capacités.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C095,Consolider les manifests contrats.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C096,Consolider les manifests dépôts.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C097,Consolider les manifests baselines.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C098,Consolider les manifests extensions.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C099,Vérifier la cohérence des références.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C100,Distinguer schémas candidats et schémas qualifiés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C101,Consolider l'architecture du moteur.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C102,Préserver les fonctions sources réutilisables.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C103,Identifier les adaptations nécessaires.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C104,Identifier les composants à remplacer.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C105,Identifier les composants à créer.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C106,Préserver la compatibilité CLI applicable.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C107,Préparer les contrôles indépendants.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C108,Préparer la stratégie de migration du moteur.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C109,Préparer les tests de caractérisation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C110,Interdire l'activation prématurée du moteur.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C111,Consolider le Dynamic Module Registry.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C112,Consolider le Module Onboarding Protocol.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C113,Consolider l'Enterprise Capability Registry.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C114,Préserver la découverte dynamique.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C115,Préserver la propriété des capacités.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C116,Préserver les dépendances déclarées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C117,Préserver les règles de réutilisation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C118,Préserver l'autonomie des modules.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C119,Prévoir les futurs modules sans modification structurelle injustifiée.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C120,Interdire les registres concurrents non gouvernés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C121,Consolider les politiques de versionnement.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C122,Consolider les politiques de compatibilité.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C123,Consolider les politiques d'extension.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C124,Consolider les politiques de migration.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C125,Consolider les politiques de dépréciation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C126,Préserver le Protected Core.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C127,Préserver les règles historiques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C128,Prévoir les compositions de releases.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C129,Prévoir l'évolution du framework lui-même.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C130,Interdire les ruptures de compatibilité non autorisées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C131,Consolider la politique QBMG.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C132,Préserver les 40 conditions de l'addendum.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C133,Préserver ses cinq réserves.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C134,Intégrer les branches modules aux manifests.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C135,Préparer les règles de protection de main.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C136,Préparer les contrôles des Pull Requests.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C137,Préparer les contrôles de périmètre Git.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C138,Préparer la coordination intermodules.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C139,Préparer les tests de contournement Git.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C140,Interdire les modifications distantes non autorisées.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C141,Consolider les instructions canoniques AGENTS.md.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C142,Préparer l'adaptateur Claude Code.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C143,Préparer l'adaptateur Codex.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C144,Consolider les profils d'agents.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C145,Consolider les compétences réutilisables.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C146,Consolider les context packs.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C147,Consolider les mécanismes de handoff.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C148,Préserver la séparation des permissions.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C149,Préserver les contrôles indépendants.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C150,Interdire l'auto-autorisation des agents.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C151,Identifier les baselines candidates.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C152,Identifier les ressources couvertes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C153,Identifier leurs versions.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C154,Identifier leurs empreintes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C155,Identifier les réserves applicables.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C156,Identifier les critères de qualification.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C157,Préserver Gate A.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C158,Préserver Gate B.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C159,Préserver les autorisations de release distinctes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C160,Interdire toute ouverture implicite des Gates.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C161,Préparer le programme technique SGF-EXEC.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C162,Définir le périmètre MVP candidat.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C163,Identifier les dépendances d'exécution.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C164,Identifier les prérequis techniques.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C165,Identifier les tâches candidates.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C166,Définir leurs critères d'acceptation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C167,Identifier les preuves attendues.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C168,Préparer les stratégies de récupération.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C169,Préserver les restrictions EXEC-000 et EXEC-001.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C170,Interdire l'exécution avant autorisation applicable.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C171,Préparer la stratégie de tests globale.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C172,Préparer les tests documentaires.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C173,Préparer les tests des schémas.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C174,Préparer les tests de gouvernance.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C175,Préparer les tests de sécurité.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C176,Préparer les tests Git et CI/CD.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C177,Préparer les tests de compatibilité.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C178,Préparer les tests de non-régression.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C179,Préparer une qualification indépendante.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C180,Interdire les déclarations de tests non exécutés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C181,Produire les spécifications Markdown.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C182,Produire les registres CSV.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C183,Produire les manifests YAML.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C184,Produire les schémas JSON candidats.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C185,Produire le manifeste du package.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C186,Produire les empreintes SHA-256.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C187,Produire l'inventaire des fichiers.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C188,Produire le package ZIP.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C189,Vérifier l'intégrité des fichiers livrés.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C190,Interdire la déclaration d'exhaustivité non vérifiée.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C191,Produire le rapport final de consolidation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C192,Produire le rapport des sources manquantes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C193,Produire le rapport des contradictions.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C194,Produire le rapport des réserves bloquantes.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C195,Produire le rapport de couverture des exigences.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C196,Identifier le statut documentaire réel.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C197,Soumettre la baseline documentaire à acceptation.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C198,Préserver l'historique des versions du package.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C199,Préparer la continuité du programme technique.,APPROVED,conversation visible
+D-SGF-016,SGF-16-C200,Interdire toute assimilation entre approbation stratégique et autorisation d'implémentation.,APPROVED,conversation visible
+D-SGF-011,SGF-11-C001,Préserver tous les programmes QERP existants identifiés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C002,Préserver leurs noms et versions historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C003,Préserver les archives originales.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C004,Préserver les décisions approuvées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C005,Préserver les formulations originales des conditions.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C006,Préserver les réserves et observations.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C007,Préserver les références documentaires.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C008,Préserver les historiques de validation.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C009,Interdire les remplacements silencieux.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C010,Vérifier l'intégrité des sources conservées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C011,Constituer un registre global des programmes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C012,Inventorier les fichiers disponibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C013,Identifier les archives associées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C014,Identifier les sources conversationnelles pertinentes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C015,Identifier les références aux dépôts.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C016,"Distinguer originaux, synthèses et documents dérivés.",APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C017,Identifier les sources manquantes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C018,Documenter la provenance de chaque source.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C019,Vérifier les versions disponibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C020,Interdire la reconstruction fictive des documents absents.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C021,Appliquer les décisions de D-SGF-002.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C022,Préserver MASTER-01 à MASTER-14.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C023,Préserver les décisions stratégiques historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C024,Vérifier les conditions MASTER originales.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C025,Préserver EXEC-000 et EXEC-001.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C026,Préserver les références aux epics MASTER.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C027,Réconcilier les backlogs historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C028,Identifier les écarts de comptage documentaire.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C029,Maintenir l'autorité normative MASTER applicable.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C030,Soumettre les contradictions MASTER à arbitrage.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C031,Récupérer les versions originales de la Strategic Vision.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C032,Préserver les décisions D-VIS approuvées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C033,Identifier les arbitrages encore ouverts.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C034,Réconcilier les horizons stratégiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C035,Distinguer objectifs et engagements validés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C036,Réconcilier les orientations AI-Ready.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C037,Réconcilier les offres et éditions QERP.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C038,Préserver les conditions de développement commercial.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C039,Réconcilier la roadmap avec MASTER.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C040,Interdire de déclarer la vision définitivement clôturée sans preuve.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C041,Récupérer le package Production original.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C042,Préserver STR-PRD-01 à STR-PRD-16.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C043,Vérifier les 1 435 conditions recensées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C044,Préserver les réserves Production.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C045,Réconcilier le Production Blueprint.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C046,Préserver les arbitrages MVP approuvés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C047,Réconcilier Production avec EP-056.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C048,Réconcilier ses capacités industrielles partagées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C049,Vérifier la divergence historique REC-PRD-011.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C050,Interdire toute autorisation d'implémentation déduite de la clôture stratégique.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C051,Préserver le package EAM V2.0.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C052,Préserver D-EAM-001 à D-EAM-014.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C053,Vérifier les 800 conditions recensées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C054,Préserver les réserves techniques EAM.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C055,Préserver les dossiers EAM-EXEC existants.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C056,Réconcilier les dossiers de préparation Gate A.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C057,Réconcilier EAM avec EP-054.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C058,Préserver les propositions MVP sans modifier leur statut.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C059,Vérifier les preuves d'audit historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C060,Interdire de présenter le package préparatoire comme baseline d'exécution autorisée.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C061,Récupérer les documents Downtime originaux.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C062,Identifier les décisions Downtime approuvées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C063,Préserver leurs identifiants.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C064,Vérifier les définitions métier des arrêts.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C065,Réconcilier les classifications temporelles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C066,Réconcilier les indicateurs industriels applicables.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C067,Préserver la propriété métier des arrêts réels.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C068,Réconcilier Downtime avec EP-055.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C069,Vérifier les intégrations EAM et Production.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C070,Interdire l'invention des décisions Downtime manquantes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C071,Récupérer les spécifications RH & Paie historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C072,Préserver les décisions fonctionnelles approuvées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C073,Identifier les arbitrages HRP encore ouverts.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C074,Préserver l'orientation d'amélioration de l'existant.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C075,Réconcilier les constats d'audit avec les preuves disponibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C076,Réconcilier le moteur de calcul existant.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C077,Préserver les exigences réglementaires applicables.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C078,Distinguer références Sage et exigences QERP approuvées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C079,Réconcilier le périmètre MVP RH & Paie.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C080,Interdire les refontes non justifiées et non autorisées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C081,Réconcilier les décisions DRC.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C082,Réconcilier les décisions I18N.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C083,Réconcilier les exigences QMRC.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C084,Récupérer les mises à jour APP MANAGEMENTS.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C085,Réconcilier le Design System QERP.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C086,Réconcilier Configurable UX.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C087,Réconcilier Protected Core.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C088,Réconcilier IAM et les politiques de sécurité.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C089,Réconcilier QERP-IM et la gestion des exigences.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C090,Identifier les autres programmes transversaux sur preuves.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C091,Préserver les identifiants de programmes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C092,Préserver les identifiants de décisions.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C093,Préserver les identifiants de conditions.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C094,Préserver les identifiants de réserves.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C095,Préserver les références aux epics.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C096,Préserver les références aux backlogs.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C097,Détecter les collisions d'identifiants.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C098,Utiliser des références qualifiées par programme si nécessaire.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C099,Maintenir les alias historiques approuvés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C100,Interdire la renumérotation destructive des ressources existantes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C101,Appliquer l'architecture documentaire de D-SGF-003.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C102,Appliquer le métamodèle de D-SGF-006.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C103,Normaliser les métadonnées sans altérer les sources.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C104,Préserver les formats originaux.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C105,Identifier les documents normatifs.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C106,Identifier les documents informatifs.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C107,Identifier les documents candidats.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C108,Identifier les documents obsolètes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C109,Préserver les liens entre versions.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C110,Générer des index reproductibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C111,Appliquer une déduplication non destructive.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C112,Identifier les doublons exacts.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C113,Identifier les équivalences sémantiques candidates.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C114,Identifier les recouvrements partiels.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C115,Identifier les spécialisations métier.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C116,Identifier les extensions de périmètre.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C117,Préserver toutes les références sources.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C118,Soumettre les correspondances ambiguës à revue.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C119,Distinguer conditions originales et exigences opérationnelles uniques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C120,Interdire la suppression d'une condition approuvée au motif de sa redondance.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C121,Constituer un registre global des contradictions.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C122,Identifier les sources contradictoires.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C123,Identifier leurs versions et autorités.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C124,Classifier la nature du conflit.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C125,Évaluer son impact documentaire et opérationnel.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C126,Identifier les décisions nécessaires.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C127,Préserver les formulations contradictoires originales.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C128,Bloquer les opérations dépendant de conflits critiques non résolus.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C129,Enregistrer les arbitrages humains et leurs preuves.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C130,Interdire la résolution silencieuse des contradictions par un agent IA.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C131,"Réconcilier les frontières Production, EAM et Downtime.",APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C132,Réconcilier le référentiel industriel commun EP-053.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C133,Identifier les propriétaires des données.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C134,Réconcilier les contrats intermodules.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C135,Réconcilier les calendriers et capacités.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C136,Réconcilier les capacités de planification IPW.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C137,Réconcilier les dépendances avec le Core ERP.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C138,Identifier les duplications transactionnelles potentielles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C139,Préserver les moteurs métier spécialisés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C140,Appliquer les principes Reuse First approuvés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C141,Identifier les périmètres MVP historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C142,Préserver leurs décisions de validation.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C143,Distinguer priorités locales et globales.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C144,Réconcilier les dépendances entre MVP.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C145,Identifier les fonctionnalités différées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C146,Préserver les justifications de report.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C147,Identifier les prérequis transversaux.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C148,Réconcilier les jalons avec la roadmap MASTER.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C149,Distinguer estimations et engagements approuvés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C150,Interdire la transformation automatique d'une priorité en tâche autorisée.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C151,Préserver les définitions originales de Gate A et Gate B.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C152,Préserver leurs statuts historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C153,Vérifier les autorisations courantes sur preuves.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C154,Identifier les périmètres associés.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C155,Identifier les versions de baselines associées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C156,Préserver les autorisations limitées distinctes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C157,Vérifier les divergences entre registres d'autorisation.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C158,Interdire le transfert implicite d'autorisations entre programmes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C159,Interdire l'ouverture des Gates par réconciliation documentaire.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C160,"Maintenir les restrictions EXEC-000, EXEC-001, release et déploiement.",APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C161,Inventorier les baselines historiques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C162,Préserver leurs versions et empreintes disponibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C163,Distinguer baselines candidates et autorisées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C164,Identifier les preuves associées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C165,Vérifier la provenance des preuves.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C166,Identifier les preuves manquantes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C167,Identifier les preuves devenues obsolètes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C168,Préserver les références aux révisions de code.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C169,Distinguer constats historiques et état courant vérifié.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C170,Interdire les déclarations de conformité non démontrées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C171,Utiliser le Reconciliation Engine de D-SGF-009.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C172,Permettre les imports reproductibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C173,Prévenir les doublons lors des réimports.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C174,Vérifier les empreintes des sources.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C175,Générer les matrices de correspondance.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C176,Générer les rapports de couverture documentaire.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C177,Signaler les conflits et lacunes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C178,Prévoir une simulation avant intégration.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C179,Soumettre les modifications normatives aux contrôles SGF-10.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C180,Interdire la validation autonome des rapprochements ambigus.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C181,Définir une matrice de migration par programme.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C182,Préserver les archives avant migration.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C183,Identifier les emplacements documentaires cibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C184,Maintenir les correspondances entre anciens et nouveaux chemins.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C185,Préserver les références canoniques existantes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C186,Vérifier les liens après migration.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C187,Vérifier la conservation des décisions et conditions.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C188,Prévoir un mécanisme de retour arrière documentaire.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C189,Soumettre les intégrations normatives à validation.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C190,Interdire les migrations non couvertes par les autorisations applicables.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C191,Définir des critères de réconciliation par programme.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C192,Vérifier les comptages contre les sources disponibles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C193,Vérifier la fidélité des formulations récupérées.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C194,Vérifier les correspondances canoniques.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C195,Identifier les lacunes résiduelles.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C196,Préserver les travaux en cours sans réinitialisation systématique.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C197,Prévoir la réconciliation continue des nouveaux arbitrages.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C198,Soumettre les packages consolidés à revue indépendante.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C199,Produire un rapport global de réconciliation vérifiable.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-011,SGF-11-C200,Interdire toute déclaration de réconciliation exhaustive ou d'autorisation d'exécution sans preuves suffisantes.,APPROVED,"Conversation SGF-11, tableaux originaux; validation 2026-12-09 05:56:16 UTC"
+D-SGF-012,SGF-12-C001,Établir un registre dynamique des modules QERP.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C002,Intégrer QDMR au Governance Engine.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C003,Préserver l'autorité du MASTER Program.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C004,Externaliser les définitions des modules.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C005,Interdire les listes métier figées dans le moteur.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C006,Permettre l'extension déclarative du registre.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C007,Préserver l'indépendance technologique.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C008,Maintenir une source canonique pour chaque identité.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C009,Permettre la consultation locale du registre.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C010,Préserver les décisions SGF antérieures.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C011,Définir une taxonomie commune des ressources.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C012,Distinguer plateforme et domaine métier.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C013,Distinguer module et sous-module.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C014,Distinguer fonctionnalité et capacité.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C015,Distinguer service partagé et composant.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C016,Distinguer application et module métier.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C017,Identifier les extensions sectorielles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C018,Identifier les localisations nationales.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C019,Identifier les intégrations externes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C020,Soumettre les classifications ambiguës à validation.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C021,Attribuer une identité permanente à chaque module enregistré.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C022,Préserver les identifiants historiques existants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C023,Distinguer identifiant et nom commercial.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C024,Distinguer identifiant et chemin technique.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C025,Gérer les alias historiques.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C026,Détecter les collisions d'identifiants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C027,Interdire la réutilisation ambiguë d'identifiants retirés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C028,Préserver les références après renommage.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C029,Enregistrer les changements d'identité approuvés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C030,Interdire les fusions automatiques d'identités.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C031,Appliquer le métamodèle SGF-06.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C032,Définir les champs obligatoires des modules.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C033,Vérifier les manifests par schéma versionné.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C034,Identifier le programme de rattachement.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C035,Référencer les epics MASTER applicables.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C036,Référencer les propriétaires approuvés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C037,Référencer les dépôts et composants associés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C038,Référencer les politiques applicables.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C039,Distinguer données déclarées et statuts calculés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C040,Interdire l'invention de métadonnées manquantes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C041,Maintenir un registre canonique des dépôts.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C042,Supporter les monorepos.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C043,Supporter les architectures multirepos.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C044,Supporter les sous-modules Git autorisés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C045,Supporter plusieurs modules dans un dépôt.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C046,Supporter plusieurs dépôts pour un module.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C047,Identifier les composants partagés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C048,Préserver les références aux branches et révisions.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C049,Identifier les périmètres techniques autorisés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C050,Interdire les hypothèses de topologie non vérifiées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C051,Établir un moteur de découverte extensible.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C052,Vérifier le périmètre autorisé avant découverte.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C053,Découvrir les manifests disponibles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C054,Découvrir les ressources documentaires autorisées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C055,Découvrir les composants frontend autorisés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C056,Découvrir les composants backend autorisés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C057,Découvrir les métadonnées SQL autorisées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C058,Découvrir les contrats API disponibles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C059,Supporter des adaptateurs de découverte indépendants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C060,Interdire les analyses hors périmètre autorisé.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C061,Associer chaque découverte à une source.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C062,Identifier la version de la source.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C063,Enregistrer la date d'observation.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C064,Conserver les empreintes pertinentes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C065,Distinguer preuve documentaire et preuve applicative.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C066,Distinguer preuve directe et inférence.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C067,Corroborer les découvertes lorsque possible.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C068,Identifier les preuves obsolètes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C069,Maintenir les niveaux de confiance documentés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C070,Interdire la certification automatique sans preuve suffisante.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C071,Détecter les modules non enregistrés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C072,Détecter les composants non rattachés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C073,Détecter les manifests sans ressource correspondante.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C074,Détecter les références orphelines.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C075,Détecter les identités concurrentes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C076,Créer des entrées de découverte non normatives.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C077,Permettre le rapprochement avec les alias existants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C078,Permettre le rejet documenté des faux positifs.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C079,Orienter les nouveaux modules vers SGF-13.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C080,Interdire l'activation automatique des ressources inconnues.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C081,Identifier les propriétaires métier.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C082,Identifier les propriétaires techniques.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C083,Référencer les autorités de gouvernance.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C084,Préserver la propriété des données par domaine.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C085,Identifier les mainteneurs des composants partagés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C086,Détecter les conflits de propriété.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C087,Identifier les ressources sans responsable confirmé.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C088,Soumettre les transferts de responsabilité à validation.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C089,Préserver les historiques de propriété.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C090,Interdire les attributions de responsabilité inventées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C091,Appliquer les règles de dépendance SGF-08.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C092,Identifier les dépendances obligatoires.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C093,Identifier les dépendances optionnelles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C094,Identifier les dépendances techniques.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C095,Identifier les dépendances fonctionnelles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C096,Identifier les dépendances de données.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C097,Identifier les dépendances réglementaires.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C098,Identifier les contraintes de compatibilité.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C099,Détecter les cycles non arbitrés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C100,Distinguer dépendances observées et approuvées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C101,Appliquer le principe Reuse First.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C102,Référencer les capacités existantes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C103,Identifier les producteurs de capacités.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C104,Identifier les consommateurs de capacités.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C105,Identifier les composants réutilisables.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C106,Détecter les capacités potentiellement dupliquées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C107,Préserver les implémentations de référence approuvées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C108,Distinguer réutilisation prévue et réutilisation effective.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C109,Préparer l'intégration du registre SGF-14.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C110,Interdire la duplication injustifiée des capacités communes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C111,Appliquer les cycles de vie SGF-05.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C112,Distinguer découverte et enregistrement.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C113,Distinguer enregistrement et approbation stratégique.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C114,Distinguer approbation et implémentation.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C115,Distinguer implémentation et vérification.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C116,Distinguer maturité et disponibilité commerciale.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C117,Maintenir les statuts multidimensionnels.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C118,Préserver les preuves de maturité.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C119,Identifier les modules dépréciés ou retirés.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C120,Interdire les déclarations de maturité sans preuve.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C121,Permettre le versionnement indépendant des modules.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C122,Distinguer version documentaire et applicative.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C123,Distinguer version de contrat et de module.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C124,Référencer les baselines applicables.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C125,Maintenir les contraintes de compatibilité.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C126,Détecter les versions incompatibles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C127,Préserver les historiques de versions.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C128,Supporter les migrations de schéma du registre.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C129,Préparer l'alignement avec SGF-15.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C130,Interdire les mises à niveau implicites des baselines.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C131,Appliquer les politiques SGF-04.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C132,Préserver les autorisations MASTER.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C133,Référencer les Gates canoniques.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C134,Distinguer autorisations globales et locales.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C135,Vérifier les périmètres d'autorisation.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C136,Interdire l'ouverture des Gates par découverte.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C137,Interdire l'autorisation par simple enregistrement.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C138,Soumettre les changements normatifs à approbation.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C139,Préserver les suspensions et révocations.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C140,Appliquer le refus par défaut en cas d'autorisation indéterminée.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C141,Appliquer le protocole de réconciliation SGF-11.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C142,Préserver les identités des modules Core ERP.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C143,Réconcilier Production avec son programme original.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C144,Réconcilier EAM avec son package original.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C145,Réconcilier Downtime avec ses sources disponibles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C146,Réconcilier RH & Paie avec les travaux existants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C147,Réconcilier les capacités transversales.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C148,Préserver les références historiques MASTER.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C149,Enregistrer les lacunes documentaires.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C150,Interdire les refontes induites par le seul enregistrement.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C151,Distinguer QDMR du registre applicatif.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C152,Préserver la gestion applicative des modules.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C153,Préserver les mécanismes de licences existants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C154,Distinguer disponibilité produit et activation client.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C155,Préserver l'activation par société autorisée.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C156,Préserver l'isolation multisociété.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C157,Définir les échanges de métadonnées nécessaires.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C158,Interdire les écritures directes non autorisées dans les registres applicatifs.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C159,Préserver les principes AI-Ready et AI-Optional.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C160,Interdire l'activation commerciale ou applicative induite par QDMR.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C161,Appliquer les directives SGF-07.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C162,Permettre aux agents de consulter le registre autorisé.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C163,Résoudre les identités avant préparation des tâches.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C164,Charger les politiques applicables au module.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C165,Charger les dépendances pertinentes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C166,Identifier les contradictions avant intervention.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C167,Signaler les modules inconnus.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C168,Préserver les restrictions des agents.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C169,Interdire les approbations autonomes des agents.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C170,Éviter les modifications des instructions globales à chaque nouveau module.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C171,Appliquer les contrôles SGF-10.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C172,Contrôler les droits de lecture du registre.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C173,Contrôler les droits de modification.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C174,Protéger les sources de découverte sensibles.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C175,Interdire le stockage de secrets dans les manifests.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C176,Traiter les manifests externes comme données non fiables.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C177,Interdire l'exécution de commandes issues de métadonnées non approuvées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C178,Vérifier l'intégrité des mises à jour.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C179,Journaliser les modifications normatives.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C180,Prévoir la restauration contrôlée du registre.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C181,Générer les index de manière reproductible.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C182,Permettre la découverte incrémentale.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C183,Prévenir les doublons lors des réanalyses.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C184,Détecter les modifications concurrentes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C185,Prévoir des mécanismes de cache non normatifs.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C186,Invalider les index devenus obsolètes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C187,Permettre les simulations sans modification du registre.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C188,Générer les graphes de dépendances.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C189,Mesurer les performances sur des catalogues représentatifs.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C190,Éviter les limites arbitraires codées en dur sur le nombre de modules.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C191,Tester l'enregistrement d'un module existant.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C192,Tester la découverte d'un module inconnu.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C193,Tester les collisions d'identifiants.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C194,Tester les relations plusieurs-à-plusieurs avec les dépôts.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C195,Tester les dépendances non déclarées.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C196,Tester les cycles de dépendances.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C197,Tester les changements de versions et renommages.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C198,Tester les tentatives de contournement des Gates.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C199,Soumettre le registre à une vérification indépendante.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-012,SGF-12-C200,Interdire toute déclaration de conformité ou d'exhaustivité sans preuves suffisantes.,APPROVED,"conversation originale SGF-12, 2026-12-09"
+D-SGF-013,SGF-13-C001,Établir le protocole QMOP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C002,Intégrer QMOP au Governance Engine.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C003,Préserver l'autorité MASTER.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C004,Réutiliser les cycles de vie SGF-05.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C005,Réutiliser les manifests SGF-06.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C006,Réutiliser les registres SGF-12.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C007,Supporter les modules actuels et futurs.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C008,Externaliser les profils d'onboarding.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C009,Adapter le protocole à la complexité du chantier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C010,Distinguer QMOP de QERP-IM.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C011,Enregistrer chaque initiative.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C012,Identifier son origine.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C013,Identifier son objectif métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C014,Distinguer création et amélioration.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C015,Distinguer module et sous-module.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C016,Identifier les extensions sectorielles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C017,Identifier les localisations nationales.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C018,Identifier les intégrations externes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C019,Identifier les extensions IA.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C020,Soumettre les classifications ambiguës à arbitrage.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C021,Vérifier l'alignement avec MASTER.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C022,Vérifier la contribution à la vision QERP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C023,Identifier les marchés concernés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C024,Identifier les utilisateurs cibles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C025,Évaluer la valeur métier attendue.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C026,Identifier les offres potentiellement concernées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C027,Évaluer les impacts sur le Core ERP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C028,Réconcilier les priorités globales.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C029,Documenter les hypothèses stratégiques.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C030,Interdire les engagements commerciaux non approuvés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C031,Identifier les acteurs métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C032,Identifier les processus principaux.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C033,Identifier les objets métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C034,Identifier les transactions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C035,Identifier les règles métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C036,Identifier les workflows.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C037,Identifier les exceptions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C038,Identifier les documents nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C039,Identifier les besoins de reporting.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C040,Interdire l'invention des besoins non confirmés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C041,Utiliser les références ERP approuvées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C042,Sélectionner les références pertinentes au domaine.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C043,Documenter les sources consultées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C044,Identifier les fonctionnalités de référence.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C045,Comparer les processus métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C046,Identifier les bonnes pratiques transférables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C047,Identifier les limites des solutions étudiées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C048,Adapter les pratiques au contexte QERP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C049,Distinguer benchmark et exigence approuvée.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C050,Respecter les droits de propriété intellectuelle.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C051,Inventorier les ressources documentaires disponibles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C052,Consulter les registres QDMR.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C053,Identifier les capacités déjà documentées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C054,Identifier les programmes historiques.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C055,Identifier les composants potentiellement réutilisables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C056,Distinguer présence documentée et présence vérifiée.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C057,Identifier les écarts fonctionnels.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C058,Identifier les lacunes documentaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C059,Préserver les fonctionnalités conformes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C060,Interdire les audits de dépôts non autorisés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C061,Rechercher une capacité existante avant création.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C062,Évaluer la réutilisation directe.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C063,Évaluer la configuration.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C064,Évaluer l'extension compatible.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C065,Évaluer l'amélioration de l'existant.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C066,Évaluer les intégrations nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C067,Justifier les nouvelles créations.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C068,Justifier les remplacements.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C069,Enregistrer les décisions de réutilisation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C070,Interdire la duplication injustifiée des capacités.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C071,Évaluer les impacts fonctionnels.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C072,Évaluer les impacts architecturaux.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C073,Évaluer les impacts sur les données.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C074,Évaluer les impacts transactionnels.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C075,Évaluer les impacts financiers.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C076,Évaluer les impacts réglementaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C077,Évaluer les impacts sur la sécurité.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C078,Évaluer les impacts opérationnels.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C079,Évaluer les impacts intermodules.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C080,Documenter les risques et mesures de maîtrise.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C081,Définir les sujets nécessitant arbitrage.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C082,Réutiliser les décisions existantes applicables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C083,Identifier les décisions nouvelles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C084,Présenter les options pertinentes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C085,Documenter leurs avantages et limites.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C086,Formuler les conditions proposées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C087,Identifier les réserves.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C088,Enregistrer les observations humaines.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C089,Préserver les preuves d'approbation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C090,Interdire les arbitrages autonomes des agents.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C091,Structurer les exigences métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C092,Attribuer des identifiants stables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C093,Référencer les décisions sources.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C094,Formaliser les règles métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C095,Formaliser les invariants.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C096,Définir les critères d'acceptation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C097,Identifier les questions ouvertes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C098,Identifier les exigences héritées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C099,Réconcilier les exigences redondantes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C100,Bloquer les opérations dépendant de règles critiques non résolues.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C101,Définir les objectifs du MVP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C102,Définir le périmètre inclus.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C103,Définir le périmètre exclu.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C104,Identifier les fondations indispensables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C105,Identifier les fonctionnalités essentielles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C106,Identifier les fonctionnalités différées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C107,Justifier les reports.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C108,Réconcilier les dépendances du MVP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C109,Définir les critères de qualification.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C110,Interdire le report injustifié des exigences critiques.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C111,Appliquer les règles QDMR.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C112,Rechercher les identités historiques.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C113,Prévenir les collisions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C114,Définir l'identité candidate.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C115,Identifier le domaine de rattachement.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C116,Identifier les propriétaires compétents.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C117,Référencer les programmes associés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C118,Générer un manifest conforme.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C119,Soumettre l'enregistrement à validation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C120,Interdire l'activation induite par l'enregistrement.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C121,Appliquer les politiques MASTER et SGF-04.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C122,Définir l'objectif d'EXEC-000.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C123,Identifier les dépôts concernés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C124,Définir les périmètres de lecture.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C125,Identifier les opérations demandées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C126,Documenter les restrictions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C127,Préparer les preuves nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C128,Identifier les réserves bloquantes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C129,Soumettre le dossier à l'autorité habilitée.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C130,Interdire l'ouverture automatique de Gate A.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C131,Vérifier Gate A avant EXEC-000.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C132,Respecter le périmètre autorisé.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C133,Identifier les révisions analysées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C134,Vérifier les composants existants.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C135,Vérifier les contrats disponibles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C136,Vérifier les dépendances réelles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C137,Identifier les écarts entre code et documentation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C138,Préserver les preuves d'audit.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C139,Produire un rapport vérifiable.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C140,Interdire les modifications non couvertes par l'autorisation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C141,Hériter de l'architecture QERP approuvée.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C142,Préserver le Protected Core.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C143,Définir les frontières du module.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C144,Définir les responsabilités techniques.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C145,Réutiliser les composants communs.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C146,Définir les extensions nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C147,Définir les contrats intermodules.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C148,Identifier les contraintes de compatibilité.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C149,Documenter les décisions architecturales.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C150,Soumettre les divergences architecturales à arbitrage.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C151,Identifier les propriétaires des données.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C152,Définir les objets métier canoniques.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C153,Préserver les référentiels existants.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C154,Définir les contraintes d'intégrité.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C155,Préserver l'isolation multisociété.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C156,Définir les règles transactionnelles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C157,Définir les exigences d'idempotence.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C158,Identifier les migrations nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C159,Prévoir les mécanismes de réconciliation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C160,Interdire les écritures directes non autorisées entre domaines.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C161,Réutiliser les mécanismes IAM approuvés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C162,Définir les permissions métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C163,Appliquer le moindre privilège.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C164,Préserver la séparation des fonctions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C165,Identifier les données sensibles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C166,Définir les exigences de confidentialité.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C167,Définir les exigences d'audit.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C168,Identifier les obligations réglementaires applicables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C169,Prévoir les tests de sécurité.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C170,Bloquer la qualification en présence de risques critiques non maîtrisés.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C171,Réutiliser le Design System QERP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C172,Préserver les standards de navigation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C173,Identifier les parcours utilisateurs.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C174,Définir les écrans nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C175,Réutiliser les composants UI existants.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C176,Préserver les mécanismes Configurable UX.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C177,Identifier les besoins mobiles.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C178,Préserver l'architecture mobile approuvée.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C179,Appliquer les standards I18N.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C180,Vérifier l'accessibilité et la cohérence des interfaces.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C181,Appliquer les principes AI-Ready.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C182,Préserver le caractère AI-Optional.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C183,Identifier les cas d'usage pertinents.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C184,Privilégier les méthodes déterministes lorsque suffisantes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C185,Réutiliser les capacités AI Core approuvées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C186,Identifier les données nécessaires.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C187,Préserver les restrictions d'accès aux données.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C188,Définir les mécanismes de supervision humaine.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C189,Prévoir les modes de fonctionnement sans IA.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C190,Interdire l'introduction d'une IA non justifiée ou non autorisée.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C191,Consolider les décisions approuvées.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C192,Consolider les exigences applicables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C193,Consolider les règles métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C194,Consolider les contrats.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C195,Consolider les dépendances.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C196,Consolider le périmètre MVP.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C197,Consolider les preuves d'audit.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C198,Préserver les réserves non résolues.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C199,Générer une baseline documentaire identifiable.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C200,Interdire la duplication normative des documents sources.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C201,Vérifier les prérequis de Gate B.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C202,Identifier la baseline soumise.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C203,Définir le périmètre d'exécution demandé.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C204,Définir les exclusions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C205,Identifier les dépendances bloquantes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C206,Soumettre le dossier à validation humaine.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C207,Vérifier l'autorisation avant EXEC-001.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C208,Limiter les tâches au périmètre accordé.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C209,Soumettre les changements de périmètre à contrôle.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C210,Interdire l'implémentation sans autorisation applicable.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C211,Définir la stratégie de tests.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C212,Réutiliser les tests existants pertinents.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C213,Tester les règles métier.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C214,Tester les contrats intermodules.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C215,Tester l'intégrité transactionnelle.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C216,Tester l'isolation multisociété.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C217,Tester les régressions.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C218,Tester les performances applicables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C219,Appliquer les contrôles QMRC.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C220,Interdire la qualification sans preuves suffisantes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C221,Préparer la documentation opérationnelle.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C222,Préparer les procédures de support.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C223,Identifier les besoins de formation.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C224,Prévoir la supervision.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C225,Prévoir les sauvegardes applicables.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C226,Prévoir les mécanismes de rollback.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C227,Distinguer acceptation et autorisation de release.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C228,Distinguer déploiement et disponibilité commerciale.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C229,Prévoir le suivi des incidents et améliorations.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C230,Intégrer le module au cycle de vie continu.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C231,Permettre la génération contrôlée des dossiers d'onboarding.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C232,Permettre la reprise d'un chantier interrompu.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C233,Préserver les décisions entre sessions et agents.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C234,Générer les rapports d'avancement sur preuves.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C235,Détecter les étapes incomplètes.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C236,Détecter les prérequis non satisfaits.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C237,Tester les différents profils d'onboarding.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C238,Tester les tentatives de contournement des Gates.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C239,Soumettre le protocole à une vérification indépendante.,APPROVED,conversation visible
+D-SGF-013,SGF-13-C240,Interdire toute déclaration d'onboarding achevé sans satisfaction des critères applicables.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C001,Établir le registre QERC.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C002,Intégrer QERC au Governance Engine.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C003,Préserver l'autorité MASTER.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C004,Réutiliser les registres SGF-12.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C005,Réutiliser le métamodèle SGF-06.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C006,Appliquer les règles SGF-08.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C007,Intégrer QERC au protocole QMOP.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C008,Préserver l'indépendance technologique.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C009,Externaliser les définitions des capacités.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C010,Interdire les registres normatifs concurrents.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C011,Définir une taxonomie commune.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C012,Distinguer capacité métier et technique.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C013,Distinguer capacité et module.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C014,Distinguer capacité et fonctionnalité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C015,Distinguer capacité et service.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C016,Identifier les capacités transversales.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C017,Identifier les capacités spécialisées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C018,Identifier les capacités réglementaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C019,Permettre l'extension de la taxonomie.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C020,Soumettre les classifications ambiguës à arbitrage.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C021,Attribuer une identité permanente aux capacités.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C022,Préserver les identifiants historiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C023,Définir les métadonnées obligatoires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C024,Identifier le domaine de rattachement.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C025,Décrire la finalité fonctionnelle.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C026,Gérer les alias historiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C027,Détecter les collisions.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C028,Distinguer identité et version.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C029,Préserver les références après renommage.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C030,Interdire l'invention de métadonnées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C031,Identifier le propriétaire métier.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C032,Identifier le propriétaire technique.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C033,Identifier le propriétaire des données.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C034,Identifier le responsable des contrats.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C035,Identifier les mainteneurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C036,Référencer les autorités compétentes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C037,Détecter les conflits de responsabilité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C038,Contrôler les transferts de propriété.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C039,Préserver l'historique des responsabilités.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C040,Interdire les attributions non confirmées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C041,Identifier les producteurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C042,Référencer les modules producteurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C043,Référencer les composants producteurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C044,Identifier les implémentations de référence.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C045,Distinguer producteurs internes et externes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C046,Identifier les producteurs historiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C047,Documenter les implémentations alternatives.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C048,Définir les responsabilités de maintenance.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C049,Contrôler les changements de producteur.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C050,Interdire les désignations de référence sans validation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C051,Identifier les consommateurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C052,Référencer les modules consommateurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C053,Identifier les fonctionnalités consommatrices.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C054,Documenter les usages.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C055,Identifier les contraintes de versions.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C056,Identifier les dépendances obligatoires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C057,Identifier les dépendances optionnelles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C058,Distinguer consommation prévue et effective.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C059,Préserver l'historique des consommateurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C060,Interdire les consommations non autorisées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C061,Identifier les capacités du Protected Core.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C062,Référencer les protections MASTER.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C063,Préserver les frontières du Core.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C064,Contrôler les extensions du Core.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C065,Identifier les consommateurs critiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C066,Préserver la stabilité des contrats fondamentaux.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C067,Évaluer les impacts systémiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C068,Exiger les arbitrages applicables.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C069,Prévenir les couplages injustifiés.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C070,Interdire les modifications non autorisées du Core.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C071,Rechercher les capacités avant création.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C072,Évaluer la réutilisation directe.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C073,Évaluer la configuration.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C074,Évaluer les extensions.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C075,Évaluer les améliorations.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C076,Évaluer la composition.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C077,Évaluer les intégrations.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C078,Justifier les créations.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C079,Justifier les remplacements.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C080,Enregistrer les décisions de réutilisation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C081,Évaluer la couverture fonctionnelle.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C082,Évaluer la compatibilité architecturale.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C083,Évaluer la sécurité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C084,Évaluer la conformité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C085,Évaluer la maturité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C086,Évaluer la compatibilité contractuelle.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C087,Évaluer les coûts d'adaptation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C088,Évaluer la maintenabilité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C089,Documenter les incompatibilités bloquantes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C090,Interdire l'approbation automatique fondée uniquement sur un score.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C091,Détecter les capacités potentiellement similaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C092,Comparer leurs responsabilités métier.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C093,Comparer leurs règles métier.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C094,Comparer leurs contrats.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C095,Comparer leurs données.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C096,Identifier les implémentations complémentaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C097,Identifier les spécialisations légitimes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C098,Identifier les duplications injustifiées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C099,Soumettre les convergences à arbitrage.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C100,Interdire les suppressions automatiques fondées sur une similarité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C101,Référencer les contrats fonctionnels.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C102,Référencer les contrats API.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C103,Référencer les contrats événementiels.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C104,Référencer les contrats de données.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C105,Référencer les contrats de sécurité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C106,Référencer les contrats transactionnels.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C107,Référencer les invariants de calcul.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C108,Référencer les contrats de configuration.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C109,Identifier les obligations opérationnelles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C110,Préserver les contrats approuvés.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C111,Identifier les objets métier canoniques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C112,Identifier leur domaine propriétaire.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C113,Préserver les identités métier.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C114,Préserver les référentiels existants.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C115,Définir les règles de consommation des données.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C116,Encadrer les projections et caches.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C117,Prévoir les mécanismes de réconciliation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C118,Préserver l'intégrité transactionnelle.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C119,Préserver l'isolation multisociété.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C120,Interdire les sources de vérité concurrentes non arbitrées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C121,Identifier les capacités comptables existantes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C122,Référencer les mécanismes de comptabilisation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C123,Référencer les axes analytiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C124,Référencer les contrôles budgétaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C125,Référencer les règles monétaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C126,Référencer les règles fiscales applicables.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C127,Préserver les périodes comptables.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C128,Préserver la traçabilité des transactions.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C129,Contrôler les intégrations financières intermodules.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C130,Interdire les moteurs comptables concurrents non justifiés.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C131,Réconcilier les référentiels industriels.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C132,Identifier la propriété des équipements.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C133,Identifier la propriété des localisations.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C134,Réconcilier les calendriers industriels.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C135,Réconcilier les capacités de planification.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C136,Préserver les responsabilités EAM.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C137,Préserver les responsabilités Production.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C138,Préserver les responsabilités Downtime.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C139,Réconcilier les indicateurs industriels communs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C140,Interdire la fusion implicite des domaines industriels.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C141,Identifier les capacités IAM.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C142,Identifier les capacités Workflow.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C143,Identifier les capacités documentaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C144,Identifier les capacités de notification.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C145,Identifier les capacités de numérotation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C146,Identifier les capacités de recherche.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C147,Identifier les capacités d'import et export.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C148,Identifier les capacités de reporting.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C149,Identifier les capacités I18N.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C150,Prévenir les duplications des services transversaux.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C151,Référencer le Design System.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C152,Identifier les composants UI réutilisables.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C153,Identifier les modèles de navigation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C154,Identifier les capacités de configuration UX.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C155,Identifier les composants de formulaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C156,Identifier les composants de visualisation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C157,Identifier les capacités mobiles communes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C158,Préserver les standards d'accessibilité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C159,Préserver la cohérence des parcours.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C160,Interdire les duplications UI injustifiées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C161,Identifier les capacités AI Core.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C162,Préserver les principes AI-Ready.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C163,Préserver les principes AI-Optional.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C164,Identifier les producteurs de capacités IA.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C165,Identifier les consommateurs IA.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C166,Préserver les permissions sur les données.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C167,Référencer les mécanismes de supervision.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C168,Référencer les contrôles de coûts.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C169,Prévoir les modes sans IA.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C170,Interdire les capacités IA non autorisées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C171,Appliquer les politiques SGF-10.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C172,Contrôler les accès au registre.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C173,Contrôler les modifications normatives.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C174,Préserver le moindre privilège.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C175,Préserver la séparation des fonctions.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C176,Identifier les données sensibles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C177,Référencer les obligations réglementaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C178,Protéger les preuves sensibles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C179,Journaliser les changements.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C180,Interdire le stockage de secrets dans les manifests.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C181,Référencer les dépendances des capacités.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C182,Identifier les dépendances transitives.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C183,Détecter les cycles non arbitrés.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C184,Identifier les prérequis obligatoires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C185,Identifier les alternatives compatibles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C186,Décrire les compositions de capacités.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C187,Préserver les invariants de composition.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C188,Identifier les risques de propagation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C189,Générer les graphes de dépendances.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C190,Bloquer les compositions incompatibles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C191,Permettre le versionnement indépendant.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C192,Distinguer version de capacité et de contrat.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C193,Maintenir les contraintes de compatibilité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C194,Identifier les changements incompatibles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C195,Évaluer les impacts sur les consommateurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C196,Prévoir les migrations nécessaires.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C197,Prévoir la coexistence temporaire autorisée.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C198,Préserver les historiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C199,Préparer l'alignement SGF-15.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C200,Interdire les mises à niveau implicites des consommateurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C201,Définir les niveaux de maturité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C202,Distinguer existence et qualification.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C203,Référencer les preuves fonctionnelles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C204,Référencer les preuves techniques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C205,Référencer les tests de sécurité.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C206,Référencer les tests intermodules.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C207,Identifier les limitations connues.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C208,Identifier les preuves obsolètes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C209,Appliquer les contrôles QMRC pertinents.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C210,Interdire les déclarations de maturité sans preuve.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C211,Appliquer les directives SGF-07.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C212,Permettre la recherche des capacités autorisées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C213,Charger les contrats pertinents.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C214,Charger les restrictions applicables.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C215,Proposer les réutilisations possibles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C216,Signaler les duplications potentielles.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C217,Préserver les preuves de recherche.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C218,Signaler les informations manquantes.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C219,Préserver la continuité Claude Code et Codex.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C220,Interdire les approbations autonomes des agents.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C221,Appliquer les cycles de vie SGF-05.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C222,Identifier les capacités actives.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C223,Identifier les capacités expérimentales.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C224,Identifier les capacités dépréciées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C225,Identifier les capacités retirées.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C226,Identifier les consommateurs affectés.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C227,Préparer les plans de migration.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C228,Préserver les données historiques.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C229,Soumettre les retraits à autorisation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C230,Interdire les retraits incompatibles non maîtrisés.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C231,Générer le catalogue de manière reproductible.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C232,Générer les matrices producteurs-consommateurs.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C233,Générer les rapports de réutilisation.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C234,Détecter les références orphelines.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C235,Tester la recherche de capacités.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C236,Tester les incompatibilités de contrats.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C237,Tester la détection des duplications.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C238,Tester les tentatives de contournement des Gates.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C239,Soumettre QERC à une vérification indépendante.,APPROVED,conversation visible
+D-SGF-014,SGF-14-C240,Interdire toute déclaration de conformité sans preuves suffisantes.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C001,Établir le cadre QEEG.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C002,Intégrer QEEG au Governance Engine.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C003,Préserver l'autorité MASTER.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C004,Réutiliser les politiques SGF-04.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C005,Réutiliser les cycles de vie SGF-05.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C006,Réutiliser le métamodèle SGF-06.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C007,Réutiliser les registres QDMR.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C008,Réutiliser le registre QERC.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C009,Externaliser les politiques d'évolution.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C010,Interdire les mécanismes de gouvernance concurrents.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C011,Identifier les ressources versionnables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C012,Distinguer identité et version.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C013,Permettre le versionnement indépendant.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C014,Versionner les modules.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C015,Versionner les capacités.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C016,Versionner les contrats.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C017,Versionner les schémas documentaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C018,Versionner les extensions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C019,Préserver les versions historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C020,Interdire les renumérotations historiques injustifiées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C021,Définir les conventions MAJOR.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C022,Définir les conventions MINOR.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C023,Définir les conventions PATCH.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C024,Définir les versions préliminaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C025,Définir les métadonnées de build.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C026,Documenter les contrats publics concernés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C027,Identifier les exceptions de versionnement.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C028,Préserver les conventions historiques applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C029,Vérifier la cohérence entre changements et versions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C030,Interdire l'assimilation automatique de version et maturité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C031,Classifier chaque changement.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C032,Identifier les corrections.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C033,Identifier les améliorations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C034,Identifier les extensions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C035,Identifier les changements réglementaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C036,Identifier les changements de sécurité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C037,Identifier les migrations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C038,Identifier les modifications architecturales.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C039,Appliquer la classification des risques SGF-04.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C040,Soumettre les classifications ambiguës à arbitrage.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C041,Évaluer la compatibilité syntaxique.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C042,Évaluer la compatibilité sémantique.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C043,Évaluer la compatibilité comportementale.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C044,Évaluer la compatibilité des données.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C045,Évaluer la compatibilité de sécurité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C046,Évaluer la compatibilité opérationnelle.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C047,Évaluer la compatibilité réglementaire.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C048,Identifier les consommateurs affectés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C049,Documenter les preuves de compatibilité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C050,Interdire les déclarations de compatibilité sans preuve suffisante.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C051,Identifier les ruptures contractuelles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C052,Identifier les ruptures fonctionnelles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C053,Identifier les ruptures de données.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C054,Identifier les ruptures opérationnelles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C055,Justifier chaque rupture.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C056,Identifier les alternatives compatibles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C057,Évaluer les impacts directs et indirects.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C058,Préparer les stratégies de transition.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C059,Soumettre les ruptures aux autorités compétentes.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C060,Interdire les ruptures non autorisées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C061,Référencer les frontières approuvées du Core.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C062,Identifier les modifications du Core.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C063,Évaluer les impacts systémiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C064,Privilégier les extensions compatibles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C065,Préserver les mécanismes fondamentaux.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C066,Préserver les contrats critiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C067,Préserver l'isolation multisociété.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C068,Prévoir les tests de non-régression.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C069,Exiger les autorisations renforcées applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C070,Interdire les modifications injustifiées du Protected Core.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C071,Définir les points d'extension autorisés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C072,Identifier les propriétaires des extensions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C073,Définir leurs contrats.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C074,Définir leurs dépendances.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C075,Définir leurs permissions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C076,Définir leurs restrictions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C077,Définir leur compatibilité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C078,Définir leurs mécanismes de qualification.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C079,Préserver les invariants du domaine étendu.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C080,Interdire les extensions contournant les contrôles fondamentaux.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C081,Définir les Sector Packages.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C082,Identifier leurs périmètres métier.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C083,Réutiliser les modules existants.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C084,Réutiliser les capacités QERC.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C085,Identifier les règles spécialisées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C086,Identifier les configurations sectorielles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C087,Préserver les contrats communs.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C088,Prévoir les tests sectoriels.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C089,Qualifier les extensions avant commercialisation.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C090,Interdire les forks sectoriels injustifiés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C091,Définir les Country Packages.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C092,Identifier les juridictions applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C093,Identifier les obligations réglementaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C094,Versionner les règles nationales.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C095,Définir les dates d'effet.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C096,Préserver les règles historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C097,Référencer les sources réglementaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C098,Prévoir les tests par juridiction.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C099,Préserver les configurations multisociétés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C100,Interdire les déclarations de conformité non vérifiées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C101,Versionner les règles métier évolutives.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C102,Identifier leurs décisions sources.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C103,Identifier leurs dates d'effet.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C104,Préserver les règles antérieures.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C105,Préserver les paramètres historiques nécessaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C106,Préserver la traçabilité des calculs.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C107,Identifier les transactions affectées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C108,Encadrer les corrections rétroactives.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C109,Tester les transitions entre règles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C110,Interdire les recalculs historiques non autorisés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C111,Versionner les schémas documentaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C112,Identifier les ressources affectées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C113,Préserver les identifiants historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C114,Préserver les décisions originales.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C115,Préserver les conditions approuvées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C116,Préserver les réserves originales.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C117,Documenter les correspondances de migration.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C118,Vérifier les références après migration.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C119,Préserver les preuves d'intégrité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C120,Interdire les pertes documentaires silencieuses.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C121,Identifier les composants techniques affectés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C122,Identifier les dépendances de versions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C123,Définir les prérequis techniques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C124,Préparer les environnements de test.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C125,Prévoir les transitions compatibles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C126,Évaluer les interruptions de service.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C127,Préparer les stratégies de récupération.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C128,Vérifier les performances après migration.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C129,Documenter les résultats.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C130,Interdire les migrations techniques non autorisées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C131,Identifier les données concernées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C132,Identifier les propriétaires des données.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C133,Définir les transformations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C134,Préserver les identités métier.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C135,Préserver l'intégrité référentielle.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C136,Préserver les données historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C137,Préserver l'isolation multisociété.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C138,Prévoir la réconciliation.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C139,Prévoir les sauvegardes et stratégies de récupération.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C140,Interdire les transformations destructives non maîtrisées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C141,Préserver l'historique des migrations appliquées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C142,Vérifier l'intégrité des migrations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C143,Préférer les migrations correctives nouvelles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C144,Identifier les changements de schéma incompatibles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C145,Évaluer les verrouillages.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C146,Évaluer les volumes de données.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C147,Vérifier les contraintes d'intégrité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C148,Vérifier les fonctions et politiques RLS affectées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C149,Tester les migrations dans un environnement représentatif.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C150,Interdire les modifications directes non autorisées des bases clientes.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C151,Identifier les besoins de coexistence.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C152,Définir les versions supportées simultanément.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C153,Définir les consommateurs concernés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C154,Définir les adaptateurs nécessaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C155,Préserver les invariants métier.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C156,Prévenir les divergences de données.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C157,Prévoir les tests croisés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C158,Définir les critères de fin de coexistence.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C159,Documenter les restrictions temporaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C160,Interdire les coexistences non gouvernées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C161,Identifier les ressources à déprécier.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C162,Justifier la dépréciation.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C163,Identifier les consommateurs.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C164,Identifier les alternatives.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C165,Définir les restrictions de nouveaux usages.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C166,Définir les conditions de support.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C167,Préparer les migrations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C168,Communiquer les changements applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C169,Suivre les consommateurs restant à migrer.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C170,Interdire les dépréciations silencieuses.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C171,Définir les critères de retrait.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C172,Vérifier les dépendances restantes.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C173,Vérifier les migrations nécessaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C174,Vérifier les obligations contractuelles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C175,Préserver les données historiques applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C176,Préserver les contrats historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C177,Préserver les décisions sources.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C178,Archiver les ressources nécessaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C179,Soumettre les retraits à autorisation.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C180,Interdire les retraits prématurés non maîtrisés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C181,Identifier chaque release QERP.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C182,Référencer les versions exactes des modules.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C183,Référencer les versions des capacités.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C184,Référencer les versions des contrats.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C185,Référencer les extensions incluses.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C186,Vérifier la compatibilité de la composition.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C187,Préserver les preuves de qualification.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C188,Préserver l'intégrité des artefacts.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C189,Permettre la reproduction des compositions historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C190,Interdire les releases composées de versions non qualifiées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C191,Définir les canaux de release.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C192,Définir les politiques de support.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C193,Identifier les versions installées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C194,Identifier les configurations applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C195,Définir les chemins de mise à niveau.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C196,Identifier les prérequis clients.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C197,Préserver les configurations autorisées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C198,Identifier les versions en fin de support.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C199,Préserver les engagements contractuels applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C200,Interdire les mises à niveau forcées non autorisées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C201,Identifier les Feature Flags.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C202,Définir leur finalité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C203,Identifier leurs propriétaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C204,Définir leurs valeurs par défaut.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C205,Définir leurs périmètres d'activation.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C206,Journaliser les changements applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C207,Tester les états activés et désactivés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C208,Définir les critères de retrait des flags temporaires.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C209,Préserver les contrôles de sécurité indépendants.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C210,Interdire le contournement des Gates par Feature Flag.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C211,Préserver les décisions originales.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C212,Préserver les preuves d'approbation.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C213,Enregistrer les demandes de modification.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C214,Identifier les conditions affectées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C215,Préserver les conditions non affectées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C216,Identifier les relations entre décisions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C217,Documenter les justifications.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C218,Soumettre les nouvelles décisions à validation humaine.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C219,Préserver la chronologie des arbitrages.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C220,Interdire la réécriture silencieuse des décisions historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C221,Identifier les autorisations affectées par un changement.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C222,Vérifier les périmètres autorisés.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C223,Vérifier les baselines concernées.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C224,Vérifier les restrictions applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C225,Réévaluer les autorisations lorsque nécessaire.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C226,Préserver les suspensions et révocations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C227,Appliquer les contrôles de changement SGF-04.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C228,Distinguer Gate B et autorisation de release.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C229,Bloquer les opérations sans autorisation applicable.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C230,Interdire le transfert automatique des Gates entre baselines.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C231,Versionner le Governance Engine.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C232,Versionner les interfaces CLI.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C233,Versionner les politiques exécutables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C234,Versionner les schémas.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C235,Versionner les templates.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C236,Préserver les registres existants.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C237,Tester les migrations du framework.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C238,Tester les contrôles historiques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C239,Exiger une validation indépendante des changements de gouvernance.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C240,Interdire l'auto-approbation des modifications du moteur.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C241,Versionner les profils d'agents.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C242,Versionner les compétences réutilisables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C243,Versionner les adaptateurs fournisseurs.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C244,Préserver les instructions canoniques.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C245,Préserver les permissions applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C246,Vérifier la compatibilité Claude Code.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C247,Vérifier la compatibilité Codex.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C248,Tester les reprises de sessions.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C249,Préserver les preuves historiques des agents.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C250,Interdire l'affaiblissement des contrôles par un nouvel adaptateur.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C251,Automatiser les vérifications de versions applicables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C252,Automatiser la détection des incompatibilités détectables.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C253,Générer les matrices de compatibilité.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C254,Générer les rapports d'impact.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C255,Tester les évolutions compatibles.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C256,Tester les Breaking Changes.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C257,Tester les migrations et réconciliations.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C258,Tester les tentatives de contournement des Gates.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C259,Soumettre QEEG à une vérification indépendante.,APPROVED,conversation visible
+D-SGF-015,SGF-15-C260,Interdire toute déclaration de conformité sans preuves suffisantes.,APPROVED,conversation visible

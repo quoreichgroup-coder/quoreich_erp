@@ -1,0 +1,12 @@
+﻿module,frontiere,preuve
+GL,"Ecritures achats TVA AP, 408 optionnel; réconciliation à date",Historique audit; contrat détaillé manquant
+Treasury,Disponibilité réelle et règlements; aucune trésorerie fictive,GAP-004/005; contrat détaillé manquant
+Inventory,"Réceptions, retours, coût de revient; éviter double mouvement",Audit initial; contrat détaillé manquant
+Budget,Engagements et contrôle budgétaire optionnel,Classes de tests identifiées; contrat non certifié
+Fixed Assets,CAPEX et acquisition; éviter double immobilisation,Dépendance à arbitrer; preuve non récupérée
+EAM,Besoins et achats maintenance,Dépendance à arbitrer
+Production / Downtime,Besoins matières et services; éviter duplication,Dépendance à arbitrer
+Sales,Réglages internationaux communs P14 approche B,Décision historique audit initial
+Fiscalité / Devises,"Retenues, TVA, BCEAO, change, douane",Audit initial; validation professionnelle
+Documents / Analytique,"Pièces jointes, dimensions et ventilation",Parcours 104 et 92 identifiés; contrat non certifié
+IAM,"Permissions centrales, RLS, SoD, délégation",GAP-008/009/023; détail 00.04 manquant
