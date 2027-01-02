@@ -1,0 +1,179 @@
+# QERP chez un client : tout tourne sur son serveur, rien ne sort. Livré dans le paquet construit par construire-paquet.sh et piloté par
+# qerp.sh, qui écrit reglages.env. Guide : docs/guides/installer-qerp-sur-site.md.
+#
+# Seul le serveur web est joignable (ports 80 et 443). La base et le moteur PDF sont sur des réseaux sans Internet.
+name: qerp
+
+x-journal: &journal
+  driver: local
+  options: { max-size: 20m, max-file: "10" }
+
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    command: >-
+      postgres -c random_page_cost=1.1 -c work_mem=${QERP_DB_WORK_MEM:-16MB} -c shared_buffers=${QERP_DB_SHARED_BUFFERS:-512MB}
+      -c shared_preload_libraries=pg_stat_statements -c log_min_duration_statement=2000
+    environment:
+      POSTGRES_DB: qerp
+      POSTGRES_PASSWORD: ${QERP_MIGRATION_DB_PASSWORD:?lancer ./qerp.sh installer}
+      QERP_DB_PASSWORD: ${QERP_DB_PASSWORD:?lancer ./qerp.sh installer}
+      TZ: ${QERP_FUSEAU:-Africa/Ouagadougou}
+    shm_size: 256m
+    networks: [base]
+    security_opt: ["no-new-privileges:true"]
+    logging: *journal
+    volumes:
+      # PostgreSQL 18 range ses données sous /var/lib/postgresql/18 : ne pas monter /var/lib/postgresql/data.
+      - base:/var/lib/postgresql
+      - ./postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Par le réseau : pendant l'initialisation, le serveur temporaire n'écoute que sur sa socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d qerp"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  api:
+    image: qerp-api:${QERP_VERSION:?lancer ./qerp.sh installer}
+    restart: unless-stopped
+    depends_on:
+      postgres: { condition: service_healthy }
+      gotenberg: { condition: service_healthy }
+    # Tous les réglages QERP_* du client ; ceux d'« environment » ci-dessous l'emportent.
+    env_file: reglages.env
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      QERP_PUBLIC_URL: https://${QERP_ADRESSE:?lancer ./qerp.sh installer}
+      QERP_API_CORS_ALLOWED_ORIGINS: https://${QERP_ADRESSE}
+      # L'adresse du visiteur vient du serveur web, seul à joindre l'API.
+      QERP_FORWARD_HEADERS: native
+      QERP_DB_URL: jdbc:postgresql://postgres:5432/qerp
+      QERP_DB_USER: qerp_api
+      QERP_MIGRATION_DB_USER: postgres
+      QERP_PDF_URL: http://gotenberg:3000
+      TZ: ${QERP_FUSEAU:-Africa/Ouagadougou}
+    networks: [web, base, pdf]
+    read_only: true
+    tmpfs: ["/tmp:size=1g,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${QERP_API_MEMOIRE:-3g}
+    pids_limit: 1024
+    logging: *journal
+    volumes:
+      # Clés de signature et de chiffrement (identity), pièces jointes (files).
+      - donnees:/app/data
+      # Fichiers fournis par le client : clé Kerberos, autorité interne.
+      - ./secrets:/app/secrets:ro
+
+  gotenberg:
+    image: qerp-pdf:${QERP_VERSION}
+    restart: unless-stopped
+    environment:
+      API_BODY_LIMIT: 5MB
+      API_TIMEOUT: 25s
+      API_DISABLE_DOWNLOAD_FROM: "true"
+      CHROMIUM_AUTO_START: "true"
+      CHROMIUM_DISABLE_JAVASCRIPT: "true"
+      CHROMIUM_DENY_LIST: '^https?:,^file:(?!//\/tmp/).*'
+      CHROMIUM_DENY_PRIVATE_IPS: "true"
+      CHROMIUM_DENY_PUBLIC_IPS: "true"
+      CHROMIUM_MAX_CONCURRENCY: "1"
+      CHROMIUM_MAX_QUEUE_SIZE: "2"
+      PDF_DENY_LIST: ".*"
+      WEBHOOK_DISABLE: "true"
+    networks: [pdf]
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/gotenberg:size=32m,uid=1001,gid=1001,mode=0700
+    shm_size: 128m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 256
+    logging: *journal
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  web:
+    image: qerp-web:${QERP_VERSION}
+    restart: unless-stopped
+    depends_on:
+      # restart : une API recréée change d'adresse interne.
+      api: { condition: service_healthy, restart: true }
+    environment:
+      QERP_ADRESSE: ${QERP_ADRESSE}
+    networks:
+      web:
+        # Le contrôle (qerp.sh controler) joint le site par son vrai nom sans sortir du serveur.
+        aliases: ["${QERP_ADRESSE}"]
+    ports:
+      - "${QERP_ECOUTE:-0.0.0.0}:80:80"
+      - "${QERP_ECOUTE:-0.0.0.0}:443:443"
+    read_only: true
+    tmpfs: ["/run", "/var/cache/nginx", "/etc/nginx/conf.d", "/usr/share/nginx/html:size=128m"]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, NET_BIND_SERVICE, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    logging: *journal
+    volumes:
+      - ./certificats:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--no-check-certificate", "-O", "/dev/null", "https://127.0.0.1/index.html"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  sauvegarde:
+    # Sauvegarde complète chaque nuit, et demandes de l'écran Administration → Sauvegardes. Aucun port, aucun accès à Docker.
+    image: qerp-outils:${QERP_VERSION}
+    restart: unless-stopped
+    depends_on:
+      api: { condition: service_healthy }
+    environment: &outils
+      SITE_DB_URL: postgresql://postgres:${QERP_MIGRATION_DB_PASSWORD}@postgres:5432/qerp
+      FICHIERS: /app/data/files
+      DONNEES: /app/data
+      REGLAGES: /reglages.env
+      SAUVEGARDES: /sauvegardes
+      DOSSIER: /sauvegardes
+      SAUVEGARDE_HEURE: ${QERP_SAUVEGARDE_HEURE:-2}
+      TZ: ${QERP_FUSEAU:-Africa/Ouagadougou}
+    networks: [base]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    logging: *journal
+    volumes: &dossiers
+      - donnees:/app/data
+      - ${QERP_SAUVEGARDES:-./sauvegardes}:/sauvegardes
+      - ./reglages.env:/reglages.env:ro
+
+  outils:
+    # Gestes ponctuels de qerp.sh (restaurer, contrôler) ; ne tourne jamais seul.
+    image: qerp-outils:${QERP_VERSION}
+    profiles: [outils]
+    environment: *outils
+    networks: [base, web]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: ["no-new-privileges:true"]
+    volumes: *dossiers
+
+networks:
+  web:
+  base: { internal: true }
+  pdf: { internal: true }
+
+volumes:
+  base:
+  donnees:

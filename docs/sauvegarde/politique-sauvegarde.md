@@ -40,6 +40,9 @@ CONTENEUR=qerp-main-postgres BASE=qerp DOSSIER=/c/Users/Abdouramane/QERP-backups
 # avant une opération : ajouter MOTIF=avant-migration-V410
 ```
 
+Chez un client (`infra/client/`), `DONNEES` ajoute à chaque sauvegarde les pièces jointes et les clés de l'identité : `qerp.sh sauvegarder`,
+`qerp.sh restaurer`. Restauration essayée de bout en bout par `infra/client/essai.sh`.
+
 ### Dump / Load d'une société
 
 ```bash

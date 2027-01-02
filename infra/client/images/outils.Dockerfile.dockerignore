@@ -1,0 +1,5 @@
+*
+!scripts/sauvegarde
+!scripts/security/verifier-mise-en-ligne.mjs
+!infra/client/outils
+!services/api/src/main/resources/db/migration/V1__bootstrap_roles.sql
