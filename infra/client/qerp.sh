@@ -53,6 +53,8 @@ images() {
   docker load -q -i images.tar.gz > /dev/null
 }
 
+occupants() { ! command -v ss > /dev/null || ss -Htanp '( sport = :80 or sport = :443 )' 2>/dev/null | awk '{print "  " $1, $4, $6}' | sort -u; }
+
 certificat() { # adresse
   local c=certificats/qerp.crt k=certificats/qerp.key
   [ -f "$c" ] && [ -f "$k" ] || stop "Il manque certificats/qerp.crt (certificat suivi de sa chaîne) ou certificats/qerp.key."
@@ -69,7 +71,7 @@ demarrer() {
   # L'API lit secrets/ sous son propre compte, jamais root.
   chown -R "$(docker run --rm --entrypoint id "qerp-api:$VERSION" -u)" secrets 2>/dev/null || true
   dire "Démarrage (jusqu'à 10 minutes la première fois)…"
-  dc up -d --wait --wait-timeout 1200 --remove-orphans || { dc ps -a; stop "QERP n'a pas démarré. Lire : ./qerp.sh journaux api"; }
+  dc up -d --wait --wait-timeout 1200 --remove-orphans || { dc ps -a; dire "Ports 80 et 443 :" "$(occupants)"; stop "QERP n'a pas démarré. Lire : ./qerp.sh journaux api"; }
 }
 sauvegardes_dossier() { local d; d="$(reglage QERP_SAUVEGARDES)"; printf '%s' "${d:-./sauvegardes}"; }
 
@@ -84,6 +86,9 @@ installer() {
   [ ! -f reglages.env ] || stop "QERP est déjà installé ici. Pour appliquer un réglage : ./qerp.sh demarrer"
   prerequis
   ! docker volume inspect qerp_base > /dev/null 2>&1 || stop "Une base QERP existe déjà sur ce serveur (volume qerp_base). Utiliser son dossier d'installation."
+  local pris p; pris="$(occupants | grep LISTEN || true)"
+  [ -n "$pris" ] || for p in 80 443; do ! (: < "/dev/tcp/127.0.0.1/$p") 2>/dev/null || pris="  port $p"; done # sans « ss »
+  [ -z "$pris" ] || { dire "$pris"; stop "Les ports 80 et 443 doivent être libres : arrêter d'abord le programme qui les utilise (ci-dessus)."; }
   if [ -z "$adresse" ]; then
     dire "Adresse de QERP sur votre réseau, par exemple erp.societe.com."
     dire "Elle est définitive : les clés d'accès de vos utilisateurs y sont liées."
