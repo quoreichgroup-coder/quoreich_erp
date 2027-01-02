@@ -5,7 +5,7 @@ L'audit part de la version V800 de `main`. Les corrections sont sur la branche `
 
 ## Résultat
 
-- **105 constats** relevés en sept lots : 96 corrigés, 9 en attente d'une décision (voir plus bas).
+- **106 constats** relevés en sept lots : 97 corrigés, 9 en attente d'une décision (voir plus bas).
 - Un constat bloquant, dans la paie : il est corrigé.
 - Dix migrations : V810 à V819, chacune avec son jumeau Supabase.
 - La plupart des constats majeurs ont été **prouvés** par un scénario joué en base, puis rejoués après correction. Les autres viennent d'une lecture du code.
@@ -15,7 +15,7 @@ L'audit part de la version V800 de `main`. Les corrections sont sur la branche `
 | Ventes et clients | 18 | 14 | 4 | V813, V818, V819 |
 | Achats, fournisseurs, notes de frais | 17 | 17 | 0 | V814, V817, V819 |
 | Stocks et immobilisations | 10 | 10 | 0 | V811 |
-| Comptabilité, trésorerie, budget, pilotage | 16 | 15 | 1 | V812 |
+| Comptabilité, trésorerie, budget, pilotage | 17 | 16 | 1 | V812 |
 | RH, paie, conformité, risques | 17 | 16 | 1 | V810 |
 | Production, maintenance, arrêts | 9 | 6 | 3 | V815 |
 | Socle : droits, import, numérotation, IA | 18 | 18 | 0 | V816 |
@@ -52,6 +52,7 @@ L'audit part de la version V800 de `main`. Les corrections sont sur la branche `
 - **RH :** le solde de tout compte restait bloqué après une contre-passation. Une avance restait possible pour une personne déjà partie.
 - **Conformité :** un test ancien saisi après coup remplaçait l'état actuel. Supprimer un contrôle effaçait ses preuves.
 - **Sur site :** la paie et la comptabilité ne pouvaient pas choisir un compte de trésorerie.
+- **Sur site :** la piste d'audit comptable montrait un identifiant technique au lieu de la pièce et du libellé.
 
 ## Corrections communes à tous les écrans
 
@@ -89,16 +90,29 @@ Cinq points secondaires attendent aussi un avis :
 
 ## Paies déjà passées
 
-La correction protège les prochaines paies. Elle ne répare pas les anciennes. Trois requêtes de lecture (`scripts/data/diagnostic-paie-v810/diagnostic.sql`) listent les cycles à vérifier ; elles n'ont pas été lancées en production.
+La correction protège les prochaines paies. Elle ne répare pas les anciennes. Avec l'accord du propriétaire, trois requêtes en lecture seule ont cherché les cas passés en production le 2 janvier 2027 (`scripts/data/diagnostic-paie-v810/diagnostic.sql`). **Résultat : aucun cas.**
+
 **Jusqu'à la mise en production : ne pas comptabiliser de régularisation et ne pas contre-passer de cycle de paie.**
 
 ## Vérifications
 
-@@VERIFS@@
+| Contrôle | Résultat |
+|---|---|
+| Tests des écrans (Vitest) | 2 590 réussis, aucun échec |
+| Tests de l'API et de la base (Java, PostgreSQL réel) | 1 328 joués : 1 324 réussis, 4 tests adaptés puis rejoués avec succès |
+| Parcours réels, base neuve, API Java et écran réels | 196 réussis, 7 ignorés. Cinq ont échoué au premier passage, puis réussi : tests à adapter ou ordre de passage |
+| Écrans passés en revue sur téléphone, ordinateur, français et anglais | Aucune erreur affichée, aucun débordement. Huit remarques mineures restent sur téléphone, surtout des liens de moins de 44 px |
+| Parcours simulés | 1 157 réussis, 18 ignorés (essais qui demandent une vraie connexion, ou déjà mis de côté), aucun échec après rejeu. Le premier passage manquait de mémoire |
+| Typage, règles de code, traductions, contrat de l'API | Aucune erreur |
+| Migrations sur site et dans le nuage | 517 paires identiques ; V810 à V819 appliquées à une base vide et à une copie de la base d'essai |
+
+- **Parcours de sauvegarde (134) :** non joué, car le service de sauvegarde n'était pas dans la pile d'essai.
+- **Démonstration Maintenance (société Kossodo) :** non rejouée avec le nouvel écran, car elle demande sa propre société. Les parcours Maintenance, eux, réussissent.
+- **Test dépendant de la date (`HrApiIT`) :** il échoue sur `main` depuis le 2 janvier 2027. Il est corrigé sur cette branche.
 
 ## Ce que cet audit ne prouve pas
 
-- La base Supabase de production n'a pas été lue. Ses fonctions n'ont pas été exécutées.
+- Seules les trois requêtes de paie ont lu la base Supabase de production. Le reste de son contenu n'a pas été contrôlé, et ses fonctions n'ont pas été exécutées.
 - Aucun vrai courriel, annuaire d'entreprise ni fournisseur de connexion n'a été utilisé.
 - Deux personnes agissant au même instant sur la même pièce : peu d'essais réels.
 - Aucun plan comptable ni état financier n'a été validé par un expert-comptable.
@@ -111,4 +125,4 @@ La correction protège les prochaines paies. Elle ne répare pas les anciennes. 
 2. Appliquer V810 à V819, **avant** le nouvel écran.
 3. Déployer ensuite les fonctions `import-data`, `ai-cashflow-forecast` et `ai-gl-anomaly-detection`, qui dépendent de V816.
 4. Rejouer `scripts/schema/supabase-platform.sql`.
-5. Lancer les trois requêtes de paie et traiter chaque cas avec la personne chargée de la paie.
+5. Relancer les trois requêtes de paie, au cas où une paie aurait été passée entre-temps.

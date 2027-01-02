@@ -254,6 +254,12 @@
   [role="dialog"] label:has(> input[type="checkbox"], > input[type="radio"]) {
     min-height: 2.75rem;
   }
+  /* Lien ou bouton en texte dans un tableau ou une liste : zone de toucher de 44 px. */
+  .qerp-page :is(td, li, [role="cell"]) > :is(a, button):not([data-qerp-control]):not([role="checkbox"]) {
+    min-height: 2.75rem;
+    padding-block: 0.75rem;
+  }
+  .qerp-page :is(td, li, [role="cell"]) > a:not([data-qerp-control]) { display: inline-block; }
   /* Case à cocher Radix (bouton role="checkbox") : même règle que les cases natives. */
   .qerp-page label:has(> [role="checkbox"]), [role="dialog"] label:has(> [role="checkbox"]) {
     min-height: 2.75rem;

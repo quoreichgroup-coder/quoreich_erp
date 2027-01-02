@@ -97,7 +97,7 @@ test("CFO Consolidé — scoping, loading, export, drill-down", async ({ page })
   await expect(modal).toBeVisible();
   await expect(modal.getByText("Acme SARL")).toBeVisible();
   await expect(modal.getByText("Beta SA")).toBeVisible();
-  await expect(modal.getByText(/bank_accounts/)).toBeVisible();
+  await expect(modal.getByText("Soldes des comptes actifs, en devise de la société")).toBeVisible();
   await page.keyboard.press("Escape");
 
   // 5. Export CSV déclenche un téléchargement

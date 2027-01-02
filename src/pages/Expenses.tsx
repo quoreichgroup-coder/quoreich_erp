@@ -71,7 +71,7 @@ export default function Expenses() {
               <CardContent className="p-4 pt-0 space-y-1">
                 {reports.slice(0, 8).map((r) => (
                   <div key={r.id} className="flex items-center gap-2 text-xs border-b border-border/50 py-1">
-                    <span className="font-mono">{r.report_number}</span><span className="flex-1 truncate">{r.employee ? `${r.employee.first_name} ${r.employee.last_name}` : ""} · {r.purpose}</span>
+                    <span className="font-mono">{r.report_number}</span><span className="flex-1 truncate" title={r.purpose}>{r.employee ? `${r.employee.first_name} ${r.employee.last_name}` : ""} · {r.purpose}</span>
                     <span className="tabular-nums">{fmt(r.total)}</span><StatusBadge status={EXPENSE_STATUS[r.status][0]} label={EXPENSE_STATUS[r.status][1]} />
                   </div>
                 ))}

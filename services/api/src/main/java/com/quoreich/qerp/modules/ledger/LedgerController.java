@@ -747,9 +747,9 @@ public class LedgerController {
   @Operation(operationId = "listGlAuditLogs", summary = "Piste d'audit (200 dernières ; filtre lot, ou plage de dates)")
   public JsonNode auditLogs(@RequestParam(required = false) String batch, @RequestParam(required = false) String from, @RequestParam(required = false) String to) {
     if (from != null && to != null) {
-      return sql.list("SELECT g.id, g.created_at, g.action, g.user_name, g.details, g.entry_id,"
-          + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = g.entry_id) x) AS entry"
-          + " FROM public.gl_audit_logs g WHERE g.created_at >= ?::date AND g.created_at < ?::date + 1 ORDER BY g.created_at DESC", from, to);
+      return sql.list("SELECT g.id, g.seq, g.created_at, g.action, g.user_name, g.details, g.entry_id, g.snapshot,"
+          + " COALESCE(g.snapshot ->> 'piece_number', (SELECT e.piece_number FROM public.journal_entries e WHERE e.id = g.entry_id)) AS piece_number"
+          + " FROM public.gl_audit_logs g WHERE g.created_at >= ?::date AND g.created_at < ?::date + 1 ORDER BY g.seq DESC", from, to);
     }
     return sql.list("SELECT id, batch_id, entry_id, action, user_name, details, hash, prev_hash, created_at FROM public.gl_audit_logs"
         + " WHERE (?::text IS NULL OR batch_id = ?::text) ORDER BY created_at DESC LIMIT 200", batch, batch);

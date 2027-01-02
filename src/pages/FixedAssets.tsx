@@ -359,7 +359,7 @@ function FixedAssetsContent() {
                       ) : filtered.map((asset) => (
                         <TableRow key={asset.id} className="cursor-pointer hover:bg-muted/20 text-xs" onClick={event => openDetail(asset.id, event.currentTarget.querySelector("button"))}>
                           <TableCell className="font-mono text-[11px] text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); openDetail(asset.id, event.currentTarget); }}>{asset.asset_code}</Button></TableCell>
-                          <TableCell className="font-medium max-w-[180px] truncate">{asset.name}</TableCell>
+                          <TableCell className="font-medium max-w-[180px] truncate" title={asset.name}>{asset.name}</TableCell>
                           <TableCell className="text-muted-foreground">{asset.category?.name || "—"}</TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px] capitalize">{METHOD_LABELS[asset.depreciation_method] ?? asset.depreciation_method}</Badge>

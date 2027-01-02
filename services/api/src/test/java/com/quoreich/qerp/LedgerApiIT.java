@@ -79,6 +79,10 @@ class LedgerApiIT {
     assertThat(e.get("status").asString()).isEqualTo("posted");
     assertThat(e.get("posted_by").asString()).as("auteur de la comptabilisation posé par le serveur").isEqualTo(ADMIN);
     String id = e.get("id").asString();
+    // Piste d'audit : la pièce et le libellé de l'écriture, jamais un identifiant technique seul.
+    JsonNode trace = lire("/api/v1/gl/audit-logs?from=" + java.time.LocalDate.now().minusDays(1) + "&to=" + java.time.LocalDate.now().plusDays(1)).get(0);
+    assertThat(trace.get("piece_number").asString()).isEqualTo(e.get("piece_number").asString());
+    assertThat(trace.get("snapshot").get("description").asString()).isEqualTo("Achat comptant");
 
     // V360 : la relance d'une même requête (double clic, nouvel essai après coupure) rend la même écriture.
     String rejouable = "{\"entry_number\":\"OD-API-3\",\"entry_date\":\"" + java.time.LocalDate.now() + "\",\"description\":\"Relance\","
