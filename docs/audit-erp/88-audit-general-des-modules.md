@@ -7,7 +7,7 @@ L'audit part de la version V800 de `main`. Les corrections sont sur la branche `
 
 - **106 constats** relevés en sept lots : 97 corrigés, 9 en attente d'une décision (voir plus bas).
 - Un constat bloquant, dans la paie : il est corrigé.
-- Dix migrations : V810 à V819, chacune avec son jumeau Supabase.
+- Dix migrations : V811 à V820, chacune avec son jumeau Supabase.
 - La plupart des constats majeurs ont été **prouvés** par un scénario joué en base, puis rejoués après correction. Les autres viennent d'une lecture du code.
 
 | Lot | Constats | Corrigés | À décider | Migration |
@@ -16,7 +16,7 @@ L'audit part de la version V800 de `main`. Les corrections sont sur la branche `
 | Achats, fournisseurs, notes de frais | 17 | 17 | 0 | V814, V817, V819 |
 | Stocks et immobilisations | 10 | 10 | 0 | V811 |
 | Comptabilité, trésorerie, budget, pilotage | 17 | 16 | 1 | V812 |
-| RH, paie, conformité, risques | 17 | 16 | 1 | V810 |
+| RH, paie, conformité, risques | 17 | 16 | 1 | V820 |
 | Production, maintenance, arrêts | 9 | 6 | 3 | V815 |
 | Socle : droits, import, numérotation, IA | 18 | 18 | 0 | V816 |
 
@@ -90,7 +90,7 @@ Cinq points secondaires attendent aussi un avis :
 
 ## Paies déjà passées
 
-La correction protège les prochaines paies. Elle ne répare pas les anciennes. Avec l'accord du propriétaire, trois requêtes en lecture seule ont cherché les cas passés en production le 2 janvier 2027 (`scripts/data/diagnostic-paie-v810/diagnostic.sql`). **Résultat : aucun cas.**
+La correction protège les prochaines paies. Elle ne répare pas les anciennes. Avec l'accord du propriétaire, trois requêtes en lecture seule ont cherché les cas passés en production le 2 janvier 2027 (`scripts/data/diagnostic-paie-v820/diagnostic.sql`). **Résultat : aucun cas.**
 
 **Jusqu'à la mise en production : ne pas comptabiliser de régularisation et ne pas contre-passer de cycle de paie.**
 
@@ -104,11 +104,12 @@ La correction protège les prochaines paies. Elle ne répare pas les anciennes. 
 | Écrans passés en revue sur téléphone, ordinateur, français et anglais | Aucune erreur affichée, aucun débordement. Huit remarques mineures restent sur téléphone, surtout des liens de moins de 44 px |
 | Parcours simulés | 1 157 réussis, 18 ignorés (essais qui demandent une vraie connexion, ou déjà mis de côté), aucun échec après rejeu. Le premier passage manquait de mémoire |
 | Typage, règles de code, traductions, contrat de l'API | Aucune erreur |
-| Migrations sur site et dans le nuage | 517 paires identiques ; V810 à V819 appliquées à une base vide et à une copie de la base d'essai |
+| Migrations sur site et dans le nuage | 518 paires identiques. Appliquées à une base vide dans leur ordre final ; à une copie de la base d’essai sous leurs premiers numéros (V810 à V819) |
 
+- **Après intégration de `main` (clés d'accès, V810) :** 186 tests de l'API et de la base rejoués, tous réussis. La suite complète et les parcours datent d'avant cette intégration ; GitHub les rejouera.
 - **Parcours de sauvegarde (134) :** non joué, car le service de sauvegarde n'était pas dans la pile d'essai.
 - **Démonstration Maintenance (société Kossodo) :** non rejouée avec le nouvel écran, car elle demande sa propre société. Les parcours Maintenance, eux, réussissent.
-- **Test dépendant de la date (`HrApiIT`) :** il échoue sur `main` depuis le 2 janvier 2027. Il est corrigé sur cette branche.
+- **Test dépendant de la date (`HrApiIT`) :** il échouait depuis le 2 janvier 2027. Il est corrigé sur `main` aussi.
 
 ## Ce que cet audit ne prouve pas
 
@@ -122,7 +123,7 @@ La correction protège les prochaines paies. Elle ne répare pas les anciennes. 
 ## Mise en production
 
 1. Sauvegarder la base.
-2. Appliquer V810 à V819, **avant** le nouvel écran.
+2. Appliquer V811 à V820, **avant** le nouvel écran.
 3. Déployer ensuite les fonctions `import-data`, `ai-cashflow-forecast` et `ai-gl-anomaly-detection`, qui dépendent de V816.
 4. Rejouer `scripts/schema/supabase-platform.sql`.
 5. Relancer les trois requêtes de paie, au cas où une paie aurait été passée entre-temps.

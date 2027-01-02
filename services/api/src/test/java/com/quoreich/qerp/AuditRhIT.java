@@ -19,7 +19,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * V810, audit de consolidation : paie, conformité et risques. Un test par défaut corrigé.
+ * V820, audit de consolidation : paie, conformité et risques. Un test par défaut corrigé.
  * Taux à zéro et barèmes inventés : aucune valeur légale n'est affirmée. Chaque test a sa période et ses salariés.
  */
 @SpringBootTest

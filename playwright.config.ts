@@ -53,6 +53,6 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 180_000,
     // Vide = isApiEnabled() faux : le front parle à Supabase, que les specs simulent.
-    env: { VITE_QERP_API_URL: "" },
+    env: { VITE_QERP_API_URL: "", VITE_QERP_PASSKEYS: "on" },
   },
 });

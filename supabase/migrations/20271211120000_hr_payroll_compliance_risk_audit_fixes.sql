@@ -1,4 +1,4 @@
--- V810 — Audit de consolidation : RH, paie, conformité et risques.
+-- V820 — Audit de consolidation : RH, paie, conformité et risques.
 --
 -- 1. Régularisation : les variables des cycles déjà comptabilisés de la période sont reprises dans le recalcul (heures, avances, solde).
 -- 2. Contrepassation : les temps transmis et le solde de tout compte du cycle sont libérés ; une régularisation approuvée la bloque.
@@ -9,27 +9,27 @@
 -- 7. Journaux des rôles : écrits par les fonctions seulement, lus par droit du catalogue.
 
 -- Remplacement contrôlé dans une grande fonction : le motif doit exister une fois et une seule.
-CREATE FUNCTION pg_temp.v810_patch(_function regprocedure, _old text, _new text) RETURNS void LANGUAGE plpgsql AS $$
+CREATE FUNCTION pg_temp.v820_patch(_function regprocedure, _old text, _new text) RETURNS void LANGUAGE plpgsql AS $$
 DECLARE _def text := replace(pg_get_functiondef(_function), chr(13), '');
 BEGIN
   _old := replace(_old, chr(13), '');
   IF (length(_def) - length(replace(_def, _old, ''))) / length(_old) <> 1 THEN
-    RAISE EXCEPTION 'V810 : motif introuvable ou multiple dans %', _function;
+    RAISE EXCEPTION 'V820 : motif introuvable ou multiple dans %', _function;
   END IF;
   EXECUTE replace(_def, _old, replace(_new, chr(13), ''));
 END $$;
 
 -- ── 1. Régularisation ───────────────────────────────────────────────────────
-SELECT pg_temp.v810_patch('public.payroll_generate_core(uuid)',
+SELECT pg_temp.v820_patch('public.payroll_generate_core(uuid)',
   $p$      WHERE v.tenant_id = _tenant AND v.run_id = _run_id AND v.employee_id = _employee.id
         AND v.status = 'approved' AND c.active$p$,
   $p$      WHERE v.tenant_id = _tenant AND v.employee_id = _employee.id AND v.status = 'approved'
-        -- V810 : une régularisation recalcule le mois entier, donc aussi les variables déjà comptabilisées de la période.
+        -- V820 : une régularisation recalcule le mois entier, donc aussi les variables déjà comptabilisées de la période.
         AND ((v.run_id = _run_id AND c.active) OR (_run.run_kind = 'regularization' AND v.run_id IN (
           SELECT p.id FROM public.payroll_runs p WHERE p.tenant_id = _tenant AND p.period = _run.period
             AND p.status = 'posted' AND p.id <> _run_id)))$p$);
 
-SELECT pg_temp.v810_patch('qerp_module_internal.payroll_source_signature(uuid)',
+SELECT pg_temp.v820_patch('qerp_module_internal.payroll_source_signature(uuid)',
   $p$WHERE v.tenant_id = _run.tenant_id AND v.run_id = _run.id AND v.status = 'approved' AND c.active$p$,
   $p$WHERE v.tenant_id = _run.tenant_id AND v.status = 'approved'
        AND ((v.run_id = _run.id AND c.active) OR (_run.run_kind = 'regularization' AND v.run_id IN (
@@ -37,7 +37,7 @@ SELECT pg_temp.v810_patch('qerp_module_internal.payroll_source_signature(uuid)',
            AND p.status = 'posted' AND p.id <> _run.id)))$p$);
 
 -- Brouillon de régularisation dont le cycle d'origine a été contrepassé : il se rattache au cycle refait de la période.
-SELECT pg_temp.v810_patch('public.payroll_apply_regularization(uuid)',
+SELECT pg_temp.v820_patch('public.payroll_apply_regularization(uuid)',
   $p$  SELECT * INTO _run FROM public.payroll_runs WHERE id = _run_id;$p$,
   $p$  UPDATE public.payroll_runs r SET regularizes_run_id = n.id
     FROM public.payroll_runs n
@@ -46,7 +46,7 @@ SELECT pg_temp.v810_patch('public.payroll_apply_regularization(uuid)',
   SELECT * INTO _run FROM public.payroll_runs WHERE id = _run_id;$p$);
 
 -- ── 2. Contrepassation ──────────────────────────────────────────────────────
-SELECT pg_temp.v810_patch('qerp_module_internal.reverse_payroll_run(uuid,text,date)',
+SELECT pg_temp.v820_patch('qerp_module_internal.reverse_payroll_run(uuid,text,date)',
   $p$  IF _run.status <> 'posted' THEN RAISE EXCEPTION 'Seul un cycle comptabilisé se contrepasse' USING ERRCODE = 'QG028'; END IF;$p$,
   $p$  IF _run.status <> 'posted' THEN RAISE EXCEPTION 'Seul un cycle comptabilisé se contrepasse' USING ERRCODE = 'QG028'; END IF;
   IF EXISTS (SELECT 1 FROM public.payroll_runs r WHERE r.tenant_id = _tenant AND r.period = _run.period
@@ -54,13 +54,13 @@ SELECT pg_temp.v810_patch('qerp_module_internal.reverse_payroll_run(uuid,text,da
     RAISE EXCEPTION 'Une régularisation approuvée de la période % attend sa comptabilisation : la comptabiliser puis la contrepasser d''abord', _run.period
       USING ERRCODE = 'QG028';
   END IF;$p$);
-SELECT pg_temp.v810_patch('qerp_module_internal.reverse_payroll_run(uuid,text,date)',
+SELECT pg_temp.v820_patch('qerp_module_internal.reverse_payroll_run(uuid,text,date)',
   $p$  RETURN _reversal;$p$,
-  $p$  -- V810 : les temps transmis redeviennent à reprendre, sinon le cycle refait les oublie sans le dire.
+  $p$  -- V820 : les temps transmis redeviennent à reprendre, sinon le cycle refait les oublie sans le dire.
   UPDATE public.hr_time_requests SET payroll_run_id = NULL, variable_id = NULL WHERE tenant_id = _tenant AND payroll_run_id = _run_id;
   RETURN _reversal;$p$);
 
-SELECT pg_temp.v810_patch('qerp_module_internal.post_payroll_run(uuid)',
+SELECT pg_temp.v820_patch('qerp_module_internal.post_payroll_run(uuid)',
   $p$  IF _run.status<>'approved' THEN RAISE EXCEPTION 'Le cycle doit être approuvé avant comptabilisation' USING ERRCODE='QG028'; END IF;$p$,
   $p$  IF _run.status<>'approved' THEN RAISE EXCEPTION 'Le cycle doit être approuvé avant comptabilisation' USING ERRCODE='QG028'; END IF;
   IF _run.run_kind='regularization' THEN
@@ -69,10 +69,10 @@ SELECT pg_temp.v810_patch('qerp_module_internal.post_payroll_run(uuid)',
   END IF;$p$);
 
 -- ── 3. Prorata 30 jours ─────────────────────────────────────────────────────
-SELECT pg_temp.v810_patch('public.payroll_generate_core(uuid)',
+SELECT pg_temp.v820_patch('public.payroll_generate_core(uuid)',
   $p$        _weight := public.payroll_day_weight(_segment.segment_start, _segment.segment_end, _period_end, _rules ->> 'proration_method');$p$,
   $p$        _weight := public.payroll_day_weight(_segment.segment_start, _segment.segment_end, _period_end, _rules ->> 'proration_method');
-        -- V810 : mois de 30 jours, un segment réduit au 31 ne pèse rien si le salarié a déjà une présence dans le mois.
+        -- V820 : mois de 30 jours, un segment réduit au 31 ne pèse rien si le salarié a déjà une présence dans le mois.
         IF _rules ->> 'proration_method' = 'thirty_days' AND _days_present > 0 AND extract(day FROM _segment.segment_start) = 31 THEN
           _weight := 0;
         END IF;$p$);
@@ -91,15 +91,15 @@ RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public'
 $$;
 REVOKE ALL ON FUNCTION qerp_module_internal.hr_leave_month_quantity(uuid, uuid, date) FROM PUBLIC;
 
-SELECT pg_temp.v810_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,uuid,uuid)',
+SELECT pg_temp.v820_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,uuid,uuid)',
   $p$_ref_gross numeric; _accrued numeric;$p$, $p$_ref_gross numeric; _accrued numeric; _month_accrual numeric; _month_expected numeric;$p$);
-SELECT pg_temp.v810_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,uuid,uuid)',
+SELECT pg_temp.v820_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,uuid,uuid)',
   $p$SELECT h.id, h.code, h.label FROM public.hr_time_types h$p$,
   $p$SELECT h.id, h.code, h.label, h.active, h.tracks_balance, h.accrual_per_month, h.accrual_prorata, h.accrual_from FROM public.hr_time_types h$p$);
-SELECT pg_temp.v810_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,uuid,uuid)',
+SELECT pg_temp.v820_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,uuid,uuid)',
   $p$          AND l.entry_date <= COALESCE(_exit, _end);$p$,
   $p$          AND l.entry_date <= COALESCE(_exit, _end) AND NOT (l.source = 'accrual' AND l.period = _r.period);
-      -- V810 : l'acquisition du mois de sortie est datée du dernier jour du mois, donc après la sortie ; elle est due quand même.
+      -- V820 : l'acquisition du mois de sortie est datée du dernier jour du mois, donc après la sortie ; elle est due quand même.
       -- Déjà inscrite : au plus la part du mois travaillé. Pas encore inscrite : calculée ici, inscrite à la comptabilisation.
       SELECT sum(l.quantity) INTO _month_accrual FROM public.hr_leave_ledger l
         WHERE l.tenant_id = _tenant AND l.employee_id = _employee AND l.type_id = _t.id
@@ -118,7 +118,7 @@ SELECT pg_temp.v810_patch('qerp_module_internal.hr_exit_settlement_compute(uuid,
       END IF;$p$);
 
 -- Les mois échus sont d'abord acquis, comme à la lecture des soldes de congés.
-SELECT pg_temp.v810_patch('public.prepare_hr_exit_settlement(uuid,uuid,numeric,text)',
+SELECT pg_temp.v820_patch('public.prepare_hr_exit_settlement(uuid,uuid,numeric,text)',
   $p$  _p := qerp_module_internal.hr_exit_settlement_compute(_tenant, _employee, _run);$p$,
   $p$  PERFORM public.hr_leave_accrue_due(_tenant, auth.uid());
   _p := qerp_module_internal.hr_exit_settlement_compute(_tenant, _employee, _run);$p$);
@@ -150,7 +150,7 @@ BEGIN
       WHERE x.tenant_id = NEW.tenant_id AND x.run_id = NEW.id AND x.status = 'prepared' LOOP
     FOR _l IN SELECT * FROM jsonb_array_elements(_x.leave_detail) LOOP
       CONTINUE WHEN COALESCE((_l ->> 'days')::numeric, 0) <= 0;
-      -- V810 : l'acquisition automatique du mois de sortie, comptée dans le solde, entre au registre avant d'être payée.
+      -- V820 : l'acquisition automatique du mois de sortie, comptée dans le solde, entre au registre avant d'être payée.
       IF _sign < 0 THEN
         _start := to_date(NEW.period || '-01', 'YYYY-MM-DD');
         INSERT INTO public.hr_leave_ledger (tenant_id, employee_id, type_id, entry_date, quantity, source, period, note, created_by)
@@ -170,7 +170,7 @@ BEGIN
       ON CONFLICT DO NOTHING;
     END LOOP;
   END LOOP;
-  -- V810 : le solde suit son cycle ; il se prépare à nouveau dans le cycle refait.
+  -- V820 : le solde suit son cycle ; il se prépare à nouveau dans le cycle refait.
   IF _sign > 0 THEN
     UPDATE public.hr_exit_settlements SET status = 'cancelled', cancelled_by = auth.uid(), cancelled_at = now(),
            cancel_reason = 'Cycle ' || NEW.period || ' contrepassé : ' || COALESCE(NULLIF(btrim(NEW.reversal_reason), ''), 'sans motif')
@@ -330,7 +330,7 @@ BEGIN
     last_tested_at = _date::timestamptz,
     next_review_at = CASE frequency WHEN 'monthly' THEN _date + interval '1 month' WHEN 'quarterly' THEN _date + interval '3 months'
                        WHEN 'semiannual' THEN _date + interval '6 months' WHEN 'annual' THEN _date + interval '1 year' ELSE next_review_at END
-   WHERE id = _control AND (last_tested_at IS NULL OR _date >= last_tested_at::date); -- V810 : un test plus ancien reste à l'historique
+   WHERE id = _control AND (last_tested_at IS NULL OR _date >= last_tested_at::date); -- V820 : un test plus ancien reste à l'historique
   PERFORM set_config('qerp.compliance_system', 'off', true);
   IF btrim(COALESCE(_issue_title, '')) <> '' THEN
     INSERT INTO public.compliance_issues (tenant_id, control_id, test_id, title, description, severity, owner, due_date, raised_by)

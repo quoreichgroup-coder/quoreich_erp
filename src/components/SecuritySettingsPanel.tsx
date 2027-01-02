@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { formatDate, formatDateTime } from "@/lib/locale-format";
+import { setPasskeyPolicy } from "@/lib/passkey";
 import { reactivateMember, resetMemberMfa, securitySettings, setIdleTimeout, setMfaPolicy, setSecurityAlerts, signOutMember, suspendMember, type MfaPolicy } from "@/lib/mfa";
 
 const POLICIES: MfaPolicy[] = ["privileged", "everyone", "off"];
@@ -52,6 +53,10 @@ export function SecuritySettingsPanel() {
     if (await appConfirm(t("members.reset_confirm", { name }))) await run(() => resetMemberMfa(id), t("members.reset_done", { name }));
   };
 
+  const passkeys = async (on: boolean) => {
+    if (!on && !await appConfirm(t("passkey.policy_off_confirm"))) return;
+    await run(() => setPasskeyPolicy(on), t("policy.saved"));
+  };
   const delay = async (value: string) => {
     if (value === "never" && !await appConfirm(t("inactivity.never_confirm"))) return;
     await run(() => setIdleTimeout(value === "never" ? null : Number(value)), t("inactivity.saved"));
@@ -84,6 +89,8 @@ export function SecuritySettingsPanel() {
         {POLICIES.map(p => <div key={p} className="flex items-start gap-3"><RadioGroupItem value={p} id={`mfa-${p}`} className="mt-1" />
           <div><Label htmlFor={`mfa-${p}`} className="text-sm font-medium">{t(`policy.${p}`)}</Label><p className="text-xs leading-relaxed text-muted-foreground">{t(`policy.${p}_help`)}</p></div></div>)}
       </RadioGroup>
+      {query.data.passkeys_enabled !== undefined && <div className="mt-6 flex items-start gap-3"><Switch id="passkeys-enabled" checked={query.data.passkeys_enabled} disabled={!canSet || busy} aria-describedby="passkeys-enabled-help" onCheckedChange={v => void passkeys(v)} />
+        <div><Label htmlFor="passkeys-enabled" className="text-sm font-medium">{t("passkey.policy")}</Label><p id="passkeys-enabled-help" className="text-xs leading-relaxed text-muted-foreground">{t("passkey.policy_help")}</p></div></div>}
     </CardContent></Card>
     <Card><CardHeader><h2 className="text-lg font-semibold">{t("inactivity.title")}</h2><CardDescription>{t("inactivity.description")}</CardDescription></CardHeader><CardContent className="grid gap-5">
       <div className="grid gap-1"><Label htmlFor="idle-delay">{t("inactivity.delay")}</Label>
@@ -101,12 +108,12 @@ export function SecuritySettingsPanel() {
           return <TableRow key={m.user_id}><TableCell>{name}</TableCell>
             <TableCell>{m.suspended_at ? <span className="text-sm text-destructive">{t("members.suspended", { date: formatDate(m.suspended_at), reason: m.suspended_reason })}</span>
               : <><p className="text-sm">{t("members.active")}</p><p className="text-xs text-muted-foreground">{t("members.devices", { count: m.devices })}{m.last_at && `, ${t("members.last", { date: formatDateTime(m.last_at) })}`}</p></>}</TableCell>
-            <TableCell><Badge variant={m.enrolled ? "default" : m.required ? "destructive" : "outline"}>{t(m.enrolled ? "members.on" : m.required ? "members.missing" : "members.off")}</Badge></TableCell>
+            <TableCell><Badge variant={m.enrolled ? "default" : m.required ? "destructive" : "outline"}>{t(m.enrolled ? "members.on" : m.required ? "members.missing" : "members.off")}</Badge>{Boolean(m.passkeys) && <p className="mt-1 text-xs text-muted-foreground">{t("passkey.count", { count: m.passkeys })}</p>}</TableCell>
             <TableCell><div className="flex flex-wrap justify-end gap-2">
               {canManage && other && m.suspended_at && <Button variant="outline" size="sm" className="min-h-9" disabled={busy} aria-label={t("members.reactivate_for", { name })} onClick={() => void reactivate(m.user_id, name)}>{t("members.reactivate")}</Button>}
               {canManage && other && !m.suspended_at && m.devices > 0 && <Button variant="outline" size="sm" className="min-h-9" disabled={busy} aria-label={t("members.sign_out_for", { name })} onClick={() => void disconnect(m.user_id, name)}>{t("members.sign_out")}</Button>}
               {canManage && other && !m.suspended_at && <Button variant="outline" size="sm" className="min-h-9" disabled={busy} aria-label={t("members.suspend_for", { name })} onClick={() => void suspend(m.user_id, name)}>{t("members.suspend")}</Button>}
-              {isAdmin && m.enrolled && other &&
+              {isAdmin && (m.enrolled || Boolean(m.passkeys)) && other &&
               <Button variant="outline" size="sm" className="min-h-9" disabled={busy} aria-label={t("members.reset_for", { name })} onClick={() => void reset(m.user_id, name)}>{t("members.reset")}</Button>}</div></TableCell></TableRow>;
         })}</TableBody></Table>
     </CardContent></Card>

@@ -28,10 +28,9 @@ async function provider(context: BrowserContext, answer: { person?: string; erro
       return route.fulfill({ json: { url: "https://fournisseur.test/autoriser?state=etat", connection: { id: "c-1", code: "ABCDE12345", label: "Microsoft", provider: "microsoft" } } });
     }
     if (b.action === "finish") return answer.error ? route.fulfill({ status: answer.error[0], json: { error_code: answer.error[1], msg: "refus" } })
-      : route.fulfill({ json: { purpose: "login", user_id: answer.person ?? E2E_USER_ID, token_hash: "jeton", proof: "preuve" } });
-    return route.fulfill({ json: { confirmed: true } });
+      : route.fulfill({ json: { purpose: "login", user_id: answer.person ?? E2E_USER_ID, session: session(answer.person) } });
+    return route.fulfill({ status: 404, json: { error_code: "validation_failed", msg: "inconnue" } });
   });
-  await context.route("**/auth/v1/verify*", route => route.fulfill({ json: session() }));
   await context.route("**/auth/v1/user*", route => route.fulfill({ json: session().user }));
   return received;
 }
@@ -51,7 +50,7 @@ test.describe("sans session", () => {
     await expect(page.getByLabel("Code de connexion")).toHaveValue("ABCDE-12345");
     await readable(page);
     await page.getByRole("button", { name: "Se connecter avec le compte de mon entreprise" }).click();
-    await expect.poll(() => received.map(b => b.action)).toEqual(["start", "finish", "confirm"]);
+    await expect.poll(() => received.map(b => b.action)).toEqual(["start", "finish"]);
     await expect(page).not.toHaveURL(/login|sso|code=/);
     // La preuve envoyée à la fin est celle dont l'empreinte est partie au début.
     const print = await page.evaluate(async v => btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v))))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), String(received[1].verifier));
@@ -144,7 +143,7 @@ test("délai du fournisseur passé pendant la saisie : la page se verrouille au 
 test("délai passé ou mot de passe refusé : l'écran dit pourquoi et propose le compte de l'entreprise", async ({ page, context }) => {
   const state = { ...status, blocked: true, refusal: "sso_expired" as string | null };
   const received = await provider(context);
-  await context.route("**/rest/v1/rpc/mfa_status*", route => route.fulfill({ json: received.some(b => b.action === "confirm") ? status : state }));
+  await context.route("**/rest/v1/rpc/mfa_status*", route => route.fulfill({ json: received.some(b => b.action === "finish") ? status : state }));
   await page.goto("/account/password");
   await expect(page.getByRole("heading", { name: "Confirmez votre compte d’entreprise" })).toBeVisible();
   await readable(page);

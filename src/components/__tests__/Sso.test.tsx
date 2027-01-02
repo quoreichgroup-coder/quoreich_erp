@@ -1,10 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { AuthSettings } from "@/hooks/use-auth-settings";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ getSession: vi.fn(), setSession: vi.fn() }));
-const apart = vi.hoisted(() => ({ setSession: vi.fn(), verifyOtp: vi.fn(), getSession: vi.fn(), signOut: vi.fn() }));
+const apart = vi.hoisted(() => ({ setSession: vi.fn(), getSession: vi.fn(), signOut: vi.fn() }));
 const mode = vi.hoisted(() => ({ api: true }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth, rpc: vi.fn() } }));
 vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ auth: apart }) }));
@@ -17,6 +18,7 @@ import { finishSso, lastCompany, rememberCompany, resumeWithCompany, signInWithC
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1" }, session: { access_token: "a.b.c" } }) }));
 
 const choice = { id: "c-1", code: "ABCDE12345", label: "Microsoft", provider: "microsoft" as const };
+const settings = (sso: AuthSettings["sso"]): AuthSettings => ({ openSignup: false, emailRecovery: false, passwordMinLength: 12, sso });
 const assign = vi.fn();
 const reply = (body: unknown, status = 200) => vi.fn(async () => new Response(JSON.stringify(body), { status }));
 const show = (ui: React.ReactNode, client = new QueryClient(), at = "/login") => render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[at]}>{ui}</MemoryRouter></QueryClientProvider>);
@@ -33,7 +35,7 @@ describe("connexion avec le compte de l'entreprise", () => {
   it("propose la connexion de la société, et garde la preuve dans l'onglet avant de partir", async () => {
     const fetched = reply({ url: "https://idp.test/a?state=etat", connection: choice });
     vi.stubGlobal("fetch", fetched);
-    show(<SsoLogin sso={{ by_code: false, choices: [choice] }} from="/sales" />);
+    show(<SsoLogin settings={settings({ by_code: false, choices: [choice] })} from="/sales" />);
     fireEvent.click(screen.getByRole("button", { name: "Se connecter avec Microsoft" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://idp.test/a?state=etat"));
     const body = JSON.parse(String((fetched.mock.calls[0] as unknown as [string, RequestInit])[1].body));
@@ -44,7 +46,7 @@ describe("connexion avec le compte de l'entreprise", () => {
   it("demande le code quand plusieurs sociétés partagent le service, le lit dans le lien reçu et oublie une connexion disparue", async () => {
     rememberCompany(choice);
     vi.stubGlobal("fetch", reply({ error_code: "sso_unknown" }, 404));
-    show(<SsoLogin sso={{ by_code: true, choices: [] }} from="/" />, undefined, "/login?entreprise=ABCDE-12345");
+    show(<SsoLogin settings={settings({ by_code: true, choices: [] })} from="/" />, undefined, "/login?entreprise=ABCDE-12345");
     expect(screen.getByLabelText("Code de connexion")).toHaveValue("ABCDE-12345");
     fireEvent.click(screen.getByRole("button", { name: "Se connecter avec Microsoft" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Ce code ne correspond à aucune connexion active");
@@ -53,7 +55,7 @@ describe("connexion avec le compte de l'entreprise", () => {
     expect(assign).not.toHaveBeenCalled();
   });
   it("ne montre rien si l'installation n'a pas de connexion d'entreprise", () => {
-    const { container } = show(<SsoLogin sso={{ by_code: false, choices: [] }} from="/" />);
+    const { container } = show(<SsoLogin settings={settings({ by_code: false, choices: [] })} from="/" />);
     expect(container).toBeEmptyDOMElement();
   });
   it("écran verrouillé : le fournisseur s'ouvre à part, et une fenêtre bloquée est signalée", () => {
@@ -98,23 +100,21 @@ describe("retour du fournisseur", () => {
     await expect(resumeWithCompany("ABCDE12345")).rejects.toMatchObject({ code: "sso_state" });
     expect(fetched).not.toHaveBeenCalled();
   });
-  it("nuage : ouvre la session avec le jeton à usage unique, puis la fait confirmer", async () => {
+  it("ouvre la session du serveur à part : la page garde la sienne jusqu'au bout", async () => {
     mode.api = false;
-    const fetched = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ purpose: "login", user_id: "u1", token_hash: "th", proof: "p" }))).mockResolvedValueOnce(new Response("{}"));
-    vi.stubGlobal("fetch", fetched);
-    apart.verifyOtp.mockResolvedValue({ data: { session: { access_token: "nouveau", user: { factors: [{ id: "f", status: "verified" }] } } }, error: null });
+    vi.stubGlobal("fetch", reply({ purpose: "login", user_id: "u1", session: { access_token: "a", refresh_token: "r" } }));
+    apart.setSession.mockResolvedValue({ data: { session: { access_token: "a", user: { factors: [{ id: "f", status: "verified" }] } } }, error: null });
     expect(await finishSso(pending, answer, "c-1")).toMatchObject({ purpose: "login", factorId: "f" });
-    expect(apart.verifyOtp).toHaveBeenCalledWith({ token_hash: "th", type: "magiclink" });
-    const [, init] = fetched.mock.calls[1];
-    expect(JSON.parse(init.body)).toEqual({ action: "confirm", proof: "p" });
-    expect(init.headers.Authorization).toBe("Bearer nouveau");
+    expect(apart.setSession).toHaveBeenCalledWith({ access_token: "a", refresh_token: "r" });
     expect(auth.setSession).not.toHaveBeenCalled();
   });
-  it("écran verrouillé : un autre compte n'ouvre pas la page", async () => {
+  it("écran verrouillé : un autre compte n'ouvre pas la page, et sa session est refermée", async () => {
     auth.getSession.mockResolvedValue({ data: { session: { user: { id: "u1" } } } });
     mode.api = false;
-    vi.stubGlobal("fetch", reply({ purpose: "login", user_id: "u2", token_hash: "th" }));
+    vi.stubGlobal("fetch", reply({ purpose: "login", user_id: "u2", session: { access_token: "a", refresh_token: "r" } }));
+    apart.setSession.mockResolvedValue({ data: { session: { access_token: "a", user: {} } }, error: null });
     await expect(finishSso({ ...pending, resume: true }, answer, "c-1")).rejects.toMatchObject({ code: "sso_other_account" });
-    expect(apart.verifyOtp).not.toHaveBeenCalled();
+    expect(apart.signOut).toHaveBeenCalledWith({ scope: "local" });
+    expect(auth.setSession).not.toHaveBeenCalled();
   });
 });

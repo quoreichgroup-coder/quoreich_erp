@@ -85,7 +85,7 @@ public class SecurityConfig {
                   .permitAll();
               // Connexion sur site (identité locale) : ouvertes, protégées par la limite de tentatives et le verrou de compte.
               auth.requestMatchers(HttpMethod.POST, "/auth/v1/token", "/auth/v1/signup", "/auth/v1/recover", "/auth/v1/verify", "/auth/v1/resend", "/auth/v1/session-login",
-                  "/auth/v1/sso/start", "/auth/v1/sso/finish", "/auth/v1/sso/acs/*").permitAll();
+                  "/auth/v1/sso/start", "/auth/v1/sso/finish", "/auth/v1/sso/acs/*", "/auth/v1/passkeys/start", "/auth/v1/passkeys/finish").permitAll();
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/settings").permitAll();
               auth.requestMatchers(HttpMethod.GET, "/auth/v1/user").authenticated();
               auth.requestMatchers(HttpMethod.PUT, "/auth/v1/user").authenticated();

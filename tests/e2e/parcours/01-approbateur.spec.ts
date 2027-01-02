@@ -17,7 +17,8 @@ test("l'approbateur rejoint la société de test par invitation", async ({ brows
   verifierIdentiteE2E(approbateur!.email);
   mkdirSync("test-results-parcours/.auth", { recursive: true });
 
-  const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL, locale: "fr-FR" });
+  // Session vide : sans cela, le contexte reprend celle de l'auteur (réglage du projet) et /login renvoie vers l'accueil.
+  const ctx = await browser.newContext({ baseURL: testInfo.project.use.baseURL, locale: "fr-FR", storageState: { cookies: [], origins: [] } });
   const page = await ctx.newPage();
   const obs = surveiller(page);
 

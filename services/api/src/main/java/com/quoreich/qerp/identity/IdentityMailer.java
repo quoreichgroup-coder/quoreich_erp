@@ -85,10 +85,19 @@ public class IdentityMailer {
   void sendPasswordChanged(UUID userId, String email) {
     if (!settings.emailNotices() || !mailer.configured()) return;
     later(() -> send(email, english(store.language(userId))
-        ? new Text("Your QERP password was changed", "The password of your QERP account has just been changed, and your other devices were signed out.\n\n"
+        ? new Text("Your QERP password was changed", "The password of your QERP account has just been changed, and your other devices were signed out. Your passkeys, if any, still open your account.\n\n"
             + "If it was not you, contact your company administrator right away.")
-        : new Text("Votre mot de passe QERP a été changé", "Le mot de passe de votre compte QERP vient d'être changé, et vos autres appareils ont été déconnectés.\n\n"
+        : new Text("Votre mot de passe QERP a été changé", "Le mot de passe de votre compte QERP vient d'être changé, et vos autres appareils ont été déconnectés. Vos clés d'accès, si vous en avez, ouvrent toujours votre compte.\n\n"
             + "Si ce n'était pas vous, prévenez tout de suite l'administrateur de votre société.")));
+  }
+
+  void sendPasskeyAdded(UUID userId, String name) {
+    if (!settings.emailNotices() || !mailer.configured()) return;
+    later(() -> send(String.valueOf(store.account(userId).get("email")), english(store.language(userId))
+        ? new Text("A passkey was added to your QERP account", "The passkey “" + name + "” was just added to your QERP account. It opens your account without a password.\n\n"
+            + "If it was not you, remove it from “Account security” in QERP, change your password and contact your company administrator right away.")
+        : new Text("Une clé d'accès a été ajoutée à votre compte QERP", "La clé d'accès « " + name + " » vient d'être ajoutée à votre compte QERP. Elle ouvre votre compte sans mot de passe.\n\n"
+            + "Si ce n'était pas vous, retirez-la dans « Sécurité du compte », changez votre mot de passe et prévenez tout de suite l'administrateur de votre société.")));
   }
 
   /** Son mot de passe marche toujours : sans ce message, le membre ne saurait pas qu'un compte d'entreprise ouvre le sien (V750). */

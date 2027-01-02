@@ -126,8 +126,8 @@ test("Gantt : les relations se voient et se tracent d'une barre à l'autre", asy
   await poignee.scrollIntoViewIfNeeded();
   await page.getByTestId("eam-gantt").screenshot({ path: "test-results/gantt-relations.png" });
   const depart = (await poignee.boundingBox())!, moi = (await poignee.getAttribute("data-testid"))!.replace("eam-gantt-link-", "");
-  // Un ordre terminé refuse le lien ; sa place dans la liste dépend du jour de la semaine.
-  const ligne = page.getByTestId("eam-gantt-row").filter({ hasNotText: moi }).filter({ hasNotText: "OT-2026-0900" }).nth(1);
+  // Un ordre ouvert (il porte une poignée) : selon la date du jour, un ordre terminé peut occuper cette place, et il ne se relie pas.
+  const ligne = page.getByTestId("eam-gantt-row").filter({ hasNotText: moi, has: page.locator("[data-testid^='eam-gantt-link-']") }).nth(1);
   const cible = (await ligne.boundingBox())!;
   await page.mouse.move(depart.x + depart.width / 2, depart.y + depart.height / 2);
   await page.mouse.down();

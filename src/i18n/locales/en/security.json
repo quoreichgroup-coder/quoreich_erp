@@ -229,7 +229,11 @@
       "identity_restored": "Access restored by the directory",
       "directory_alert": "Directory needs checking",
       "login_session": "Sign-in with the computer session",
-      "login_sso": "Signed in with the company account"
+      "login_sso": "Signed in with the company account",
+      "login_passkey": "Signed in with a passkey",
+      "passkey_added": "Passkey added",
+      "passkey_removed": "Passkey removed",
+      "passkey_policy": "Passkey rule changed"
     }
   },
   "directory": {
@@ -451,6 +455,46 @@
       "identifier_help": "QERP recognises each person by this identifier, which must never change or be reused. An e-mail address is refused.",
       "attribute": "Exact attribute name",
       "expiring": "The provider’s certificate expires on {{date}}. Paste its new metadata in the settings before that day."
+    }
+  },
+  "passkey": {
+    "enter": "Use a passkey",
+    "title": "Passkeys",
+    "description": "Open QERP with your fingerprint, your face, your device PIN or a security key, with no password or code. A passkey only works at QERP’s real address: a fake site cannot use it.",
+    "add": "Add a passkey",
+    "added": "Passkey added",
+    "created": "Added on {{date}}",
+    "used": "used on {{date}}",
+    "never_used": "never used",
+    "synced": "Copied to your other devices by your passkey manager",
+    "rename": "Rename",
+    "rename_for": "Rename {{name}}",
+    "rename_prompt": "Passkey name",
+    "renamed": "Name saved",
+    "remove": "Remove",
+    "remove_for": "Remove {{name}}",
+    "remove_confirm": "Remove “{{name}}”? It will no longer open QERP, and the other sessions opened with it will be closed. Remember to delete it in your device settings too.",
+    "removed": "Passkey removed",
+    "prove": "To protect your account, confirm your identity first.",
+    "ready": "Identity confirmed. Add your passkey within ten minutes.",
+    "unsupported": "This browser cannot add a passkey. Use a recent version of Chrome, Edge, Firefox or Safari.",
+    "policy": "Allow passkeys",
+    "policy_help": "Members can sign in with their fingerprint, their face or a security key. A passkey counts as both the password and the code.",
+    "policy_off_confirm": "Turn off sign-in with passkeys? Members who use them will have to sign in with their password. Passkeys already added are kept.",
+    "count_one": "{{count}} passkey",
+    "count_other": "{{count}} passkeys",
+    "errors": {
+      "unavailable": "Passkeys are not installed here yet. Sign in with your password.",
+      "expired": "This request has expired or was already used. Try again.",
+      "unknown": "This passkey is no longer registered in QERP. Sign in with your password, and delete it from your device settings.",
+      "refused": "The passkey could not be verified. Try again, or sign in with your password.",
+      "disabled": "Your company does not allow passkeys.",
+      "company": "Sign in with your company account: it replaces passkeys.",
+      "stale": "Confirm your identity first.",
+      "cancelled": "No passkey was used. Try again, or sign in another way.",
+      "exists": "This device already has a passkey for your account.",
+      "address": "Open QERP at its usual address: passkeys only work there.",
+      "other_account": "This passkey belongs to another account."
     }
   }
 }

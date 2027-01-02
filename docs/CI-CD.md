@@ -37,6 +37,7 @@ universel :
 
 Pied des écrans d'accès, facultatif : `VITE_QERP_SUPPORT_URL` et `VITE_QERP_PRIVACY_URL` (`https://`, `mailto:` ou `tel:` ; toute
 autre valeur est ignorée) et `VITE_QERP_VERSION` (l'étiquette, posée par `livraison.yml`). Une valeur absente n'affiche rien.
+`VITE_QERP_PASSKEYS=on` (nuage) affiche les clés d'accès, une fois la fonction `passkeys` installée.
 
 ## 3. Mise en place (une fois, par un administrateur du dépôt)
 

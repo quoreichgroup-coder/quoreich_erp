@@ -716,7 +716,7 @@ public class HrQuery {
     return jsonResult("SELECT public.confirm_hr_exit_settings()::text");
   }
 
-  /** V810 : l'aperçu acquiert d'abord les congés des mois échus (écriture). */
+  /** V820 : l'aperçu acquiert d'abord les congés des mois échus (écriture). */
   @Transactional
   public Object exitSettlementPreview(UUID runId, UUID employeeId) {
     return jsonResult("SELECT public.hr_exit_settlement_preview(?,?)::text", employeeId, runId);

@@ -14,6 +14,7 @@ import { SignedXml } from "npm:xml-crypto@6.4.0";
 import { createVerify, X509Certificate } from "node:crypto";
 import { allowedIssuers, authorizationUrl, checkIssuer, issuerOf, random, readDemand, readPerson, Refused, seal, sealingKey, unseal, type Config, type Demand, type Person, type Reason, type Verify } from "./oidc.ts";
 import { readAnswer, readMetadata, samlUrl, type Trust } from "./saml.ts";
+import { callerOf, limited, openSession } from "./session.ts";
 import { samlLib } from "./xml.ts";
 
 const cors = {
@@ -33,7 +34,6 @@ const REASONS: Record<Reason, [number, string, string]> = {
   identifier: [403, "sso_identifier", "Le fournisseur n'envoie pas l'identifiant permanent de la personne"],
   not_linked: [403, "sso_not_linked", "Ce compte n'est pas encore rattaché à QERP"],
 };
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const jwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
 const verify: Verify = async (token, url) => {
   if (!jwks.has(url)) jwks.set(url, createRemoteJWKSet(new URL(url)));
@@ -102,15 +102,6 @@ Deno.serve(async (request: Request) => {
     if (error || !identity.user) return refuse(401, "session_expired", "Session invalide ou expirée");
     const user = identity.user;
 
-    if (input.action === "confirm") {
-      // La session vient d'être ouverte par le navigateur avec le jeton que « finish » lui a remis : elle est notée comme venant du fournisseur.
-      const proof = typeof input.proof === "string" ? await unseal(key, "session", input.proof) : null;
-      const p = proof ? JSON.parse(proof) as { u: string; c: string; e: number } : null;
-      const session = claim(authorization, "session_id");
-      if (!p || p.u !== user.id || p.e * 1000 < Date.now() || !session || !uuid.test(session)) throw new Refused("expired", "preuve");
-      await rpc("sso_session", { _connection_id: p.c, _user_id: user.id, _session_id: session, _ip: request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? null, _user_agent: request.headers.get("user-agent") });
-      return json({ confirmed: true });
-    }
     // Société de l'appelant, lue avec SES droits : vide si sa session est refusée (second facteur, inactivité, membre désactivé).
     const { data: company } = await caller.rpc("get_user_tenant_id", { _user_id: user.id });
     if (!company) return refuse(403, "insufficient_aal", "Confirmez d'abord votre identité");
@@ -225,14 +216,11 @@ Deno.serve(async (request: Request) => {
     }
     if (!user && c.auto_create && p.creatable) user = await create(c, p);
     if (!user) throw new Refused("not_linked", "compte");
-    const { data: account } = await admin.auth.admin.getUserById(user);
-    if (!account.user?.email) throw new Refused("not_linked", "compte sans adresse");
-    // Jeton à usage unique, sans courriel : la session s'ouvre dans le navigateur, avec son adresse et son nom d'appareil.
-    const { data: link, error } = await admin.auth.admin.generateLink({ type: "magiclink", email: account.user.email });
-    if (error || link.user.id !== user) throw error ?? new Error("compte inattendu");
-    const proof = await seal(key!, "session", JSON.stringify({ u: user, c: c.connection_id, e: Math.floor(Date.now() / 1000) + 120 }));
+    const caller = callerOf(request);
+    const session = await openSession(url!, anon!, admin, user, caller, id => rpc("sso_session", { _connection_id: c.connection_id, _user_id: user, _session_id: id, _ip: caller.ip, _user_agent: caller.agent }));
+    if (!session) return refuse(403, "user_banned", "Compte désactivé : contactez l'administrateur");
     console.log(JSON.stringify({ audit: "sso", connection: c.connection_id, user, ts: new Date().toISOString() }));
-    return json({ purpose: "login", user_id: user, token_hash: link.properties.hashed_token, proof });
+    return json({ purpose: "login", user_id: user, session });
   }
 
   async function create(c: Config, p: Person): Promise<string | null> {
@@ -247,21 +235,3 @@ Deno.serve(async (request: Request) => {
     return null;
   }
 });
-
-/** Corps de la demande, sans jamais en garder plus que `max` octets ; vide s'il est plus grand. */
-async function limited(request: Request, max: number): Promise<string> {
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of request.body ?? []) {
-    size += chunk.length;
-    if (size > max) return "";
-    chunks.push(chunk);
-  }
-  return new TextDecoder().decode(new Uint8Array(await new Blob(chunks as BlobPart[]).arrayBuffer()));
-}
-
-/** Revendication d'un jeton que Supabase vient de vérifier (getUser). */
-function claim(authorization: string, name: string): string | null {
-  try { return JSON.parse(atob(authorization.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")))[name] ?? null; }
-  catch { return null; }
-}

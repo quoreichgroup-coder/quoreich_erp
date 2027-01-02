@@ -20,6 +20,7 @@
    personne présente, une personne désactivée et une personne hors du groupe exigé.
 9. **« Se connecter avec Windows » (facultatif).** Suivre `docs/guides/installer-connexion-windows.md`.
 10. **Microsoft ou Google (facultatif).** Suivre `docs/guides/connexion-microsoft-google.md`, partie 5 (SAML : `docs/guides/connexion-saml.md`).
+11. **Clés d'accès (facultatif).** Suivre `docs/guides/cles-acces.md`, partie 3, une fois l'adresse définitive choisie : en changer rend les clés inutilisables.
 
 ## Nuage (Supabase)
 

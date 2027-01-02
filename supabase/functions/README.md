@@ -58,6 +58,14 @@ Filtrer les logs avec `search="audit"` pour ne voir que la piste d'audit.
 - **Diagnostic.** Le motif d'un refus est dans le journal (`sso refused signature : …`), jamais dans la réponse. `sso_secret` : secret expiré chez le
   fournisseur. Guide : `docs/guides/connexion-microsoft-google.md`.
 
+### `passkeys`
+
+- **Auth.** `verify_jwt = false` : `start` et `finish` sont publiques, comme toute connexion ; `add` et `added` vérifient le jeton, puis
+  `passkey_status` avec les droits de l'appelant. La session est ouverte par la fonction (`sso/session.ts`) et notée avant d'être remise.
+- **Secret.** `QERP_PUBLIC_URL` (HTTPS, nom de domaine). Absent ou inutilisable : 424 `passkey_unavailable`. Le chiffrement des demandes dérive de la
+  clé de service : aucun autre secret. `QERP_SMTP_*` (facultatifs) : avis au titulaire quand une clé est ajoutée.
+- **Diagnostic.** Le motif d'un refus est dans le journal (`passkeys …`). Guide : `docs/guides/cles-acces.md`.
+
 ### `ai-scheduler`
 
 - **Auth.** Endpoint public (`verify_jwt = false` côté Edge Runtime) qui
