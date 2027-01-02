@@ -17,7 +17,7 @@ construire() { docker build -q --label "org.opencontainers.image.version=$VERSIO
 }
 [ "$(docker run --rm --entrypoint id "qerp-api:$VERSION" -u)" -ne 0 ] || { echo "REFUS : l'API tournerait en root." >&2; exit 1; }
 P="$SORTIE/qerp-$VERSION"; rm -rf "$P"; mkdir -p "$P"
-cp -r infra/client/{qerp.sh,compose.yml,reglages.exemple.env,postgres,windows} "$P/"; cp docs/guides/installer-qerp-sur-site.md "$P/LISEZ-MOI.md"
+cp -r infra/client/{qerp.sh,compose.yml,reglages.exemple.env,postgres,windows} "$P/"; rm "$P/windows/photo-essai.ps1"; cp docs/guides/installer-qerp-sur-site.md "$P/LISEZ-MOI.md"
 # Un poste Windows peut avoir écrit des fins de ligne CRLF, que Linux refuse.
 sed -i 's/\r$//' "$P"/qerp.sh "$P"/postgres/*.sh "$P"/*.env "$P"/compose.yml; chmod 755 "$P/qerp.sh" "$P"/postgres/*.sh
 echo "$VERSION" > "$P/VERSION"

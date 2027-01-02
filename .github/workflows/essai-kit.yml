@@ -55,8 +55,19 @@ jobs:
         shell: powershell
         run: |
           ssh-keygen -q -t ed25519 -N '""' -f "$env:RUNNER_TEMP\cle"
-          & .\infra\client\windows\creer-serveur-linux.ps1 -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
-            -Commutateur essai -MemoireGo 4 -DisqueGo 30 -CleSsh (Get-Content "$env:RUNNER_TEMP\cle.pub")
+          $travail = Start-Job -ArgumentList (Get-Location).Path, (Get-Content "$env:RUNNER_TEMP\cle.pub") {
+            param($depot, $cle)
+            & "$depot\infra\client\windows\creer-serveur-linux.ps1" -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
+              -Commutateur essai -MemoireGo 4 -DisqueGo 30 -CleSsh $cle
+          }
+          # L'écran de la machine, en image dans le journal : seul moyen de voir où l'installation s'arrête.
+          $n = 0
+          while ($travail.State -eq 'Running' -and $n -lt 100) {
+            Start-Sleep 30; $n++; Receive-Job $travail
+            if ($n -in 2, 4, 6, 8, 12, 16, 24, 36, 50, 70, 90) { & .\infra\client\windows\photo-essai.ps1 }
+          }
+          Receive-Job $travail
+          if ($travail.State -ne 'Completed') { & .\infra\client\windows\photo-essai.ps1; throw "Création non terminée : $($travail.State)" }
       - name: La machine est prête pour QERP, et revient après un arrêt
         shell: powershell
         run: |
