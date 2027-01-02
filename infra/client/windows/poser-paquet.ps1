@@ -20,6 +20,7 @@ try {
 } finally {
   # La clé provisoire ne sert plus.
   $fin = if ($Expirer) { 'chage -d 0 qerp' } else { 'true' }
-  $MotDePasse | ssh @options "qerp@$Ip" "sed -i '/ qerp-provisoire`$/d' .ssh/authorized_keys; (tr -cd a-z0-9; echo) | sudo -S -p '' $fin"
+  $MotDePasse | ssh @options "qerp@$Ip" "sed -i '/ qerp-provisoire/d' .ssh/authorized_keys; (tr -cd a-z0-9; echo) | sudo -S -p '' $fin && ! grep -q qerp-provisoire .ssh/authorized_keys"
+  if ($LASTEXITCODE) { Write-Warning "Sur la machine, retirer la ligne « qerp-provisoire » de /home/qerp/.ssh/authorized_keys." }
 }
 $code
