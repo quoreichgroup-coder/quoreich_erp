@@ -31,7 +31,7 @@ jobs:
   windows:
     name: Serveur Linux sous Windows Server
     runs-on: windows-2025
-    timeout-minutes: 75
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,10 +47,26 @@ jobs:
       - name: Réseau de l'essai
         shell: powershell
         run: |
-          Get-Service vmms; Get-PSDrive C | Format-List Used, Free
+          Get-Service vmms; cmd /c 'rd /s /q C:\Android' # place pour la machine et le paquet
+          Get-PSDrive C | Format-List Used, Free
           New-VMSwitch -Name essai -SwitchType Internal | Out-Null
           New-NetIPAddress -InterfaceAlias 'vEthernet (essai)' -IPAddress 10.99.0.1 -PrefixLength 24 | Out-Null
           New-NetNat -Name essai -InternalIPInterfaceAddressPrefix 10.99.0.0/24 | Out-Null
+      - name: Formulaire
+        shell: powershell
+        run: |
+          . .\infra\client\windows\formulaire.ps1
+          $f = New-Formulaire; $f.Champs.Iso.Text = 'C:\ubuntu.iso'; $f.Champs.Ip.Text = '10.99.0.10'; $f.Champs.Masque.Text = '24'; $f.Champs.Passerelle.Text = '10.98.0.1'; $f.Champs.Dns.Text = '1.1.1.1, 9.9.9.9'; $f.Champs.Memoire.Text = '8'
+          $script:refus = ''
+          $f.Add_Shown({
+            $f.Valider.PerformClick(); $script:refus = $f.Erreur.Text; $f.Refresh()
+            $i = New-Object Drawing.Bitmap $f.Width, $f.Height; $f.DrawToBitmap($i, (New-Object Drawing.Rectangle 0, 0, $f.Width, $f.Height)); $m = New-Object IO.MemoryStream; $i.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+            Write-Host "PNG:$([Convert]::ToBase64String($m.ToArray())):FIN"
+            $f.Champs.Passerelle.Text = '10.99.0.1'; $f.Valider.PerformClick(); if (-not $f.Tag) { $f.Close() }
+          })
+          $r = $f.ShowDialog()
+          if ($script:refus -notmatch 'passerelle') { throw "Passerelle d'un autre réseau acceptée : $($script:refus)" }
+          if ($r -ne 'OK' -or $f.Tag.Ip -ne '10.99.0.10' -or $f.Tag.Dns.Count -ne 2 -or $f.Tag.Memoire -ne 8) { throw "Réponses perdues : $r $($f.Erreur.Text)" }
       - name: Création de la machine
         shell: powershell
         run: |
@@ -58,26 +74,57 @@ jobs:
           $travail = Start-Job -ArgumentList (Get-Location).Path, (Get-Content "$env:RUNNER_TEMP\cle.pub") {
             param($depot, $cle)
             & "$depot\infra\client\windows\creer-serveur-linux.ps1" -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
-              -Commutateur essai -MemoireGo 4 -DisqueGo 30 -CleSsh $cle
+              -Commutateur essai -MemoireGo 7 -DisqueGo 40 -CleSsh $cle 6>&1
           }
           # L'écran de la machine, en image dans le journal : seul moyen de voir où l'installation s'arrête.
           $n = 0
           while ($travail.State -eq 'Running' -and $n -lt 100) {
-            Start-Sleep 30; $n++; Receive-Job $travail
-            if ($n -in 2, 4, 6, 8, 12, 16, 24, 36, 50, 70, 90) { & .\infra\client\windows\photo-essai.ps1 }
+            Start-Sleep 30; $n++; Receive-Job $travail -ErrorAction Continue | Tee-Object -Append -FilePath "$env:RUNNER_TEMP\sortie.txt"
+            if ($n -in 4, 12, 24, 36, 50, 70, 90) { & .\infra\client\windows\photo-essai.ps1 }
           }
-          Receive-Job $travail
+          Receive-Job $travail -ErrorAction Continue | Tee-Object -Append -FilePath "$env:RUNNER_TEMP\sortie.txt"
           if ($travail.State -ne 'Completed') { & .\infra\client\windows\photo-essai.ps1; throw "Création non terminée : $($travail.State)" }
-      - name: La machine est prête pour QERP, et revient après un arrêt
+      - name: La machine est prête
         shell: powershell
         run: |
-          $ssh = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', 'qerp@10.99.0.10')
+          $ssh = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR', 'qerp@10.99.0.10')
           ssh @ssh 'hostname; docker --version; docker compose version; openssl version; systemctl is-active docker; free -g; df -h /'
           if ($LASTEXITCODE) { exit 1 }
           if (Get-VMDvdDrive -VMName QERP) { throw 'Le disque des réponses est encore là' }
           if (Test-Path C:\QERP\QERP\reponses.iso) { throw 'Le mot de passe est resté sur le disque' }
-          Stop-VM QERP; Start-VM QERP; Start-Sleep 60
-          ssh @ssh 'systemctl is-active docker'; if ($LASTEXITCODE) { exit 1 }
+      # Construit dans cette machine : aucun fichier ne passe d'un essai à l'autre.
+      - name: Paquet, construit puis rapporté sous Windows
+        shell: powershell
+        run: |
+          $mot = [regex]::Match((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw), 'Mot de passe +: ([a-z0-9]{16})').Groups[1].Value; if (-not $mot) { throw 'Mot de passe non affiché' }
+          git archive --format=tar -o "$env:RUNNER_TEMP\source.tar" HEAD; if ($LASTEXITCODE) { exit 1 }
+          $o = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR')
+          scp @o "$env:RUNNER_TEMP\source.tar" qerp@10.99.0.10:; if ($LASTEXITCODE) { exit 1 }
+          $suite = 'apt-get install -y -q docker-buildx > /dev/null && mkdir source && tar -xf source.tar -C source && cd source && git init -q && git -c user.name=essai -c user.email=essai@essai.test commit -q --allow-empty -m essai && BROUILLON=oui bash infra/client/construire-paquet.sh essai /tmp/paquet && chown -R qerp /tmp/paquet && docker image rm -f qerp-api:essai qerp-web:essai qerp-outils:essai qerp-pdf:essai > /dev/null && docker system prune -af > /dev/null && rm -rf /home/qerp/source*'
+          $mot | ssh @o qerp@10.99.0.10 "(tr -cd a-z0-9; echo) | sudo -S -p '' bash -c '$suite' 2>&1 | tail -40; exit `${PIPESTATUS[0]}"
+          scp @o -q qerp@10.99.0.10:/tmp/paquet/qerp-essai.tar C:\; if ($LASTEXITCODE) { throw 'Paquet non construit' }
+          ssh @o qerp@10.99.0.10 'rm -rf /tmp/paquet/*'
+          tar.exe -xf C:\qerp-essai.tar -C C:\; Remove-Item C:\qerp-essai.tar; Get-ChildItem C:\qerp-essai, C:\qerp-essai\windows
+      - name: Poser le paquet et ouvrir la console, comme chez un client
+        shell: powershell
+        run: |
+          $mot = [regex]::Match((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw), 'Mot de passe +: ([a-z0-9]{16})').Groups[1].Value
+          $o = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR', 'qerp@10.99.0.10')
+          ssh-keygen -q -t ed25519 -N '""' -C qerp-provisoire -f "$env:RUNNER_TEMP\provisoire"
+          # Par fichier : un tube de PowerShell ajoute des octets devant le texte, et la clé serait refusée.
+          scp @($o | Select-Object -First 6) "$env:RUNNER_TEMP\provisoire.pub" qerp@10.99.0.10:; ssh @o '(echo; cat provisoire.pub) >> .ssh/authorized_keys; rm provisoire.pub'; if ($LASTEXITCODE) { throw 'Clé provisoire non posée' }
+          $code = & C:\qerp-essai\windows\poser-paquet.ps1 -Ip 10.99.0.10 -Paquet C:\qerp-essai -Cle "$env:RUNNER_TEMP\provisoire" -MotDePasse $mot
+          "CODE=$code" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          ssh @o 'systemctl is-active qerp-console; if grep provisoire .ssh/authorized_keys; then exit 1; fi'; if ($LASTEXITCODE) { throw 'La clé provisoire est restée, ou la console ne tourne pas' }
+      - name: Installer QERP depuis un navigateur sous Windows, puis arrêter et rallumer la machine
+        shell: powershell
+        run: |
+          $env:CONSOLE = 'https://10.99.0.10:8443'; node infra\client\essai-console.mjs $env:CODE erp.essai-qerp.test; if ($LASTEXITCODE) { exit 1 }
+          function Attendre($adresse) { for ($i = 0; $i -lt 60; $i++) { curl.exe -ksSf -o NUL --resolve erp.essai-qerp.test:443:10.99.0.10 $adresse; if ($LASTEXITCODE -eq 0) { "  ok  $adresse"; return }; Start-Sleep 5 }; throw "Ne répond pas : $adresse" }
+          Attendre https://erp.essai-qerp.test/auth/v1/settings
+          Stop-VM QERP; Start-VM QERP; Start-Sleep 30
+          Attendre https://erp.essai-qerp.test/auth/v1/settings; Attendre https://10.99.0.10:8443/
+          exit 0
       - name: Écran de la machine en cas d'échec
         if: failure()
         shell: powershell

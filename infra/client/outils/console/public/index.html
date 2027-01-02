@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QERP · Console du serveur</title>
+<link rel="icon" href="/icone.svg"><link rel="stylesheet" href="/console.css"><script src="/console.js" type="module"></script>
+</head>
+<body>
+<header><img src="/logo.png" alt="QERP" height="36"><span>Console du serveur</span><button id="sortir" class="lien" hidden>Se déconnecter</button></header>
+<div id="corps"><nav id="menu" aria-label="Rubriques" hidden></nav><main id="page" tabindex="-1"></main></div>
+<dialog id="travail" aria-labelledby="travail-titre"><h2 id="travail-titre"></h2><p id="travail-etat" role="status"></p><pre id="travail-journal" tabindex="0" aria-label="Détail"></pre><button id="travail-fermer" hidden>Fermer</button></dialog>
+<noscript>La console a besoin de JavaScript.</noscript>
+</body>
+</html>
