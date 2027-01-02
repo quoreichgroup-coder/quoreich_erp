@@ -229,7 +229,11 @@
       "identity_restored": "Accès rétabli par l’annuaire",
       "directory_alert": "Annuaire à vérifier",
       "login_session": "Connexion avec la session de l’ordinateur",
-      "login_sso": "Connexion avec le compte de l’entreprise"
+      "login_sso": "Connexion avec le compte de l’entreprise",
+      "login_passkey": "Connexion par clé d’accès",
+      "passkey_added": "Clé d’accès ajoutée",
+      "passkey_removed": "Clé d’accès retirée",
+      "passkey_policy": "Règle des clés d’accès changée"
     }
   },
   "directory": {
@@ -451,6 +455,46 @@
       "identifier_help": "QERP reconnaît chaque personne à cet identifiant, qui ne doit jamais changer ni resservir. Une adresse électronique est refusée.",
       "attribute": "Nom exact de l’attribut",
       "expiring": "Le certificat du fournisseur expire le {{date}}. Collez ses nouvelles métadonnées dans les réglages avant ce jour."
+    }
+  },
+  "passkey": {
+    "enter": "Utiliser une clé d’accès",
+    "title": "Clés d’accès",
+    "description": "Ouvrez QERP avec votre empreinte, votre visage, le code de votre appareil ou une clé de sécurité, sans mot de passe ni code. Une clé d’accès ne marche que sur la vraie adresse de QERP : un faux site ne peut pas s’en servir.",
+    "add": "Ajouter une clé d’accès",
+    "added": "Clé d’accès ajoutée",
+    "created": "Ajoutée le {{date}}",
+    "used": "utilisée le {{date}}",
+    "never_used": "jamais utilisée",
+    "synced": "Copiée sur vos autres appareils par votre gestionnaire de clés",
+    "rename": "Renommer",
+    "rename_for": "Renommer {{name}}",
+    "rename_prompt": "Nom de la clé d’accès",
+    "renamed": "Nom enregistré",
+    "remove": "Retirer",
+    "remove_for": "Retirer {{name}}",
+    "remove_confirm": "Retirer « {{name}} » ? Elle n’ouvrira plus QERP, et les autres sessions ouvertes avec elle seront fermées. Pensez à la supprimer aussi dans les réglages de votre appareil.",
+    "removed": "Clé d’accès retirée",
+    "prove": "Pour protéger votre compte, confirmez d’abord votre identité.",
+    "ready": "Identité confirmée. Ajoutez votre clé d’accès dans les dix minutes.",
+    "unsupported": "Ce navigateur ne permet pas d’ajouter une clé d’accès. Utilisez une version récente de Chrome, Edge, Firefox ou Safari.",
+    "policy": "Autoriser les clés d’accès",
+    "policy_help": "Les membres peuvent entrer avec leur empreinte, leur visage ou une clé de sécurité. Une clé d’accès vaut le mot de passe et le code.",
+    "policy_off_confirm": "Fermer la connexion par clé d’accès ? Les membres qui s’en servent devront entrer avec leur mot de passe. Les clés déjà ajoutées seront gardées.",
+    "count_one": "{{count}} clé d’accès",
+    "count_other": "{{count}} clés d’accès",
+    "errors": {
+      "unavailable": "Les clés d’accès ne sont pas encore installées ici. Entrez avec votre mot de passe.",
+      "expired": "Cette demande a expiré ou a déjà servi. Recommencez.",
+      "unknown": "Cette clé d’accès n’est plus enregistrée dans QERP. Entrez avec votre mot de passe, et supprimez-la des réglages de votre appareil.",
+      "refused": "La clé d’accès n’a pas pu être vérifiée. Réessayez, ou entrez avec votre mot de passe.",
+      "disabled": "Votre société n’autorise pas les clés d’accès.",
+      "company": "Connectez-vous avec le compte de votre entreprise : il remplace les clés d’accès.",
+      "stale": "Confirmez d’abord votre identité.",
+      "cancelled": "Aucune clé d’accès n’a été utilisée. Réessayez, ou entrez autrement.",
+      "exists": "Cet appareil a déjà une clé d’accès pour votre compte.",
+      "address": "Ouvrez QERP à son adresse habituelle : les clés d’accès ne marchent que là.",
+      "other_account": "Cette clé d’accès est celle d’un autre compte."
     }
   }
 }

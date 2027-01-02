@@ -108,6 +108,12 @@
       <groupId>com.unboundid</groupId>
       <artifactId>unboundid-ldapsdk</artifactId>
     </dependency>
+    <!-- Clés d'accès (V810) : vérification WebAuthn ; non gérée par Spring Boot, version figée. -->
+    <dependency>
+      <groupId>com.webauthn4j</groupId>
+      <artifactId>webauthn4j-core</artifactId>
+      <version>0.32.1.RELEASE</version>
+    </dependency>
 
     <!--
       `spring-boot-starter-flyway` apporte flyway-core mais pas le support

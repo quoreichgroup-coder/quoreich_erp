@@ -14,7 +14,7 @@ import { mfaStatus, type MfaStatus } from "@/lib/mfa";
 /** Session refusée (V702), sinon après le mot de passe : code demandé, ou application à enregistrer quand la société l'exige. Rien d'autre n'est ouvert. */
 export default function MfaScreen({ status, resetting, idle, onDone }: { status: MfaStatus; resetting?: boolean; idle?: number; onDone?: () => void }) {
   const { t } = useTranslation(["security", "common"]);
-  const { signOut } = useAuth();
+  const { user, signOut } = useAuth();
   const queryClient = useQueryClient();
   // Ce qui a été lu avant le code est vide : tout est relu, à commencer par la société.
   const done = onDone ?? (() => void queryClient.resetQueries());
@@ -26,7 +26,7 @@ export default function MfaScreen({ status, resetting, idle, onDone }: { status:
     <CardHeader className="p-6 sm:p-8"><h1 className="text-2xl font-semibold">{t(challenge ? "challenge.title" : "enroll.title")}</h1>
       <CardDescription>{t(challenge ? "challenge.description" : "enroll.description")}</CardDescription></CardHeader>
     <CardContent className="grid gap-3 px-6 pb-6 sm:px-8 sm:pb-8">
-      {challenge ? <MfaChallenge factorId={challenge} resetting={resetting} onDone={done} /> : <MfaEnroll onDone={done} />}
+      {challenge ? <MfaChallenge factorId={challenge} resetting={resetting} passkeyOf={!resetting && status.passkeys ? user?.id : undefined} onDone={done} /> : <MfaEnroll onDone={done} />}
       <Button type="button" variant="ghost" className="min-h-11" onClick={() => void signOut("local")}>{t("common:workspace.signOut")}</Button>
     </CardContent>
   </Card></AuthShell>;

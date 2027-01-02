@@ -199,6 +199,14 @@ public class AuthController {
     return session(userId, email, sid, refresh);
   }
 
+  /** Session ouverte avec une clé d'accès (V810). */
+  Map<String, Object> passkeySession(UUID passkey, UUID userId, String email, HttpServletRequest request) {
+    String refresh = randomToken();
+    UUID sid = store.openPasskeySession(passkey, userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
+        request.getRemoteAddr(), request.getHeader("User-Agent"));
+    return session(userId, email, sid, refresh);
+  }
+
   private Map<String, Object> newSession(UUID userId, String email, HttpServletRequest request) {
     String refresh = randomToken();
     UUID sid = store.openSession(userId, sha256(refresh), Instant.now().plus(settings.refreshTokenDays(), ChronoUnit.DAYS),
@@ -299,6 +307,7 @@ public class AuthController {
     s.put("session_login", enterprise.sessionLogin());
     // Boutons « Microsoft », « Google »… ou saisie du code de connexion de la société.
     s.put("sso", settings.sso() ? json.readTree(store.ssoChoices()) : null);
+    s.put("passkeys", settings.passkeySite() != null);
     return ResponseEntity.ok(s);
   }
 

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { SsoResume, useOwnSso } from "@/components/SsoResume";
+import { PasskeyButton } from "@/components/PasskeyButton";
+import { SsoResume, useOwnPasskeys, useOwnSso } from "@/components/SsoResume";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,10 +13,11 @@ import { closeSessions, digits, NETWORK_CHANGED } from "@/lib/mfa";
 import { checkUnlock, checkUnlockCode, finishUnlock, type Unlock } from "@/lib/unlock";
 
 /** Reprise de la session du même compte : mot de passe, puis code de l'application s'il en a une. */
-export function ReconnectForm({ onDone }: { onDone?: () => void }) {
+export function ReconnectForm({ onDone, submit: action }: { onDone?: () => void; submit?: string }) {
   const { t } = useTranslation(["security", "auth"]);
   const { user, session } = useAuth();
   const sso = useOwnSso();
+  const passkeys = useOwnPasskeys();
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [unlock, setUnlock] = useState<Unlock | null>(null);
@@ -51,7 +53,7 @@ export function ReconnectForm({ onDone }: { onDone?: () => void }) {
 
   // Compte rattaché au fournisseur de l'entreprise : son mot de passe QERP n'ouvre plus rien, ou seulement en secours.
   if (sso?.required) return <SsoResume onDone={onDone} />;
-  return <form onSubmit={submit} aria-label={t("lock.title")} aria-busy={busy} className="grid gap-4 text-left">
+  return <div className="grid gap-4 text-left"><form onSubmit={submit} aria-label={t("lock.title")} aria-busy={busy} className="grid gap-4">
     {error && <Alert variant="destructive" className="bg-destructive text-destructive-foreground"><AlertDescription>{error}</AlertDescription></Alert>}
     <p className="break-all text-sm font-medium">{user?.email}</p>
     {/* Le compte est nommé pour le gestionnaire de mots de passe du navigateur. */}
@@ -62,7 +64,9 @@ export function ReconnectForm({ onDone }: { onDone?: () => void }) {
         ? <Input key="code" id="lock-field" autoFocus name="one-time-code" autoComplete="one-time-code" inputMode="numeric" className="min-h-12 text-center font-mono text-xl tracking-[0.4em]" value={code} onChange={e => setCode(digits(e.target.value))} required />
         : <Input key="password" id="lock-field" autoFocus type="password" name="password" autoComplete="current-password" className="min-h-12" value={password} onChange={e => setPassword(e.target.value)} required />}
     </div>
-    <Button type="submit" disabled={busy} className="min-h-12 w-full">{t(busy ? "auth:wait" : "lock.submit")}</Button>
+    <Button type="submit" disabled={busy} className="min-h-12 w-full">{busy ? t("auth:wait") : action ?? t("lock.submit")}</Button>
+  </form>
+    {passkeys && <PasskeyButton only={user?.id} onDone={onDone} />}
     {sso && <SsoResume onDone={onDone} secondary />}
-  </form>;
+  </div>;
 }

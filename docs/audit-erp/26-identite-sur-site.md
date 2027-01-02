@@ -285,6 +285,25 @@ Mise en ligne : `docs/mise-en-ligne-acces.md`.
 
 Tests : `CourrielsDeCompteIT`, `EmailLink.test.tsx`, `auth-appearance-responsive.spec.ts`, `verifier-mise-en-ligne.test.mjs`.
 
+## 2 decies. Clés d'accès (V810, lot F étape 4)
+
+Mode d'emploi : `docs/guides/cles-acces.md`. Deux serveurs jumeaux, `PasskeyController` / `Passkeys` (webauthn4j) et la fonction `passkeys`
+(@simplewebauthn/server), jouent les mêmes cas (`passkey-cases.json`, fabriqués par `scripts/e2e/cles-acces-cas.mjs`).
+
+- **Personne toujours vérifiée par l'appareil** (`userVerification: required`, contrôlé au serveur). Une telle connexion vaut donc les deux facteurs
+  (NIST SP 800-63B-4) : `passkey_sessions` satisfait `mfa_due` et `mfa_fresh`. Un compte qui doit la double authentification sans application
+  enregistrée reste invité à en enregistrer une : elle sert de secours.
+- **Ajouter une clé** demande une preuve de moins de dix minutes (`identity_fresh`) : code de l'application, ou
+  mot de passe tout juste donné. Une session ouverte par l'ordinateur ou par le fournisseur n'en est pas une.
+- **La demande est chiffrée et rendue à l'écran** : une page publique n'écrit rien en base. Elle ne sert qu'une fois (`passkey_used`), pour un seul
+  usage et, à l'ajout, pour un seul compte.
+- **Refus** (`passkey_refusal`) : société qui ferme ce moyen, membre que le fournisseur de l'entreprise doit laisser entrer. Un compte désactivé
+  n'entre pas non plus. Le motif n'est donné qu'à qui a prouvé qu'il tient la clé.
+- **Supabase propose ses propres clés d'accès** : non utilisées, car encore expérimentales, sans vérification obligatoire de la personne et hors
+  des règles de la société.
+
+Tests : `PasskeyIT`, `PasskeysTest`, `passkey-webauthn.test.ts`, `cles-acces.spec.ts` (vraies clés d'un authentificateur virtuel).
+
 ## 3. Reprise des comptes
 
 ```bash
@@ -303,5 +322,5 @@ changements de mot de passe faits entre-temps sont repris).
 
 - Limites de tentatives gardées en mémoire : elles valent pour une instance unique et repartent de zéro au redémarrage.
 - Lot F (décision du propriétaire, 30 décembre 2026) : connexion d'entreprise par **LDAP / Active Directory** et par **SSO**.
-  Étapes 1, 2 et 2 bis faites (§ 2 quater, 2 sexies et 2 septies). Étape 3 : Microsoft, Google et OpenID Connect faits (§ 2 octies) ;
-  reste SAML, puis les clés d'accès.
+  Étapes 1, 2 et 2 bis faites (§ 2 quater, 2 sexies et 2 septies). Étape 3 : Microsoft, Google et OpenID Connect faits (§ 2 octies),
+  SAML aussi (§ 2 nonies). Étape 4 : clés d'accès (§ 2 decies). Rien n'a encore été essayé avec un vrai fournisseur d'entreprise.

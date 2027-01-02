@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "800";
+  private static final String DERNIERE_MIGRATION = "810";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -556,6 +556,7 @@ class SchemaMigrationIT {
           "enterprise_connection_enable", "enterprise_members", // V740
           "sso_read", "sso_choices", "sso_user", "sso_save", "sso_tested", "sso_link", "sso_provision", "sso_session", "sso_own", "enterprise_member_release", // V780
           "sso_use", // V800
+          "passkey_read", "passkey_ids", "passkey_add", "passkey_use", "passkey_session", "passkey_status", "passkey_rename", "passkey_remove", "set_passkey_policy", // V810
           "reveal_supplier_account", "create_approval_delegation", "revoke_approval_delegation", "my_delegated_approvals", // V616 et V617
           "guard_document_author", "guard_approval_separation", "seed_ap_general_settings", "ap_invoice_waive_match", "guard_bank_dual_control", // V610 à V613
           "ap_settlement_method", "ap_default_settlement_method", "sync_ap_default_payment_method", // V614

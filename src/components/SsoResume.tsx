@@ -15,6 +15,12 @@ export function useOwnSso() {
   return useQueryClient().getQueryData<OwnProfile | null>(["profile", user?.id])?.mfa?.sso ?? null;
 }
 
+/** Le compte connecté a une clé d'accès, d'après la même lecture. */
+export function useOwnPasskeys() {
+  const { user } = useAuth();
+  return Boolean(useQueryClient().getQueryData<OwnProfile | null>(["profile", user?.id])?.mfa?.passkeys);
+}
+
 /** Écran verrouillé : le fournisseur s'ouvre dans une petite fenêtre, la page garde la saisie en cours et se rouvre avec la nouvelle session. */
 export function SsoResume({ onDone, secondary }: { onDone?: () => void; secondary?: boolean }) {
   const { t } = useTranslation("security");

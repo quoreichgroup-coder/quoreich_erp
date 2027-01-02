@@ -148,7 +148,7 @@ export default function Login() {
               </Button>
             </fieldset>
           </form>}
-          {mode === "login" && settings.sso && <Suspense fallback={null}><OtherLogin sso={settings.sso} from={destination} /></Suspense>}
+          {mode === "login" && (settings.sso || settings.passkeys) && <Suspense fallback={null}><OtherLogin settings={settings} from={destination} /></Suspense>}
         </div>
       </CardContent>
       <CardFooter className="flex flex-wrap justify-center gap-x-1 gap-y-0 px-6 pb-6 pt-5 text-center sm:px-8 sm:pb-8">
