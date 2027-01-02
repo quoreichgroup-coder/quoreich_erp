@@ -152,13 +152,19 @@ while ((Get-VM $Nom).State -ne 'Off') {
   }
   Start-Sleep 20
 }
-# Ubuntu éjecte ses disques en s'éteignant : leur état est relu avant chaque retrait.
-for ($essai = 0; $essai -lt 20 -and ($lecteur = Get-VMDvdDrive -VMName $Nom | Select-Object -First 1); $essai++) {
-  try { Remove-VMDvdDrive -VMName $Nom -ControllerNumber $lecteur.ControllerNumber -ControllerLocation $lecteur.ControllerLocation -ErrorAction Stop } catch { Start-Sleep 3 }
+# Ubuntu éjecte ses disques en s'éteignant ; Remove-VMDvdDrive garde en mémoire ceux d'avant et échoue. Le service Hyper-V est donc interrogé directement.
+$id = (Get-VM $Nom).Id; $espace = 'root\virtualization\v2'
+function Get-Lecteurs { # disques d'abord, lecteurs ensuite
+  Get-WmiObject -Namespace $espace -Class Msvm_StorageAllocationSettingData | Where-Object { $_.InstanceID -like "Microsoft:$id*" -and $_.ResourceSubType -eq 'Microsoft:Hyper-V:Virtual CD/DVD Disk' }
+  Get-WmiObject -Namespace $espace -Class Msvm_ResourceAllocationSettingData | Where-Object { $_.InstanceID -like "Microsoft:$id*" -and $_.ResourceSubType -eq 'Microsoft:Hyper-V:Synthetic DVD Drive' }
 }
-$lecteurs = @(Get-VMDvdDrive -VMName $Nom).Count
+$service = Get-WmiObject -Namespace $espace -Class Msvm_VirtualSystemManagementService
+for ($essai = 0; $essai -lt 10 -and ($reste = @(Get-Lecteurs)); $essai++) {
+  foreach ($l in $reste) { try { [void]$service.RemoveResourceSettings(@($l.__PATH)) } catch { $refus = $_ } }
+  Start-Sleep 3
+}
 Remove-Item -Force $graine # contient le mot de passe
-if ($lecteurs) { throw "Ubuntu est installé. Retirer les lecteurs de DVD de « $Nom » dans le Gestionnaire Hyper-V, puis démarrer la machine." }
+if (@(Get-Lecteurs)) { throw "Ubuntu est installé. Retirer les lecteurs de DVD de « $Nom » dans le Gestionnaire Hyper-V, puis démarrer la machine. $refus" }
 if ((Get-VHD (Join-Path $vm 'qerp.vhdx')).FileSize -lt 2GB) { throw "Ubuntu ne s'est pas installé. Supprimer la machine « $Nom » dans Hyper-V, puis recommencer." }
 Start-VM $Nom
 
