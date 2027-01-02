@@ -384,6 +384,7 @@
     "no_limit": "∞"
   },
   "forecast": {
+    "overdue": "Hors prévision : {{ar}} {{currency}} de factures clients échues non réglées et {{ap}} {{currency}} de factures fournisseurs échues non réglées. L'horizon de 13 semaines ne compte que les échéances à venir.",
     "line_issue": "Ligne {{line}} : {{issue}}",
     "week_missing": "Indiquez la semaine (une date valide de la semaine).",
     "category_missing": "Indiquez la catégorie (par exemple « Encaissements clients »).",

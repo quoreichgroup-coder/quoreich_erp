@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,7 +54,7 @@ export function useBudgetLinesOf(budgetId: string | null) {
     queryKey: ["budget-lines-v73", budgetId],
     enabled: !!budgetId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/budgets/${budgetId}/lines`), error: null } : await db.from("budget_lines").select("id, budget_id, gl_account_id, period, planned_amount, analytic_value_id").eq("budget_id", budgetId).order("period");
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/budgets/${budgetId}/lines`), error: null } : await readAll(db.from("budget_lines").select("id, budget_id, gl_account_id, period, planned_amount, analytic_value_id").eq("budget_id", budgetId).order("period"));
       if (error) throw error;
       return (data ?? []).map((l: any) => ({ ...l, planned_amount: Number(l.planned_amount) })) as BudgetLine[];
     },
@@ -64,7 +65,7 @@ export function useBudgetStatus(year: string) {
   return useQuery({
     queryKey: ["budget-status", year],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiPost<any[]>("/api/v1/budget/actions/budget_status", { _fiscal_year: year }), error: null } : await db.rpc("budget_status", { _fiscal_year: year });
+      const { data, error } = isApiEnabled() ? { data: await apiPost<any[]>("/api/v1/budget/actions/budget_status", { _fiscal_year: year }), error: null } : await readAll(db.rpc("budget_status", { _fiscal_year: year }).order("account_code").order("analytic_code", { nullsFirst: true }).order("period"), "line_id");
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ ...r, planned: Number(r.planned), precommitted: Number(r.precommitted ?? 0), committed: Number(r.committed),
         actual: Number(r.actual), available: Number(r.available) })) as BudgetStatusRow[];
@@ -292,7 +293,7 @@ export function useBudgetPriorYearMonthly(year: string, enabled = true) {
     queryKey: ["budget-monthly", "prior", year],
     enabled: enabled && /^\d{4}$/.test(year),
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiPost<any[]>("/api/v1/budget/actions/budget_prior_year_monthly", { _fiscal_year: year }), error: null } : await db.rpc("budget_prior_year_monthly", { _fiscal_year: year });
+      const { data, error } = isApiEnabled() ? { data: await apiPost<any[]>("/api/v1/budget/actions/budget_prior_year_monthly", { _fiscal_year: year }), error: null } : await readAll(db.rpc("budget_prior_year_monthly", { _fiscal_year: year }), "line_id", "month");
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ line_id: r.line_id as string, month: Number(r.month), actual: Number(r.actual) }));
     },
@@ -308,8 +309,8 @@ export function useBudgetableAccounts() {
     queryKey: ["budgetable-accounts", tenantId, types.join(",")],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/budgetable-accounts?types=${types.join(",")}`), error: null } : await db.from("gl_accounts").select("id, code, name, account_type, is_header, normal_balance").eq("tenant_id", tenantId)
-        .eq("is_active", true).in("account_type", types).order("code").range(0, 4999);
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/budgetable-accounts?types=${types.join(",")}`), error: null } : await readAll(db.from("gl_accounts").select("id, code, name, account_type, is_header, normal_balance").eq("tenant_id", tenantId)
+        .eq("is_active", true).in("account_type", types).order("code"));
       if (error) throw error;
       return (data ?? []) as { id: string; code: string; name: string; account_type: string; is_header: boolean; normal_balance: string }[];
     },
@@ -365,7 +366,7 @@ export function useDeleteBudgetScenario() {
 
 /** Lignes d'un budget avec code de compte et de section (rapports de comparaison). */
 export async function fetchBudgetAmounts(budgetId: string) {
-  const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/budgets/${budgetId}/amounts`), error: null } : await db.from("budget_lines").select("planned_amount, account:gl_accounts(code), section:analytic_values(code)").eq("budget_id", budgetId).range(0, 9999);
+  const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/budgets/${budgetId}/amounts`), error: null } : await readAll(db.from("budget_lines").select("planned_amount, account:gl_accounts(code), section:analytic_values(code)").eq("budget_id", budgetId));
   if (error) throw error;
   return (data ?? []).map((l: any) => ({ account: l.account?.code ?? "", section: l.section?.code ?? "", amount: Number(l.planned_amount) }));
 }
@@ -376,7 +377,7 @@ export function useBudgetMonthlyActual(year: string) {
     queryKey: ["budget-monthly", year],
     enabled: isYear(year),
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiPost<any[]>("/api/v1/budget/actions/budget_monthly_actual", { _fiscal_year: year }), error: null } : await db.rpc("budget_monthly_actual", { _fiscal_year: year });
+      const { data, error } = isApiEnabled() ? { data: await apiPost<any[]>("/api/v1/budget/actions/budget_monthly_actual", { _fiscal_year: year }), error: null } : await readAll(db.rpc("budget_monthly_actual", { _fiscal_year: year }), "line_id", "month");
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ line_id: r.line_id as string, month: Number(r.month), actual: Number(r.actual) }));
     },
@@ -402,15 +403,15 @@ export function useBudgetAlertDocuments(year: string) {
         return [{ data: r.pr, error: null }, { data: r.po, error: null }, { data: r.ap ?? [], error: null }, { data: r.ndf ?? [], error: null }] as const;
       };
       const [pr, po, ap, ndf] = isApiEnabled() ? await viaApi() : await Promise.all([
-        db.from("purchase_requisitions").select("id, pr_number, request_date, estimated_total, status, budget_warning, budget_override_reason, budget_override_at")
-          .eq("tenant_id", tenantId).not("budget_warning", "is", null).gte("request_date", from).lte("request_date", to),
-        db.from("purchase_orders").select("id, po_number, order_date, total, status, budget_warning, budget_override_reason, budget_override_at")
-          .eq("tenant_id", tenantId).not("budget_warning", "is", null).gte("order_date", from).lte("order_date", to),
-        db.from("ap_invoices").select("id, invoice_number, invoice_date, subtotal, status:approval_status, budget_warning, budget_override_reason, budget_override_at")
-          .eq("tenant_id", tenantId).not("budget_warning", "is", null).gte("invoice_date", from).lte("invoice_date", to),
+        readAll(db.from("purchase_requisitions").select("id, pr_number, request_date, estimated_total, status, budget_warning, budget_override_reason, budget_override_at")
+          .eq("tenant_id", tenantId).not("budget_warning", "is", null).gte("request_date", from).lte("request_date", to)),
+        readAll(db.from("purchase_orders").select("id, po_number, order_date, total, status, budget_warning, budget_override_reason, budget_override_at")
+          .eq("tenant_id", tenantId).not("budget_warning", "is", null).gte("order_date", from).lte("order_date", to)),
+        readAll(db.from("ap_invoices").select("id, invoice_number, invoice_date, subtotal, status:approval_status, budget_warning, budget_override_reason, budget_override_at")
+          .eq("tenant_id", tenantId).not("budget_warning", "is", null).gte("invoice_date", from).lte("invoice_date", to)),
         // Date d'une note : fin de période, sinon date de soumission (comme l'API) ; l'exercice est filtré ci-dessous.
-        db.from("expense_reports").select("id, report_number, period_end, submission_date, subtotal, status, budget_warning, budget_override_reason, budget_override_at")
-          .eq("tenant_id", tenantId).not("budget_warning", "is", null),
+        readAll(db.from("expense_reports").select("id, report_number, period_end, submission_date, subtotal, status, budget_warning, budget_override_reason, budget_override_at")
+          .eq("tenant_id", tenantId).not("budget_warning", "is", null)),
       ]);
       for (const r of [pr, po, ap, ndf]) if (r.error) throw r.error;
       const rows: BudgetAlertDocument[] = [
@@ -439,9 +440,9 @@ export function useBudgetRevisionsOfYear(year: string) {
     queryKey: ["budget-revisions", tenantId, year],
     enabled: !!tenantId && isYear(year),
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/revisions?year=${year}`), error: null } : await db.from("budget_revisions")
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/revisions?year=${year}`), error: null } : await readAll(db.from("budget_revisions")
         .select("id, created_at, reason, old_amount, new_amount, status, decision_comment, line:budget_lines!inner(period, budget:budgets!inner(fiscal_year), account:gl_accounts(code, name), section:analytic_values(code, name))")
-        .eq("tenant_id", tenantId).eq("line.budget.fiscal_year", year).order("created_at", { ascending: false });
+        .eq("tenant_id", tenantId).eq("line.budget.fiscal_year", year).order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ id: r.id, created_at: r.created_at, reason: r.reason, old_amount: Number(r.old_amount), new_amount: Number(r.new_amount),
         account: r.line?.account ? `${r.line.account.code} ${r.line.account.name}` : "", period: r.line?.period ?? "",

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { useEmployeeAnalytics, useSetEmployeeAnalytics } from "@/hooks/use-hr-data";
@@ -17,7 +18,7 @@ export function EmployeeAnalytics({ employeeId, canEdit }: { employeeId: string;
 
   const rows = current.data ?? [];
   const value = Object.fromEntries(rows.map((r) => [r.axis_id, r.value_id]));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   return (
     <section aria-label={tr("hr:employee_analytics.ventilation_analytique_du_salarie")} className="space-y-2 border-t border-border pt-3">
       <h3 className="text-xs font-medium">{tr("hr:employee_analytics.ventilation_analytique")}</h3>

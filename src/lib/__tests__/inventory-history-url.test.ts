@@ -138,7 +138,7 @@ describe("Detail dialog — export columns contract", () => {
       "code", "name", "category", "qty", "unit_cost", "value",
     ]);
     expect(SNAPSHOT_EXPORT_COLUMNS.map((c) => c.header)).toEqual([
-      "Code", "Article", "Catégorie", "Quantité", "Coût unitaire", "Valeur (XOF)",
+      "Code", "Article", "Catégorie", "Quantité", "Coût unitaire", "Valeur",
     ]);
   });
 

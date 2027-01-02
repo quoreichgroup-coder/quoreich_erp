@@ -68,10 +68,9 @@ public class ArInvoiceController {
       operationId = "createArInvoice",
       summary = "Émettre une facture client",
       description =
-          "Comptabilise l'écriture équilibrée dans la même transaction. 409 si refusée (période"
-              + " close, règle comptable) : aucun effet partiel. 403 sans rôle admin ou accountant dans"
-              + " la société courante. 422 si le plan comptable de la société est incomplet (le"
-              + " message nomme les comptes manquants).")
+          "Comptabilise l'écriture équilibrée dans la même transaction. 422 si une règle de la société"
+              + " refuse (période close, plan comptable incomplet ; le message dit laquelle), 409 pour un autre"
+              + " refus : aucun effet partiel. 403 sans le droit ar.invoice dans la société courante.")
   public ResponseEntity<?> create(@RequestBody CreateArInvoice body) {
     String problem = body.problem();
     if (problem != null) {
@@ -86,9 +85,8 @@ public class ArInvoiceController {
       summary = "Enregistrer un encaissement",
       description =
           "Solde et statut recalculés côté base. 404 si la facture n'est pas visible, 422 si la"
-              + " base refuse avec un motif (reste dû dépassé, facture non ouverte, plan comptable"
-              + " incomplet), 409 pour un autre refus (période close), 403 sans rôle admin ou"
-              + " accountant, ou sans le droit ar.receipt (V42).")
+              + " base refuse avec un motif (reste dû dépassé, facture non ouverte, période close, plan"
+              + " comptable incomplet), 409 pour un autre refus, 403 sans le droit ar.receipt.")
   public ResponseEntity<?> pay(@PathVariable UUID id, @RequestBody RecordArPayment body) {
     String problem = body.problem();
     if (problem != null) {
@@ -156,17 +154,16 @@ public class ArInvoiceController {
   /**
    * Refus de la base.
    *
-   * <p>Par défaut, message générique : le détail SQL ne sort pas du serveur. Seules exceptions, les
-   * codes {@code QG001} (paramétrage comptable incomplet) et {@code QG002} (imputation analytique) : son message est rédigé par le schéma, ne
-   * contient que des codes de comptes, et c'est précisément ce que l'utilisateur doit lire pour
-   * corriger — comme le « détermination de compte impossible » de SAP. 422 et non 409 : la requête
+   * <p>Par défaut, message générique : le détail SQL ne sort pas du serveur. Seule exception, les codes
+   * {@code QGxxx} : leur message est rédigé par le schéma (période close, compte manquant, reste dû…), et c'est
+   * précisément ce que l'utilisateur doit lire pour corriger, comme dans {@code DatabaseRefusalAdvice}. 422 et non 409 : la requête
    * est bien formée, mais le paramétrage de la société ne permet pas de la traiter.
    */
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Map<String, ?>> refused(DataAccessException e) {
     LOG.warn("Opération AR refusée : {}", e.getMostSpecificCause().getMessage());
     for (Throwable t = e; t != null; t = t.getCause()) {
-      if (t instanceof SQLException sql && REFUS_METIER.contains(sql.getSQLState())) {
+      if (t instanceof SQLException sql && sql.getSQLState() != null && sql.getSQLState().startsWith("QG")) {
         return ResponseEntity.status(422).body(com.quoreich.qerp.platform.PublicErrorDetails.body(sql.getSQLState(), premiereLigne(sql), sql));
       }
     }
@@ -184,14 +181,6 @@ public class ArInvoiceController {
     return ResponseEntity.status(HttpStatus.CONFLICT)
         .body(Map.of("error", "Opération refusée par les règles comptables"));
   }
-
-  /**
-   * QG001 : paramétrage comptable incomplet (V17, V18) ; QG002 : imputation analytique (V19) ;
-   * QG005 : règlement refusé (V36, V42 : reste dû, facture non ouverte, déjà annulé, motif) ;
-   * QG009 : facture émise figée (V42) ; QG070 : lot de saisie (V492). Messages rédigés par le schéma, en français, sans donnée
-   * d'une autre société.
-   */
-  private static final java.util.Set<String> REFUS_METIER = java.util.Set.of("QG001", "QG002", "QG005", "QG009", "QG011", "QG070");
 
   /** « ERROR: message\n  Hint: … » → « message » (préfixe de sévérité éventuellement localisé). */
   private static String premiereLigne(SQLException e) {

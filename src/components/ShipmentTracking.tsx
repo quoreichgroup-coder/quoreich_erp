@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
@@ -14,7 +15,7 @@ import { apiDelete, apiGet, apiPost, isApiEnabled } from "@/api/client";
 import { useTenantId } from "@/hooks/use-tenant";
 import { readTableFile, TABLE_FILE_ACCEPT } from "@/lib/table-file";
 import { parseTrackingRows, TRACKING_STATES, type EventCode, type ParsedEvent } from "@/lib/shipment-tracking";
-import { formatDate } from "@/lib/locale-format";
+import { localIsoDate, formatDate } from "@/lib/locale-format";
 import { cn } from "@/lib/utils";
 
 const CONTAINER_EXAMPLE = "MSCU1234567";
@@ -51,7 +52,7 @@ export function useTrackingStatus() {
   return useQuery({
     queryKey: ["tracking-status", tenantId],
     enabled: Boolean(tenantId),
-    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/tracking-status`) : check<any[]>(db.from("shipment_tracking_status").select("*")),
+    queryFn: async (): Promise<any[]> => isApiEnabled() ? apiGet<any[]>(`${P}/tracking-status`) : check<any[]>(readAll(db.from("shipment_tracking_status").select("*"), "import_file_id")),
   });
 }
 
@@ -104,7 +105,7 @@ export function ShipmentTracking({ file, canEdit }: { file: any; canEdit: boolea
     onError: (e: Error) => toast.error(e.message),
   });
 
-  const [f, setF] = useState({ code: "", kind: "actual", date: new Date().toISOString().slice(0, 10), location: "", vessel: "", container: "" });
+  const [f, setF] = useState({ code: "", kind: "actual", date: localIsoDate(), location: "", vessel: "", container: "" });
   const [preview, setPreview] = useState<ParsedEvent[] | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const onFile = async (file: File | undefined) => {

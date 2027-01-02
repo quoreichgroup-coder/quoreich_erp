@@ -74,6 +74,13 @@ public class TreasuryController {
     return sql.list("SELECT * FROM public.bank_accounts ORDER BY account_type, name");
   }
 
+  /** Choix d'un compte de règlement par les autres modules : ni solde, ni numéro de compte, ni plafond. */
+  @GetMapping("/accounts/choices")
+  @Operation(operationId = "listTreasuryAccountChoices", summary = "Comptes de trésorerie à choisir (nom, type, devise, compte par défaut ; sans solde)")
+  public JsonNode accountChoices() {
+    return sql.list("SELECT id, name, account_type, currency, is_default, is_active FROM public.bank_accounts ORDER BY account_type, name, id");
+  }
+
   @PostMapping("/accounts")
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createTreasuryAccount", summary = "Créer un compte de trésorerie (droit treasury.manage_accounts)")

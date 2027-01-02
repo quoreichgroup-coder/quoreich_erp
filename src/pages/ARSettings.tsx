@@ -34,6 +34,8 @@ import {
   useARNotificationRules, useUpsertARNotificationRule, useToggleARNotificationRule, useDeleteARPaymentTerm, useDeleteARDunningRule, useDeleteARNotificationRule } from "@/hooks/use-ar-data";
 
 const STATE_DOT = "●";
+/** Repères remplacés par la base dans un message de relance (ar_dunning_candidates). */
+const DUNNING_FIELDS = ["customer_name", "invoice_number", "due_date", "balance", "currency", "days_overdue", "company_name"].map((f) => `{{${f}}}`).join(", ");
 
 const tabs = lazyValue(() => [
   { id: "general", label: tr("receivables:settings.tab_general"), icon: Settings },
@@ -320,7 +322,8 @@ function DunningTab() {
           <label className="sm:col-span-2"><span>{tr("receivables:settings.col_action")}</span><Input value={editing.action} onChange={e => setEditing({ ...editing, action: e.target.value })} /></label>
           <label><span>{tr("receivables:settings.col_fee", { currency })}</span><Input type="number" value={editing.fee_amount} onChange={e => setEditing({ ...editing, fee_amount: parseFloat(e.target.value) || 0 })} /></label>
           <ActiveField checked={editing.is_active !== false} onChange={is_active => setEditing({ ...editing, is_active })} />
-          <label className="sm:col-span-2"><span>{tr("receivables:settings.col_template")}</span><Input value={editing.template || ""} onChange={e => setEditing({ ...editing, template: e.target.value })} /></label>
+          <label className="sm:col-span-2"><span>{tr("receivables:settings.col_template")}</span><Input value={editing.template || ""} onChange={e => setEditing({ ...editing, template: e.target.value })} />
+            <span className="text-xs text-muted-foreground">{tr("receivables:settings.template_hint", { fields: DUNNING_FIELDS })}</span></label>
         </EditPanel>
       )}
     </div>

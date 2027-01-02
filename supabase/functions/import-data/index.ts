@@ -9,9 +9,11 @@ import {
   allowedFields,
   type EntityType,
   normalizeRow,
+  partyField,
   prepareImportRows,
   requiredFields,
 } from "./lib.ts";
+import { blank, isIdentifier, type Party } from "./rows.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -114,7 +116,21 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { errors, validRows } = prepareImportRows(body.entity, body.rows, format);
+    // Tiers désignés par leur nom ou leur numéro fiscal : lus sous la RLS de la personne, seulement si le fichier en contient.
+    const parties: Party[] = [];
+    const party = partyField(body.entity);
+    const cell = (row: unknown) => (row && typeof row === "object" ? (row as Record<string, unknown>)[party!] : null);
+    if (party && body.rows.some((row) => !blank(cell(row)) && !isIdentifier(cell(row)))) {
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase.from(party === "customer_id" ? "customers" : "suppliers")
+          .select("id, name, tax_id").eq("tenant_id", profile.tenant_id).order("id").range(from, from + 999);
+        if (error) throw error;
+        parties.push(...(data as Party[]));
+        if (data.length < 1000) break;
+      }
+    }
+
+    const { errors, validRows } = prepareImportRows(body.entity, body.rows, format, parties);
     const skipped = body.rows.length - validRows.length;
     for (const row of validRows) {
       row.tenant_id = profile.tenant_id;
@@ -131,13 +147,17 @@ Deno.serve(async (req) => {
         .select("id");
       if (error) {
         console.error("import-data insert error", error);
+        // Refus de la base rendu tel quel, comme sur site (DatabaseRefusalAdvice) ; une panne reste générale.
+        const code = String(error.code ?? "");
+        const refused = code.startsWith("QG") || /^(42501|P0001|22|23)/.test(code);
         return new Response(
           JSON.stringify({
-            error: "Import failed — vérifiez le format des données.",
+            error: refused ? error.message : "Le serveur a rencontré une erreur : réessayez, ou contactez l'administrateur",
+            code,
             inserted: 0,
             errors,
           }),
-          { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          { status: !refused ? 500 : code === "42501" ? 403 : /^2350[35]$/.test(code) ? 409 : 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
       inserted = data?.length ?? 0;

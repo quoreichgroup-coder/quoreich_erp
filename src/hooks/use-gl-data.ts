@@ -1,3 +1,5 @@
+import { localIsoDate } from "@/lib/locale-format";
+import { readAll } from "@/lib/all-pages";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { fetchTenantId } from "@/hooks/use-tenant";
@@ -31,10 +33,10 @@ export function useGLAccounts() {
     queryKey: ["gl-accounts-full"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<GLAccount[]>("/api/v1/gl/accounts");
-      const { data, error } = await supabase
+      const { data, error } = await readAll(supabase
         .from("gl_accounts")
         .select("*")
-        .order("code");
+        .order("code"));
       if (error) throw error;
       return (data || []) as GLAccount[];
     },
@@ -190,10 +192,10 @@ export function useTrialBalance() {
     queryKey: ["gl-trial-balance"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<TrialBalanceRow[]>("/api/v1/gl/trial-balance");
-      const { data, error } = await (supabase as any)
+      const { data, error } = await readAll((supabase as any)
         .from("gl_trial_balance")
         .select("*")
-        .order("code");
+        .order("code"), "account_id");
       if (error) throw error;
       return (data || []) as TrialBalanceRow[];
     },
@@ -224,7 +226,7 @@ export function useLedgerDetail(accountId?: string) {
       if (isApiEnabled()) return apiGet<LedgerDetailRow[]>(`/api/v1/gl/ledger${accountId ? `?accountId=${accountId}` : ""}`);
       let q = (supabase as any).from("gl_ledger_detail").select("*");
       if (accountId) q = q.eq("account_id", accountId);
-      const { data, error } = await q.order("entry_date").order("entry_number");
+      const { data, error } = await readAll(q.order("entry_date").order("entry_number"), "line_id");
       if (error) throw error;
       return (data || []) as LedgerDetailRow[];
     },
@@ -251,10 +253,10 @@ export function useGLPeriods() {
     queryKey: ["gl-periods"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<GLPeriodRow[]>("/api/v1/gl/periods");
-      const { data, error } = await (supabase as any)
+      const { data, error } = await readAll((supabase as any)
         .from("gl_periods_view")
         .select("*")
-        .order("period", { ascending: false });
+        .order("period", { ascending: false }), "period");
       if (error) throw error;
       return (data || []) as GLPeriodRow[];
     },
@@ -305,10 +307,10 @@ export function useReverseJournalEntry() {
   return useMutation({
     mutationFn: async ({ entryId, reverseDate, reason }: { entryId: string; reverseDate?: string; reason?: string }) => {
       if (isApiEnabled()) return apiPost<string>(`/api/v1/gl/journal-entries/${entryId}/reverse`, {
-        reverse_date: reverseDate ?? new Date().toISOString().slice(0, 10), reason: reason ?? "Contre-passation" });
+        reverse_date: reverseDate ?? localIsoDate(), reason: reason ?? "Contre-passation" });
       const { data, error } = await (supabase as any).rpc("reverse_journal_entry", {
         _entry_id: entryId,
-        _reverse_date: reverseDate ?? new Date().toISOString().slice(0, 10),
+        _reverse_date: reverseDate ?? localIsoDate(),
         _reason: reason ?? "Contre-passation",
       });
       if (error) throw error;

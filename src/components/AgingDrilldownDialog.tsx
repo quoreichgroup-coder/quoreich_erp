@@ -24,17 +24,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowUp, ArrowDown, ArrowUpDown, Download, Inbox, RefreshCw, AlertTriangle } from "lucide-react";
+import { readAll } from "@/lib/all-pages";
 import { exportToCSV } from "@/lib/csv-export";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 
 export type AgingKind = "ar" | "ap";
 
 const PAGE_SIZE = 25;
-
-const fmt = (v: number) =>
-  formatNumber(v, { maximumFractionDigits: 0 }) + " XOF";
 
 const daysBetween = (a: string, b: string) =>
   Math.floor((new Date(b).getTime() - new Date(a).getTime()) / 86_400_000);
@@ -51,6 +50,10 @@ type Row = {
 
 type SortKey = "due_date" | "days";
 type SortDir = "asc" | "desc";
+
+/** Ce qui reste dû : facture émise (client) ou approuvée (fournisseur), comme les totaux du pilotage. */
+const owed = (q: any, kind: AgingKind) =>
+  (kind === "ar" ? q.neq("status", "draft") : q.eq("approval_status", "approved")).neq("status", "paid").neq("status", "cancelled");
 
 /** Sur site : créances / dettes échues lues par l'API (filtrées et triées par la base). */
 function fetchOverdue(kind: string, from: string | undefined | null, to: string | undefined | null, ascending: boolean): Promise<Row[]> {
@@ -70,6 +73,8 @@ export function AgingDrilldownDialog({
   kind: AgingKind;
 }) {
   useTranslation("pilotage");
+  const currency = useTenantCurrency();
+  const fmt = (v: number) => `${formatNumber(v, { maximumFractionDigits: 0 })} ${currency}`;
   const [kind, setKind] = useState<AgingKind>(initialKind);
   const [from, setFrom] = useState<string>("");
   const [to, setTo] = useState<string>("");
@@ -88,7 +93,7 @@ export function AgingDrilldownDialog({
 
   const table = kind === "ar" ? "ar_invoices" : "ap_invoices";
   const title = kind === "ar" ? tr("pilotage:shared.overdue_receivables") : tr("pilotage:shared.overdue_payables");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
 
   // sort by due_date server-side. "days overdue" is inverse of due_date.
   const orderAscending =
@@ -104,17 +109,13 @@ export function AgingDrilldownDialog({
         return { rows: all.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE), count: all.length };
       }
       const s = supabase as unknown as { from: (t: string) => any };
-      let q = s
-        .from(table)
-        .select("id, invoice_number, invoice_date, due_date, total, amount_paid, status", {
-          count: "exact",
-        })
-        .neq("status", "paid")
+      let q = owed(s.from(table).select("id, invoice_number, invoice_date, due_date, total, amount_paid, status", { count: "exact" }), kind)
         .lt("due_date", today);
       if (from) q = q.gte("due_date", from);
       if (to) q = q.lte("due_date", to);
       q = q
         .order("due_date", { ascending: orderAscending })
+        .order("id")
         .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1);
       const { data, error, count } = await q;
       if (error) throw error;
@@ -132,17 +133,14 @@ export function AgingDrilldownDialog({
         return { rows, total: rows.reduce((s, r) => s + (Number(r.total) - Number(r.amount_paid)), 0) };
       }
       const s = supabase as unknown as { from: (t: string) => any };
-      let q = s
-        .from(table)
-        .select("id, invoice_number, invoice_date, due_date, total, amount_paid, status")
-        .neq("status", "paid")
+      let q = owed(s.from(table).select("id, invoice_number, invoice_date, due_date, total, amount_paid, status"), kind)
         .lt("due_date", today)
         .order("due_date", { ascending: true });
       if (from) q = q.gte("due_date", from);
       if (to) q = q.lte("due_date", to);
-      const { data, error } = await q;
+      const { data, error } = await readAll(q);
       if (error) throw error;
-      const rows = (data ?? []) as Row[];
+      const rows = data as Row[];
       const total = rows.reduce(
         (s, r) => s + (Number(r.total) - Number(r.amount_paid)),
         0,

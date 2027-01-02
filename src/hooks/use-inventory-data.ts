@@ -207,8 +207,9 @@ const STOCK_KEYS = [...INVENTORY_QUERY_KEYS, "journal-entries", "gl-batches"];
 export function useCreateStockAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string; reason_id?: string; analytic_values?: string[] }) => {
-      const extra = { ...(input.reason_id ? { _reason_id: input.reason_id } : {}), ...(input.analytic_values?.length ? { _analytic_values: input.analytic_values } : {}) };
+    mutationFn: async (input: { item_id: string; warehouse_id: string | null; quantity: number; unit_cost: number; date: string; reason: string; unit_id?: string; reason_id?: string; analytic_values?: string[]; batch_id?: string; serial_numbers?: string[] }) => {
+      const extra = { ...(input.reason_id ? { _reason_id: input.reason_id } : {}), ...(input.analytic_values?.length ? { _analytic_values: input.analytic_values } : {}),
+        ...(input.batch_id ? { _batch_id: input.batch_id } : {}), ...(input.serial_numbers?.length ? { _serial_numbers: input.serial_numbers } : {}) };
       // Saisie dans une unité alternative (V348) : la base convertit et fige l'unité saisie sur le mouvement.
       const { error } = input.unit_id
         ? await invRpc("create_stock_adjustment_in_unit", {

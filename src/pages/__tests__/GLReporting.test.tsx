@@ -14,7 +14,7 @@ vi.mock("@/components/GLBooks", () => ({ GeneralBalancePanel: () => <p>balance g
 vi.mock("@/hooks/use-tenant-currency", () => ({ useTenantCurrency: () => "XOF" }));
 vi.mock("@/lib/table-export", () => ({ exportTable: exported }));
 vi.mock("@/hooks/use-gl-books", () => ({
-  useFiscalStartMonth: () => ({ data: 7, isPending: false }),
+  useCurrentExercise: () => ({ data: { start_date: "2025-07-01", end_date: "2026-06-30" }, isPending: false }),
   useGlBalance: (...args: unknown[]) => { balance.calls.push(args); return balance.result; },
 }));
 import GLReporting from "@/pages/GLReporting";

@@ -384,6 +384,7 @@
     "no_limit": "∞"
   },
   "forecast": {
+    "overdue": "Not in the forecast: {{ar}} {{currency}} of overdue customer invoices and {{ap}} {{currency}} of overdue supplier invoices. The 13-week horizon only counts upcoming due dates.",
     "line_issue": "Line {{line}}: {{issue}}",
     "week_missing": "Enter the week (a valid date in the week).",
     "category_missing": "Enter the category (for example “Customer receipts”).",

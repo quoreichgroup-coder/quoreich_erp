@@ -17,7 +17,7 @@ import { canDo, maskAmount } from "@/lib/hr-roles";
 import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const fmt = (n: number) => formatNumber(Math.round(n));
 
@@ -56,7 +56,7 @@ export default function HrDashboard() {
 
   const monthlyMass = byDept.reduce((s, d) => s + d.mass, 0);
   const hasMixedCurrency = active.some((e) => kpis.currency && e.currency !== kpis.currency);
-  const trend = postedPayrollTrend(kpis.runs, kpis.currency, 6, new Date().toISOString().slice(0, 7));
+  const trend = postedPayrollTrend(kpis.runs, kpis.currency, 6, localIsoDate().slice(0, 7));
   const lastPoint = trend?.at(-1);
   const prevPoint = trend && trend.length > 1 ? trend[trend.length - 2] : undefined;
   const trendData = (trend ?? []).map((p) => ({ ...p, label: monthLabel(p.period) }));

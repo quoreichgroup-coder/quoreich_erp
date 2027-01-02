@@ -18,10 +18,9 @@ import { GuidanceBanner } from "@/components/GuidanceBanner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-import { fiscalStart } from "@/lib/gl-books";
 import { TrendingUp, Download, Scale, Layers, Loader2, Activity, FileText, BookOpen, Receipt, Gauge } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useFiscalStartMonth } from "@/hooks/use-gl-books";
+import { useCurrentExercise } from "@/hooks/use-gl-books";
 import { useGLSig } from "@/hooks/use-gl-data";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 
@@ -49,13 +48,13 @@ export default function GLReporting() {
   const [activeTab, setActiveTab] = useState("trial");
 
   // Période (AAAA-MM) : null = valeur par défaut, de l'ouverture de l'exercice en cours au mois en cours ; "" = champ vidé.
-  const startMonth = useFiscalStartMonth();
+  const exercise = useCurrentExercise();
   const [fromChoice, setFromChoice] = useState<string | null>(null);
   const [toChoice, setToChoice] = useState<string | null>(null);
   const today = localIsoDate();
-  const from = fromChoice ?? (startMonth.data ? fiscalStart(today, startMonth.data).slice(0, 7) : "");
+  const from = fromChoice ?? (exercise.data?.start_date.slice(0, 7) ?? "");
   const to = toChoice ?? today.slice(0, 7);
-  const period = { from, to, loading: fromChoice === null && startMonth.isPending };
+  const period = { from, to, loading: fromChoice === null && exercise.isPending };
 
   return (
     <PageShell>

@@ -182,7 +182,7 @@ public class ExpensesController {
         + " (SELECT to_jsonb(x) FROM (SELECT advance_number FROM public.expense_advances WHERE id = c.advance_id) x) AS advance,"
         + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = c.original_entry_id) x) AS original_entry,"
         + " (SELECT to_jsonb(x) FROM (SELECT piece_number FROM public.journal_entries WHERE id = c.reversal_entry_id) x) AS reversal_entry"
-        + " FROM public.expense_cancellations c ORDER BY c.created_at DESC LIMIT 500");
+        + " FROM public.expense_cancellations c ORDER BY c.created_at DESC, c.id");
   }
 
   @GetMapping("/ledger-reconciliation")
@@ -254,7 +254,7 @@ public class ExpensesController {
   public static class Drafts {
     static final Set<String> HEADER = Set.of("employee_id", "purpose", "period_start", "period_end", "notes");
     static final Set<String> LINE = Set.of("report_id", "line_no", "expense_date", "category_id", "description", "merchant", "receipt_ref", "amount",
-        "tax_code_id", "project_id", "rate_id", "quantity", "original_currency", "original_amount", "exchange_rate", "receipt_path");
+        "tax_code_id", "no_tax", "project_id", "rate_id", "quantity", "original_currency", "original_amount", "exchange_rate", "receipt_path");
     private final Sql sql;
 
     public Drafts(Sql sql) {

@@ -49,6 +49,8 @@ export const quantity = (value: Num | null | undefined, digits = 4) =>
   value === null || value === undefined || value === "" ? "—" : formatNumber(Number(value), { maximumFractionDigits: digits });
 /** Valeur proposée dans un champ, sans zéros ni erreur d'arrondi binaire. */
 export const proposal = (value: number) => String(Number(Math.max(value, 0).toFixed(9)));
+/** Quantité au pas du stock : deux décimales, comme la base depuis V815. */
+export const stockQuantity = (value: number) => Number((Math.round(Number((value * 100).toFixed(6))) / 100).toFixed(2));
 
 /** Minutes entre deux heures saisies ; null si l'une manque ou si la fin ne suit pas le début. */
 export function minutesBetween(start: string, end: string): number | null {
@@ -76,14 +78,15 @@ export function operationRemaining(o: ProductionOrder, op: OrderOperation): numb
   return Math.max((before ? num(before.yield_quantity) : num(o.quantity)) - num(op.yield_quantity) - num(op.scrap_quantity), 0);
 }
 
-/** Composants qu'une déclaration va sortir, au prorata de ce qui est fabriqué, rebut compris (même règle que V555). */
+/** Composants qu'une déclaration va sortir, au prorata de ce qui est fabriqué, rebut compris (même règle que V555, arrondi de V815). */
 export function componentNeeds(o: ProductionOrder, made: number, issueRemaining: boolean) {
   const last = lastOperation(o);
   const done = num(last?.yield_quantity) + num(last?.scrap_quantity);
   return (o.components ?? []).map(c => {
     const unit = num(c.planned_quantity) / (num(o.quantity) || 1);
-    const need = c.backflush ? unit * made : issueRemaining ? Math.max(unit * (done + made) - netIssued(c), 0) : 0;
-    return { component: c, need: Number(need.toFixed(9)), short: need > num(c.available) + 1e-9 };
+    const need = c.backflush ? stockQuantity(stockQuantity(unit * (done + made)) - stockQuantity(unit * done))
+      : issueRemaining ? Math.max(stockQuantity(unit * (done + made) - netIssued(c)), 0) : 0;
+    return { component: c, need, short: need > num(c.available) + 1e-9 };
   }).filter(x => x.need > 0);
 }
 

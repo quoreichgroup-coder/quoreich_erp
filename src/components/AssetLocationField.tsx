@@ -7,7 +7,7 @@ import { AssetReadError } from "@/components/AssetReadError";
 import { useAssetLocations, useSetAssetLocation } from "@/hooks/use-asset-locations";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { getFormatLocale } from "@/lib/locale-format";
+import { localIsoDate, getFormatLocale } from "@/lib/locale-format";
 
 const NEW_LOCATION = "__new_location__";
 
@@ -49,7 +49,7 @@ function AssetLocationEditorBody({ asset, canEdit }: { asset: { id: string; loca
   const save = useSetAssetLocation();
   const [location, setLocation] = useState(asset.location ?? "");
   const [assignedTo, setAssignedTo] = useState(asset.assigned_to ?? "");
-  const [movementDate, setMovementDate] = useState(new Date().toISOString().slice(0, 10));
+  const [movementDate, setMovementDate] = useState(localIsoDate());
   const [reason, setReason] = useState("");
   if (!canEdit || asset.status === "disposed") return <p className="text-xs break-words">{t("location.current", { location: asset.location || t("location.unknown") })}</p>;
   if (query.isError) return <AssetReadError title={t("location.unavailable")} query={query} />;

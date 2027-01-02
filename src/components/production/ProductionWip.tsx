@@ -12,7 +12,7 @@ import { productionOrderWrite } from "@/api/production-order-write";
 
 type Num = number | string;
 interface WipRow { order_id: string; number: string; item_code: string; item_name: string; issued: Num; returned: Num; activity: Num; received: Num; value: Num }
-interface WipPreview { tenant_id: string; date: string; rows: WipRow[]; total: Num; posted: boolean; month_over: boolean }
+interface WipPreview { tenant_id: string; date: string; rows: WipRow[]; anomalies?: WipRow[]; total: Num; posted: boolean; month_over: boolean }
 interface WipRun { id: string; wip_date: string; total: Num; orders: number; entry_piece: string | null; reversal_piece: string | null; actor_name: string | null;
   stale: boolean; cancelled_at: string | null; cancel_reason: string | null; cancelled_by_name: string | null }
 
@@ -69,6 +69,12 @@ export function ProductionWip({ tenant, canPost }: { tenant: string; canPost: bo
           moneyColumn("activity", t("orders.activity"), r => r.activity), moneyColumn("received", t("orders.received"), r => r.received),
           moneyColumn("value", t("orders.wip.value"), r => r.value),
         ]} />}
+        {!!p.anomalies?.length && <section role="status" className="space-y-1 rounded-md border border-warning p-3 text-sm">
+          <h3 className="font-semibold">{t("orders.wip.negativeTitle", { count: p.anomalies.length })}</h3>
+          <p className="text-muted-foreground">{t("orders.wip.negativeHelp")}</p>
+          <ul className="space-y-1">{p.anomalies.map(r => <li key={r.order_id}>
+            {t("orders.wip.negativeRow", { number: r.number, item: `${r.item_code} · ${r.item_name}`, value: money(r.value) })}</li>)}</ul>
+        </section>}
       </>}
       {!!runs.data?.rows.length && <section className="space-y-1">
         <h3 className="font-semibold">{t("orders.wip.history")}</h3>

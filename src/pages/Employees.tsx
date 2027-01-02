@@ -30,7 +30,7 @@ import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS, type PaymentMethod } from "@/li
 import { useTableFeatures } from "@/hooks/use-table-features";
 import { PaginationBar } from "@/components/DataTableControls";
 import { tr } from "@/i18n";
-import { formatDate } from "@/lib/locale-format";
+import { localIsoDate, formatDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 export default function Employees() {
   // Charge le catalogue RH (suspend jusqu'au chargement) et rerend la page au changement de langue.
@@ -87,7 +87,7 @@ export default function Employees() {
     setEditing({
       matricule: "", first_name: "", last_name: "", email: "", phone: "",
       job_title: "", department: "", contract_type: "",
-      hire_date: new Date().toISOString().slice(0, 10),
+      hire_date: localIsoDate(),
       base_salary: 0, currency: payrollCurrency, status: numberSettings?.default_status ?? "",
     });
     setOpen(true);
@@ -138,9 +138,9 @@ export default function Employees() {
   const handleExportPdf = () => {
     if (!canExport) return;
     void exportToPDF({
-      filename: `annuaire-salaries-${new Date().toISOString().slice(0, 10)}`,
+      filename: `annuaire-salaries-${localIsoDate()}`,
       title: tr("hr:employees.annuaire_des_salaries"),
-      subtitle: tr("hr:employees.length_salarie_s_v", { length: filtered.length, v: formatDate(new Date().toISOString().slice(0, 10)) }),
+      subtitle: tr("hr:employees.length_salarie_s_v", { length: filtered.length, v: formatDate(localIsoDate()) }),
       columns: exportColumns.map((column) => ({ key: column.key, header: column.header })),
       rows: exportRows,
       orientation: "landscape",
@@ -165,7 +165,7 @@ export default function Employees() {
             placeholder={tr("hr:employees.rechercher")} value={q} onChange={(e) => { setQ(e.target.value); table.setPage(0); }}
             className="h-8 text-xs w-[220px] max-w-full"
           />
-        <ExportButtons pdf={false} label={tr("hr:employees.salaries")} rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${new Date().toISOString().slice(0, 10)}`} sheetName={tr("hr:employees.directory_sheet")} disabled={!canExport || isError} />
+        <ExportButtons pdf={false} label={tr("hr:employees.salaries")} rows={exportRows} columns={[...exportColumns]} filename={`annuaire-salaries-${localIsoDate()}`} sheetName={tr("hr:employees.directory_sheet")} disabled={!canExport || isError} />
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setImportOpen(true)}><Upload className="w-3 h-3" />{tr("hr:employees.importer_csv")}</Button>}
           {canCreate && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setUpdateImportOpen(true)}>{tr("hr:employees.mise_a_jour_csv")}</Button>}
           {perms.canCreateEmployeeMovement && selectedIds.length > 0 && <Button size="sm" variant="outline" className="h-8 text-xs gap-1" onClick={() => setBulkOpen(true)}><Layers className="w-3 h-3" />{tr("hr:employees.mouvement")}{selectedIds.length})</Button>}

@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 import { dateFr } from "@/lib/document-pdf";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 const message = (error: unknown) => error && typeof error === "object" && "message" in error && typeof error.message === "string" ? error.message : String(error);
 
 export function GlTransferModulePanel() {
@@ -56,7 +56,7 @@ function TransferContent({ module, actionOnly = false }: { module: TransferModul
   const workflow = useGlTransferWorkflow(module);
   const { data: access } = useMyAccess();
   const currency = useTenantCurrency();
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => localIsoDate());
   const [preview, setPreview] = useState<TransferPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<string | null>(null);

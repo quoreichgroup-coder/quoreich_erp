@@ -10,7 +10,7 @@ vi.mock("@/integrations/supabase/client", () => {
   return { supabase: { from: () => q } };
 });
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: "t-1" }) }));
-vi.mock("@/hooks/use-gl-books", () => ({ useGlDocumentSettings: () => ({ data: null }) }));
+vi.mock("@/hooks/use-gl-books", () => ({ useCurrentExercise: () => ({ data: { start_date: "2026-01-01", end_date: "2026-12-31" } }), useGlDocumentSettings: () => ({ data: null }) }));
 
 import { FinancialStatementPanel } from "@/components/FinancialStatementPanel";
 
@@ -24,7 +24,7 @@ describe("états financiers sans code en dur (V422)", () => {
   beforeEach(() => {
     mocks.apiGet.mockImplementation(async (url: string) => {
       if (url.endsWith("/report-layouts")) return layouts;
-      if (url.endsWith("/company")) return { currency: "XOF", fiscal_year_start: 1 };
+      if (url.endsWith("/company")) return { currency: "XOF" };
       if (url.includes("/count")) return 0;
       if (url.includes("/cash-flow-details")) return [{ line_code: "K8", account_code: "9999", account_name: "Compte non classé", side: "debit", amount: -40 }];
       if (url.includes("layout=FLUX_AUTRE")) return [{ line_code: "K8", label: "Non classé", line_order: 1, kind: "detail", amount: -40 }];

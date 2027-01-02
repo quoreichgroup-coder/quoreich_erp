@@ -21,7 +21,7 @@ import { rowButton, useAddress } from "@/hooks/use-address";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { useMemberName } from "@/hooks/use-member-name";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { useTreasuryAccountChoices } from "@/hooks/use-treasury-accounts";
 import { mayApproveProposal, PROPOSAL_STATUS, readBankAnswers, type PaymentProposal, type PaymentTransfer, type ProposalLine, type ProposalStatus, type TransferAnswer } from "@/lib/ap-payments";
 import { formatDate, formatNumber, localIsoDate } from "@/lib/locale-format";
 import { matchesText } from "@/lib/search-text";
@@ -46,7 +46,7 @@ export function PaymentProposals() {
   const canPay = (access?.permissions ?? []).includes("ap.pay");
   const query = usePaymentProposals();
   const rows = query.data ?? [];
-  const accounts = useTreasuryAccounts();
+  const accounts = useTreasuryAccountChoices();
   const bankName = (id: string) => accounts.data?.find((a) => a.id === id)?.name ?? "—";
   const [search, setSearch] = useState("");
   const [creating, setCreating] = useState(false);
@@ -84,7 +84,7 @@ function CreatePanel({ returnFocusRef, onClose }: { returnFocusRef: RefObject<HT
   const { t } = useTranslation("payables");
   const base = useBaseCurrency();
   const create = useCreateProposal();
-  const accounts = useTreasuryAccounts();
+  const accounts = useTreasuryAccountChoices();
   const { data: settings } = useAPGeneralSettings();
   const banks = (accounts.data ?? []).filter((a) => a.is_active && a.account_type === "bank");
   const today = localIsoDate();

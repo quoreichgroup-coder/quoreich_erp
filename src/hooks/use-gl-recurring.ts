@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,7 +37,7 @@ export function useRecurringEntries() {
     retry: false,
     queryFn: async (): Promise<RecurringEntry[]> => {
       if (isApiEnabled()) return apiGet<RecurringEntry[]>("/api/v1/gl/recurring-entries");
-      const { data, error } = await db.from("gl_recurring_entries").select("*").order("code");
+      const { data, error } = await readAll(db.from("gl_recurring_entries").select("*").order("code"));
       if (error) throw error;
       return data ?? [];
     },
@@ -51,9 +52,9 @@ export function useRecurringRuns() {
     retry: false,
     queryFn: async (): Promise<RecurringRun[]> => {
       if (isApiEnabled()) return apiGet<RecurringRun[]>("/api/v1/gl/recurring-runs");
-      const { data, error } = await db.from("gl_recurring_runs")
+      const { data, error } = await readAll(db.from("gl_recurring_runs")
         .select("*, template:gl_recurring_entries(code), entry:journal_entries!gl_recurring_runs_entry_id_fkey(piece_number), reversal:journal_entries!gl_recurring_runs_reversal_entry_id_fkey(piece_number)")
-        .order("run_date", { ascending: false }).limit(500);
+        .order("run_date", { ascending: false }));
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ ...r, code: r.template?.code, piece_number: r.entry?.piece_number ?? null,
         reversal_piece_number: r.reversal?.piece_number ?? null }));

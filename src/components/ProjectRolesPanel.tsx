@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 import { Table } from "@/components/ui/table";
 import { AuthorizationsPanel } from "@/components/AuthorizationsPanel";
 import { useId, useMemo, useState } from "react";
@@ -80,7 +80,7 @@ export function ProjectRolesPanel() {
   const exportAuditPDF = () => {
     if (!canExport) return;
     exportToPDF({
-      filename: `project-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `project-role-audit-${localIsoDate()}.pdf`,
       title: t("roles.audit_title", { module: t("roles.module_projects") }),
       subtitle: t("shared.lines", { count: filteredAudit.length }),
       columns: [
@@ -279,7 +279,7 @@ export function ProjectRolesPanel() {
                     { key: "role", header: t("roles.role") }, { key: "target_user", header: t("roles.target_user") },
                     { key: "reason", header: t("shared.reason") },
                   ],
-                  `project-role-audit-${new Date().toISOString().slice(0, 10)}`,
+                  `project-role-audit-${localIsoDate()}`,
                 );
               }}
             >

@@ -17,7 +17,7 @@ import { useTenantProfiles } from "@/hooks/use-rbac-data";
 import { TREASURY_ROLE_LABELS, type TreasuryRole, actionTooltip, canDo } from "@/lib/treasury-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { tr } from "@/i18n";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 
 const PAGE_SIZE = 15;
 
@@ -223,7 +223,7 @@ export function TreasuryRolesPanel() {
                     { key: "role", header: tr("treasury:common.role") }, { key: "target_user", header: tr("treasury:roles.target") },
                     { key: "comment", header: tr("treasury:common.comment") },
                   ],
-                  `treasury-role-audit-${new Date().toISOString().slice(0, 10)}`,
+                  `treasury-role-audit-${localIsoDate()}`,
                 );
               }}
             >

@@ -68,7 +68,7 @@ test("maintenance : Mes travaux, démarrer, terminer, clôture technique propos�
     d = page.getByRole("dialog");
     await d.getByRole("button", { name: "Ajouter une opération" }).click();
     await d.getByLabel("Opération 1").fill("Remplacer la garniture");
-    await d.getByLabel("Heures prévues 1").fill("2");
+    await d.getByLabel("Heures prévues 1", { exact: true }).fill("2");
     const personne = d.getByLabel("Personne (op. 1)");
     await personne.selectOption({ label: await personne.locator("option", { hasText: "(Moi)" }).innerText() });
     await d.getByRole("button", { name: "Enregistrer" }).click();

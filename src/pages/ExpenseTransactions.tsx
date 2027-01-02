@@ -6,9 +6,10 @@ import { LedgerList, amount, day, text } from "@/components/ledger-grid";
 import { EntryLink } from "@/components/AssetLedgerTabs";
 import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useMemo, useState } from "react";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { ExpenseCancelDialog } from "@/components/ExpenseLedgerPanels";
 import { useSearchParams } from "react-router-dom";
 import { PageShell } from "@/components/PageShell";
@@ -35,8 +36,8 @@ import {
   useAttachReceipt, openReceipt, RATE_UNIT, useCancelExpensePayment, useReopenExpense, useCancelExpenseAdvance, useCancelAdvanceRefund, fetchDefaultPostingDate,
   type ExpenseAdvance, type ExpenseLine, type ExpenseReport,
 } from "@/hooks/use-expenses";
-import { useProjects } from "@/hooks/use-projects";
-import { EXPENSE_STATUS, convert, policyIssues, splitTtc } from "@/lib/expenses";
+import { useProjectChoices } from "@/hooks/use-projects";
+import { EXPENSE_STATUS, NO_TAX, convert, effectiveTaxCode, mayDecide, policyIssues, splitTtc } from "@/lib/expenses";
 import { moduleRpc } from "@/api/rpc";
 
 /*
@@ -45,7 +46,7 @@ import { moduleRpc } from "@/api/rpc";
  * qui applique droits, niveaux, séparation des tâches et période ouverte.
  */
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const num = (s: string) => Number(String(s).replace(/\s/g, "").replace(",", ".")) || 0;
 const who = (r: ExpenseReport) => (r.employee ? `${r.employee.first_name} ${r.employee.last_name}` : "—");
 const reportId = (r: ExpenseReport) => r.id;
@@ -64,18 +65,18 @@ function usePerms() {
 
 type LineForm = { kind: "expense" | "rate"; expense_date: string; category_id: string; rate_id: string; quantity: string; description: string; merchant: string;
   receipt_ref: string; amount: string; tax_code_id: string; currency: string; exchange_rate: string; project_id: string };
-const BASE_CURRENCY = "XOF";
-const emptyLine = (): LineForm => ({ kind: "expense", expense_date: today(), category_id: "", rate_id: "", quantity: "", description: "", merchant: "", receipt_ref: "",
-  amount: "", tax_code_id: "", currency: BASE_CURRENCY, exchange_rate: "", project_id: "" });
+const emptyLine = (base: string): LineForm => ({ kind: "expense", expense_date: today(), category_id: "", rate_id: "", quantity: "", description: "", merchant: "", receipt_ref: "",
+  amount: "", tax_code_id: "", currency: base, exchange_rate: "", project_id: "" });
 
 function ExpenseDialog({ report, onClose }: { report: ExpenseReport | null; onClose: () => void }) {
   useTranslation("expenses");
+  const base = useTenantCurrency();
   const { data: employees = [] } = useEmployeesForExpenses();
   const { data: categories = [] } = useExpenseCategories();
   const { data: rates = [] } = useExpenseRates();
   const { data: settings = null } = useExpenseSettings();
   const { data: taxes = [] } = useTaxCodes();
-  const { data: projects = [] } = useProjects();
+  const { data: projects = [] } = useProjectChoices();
   const save = useSaveExpenseDraft();
   const submit = useSubmitExpense();
   const [head, setHead] = useState({
@@ -84,15 +85,15 @@ function ExpenseDialog({ report, onClose }: { report: ExpenseReport | null; onCl
   const [lines, setLines] = useState<LineForm[]>(report?.lines.length ? report.lines.map((l) => ({
     kind: l.rate_id ? "rate" : "expense", expense_date: l.expense_date, category_id: l.category_id ?? "", rate_id: l.rate_id ?? "", quantity: l.quantity == null ? "" : String(l.quantity),
     description: l.description ?? "", merchant: l.merchant ?? "", receipt_ref: l.receipt_ref ?? "",
-    amount: String(l.original_amount ?? l.amount), tax_code_id: l.tax_code_id ?? "", currency: l.original_currency ?? BASE_CURRENCY,
-    exchange_rate: l.exchange_rate == null ? "" : String(l.exchange_rate), project_id: l.project_id ?? "" })) : [emptyLine()]);
+    amount: String(l.original_amount ?? l.amount), tax_code_id: l.no_tax ? NO_TAX : l.tax_code_id ?? "", currency: l.original_currency ?? base,
+    exchange_rate: l.exchange_rate == null ? "" : String(l.exchange_rate), project_id: l.project_id ?? "" })) : [emptyLine(base)]);
   const activeCats = categories.filter((c) => c.is_active || lines.some((l) => l.category_id === c.id));
   const activeRates = rates.filter((r) => r.is_active || lines.some((l) => l.rate_id === r.id));
   const activeProjects = projects.filter((p) => p.status === "active" || lines.some((l) => l.project_id === p.id));
   const rateOf = (id: string) => rates.find((r) => r.id === id);
   const taxRate = (id: string) => taxes.find((t) => t.id === id)?.rate ?? 0;
-  const effectiveTax = (l: LineForm) => (l.kind === "rate" ? "" : l.tax_code_id || categories.find((c) => c.id === l.category_id)?.default_tax_code_id || "");
-  const foreign = (l: LineForm) => l.kind === "expense" && l.currency.trim().toUpperCase() !== BASE_CURRENCY;
+  const effectiveTax = (l: LineForm) => (l.kind === "rate" ? "" : effectiveTaxCode(l.tax_code_id, categories.find((c) => c.id === l.category_id)?.default_tax_code_id));
+  const foreign = (l: LineForm) => l.kind === "expense" && l.currency.trim().toUpperCase() !== base;
   /** Montant de la ligne dans la devise de la société (barème × quantité, contre-valeur, ou TTC saisi). */
   const amountOf = (l: LineForm) => l.kind === "rate" ? convert(num(l.quantity), rateOf(l.rate_id)?.rate ?? 0)
     : foreign(l) ? convert(num(l.amount), num(l.exchange_rate)) : num(l.amount);
@@ -107,7 +108,7 @@ function ExpenseDialog({ report, onClose }: { report: ExpenseReport | null; onCl
     id: report?.id, employee_id: head.employee_id, purpose: head.purpose, period_start: head.period_start || null, period_end: head.period_end || null, notes: head.notes || null,
     lines: lines.filter((l) => amountOf(l) > 0).map((l, i): Omit<ExpenseLine, "id" | "net_amount" | "tax_amount"> => ({ line_no: i + 1, expense_date: l.expense_date,
       category_id: l.kind === "rate" ? rateOf(l.rate_id)?.category_id ?? null : l.category_id || null, description: l.description.trim(), merchant: l.merchant.trim() || null,
-      receipt_ref: l.receipt_ref.trim() || null, amount: amountOf(l), tax_code_id: l.kind === "rate" ? null : l.tax_code_id || null, project_id: l.project_id || null,
+      receipt_ref: l.receipt_ref.trim() || null, amount: amountOf(l), tax_code_id: l.kind === "rate" || l.tax_code_id === NO_TAX ? null : l.tax_code_id || null, no_tax: l.kind !== "rate" && l.tax_code_id === NO_TAX, project_id: l.project_id || null,
       rate_id: l.kind === "rate" ? l.rate_id || null : null, quantity: l.kind === "rate" ? num(l.quantity) : null,
       original_currency: foreign(l) ? l.currency.trim().toUpperCase() : null, original_amount: foreign(l) ? num(l.amount) : null, exchange_rate: foreign(l) ? num(l.exchange_rate) : null })),
   });
@@ -169,22 +170,23 @@ function ExpenseDialog({ report, onClose }: { report: ExpenseReport | null; onCl
                   <div className="space-y-1"><label className="text-[11px] text-muted-foreground" htmlFor={`ndf-tax-${i}`}>{tr("expenses:shared.vat_code")}</label>
                     <select id={`ndf-tax-${i}`} aria-label={tr("expenses:transactions.vat_code_aria", { n: i + 1 })} className={`${sel} w-full`} value={l.tax_code_id} onChange={(e) => set(i, "tax_code_id", e.target.value)}>
                       <option value="">{categories.find((c) => c.id === l.category_id)?.default_tax_code_id ? tr("expenses:transactions.tax_from_category") : tr("expenses:transactions.tax_none")}</option>
+                      {(l.tax_code_id === NO_TAX || categories.find((c) => c.id === l.category_id)?.default_tax_code_id) && <option value={NO_TAX}>{tr("expenses:transactions.tax_none")}</option>}
                       {taxes.filter((t) => t.active).map((t) => <option key={t.id} value={t.id}>{t.code} ({fmt(t.rate)} %)</option>)}</select></div>
                   <div className="space-y-1"><label className="text-[11px] text-muted-foreground" htmlFor={`ndf-cur-${i}`}>{tr("expenses:transactions.currency")}</label>
                     <Input id={`ndf-cur-${i}`} aria-label={tr("expenses:transactions.currency_aria", { n: i + 1 })} maxLength={3} className="h-8 text-xs uppercase" value={l.currency} onChange={(e) => set(i, "currency", e.target.value.toUpperCase())} /></div>
-                  {foreign(l) && <div className="space-y-1"><label className="text-[11px] text-muted-foreground" htmlFor={`ndf-fx-${i}`}>{tr("expenses:transactions.fx_label", { currency: l.currency.toUpperCase(), base: BASE_CURRENCY })}</label>
+                  {foreign(l) && <div className="space-y-1"><label className="text-[11px] text-muted-foreground" htmlFor={`ndf-fx-${i}`}>{tr("expenses:transactions.fx_label", { currency: l.currency.toUpperCase(), base: base })}</label>
                     <Input id={`ndf-fx-${i}`} aria-label={tr("expenses:transactions.fx_aria", { n: i + 1 })} inputMode="decimal" className="h-8 text-xs text-right" value={l.exchange_rate} onChange={(e) => set(i, "exchange_rate", e.target.value)} /></div>}
                 </>}
                 <div className="space-y-1"><label className="text-[11px] text-muted-foreground" htmlFor={`ndf-project-${i}`}>{tr("expenses:transactions.project")}</label>
                   <select id={`ndf-project-${i}`} aria-label={tr("expenses:transactions.project_aria", { n: i + 1 })} className={`${sel} w-full`} value={l.project_id} onChange={(e) => set(i, "project_id", e.target.value)}>
                     <option value="">—</option>{activeProjects.map((p) => <option key={p.id} value={p.id}>{p.project_code} — {p.name}</option>)}</select></div>
-                <div className="text-xs text-right tabular-nums" data-testid="expense-line-amount">{fmt(a)} {BASE_CURRENCY}{x.tax ? tr("expenses:transactions.line_vat", { amount: fmt(x.tax) }) : ""}</div>
+                <div className="text-xs text-right tabular-nums" data-testid="expense-line-amount">{fmt(a)} {base}{x.tax ? tr("expenses:transactions.line_vat", { amount: fmt(x.tax) }) : ""}</div>
                 <div className="text-right"><Button size="icon" variant="ghost" className="h-8 w-8" aria-label={tr("expenses:transactions.remove_line", { n: i + 1 })} disabled={lines.length <= 1}
                   onClick={() => setLines(lines.filter((_, j) => j !== i))}><Trash2 className="w-3.5 h-3.5" /></Button></div>
               </div>
             );
           })}
-          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setLines([...lines, emptyLine()])}><Plus className="w-3.5 h-3.5" /> {tr("expenses:transactions.add_line")}</Button>
+          <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={() => setLines([...lines, emptyLine(base)])}><Plus className="w-3.5 h-3.5" /> {tr("expenses:transactions.add_line")}</Button>
         </section>
         <section aria-label={tr("expenses:transactions.section_footer")} className="ml-auto w-full max-w-xs space-y-1 text-xs" data-testid="expense-footer">
           <div className="flex justify-between"><span className="text-muted-foreground">{tr("expenses:shared.total_ht")}</span><span className="tabular-nums">{fmt(totals.net)}</span></div>
@@ -225,8 +227,7 @@ function ExpenseView({ report, onClose, onEdit }: { report: ExpenseReport; onClo
   const mine = report.created_by === user?.id;
   const canEdit = ["draft", "rejected"].includes(report.status) && (mine || perms.manage);
   const pending = report.approvals.find((a) => a.status === "pending");
-  const decidedByMe = report.approvals.some((a) => a.status === "approved" && a.decided_by === user?.id);
-  const canDecide = report.status === "submitted" && !!pending && !mine && !decidedByMe && perms.approve(pending.level_order);
+  const canDecide = report.status === "submitted" && !!pending && mayDecide(report, user?.id) && perms.approve(pending.level_order);
   const st = EXPENSE_STATUS[report.status];
   const catName = new Map(categories.map((c) => [c.id, c.name]));
   const attach = useAttachReceipt();
@@ -283,7 +284,7 @@ function ExpenseView({ report, onClose, onEdit }: { report: ExpenseReport; onClo
           <BudgetOverrideAction docType="NDF" doc={report} editable={["draft", "rejected"].includes(report.status)} />
           {["submitted", "rejected"].includes(report.status) && (mine || perms.manage) && <Button size="sm" variant="ghost" disabled={cancel.isPending}
             onClick={async () => { const r = (await appPrompt(tr("expenses:transactions.cancel_reason_prompt"))); if (r && r.trim()) cancel.mutate({ id: report.id, reason: r.trim() }, { onSuccess: onClose }); }}>{tr("expenses:transactions.cancel_report")}</Button>}
-          {report.status === "submitted" && pending && <span className="text-xs text-muted-foreground" data-testid="expense-level">{pending.level_label}{mine ? tr("expenses:transactions.you_are_author") : ""}</span>}
+          {report.status === "submitted" && pending && <span className="text-xs text-muted-foreground" data-testid="expense-level">{pending.level_label}{mine ? tr("expenses:transactions.you_are_author") : user?.id && report.edited_by?.includes(user.id) ? tr("expenses:transactions.you_edited") : ""}</span>}
           {canDecide && <>
             <Button size="sm" className="bg-success hover:bg-success/90" disabled={decide.isPending} onClick={() => decide.mutate({ approval: pending!.id, approve: true }, { onSuccess: onClose })}>{tr("expenses:transactions.approve")}</Button>
             <Button size="sm" variant="ghost" className="text-destructive" disabled={decide.isPending}
@@ -341,7 +342,7 @@ export default function ExpenseTransactions() {
 
   const toApprove = reports.filter((r) => {
     const p = r.approvals.find((a) => a.status === "pending");
-    return r.status === "submitted" && p && r.created_by !== user?.id && !r.approvals.some((a) => a.status === "approved" && a.decided_by === user?.id) && perms.approve(p.level_order);
+    return r.status === "submitted" && p && mayDecide(r, user?.id) && perms.approve(p.level_order);
   });
   const toPost = reports.filter((r) => r.status === "approved" || r.status === "posted");
   const list = tab === "approvals" ? toApprove : tab === "posting" ? toPost : reports;

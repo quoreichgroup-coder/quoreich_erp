@@ -53,6 +53,9 @@ public class PilotageController {
     ObjectNode o = node();
     o.set("ar", t.get("ar"));
     o.set("ap", t.get("ap"));
+    o.set("cash", t.get("cash"));
+    o.set("sales", t.get("sales"));
+    o.set("purchases", t.get("purchases"));
     ArrayNode receipts = o.putArray("arPayments");
     ArrayNode payments = o.putArray("apPayments");
     for (JsonNode p : t.get("payments")) {
@@ -96,7 +99,7 @@ public class PilotageController {
   public JsonNode upcoming() {
     return sql.list("SELECT i.invoice_id AS id, i.installment_no, i.invoice_number, i.due_date, i.amount AS total, i.settled AS amount_paid,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = i.supplier_id) x) AS supplier"
-        + " FROM public.ap_installment_status i WHERE i.status <> 'paid' AND i.outstanding > 0 AND i.due_date >= CURRENT_DATE ORDER BY i.due_date LIMIT 5");
+        + " FROM public.ap_installment_status i WHERE i.approval_status = 'approved' AND i.status NOT IN ('paid', 'cancelled') AND i.outstanding > 0 AND i.due_date >= CURRENT_DATE ORDER BY i.due_date LIMIT 5");
   }
 
   @GetMapping("/cfo")
@@ -123,8 +126,10 @@ public class PilotageController {
       case "ap" -> "ap_invoices";
       default -> throw new ApiRefusal(404, "Type inconnu : " + kind);
     };
+    // Une créance est une facture émise, une dette une facture approuvée : mêmes règles que pilotage_totals.
+    String due = "ar".equals(kind) ? "status NOT IN ('draft', 'paid', 'cancelled')" : "approval_status = 'approved' AND status NOT IN ('paid', 'cancelled')";
     return sql.list("SELECT id, invoice_number, invoice_date, due_date, total, amount_paid, status FROM public." + table
-        + " WHERE status <> 'paid' AND due_date < CURRENT_DATE AND (?::date IS NULL OR due_date >= ?::date) AND (?::date IS NULL OR due_date <= ?::date)"
+        + " WHERE " + due + " AND due_date < CURRENT_DATE AND (?::date IS NULL OR due_date >= ?::date) AND (?::date IS NULL OR due_date <= ?::date)"
         + " ORDER BY due_date " + (ascending ? "ASC" : "DESC"), from, from, to, to);
   }
 }

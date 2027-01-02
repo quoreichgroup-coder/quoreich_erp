@@ -8,7 +8,7 @@ import { dateFr } from "@/lib/document-pdf";
 import { Attachments } from "@/components/Attachments";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 const MOVEMENT_STATUS: Record<string, string> = { get pending() { return tr("hr:employee_movement_dialog.en_attente_d_approbation"); }, get approved() { return tr("hr:employee_movement_dialog.approuve"); }, get rejected() { return tr("hr:employee_movement_dialog.rejete"); } };
 const FIELD_LABELS: Record<string, string> = {
   get base_salary() { return tr("hr:employee_movement_dialog.salaire_de_base"); }, get job_title() { return tr("hr:employee_movement_dialog.poste"); }, get department() { return tr("hr:employee_movement_dialog.service"); }, get contract_type() { return tr("hr:employee_movement_dialog.contrat"); }, status: "Statut",
@@ -40,7 +40,7 @@ export function EmployeeMovementDialog({ employee, open, onOpenChange, canCreate
     return ref?.label ?? String(code);
   };
   const [movementType, setMovementType] = useState("");
-  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().slice(0, 10));
+  const [effectiveDate, setEffectiveDate] = useState(localIsoDate());
   const selectedType = (references.data ?? []).find(r => r.kind === "movement_type" && r.code === movementType);
   const statusOptions = selectedType?.bulk_action_field === "status" ? selectedType.bulk_action_options ?? [] : [];
   const referenceOptions = (kind: string) => (references.data ?? []).filter(r => r.kind === kind && r.active).map(r => ({value:r.code,label:r.label}));

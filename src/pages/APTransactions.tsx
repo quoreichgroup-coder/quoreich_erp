@@ -57,7 +57,7 @@ import { apDueDate, isPristineAPLines, apTermsDate, resolveTermsDateBasis, TERMS
 import { useTenantId } from "@/hooks/use-tenant";
 import { CommercialLinesEditor, CommercialTotals, toSalesLines } from "@/components/CommercialLinesEditor";
 import { multiplyDecimalText } from "@/lib/decimal-text";
-import { formatDecimalText, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDecimalText, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
@@ -89,7 +89,7 @@ import { apiDelete, apiGet, apiPost, isApiEnabled } from "@/api/client";
 const LINK = "h-auto min-h-11 max-w-full justify-start whitespace-normal break-words p-0 text-left font-medium md:min-h-0";
 const Loading = () => <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />;
 const fmt = (n: number) => formatNumber(n);
-const todayIso = () => new Date().toISOString().slice(0, 10);
+const todayIso = () => localIsoDate();
 
 
 /* ──────── CREATE INVOICE DIALOG ──────── */
@@ -120,7 +120,7 @@ function CreateInvoiceDialog({ open, onClose, edit, batchId, returnFocusRef }: {
     supplier_id: edit?.supplier_id ?? "",
     po_id: (edit as any)?.po_id ?? "",
     invoice_number: edit?.invoice_number ?? "",
-    invoice_date: edit?.invoice_date ?? new Date().toISOString().split("T")[0],
+    invoice_date: edit?.invoice_date ?? localIsoDate(),
     control_total: String(edit?.control_total_text ?? (edit as any)?.control_total ?? ""),
     withholding_rate_id: (edit as any)?.withholding_rate_id ?? "",
     posting_date: (edit as any)?.posting_date ?? "",
@@ -610,11 +610,11 @@ function SupplierCreditsTab({ view }: { view: "advances" | "credit-notes" }) {
   return (
     <div className="space-y-3">
       {view === "advances"
-        ? <SupplierAdvancesList onRefund={can("ap.refund") ? (a, el) => open({ kind: "advance", id: a.id, number: a.advance_number, supplier_id: a.supplier_id, supplier_name: a.supplier_name ?? "", date: a.paid_date, available: Number(a.available) }, el) : undefined} />
+        ? <SupplierAdvancesList onRefund={can("ap.refund") ? (a, el) => open({ kind: "advance", id: a.id, number: a.advance_number, supplier_id: a.supplier_id, supplier_name: a.supplier_name ?? "", date: a.paid_date, available: Number(a.available), currency: a.currency, exchange_rate: a.exchange_rate }, el) : undefined} />
         : <>
           {can("ap.credit_note") && <div className="flex justify-end"><Button size="sm" className="text-xs max-sm:min-h-11" onClick={(e) => { trigger.current = e.currentTarget; setDirect(true); }}>{tr("payables:credits.direct")}</Button></div>}
           <APCreditNotesList onRefund={can("ap.refund") ? (c, el) => open({ kind: "credit_note", id: c.id, number: c.credit_note_number, supplier_id: c.supplier_id, supplier_name: c.supplier_name, date: c.credit_date,
-            available: Math.round((c.total - c.amount_allocated - c.amount_refunded) * 100) / 100 }, el) : undefined} />
+            available: Math.round((c.total - c.amount_allocated - c.amount_refunded) * 100) / 100, currency: c.currency, exchange_rate: c.exchange_rate }, el) : undefined} />
         </>}
       {refund && <RefundSupplierCreditDialog credit={refund} onClose={() => setRefund(null)} returnFocusRef={trigger} />}
       {direct && <SupplierCreditNoteDialog onClose={() => setDirect(false)} returnFocusRef={trigger} />}
@@ -641,8 +641,8 @@ function PaymentsTab({ onOpenInvoice }: { onOpenInvoice: (invoiceId: string, tri
   // Annulation d'un paiement : contre-passation motivée (V42, droit ap.reverse_payment).
   const reverse = useMutation({
     mutationFn: async ({ id, motif }: { id: string; motif: string }) => {
-      if (isApiEnabled()) { await apiPost(`/api/v1/ap/payments/${id}/reversal`, { reason: motif, reversal_date: new Date().toISOString().split("T")[0] }); return; }
-      const { error } = await (supabase as any).rpc("reverse_settlement", { _payment_id: id, _reason: motif, _reversal_date: new Date().toISOString().split("T")[0] });
+      if (isApiEnabled()) { await apiPost(`/api/v1/ap/payments/${id}/reversal`, { reason: motif, reversal_date: localIsoDate() }); return; }
+      const { error } = await (supabase as any).rpc("reverse_settlement", { _payment_id: id, _reason: motif, _reversal_date: localIsoDate() });
       if (error) throw error;
     },
     onSuccess: () => {

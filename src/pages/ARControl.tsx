@@ -27,7 +27,7 @@ import {
 } from "@/hooks/use-ar-data";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDateTime, formatMonth, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime, formatMonth, formatNumber } from "@/lib/locale-format";
 import { ARDunningPanel } from "@/components/ARDunningPanel";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTenantProfiles } from "@/hooks/use-rbac-data";
@@ -84,7 +84,7 @@ export default function ARControl() {
   const highRiskCount = exposures.filter(c => c.risk_score >= 80).length;
   const totalExposure = exposures.reduce((s, c) => s + c.outstanding, 0);
   // L'encours engage aussi les factures datées après aujourd'hui ; la balance âgée s'arrête au jour. L'écart se dit.
-  const { data: position } = useARAgingAt(new Date().toISOString().slice(0, 10));
+  const { data: position } = useARAgingAt(localIsoDate());
   const futureExposure = position && exposures.length ? totalExposure - position.reduce((s, d) => s + Number(d.outstanding), 0) : 0;
 
   const segmentPieData = useMemo(() => {
@@ -312,7 +312,7 @@ export default function ARControl() {
 }
 
 function PeriodLockCreate() {
-  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = useState(localIsoDate().slice(0, 7));
   const toggle = useTogglePeriodLock();
   return (
     <div className="flex flex-wrap gap-2 items-center">

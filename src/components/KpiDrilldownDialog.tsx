@@ -31,7 +31,8 @@ export function KpiDrilldownDialog({
   useTranslation("pilotage");
   const total = kpiKey ? rows.reduce((s, r) => s + Number(r[kpiKey] ?? 0), 0) : 0;
   const currencies = Array.from(new Set(rows.map((r) => r.currency)));
-  const ccy = currencies.length === 1 ? currencies[0] : "MIX";
+  // Des montants de devises différentes ne s'additionnent pas : ni total ni part.
+  const mixed = isMoney && currencies.length > 1;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -65,18 +66,19 @@ export function KpiDrilldownDialog({
                         {fmt(v, r.currency, isMoney)}
                       </TableCell>
                       <TableCell className="text-right tabular-nums text-muted-foreground">
-                        {pct.toFixed(1)}%
+                        {mixed ? "—" : `${pct.toFixed(1)}%`}
                       </TableCell>
                     </TableRow>
                   );
                 })}
                 <TableRow className="bg-muted/40 font-semibold">
                   <TableCell colSpan={2}>{tr("pilotage:shared.consolidated_total")}</TableCell>
-                  <TableCell className="text-right tabular-nums">{fmt(total, ccy, isMoney)}</TableCell>
-                  <TableCell className="text-right">100%</TableCell>
+                  <TableCell className="text-right tabular-nums">{mixed ? "—" : fmt(total, currencies[0] ?? "", isMoney)}</TableCell>
+                  <TableCell className="text-right">{mixed ? "—" : "100%"}</TableCell>
                 </TableRow>
               </TableBody>
             </Table>
+            {mixed && <p className="mt-2 text-xs text-muted-foreground">{tr("pilotage:shared.mixed_currencies")}</p>}
           </div>
         )}
       </DialogContent>

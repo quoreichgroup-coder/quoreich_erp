@@ -1,4 +1,11 @@
 {
+  "fiscal_notice": {
+    "none_today": "No fiscal year covers today’s date: documents dated today are refused. Create and open the fiscal year.",
+    "not_open": "Fiscal year {{code}} is not open: documents dated today are refused.",
+    "ending_missing": "Fiscal year {{code}} ends on {{date}} and the next one does not exist. Create and open it before that date.",
+    "ending_not_open": "Fiscal year {{code}} ends on {{date}} and the next one is not open. Open it before that date.",
+    "action": "Open the fiscal calendar"
+  },
   "fiscal_year_status": {
     "not_open": "Not open",
     "open": "Open",
@@ -754,6 +761,7 @@
     "available": "Available: {{quantity}}",
     "cancel": "Cancel",
     "confirm": "Save",
+    "scrapRight": "Scrapping also requires the “Adjust stock” right.",
     "saved": "Stock type changed"
   },
   "inventoryBinCount": {

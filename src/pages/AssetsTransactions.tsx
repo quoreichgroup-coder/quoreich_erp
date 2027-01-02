@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { GlTransferAction } from "@/components/GlTransferPanel";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -83,7 +84,7 @@ function AssetsTransactionsContent() {
   const reverseTrigger = useRef<HTMLButtonElement | null>(null);
   const [reverseOpen, setReverseOpen] = useState(false);
   const [reversalReason, setReversalReason] = useState("");
-  const [period, setPeriod] = usePersistentState<string>("fa-tx:period", new Date().toISOString().slice(0, 7));
+  const [period, setPeriod] = usePersistentState<string>("fa-tx:period", localIsoDate().slice(0, 7));
   const [dateFrom, setDateFrom] = usePersistentState<string>("fa-tx:dateFrom", "");
   const [dateTo, setDateTo] = usePersistentState<string>("fa-tx:dateTo", "");
   const [status, setStatus] = usePersistentState<string>("fa-tx:status", "all");
@@ -160,7 +161,7 @@ function AssetsTransactionsContent() {
         { key: "Montant", header: t("transactions.col_amount_currency", { currency }) },
         { key: "Statut", header: t("transactions.col_status") },
       ],
-      `assets-transactions-${new Date().toISOString().slice(0, 10)}`,
+      `assets-transactions-${localIsoDate()}`,
     );
   };
 

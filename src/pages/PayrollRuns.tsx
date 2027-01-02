@@ -32,7 +32,7 @@ import { validatePayrollRunInput } from "@/lib/hr-periods";
 import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
-import { formatDate } from "@/lib/locale-format";
+import { localIsoDate, formatDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const STATUS_STYLES: Record<string, string> = {
   draft:    "bg-muted text-muted-foreground border-muted",
@@ -99,9 +99,9 @@ export default function PayrollRuns() {
   const handleExportPdf = () => {
     if (!canExport) return;
     void exportToPDF({
-      filename: `cycles-paie-${new Date().toISOString().slice(0, 10)}`,
+      filename: `cycles-paie-${localIsoDate()}`,
       title: tr("hr:payroll_runs.cycles_de_paie"),
-      subtitle: tr("hr:payroll_runs.filtres_appliques_length_cycle_s_v", { length: filtered.length, v: formatDate(new Date().toISOString().slice(0, 10)) }),
+      subtitle: tr("hr:payroll_runs.filtres_appliques_length_cycle_s_v", { length: filtered.length, v: formatDate(localIsoDate()) }),
       columns: exportColumns.map((column) => ({ key: column.key, header: column.header })),
       rows: exportRows,
     });
@@ -129,7 +129,7 @@ export default function PayrollRuns() {
         </span>} />
         <div className="flex items-center gap-2 flex-wrap">
           <CreateRunButton open={createOpen} onOpenChange={setCreateOpen} disabled={!canCreate} tip={createTip} />
-          <ExportButtons pdf={false} label={tr("hr:payroll_runs.cycles")} rows={exportRows} columns={[...exportColumns]} filename={`cycles-paie-${new Date().toISOString().slice(0, 10)}`} sheetName="Cycles de paie" disabled={!canExport || kpis.isError} />
+          <ExportButtons pdf={false} label={tr("hr:payroll_runs.cycles")} rows={exportRows} columns={[...exportColumns]} filename={`cycles-paie-${localIsoDate()}`} sheetName="Cycles de paie" disabled={!canExport || kpis.isError} />
           <Button variant="outline" size="sm" className="h-8 text-xs gap-1" disabled={!canExport || filtered.length === 0 || kpis.isError} aria-label={exportTip} title={exportTip} onClick={handleExportPdf}>
             {canExport ? <FileText className="w-3 h-3" /> : <Lock className="w-3 h-3" />} PDF
           </Button>
@@ -244,7 +244,7 @@ function CreateRunButton({
   const today = new Date();
   const defaultPeriod = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   const [period, setPeriod] = useState(defaultPeriod);
-  const [payDate, setPayDate] = useState(today.toISOString().slice(0, 10));
+  const [payDate, setPayDate] = useState(localIsoDate(today));
   const inputError = validatePayrollRunInput(period, payDate);
 
   return (

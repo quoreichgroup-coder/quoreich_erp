@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useEffect } from "react";
 import { tr } from "@/i18n";
 import { Label } from "@/components/ui/label";
-import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { useTreasuryAccountChoices } from "@/hooks/use-treasury-accounts";
 import { accountsForMethod, defaultAccountFor, KIND_LABEL, kindForMethod } from "@/lib/treasury-accounts";
 
 /*
@@ -12,7 +12,7 @@ import { accountsForMethod, defaultAccountFor, KIND_LABEL, kindForMethod } from 
  */
 export function TreasuryAccountSelect({ id, method, value, onChange }: { id: string; method: string; value: string; onChange: (v: string) => void }) {
   useTranslation("treasury", { useSuspense: false });
-  const { data: accounts = [], isPending } = useTreasuryAccounts();
+  const { data: accounts = [], isPending } = useTreasuryAccountChoices();
   const list = accountsForMethod(accounts, method);
   const fallback = defaultAccountFor(accounts, method);
   // Changement de mode : le compte par défaut du nouveau type.

@@ -15,7 +15,7 @@ import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { agingBySupplier, agingLabels, agingTotals, DEFAULT_AGING_LIMITS } from "@/lib/ap-aging";
 import { daysPayableOutstanding, overdueSuppliers, paidByMonth, payablesSummary } from "@/lib/ap-dashboard";
 import { DSO_DAYS } from "@/lib/ar-aging";
-import { formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const fmt = (n: number) => formatNumber(Number(n || 0));
@@ -24,7 +24,7 @@ const L = (key: string, values?: Record<string, unknown>) => tr(`payables:dashbo
 export default function AccountsPayable() {
   const { i18n } = useTranslation(["payables", "receivables"]);
   const base = useBaseCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const aging = useAPAging(today);
   const invoicesQuery = useAPInvoices();
   const paymentsQuery = useAPPayments();

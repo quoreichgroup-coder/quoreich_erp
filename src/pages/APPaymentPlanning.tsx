@@ -12,7 +12,7 @@ import { SettlementDialog } from "@/components/SettlementDialog";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { Wallet, Calendar, TrendingDown, Shield } from "lucide-react";
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from "recharts";
 import { useAPInvoices, useAPPaymentMethods, useSuppliers } from "@/hooks/use-ap-data";
@@ -35,7 +35,7 @@ const STATE_BADGE: Record<DueState, string> = { overdue: "error", week: "warning
 export default function APPaymentPlanning() {
   useTranslation(["payables", "maintenance"]);
   const base = useBaseCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const { data: invoices = [], ...invoicesQuery } = useAPInvoices();
   const installments = useOpenInstallments();
   const isPending = installments.isPending || invoicesQuery.isPending;

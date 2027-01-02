@@ -20,11 +20,9 @@ import {
 import { useCfoCockpit } from "@/hooks/use-cfo-cockpit";
 import { AgingDrilldownDialog, type AgingKind } from "@/components/AgingDrilldownDialog";
 import { formatNumber } from "@/lib/locale-format";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-
-const fmt = (v: number) =>
-  formatNumber(v, { maximumFractionDigits: 0 }) + " XOF";
 
 function Kpi({
   label,
@@ -67,6 +65,8 @@ function Kpi({
 export default function CfoCockpit() {
   useTranslation("pilotage");
   const { data, isLoading, refetch, isFetching } = useCfoCockpit();
+  const currency = useTenantCurrency();
+  const fmt = (v: number) => `${formatNumber(v, { maximumFractionDigits: 0 })} ${currency}`;
   const [drill, setDrill] = useState<AgingKind | null>(null);
 
   return (
@@ -95,7 +95,8 @@ export default function CfoCockpit() {
                 label={tr("pilotage:cockpit.cash_available")}
                 value={fmt(data.cashOnHand)}
                 icon={Wallet}
-                tone="positive"
+                tone={data.cashOnHand >= 0 ? "positive" : "negative"}
+                hint={data.cashUnvalued > 0 ? tr("pilotage:shared.cash_unvalued", { count: data.cashUnvalued }) : undefined}
                 to="/treasury"
               />
               <Kpi
@@ -141,14 +142,14 @@ export default function CfoCockpit() {
               />
               <Kpi
                 label={tr("pilotage:cockpit.dso")}
-                value={String(data.dso)}
+                value={String(data.dso ?? "—")}
                 icon={TrendingUp}
-                tone={data.dso > 60 ? "warning" : "default"}
+                tone={(data.dso ?? 0) > 60 ? "warning" : "default"}
                 hint={tr("pilotage:cockpit.dso_hint")}
               />
               <Kpi
                 label={tr("pilotage:cockpit.dpo")}
-                value={String(data.dpo)}
+                value={String(data.dpo ?? "—")}
                 icon={TrendingDown}
                 hint={tr("pilotage:cockpit.dpo_hint")}
               />

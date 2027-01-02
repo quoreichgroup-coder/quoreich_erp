@@ -12,6 +12,7 @@ import { ListTruncated, MaintenancePage, formatHours, formatMoney } from "@/comp
 import { useMaintenanceOrders } from "@/hooks/use-maintenance";
 import { ORDER_STATUS_LABEL, personName, PRIORITY_LABEL, type MaintenanceSetup, type MaintenanceOrderSummary } from "@/lib/maintenance";
 
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { tr } from "@/i18n";
 import { useTranslation } from "react-i18next";
 const WorkIndicators = lazy(() => import("@/components/maintenance/MaintenanceWorkIndicators").then((m) => ({ default: m.WorkIndicators })));
@@ -74,6 +75,7 @@ function Reports({ tenantId, setup, canExport }: { tenantId: string; setup: Main
 }
 
 function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean }) {
+  const currency = useTenantCurrency();
   const orders = useMaintenanceOrders(tenantId);
   const grid = useGrid<MaintenanceOrderSummary>("report-orders", [
     { key: "number", label: tr("maintenance:reporting.n"), kind: "primary", text: (o) => o.number, cellClassName: "font-mono text-xs", cell: (o) => <>{o.number}</> },
@@ -81,7 +83,7 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
     { key: "status", label: tr("maintenance:reporting.statut"), filter: "values", text: (o) => ORDER_STATUS_LABEL[o.status], cell: (o) => <>{ORDER_STATUS_LABEL[o.status]}</> },
     { key: "planned", label: tr("maintenance:reporting.prevu"), text: (o) => formatHours(o.planned_hours), sort: (o) => Number(o.planned_hours), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatHours(o.planned_hours)}</> },
     { key: "actual", label: tr("maintenance:reporting.reel"), text: (o) => formatHours(o.actual_hours), sort: (o) => Number(o.actual_hours), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatHours(o.actual_hours)}</> },
-    { key: "parts", label: tr("maintenance:reporting.pieces_xof"), text: (o) => formatMoney(o.parts_value), sort: (o) => Number(o.parts_value), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatMoney(o.parts_value)}</> },
+    { key: "parts", label: tr("maintenance:reporting.pieces_xof", { currency }), text: (o) => formatMoney(o.parts_value), sort: (o) => Number(o.parts_value), headClassName: "md:text-right", cellClassName: "md:text-right", cell: (o) => <>{formatMoney(o.parts_value)}</> },
   ], orders.data?.rows ?? []);
   const paged = usePaged(grid.rows);
   const rows = grid.rows.map((o) => ({
@@ -95,7 +97,7 @@ function Report({ tenantId, canExport }: { tenantId: string; canExport: boolean 
       <ExportButtons label={tr("maintenance:reporting.exporter_les_ordres")} rows={rows} filename="ordres-maintenance" disabled={!canExport} columns={[
         { key: "numero", header: "N°" }, { key: "objet", header: tr("maintenance:messages.objet") }, { key: "equipement", header: tr("maintenance:messages.equipement") },
         { key: "statut", header: tr("maintenance:messages.statut") }, { key: "priorite", header: tr("maintenance:messages.priorite") }, { key: "heures_prevues", header: tr("maintenance:messages.heures_prevues") },
-        { key: "heures_reelles", header: tr("maintenance:messages.heures_reelles") }, { key: "pieces_xof", header: tr("maintenance:messages.pieces_xof") }, { key: "cree_par", header: tr("maintenance:messages.cree_par") },
+        { key: "heures_reelles", header: tr("maintenance:messages.heures_reelles") }, { key: "pieces_xof", header: tr("maintenance:messages.pieces_xof", { currency }) }, { key: "cree_par", header: tr("maintenance:messages.cree_par") },
       ]} />
     </CardHeader>
     <CardContent className="overflow-x-auto">

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { localIsoDate as today } from "@/lib/locale-format";
 import {
-  componentNeeds, lastOperation, minutesBetween, netIssued, num, operationRemaining, proposal, quantity, remaining, toReceive, typed,
+  componentNeeds, lastOperation, minutesBetween, netIssued, num, operationRemaining, proposal, quantity, remaining, stockQuantity, toReceive, typed,
   type Num, type OrderContext, type ProductionOrder,
 } from "@/lib/production-orders";
 
@@ -147,7 +147,7 @@ export function MoveForm({ tenant, order: o, action, busy, onClose, onSubmit }: 
   const components = (o.components ?? []).filter(c => action === "issue" || netIssued(c) > 0);
   const [day, setDay] = useState(today());
   const [moves, setMoves] = useState<Record<string, string>>(() => Object.fromEntries(components.map(c =>
-    [c.id, action === "issue" && !c.backflush && remaining(c) > 0 ? proposal(remaining(c)) : ""])));
+    [c.id, action === "issue" && !c.backflush && remaining(c) > 0 ? proposal(stockQuantity(remaining(c))) : ""])));
   const [batchOf, setBatchOf] = useState<Record<string, string>>({});
   const lines = Object.entries(moves).filter(([, q]) => num(typed(q)) !== 0)
     .map(([component_id, q]) => ({ component_id, quantity: typed(q), ...(batchOf[component_id] ? { batch_id: batchOf[component_id] } : {}) }));

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { useAnalyticsSetup, useCustomerAnalyticDefaults, useSetCustomerAnalyticDefault } from "@/hooks/use-analytics-setup";
 import { tr } from "@/i18n";
@@ -63,7 +64,7 @@ export function CustomerAnalyticDefaults({ customerId }: { customerId: string })
   if (!(setup.data?.axes ?? []).some((a) => a.active)) return null;
 
   const value = Object.fromEntries((defaults.data ?? []).map((d) => [d.axisId, d.valueId]));
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   return (
     <div className="space-y-2 border-t border-border pt-3" data-testid="customer-analytic-defaults">
       <p className="text-xs font-semibold text-foreground">{t("analytic.defaults_title")}</p>

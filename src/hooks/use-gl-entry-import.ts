@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AFTER_POSTING } from "@/hooks/use-journal-data";
@@ -48,7 +49,7 @@ export function useGlEntryImportRows(importId: string | null) {
     retry: false,
     queryFn: async (): Promise<GlEntryImportRow[]> => {
       if (isApiEnabled()) return apiGet<GlEntryImportRow[]>(`/api/v1/gl/entry-imports/${importId}/rows`);
-      const { data, error } = await db.from("gl_entry_import_rows").select("*").eq("import_id", importId).order("row_no");
+      const { data, error } = await readAll(db.from("gl_entry_import_rows").select("*").eq("import_id", importId).order("row_no"));
       if (error) throw error;
       return data ?? [];
     },

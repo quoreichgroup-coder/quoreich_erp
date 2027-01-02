@@ -107,3 +107,4 @@ La feuille de route (09) propose de traiter les P0 en **un seul lot court de sé
 - [84 — Suivi des conteneurs et portail fournisseur](84-suivi-conteneurs-et-portail-fournisseur.md) : conception des lots 9 et 10, aucun code écrit.
 - [86 — Arrêts, Maintenance et Stocks](86-arrets-maintenance-stocks.md) : avis selon la classe de la machine, pièces critiques, stock utilisable, quantités protégées (V760 à V764).
 - [87 — Recette Achats et Comptes fournisseurs](87-recette-achats-et-fournisseurs.md) : essais rejoués, défauts corrigés, réglages qui étaient figés, points non prouvés (V661).
+- [88 — Audit général des modules](88-audit-general-des-modules.md) : 106 constats, 97 corrigés, 9 à décider, vérifications et mise en production (V811 à V820).

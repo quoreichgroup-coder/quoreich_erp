@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { autoAllocate, checkAllocations, itemCurrencies, openItems, withholdingEstimate } from "../settlement";
+import { advanceToSettle, autoAllocate, checkAllocations, itemCurrencies, openItems, withholdingEstimate } from "../settlement";
 
 const base = { invoice_date: "2026-10-01", amount_paid: 0, status: "sent" };
 const factures = [
@@ -11,6 +11,15 @@ const factures = [
 ];
 
 describe("règlements par tiers", () => {
+  it("avance en devise : le reste dû se propose au cours de l'avance (V814)", () => {
+    const usd = (exchange_rate: number) => ({ currency: "USD", exchange_rate });
+    expect(advanceToSettle(650000, usd(650), usd(600))).toBe(600000);
+    expect(advanceToSettle(600000, usd(600), usd(650))).toBe(650000);
+    expect(advanceToSettle(650000, usd(650), usd(650))).toBe(650000);
+    expect(advanceToSettle(650000, usd(650), { currency: null, exchange_rate: null })).toBe(650000);
+    expect(advanceToSettle(650000, { currency: null }, usd(600))).toBe(650000);
+  });
+
   it("ne montre que les pièces ouvertes du tiers choisi, plus ancienne échéance d'abord", () => {
     expect(openItems("ar", factures, "c1").map((i) => [i.invoice_number, i.outstanding])).toEqual([["F-1", 600], ["F-2", 500]]);
     expect(openItems("ar", factures, "c2").map((i) => i.invoice_number)).toEqual(["F-3"]);

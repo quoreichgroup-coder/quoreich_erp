@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -15,7 +16,7 @@ import { useAvailabilityWarnings, useStockReservationAction, useStockReservation
  * annulation motivée, alertes du contrôle de disponibilité en mode « avertir ».
  */
 const selectClass = "flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 export function StockReservationsPanel() {
   const { t } = useTranslation("common", { keyPrefix: "inventoryReservations" });

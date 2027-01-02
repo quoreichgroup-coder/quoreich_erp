@@ -31,7 +31,7 @@ import { assertBulkAllowed, type CrmBulkAction } from "@/lib/crm-bulk-actions";
 import { matchesScope, monthLabel, type ReportScope } from "@/lib/crm-forecast";
 import { inState, isClosedStage, OPPORTUNITY_STATES } from "@/lib/crm-lists";
 import { actionTooltip, opportunityAmount } from "@/lib/crm-roles";
-import { formatDate } from "@/lib/locale-format";
+import { localIsoDate, formatDate } from "@/lib/locale-format";
 import { matchesText } from "@/lib/search-text";
 import { exportTable, type ExportFormat } from "@/lib/table-export";
 
@@ -115,7 +115,7 @@ export default function CrmOpportunities() {
       { key: "customer", header: t("crm:customer.label") }, { key: "contact", header: t("crm:detail.contact") }, { key: "owner", header: t("crm:detail.owner") },
       { key: "amount", header: t("crm:shared.amount") }, { key: "currency", header: t("crm:shared.currency") },
       { key: "probability", header: t("crm:shared.probability_pct") }, { key: "expected_close_date", header: t("crm:shared.expected_close") }, { key: "status", header: t("crm:shared.status") },
-    ], `crm-opportunities-${new Date().toISOString().slice(0, 10)}`, t("crm:opportunities.pdf_title"));
+    ], `crm-opportunities-${localIsoDate()}`, t("crm:opportunities.pdf_title"));
   }
 
   const exporter = (rows: CrmOpportunity[]) => (

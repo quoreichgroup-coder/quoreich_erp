@@ -6,12 +6,12 @@ import { ExportButtons } from "@/components/ExportButtons";
 import { usePayrollPayableBalances } from "@/hooks/use-hr-data";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 const amount = (v: number) => formatNumber(Number(v), { maximumFractionDigits: 2 });
 
 /** V183 : ce que l'entreprise doit encore à chaque salarié (net comptabilisé − net payé), compte collectif 422. */
 export function PayrollPayableBalances() {
-  const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [asOf, setAsOf] = useState(() => localIsoDate());
   const query = usePayrollPayableBalances(asOf || null);
   const rows = (query.data ?? []).map((r) => ({
     matricule: r.matricule ?? "—", salarie: r.employee_name, credit: Number(r.credited), debit: Number(r.debited), solde: Number(r.balance),

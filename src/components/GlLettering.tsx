@@ -68,9 +68,9 @@ export function GlLettering() {
   return (
     <div className="flex flex-col gap-4" data-testid="gl-lettering">
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
+        <div className="flex min-w-0 max-w-full flex-col gap-1">
           <Label htmlFor="lettering-account">{tr("gl:lettering.compte")}</Label>
-          <select id="lettering-account" className="h-8 rounded-md border border-input bg-background px-2 text-xs" value={account ?? ""}
+          <select id="lettering-account" className="h-8 max-w-full rounded-md border border-input bg-background px-2 text-xs" value={account ?? ""}
             onChange={(e) => { setAccountId(e.target.value); setSelected(new Set()); }}>
             {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} — {a.name}</option>)}
           </select>

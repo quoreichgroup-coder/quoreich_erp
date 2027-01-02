@@ -374,6 +374,7 @@
     "code_placeholder": "TVA18"
   },
   "exchange_rates": {
+    "latest_first": "En premier : le dernier cours de chaque devise, puis l'historique. Le filtre de la colonne Devise montre l'historique d'une seule devise.",
     "title": "Devises et cours de change",
     "bceao_title": "Cours publiés par la BCEAO (repris automatiquement chaque jour)",
     "use_published": "Utiliser les cours publiés par la BCEAO",
@@ -643,6 +644,12 @@
     "restart": "Recommencer",
     "importing": "Import en cours...",
     "import_rows": "Importer {{n}} ligne(s)",
+    "refused_columns_title": "Colonnes non prises en charge",
+    "refused_columns": "L'import ne reprend pas : {{columns}}. Retirez ces colonnes du fichier, puis recommencez.",
+    "refused_paid": "Une facture déjà réglée en partie se reprend par son solde restant :",
+    "opening_balances": "reprise des soldes d'ouverture",
+    "unread_columns": "Colonnes du fichier qui ne seront pas importées : {{columns}}",
+    "invoice_help": "Le client ou le fournisseur se désigne par son nom exact, son numéro fiscal ou son identifiant. Dates acceptées : AAAA-MM-JJ, et JJ/MM/AAAA avec le format français. Le montant hors taxe ou la TVA manquant est déduit du total.",
     "step3_title": "Étape 3 — Résultat de l'import",
     "step3_help": "Récapitulatif de l'opération",
     "rows_processed": "Lignes traitées",

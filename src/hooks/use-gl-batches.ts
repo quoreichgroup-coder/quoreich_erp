@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import React, { lazy, Suspense } from "react";
 import type { TransferModule } from "@/hooks/use-gl-transfer";
 import { useQuery } from "@tanstack/react-query";
@@ -47,7 +48,7 @@ export function useGLBatches(moduleFilter?: string, enabled = true) {
       const journals = moduleFilter ? MODULE_JOURNALS[moduleFilter] : undefined;
       let q = (supabase as any).from("journal_batch_summary").select("*").order("period", { ascending: false });
       if (journals) q = q.in("journal_code", journals);
-      const { data, error } = isApiEnabled() ? { data: await apiGet<BatchRow[]>(`/api/v1/gl/batches${journals ? `?journals=${journals.join(",")}` : ""}`), error: null } : await q;
+      const { data, error } = isApiEnabled() ? { data: await apiGet<BatchRow[]>(`/api/v1/gl/batches${journals ? `?journals=${journals.join(",")}` : ""}`), error: null } : await readAll(q);
       if (error) throw error;
       return ((data ?? []) as BatchRow[]).map((b) => ({
         id: b.batch_number,

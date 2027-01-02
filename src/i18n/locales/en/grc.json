@@ -155,6 +155,7 @@
     "impact_required": "Impact *",
     "residual_likelihood": "Residual likelihood",
     "residual_impact": "Residual impact",
+    "residual_both": "Residual risk: enter both likelihood and impact, or neither.",
     "reopen": "Reopen",
     "decision": "Decision",
     "treat": "Treat",
@@ -212,7 +213,9 @@
   },
   "heatmap": {
     "cell_one": "Impact {{impact}}, likelihood {{likelihood}}: {{count}} risk",
-    "cell_other": "Impact {{impact}}, likelihood {{likelihood}}: {{count}} risks"
+    "cell_other": "Impact {{impact}}, likelihood {{likelihood}}: {{count}} risks",
+    "outside_one": "{{count}} risk rated outside the current scale, missing from the map: reassess it.",
+    "outside_other": "{{count}} risks rated outside the current scale, missing from the map: reassess them."
   },
   "compliance_control": {
     "guidance_title": "Compliance control",

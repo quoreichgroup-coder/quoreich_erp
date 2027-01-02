@@ -44,7 +44,7 @@ describe("maintenance — audit du 20/12/2026", () => {
   });
 
   it("M-23 : bon de travail en-tête / lignes / pied, sans mentions commerciales", () => {
-    const doc = workOrderDocument(order());
+    const doc = workOrderDocument(order(), "XOF");
     expect(doc.title).toBe("Ordre de travail de maintenance");
     expect(doc.fileName).toBe("ordre-de-travail-OTM-2026-0007");
     expect(doc.header).toContainEqual(["N°", "OTM-2026-0007"]);
@@ -58,6 +58,6 @@ describe("maintenance — audit du 20/12/2026", () => {
     expect(doc.signatures).toHaveLength(3);
     expect(doc).toMatchObject({ issuerTaxDetails: false, bankDetails: false, amountInWords: false, draft: false });
     expect(doc.notes).toContain("Joint à remplacer");
-    expect(workOrderDocument(order({ status: "draft" })).draft).toBe(true);
+    expect(workOrderDocument(order({ status: "draft" }), "XOF").draft).toBe(true);
   });
 });

@@ -39,7 +39,7 @@ export async function measure(page: Page, where: string, failures: string[]) {
   const unnamed = await page.locator("main table:visible").evaluateAll(t => t.filter(x => !x.getAttribute("aria-label") && !x.getAttribute("aria-labelledby") && !x.querySelector("caption")).length);
   if (unnamed) failures.push(`${where} : ${unnamed} tableau(x) sans nom`);
   const fields = await page.locator('main input:not([type="hidden"]):not([type="checkbox"]), main select, main textarea, main [role="combobox"]').evaluateAll(els => els
-    .filter(el => el.getClientRects().length && !(el as HTMLInputElement).labels?.length && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby"))
+    .filter(el => el.getClientRects().length && !el.closest('[aria-hidden="true"]') && !(el as HTMLInputElement).labels?.length && !el.getAttribute("aria-label") && !el.getAttribute("aria-labelledby"))
     .map(el => `${el.tagName} ${el.getAttribute("placeholder") || el.id || ""}`));
   if (fields.length) failures.push(`${where} : champs sans libellé ${fields.join(", ")}`);
   if ((page.viewportSize()?.width ?? 1440) < 768) {
@@ -48,7 +48,7 @@ export async function measure(page: Page, where: string, failures: string[]) {
       // Un changement d'onglet peut retirer un élément entre sa recherche et sa mesure : il vaut alors 0×0.
       .filter(el => el.getClientRects().length)
       .map(el => ({ el, r: el.getBoundingClientRect() }))
-      .filter(({ el, r }) => r.height < 43.5 && !(el.getAttribute("role") === "switch" && parseFloat(getComputedStyle(el, "::after").height) >= 43.5) && !el.closest("nav[aria-label*='Fil'], nav[aria-label*='fil']") && !el.closest("p, li > span"))
+      .filter(({ el, r }) => r.height < 43.5 && !(/^(switch|checkbox)$/.test(el.getAttribute("role") ?? "") && parseFloat(getComputedStyle(el, "::after").height) >= 43.5) && !el.closest("nav[aria-label*='Fil'], nav[aria-label*='fil']") && !el.closest("p, li > span"))
       .map(({ el, r }) => `${(el.getAttribute("aria-label") || el.textContent || "").trim().slice(0, 22)} ${Math.round(r.width)}×${Math.round(r.height)}`));
     if (small.length) failures.push(`${where} : ${small.length} cible(s) < 44 px : ${[...new Set(small)].slice(0, 8).join(" ; ")}`);
   }
@@ -86,7 +86,7 @@ export async function measureDialog(page: Page, failures: string[], label: strin
       .filter(el => el.getClientRects().length && !el.closest('[role="table"], table'));
     const small = controls.map(el => ({ el, r: el.getBoundingClientRect(), s: getComputedStyle(el) }))
       // Un interrupteur garde son dessin de 24 px mais offre 44 px de zone tactile (::after, voir ui/switch.tsx).
-      .filter(({ el }) => !(el.getAttribute("role") === "switch" && parseFloat(getComputedStyle(el, "::after").height) >= 43.5))
+      .filter(({ el }) => !(/^(switch|checkbox)$/.test(el.getAttribute("role") ?? "") && parseFloat(getComputedStyle(el, "::after").height) >= 43.5))
       .filter(({ el, r, s }) => r.height < 43.5 || (el.matches("input, select, textarea, [role=combobox]") && parseFloat(s.fontSize) < 16))
       .map(({ el, r, s }) => `${el.tagName.toLowerCase()}«${(el.getAttribute("aria-label") || el.textContent || el.getAttribute("placeholder") || el.id || "").trim().slice(0, 25)}» ${Math.round(r.height)}px/${s.fontSize}`);
     return { controls: controls.length, left: box.left, right: innerWidth - box.right, overflow: root.scrollWidth - root.clientWidth, small };

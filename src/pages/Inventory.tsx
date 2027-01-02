@@ -21,7 +21,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { inventoryDashboard } from "@/lib/inventory-dashboard";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 4 });
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
@@ -33,7 +33,7 @@ export default function Inventory() {
 function InventoryPosition() {
   useTranslation("inventory");
   const [warehouseId, setWarehouseId] = useState("");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const low = useLowStockAlerts();
   const valuation = useStockValuation();
   const warehouses = useWarehouses();

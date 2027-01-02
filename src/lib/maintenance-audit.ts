@@ -63,7 +63,7 @@ const dateFr = (iso: string | null | undefined) => {
  * M-23 : bon de travail imprimable (en-tête / lignes / pied), avec les cadres de signature d'une intervention.
  * Pièce interne : ni identification fiscale, ni coordonnées bancaires, ni montant en lettres.
  */
-export function workOrderDocument(o: MaintenanceOrder): Omit<DocumentPdf, "company"> {
+export function workOrderDocument(o: MaintenanceOrder, currency: string): Omit<DocumentPdf, "company"> {
   const t = (key: string) => tr(`maintenance:audit.${key}`);
   const rows: string[][] = [];
   for (const op of o.operations) {
@@ -92,8 +92,8 @@ export function workOrderDocument(o: MaintenanceOrder): Omit<DocumentPdf, "compa
     [t("actual_hours"), `${num(actual)} h`],
   ];
   if (o.extra) {
-    footer.push([t("planned_cost"), `${num(o.extra.costs.planned_total, 0)} XOF`]);
-    footer.push([t("actual_cost"), `${num(o.extra.costs.actual_total, 0)} XOF`, true]);
+    footer.push([t("planned_cost"), `${num(o.extra.costs.planned_total, 0)} ${currency}`]);
+    footer.push([t("actual_cost"), `${num(o.extra.costs.actual_total, 0)} ${currency}`, true]);
   }
   const notes = [
     o.description ? `${t("description")} : ${o.description}` : null,

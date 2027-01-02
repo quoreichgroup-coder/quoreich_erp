@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 import { tr } from "@/i18n";
 import { Table } from "@/components/ui/table";
@@ -118,7 +118,7 @@ export default function AuditHr() {
     exportToCSV(
       filtered.map(rowToFlat),
       activeCols.map((c) => ({ key: c.key as keyof ReturnType<typeof rowToFlat>, header: c.header })),
-      `hr-role-audit-${new Date().toISOString().slice(0, 10)}`,
+      `hr-role-audit-${localIsoDate()}`,
     );
   };
 
@@ -133,7 +133,7 @@ export default function AuditHr() {
       reason: (r) => r.reason ?? "",
     };
     exportToPDF({
-      filename: `hr-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `hr-role-audit-${localIsoDate()}.pdf`,
       title: t("audit.hr_title"),
       subtitle: `${t("shared.lines", { count: filtered.length })} · ${t("audit.columns_count", { count: activeCols.length })}`,
       columns: activeCols.map((c) => ({ key: c.key, header: c.header, format: formatters[c.key] })),

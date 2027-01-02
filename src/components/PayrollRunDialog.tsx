@@ -58,7 +58,7 @@ import { useTransferHrTimeToPayroll } from "@/hooks/use-hr-time";
 import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
-import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { Link } from "react-router-dom";
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   draft:    { get label() { return tr("hr:payroll_run_dialog.brouillon"); },                cls: "bg-muted text-muted-foreground border-muted" },
@@ -115,7 +115,7 @@ export function PayrollRunDialog({
   const transferTime = useTransferHrTimeToPayroll();
   const { data: access } = useMyAccess();
   const canReverse = (access?.permissions ?? []).includes("hr.reverse_payroll");
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [reverseReason, setReverseReason] = useState("");
   // V457 : l'écriture d'un cycle peut être datée du dernier jour de sa période. Une contre-passation ne la
   // précède pas : la date proposée est la plus tardive d'aujourd'hui et de la fin de la période du cycle.

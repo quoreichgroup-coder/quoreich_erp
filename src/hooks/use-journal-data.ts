@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId } from "@/hooks/use-tenant";
@@ -65,11 +66,11 @@ export function useGLAccounts() {
     queryKey: ["gl-accounts"],
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/gl/accounts?activeOnly=true");
-      const { data, error } = await supabase
+      const { data, error } = await readAll(supabase
         .from("gl_accounts")
         .select("id, code, name, account_type, is_active, is_header, posting_mode")
         .eq("is_active", true)
-        .order("code");
+        .order("code"));
       if (error) throw error;
       return data || [];
     },

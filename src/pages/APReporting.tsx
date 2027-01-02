@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from "recharts";
 import { APReconciliation } from "@/components/APReconciliation";
 import { useAPAging, useAPGeneralSettings, useAPInvoices, useAPInvoiceLinesForAnalysis, useSuppliers } from "@/hooks/use-ap-data";
@@ -89,7 +89,7 @@ export default function APReporting() {
   const base = useBaseCurrency();
   const [activeTab, setActiveTab] = useState("aging");
 
-  const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [asOf, setAsOf] = useState(() => localIsoDate());
   const [limitsText, setLimitsText] = useState(DEFAULT_AGING_LIMITS.join(" "));
   const limits = useMemo(() => parseAgingLimits(limitsText), [limitsText]);
   const agingQuery = useAPAging(asOf);
@@ -120,7 +120,7 @@ export default function APReporting() {
 
   // A9 : hors taxes des factures approuvées, par compte de charge des lignes, sur la période choisie.
   const [catFrom, setCatFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
-  const [catTo, setCatTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [catTo, setCatTo] = useState(() => localIsoDate());
   const linesQuery = useAPInvoiceLinesForAnalysis();
   const { data: glAccounts = [] } = useGLAccounts();
   const analysis = useMemo(() => expenseAnalysis({

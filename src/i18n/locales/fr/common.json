@@ -1,4 +1,11 @@
 {
+  "fiscal_notice": {
+    "none_today": "Aucun exercice ne couvre la date du jour : les pièces datées d’aujourd’hui sont refusées. Créez et ouvrez l’exercice.",
+    "not_open": "L’exercice {{code}} n’est pas ouvert : les pièces datées d’aujourd’hui sont refusées.",
+    "ending_missing": "L’exercice {{code}} finit le {{date}} et le suivant n’existe pas. Créez-le et ouvrez-le avant cette date.",
+    "ending_not_open": "L’exercice {{code}} finit le {{date}} et le suivant n’est pas ouvert. Ouvrez-le avant cette date.",
+    "action": "Ouvrir le calendrier fiscal"
+  },
   "fiscal_year_status": {
     "not_open": "Non ouvert",
     "open": "Ouvert",
@@ -754,6 +761,7 @@
     "available": "Disponible : {{quantity}}",
     "cancel": "Annuler",
     "confirm": "Enregistrer",
+    "scrapRight": "La mise au rebut demande aussi le droit « Ajuster le stock ».",
     "saved": "Type de stock changé"
   },
   "inventoryBinCount": {

@@ -1,4 +1,5 @@
 import { tr } from "@/i18n";
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,7 +30,7 @@ export function useStockReservations() {
     queryKey: ["stock-reservations", tenantId], enabled: Boolean(tenantId),
     queryFn: async (): Promise<StockReservation[]> => {
       if (isApiEnabled()) return apiGet<StockReservation[]>("/api/v1/inventory/reservations");
-      const { data, error } = await db.from("stock_reservations").select("*").order("needed_date").limit(1000);
+      const { data, error } = await readAll(db.from("stock_reservations").select("*").order("needed_date"));
       if (error) throw error;
       return [...(data ?? [])].sort((a: StockReservation, b: StockReservation) => Number(b.status === "open") - Number(a.status === "open"));
     },

@@ -10,7 +10,7 @@ import { dateFr } from "@/lib/document-pdf";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { useARInvoices, useCustomers } from "@/hooks/use-ar-data";
 import { customerStatement, type StatementMovement } from "@/lib/customer-statement";
@@ -22,7 +22,7 @@ import { customerStatement, type StatementMovement } from "@/lib/customer-statem
  */
 const fmt = (n: number) => formatNumber(n);
 const firstOfYear = () => `${new Date().getFullYear()}-01-01`;
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => localIsoDate();
 const L = (key: string, values?: Record<string, unknown>) => tr(`receivables:statement.${key}`, values);
 
 function useMovements(customerId: string) {
@@ -32,7 +32,7 @@ function useMovements(customerId: string) {
   const sources = useQuery({
     queryKey: ["customer-statement", customerId, mine.map((i) => `${i.id}:${i.amount_paid}`).join(","), isApiEnabled() ? "api" : "supabase"],
     enabled: !!customerId,
-    queryFn: async (): Promise<{ payments: any[]; creditNotes: any[]; advances: any[]; refunds: any[] }> => {
+    queryFn: async (): Promise<{ payments: any[]; creditNotes: any[]; advances: any[]; refunds: any[]; exchange: any[] }> => {
       if (isApiEnabled()) return apiGet(`/api/v1/ar/customers/${customerId}/statement-sources`);
       const db = supabase as any;
       const pages = async (query: () => any) => {
@@ -44,16 +44,19 @@ function useMovements(customerId: string) {
           if ((data ?? []).length < 1000) return out;
         }
       };
-      const [payments, creditNotes, advances, refunds] = await Promise.all([
+      const [payments, creditNotes, advances, refunds, exchange] = await Promise.all([
         pages(() => db.from("payments").select("id, amount, payment_date, reference, invoice:ar_invoices!inner(invoice_number, customer_id)").eq("payment_type", "ar_receipt").eq("invoice.customer_id", customerId)),
         pages(() => db.from("ar_credit_notes").select("id, credit_note_number, credit_date, total, reason, invoice:ar_invoices(invoice_number)").eq("customer_id", customerId)),
         pages(() => db.from("ar_customer_advances").select("id, advance_number, received_date, amount, reference").eq("customer_id", customerId)),
         pages(() => db.from("ar_customer_refunds").select("id, refund_date, amount, reference, source_type").eq("customer_id", customerId)),
+        pages(() => db.from("payments").select("id, amount, cash_amount, payment_date, reference, invoice:ar_invoices!inner(invoice_number, customer_id)").in("payment_type", ["ar_advance", "ar_credit"]).not("cash_amount", "is", null).eq("invoice.customer_id", customerId)),
       ]);
-      return { payments: payments.map((p) => ({ ...p, invoice_number: p.invoice?.invoice_number })), creditNotes, advances, refunds };
+      const numbered = (rows: any[]) => rows.map((p) => ({ ...p, invoice_number: p.invoice?.invoice_number }));
+      return { payments: numbered(payments), creditNotes, advances, refunds, exchange: numbered(exchange) };
     },
   });
-  // L'imputation d'un acompte ou d'un avoir est un virement interne : sans effet sur la position du client.
+  // L'imputation d'un acompte ou d'un avoir est un virement interne : sans effet sur la position du client,
+  // sauf l'écart de change quand le crédit et la facture sont en devise à deux cours différents (V818).
   const s = sources.data;
   const movements: StatementMovement[] = !s ? [] : [
     ...mine.map((i) => ({ date: i.invoice_date, piece: i.invoice_number, label: L("l_invoice"), debit: Number(i.total), credit: 0 })),
@@ -64,6 +67,10 @@ function useMovements(customerId: string) {
     ...s.creditNotes.map((n) => ({ date: n.credit_date, piece: n.credit_note_number, label: L("l_credit_note", { number: n.invoice?.invoice_number ?? "", reason: n.reason }), debit: 0, credit: Number(n.total) })),
     ...s.advances.map((a) => ({ date: a.received_date, piece: a.advance_number, label: `${L("l_advance")}${a.reference ? ` (${a.reference})` : ""}`, debit: 0, credit: Number(a.amount) })),
     ...s.refunds.map((r) => ({ date: r.refund_date, piece: r.reference || "—", label: L(r.source_type === "advance" ? "l_refund_advance" : "l_refund_credit"), debit: Number(r.amount), credit: 0 })),
+    ...(s.exchange ?? []).map((p) => {
+      const gap = Number(p.amount) - Number(p.cash_amount);
+      return { date: p.payment_date, piece: p.reference || "—", label: L("l_exchange", { number: p.invoice_number }), debit: Math.max(-gap, 0), credit: Math.max(gap, 0) };
+    }),
   ];
   return { movements, isLoading: sources.isLoading, error: sources.error as Error | null };
 }

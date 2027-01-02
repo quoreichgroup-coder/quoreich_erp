@@ -7,7 +7,8 @@ package com.quoreich.qerp.invoice;
  */
 class ArWriteForbidden extends RuntimeException {
 
-  ArWriteForbidden() {
-    super("Rôle comptable ou administrateur requis dans la société courante");
+  ArWriteForbidden(String permission) {
+    super("Droit requis dans la société courante : " + ("ar.receipt".equals(permission)
+        ? "enregistrer un encaissement client" : "émettre une facture client") + " (" + permission + ")");
   }
 }

@@ -81,7 +81,7 @@ test("maintenance : réclamation de garantie, du brouillon au solde", async ({ p
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le palier");
-  await d.getByLabel("Heures prévues 1").fill("2");
+  await d.getByLabel("Heures prévues 1", { exact: true }).fill("2");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
 

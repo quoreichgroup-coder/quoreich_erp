@@ -577,6 +577,7 @@
     "organismes_codes_et_taux_viennent_des": "Bodies, codes and rates come from the payroll rules confirmed by the company. Check the format each body requires before filing."
   },
   "payroll_exit_settlement_panel": {
+    "tableau": "Final settlements",
     "solde_de_tout_compte": "Final settlement",
     "pour_un_salarie_dont_la_fin": "For an employee whose approved end of employment falls in this period. The amounts become payroll variables, to be approved by another person.",
     "salarie_sorti": "Leaving employee",

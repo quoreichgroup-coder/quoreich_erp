@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { num, quantity, type ProductionDashboardData, type ProductionOrder } from "@/lib/production-orders";
 import { OrderStatusBadge } from "./orders/OrderPanel";
 
@@ -48,7 +48,7 @@ export function ProductionDashboard({ tenant }: { tenant: string }) {
     ] : []),
   ];
   const wip = d?.wip;
-  const days = (o: ProductionOrder) => daysSince(o.due_date!, d?.today ?? new Date().toISOString().slice(0, 10));
+  const days = (o: ProductionOrder) => daysSince(o.due_date!, d?.today ?? localIsoDate());
   const rows = late.data?.rows ?? [];
   return <div className="min-w-0 space-y-4">
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

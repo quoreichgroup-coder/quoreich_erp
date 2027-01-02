@@ -59,7 +59,7 @@ public class SupplierReturnsController {
   @Operation(operationId = "listApCreditNotes", summary = "Avoirs fournisseurs (filtre facultatif par facture)")
   public JsonNode creditNotes(@RequestParam(required = false) UUID invoiceId) {
     return sql.list("SELECT c.*,"
-        + " (SELECT to_jsonb(x) FROM (SELECT invoice_number FROM public.ap_invoices WHERE id = c.invoice_id) x) AS invoice,"
+        + " (SELECT to_jsonb(x) FROM (SELECT invoice_number, currency, exchange_rate FROM public.ap_invoices WHERE id = c.invoice_id) x) AS invoice,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.suppliers WHERE id = c.supplier_id) x) AS supplier,"
         + " (SELECT to_jsonb(x) FROM (SELECT return_number FROM public.supplier_returns WHERE id = c.supplier_return_id) x) AS supplier_return,"
         + " (SELECT COALESCE(jsonb_agg(to_jsonb(l) || jsonb_build_object('account', (SELECT jsonb_build_object('code', g.code, 'name', g.name) FROM public.gl_accounts g WHERE g.id = l.account_id))"
@@ -100,6 +100,7 @@ public class SupplierReturnsController {
   public JsonNode refund(@RequestBody Map<String, Object> b) {
     return sql.call("refund_supplier_credit", args("_source_type", b.get("source_type"), "_source_id", b.get("source_id"), "_amount", b.get("amount"),
         "_refund_date", b.getOrDefault("refund_date", java.time.LocalDate.now().toString()), "_payment_method", b.getOrDefault("payment_method", "bank_transfer"),
-        "_reference", b.get("reference"), "_bank_account_id", b.get("bank_account_id")));
+        "_reference", b.get("reference"), "_bank_account_id", b.get("bank_account_id"),
+        "_exchange_rate", b.get("exchange_rate")));
   }
 }

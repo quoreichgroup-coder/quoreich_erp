@@ -20,7 +20,7 @@ export function Kpis({ items, testId }: { items: [string, string | number, boole
 const CELL: Record<string, string> = { low: "bg-success/15", medium: "bg-primary/15", high: "bg-warning/25", critical: "bg-destructive/25" };
 
 /** Carte de chaleur impact (lignes, du plus fort au plus faible) × probabilité (colonnes) ; teinte = criticité selon les seuils de la société. */
-export function HeatMap({ matrix, settings, title, testId }: { matrix: number[][]; settings: RiskSettings; title: string; testId?: string }) {
+export function HeatMap({ matrix, settings, title, testId, outside = 0 }: { matrix: number[][]; settings: RiskSettings; title: string; testId?: string; outside?: number }) {
   const { t } = useTranslation("grc");
   const max = matrix.length;
   return (
@@ -45,6 +45,7 @@ export function HeatMap({ matrix, settings, title, testId }: { matrix: number[][
             </tbody>
           </Table>
           <div className="text-center text-[10px] text-muted-foreground">{t("shared.likelihood")}</div>
+          {outside > 0 && <p className="mt-1 text-[11px] text-warning">{t("heatmap.outside", { count: outside })}</p>}
         </div>
       </div>
     </div>

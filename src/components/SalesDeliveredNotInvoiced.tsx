@@ -70,7 +70,7 @@ export function SalesDeliveredNotInvoiced() {
           <p className="p-4 text-xs text-muted-foreground" data-testid="sales-uninvoiced-empty">{t("uninvoiced.empty")}</p>
         ) : (
           <div className="overflow-x-auto">
-            <Table>
+            <Table aria-label={t("uninvoiced.title")}>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("uninvoiced.col_delivery")}</TableHead>

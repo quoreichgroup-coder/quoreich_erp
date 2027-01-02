@@ -24,7 +24,7 @@ import { dateFr } from "@/lib/document-pdf";
 
 import { useHrList, HrListSearch, HrListPager } from "@/components/HrListControls";
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const KIND: Record<HrTimeType["kind"], string> = { get absence() { return tr("hr:hr_time.absence"); }, get leave() { return tr("hr:hr_time.conge"); }, get overtime() { return tr("hr:hr_time.heures_supplementaires"); } };
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = lazyValue(() => ({
@@ -75,7 +75,7 @@ function RequestsTab({ canSubmit, canDecide }: { canSubmit: boolean; canDecide: 
   const submit = useSubmitHrTimeRequest();
   const decide = useDecideHrTimeRequest();
   const cancel = useCancelHrTimeRequest();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [form, setForm] = useState({ employee_id: "", type_id: "", start_date: today, end_date: today, quantity: "", reason: "" });
   const [motifs, setMotifs] = useState<Record<string, string>>({});
   const type = types.find((t) => t.id === form.type_id);
@@ -138,8 +138,8 @@ function BalancesTab({ canManage }: { canManage: boolean }) {
   const { data: types = [] } = useHrTimeTypes();
   const accrue = useAccrueHrLeave();
   const adjust = useAdjustHrLeave();
-  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
-  const today = new Date().toISOString().slice(0, 10);
+  const [period, setPeriod] = useState(localIsoDate().slice(0, 7));
+  const today = localIsoDate();
   const [adj, setAdj] = useState({ employee_id: "", type_id: "", quantity: "", entry_date: today, note: "" });
   const balTable = useHrList(balances.data ?? [], ["matricule", "employee_name", "type_label"]);
   return <section className="space-y-3">

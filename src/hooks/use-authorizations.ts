@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -35,11 +36,11 @@ async function checkTouched(p: PromiseLike<{ data: unknown[] | null; error: unkn
 async function fetchFromSupabase(): Promise<Authorizations> {
   const [catalog, roles, systemRoles, rolePermissions, assignments, profiles, canManage, emails] = await Promise.all([
     check<Permission[]>(db.from("erp_permission_catalog").select("code, module, action, label")),
-    check<RawRole[]>(db.from("erp_roles").select("id, name, description, code, is_system, needs_review")),
+    check<RawRole[]>(readAll(db.from("erp_roles").select("id, name, description, code, is_system, needs_review"))),
     check<RawSystemRole[]>(db.from("erp_system_roles").select("code, module")),
-    check<{ role_id: string; permission_code: string }[]>(db.from("erp_role_permissions").select("role_id, permission_code")),
-    check<{ user_id: string; role_id: string }[]>(db.from("user_role_assignments").select("user_id, role_id")),
-    check<{ id: string; full_name: string | null }[]>(db.from("profiles").select("id, full_name")),
+    check<{ role_id: string; permission_code: string }[]>(readAll(db.from("erp_role_permissions").select("role_id, permission_code"), "role_id", "permission_code")),
+    check<{ user_id: string; role_id: string }[]>(readAll(db.from("user_role_assignments").select("user_id, role_id"))),
+    check<{ id: string; full_name: string | null }[]>(readAll(db.from("profiles").select("id, full_name"))),
     check<boolean>(db.rpc("is_tenant_admin")),
     check<{ user_id: string; email: string | null }[]>(db.rpc("member_emails")),
   ]);

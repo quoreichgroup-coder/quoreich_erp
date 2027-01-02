@@ -1,6 +1,7 @@
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { TopNav } from "@/components/TopNav";
+import { FiscalNotice } from "@/components/FiscalNotice";
 import { ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -32,6 +33,7 @@ export function PageShell({ children }: { children: ReactNode }) {
           <TopNav />
           <main data-qerp-page="" className="qerp-page min-w-0 max-w-full flex-1 space-y-5 overflow-auto p-4 lg:p-6">
             <UntranslatedNotice />
+            <FiscalNotice />
             {children}
           </main>
         </div>

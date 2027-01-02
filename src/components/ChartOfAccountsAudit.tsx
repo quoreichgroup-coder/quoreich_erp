@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { LedgerList, RIGHT } from "@/components/ledger-grid";
 import { useState } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
@@ -147,7 +148,7 @@ export function ChartOfAccountsAudit() {
             <DialogFooter>
               <Button variant="outline" size="sm" onClick={() => setReclass(null)}>{tr("gl:chart_audit.plus_tard")}</Button>
               <Button size="sm" disabled={!reason.trim() || run.isPending}
-                onClick={() => run.mutate({ fn: "reclassify_gl_account_balance", args: { _account_id: reclass.account_id, _entry_date: new Date().toISOString().slice(0, 10), _reason: reason.trim() },
+                onClick={() => run.mutate({ fn: "reclassify_gl_account_balance", args: { _account_id: reclass.account_id, _entry_date: localIsoDate(), _reason: reason.trim() },
                   ok: tr("gl:chart_audit.solde_reclasse_ecriture_od") }, { onSuccess: () => setReclass(null) })}>{tr("gl:chart_audit.reclasser")}</Button>
             </DialogFooter>
           </DialogContent>

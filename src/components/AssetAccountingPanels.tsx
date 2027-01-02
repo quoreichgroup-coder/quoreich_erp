@@ -9,25 +9,25 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { AssetReadError } from "@/components/AssetReadError";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useTenantId } from "@/hooks/use-tenant";
-import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { useTreasuryAccountChoices } from "@/hooks/use-treasury-accounts";
 import {
   useAssetAccounts, useAssetCategoriesV75, useAssetSettings, useAssetSaleSources, useDisposeAsset, useDisposeAssetFromInvoice, useSaveAssetCategory, useSaveAssetSettings, type AssetCategory, type AssetSettings,
 } from "@/hooks/use-asset-accounting";
 import { useTranslation } from "react-i18next";
-import { formatNumber, parseDecimalInput } from "@/lib/locale-format";
+import { localIsoDate, formatNumber, parseDecimalInput } from "@/lib/locale-format";
 
 /*
  * Immobilisations (V75) : catégories (comptes 2x / 28x / 68x), paramètres de l'amortissement dégressif
  * et du prorata, sortie d'une immobilisation (cession ou mise au rebut) comptabilisée selon SYSCOHADA.
  */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 export function AssetDisposalForm({ asset, onDone }: { asset: { id: string; asset_code: string; status: string }; onDone?: () => void }) {
   const { t } = useTranslation("assets");
   const { data: access } = useMyAccess();
   const can = (access?.permissions ?? []).includes("assets.dispose");
   const dispose = useDisposeAsset();
-  const { data: treasury = [] } = useTreasuryAccounts();
+  const { data: treasury = [] } = useTreasuryAccountChoices();
   const accounts = treasury.filter((a) => a.is_active);
   const [f, setF] = useState({ date: today(), type: "sale" as "sale" | "scrap", price: "", proceeds: "receivable" as "receivable" | "bank" | "invoice", notes: "", bankAccount: "", line: "" });
   const cashed = f.type === "sale" && f.proceeds === "bank";

@@ -22,7 +22,7 @@ import { validatePayrollReportRange } from "@/lib/hr-periods";
 import { fiscalYearStartPeriod, postedPayrollToDateTotals, sumReportAmounts } from "@/lib/payroll-summary";
 
 import { tr } from "@/i18n";
-import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const fmt = (n: number) => formatNumber(Math.round(n));
 const EMPTY_REGISTER_ROWS: PayrollRegisterRow[] = [];
@@ -39,7 +39,7 @@ export default function HrReporting() {
   const { data: runs = [], isLoading: lr, isError: runsError, error: runsErrorInfo, refetch: refetchRuns } = usePayrollRuns();
   const fiscalStart = useTenantFiscalYearStart();
 
-  const currentPeriod = new Date().toISOString().slice(0, 7);
+  const currentPeriod = localIsoDate().slice(0, 7);
   const defaultFrom = fiscalYearStartPeriod(currentPeriod, fiscalStart.data ?? 1);
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");

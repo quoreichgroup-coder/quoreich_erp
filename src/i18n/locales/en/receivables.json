@@ -404,7 +404,8 @@
     "l_credit_note": "Credit note on {{number}}: {{reason}}",
     "l_advance": "Advance received",
     "l_refund_advance": "Advance refund",
-    "l_refund_credit": "Credit note refund"
+    "l_refund_credit": "Credit note refund",
+    "l_exchange": "Exchange difference, invoice {{number}}"
   },
   "settings": {
     "close_control": "Unprocessed invoices at period close",
@@ -482,6 +483,7 @@
     "col_fee": "Fee ({{currency}})",
     "col_late_fee": "Late fee ({{currency}})",
     "col_template": "Template",
+    "template_hint": "The template is the whole text of the message sent to the customer. Left empty, the standard message is sent. Placeholders replaced on sending: {{fields}}.",
     "level": "Level {{level}}",
     "confirm_delete_level": "Delete level {{level}}?",
     "duplicate_level": "This level already exists: edit it or choose another number.",
@@ -761,7 +763,13 @@
     "refund_hint_advance": "{{name}} · available {{amount}} {{currency}}. Entry: customer advances (4191) debited, bank credited.",
     "refund_hint_credit": "{{name}} · available {{amount}} {{currency}}. Entry: customers (411) debited, bank credited.",
     "back": "Back",
-    "refund_amount": "Refund {{amount}} {{currency}}"
+    "refund_amount": "Refund {{amount}} {{currency}}",
+    "refund_fx": "Refund {{amount}}",
+    "refund_fx_hint": "Paid to the customer: {{amount}}, converted at the refund rate. The difference with the credit's book value goes to exchange gain or loss.",
+    "currency": "Currency",
+    "company_currency": "{{currency}} (company currency)",
+    "rate": "Rate (1 {{currency}} in {{base}})",
+    "rate_ph": "empty = rate of the day"
   },
   "settlement": {
     "title_ar": "Customer receipt",
@@ -904,8 +912,6 @@
     "customers_activated_other": "{{count}} records activated",
     "customers_deactivated_one": "{{count}} record deactivated",
     "customers_deactivated_other": "{{count}} records deactivated",
-    "allocations_then_refused_one": "{{count}} allocation saved, then refused: {{message}}",
-    "allocations_then_refused_other": "{{count}} allocations saved, then refused: {{message}}",
     "receipt_on_invoices_one": "Receipt recorded on {{count}} invoice",
     "receipt_on_invoices_other": "Receipt recorded on {{count}} invoices",
     "payment_on_invoices_one": "Payment recorded on {{count}} invoice",

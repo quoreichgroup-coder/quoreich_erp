@@ -14,14 +14,14 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useTreasuryAccounts, useTreasuryMovements, useTreasurySettingsRow } from "@/hooks/use-treasury-accounts";
 import { appPrompt } from "@/lib/app-dialogs";
 import { exportTable } from "@/lib/table-export";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { balanceAt, cashTotal } from "@/lib/treasury-entry";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
 
 /* Arrêtés de caisse (V519) : comptage par coupures, écart motivé et comptabilisé, procès-verbal imprimable. */
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const DEFAULT_DENOMINATIONS = [10000, 5000, 2000, 1000, 500, 250, 200, 100, 50, 25, 10, 5, 1];
 const stateOf = (c: CashCount) => (c.cancelled_at ? tr("treasury:cash.state_cancelled") : Number(c.difference) === 0 ? tr("treasury:cash.state_exact") : tr("treasury:cash.state_gap"));
 

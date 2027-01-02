@@ -24,6 +24,7 @@ vi.mock("@/hooks/use-item-units", () => ({
   useItemUnits: () => noItemUnits,
   useSaveItemUnits: () => ({ mutate: vi.fn(), isPending: false }),
 }));
+vi.mock("@/hooks/use-stock-batches", async (original) => ({ ...await original<typeof import("@/hooks/use-stock-batches")>(), useTrackedStock: () => ({ tracked: false, batches: [], serials: [] }) }));
 vi.mock("@/hooks/use-inventory-data", () => ({
   useAllStockMovements: () => ({ data: [{ id: "one", movement_date: "2026-11-29", movement_type: "receipt", quantity: 2.5, unit_cost: 10.25, total_value: 25.625, item: { code: "A", name: "Farine", unit: "kg" }, warehouse: { code: "WH", name: "Dépôt" } }, {id: "adjustment", movement_date: "2026-11-29", movement_type: "adjustment", quantity: Number("9007199254740993.03"), quantity_exact: "9007199254740993.03",
     unit_cost: Number("9007199254740993.01"), unit_cost_exact: "9007199254740993.01",

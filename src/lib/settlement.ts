@@ -48,6 +48,16 @@ export function itemCurrencies(items: OpenItem[]): (string | null)[] {
   return [...new Set(items.map((i) => i.docCurrency))];
 }
 
+/**
+ * Part d'une avance à imputer pour solder une facture de la même devise : le reste dû de la facture, au cours de l'avance (V814).
+ * Sans devise commune ou au même cours, c'est le reste dû tel quel.
+ */
+export function advanceToSettle(outstanding: number, invoice: { currency?: string | null; exchange_rate?: number | null }, advance: { currency?: string | null; exchange_rate?: number | null }): number {
+  const from = Number(invoice.exchange_rate), to = Number(advance.exchange_rate);
+  if (!invoice.currency || invoice.currency !== advance.currency || !from || !to || from === to) return outstanding;
+  return cents(cents(outstanding / from) * to);
+}
+
 /** Répartition automatique d'un montant : plus ancienne échéance d'abord. */
 export function autoAllocate(amount: number, items: OpenItem[]): Record<string, number> {
   let rest = cents(amount);

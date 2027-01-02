@@ -108,6 +108,21 @@ export function useSuppliers() {
   });
 }
 
+/** Fournisseurs à choisir dans un autre module : nom et statut seulement. */
+export function useSupplierChoices() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["suppliers", tenantId, "choices"],
+    enabled: !!tenantId, retry: false,
+    queryFn: async () => {
+      if (isApiEnabled()) return apiGet<Pick<Supplier, "id" | "name" | "status">[]>(`${AP}/suppliers/choices`);
+      return allPages<Pick<Supplier, "id" | "name" | "status">>((from, to) => supabase
+        .from("suppliers").select("id, name, status").eq("tenant_id", tenantId!)
+        .order("name").order("id").range(from, to).retry(false));
+    },
+  });
+}
+
 export function useCreateSupplier() {
   const qc = useQueryClient();
   return useMutation({

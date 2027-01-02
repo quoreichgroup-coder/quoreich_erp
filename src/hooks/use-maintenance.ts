@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useRef } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { moduleRpc } from "@/api/rpc";
@@ -250,7 +251,7 @@ export function useMaintenanceRun(tenantId: string) {
 
 /** Les calendriers sont servis par la lecture de planification ; une fenêtre d'un jour suffit pour les obtenir. */
 export function useMaintenanceCalendars(tenantId: string) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const q = useMaintenanceRead<MaintenancePlanning>(tenantId, "read_planning", { from: today, to: today });
   return { ...q, calendars: q.data?.calendars ?? [] };
 }

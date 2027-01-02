@@ -261,7 +261,7 @@ export default function Alerts() {
                     </TableCell>
                     <TableCell className="text-xs uppercase">{a.module}</TableCell>
                     <TableCell className="font-medium text-sm">{alertLink(a) ? <Link className="text-primary hover:underline" to={alertLink(a)!}>{alertText(a, t).title}</Link> : a.title}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground max-w-md truncate">
+                    <TableCell className="text-xs text-muted-foreground max-w-md truncate" title={alertText(a, t).message}>
                       {alertText(a, t).message}
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground whitespace-nowrap">

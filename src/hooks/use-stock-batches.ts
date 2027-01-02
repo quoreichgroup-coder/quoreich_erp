@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,10 +27,10 @@ export function useStockBatches() {
     queryFn: async (): Promise<StockBatch[]> => {
       if (isApiEnabled()) return apiGet<StockBatch[]>("/api/v1/inventory/batches");
       const [batches, stock] = await Promise.all([
-        db.from("stock_batches").select("id, item_id, batch_number, production_date, expiry_date, created_at, item:items(code, name, unit), corrections:stock_batch_corrections(id, created_at, created_by_name, reason)")
+        readAll(db.from("stock_batches").select("id, item_id, batch_number, production_date, expiry_date, created_at, item:items(code, name, unit), corrections:stock_batch_corrections(id, created_at, created_by_name, reason)")
           .order("id", { ascending: false, referencedTable: "stock_batch_corrections" }).limit(1, { referencedTable: "stock_batch_corrections" })
-          .order("expiry_date", { ascending: true, nullsFirst: false }).limit(2000),
-        db.from("item_batch_stock").select("batch_id, quantity"),
+          .order("expiry_date", { ascending: true, nullsFirst: false }), "id"),
+        readAll(db.from("item_batch_stock").select("batch_id, quantity"), "batch_id", "warehouse_id"),
       ]);
       if (batches.error) throw batches.error;
       if (stock.error) throw stock.error;
@@ -38,6 +39,40 @@ export function useStockBatches() {
       return (batches.data ?? []).map(({ corrections, ...b }: StockBatch & { corrections?: StockBatch["correction"][] }) => ({ ...b, correction: corrections?.[0] ?? null, quantity: String(totals.get(b.id) ?? 0) }));
     },
   });
+}
+
+/** Lots ou numéros de série en stock dans un dépôt, pour choisir ce qui sort (V811). Aucune lecture si l'article n'est pas suivi. */
+export function useTrackedStock(mode: string | null | undefined, itemId: string, warehouseId: string) {
+  const { data: tenantId } = useTenantId();
+  const ready = Boolean(tenantId && itemId && warehouseId);
+  const batches = useQuery({
+    queryKey: ["stock-batches", tenantId, "depot", itemId, warehouseId], enabled: ready && mode === "batch",
+    queryFn: async (): Promise<{ batch_id: string; quantity: string; batch: { batch_number: string; expiry_date: string | null } | null }[]> => {
+      if (isApiEnabled()) return apiGet(`/api/v1/inventory/batch-stock?itemId=${itemId}&warehouseId=${warehouseId}`);
+      const { data, error } = await readAll(db.from("item_batch_stock").select("batch_id, quantity, batch:stock_batches(batch_number, expiry_date)")
+        .eq("item_id", itemId).eq("warehouse_id", warehouseId).gt("quantity", 0), "batch_id");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const serials = useQuery({
+    queryKey: ["stock-serials", tenantId, "depot", itemId, warehouseId], enabled: ready && mode === "serial",
+    queryFn: async (): Promise<{ id: string; serial_number: string; status: string; warehouse_id: string | null }[]> => {
+      if (isApiEnabled()) return apiGet(`/api/v1/inventory/serials?itemId=${itemId}`);
+      const { data, error } = await readAll(db.from("stock_serials").select("id, serial_number, status, warehouse_id")
+        .eq("item_id", itemId).eq("warehouse_id", warehouseId).eq("status", "in_stock"), "id");
+      if (error) throw error;
+      return data;
+    },
+  });
+  const read = mode === "serial" ? serials : batches;
+  return {
+    mode, tracked: ready && (mode === "batch" || mode === "serial"), isError: read.isError, error: read.error,
+    batches: (batches.data ?? []).filter((b) => Number(b.quantity) > 0)
+      .sort((a, b) => (a.batch?.expiry_date ?? "9999").localeCompare(b.batch?.expiry_date ?? "9999")),
+    serials: (serials.data ?? []).filter((s) => s.status === "in_stock" && s.warehouse_id === warehouseId)
+      .sort((a, b) => a.serial_number.localeCompare(b.serial_number)),
+  };
 }
 
 export function useSaveBatch() {

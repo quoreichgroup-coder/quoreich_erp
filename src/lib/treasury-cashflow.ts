@@ -12,7 +12,7 @@ export function buildCompanyCashFlow<T extends CashTx & { bank_account_id: strin
 export function buildMonthlyCashFlow(txs: CashTx[], months: number, now = new Date()) {
   const keys: string[] = [];
   for (let i = months - 1; i >= 0; i--) {
-    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const d = new Date(Date.UTC(now.getFullYear(), now.getMonth() - i, 1));
     keys.push(d.toISOString().slice(0, 7));
   }
   const map = new Map(keys.map((k) => [k, { month: k, inflow: 0, outflow: 0 }]));

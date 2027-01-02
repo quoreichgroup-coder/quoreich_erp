@@ -5,7 +5,7 @@ import { buildXlsx } from "@/lib/xlsx";
 describe("article catalogue file contract", () => {
   it("advertises the catalogue columns, including distinct stable reference codes", () => {
     expect(IMPORT_TEMPLATES.items.required).toEqual(["name"]);
-    expect(buildCsvTemplate("items").split("\n")[0].split(",")).toEqual(expect.arrayContaining([
+    expect(buildCsvTemplate("items").split("\r\n")[0].split(";")).toEqual(expect.arrayContaining([
       "code", "external_id", "item_type", "unit_code", "category_code", "sales_price_currency",
     ]));
     expect(buildCsvTemplate("items")).not.toMatch(/quantity_on_hand|average_cost/);

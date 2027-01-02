@@ -1,4 +1,4 @@
-import { allPages } from "@/lib/all-pages";
+import { allPages, readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
@@ -18,7 +18,7 @@ const db = supabase as any;
 
 export interface ExpenseLine {
   id?: string; line_no: number; expense_date: string; category_id: string | null; description: string; merchant: string | null;
-  receipt_ref: string | null; amount: number; tax_code_id: string | null; net_amount?: number; tax_amount?: number; category?: string;
+  receipt_ref: string | null; amount: number; tax_code_id: string | null; /** V814 : sans TVA, même si la catégorie en propose une. */ no_tax?: boolean; net_amount?: number; tax_amount?: number; category?: string;
   /** V111 : projet imputé ; V112 : barème × quantité, devise d'origine et cours, justificatif joint. */
   project_id?: string | null; rate_id?: string | null; quantity?: number | null; original_currency?: string | null;
   original_amount?: number | null; exchange_rate?: number | null; receipt_path?: string | null;
@@ -28,6 +28,8 @@ export interface ExpenseApproval { id: string; level_order: number; level_label:
 export interface ExpenseReport {
   id: string; report_number: string; employee_id: string | null; purpose: string | null; period_start: string | null; period_end: string | null;
   currency: string; total: number; subtotal: number; tax_amount: number; status: ExpenseStatus; created_by: string | null; created_at: string;
+  /** V814 : personnes qui ont modifié la note ; comme son auteur, elles ne l'approuvent pas. */
+  edited_by?: string[];
   submitted_at: string | null; approved_at: string | null; posted_at: string | null; paid_at: string | null; rejection_reason: string | null;
   cancel_reason: string | null; notes: string | null; journal_entry_id: string | null; payment_journal_entry_id: string | null; advance_applied: number;
   employee?: { first_name: string; last_name: string; matricule: string } | null;
@@ -112,7 +114,7 @@ export function useEmployeesForExpenses() {
     queryKey: ["expense-employees", tenantId],
     enabled: Boolean(tenantId),
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/expenses/employees"), error: null } : await db.from("employees").select("id, matricule, first_name, last_name, status").eq("tenant_id", tenantId).order("last_name");
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/expenses/employees"), error: null } : await readAll(db.from("employees").select("id, matricule, first_name, last_name, status").eq("tenant_id", tenantId).order("last_name"));
       if (error) throw error;
       return (data ?? []) as { id: string; matricule: string; first_name: string; last_name: string; status: string }[];
     },
@@ -396,9 +398,9 @@ export function useExpenseCancellations() {
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<ExpenseCancellation[]> => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/expenses/cancellations"), error: null }
-        : await db.from("expense_cancellations").select("*, report:expense_reports(report_number), advance:expense_advances(advance_number),"
+        : await readAll(db.from("expense_cancellations").select("*, report:expense_reports(report_number), advance:expense_advances(advance_number),"
           + " original_entry:journal_entries!expense_cancellations_original_entry_id_fkey(piece_number), reversal_entry:journal_entries!expense_cancellations_reversal_entry_id_fkey(piece_number)")
-          .eq("tenant_id", tenantId).order("created_at", { ascending: false }).limit(500);
+          .eq("tenant_id", tenantId).order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []).map((c: any) => ({ ...c, amount: Number(c.amount) }));
     },

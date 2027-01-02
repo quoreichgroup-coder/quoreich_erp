@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -27,9 +28,9 @@ function useStockSerials() {
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<StockSerial[]> => {
       if (isApiEnabled()) return apiGet<StockSerial[]>("/api/v1/inventory/serials");
-      const { data, error } = await db.from("stock_serials")
+      const { data, error } = await readAll(db.from("stock_serials")
         .select("id, item_id, serial_number, status, received_at, item:items(code, name), warehouse:warehouses(code, name), equipment_code")
-        .order("received_at", { ascending: false }).limit(5000);
+        .order("received_at", { ascending: false }), "id");
       if (error) throw error;
       return data ?? [];
     },

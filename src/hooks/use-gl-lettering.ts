@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,18 +27,19 @@ export interface GlLettering {
   note: string | null; created_at: string; ended_on: string | null; end_reason: "cancelled" | "merged" | null; cancel_reason: string | null;
 }
 
-async function rows<T>(fn: string, args: Record<string, unknown>, path: string): Promise<T[]> {
+/** `keys` : colonnes d'un ordre total, pour lire toutes les pages (Supabase coupe à 1 000 lignes). */
+async function rows<T>(fn: string, args: Record<string, unknown>, path: string, ...keys: string[]): Promise<T[]> {
   if (isApiEnabled()) return apiGet<T[]>(path);
-  const { data, error } = await db.rpc(fn, args);
+  const { data, error } = await readAll(db.rpc(fn, args), ...keys);
   if (error) throw error;
-  return data ?? [];
+  return data;
 }
 
 export function useLetterableAccounts() {
   const { data: tenantId } = useTenantId();
   return useQuery({
     queryKey: ["gl-letterable-accounts", tenantId], enabled: !!tenantId, retry: false,
-    queryFn: () => rows<LetterableAccount>("gl_letterable_accounts", {}, "/api/v1/gl/lettering/accounts"),
+    queryFn: () => rows<LetterableAccount>("gl_letterable_accounts", {}, "/api/v1/gl/lettering/accounts", "code", "id"),
   });
 }
 
@@ -45,14 +47,14 @@ export function useOpenItems(accountId: string | null, asOf: string) {
   return useQuery({
     queryKey: ["gl-open-items", accountId, asOf], enabled: !!accountId, retry: false,
     queryFn: () => rows<OpenItem>("gl_open_items", { _account_id: accountId, _as_of: asOf || null },
-      `/api/v1/gl/lettering/open-items?accountId=${accountId}${asOf ? `&asOf=${asOf}` : ""}`),
+      `/api/v1/gl/lettering/open-items?accountId=${accountId}${asOf ? `&asOf=${asOf}` : ""}`, "entry_date", "piece_number", "line_id"),
   });
 }
 
 export function useLetteringProposals(accountId: string | null) {
   return useQuery({
     queryKey: ["gl-lettering-proposals", accountId], enabled: !!accountId, retry: false,
-    queryFn: () => rows<LetteringProposal>("gl_lettering_proposals", { _account_id: accountId }, `/api/v1/gl/lettering/proposals?accountId=${accountId}`),
+    queryFn: () => rows<LetteringProposal>("gl_lettering_proposals", { _account_id: accountId }, `/api/v1/gl/lettering/proposals?accountId=${accountId}`, "debit_date", "amount", "debit_line_id", "credit_line_id"),
   });
 }
 
@@ -61,7 +63,7 @@ export function useLetterings(accountId: string | null) {
     queryKey: ["gl-letterings", accountId], enabled: !!accountId, retry: false,
     queryFn: async (): Promise<GlLettering[]> => {
       if (isApiEnabled()) return apiGet<GlLettering[]>(`/api/v1/gl/letterings?accountId=${accountId}`);
-      const { data, error } = await db.from("gl_letterings").select("*").eq("account_id", accountId).order("created_at", { ascending: false });
+      const { data, error } = await readAll(db.from("gl_letterings").select("*").eq("account_id", accountId).order("created_at", { ascending: false }));
       if (error) throw error;
       return data ?? [];
     },

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
@@ -10,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
 import { HeatMap, Kpis, Score } from "@/components/GrcWidgets";
 import { useRiskActions, useRisks, useRiskSettings } from "@/hooks/use-grc";
-import { aboveAppetite, heatMap, isOverdue, netScore, RISK_STATUS, riskLevel } from "@/lib/grc";
+import { aboveAppetite, heatMap, isOverdue, netScore, outOfScale, RISK_STATUS, riskLevel } from "@/lib/grc";
 
 /* Risques → Tableau de bord : cartes de chaleur inhérente et résiduelle, risques au-delà de l'appétence, revues et actions échues. */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 export default function RiskManagement() {
   const { t } = useTranslation("grc");
@@ -41,8 +42,8 @@ export default function RiskManagement() {
             [t("risk_control.late"), actions.filter((a) => a.status === "open" && isOverdue(a.due_date, today())).length],
           ]} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <HeatMap testId="heatmap-inherent" title={t("risk_dashboard.inherent")} settings={s} matrix={heatMap(risks, s.scale_max, false)} />
-            <HeatMap testId="heatmap-residual" title={t("risk_dashboard.residual")} settings={s} matrix={heatMap(risks, s.scale_max, true)} />
+            <HeatMap testId="heatmap-inherent" title={t("risk_dashboard.inherent")} settings={s} matrix={heatMap(risks, s.scale_max, false)} outside={outOfScale(risks, s.scale_max, false)} />
+            <HeatMap testId="heatmap-residual" title={t("risk_dashboard.residual")} settings={s} matrix={heatMap(risks, s.scale_max, true)} outside={outOfScale(risks, s.scale_max, true)} />
           </div>
           <div className="card-elevated overflow-x-auto">
             <h2 className="text-xs font-semibold p-2">{t("risk_dashboard.top")}</h2>

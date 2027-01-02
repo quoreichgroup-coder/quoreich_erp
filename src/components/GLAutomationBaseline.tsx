@@ -7,13 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useGlAutomationBaseline } from "@/hooks/use-gl-automation";
 import { useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { byJournal, byMonth, overall, ORIGINS, type Group } from "@/lib/gl-automation";
 
 const yearStart = () => `${new Date().getFullYear()}-01-01`;
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const share = (g: Group) => (g.manualShare === null ? tr("gl:automation.not_available") : formatNumber(g.manualShare / 100, { style: "percent", maximumFractionDigits: 1 }));
 
 /** WP31 : part des écritures saisies à la main, par mois et par journal (mesure de base, aucune cible imposée). */

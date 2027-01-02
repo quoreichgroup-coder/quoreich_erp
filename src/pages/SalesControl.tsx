@@ -19,7 +19,7 @@ import { SalesDeliveredNotInvoiced } from "@/components/SalesDeliveredNotInvoice
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
 import { useTranslation } from "react-i18next";
-import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/locale-format";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import {
   useSalesPipeline,
@@ -115,7 +115,7 @@ export default function SalesControl() {
         }),
       ],
     ];
-    csvDownload(`sales_sla_${new Date().toISOString().slice(0, 10)}.csv`, rows);
+    csvDownload(`sales_sla_${localIsoDate()}.csv`, rows);
   };
 
   return (

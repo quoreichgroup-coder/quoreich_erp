@@ -261,6 +261,7 @@
     "cancel_reason_prompt": "Motif de l'annulation",
     "cancel_report": "Annuler la note",
     "you_are_author": " · vous êtes l'auteur",
+    "you_edited": " · vous avez modifié cette note",
     "approve": "Approuver",
     "reject_reason_prompt": "Motif du rejet (obligatoire)",
     "reject": "Rejeter",

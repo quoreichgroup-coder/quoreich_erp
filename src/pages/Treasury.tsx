@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { amount, day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
 import { PageHeader } from "@/components/PageHeader";
@@ -17,6 +18,7 @@ import { cn } from "@/lib/utils";
 import {
   useTreasuryKpis, useReconciliationStatus, useCashflowForecast13w, useMyTreasuryRoles,
 } from "@/hooks/use-treasury-data";
+import { useCfoCockpit } from "@/hooks/use-cfo-cockpit";
 import { actionTooltip, canDo, maskAmount } from "@/lib/treasury-roles";
 import { exportToCSV } from "@/lib/csv-export";
 import { money } from "@/lib/ar-invoice-print";
@@ -35,6 +37,8 @@ export default function Treasury() {
   const fmt = (n: number) => money(n, base);
   const { data: recon = [], error: reconError, isPending: reconPending, refetch: refreshRecon } = useReconciliationStatus();
   const { data: forecast = [] } = useCashflowForecast13w();
+  // L'horizon de 13 semaines ne reprend que les échéances à venir : le retard est rappelé à part.
+  const { data: overdue } = useCfoCockpit();
 
   const filteredAccounts = useMemo(
     () => acctFilter === "all" ? accounts : accounts.filter(a => a.id === acctFilter),
@@ -64,7 +68,7 @@ export default function Treasury() {
         { key: "type", header: tr("treasury:dashboard.type") }, { key: "amount", header: tr("treasury:common.amount") },
         { key: "reconciled", header: tr("treasury:dashboard.reconciled") }, { key: "description", header: tr("treasury:dashboard.description") },
       ],
-      `treasury-transactions-${new Date().toISOString().slice(0, 10)}`,
+      `treasury-transactions-${localIsoDate()}`,
     );
   };
 
@@ -123,6 +127,8 @@ export default function Treasury() {
           <h3 className="text-sm font-medium text-foreground">{tr("treasury:dashboard.forecast_title", { amount: fmt(forecastNet13w), currency: base })}</h3>
         </div>
         <CardContent className="p-3">
+          {overdue && (overdue.arOverdue > 0 || overdue.apOverdue > 0) && <p className="mb-2 text-xs text-warning" data-testid="forecast-overdue">
+            {tr("treasury:forecast.overdue", { ar: fmt(overdue.arOverdue), ap: fmt(overdue.apOverdue), currency: base })}</p>}
           {forecast.length === 0 ? (
             <div className="py-10 text-center text-xs text-muted-foreground">{tr("treasury:dashboard.no_forecast")}</div>
           ) : (

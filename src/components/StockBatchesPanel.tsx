@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ export function StockBatchesPanel() {
   const [filter, setFilter] = useState("");
   const [draft, setDraft] = useState({ item_id: "", batch_number: "", expiry_date: "" });
   const [editing, setEditing] = useState<{ id: string; batch_number: string; production_date: string; expiry_date: string; reason: string } | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const rows = (batches.data ?? []).filter((b) => !filter || b.item_id === filter);
 
   const expired = (b: { expiry_date?: string | null }) => Boolean(b.expiry_date && b.expiry_date < today);

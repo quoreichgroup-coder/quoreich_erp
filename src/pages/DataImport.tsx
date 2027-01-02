@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { useState, useMemo, useCallback, useRef } from "react";
 import { InventoryItemsImportDialog } from "@/components/InventoryItemsImportDialog";
 import Papa from "papaparse";
+import { Link } from "react-router-dom";
 import { Trans } from "react-i18next";
 import { PageShell } from "@/components/PageShell";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -16,7 +17,7 @@ import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiPost, isApiEnabled } from "@/api/client";
-import { IMPORT_TEMPLATES, buildCsvTemplate, type ImportEntity } from "@/lib/import-templates";
+import { IMPORT_TEMPLATES, buildCsvTemplate, unmappedColumns, type ImportEntity } from "@/lib/import-templates";
 import { Upload, Download, CheckCircle2, AlertTriangle, FileSpreadsheet, ArrowRight, ArrowLeft } from "lucide-react";
 
 type Step = 1 | 2 | 3;
@@ -29,6 +30,15 @@ interface ImportResult {
   inserted: number;
   skipped: number;
   errors: Array<{ row: number; message: string }>;
+}
+
+/** La fonction nuage répond en JSON même quand elle refuse : reprendre le motif donné par la base. */
+async function importInCloud(body: Record<string, unknown>): Promise<ImportResult> {
+  const { data, error } = await supabase.functions.invoke("import-data", { body });
+  if (!error) return data as ImportResult;
+  const response: unknown = "context" in error ? error.context : null;
+  const payload = response instanceof Response ? await response.json().catch(() => null) : null;
+  throw new Error(typeof payload?.error === "string" ? payload.error : error.message);
 }
 
 export default function DataImport() {
@@ -50,7 +60,7 @@ export default function DataImport() {
 
   const handleDownloadTemplate = () => {
     const csv = buildCsvTemplate(entity);
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
@@ -107,6 +117,8 @@ export default function DataImport() {
 
   const missingRequired = template.required.filter((f) => !mapping[f]);
   const missingFields = missingRequired.join(", ");
+  const unmapped = useMemo(() => unmappedColumns(headers, rows, mapping), [headers, rows, mapping]);
+  const partlyPaid = unmapped.refused.some((h) => h.trim().toLowerCase() === "amount_paid");
 
   const handleImport = async () => {
     if (entity === "items") return;
@@ -126,13 +138,10 @@ export default function DataImport() {
       });
 
       const payload = { entity, rows: payloadRows, number_format: numberFormat };
-      const { data, error } = isApiEnabled()
-        ? { data: await apiPost<ImportResult>("/api/v1/import", payload), error: null }
-        : await supabase.functions.invoke("import-data", { body: payload });
-      if (error) throw error;
-      setResult(data as ImportResult);
+      const data = isApiEnabled() ? await apiPost<ImportResult>("/api/v1/import", payload) : await importInCloud(payload);
+      setResult(data);
       setStep(3);
-      toast.success(t("import.done"), { description: t("import.inserted_count", { inserted: (data as ImportResult).inserted }) });
+      toast.success(t("import.done"), { description: t("import.inserted_count", { inserted: data.inserted }) });
     } catch (e) {
       toast.error(t("import.error"), { description: (e as Error).message });
     } finally {
@@ -282,6 +291,24 @@ export default function DataImport() {
               </Alert>
             )}
 
+            {unmapped.refused.length > 0 && (
+              <Alert variant="destructive">
+                <AlertTriangle className="w-4 h-4" />
+                <AlertTitle>{t("import.refused_columns_title")}</AlertTitle>
+                <AlertDescription>
+                  {t("import.refused_columns", { columns: unmapped.refused.join(", ") })}
+                  {partlyPaid && <> {t("import.refused_paid")}{" "}
+                    <Link className="underline" to={entity === "ap_invoices" ? "/payables/transactions?tab=opening" : "/receivables/transactions?tab=opening"}>
+                      {t("import.opening_balances")}
+                    </Link></>}
+                </AlertDescription>
+              </Alert>
+            )}
+            {unmapped.unread.length > 0 && (
+              <p className="text-sm text-muted-foreground" role="status">{t("import.unread_columns", { columns: unmapped.unread.join(", ") })}</p>
+            )}
+            {entity.endsWith("_invoices") && <p className="text-sm text-muted-foreground">{t("import.invoice_help")}</p>}
+
             <div className="grid md:grid-cols-2 gap-3">
               {targetFields.map((tf) => {
                 const isRequired = template.required.includes(tf);
@@ -352,7 +379,7 @@ export default function DataImport() {
                 <ArrowLeft className="w-4 h-4 mr-2" />
                 {t("import.restart")}
               </Button>
-              <Button onClick={handleImport} disabled={importing || missingRequired.length > 0}>
+              <Button onClick={handleImport} disabled={importing || missingRequired.length > 0 || unmapped.refused.length > 0}>
                 <Upload className="w-4 h-4 mr-2" />
                 {importing ? t("import.importing") : t("import.import_rows", { n: rows.length })}
               </Button>

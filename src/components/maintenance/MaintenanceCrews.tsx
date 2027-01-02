@@ -275,7 +275,7 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
     </div>)}
     {clash.length > 0 && <p role="alert" className="text-sm text-destructive">{tr("maintenance:crews.overlap")}</p>}
     <Button size="sm" variant="outline" disabled={employees.length === 0}
-      onClick={() => setRows([...rows, { employee_id: "", valid_from: new Date().toISOString().slice(0, 10), valid_to: "" }])}>
+      onClick={() => setRows([...rows, { employee_id: "", valid_from: localIsoDate(), valid_to: "" }])}>
       {tr("maintenance:crews.add_member")}</Button>
   </FormDialog>;
 }
@@ -283,7 +283,7 @@ function CrewDialog({ item, data, workCenters, busy, onClose, onSubmit }: {
 /** Calendrier du mois : grille jour par jour sur grand écran, liste des jours non travaillés sur téléphone (pas de grille imposée). */
 function CrewCalendarCard({ tenantId, crews }: { tenantId: string; crews: Crew[] }) {
   const [crewId, setCrewId] = useState(crews[0].id);
-  const [month, setMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(localIsoDate().slice(0, 7));
   const valid = /^\d{4}-(0[1-9]|1[0-2])$/.test(month);
   const q = useMaintenanceRead<CrewCalendar>(tenantId, "read_crew_calendar", { crew_id: crewId, month }, valid && crews.some((c) => c.id === crewId));
   const crew = crews.find((c) => c.id === crewId);

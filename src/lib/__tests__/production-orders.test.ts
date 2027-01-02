@@ -31,6 +31,10 @@ describe("ordre de fabrication", () => {
     // 2 kg par pièce ; 6 pièces déjà traitées, 14 déclarées : 40 kg moins 10 déjà sortis.
     expect(componentNeeds(order(), 14, true)).toMatchObject([{ need: 30, short: false }]);
     expect(componentNeeds(order(), 14, false)).toEqual([]);
+    // Besoin au tiers : arrondi au pas du stock, cumulé d'une déclaration à l'autre (V815).
+    const tiers = (done: number) => order({ quantity: 3, components: order().components!.map(c => ({ ...c, planned_quantity: 7, issued_quantity: 0, backflush: true })),
+      operations: [{ ...order().operations![1], yield_quantity: done, scrap_quantity: 0 }] });
+    expect([0, 1, 2].map(done => componentNeeds(tiers(done), 1, false)[0].need)).toEqual([2.33, 2.34, 2.33]);
     expect(componentNeeds(order({ components: order().components!.map(c => ({ ...c, available: 29 })) }), 14, true)[0].short).toBe(true);
   });
   it("écrit les heures de travail, avec les dates seulement quand elles diffèrent de la confirmation (V557)", () => {

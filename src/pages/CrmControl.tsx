@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -65,7 +66,7 @@ export default function CrmControl() {
   /** L'aperçu montre exactement ce qui part dans le fichier. */
   function download(format: ExportFormat) {
     if (!preview || !perms.canExport) return;
-    exportTable(format, preview.rows, preview.columns, `crm-audit-${preview.kind}-${new Date().toISOString().slice(0, 10)}`,
+    exportTable(format, preview.rows, preview.columns, `crm-audit-${preview.kind}-${localIsoDate()}`,
       `${t(preview.kind === "roles" ? "control.pdf_roles" : "control.pdf_stages")}${perms.canViewSensitive ? "" : t("control.masked_suffix")}`);
     setPreview(null);
   }

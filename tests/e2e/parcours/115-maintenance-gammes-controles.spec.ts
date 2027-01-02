@@ -93,7 +93,7 @@ test("maintenance : gamme, contrôles de fin d'intervention et versions", async 
   obs.etape("préparation de l'ordre : les contrôles restent");
   await actionOrdre(page, "Modifier");
   d = page.getByRole("dialog");
-  await d.getByLabel("Heures prévues 1").fill("1,5");
+  await d.getByLabel("Heures prévues 1", { exact: true }).fill("1,5");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   await expect(page.getByTestId("eam-order-operations").locator("tr").filter({ hasText: "Contrôler la courroie" })).toContainText("1,5 h");

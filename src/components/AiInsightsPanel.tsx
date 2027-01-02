@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import type { DateRange } from "react-day-picker";
 import { formatNumber } from "@/lib/locale-format";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 
@@ -33,7 +34,7 @@ const severityColor: Record<string, "default" | "secondary" | "destructive" | "o
   high: "destructive",
 };
 
-const fmt = (n: number, currency = "XOF") =>
+const fmt = (n: number, currency: string) =>
   formatNumber(n, { style: "currency", currency, maximumFractionDigits: 0 });
 
 const shortDay = (date: Date) => format(date, "dd/MM/yy");
@@ -43,6 +44,7 @@ type PeriodMode = "preset" | "custom";
 
 export function AiInsightsPanel() {
   useTranslation("pilotage");
+  const companyCurrency = useTenantCurrency();
   const cashflow = useCashflowForecast();
   const anomalies = useGLAnomalyDetection();
 
@@ -70,7 +72,7 @@ export function AiInsightsPanel() {
       onError: (e) => toast.error(tr("pilotage:ai_insights.analysis_failed"), { description: e.message }),
     });
 
-  const currency = (cashflow.data?.inputs?.currency as string) ?? "XOF";
+  const currency = (cashflow.data?.inputs?.currency as string) ?? companyCurrency;
 
   return (
     <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-background to-accent/5">
@@ -205,7 +207,7 @@ export function AiInsightsPanel() {
           <TabsContent value="anomalies" className="space-y-4 mt-4">
             <div className="flex items-end gap-2 flex-wrap">
               <Select value={anomalyDays} onValueChange={setAnomalyDays}>
-                <SelectTrigger className="w-[180px]">
+                <SelectTrigger aria-label={tr("pilotage:ai_insights.lookback")} className="w-[180px]">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -228,6 +230,9 @@ export function AiInsightsPanel() {
                   {tr("pilotage:ai_insights.reviewed", { count: anomalies.data.total_reviewed })} —{" "}
                   <span className="font-medium text-foreground">{anomalies.data.anomalies.length}</span>{" "}
                   {tr("pilotage:ai_insights.detected", { count: anomalies.data.anomalies.length })}
+                  {(anomalies.data.total_entries ?? 0) > anomalies.data.total_reviewed && (
+                    <p>{tr("pilotage:ai_insights.partial", { reviewed: anomalies.data.total_reviewed, total: anomalies.data.total_entries })}</p>
+                  )}
                 </div>
                 {anomalies.data.summary && (
                   <p className="text-sm italic text-muted-foreground">{anomalies.data.summary}</p>

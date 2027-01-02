@@ -67,6 +67,22 @@ describe("crédits fournisseurs (V511)", () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("refund_supplier_credit", expect.objectContaining({ _source_type: "credit_note", _source_id: "n1", _amount: 30000, _refund_date: "2026-03-12" })));
   });
 
+  it("avoir en devise : propose sa part, à son cours, qui solde la facture (V819)", async () => {
+    NOTES.push({ ...NOTES[0], id: "n3", supplier_id: "s3", total: 1200000, amount_allocated: 0, amount_refunded: 0, currency: "USD", exchange_rate: 600 } as (typeof NOTES)[number]);
+    show(<InvoiceSupplierCredits invoice={{ ...invoice, supplier_id: "s3", total: 650000, amount_paid: 0, currency: "USD", exchange_rate: 650 }} canApply />);
+    expect(screen.getByTestId("invoice-supplier-advances").textContent).toMatch(/2\D?000 USD/);
+    fireEvent.click(screen.getByRole("button", { name: /Imputer/ }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("apply_supplier_credit_note", expect.objectContaining({ _credit_note_id: "n3", _amount: 600000 })));
+    NOTES.pop();
+  });
+
+  it("rembourse un crédit en devise au cours saisi (V819)", async () => {
+    show(<RefundSupplierCreditDialog credit={{ kind: "advance", id: "a1", number: "ACF-1", supplier_id: "s1", supplier_name: "Transports Sahel", date: "2026-02-01", available: 600000, currency: "USD", exchange_rate: 600 }} onClose={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Cours (1 USD en XOF)"), { target: { value: "620,5" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Enregistrer 1\D?000 USD$/ }));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("refund_supplier_credit", expect.objectContaining({ _source_type: "advance", _amount: 600000, _exchange_rate: 620.5 })));
+  });
+
   it("avoir sans facture : compte et motif obligatoires, TVA par ligne", async () => {
     show(<SupplierCreditNoteDialog onClose={() => {}} />);
     const post = screen.getByRole("button", { name: /Comptabiliser/ }) as HTMLButtonElement;

@@ -21,6 +21,7 @@ import { formatDate, formatHours, formatMoment, formatMoney, formatQuantity } fr
 import { Attachments } from "@/components/Attachments";
 import { useAttachments } from "@/hooks/use-attachments";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { workOrderDocument } from "@/lib/maintenance-audit";
 import { maintenanceRead, useMaintenanceOrder } from "@/hooks/use-maintenance";
 import {
@@ -58,6 +59,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
   startWith?: "edit" | "header" | null; onStarted?: () => void;
 }) {
   const { user } = useAuth();
+  const currency = useTenantCurrency();
   const order = useMaintenanceOrder(tenantId, id);
   const { run, busy } = useRun(tenantId);
   const [dialog, setDialog] = useState<OrderCommand | null>(null);
@@ -174,7 +176,7 @@ export function OrderPanel({ tenantId, setup, id, onClose, startWith = null, onS
           <span>{tr("maintenance:ui.priority")} {PRIORITY_LABEL[o.priority].toLowerCase()}{o.notification_number ? tr("maintenance:tpl.from_notification", { number: o.notification_number }) : ""}</span>
         </p>
         <div className="flex flex-wrap items-center gap-1">
-          <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o)} />
+          <DocumentPrintButtons testId="eam-order-print" build={() => workOrderDocument(o, currency)} />
           <JobCardButtons tenantId={tenantId} order={o} openSignal={printSignal} />
           {(o.status === "released" || o.status === "in_progress") && o.materials.some((m) => Number(m.planned_quantity) > returnable(m)) && <Button type="button" size="sm" variant="outline"
             className="text-xs max-md:min-h-11" onClick={() => setPicking(true)} data-testid="eam-order-pick">{tr("maintenance:pick.button")}</Button>}
@@ -360,11 +362,12 @@ function OrderPartLines({ o, today, onWait, onReschedule }: {
 }
 
 function OrderCostLines({ o }: { o: MaintenanceOrder }) {
+  const currency = useTenantCurrency();
   const services = o.extra?.services ?? [], costs = o.extra?.costs, col = figure();
   return <>
     {costs && <Section title={tr("maintenance:ui.costs")}>
       <LinesTable label={tr("maintenance:ui.costs")} testId="eam-order-costs" empty="—"
-        columns={[{ label: tr("maintenance:ui.cost"), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.variance"), numeric: true }]}
+        columns={[{ label: tr("maintenance:ui.cost", { currency }), primary: true }, col.planned, col.actual, { label: tr("maintenance:ui.variance"), numeric: true }]}
         rows={([["labour", tr("maintenance:ui.labour")], ["parts", tr("maintenance:transactions.pieces")], ["services", tr("maintenance:transactions.prestations")]] as const)
           .map(([k, label]) => ({ key: k, cells: [label, formatMoney(costs.planned[k]), formatMoney(costs.actual[k]), formatMoney(costs.actual[k] - costs.planned[k])] }))}
         total={[tr("maintenance:ui.total"), formatMoney(costs.planned_total), formatMoney(costs.actual_total), formatMoney(costs.variance)]} />
@@ -375,7 +378,7 @@ function OrderCostLines({ o }: { o: MaintenanceOrder }) {
     <Section title={tr("maintenance:transactions.prestations_externes")}>
       <LinesTable label={tr("maintenance:transactions.prestations_externes")} testId="eam-order-services" empty={tr("maintenance:transactions.aucune_prestation")}
         columns={[{ label: tr("maintenance:ui.service"), primary: true }, { label: tr("maintenance:ui.supplier") }, { label: tr("maintenance:ui.quantity"), numeric: true },
-          { label: tr("maintenance:ui.unit_cost"), numeric: true }, { label: tr("maintenance:ui.amount"), numeric: true }]}
+          { label: tr("maintenance:ui.unit_cost", { currency }), numeric: true }, { label: tr("maintenance:ui.amount", { currency }), numeric: true }]}
         rows={services.map((v) => ({ key: v.id, cells: [v.description, v.supplier_name ?? "—", formatQuantity(v.quantity), formatMoney(v.estimated_unit_cost), formatMoney(v.quantity * v.estimated_unit_cost)] }))}
         total={[tr("maintenance:ui.total"), null, null, null, formatMoney(sum(services.map((v) => v.quantity * v.estimated_unit_cost)))]} />
     </Section>

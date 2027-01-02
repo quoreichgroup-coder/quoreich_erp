@@ -16,7 +16,7 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { agingLabels, DEFAULT_AGING_LIMITS, parseAgingLimits } from "@/lib/ap-aging";
 import { agingByCustomer, agingCustomerTotals, ledgerGap, receivablesSummary, type ARAgingCustomerRow, type ARAgingDocument } from "@/lib/ar-aging";
 import { exportTable } from "@/lib/table-export";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +68,7 @@ export default function ARAgingAnalysis() {
   const { i18n } = useTranslation(["receivables", "maintenance"]);
   useTranslation("payables");
   const currency = useTenantCurrency();
-  const [asOf, setAsOf] = useState(() => new Date().toISOString().slice(0, 10));
+  const [asOf, setAsOf] = useState(() => localIsoDate());
   const [limitsText, setLimitsText] = useState(DEFAULT_AGING_LIMITS.join(" "));
   const [open, setOpen] = useState<string | null>(null);
   const limits = useMemo(() => parseAgingLimits(limitsText), [limitsText]);

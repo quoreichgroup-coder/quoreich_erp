@@ -1,5 +1,5 @@
 import { LedgerList, text } from "@/components/ledger-grid";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -56,7 +56,7 @@ export function FiscalCalendarPanel() {
   const years = calendar.data?.years ?? [];
   useEffect(() => {
     if (expanded === null && years.length > 0) {
-      const today = new Date().toISOString().slice(0, 10);
+      const today = localIsoDate();
       setExpanded((years.find((y) => y.start_date <= today && today <= y.end_date) ?? years.at(-1))!.id);
     }
   }, [years, expanded]);

@@ -101,7 +101,7 @@ export function SecuritySettingsPanel() {
         <div><Label htmlFor="security-alerts" className="text-sm font-medium">{t("inactivity.alerts")}</Label><p id="security-alerts-help" className="text-xs leading-relaxed text-muted-foreground">{t("inactivity.alerts_help")}</p></div></div>
     </CardContent></Card>
     <Card><CardHeader><h2 className="text-lg font-semibold">{t("members.title")}</h2><CardDescription>{t("members.description")}</CardDescription></CardHeader><CardContent className="overflow-x-auto">
-      <Table><TableHeader><TableRow><TableHead>{t("members.name")}</TableHead><TableHead>{t("members.access")}</TableHead><TableHead>{t("members.state")}</TableHead><TableHead><span className="sr-only">{t("members.actions")}</span></TableHead></TableRow></TableHeader>
+      <Table aria-label={t("members.title")}><TableHeader><TableRow><TableHead>{t("members.name")}</TableHead><TableHead>{t("members.access")}</TableHead><TableHead>{t("members.state")}</TableHead><TableHead><span className="sr-only">{t("members.actions")}</span></TableHead></TableRow></TableHeader>
         <TableBody>{members.map(m => {
           const name = nameOf(m);
           const other = m.user_id !== me;

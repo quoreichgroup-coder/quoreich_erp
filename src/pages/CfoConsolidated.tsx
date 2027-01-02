@@ -16,7 +16,7 @@ import {
   sumKpis,
   type ConsolidatedKpiRow,
 } from "@/hooks/use-consolidated-cfo";
-import { useConsolidatedTrends, type TrendMonths } from "@/hooks/use-consolidated-trends";
+import { useConsolidatedTrends, type TrendMonths, type TrendPoint } from "@/hooks/use-consolidated-trends";
 import { exportToCSV } from "@/lib/csv-export";
 import { toast } from "sonner";
 
@@ -26,12 +26,12 @@ const fmt = (v: number, ccy: string) =>
 import { ConsolidatedTrendsCard } from "@/components/ConsolidatedTrendsCard";
 import { KpiDrilldownDialog } from "@/components/KpiDrilldownDialog";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 
 const KPI_COLS = lazyValue((): { key: keyof ConsolidatedKpiRow; label: string; money?: boolean; source: string }[] => [
-  { key: "cash_on_hand", label: tr("pilotage:shared.treasury"), money: true, source: "bank_accounts.balance" },
+  { key: "cash_on_hand", label: tr("pilotage:shared.treasury"), money: true, source: tr("pilotage:consolidated.source_cash") },
   { key: "ar_outstanding", label: tr("pilotage:shared.receivables"), money: true, source: tr("pilotage:consolidated.source_ar_open") },
   { key: "ap_outstanding", label: tr("pilotage:shared.payables"), money: true, source: tr("pilotage:consolidated.source_ap_open") },
   { key: "ar_overdue", label: tr("pilotage:consolidated.ar_overdue"), money: true, source: "ar_invoices.due_date < today" },
@@ -61,6 +61,9 @@ export default function CfoConsolidated() {
   const kpis = useConsolidatedCfoKpis(selected);
   const trends = useConsolidatedTrends(selected, trendMonths);
   const totals = useMemo(() => (kpis.data ? sumKpis(kpis.data) : null), [kpis.data]);
+  // Flux de sociétés de devises différentes : non additionnés, ni à l'écran ni dans les exports.
+  const mixed = totals?.currency === "MIX";
+  const trendRow = (r: TrendPoint) => ({ ...r, ...(mixed ? { revenue: "—", expenses: "—", netProfit: "—" } : {}), cashBalance: r.cashBalance ?? tr("pilotage:consolidated.not_provided") });
   const drillCol = drillKey ? KPI_COLS.find((c) => c.key === drillKey) ?? null : null;
 
   // Toasts d'erreur explicites
@@ -95,7 +98,7 @@ export default function CfoConsolidated() {
     const currency = totals?.currency ?? "XOF";
     const rows: Record<string, unknown>[] = [
       ...kpis.data.map((r) => ({ ...r, section: tr("pilotage:consolidated.section_kpi"), scope, months: trendMonths })),
-      ...trends.data.map((r) => ({ ...r, cashBalance: r.cashBalance ?? tr("pilotage:consolidated.not_provided"), section: tr("pilotage:consolidated.section_trend"), scope, months: trendMonths, currency })),
+      ...trends.data.map((r) => ({ ...trendRow(r), section: tr("pilotage:consolidated.section_trend"), scope, months: trendMonths, currency })),
     ];
     exportToCSV(
       rows,
@@ -113,7 +116,7 @@ export default function CfoConsolidated() {
         { key: "netProfit", header: tr("pilotage:consolidated.net_cash_flow") },
         { key: "cashBalance", header: tr("pilotage:shared.cash_balance") },
       ],
-      `cfo-consolidated-${new Date().toISOString().slice(0, 10)}`,
+      `cfo-consolidated-${localIsoDate()}`,
     );
     toast.success(tr("pilotage:consolidated.export_done", { months: trendMonths }));
   };
@@ -125,7 +128,7 @@ export default function CfoConsolidated() {
       return;
     }
     exportToCSV(
-      rows.map((row) => ({ ...row, cashBalance: row.cashBalance ?? tr("pilotage:consolidated.not_provided") })),
+      rows.map(trendRow),
       [
         { key: "month", header: tr("pilotage:consolidated.month") },
         { key: "label", header: tr("pilotage:consolidated.period") },
@@ -134,7 +137,7 @@ export default function CfoConsolidated() {
         { key: "netProfit", header: tr("pilotage:consolidated.net_cash_flow") },
         { key: "cashBalance", header: tr("pilotage:shared.cash_balance") },
       ],
-      `cfo-consolidated-trends-${trendMonths}m-${new Date().toISOString().slice(0, 10)}`,
+      `cfo-consolidated-trends-${trendMonths}m-${localIsoDate()}`,
     );
     toast.success(tr("pilotage:consolidated.export_trends_done"));
   };
@@ -174,7 +177,7 @@ export default function CfoConsolidated() {
                       checked={selected.includes(t.id)}
                       onCheckedChange={() => toggle(t.id)}
                     />
-                    <span className="truncate">{t.name}</span>
+                    <span className="truncate" title={t.name}>{t.name}</span>
                     <Badge variant="outline" className="text-[10px]">{t.currency}</Badge>
                   </label>
                 ))}
@@ -256,13 +259,16 @@ export default function CfoConsolidated() {
                         <TableCell>{tr("pilotage:shared.consolidated_total")}</TableCell>
                         {KPI_COLS.map((c) => (
                           <TableCell key={c.key as string} className="text-right tabular-nums">
-                            {c.money ? fmt(Number(totals[c.key as keyof typeof totals]), totals.currency) : Number(totals[c.key as keyof typeof totals])}
+                            {c.money ? (mixed ? "—" : fmt(Number(totals[c.key as keyof typeof totals]), totals.currency)) : Number(totals[c.key as keyof typeof totals])}
                           </TableCell>
                         ))}
                       </TableRow>
                     )}
                   </TableBody>
                 </Table>
+                {mixed && <p className="mt-2 text-xs text-muted-foreground" data-testid="cfo-mixed-currencies">{tr("pilotage:shared.mixed_currencies")}</p>}
+                {(totals?.cash_unvalued_count ?? 0) > 0 && <p className="mt-2 text-xs text-warning" data-testid="cfo-cash-unvalued">
+                  {tr("pilotage:shared.cash_unvalued", { count: totals?.cash_unvalued_count })}</p>}
               </div>
             )}
           </CardContent>
@@ -272,6 +278,7 @@ export default function CfoConsolidated() {
           tenantIds={selected}
           months={trendMonths}
           onMonthsChange={setTrendMonths}
+          mixedCurrencies={mixed}
         />
 
         <div className="flex flex-wrap justify-end">

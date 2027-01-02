@@ -16,6 +16,9 @@ export type TreasuryAccount = {
   min_balance?: number | null; max_balance?: number | null; overdraft_limit?: number | null;
 };
 
+/** Compte à choisir dans un autre module (règlement, paie, notes de frais) : ni solde, ni numéro, ni plafond. */
+export type TreasuryAccountChoice = Pick<TreasuryAccount, "id" | "name" | "account_type" | "currency" | "is_default" | "is_active">;
+
 export const KIND_LABEL = lazyValue<Record<TreasuryKind, string>>(() => ({
   bank: tr("treasury:common.kind_bank"), cash: tr("treasury:common.kind_cash"), mobile_money: tr("treasury:common.kind_mobile_money"),
 }));
@@ -30,12 +33,12 @@ export function kindForMethod(method: string): TreasuryKind {
 }
 
 /** Comptes proposés pour un mode de paiement : actifs, du bon type, le compte par défaut en premier. */
-export function accountsForMethod(accounts: TreasuryAccount[], method: string): TreasuryAccount[] {
+export function accountsForMethod<T extends TreasuryAccountChoice>(accounts: T[], method: string): T[] {
   const kind = kindForMethod(method);
   return accounts.filter((a) => a.is_active && a.account_type === kind).sort((a, b) => Number(b.is_default) - Number(a.is_default) || a.name.localeCompare(b.name));
 }
 
-export function defaultAccountFor(accounts: TreasuryAccount[], method: string): string {
+export function defaultAccountFor(accounts: TreasuryAccountChoice[], method: string): string {
   return accountsForMethod(accounts, method).find((a) => a.is_default)?.id ?? "";
 }
 

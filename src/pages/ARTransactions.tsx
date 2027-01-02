@@ -181,7 +181,7 @@ function CreateInvoiceDialog({ open, onClose, returnFocusRef, batchId }: { open:
               setForm(f => ({ ...f, customer_id: id, due_date: addDays(f.invoice_date, terms) }));
             }}>
               <option value="">{tr("receivables:transactions.select")}</option>
-              {customers.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {customers.filter(c => c.status !== "inactive").map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </div>
           <div className="max-w-full min-w-0 grid grid-cols-1 gap-3 sm:grid-cols-2">

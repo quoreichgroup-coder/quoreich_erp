@@ -124,7 +124,7 @@ test("maintenance : garantie d'un équipement, bandeau et motif à la libératio
     d = page.getByRole("dialog");
     await d.getByRole("button", { name: "Ajouter une opération" }).click();
     await d.getByLabel("Opération 1").fill("Diagnostiquer la fuite");
-    await d.getByLabel("Heures prévues 1").fill("1");
+    await d.getByLabel("Heures prévues 1", { exact: true }).fill("1");
     await d.getByRole("button", { name: "Enregistrer" }).click();
     await expect(d).toBeHidden();
 

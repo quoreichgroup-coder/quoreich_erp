@@ -28,7 +28,7 @@ import {
 } from "@/lib/ar-report";
 import { appPrompt } from "@/lib/app-dialogs";
 import { exportTable } from "@/lib/table-export";
-import { formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { cn } from "@/lib/utils";
 
@@ -44,7 +44,7 @@ export default function ARReporting() {
   const { i18n } = useTranslation(["receivables", "maintenance"]);
   useTranslation("payables");
   const currency = useTenantCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [tab, setTab] = useState("builder");
   const [source, setSource] = useState<ReportSource>("invoices");
   const [columns, setColumns] = useState<string[]>(defaultColumns("invoices"));

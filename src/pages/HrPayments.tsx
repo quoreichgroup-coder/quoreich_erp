@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useEmployees, useHrPayrollSettings, usePayrollRuns } from "@/hooks/use-hr-data";
 import { PayrollPayableBalances } from "@/components/PayrollPayableBalances";
-import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { useTreasuryAccountChoices } from "@/hooks/use-treasury-accounts";
 import {
   FILE_FIELDS, useApprovePaymentBatch, useBankFileProfiles, useCancelPaymentBatch, useCreatePaymentBatch, usePaymentBatches, usePaymentFile, usePaymentProposal,
   useRecordPaymentResults, useSaveBankFileProfile, type BankFileProfile, type PaymentBatch, type PaymentRecovery,
@@ -28,7 +28,7 @@ import { batchPaymentMethod, canRecordSettlement, paymentMethodLabel } from "@/l
 import { useCancelPayrollPayment } from "@/hooks/use-payroll-ledger";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = lazyValue(() => ({
   draft: [tr("hr:hr_payments.en_preparation"), "outline"], approved: [tr("hr:hr_payments.approuve"), "secondary"], sent: [tr("hr:hr_payments.emis_a_la_banque"), "default"], closed: [tr("hr:hr_payments.cloture"), "default"],
@@ -72,12 +72,12 @@ export default function HrPayments() {
 const ADVANCE_STATUS:Record<string,string>={get pending() { return tr("hr:hr_payments.en_attente"); },get approved() { return tr("hr:hr_payments.approuvee"); },get rejected() { return tr("hr:hr_payments.rejetee"); },get cancelled() { return tr("hr:hr_payments.annulee"); },get paid() { return tr("hr:hr_payments.payee"); },get reversed() { return tr("hr:hr_payments.salaire_paiement_annule"); }};
 
 function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:{canRequest:boolean;canApprove:boolean;canReverse:boolean;canPay:boolean;canRecover:boolean}) {
-  const {data:employees=[]}=useEmployees(); const {data:runs=[]}=usePayrollRuns(); const {data:accounts=[]}=useTreasuryAccounts();
+  const {data:employees=[]}=useEmployees(); const {data:runs=[]}=usePayrollRuns(); const {data:accounts=[]}=useTreasuryAccountChoices();
   const {data:payrollSettings}=useHrPayrollSettings(); const currency=payrollSettings?.currency_code?.trim()??"";
   const advances=usePayrollSalaryAdvances(); const request=useRequestPayrollSalaryAdvance(); const decide=useDecidePayrollSalaryAdvance();
   const cancel=useCancelPayrollSalaryAdvance(); const pay=usePayPayrollSalaryAdvance(); const recover=useProposePayrollSalaryAdvanceRecovery(); const reverse=useReversePayrollSalaryAdvance();
   const [form,setForm]=useState({employee_id:"",amount:"",purpose:""}); const [treasury,setTreasury]=useState("");
-  const [date,setDate]=useState(new Date().toISOString().slice(0,10)); const [runId,setRunId]=useState("");
+  const [date,setDate]=useState(localIsoDate()); const [runId,setRunId]=useState("");
   const [recoveryAmounts,setRecoveryAmounts]=useState<Record<string,string>>({});
   // Motif saisi dans la page (rejet, annulation de la demande, annulation du paiement) : plus de boîte du navigateur.
   const [asking,setAsking]=useState<{id:string;kind:"reject"|"cancel"|"reverse";reason:string}|null>(null);
@@ -141,11 +141,11 @@ function SalaryAdvancesTab({canRequest,canApprove,canReverse,canPay,canRecover}:
 
 function BatchesTab({ canPrepare, canApprove }: { canPrepare: boolean; canApprove: boolean }) {
   const { data: runs = [] } = usePayrollRuns();
-  const { data: accounts = [] } = useTreasuryAccounts();
+  const { data: accounts = [] } = useTreasuryAccountChoices();
   const { data: profiles = [] } = useBankFileProfiles();
   const batches = usePaymentBatches();
   const create = useCreatePaymentBatch();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [form, setForm] = useState({ run_id: "", bank_account_id: "", profile_id: "", payment_date: today, reference: "" });
   const posted = runs.filter((r) => r.status === "posted");
   const payers = (accounts as { id: string; name: string; currency: string; account_type: string; is_active: boolean }[])
@@ -204,7 +204,7 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
   const cancelPayment = useCancelPayrollPayment();
   const [cancelling, setCancelling] = useState<{ id: string; reason: string } | null>(null);
   const [reason, setReason] = useState("");
-  const [resultDate, setResultDate] = useState(new Date().toISOString().slice(0, 10));
+  const [resultDate, setResultDate] = useState(localIsoDate());
   const [decisions, setDecisions] = useState<Record<string, { status: "paid" | "rejected" | ""; reason: string }>>({});
   const pending = b.lines.filter((l) => l.status === "pending");
   const chosen = Object.entries(decisions).filter(([, d]) => d.status);
@@ -236,7 +236,7 @@ function BatchCard({ batch: b, canPrepare, canApprove }: { batch: PaymentBatch; 
             <Input aria-label={tr("hr:hr_payments.motif_annulation_paiement", { line_number: l.line_number })} placeholder={tr("hr:hr_payments.motif_d_annulation")} className="h-7 w-44 text-xs max-w-full"
               value={cancelling.reason} onChange={(e) => setCancelling({ id: l.id, reason: e.target.value })} />
             <Button size="sm" variant="destructive" className="h-7 text-xs" disabled={cancelling.reason.trim().length < 3 || cancelPayment.isPending}
-              onClick={() => cancelPayment.mutate({ lineId: l.id, reason: cancelling.reason.trim(), date: new Date().toISOString().slice(0, 10) }, {
+              onClick={() => cancelPayment.mutate({ lineId: l.id, reason: cancelling.reason.trim(), date: localIsoDate() }, {
                 onSuccess: () => { setCancelling(null); toast.success(tr("hr:hr_payments.paiement_annule")); },
                 onError: (error: Error) => toast.error(error.message),
               })}>{tr("hr:hr_payments.confirmer_annulation_paiement")}</Button>

@@ -14,13 +14,13 @@ import { methodOptions } from "@/lib/ap-payment-planning";
 import { useRecordSettlement } from "@/hooks/use-settlements";
 import { autoAllocate, checkAllocations, itemCurrencies, openItems, withholdingEstimate, type OpenItemSource, type SettlementKind } from "@/lib/settlement";
 import type { BankPrefill } from "@/lib/treasury-entry";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const L = (key: string, values?: Record<string, unknown>) => tr(`receivables:settlement.${key}`, values);
 const select = "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 /**
  * Règlement par tiers — en-tête (tiers, date, mode, référence, montant), lignes (SES pièces

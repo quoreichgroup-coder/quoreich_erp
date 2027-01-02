@@ -26,6 +26,8 @@ BEGIN
   END IF;
   FOREACH _t IN ARRAY ARRAY[
     'ai_analysis_history', 'ap_invoices', 'ar_invoices', 'bank_accounts', 'delivery_notes', 'erp_alerts',
+    'bank_reconciliations', 'bank_statement_lines', 'bank_statements', 'bank_transactions',
+    'cashflow_forecasts', 'treasury_role_audit',
     'inventory_counts', 'inventory_role_audit', 'item_locations', 'journal_entries', 'payments',
     'procurement_approvals', 'procurement_match_decisions', 'quotations', 'sales_orders', 'sales_role_audit',
     'stock_movements', 'warehouses', 'period_locks', 'fiscal_years',

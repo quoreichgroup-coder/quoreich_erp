@@ -16,12 +16,12 @@ import { dateFr } from "@/lib/document-pdf";
 import { PayrollComponentHistoryDialog } from "@/components/PayrollComponentHistoryDialog";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 type Form = Omit<HrPayrollComponent, "id" | "tenant_id">;
 type Method = Form["calculation_method"];
 const blank: Form = {
   code: "", label: "", kind: "earning", calculation_method: "fixed", amount: 0, cap: null,
-  effective_from: new Date().toISOString().slice(0, 10), effective_to: null,
+  effective_from: localIsoDate(), effective_to: null,
   gl_account_code: null, printable: true, active: true, sort_order: 0,
   taxable: false, subject_employee_social: false, subject_employer_social: false, prorated: false,
   tax_exempt_pct: null, tax_exempt_cap: null,

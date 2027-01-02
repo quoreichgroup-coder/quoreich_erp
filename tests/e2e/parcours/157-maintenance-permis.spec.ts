@@ -88,7 +88,7 @@ test("maintenance : permis de travail, consignation, travail, clôture", async (
     d = page.getByRole("dialog");
     await d.getByRole("button", { name: "Ajouter une opération" }).click();
     await d.getByLabel("Opération 1").fill("Consigner et changer le tambour");
-    await d.getByLabel("Heures prévues 1").fill("2");
+    await d.getByLabel("Heures prévues 1", { exact: true }).fill("2");
     const personne = d.getByLabel("Personne (op. 1)");
     await personne.selectOption({ label: await personne.locator("option", { hasText: "(Moi)" }).innerText() });
     await d.getByRole("button", { name: "Enregistrer" }).click();

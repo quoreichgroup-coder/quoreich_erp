@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { ARListState } from "@/components/ARListState";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { DocumentDetail, documentFileName } from "@/components/DocumentDetail";
 import { money, pct, qty, taxSummaryOf, withCode } from "@/lib/ar-invoice-print";
@@ -27,7 +27,7 @@ import {
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const L = (key: string, values?: Record<string, unknown>) => tr(`receivables:credit.${key}`, values);
 const NUMBER = "px-2 py-1.5 text-right tabular-nums max-md:text-left";
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => localIsoDate();
 
 export function CreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: ARInvoice; open: boolean; onClose: () => void; returnFocusRef?: RefObject<HTMLButtonElement | null> }) {
   useTranslation("receivables");
@@ -41,7 +41,7 @@ export function CreditNoteDialog({ inv, open, onClose, returnFocusRef }: { inv: 
   const headerOnly = !lines.isLoading && rows.length === 0;
   const rest = (l: (typeof rows)[number]) => Number(l.quantity) - Number(l.credited_quantity ?? 0);
   const num = (s: string | undefined) => Number(String(s ?? "").replace(",", ".")) || 0;
-  const net = rows.reduce((s, l) => s + Math.round(num(qtys[l.id ?? ""]) * l.unit_price * (1 - l.discount_pct / 100) * 100) / 100, 0);
+  const net = rows.reduce((s, l) => s + (l.quantity ? Math.round(l.net_amount * num(qtys[l.id ?? ""]) / l.quantity * 100) / 100 : 0), 0);
   const chosen = rows.filter((l) => l.id && num(qtys[l.id]) > 0).map((l) => ({ invoice_line_id: l.id!, quantity: num(qtys[l.id!]) }));
 
   const submit = () => create.mutate(

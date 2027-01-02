@@ -60,6 +60,10 @@ export function heatMap(risks: RiskLike[], max: number, residual: boolean): numb
   return m;
 }
 
+/** Risques non clôturés cotés hors de l'échelle actuelle (échelle réduite depuis) : absents de la carte, donc à signaler et à réévaluer. */
+export const outOfScale = (risks: RiskLike[], max: number, residual: boolean) => risks.filter((r) => r.status !== "closed"
+  && Math.max((residual ? r.residual_likelihood : r.likelihood) ?? 0, (residual ? r.residual_impact : r.impact) ?? 0) > max).length;
+
 /** Au-delà de l'appétence (score retenu) et ni accepté ni clôturé : doit être traité. */
 export const aboveAppetite = (r: RiskLike, s: RiskSettings) => s.appetite_score != null && r.status !== "closed" && r.status !== "accepted" && netScore(r) > s.appetite_score;
 

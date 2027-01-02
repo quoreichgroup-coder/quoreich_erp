@@ -13,7 +13,7 @@ import { useCustomerAdvancesReceived } from "@/hooks/use-ar-credits";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { agingLabels, DEFAULT_AGING_LIMITS } from "@/lib/ap-aging";
 import { agingByCustomer, agingCustomerTotals, collectionsByMonth, daysSalesOutstanding, DSO_DAYS, receivablesSummary } from "@/lib/ar-aging";
-import { formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatMonth, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const fmt = (n: number) => formatNumber(Number(n || 0));
@@ -23,7 +23,7 @@ export default function AccountsReceivable() {
   const { i18n } = useTranslation("receivables");
   useTranslation("payables");
   const currency = useTenantCurrency();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const aging = useARAgingAt(today);
   const exposure = useARCreditExposure();
   const { data: settings } = useARGeneralSettings();

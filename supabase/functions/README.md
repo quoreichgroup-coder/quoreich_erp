@@ -41,12 +41,11 @@ Filtrer les logs avec `search="audit"` pour ne voir que la piste d'audit.
 ### `import-data`
 
 - **Sécurité.** Un *allowlist* de colonnes par entité (`lib.ts › allowedFields`)
-  filtre tout champ non autorisé **avant l'insertion** (anti mass-assignment).
+  refuse la ligne qui porte un champ non autorisé (anti mass-assignment, jamais ignoré en silence).
   Couvert par `index.test.ts`.
-- **Erreur 400 fréquente.** « Import failed — vérifiez le format des données. »
-  → conflit de clé unique, FK manquante (customer_id/supplier_id inconnu), ou
-  type invalide (date non ISO). Le détail Postgres est dans les logs sous
-  `import-data insert error`.
+- **Refus.** Une ligne invalide revient avec son numéro et son motif (`rows.ts`, mêmes règles
+  que `DataImportController`) ; un refus de la base revient avec son message (403, 409 ou 422),
+  aussi dans les logs sous `import-data insert error`.
 - **Audit.** Une ligne `audit:"import-data"` par requête réussie.
 
 ### `sso`

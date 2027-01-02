@@ -4,6 +4,7 @@
 // Persists each run into ai_analysis_history.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { chatCompletion, readAiConfig, toolArguments } from "../_shared/ai-provider.ts";
+import { AI_REFUSED, mayRunAi } from "../_shared/ai-access.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -42,6 +43,8 @@ Deno.serve(async (req) => {
 
     let tenantId: string | null = null;
     let userId: string | null = null;
+    // Données lues avec le jeton de la personne (RLS) ; la clé de service ne lit que pour le planificateur.
+    let reader = createClient(supabaseUrl, serviceKey);
 
     if (isService && body.tenant_id) {
       tenantId = body.tenant_id;
@@ -59,6 +62,12 @@ Deno.serve(async (req) => {
       // Par la fonction de contrôle, pas par le profil : elle ne rend rien tant que le second facteur dû n'est pas donné (V701).
       const { data: tenant } = await supaUser.rpc("get_user_tenant_id", { _user_id: user.id });
       tenantId = tenant ?? null;
+      if (tenantId && !(await mayRunAi(supaUser))) {
+        return new Response(JSON.stringify({ error: AI_REFUSED }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      reader = supaUser;
     }
 
     if (!tenantId) {
@@ -67,7 +76,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Use service role for data + history persistence (RLS-safe via tenant_id filter)
+    // Use service role for history persistence only (tenant_id set here)
     const supabase = createClient(supabaseUrl, serviceKey);
 
     // Resolve horizons
@@ -83,43 +92,10 @@ Deno.serve(async (req) => {
       horizons = [diff];
     }
 
-    const [arRes, apRes, bankRes] = await Promise.all([
-      supabase.from("ar_invoices").select("total, amount_paid, due_date, status")
-        .eq("tenant_id", tenantId).neq("status", "paid").limit(500),
-      supabase.from("ap_invoices").select("total, amount_paid, due_date, status")
-        .eq("tenant_id", tenantId).neq("status", "paid").limit(500),
-      supabase.from("bank_accounts").select("balance, currency, name")
-        .eq("tenant_id", tenantId).eq("is_active", true),
-    ]);
-
-    const today = new Date();
-    const bucket = (rows: { total: number; amount_paid: number; due_date: string }[], days: number) => {
-      const cutoff = new Date(today.getTime() + days * 86400000);
-      return rows
-        .filter((r) => new Date(r.due_date) <= cutoff)
-        .reduce((s, r) => s + Math.max(0, Number(r.total) - Number(r.amount_paid ?? 0)), 0);
-    };
-
-    const ar = (arRes.data ?? []) as { total: number; amount_paid: number; due_date: string }[];
-    const ap = (apRes.data ?? []) as { total: number; amount_paid: number; due_date: string }[];
-    const banks = (bankRes.data ?? []) as { balance: number; currency: string; name: string }[];
-    const cashOnHand = banks.reduce((s, b) => s + Number(b.balance ?? 0), 0);
-
-    const horizonBuckets: Record<string, { ar: number; ap: number }> = {};
-    for (const d of horizons) {
-      horizonBuckets[`${d}j`] = { ar: bucket(ar, d), ap: bucket(ap, d) };
-    }
-
-    const summary = {
-      cash_on_hand: cashOnHand,
-      currency: banks[0]?.currency ?? "XOF",
-      ar_open_total: ar.reduce((s, r) => s + (Number(r.total) - Number(r.amount_paid ?? 0)), 0),
-      ap_open_total: ap.reduce((s, r) => s + (Number(r.total) - Number(r.amount_paid ?? 0)), 0),
-      open_ar_count: ar.length,
-      open_ap_count: ap.length,
-      horizons,
-      buckets: horizonBuckets,
-    };
+    // Chiffres calculés par la base (V816), les mêmes que sur site.
+    const { data: inputs, error: inputsError } = await reader.rpc("ai_cashflow_inputs", { _tenant: tenantId, _horizons: horizons });
+    if (inputsError) throw inputsError;
+    const summary = inputs as { currency: string } & Record<string, unknown>;
 
     // Fournisseur d'IA choisi par les secrets AI_BASE_URL / AI_API_KEY / AI_MODEL (voir _shared).
     const aiConfig = readAiConfig((name) => Deno.env.get(name));

@@ -104,6 +104,14 @@ public class SalesController {
     return sql.list("SELECT total, amount_paid, status, due_date FROM public.ar_invoices WHERE customer_id = ?::uuid AND status NOT IN ('draft', 'paid', 'cancelled')", id.toString());
   }
 
+  @GetMapping("/customers/{id}/credits")
+  @Operation(operationId = "getCustomerUnallocatedCredits", summary = "Acomptes et avoirs d'un client, à déduire de l'encours")
+  public Map<String, JsonNode> credits(@PathVariable UUID id) {
+    return Map.of(
+        "advances", sql.list("SELECT amount, amount_applied, amount_refunded FROM public.ar_customer_advances WHERE customer_id = ?::uuid", id.toString()),
+        "creditNotes", sql.list("SELECT total, amount_allocated, amount_refunded FROM public.ar_credit_notes WHERE customer_id = ?::uuid", id.toString()));
+  }
+
   @GetMapping("/delivered-not-invoiced")
   @Operation(operationId = "listDeliveredNotInvoiced", summary = "Livraisons validées sans facture émise à une date (V452)")
   public JsonNode deliveredNotInvoiced(@RequestParam String asOf) {

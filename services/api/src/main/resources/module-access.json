@@ -49,7 +49,10 @@
   {"web":[],"api":[],"exactApi":["/api/v1/accounting/setup","/api/v1/accounting/frameworks","/api/v1/accounting/gl-accounts"],"methods":["GET"],"permissions":["ar.","ap.","assets.","expenses.","hr.","inventory.","procurement.","sales.","treasury."]},
   {"web":[],"api":[],"exactApi":["/api/v1/gl/charts/account-sets","/api/v1/gl/charts/account-sets/roles"],"methods":["GET"],"permissions":["ar.","ap.","inventory.","procurement.","sales."]},
   {"web":[],"api":[],"exactApi":["/api/v1/analytics/customers/{customer}/defaults"],"methods":["GET"],"permissions":["ar."]},
-  {"web":[],"api":[],"exactApi":["/api/v1/gl/company"],"methods":["GET"],"permissions":["ar.","customers.","ap.","suppliers.","procurement.","currency."]},
+  {"web":[],"api":[],"exactApi":["/api/v1/gl/company"],"methods":["GET"],"permissions":["ar.","customers.","ap.","suppliers.","procurement.","currency.","crm.","treasury.","sales.","expenses.","projects.","budget.","assets.","inventory.","hr.","maintenance.","production.","downtime.","risks.","risk.","compliance."]},
+  {"web":[],"api":[],"exactApi":["/api/v1/treasury/accounts/choices"],"methods":["GET"],"permissions":["ap.","ar.receipt","ar.refund","expenses.pay","assets.dispose","hr.payroll_payment"]},
+  {"web":[],"api":[],"exactApi":["/api/v1/ap/suppliers/choices"],"methods":["GET"],"permissions":["maintenance."]},
+  {"web":[],"api":[],"exactApi":["/api/v1/projects/choices"],"methods":["GET"],"permissions":["expenses.","risks.","risk."]},
   {"web":["/production"],"api":["/api/v1/production"],"permissions":["production."]},
   {"web":["/alerts"],"api":[],"permissions":["accounting.","ar.","ap.","treasury.","assets.","budget.","projects.","procurement.","inventory.","sales.","expenses.","hr.","crm.","compliance.","risk.","risks.","production."]},
   {"web":["/downtime"],"api":["/api/v1/downtime"],"permissions":["downtime."]}

@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useExpenseCategories, useExpenseReports } from "@/hooks/use-expenses";
 import { EXPENSE_STATUS, sumBy } from "@/lib/expenses";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { formatNumber } from "@/lib/locale-format";
@@ -20,6 +21,7 @@ const tip = { fontSize: 11, background: "hsl(var(--popover))", border: "1px soli
 
 export default function Expenses() {
   useTranslation("expenses");
+  const currency = useTenantCurrency();
   const { data: reports = [], isLoading } = useExpenseReports();
   const { data: categories = [] } = useExpenseCategories();
   const year = String(new Date().getFullYear());
@@ -45,7 +47,7 @@ export default function Expenses() {
                 <Link key={s} to={`/expenses/transactions?tab=${s === "submitted" ? "approvals" : s === "rejected" ? "reports" : "posting"}`} className="bg-card border border-border rounded-lg p-3 hover:bg-muted/30">
                   <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{l}</div>
                   <div className="text-lg font-semibold">{list.length}</div>
-                  <div className="text-[11px] text-muted-foreground">{fmt(list.reduce((t, r) => t + r.total, 0))} XOF</div>
+                  <div className="text-[11px] text-muted-foreground">{fmt(list.reduce((t, r) => t + r.total, 0))} {currency}</div>
                 </Link>
               );
             })}
@@ -58,7 +60,7 @@ export default function Expenses() {
                   <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={byCategory} layout="vertical"><CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis type="number" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" /><YAxis type="category" dataKey="label" width={120} tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" />
-                      <Tooltip formatter={(v: number) => `${fmt(v)} XOF`} contentStyle={tip} /><Bar dataKey="amount" name={tr("expenses:shared.ttc")} fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} />
+                      <Tooltip formatter={(v: number) => `${fmt(v)} ${currency}`} contentStyle={tip} /><Bar dataKey="amount" name={tr("expenses:shared.ttc")} fill="hsl(var(--chart-1))" radius={[0, 4, 4, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 )}
@@ -69,7 +71,7 @@ export default function Expenses() {
               <CardContent className="p-4 pt-0 space-y-1">
                 {reports.slice(0, 8).map((r) => (
                   <div key={r.id} className="flex items-center gap-2 text-xs border-b border-border/50 py-1">
-                    <span className="font-mono">{r.report_number}</span><span className="flex-1 truncate">{r.employee ? `${r.employee.first_name} ${r.employee.last_name}` : ""} · {r.purpose}</span>
+                    <span className="font-mono">{r.report_number}</span><span className="flex-1 truncate" title={r.purpose}>{r.employee ? `${r.employee.first_name} ${r.employee.last_name}` : ""} · {r.purpose}</span>
                     <span className="tabular-nums">{fmt(r.total)}</span><StatusBadge status={EXPENSE_STATUS[r.status][0]} label={EXPENSE_STATUS[r.status][1]} />
                   </div>
                 ))}

@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -27,6 +28,8 @@ export type APCreditNote = {
   id: string; credit_note_number: string; invoice_id: string | null; invoice_number: string; supplier_id: string; supplier_name: string;
   supplier_reference: string | null; credit_date: string; reason: string; subtotal: number; tax_amount: number; total: number;
   amount_allocated: number; amount_refunded: number; return_number: string | null; lines?: APCreditNoteLine[];
+  /** Devise et cours de la facture corrigée : ceux de l'avoir (V819). */
+  currency?: string | null; exchange_rate?: number | null;
 };
 
 const INVALIDER = [...INVENTORY_QUERY_KEYS, "supplier-returns", "goods-receipts", "purchase-orders", "purchase-followup", "items", "ap-invoices", "ap-payments",
@@ -38,10 +41,10 @@ export function useSupplierReturns() {
     queryKey: ["supplier-returns", tenantId],
     enabled: !!tenantId,
     queryFn: async (): Promise<SupplierReturn[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/procurement/supplier-returns"), error: null } : await (supabase as any).from("supplier_returns")
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/procurement/supplier-returns"), error: null } : await readAll((supabase as any).from("supplier_returns")
         .select("*, supplier:suppliers(name), gr:goods_receipts(gr_number), po:purchase_orders(po_number),"
           + " credit_note:ap_credit_notes!supplier_returns_credit_note_id_fkey(credit_note_number), lines:supplier_return_lines(*)")
-        .order("return_date", { ascending: false }).order("created_at", { ascending: false });
+        .order("return_date", { ascending: false }).order("created_at", { ascending: false }));
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         ...r, total_value: Number(r.total_value), supplier_name: r.supplier?.name ?? "", gr_number: r.gr?.gr_number ?? "",
@@ -105,19 +108,19 @@ export function useAPCreditNotes(invoiceId?: string) {
         const data = await apiGet<any[]>(`/api/v1/ap/credit-notes${invoiceId ? `?invoiceId=${invoiceId}` : ""}`);
         return data.map((r: any) => ({ ...r, subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total),
           amount_allocated: Number(r.amount_allocated), amount_refunded: Number(r.amount_refunded ?? 0), invoice_number: r.invoice?.invoice_number ?? "", supplier_name: r.supplier?.name ?? "",
-          return_number: r.supplier_return?.return_number ?? null }));
+          currency: r.invoice?.currency ?? null, exchange_rate: r.invoice?.exchange_rate == null ? null : Number(r.invoice.exchange_rate), return_number: r.supplier_return?.return_number ?? null }));
       }
       let q = (supabase as any).from("ap_credit_notes")
-        .select("*, invoice:ap_invoices(invoice_number), supplier:suppliers(name),"
+        .select("*, invoice:ap_invoices(invoice_number, currency, exchange_rate), supplier:suppliers(name),"
           + " supplier_return:supplier_returns!ap_credit_notes_supplier_return_id_fkey(return_number), lines:ap_credit_note_lines(line_no, description, net_amount, tax_amount, account:gl_accounts(code, name))")
         .order("credit_date", { ascending: false }).order("created_at", { ascending: false });
       if (invoiceId) q = q.eq("invoice_id", invoiceId);
-      const { data, error } = await q;
+      const { data, error } = await readAll(q);
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         ...r, subtotal: Number(r.subtotal), tax_amount: Number(r.tax_amount), total: Number(r.total),
         amount_allocated: Number(r.amount_allocated), amount_refunded: Number(r.amount_refunded ?? 0), invoice_number: r.invoice?.invoice_number ?? "",
-        supplier_name: r.supplier?.name ?? "", return_number: r.supplier_return?.return_number ?? null,
+        supplier_name: r.supplier?.name ?? "", currency: r.invoice?.currency ?? null, exchange_rate: r.invoice?.exchange_rate == null ? null : Number(r.invoice.exchange_rate), return_number: r.supplier_return?.return_number ?? null,
       }));
     },
   });

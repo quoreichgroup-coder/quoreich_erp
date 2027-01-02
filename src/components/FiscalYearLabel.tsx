@@ -1,12 +1,12 @@
 import { CalendarDays } from "lucide-react";
 import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
 import { tr } from "@/i18n";
-import { formatDate } from "@/lib/locale-format";
+import { localIsoDate, formatDate } from "@/lib/locale-format";
 
 /** Exercice en cours, lu dans le calendrier fiscal de la société (jamais une année écrite dans le code). */
 export function useCurrentFiscalYear() {
   const { data } = useFiscalCalendar();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   return data?.years.find((y) => y.start_date <= today && today <= y.end_date) ?? null;
 }
 

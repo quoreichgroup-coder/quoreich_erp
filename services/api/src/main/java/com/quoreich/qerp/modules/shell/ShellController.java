@@ -205,7 +205,7 @@ public class ShellController {
   @GetMapping("/exchange-rates")
   @Operation(operationId = "listExchangeRates", summary = "Cours de change : référence (BCEAO / BEAC) et cours de la société (V124)")
   public JsonNode exchangeRates() {
-    return sql.list("SELECT id, tenant_id, base_currency, currency, rate_date, rate, source, created_at FROM public.exchange_rates"
+    return sql.list("SELECT id, tenant_id, base_currency, currency, rate_date, rate, buy_rate, sell_rate, reference_kind, source, created_at FROM public.exchange_rates"
         + " WHERE base_currency = (SELECT t.currency FROM public.tenants t WHERE t.id = public.get_user_tenant_id(auth.uid()))"
         + " ORDER BY currency, rate_date DESC");
   }

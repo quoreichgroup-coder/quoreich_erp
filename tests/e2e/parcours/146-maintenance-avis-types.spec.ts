@@ -85,7 +85,7 @@ test("maintenance : avis de panne, ordre, remise en service et clôture de l'avi
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Débloquer le moteur");
-  await d.getByLabel("Heures prévues 1").fill("1");
+  await d.getByLabel("Heures prévues 1", { exact: true }).fill("1");
   await d.getByRole("button", { name: "Enregistrer" }).click();
   await expect(d).toBeHidden();
   const ordre = page.url();

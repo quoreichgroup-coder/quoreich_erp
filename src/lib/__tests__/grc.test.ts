@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aboveAppetite, complianceRate, DEFAULT_RISK_SETTINGS, heatMap, isOverdue, netScore, riskLevel, type RiskLike } from "@/lib/grc";
+import { aboveAppetite, complianceRate, DEFAULT_RISK_SETTINGS, heatMap, isOverdue, netScore, outOfScale, riskLevel, type RiskLike } from "@/lib/grc";
 
 const r = (l: number, i: number, rl: number | null = null, ri: number | null = null, status: RiskLike["status"] = "assessed"): RiskLike =>
   ({ likelihood: l, impact: i, residual_likelihood: rl, residual_impact: ri, status });
@@ -26,6 +26,12 @@ describe("risques et conformité", () => {
     expect(aboveAppetite(r(4, 5), s)).toBe(true);
     expect(aboveAppetite(r(4, 5, null, null, "accepted"), s)).toBe(false);
     expect(aboveAppetite(r(4, 5), DEFAULT_RISK_SETTINGS)).toBe(false);
+  });
+  it("échelle réduite : les risques absents de la carte sont comptés", () => {
+    const risks = [r(5, 2), r(2, 2, 1, 5), r(3, 3), r(5, 5, null, null, "closed")];
+    expect(outOfScale(risks, 4, false)).toBe(1);
+    expect(outOfScale(risks, 4, true)).toBe(1);
+    expect(outOfScale(risks, 5, false)).toBe(0);
   });
   it("taux de conformité et échéances", () => {
     expect(complianceRate([])).toBeNull();

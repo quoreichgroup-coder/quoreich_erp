@@ -202,6 +202,20 @@
     "state": "État",
     "shown": "10 articles affichés sur {{count}}."
   },
+  "tracking": {
+    "batch": "Lot sorti (facultatif)",
+    "batch_auto": "Automatique : péremption la plus proche d’abord",
+    "batch_option": "Lot {{number}}, péremption {{date}}, stock {{qty}}",
+    "batch_option_no_expiry": "Lot {{number}}, sans péremption, stock {{qty}}",
+    "serials": "Numéros de série sortis (facultatif)",
+    "serials_auto": "Sans choix, les numéros les plus anciens du dépôt sortent.",
+    "serials_search": "Rechercher un numéro de série",
+    "serials_none": "Aucun numéro de série en stock dans ce dépôt.",
+    "serials_more": "Encore {{n}} numéros : affinez la recherche.",
+    "serials_chosen": "{{n}} numéro(s) choisi(s).",
+    "err_batch": "Le lot choisi n’a que {{available}} en stock.",
+    "err_serials": "Choisissez autant de numéros de série que la quantité ({{chosen}} sur {{quantity}}), ou aucun."
+  },
   "transactions": {
     "c_date": "Date",
     "c_type": "Type",

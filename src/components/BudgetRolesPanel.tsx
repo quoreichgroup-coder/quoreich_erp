@@ -2,7 +2,7 @@ import { Table } from "@/components/ui/table";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -80,7 +80,7 @@ export function BudgetRolesPanel() {
   const exportAuditPDF = () => {
     if (!canExport) return;
     exportToPDF({
-      filename: `budget-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `budget-role-audit-${localIsoDate()}.pdf`,
       title: tr("budget:rolesPanel.audit_title"),
       subtitle: tr("budget:rolesPanel.lines", { n: filteredAudit.length }),
       columns: [
@@ -302,7 +302,7 @@ export function BudgetRolesPanel() {
                     { key: "role", header: tr("budget:rolesPanel.role") }, { key: "target_user", header: tr("budget:rolesPanel.target_user") },
                     { key: "comment", header: tr("budget:tx.comment") },
                   ],
-                  `budget-role-audit-${new Date().toISOString().slice(0, 10)}`,
+                  `budget-role-audit-${localIsoDate()}`,
                 );
               }}
             >

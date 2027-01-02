@@ -102,7 +102,7 @@ import { SalesEmptyState } from "@/components/SalesEmptyState";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 
 
 const salesStatusLabel = lazyValue((): Record<string, string> => ({
@@ -167,6 +167,7 @@ function CustomerExposureBanner({ customerId }: { customerId: string }) {
   return (
     <div className="rounded border border-border bg-muted/30 p-2 text-xs flex flex-wrap gap-x-6 gap-y-1" data-testid="customer-exposure">
       <span>{t("transactions.exposure_outstanding")} <strong className="tabular-nums">{fmt(exp.outstanding)} {base}</strong> {t("transactions.exposure_open_invoices", { count: exp.invoices })}</span>
+      {exp.credits > 0 && <span className="text-muted-foreground">{t("transactions.exposure_credits")} <span className="tabular-nums">{fmt(exp.credits)} {base}</span></span>}
       <span className={exp.overdue > 0 ? "text-destructive" : "text-muted-foreground"}>{t("transactions.exposure_overdue")} <span className="tabular-nums">{fmt(exp.overdue)} {base}</span></span>
       <span className={over ? "text-destructive" : "text-muted-foreground"}>{t("transactions.exposure_credit_limit")} {limit > 0 ? `${fmt(limit)} ${base}` : t("transactions.exposure_none")}</span>
     </div>
@@ -275,7 +276,7 @@ function ReturnDialog({ dn, onClose }: { dn: any | null; onClose: () => void }) 
   const { data: access } = useMyAccess();
   const canCredit = (access?.permissions ?? []).includes("ar.credit_note");
   const [reason, setReason] = useState("");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(localIsoDate());
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [withCredit, setWithCredit] = useState(true);
   if (!dn) return null;
@@ -480,7 +481,7 @@ function EditSalesDocDialog({ target, onClose }: { target: EditTarget; onClose: 
               <select id="edit-customer" className="min-w-0 max-w-full w-full h-8 px-2 rounded-md border border-input bg-background text-xs"
                 value={form.customer_id} disabled={target.kind === "so"}
                 onChange={(e) => setForm((f) => ({ ...f, customer_id: e.target.value }))}>
-                {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {customers.filter((c) => c.status !== "inactive" || c.id === form.customer_id).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
@@ -521,8 +522,8 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
   const base = useBaseCurrency();
   const [form, setForm] = useState({
     customer_id: "",
-    quote_date: new Date().toISOString().split("T")[0],
-    valid_until: new Date(Date.now() + 30 * 86400000).toISOString().split("T")[0],
+    quote_date: localIsoDate(),
+    valid_until: localIsoDate(new Date(Date.now() + 30 * 86400000)),
   });
   const { data: taxCodes = [] } = useTaxCodes();
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
@@ -562,7 +563,7 @@ export function CreateQuotationDialog({ open, onClose }: { open: boolean; onClos
               onChange={(e) => setForm((f) => ({ ...f, customer_id: e.target.value }))}
             >
               <option value="">{t("transactions.select_placeholder")}</option>
-              {customers.map((c) => (
+              {customers.filter((c) => c.status !== "inactive").map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -626,7 +627,7 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
   const [qtys, setQtys] = useState<Record<string, string>>({});
   const [form, setForm] = useState({
     customer_id: "",
-    order_date: new Date().toISOString().split("T")[0],
+    order_date: localIsoDate(),
   });
   const { data: taxCodes = [] } = useTaxCodes();
   const [lines, setLines] = useState<DraftLine[]>([emptyLine()]);
@@ -670,7 +671,7 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
               onChange={(e) => { setForm((f) => ({ ...f, customer_id: e.target.value })); setQuoteId(""); setQtys({}); }}
             >
               <option value="">{t("transactions.select_placeholder")}</option>
-              {customers.map((c) => (
+              {customers.filter((c) => c.status !== "inactive").map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
@@ -688,7 +689,7 @@ function CreateOrderDialog({ open, onClose }: { open: boolean; onClose: () => vo
                 <option value="">{t("transactions.no_quote_free_lines")}</option>
                 {quotations
                   .filter((q) => q.customer_id === form.customer_id && OPEN_QUOTE.has(q.status)
-                    && (!q.valid_until || q.valid_until >= new Date().toISOString().split("T")[0]))
+                    && (!q.valid_until || q.valid_until >= localIsoDate()))
                   .map((q) => (
                     <option key={q.id} value={q.id}>
                       {t(q.status === "partially_converted" ? "transactions.quote_option_partial" : "transactions.quote_option",
@@ -787,8 +788,8 @@ export default function SalesTransactions() {
   const [confirmInvoiceDnId, setConfirmInvoiceDnId] = useState<string | null>(null);
 
   // Global filters: période + client + onglet actif (pour export CSV)
-  const today = new Date().toISOString().slice(0, 10);
-  const ninetyAgo = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  const today = localIsoDate();
+  const ninetyAgo = localIsoDate(new Date(Date.now() - 90 * 86400000));
   const [dateFrom, setDateFrom] = useState(ninetyAgo);
   const [dateTo, setDateTo] = useState(today);
   const [customerId, setCustomerId] = useState<string>("");

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -19,7 +20,7 @@ export interface ProductionDemand {
 }
 interface Warehouse { id: string; code: string; name: string }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 const fmt = (n: Num) => Number(n).toLocaleString(undefined, { maximumFractionDigits: 9 });
 
@@ -49,7 +50,8 @@ export function ProductionConversion({ tenant }: { tenant: string }) {
   const issueId = issue || warehouses[0]?.id || "";
   const receiptId = receipt || warehouses[0]?.id || "";
   const versionOf = (d: ProductionDemand) => edits[d.id]?.version ?? (d.versions.length === 1 ? d.versions[0].id : "");
-  const quantityOf = (d: ProductionDemand) => edits[d.id]?.quantity ?? String(d.remaining_quantity);
+  // Un ordre se crée au pas du stock, deux décimales (V815) : le reste proposé est coupé, jamais dépassé.
+  const quantityOf = (d: ProductionDemand) => edits[d.id]?.quantity ?? String(d.remaining_quantity).replace(/(\.\d{2})\d+$/, "$1");
   const edit = (id: string, patch: { version?: string; quantity?: string }) => setEdits(e => ({ ...e, [id]: { ...e[id], ...patch } }));
 
   // Fin prévue = date du besoin, comme l'ordre planifié SAP ; omise si le besoin précède le début choisi.

@@ -6,6 +6,7 @@ import { tr } from "@/i18n";
 import { useRealtimeInvalidation } from "@/hooks/use-realtime-invalidation";
 import { PageShell } from "@/components/PageShell";
 import { useDashboardKpis } from "@/hooks/use-dashboard-data";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useERPAlerts } from "@/hooks/use-alerts-data";
 import { useAccessibleTenants, useConsolidatedCfoKpis } from "@/hooks/use-consolidated-cfo";
 import { fiscalYearText } from "@/components/FiscalYearLabel";
@@ -25,7 +26,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchPaymentTotals } from "@/lib/pilotage-totals";
 import { Button } from "@/components/ui/button";
 import { useLocaleFormat } from "@/hooks/use-locale-format";
-import { formatMonth, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatMonth, formatNumber } from "@/lib/locale-format";
 
 // ── Consolidated KPIs ──────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ const Index = () => {
   const navigate = useNavigate();
   const { data: alerts = [] } = useERPAlerts();
   const { data: calendar } = useFiscalCalendar();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const fiscalYear = calendar?.years.find((y) => y.start_date <= today && today <= y.end_date);
   const { data: tenants = [] } = useAccessibleTenants();
   const { data: entities = [] } = useConsolidatedCfoKpis(tenants.map((t) => t.id));
@@ -80,6 +81,7 @@ const Index = () => {
   const { locale } = useLocaleFormat();
 
   // Build cash trend from real payments (cumulative net: AR receipts - AP payments)
+  const currency = useTenantCurrency();
   const cashTrend = useMemo(() => {
     const now = new Date();
     const months: { month: string; current: number; prevYear: number }[] = [];
@@ -100,12 +102,12 @@ const Index = () => {
   }, [paymentsRaw, locale]);
 
   const consolidatedKpis = [
-    { title: tr("pilotage:shared.customer_receivables"), value: f(kpis?.totalAROutstanding || 0), sub: "XOF", detail: `${tr("pilotage:home.invoices", { count: kpis?.arInvoiceCount || 0 })} · ${tr("pilotage:home.customers", { count: kpis?.customerCount || 0 })}`, icon: CreditCard },
-    { title: tr("pilotage:shared.supplier_payables"), value: f(kpis?.totalAPOutstanding || 0), sub: "XOF", detail: `${tr("pilotage:home.invoices", { count: kpis?.apInvoiceCount || 0 })} · ${tr("pilotage:home.suppliers", { count: kpis?.supplierCount || 0 })}`, icon: CreditCard },
-    { title: tr("pilotage:home.dso"), value: String(kpis?.dso || 0), sub: tr("pilotage:home.days"), detail: tr("pilotage:home.dso_hint"), icon: BarChart3 },
-    { title: tr("pilotage:home.dpo"), value: String(kpis?.dpo || 0), sub: tr("pilotage:home.days"), detail: tr("pilotage:home.dpo_hint"), icon: BarChart3 },
-    { title: tr("pilotage:home.received_month"), value: f(kpis?.arPaidThisMonth || 0), sub: "XOF", detail: tr("pilotage:home.received_hint"), icon: DollarSign },
-    { title: tr("pilotage:home.paid_month"), value: f(kpis?.apPaidThisMonth || 0), sub: "XOF", detail: tr("pilotage:home.paid_hint"), icon: DollarSign },
+    { title: tr("pilotage:shared.customer_receivables"), value: f(kpis?.totalAROutstanding || 0), sub: currency, detail: `${tr("pilotage:home.invoices", { count: kpis?.arInvoiceCount || 0 })} · ${tr("pilotage:home.customers", { count: kpis?.customerCount || 0 })}`, icon: CreditCard },
+    { title: tr("pilotage:shared.supplier_payables"), value: f(kpis?.totalAPOutstanding || 0), sub: currency, detail: `${tr("pilotage:home.invoices", { count: kpis?.apInvoiceCount || 0 })} · ${tr("pilotage:home.suppliers", { count: kpis?.supplierCount || 0 })}`, icon: CreditCard },
+    { title: tr("pilotage:home.dso"), value: String(kpis?.dso ?? "—"), sub: tr("pilotage:home.days"), detail: tr("pilotage:home.dso_hint"), icon: BarChart3 },
+    { title: tr("pilotage:home.dpo"), value: String(kpis?.dpo ?? "—"), sub: tr("pilotage:home.days"), detail: tr("pilotage:home.dpo_hint"), icon: BarChart3 },
+    { title: tr("pilotage:home.received_month"), value: f(kpis?.arPaidThisMonth || 0), sub: currency, detail: tr("pilotage:home.received_hint"), icon: DollarSign },
+    { title: tr("pilotage:home.paid_month"), value: f(kpis?.apPaidThisMonth || 0), sub: currency, detail: tr("pilotage:home.paid_hint"), icon: DollarSign },
   ];
 
   return (
@@ -141,7 +143,7 @@ const Index = () => {
                 <div className="flex items-center justify-between mb-3 flex-wrap gap-3">
                   <div>
                     <h3 className="text-sm font-medium text-foreground">{tr("pilotage:home.cash_trend")}</h3>
-                    <p className="text-[11px] text-muted-foreground">{tr("pilotage:home.cash_trend_hint")}</p>
+                    <p className="text-[11px] text-muted-foreground">{tr("pilotage:home.cash_trend_hint", { currency })}</p>
                   </div>
                 </div>
                 <div className="h-52">
@@ -151,7 +153,7 @@ const Index = () => {
                       <XAxis dataKey="month" tick={{ fontSize: 10 }} stroke="hsl(220 10% 46%)" />
                       <YAxis tick={{ fontSize: 10 }} stroke="hsl(220 10% 46%)" tickFormatter={(v) => `${(v / 1000).toFixed(0)}M`} />
                       <Tooltip contentStyle={{ fontSize: 11, borderRadius: 6, border: "1px solid hsl(220 14% 88%)" }}
-                        formatter={(v: number) => [`${fmt(v * 1000)} XOF`]} />
+                        formatter={(v: number) => [`${fmt(v * 1000)} ${currency}`]} />
                       <Area type="monotone" dataKey="current" fill="hsl(220 50% 22% / 0.1)" stroke="hsl(220, 50%, 22%)" strokeWidth={2} name={tr("pilotage:home.last_12_months")} dot={false} />
                       <Area type="monotone" dataKey="prevYear" fill="hsl(220 14% 88% / 0.3)" stroke="hsl(220, 14%, 70%)" strokeWidth={1.5} strokeDasharray="4 3" name={tr("pilotage:home.previous_year")} dot={false} />
                     </AreaChart>

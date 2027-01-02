@@ -11,15 +11,15 @@ import { exportTable } from "@/lib/table-export";
 import { StatementDrilldown, type DrillLine } from "@/components/StatementDrilldown";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
-import { useGlDocumentSettings } from "@/hooks/use-gl-books";
+import { useCurrentExercise, useGlDocumentSettings } from "@/hooks/use-gl-books";
 import { printSignatures } from "@/lib/gl-books";
 import { cn } from "@/lib/utils";
 import { useTenantId } from "@/hooks/use-tenant";
-import { combineStatementComparison, fiscalYearStartDate, shiftStatementDate } from "@/lib/financial-statement-period";
+import { combineStatementComparison, shiftStatementDate } from "@/lib/financial-statement-period";
 import { apiGet, isApiEnabled } from "@/api/client";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 import { useReportLayouts, type ReportLayout } from "@/hooks/use-report-layouts";
 /*
@@ -29,7 +29,7 @@ import { useReportLayouts, type ReportLayout } from "@/hooks/use-report-layouts"
  */
 type Line = { line_code: string; label: string; line_order: number; kind: "detail" | "total" | "cash_open" | "cash_close"; amount: number; amount_prior: number | null };
 type FlowDetail = { line_code: string; account_code: string; account_name: string; side: "debit" | "credit"; amount: number };
-type TenantInfo = { currency: string; fiscal_year_start: number };
+type TenantInfo = { currency: string };
 type StatementData = { lines: Line[]; priorAvailable: boolean };
 /** Libellés traduits des modèles livrés ; un autre modèle garde le nom donné par la base. */
 const LAYOUT_LABEL: Record<string, string> = lazyValue(() => ({ CR_SYSCOHADA: tr("gl:statements.compte_de_resultat_syscohada"), BILAN_SYSCOHADA: tr("gl:statements.bilan_syscohada"), TFT_SYSCOHADA: tr("gl:statements.tableau_des_flux_de_tresorerie_syscohada") }));
@@ -50,7 +50,7 @@ export function FinancialStatementPanel() {
   const controls = [model?.controls.non_cash, model?.controls.unclassified, model?.controls.gap].filter(Boolean) as string[];
   const fileName = model ? `${FILE_PREFIX[model.kind]}-${layout.split("_").slice(1).join("-").toLowerCase() || layout.toLowerCase()}` : "etat";
   const [from, setFrom] = useState(`${year}-01-01`);
-  const [to, setTo] = useState(new Date().toISOString().slice(0, 10));
+  const [to, setTo] = useState(localIsoDate());
   const [defaultPeriodSet, setDefaultPeriodSet] = useState(false);
   const [drill, setDrill] = useState<DrillLine | null>(null);
   const { data: tenantId } = useTenantId();
@@ -60,18 +60,19 @@ export function FinancialStatementPanel() {
     enabled: !!tenantId,
     queryFn: async () => {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any>("/api/v1/gl/company"), error: null }
-        : await supabase.from("tenants").select("currency, fiscal_year_start").eq("id", tenantId!).single();
+        : await supabase.from("tenants").select("currency").eq("id", tenantId!).single();
       if (error) throw error;
       return data as TenantInfo;
     },
   });
+  const { data: exercise } = useCurrentExercise();
   // Début d'exercice proposé une seule fois, et jamais par-dessus une date déjà saisie (réponse lente dans le nuage).
   useEffect(() => {
-    if (tenant && !defaultPeriodSet) {
-      setFrom(fiscalYearStartDate(new Date().toISOString().slice(0, 10), tenant.fiscal_year_start));
+    if (exercise && !defaultPeriodSet) {
+      setFrom(exercise.start_date);
       setDefaultPeriodSet(true);
     }
-  }, [tenant, defaultPeriodSet]);
+  }, [exercise, defaultPeriodSet]);
   const isBalance = model?.kind === "balance";
   const isCashFlow = model?.kind === "cashflow";
   const priorFrom = useMemo(() => isBalance ? null : shiftStatementDate(from, -1), [isBalance, from]);

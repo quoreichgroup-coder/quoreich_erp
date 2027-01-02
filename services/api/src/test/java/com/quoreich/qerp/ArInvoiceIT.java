@@ -185,7 +185,7 @@ class ArInvoiceIT {
   }
 
   @Test
-  @DisplayName("période GL close → facture refusée en 409, aucune ligne ni écriture créée")
+  @DisplayName("période GL close → facture refusée en 422 avec le message de la base, aucune ligne ni écriture créée")
   void periodeCloseRefuseSansEffet() throws Exception {
     PostgresFixture.execute(
         PostgresFixture.urlOf(DATABASE),
@@ -206,7 +206,8 @@ class ArInvoiceIT {
                 .with(alpha())
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(invoiceBody("IT-AR-CLOSED", "2020-01-10")))
-        .andExpect(status().isConflict());
+        .andExpect(status().is(422))
+        .andExpect(jsonPath("$.code").value("QG003"));
 
     assertThat(PostgresFixture.countAsAdmin(DATABASE, "SELECT count(*) FROM ar_invoices"))
         .isEqualTo(invoicesBefore);

@@ -85,7 +85,7 @@ class SocieteDuProfilIT {
     assertThat(asUser(PostgresFixture.ALPHA_USER, "SELECT count(*)::text FROM risk_role_audit")).isEqualTo("0");
     assertThatThrownBy(() -> asUser(PostgresFixture.ALPHA_USER, "INSERT INTO budget_role_audit (tenant_id, actor_user_id,"
             + " target_user_id, role, action) VALUES ('" + B + "', auth.uid(), auth.uid(), 'budget_admin', 'assign')"))
-        .hasMessageContaining("row-level security");
+        .hasMessageContaining("permission denied"); // V813 : journal écrit par les fonctions seulement
   }
 
   // ─── Outils ───

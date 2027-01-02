@@ -50,12 +50,21 @@ export interface GLAnomalyResponse {
   anomalies: GLAnomaly[];
   summary: string;
   total_reviewed: number;
+  /** Écritures de la période ; absent d'une analyse lancée avant que le serveur ne le rende. */
+  total_entries?: number;
 }
 
 export interface CashflowParams {
   horizons?: number[];
   from?: string;
   to?: string;
+}
+
+/** La fonction nuage répond en JSON même quand elle refuse (droit, fournisseur saturé) : reprendre son message. */
+async function functionMessage(error: Error): Promise<Error> {
+  const response: unknown = "context" in error ? error.context : null;
+  const payload = response instanceof Response ? await response.json().catch(() => null) : null;
+  return new Error(typeof payload?.error === "string" ? payload.error : error.message);
 }
 
 export function useCashflowForecast() {
@@ -65,7 +74,7 @@ export function useCashflowForecast() {
       const { data, error } = await supabase.functions.invoke("ai-cashflow-forecast", {
         body: params ?? {},
       });
-      if (error) throw new Error(error.message);
+      if (error) throw await functionMessage(error);
       if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
       return data as CashflowResponse;
     },
@@ -79,7 +88,7 @@ export function useGLAnomalyDetection() {
       const { data, error } = await supabase.functions.invoke("ai-gl-anomaly-detection", {
         body: params ?? {},
       });
-      if (error) throw new Error(error.message);
+      if (error) throw await functionMessage(error);
       if ((data as { error?: string })?.error) throw new Error((data as { error: string }).error);
       return data as GLAnomalyResponse;
     },

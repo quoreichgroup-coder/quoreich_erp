@@ -205,6 +205,16 @@ public class ReceivableController {
     return sql.update("ar_invoice_lines", id, Sql.args("tax_code_id", body.get("tax_code_id")), Set.of("tax_code_id"));
   }
 
+  @PostMapping("/api/v1/ar/settlements")
+  @Operation(operationId = "recordArSettlement", summary = "Encaissement d'un client réparti sur ses factures (une transaction, droit ar.receipt)")
+  public JsonNode settle(@RequestBody Map<String, Object> body) {
+    Map<String, Object> a = Sql.args("_kind", "ar", "_party_id", body.get("party_id"), "_payment_date", body.get("payment_date"),
+        "_payment_method", body.get("payment_method"), "_reference", body.get("reference"), "_allocations", body.get("allocations"));
+    if (body.get("bank_account_id") != null) a.put("_bank_account_id", body.get("bank_account_id"));
+    if (body.get("exchange_rate") != null) a.put("_exchange_rate", body.get("exchange_rate"));
+    return sql.call("record_settlement", a);
+  }
+
   @GetMapping("/api/v1/ar/payments")
   @Operation(operationId = "listArPayments", summary = "Encaissements clients (filtre facultatif par facture)")
   public JsonNode payments(@RequestParam(required = false) UUID invoiceId) {
@@ -258,10 +268,11 @@ public class ReceivableController {
   public JsonNode credits(@RequestParam(required = false) UUID customerId) {
     String c = customerId == null ? null : customerId.toString();
     ObjectNode out = JSON.createObjectNode();
-    out.set("advances", sql.list("SELECT a.id, a.advance_number, a.customer_id, a.received_date, a.amount, a.amount_applied, a.amount_refunded, a.reference,"
+    out.set("advances", sql.list("SELECT a.id, a.advance_number, a.customer_id, a.received_date, a.amount, a.amount_applied, a.amount_refunded, a.reference, a.currency, a.exchange_rate,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.customers WHERE id = a.customer_id) x) AS customer FROM public.ar_customer_advances a"
         + " WHERE (?::uuid IS NULL OR a.customer_id = ?::uuid) ORDER BY a.received_date", c, c));
     out.set("creditNotes", sql.list("SELECT n.id, n.credit_note_number, n.customer_id, n.credit_date, n.total, n.amount_allocated, n.amount_refunded, n.reason,"
+        + " (SELECT to_jsonb(x) FROM (SELECT currency, exchange_rate FROM public.ar_invoices WHERE id = n.invoice_id) x) AS invoice,"
         + " (SELECT to_jsonb(x) FROM (SELECT name FROM public.customers WHERE id = n.customer_id) x) AS customer FROM public.ar_credit_notes n"
         + " WHERE (?::uuid IS NULL OR n.customer_id = ?::uuid) ORDER BY n.credit_date", c, c));
     return out;
@@ -284,6 +295,9 @@ public class ReceivableController {
         + " (SELECT to_jsonb(x) FROM (SELECT invoice_number FROM public.ar_invoices WHERE id = n.invoice_id) x) AS invoice FROM public.ar_credit_notes n WHERE n.customer_id = ?::uuid", c));
     out.set("advances", sql.list("SELECT advance_number, received_date, amount, reference FROM public.ar_customer_advances WHERE customer_id = ?::uuid", c));
     out.set("refunds", sql.list("SELECT refund_date, amount, reference, source_type FROM public.ar_customer_refunds WHERE customer_id = ?::uuid", c));
+    // Écart de change d'une imputation (V818) : part de facture soldée moins crédit consommé.
+    out.set("exchange", sql.list("SELECT p.payment_date, p.amount, p.cash_amount, p.reference, i.invoice_number FROM public.payments p JOIN public.ar_invoices i ON i.id = p.ar_invoice_id"
+        + " WHERE p.payment_type IN ('ar_advance', 'ar_credit') AND p.cash_amount IS NOT NULL AND i.customer_id = ?::uuid", c));
     return out;
   }
 

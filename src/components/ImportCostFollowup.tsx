@@ -9,7 +9,7 @@ import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { check, useImportData, useImportMutation } from "@/hooks/use-import-data";
 import { supabase } from "@/integrations/supabase/client";
 import { appConfirm } from "@/lib/app-dialogs";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 
 const db = supabase as any;
 const P = "/api/v1/procurement";
@@ -49,7 +49,7 @@ export function ImportCostDuplicates({ fileId, canEdit }: { fileId: string; canE
 export function ImportCostAdjustments({ fileId, canEdit }: { fileId: string; canEdit: boolean }) {
   const { t } = useTranslation("procurement");
   const { data } = useImportAdjustments(fileId);
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(localIsoDate());
   const allocate = useImportMutation(async (d: string) => isApiEnabled() ? apiPost(`${P}/import-files/${fileId}/cost-adjustments/allocate`, { date: d })
     : check(db.rpc("allocate_import_adjustments", { _file: fileId, _date: d })), t("import_costs.adjustments_allocated"));
   if (!data?.length) return null;

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 /** Constructeur PostgREST minimal : enregistre les appels, résout la donnée de la table. */
 function builder(table: string) {
   const b: any = {};
-  for (const op of ["select", "eq", "order", "upsert"]) {
+  for (const op of ["select", "eq", "order", "range", "upsert"]) {
     b[op] = (...args: unknown[]) => { mocks.calls.push({ table, op, args }); return b; };
   }
   b.then = (resolve: (v: unknown) => void) => resolve({ data: mocks.tables[table] ?? [], error: null });

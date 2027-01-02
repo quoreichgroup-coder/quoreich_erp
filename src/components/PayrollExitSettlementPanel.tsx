@@ -78,7 +78,7 @@ export function PayrollExitSettlementPanel({ runId, status }: { runId: string; s
       onClick={() => prepare.mutate({ run_id: runId, employee_id: employeeId, severance_amount: typed ? severanceAmount : null, reason: reason.trim() },
         { onSuccess: () => { setEmployeeId(""); setSeverance(""); setReason(""); } })}>{tr("hr:payroll_exit_settlement_panel.preparer_le_solde_de_tout_compte")}</Button>}
     {settlements.isError && <p role="alert" className="text-xs text-destructive">{tr("hr:payroll_exit_settlement_panel.lecture_des_soldes_de_tout_compte")}</p>}
-    {!!settlements.data?.length && <Table>
+    {!!settlements.data?.length && <Table aria-label={tr("hr:payroll_exit_settlement_panel.tableau")}>
       <TableHeader><TableRow><TableHead>{tr("hr:payroll_exit_settlement_panel.salarie")}</TableHead><TableHead>{tr("hr:payroll_exit_settlement_panel.fin_d_emploi_2")}</TableHead><TableHead className="text-right">{tr("hr:payroll_exit_settlement_panel.conges")}</TableHead>
         <TableHead className="text-right">{tr("hr:payroll_exit_settlement_panel.indemnite_de_depart")}</TableHead><TableHead className="text-right">{tr("hr:payroll_exit_settlement_panel.total")}</TableHead><TableHead>{tr("hr:payroll_exit_settlement_panel.etat")}</TableHead><TableHead /></TableRow></TableHeader>
       <TableBody>{settlements.data.map((s) => {

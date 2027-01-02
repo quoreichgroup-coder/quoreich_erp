@@ -36,8 +36,9 @@ public class HrQuery {
   @Transactional(readOnly = true)
   public Map<String, Object> companyContext() {
     List<Map<String, Object>> rows = jdbc.query(
-        "SELECT name, legal_name, address, phone, email, rccm, tax_id, currency, fiscal_year_start FROM public.tenants"
-            + " WHERE id = public.get_user_tenant_id(auth.uid())", ROW);
+        "SELECT name, legal_name, address, phone, email, rccm, tax_id, currency, fiscal_year_start,"
+            + " (SELECT start_date::text FROM public.fiscal_years WHERE tenant_id = tenants.id AND CURRENT_DATE BETWEEN start_date AND end_date LIMIT 1) AS fiscal_year_from"
+            + " FROM public.tenants WHERE id = public.get_user_tenant_id(auth.uid())", ROW);
     return rows.isEmpty() ? Map.of() : rows.getFirst();
   }
 
@@ -715,7 +716,8 @@ public class HrQuery {
     return jsonResult("SELECT public.confirm_hr_exit_settings()::text");
   }
 
-  @Transactional(readOnly = true)
+  /** V820 : l'aperçu acquiert d'abord les congés des mois échus (écriture). */
+  @Transactional
   public Object exitSettlementPreview(UUID runId, UUID employeeId) {
     return jsonResult("SELECT public.hr_exit_settlement_preview(?,?)::text", employeeId, runId);
   }

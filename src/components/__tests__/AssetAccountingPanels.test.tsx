@@ -10,7 +10,7 @@ const accounts = [
 ];
 vi.mock("@/hooks/use-tenant", () => ({ useTenantId: () => ({ data: mocks.tenant }) }));
 vi.mock("@/hooks/use-my-access", () => ({ useMyAccess: () => ({ data: { permissions: ["assets.settings", "assets.dispose"] } }) }));
-vi.mock("@/hooks/use-treasury-accounts", () => ({ useTreasuryAccounts: () => ({ data: [] }) }));
+vi.mock("@/hooks/use-treasury-accounts", () => ({ useTreasuryAccountChoices: () => ({ data: [] }) }));
 vi.mock("@/hooks/use-gl-data", () => ({ useGLAccounts: () => ({ data: accounts }) }));
 vi.mock("@/hooks/use-asset-accounting", () => ({
   useAssetAccounts: () => ({ data: mocks.empty ? [{ id: "header", code: "28", name: "Amortissements regroupés", is_active: true, is_header: true }] : accounts, isLoading: false, isError: false }),

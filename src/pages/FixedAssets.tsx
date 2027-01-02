@@ -39,7 +39,7 @@ import { canDo, actionTooltip, maskAmount } from "@/lib/fixed-assets-roles";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
 
 const METHOD_LABELS: Record<string, string> = lazyValue(() => ({
   straight_line: tr("assets:dashboard.method_straight_line"),
@@ -226,7 +226,7 @@ function FixedAssetsContent() {
       { key: "category", header: t("dashboard.col_category") }, { key: "method", header: t("dashboard.col_method") },
       { key: "cost", header: t("dashboard.col_cost_currency", { currency }) }, { key: "nbv", header: t("dashboard.col_nbv_currency", { currency }) },
       { key: "status", header: t("dashboard.col_status") }, { key: "location", header: t("dashboard.col_location") },
-    ], `${t("dashboard.export_file")}-${new Date().toISOString().slice(0, 10)}`);
+    ], `${t("dashboard.export_file")}-${localIsoDate()}`);
   };
 
   return (
@@ -359,7 +359,7 @@ function FixedAssetsContent() {
                       ) : filtered.map((asset) => (
                         <TableRow key={asset.id} className="cursor-pointer hover:bg-muted/20 text-xs" onClick={event => openDetail(asset.id, event.currentTarget.querySelector("button"))}>
                           <TableCell className="font-mono text-[11px] text-primary"><Button type="button" variant="link" className="h-auto min-h-11 max-w-full justify-start whitespace-normal p-0 text-left md:min-h-0 md:whitespace-nowrap" onClick={(event) => { event.stopPropagation(); openDetail(asset.id, event.currentTarget); }}>{asset.asset_code}</Button></TableCell>
-                          <TableCell className="font-medium max-w-[180px] truncate">{asset.name}</TableCell>
+                          <TableCell className="font-medium max-w-[180px] truncate" title={asset.name}>{asset.name}</TableCell>
                           <TableCell className="text-muted-foreground">{asset.category?.name || "—"}</TableCell>
                           <TableCell>
                             <Badge variant="outline" className="text-[10px] capitalize">{METHOD_LABELS[asset.depreciation_method] ?? asset.depreciation_method}</Badge>

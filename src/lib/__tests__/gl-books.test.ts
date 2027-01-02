@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balanceIsBalanced, balanceTotals, fiscalStart, groupLedger, printSignatures, signedBalance, type BalanceRow, type LedgerRow } from "@/lib/gl-books";
+import { balanceIsBalanced, balanceTotals, currentExercise, fiscalStart, groupLedger, printSignatures, reversalDate, signedBalance, type BalanceRow, type LedgerRow } from "@/lib/gl-books";
 
 const row = (code: string, v: Partial<BalanceRow>): BalanceRow => ({
   account_id: code, code, name: code, account_type: "asset", opening_debit: 0, opening_credit: 0, period_debit: 0, period_credit: 0,
@@ -38,5 +38,15 @@ describe("éditions du grand livre", () => {
   it("calcule le début d'exercice selon le mois d'ouverture", () => {
     expect(fiscalStart("2026-11-28")).toBe("2026-01-01");
     expect(fiscalStart("2026-03-15", 7)).toBe("2025-07-01");
+  });
+
+  it("prend l'exercice du calendrier fiscal, sinon douze mois depuis le mois d'ouverture", () => {
+    expect(currentExercise("2027-01-02", { start_date: "2026-07-01", end_date: "2027-12-31" }, 1)).toEqual({ start_date: "2026-07-01", end_date: "2027-12-31" });
+    expect(currentExercise("2027-01-02", null, 7)).toEqual({ start_date: "2026-07-01", end_date: "2027-06-30" });
+  });
+
+  it("ne date jamais une contre-passation avant l'écriture", () => {
+    expect(reversalDate("2027-03-31", "2027-01-02")).toBe("2027-03-31");
+    expect(reversalDate("2026-12-31", "2027-01-02")).toBe("2027-01-02");
   });
 });

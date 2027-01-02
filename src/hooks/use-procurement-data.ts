@@ -11,7 +11,8 @@ import { toast } from "sonner";
 import { saveDocumentDraft } from "@/lib/document-draft";
 import { type LineAnalytics } from "@/hooks/use-document-analytics";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
-import { allPages } from "@/lib/all-pages";
+import { allPages, readAll } from "@/lib/all-pages";
+import { addDaysIso } from "@/lib/maintenance-gantt";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
 const P = "/api/v1/procurement";
@@ -253,7 +254,7 @@ export function useThreeWayMatch(filter?: "all" | "discrepancy" | "matched" | "p
       if (isApiEnabled()) return apiGet<ThreeWayMatchRow[]>(`${P}/three-way-match?status=${filter ?? "all"}`);
       let q = supabase.from("three_way_match_view" as any).select("*").order("order_date", { ascending: false });
       if (filter && filter !== "all") q = q.eq("match_status", filter);
-      const { data, error } = await q;
+      const { data, error } = await readAll(q, "po_id");
       if (error) throw error;
       return (data ?? []) as unknown as ThreeWayMatchRow[];
     },
@@ -333,7 +334,7 @@ export function useApprovalQueue(docType?: "PR" | "PO", status: string = "pendin
       let q = supabase.from("procurement_approvals" as any).select("*").order("created_at", { ascending: false });
       if (docType) q = q.eq("doc_type", docType);
       if (status !== "all") q = q.eq("status", status);
-      const { data, error } = await q;
+      const { data, error } = await readAll(q);
       if (error) throw error;
       return (data ?? []) as any[];
     },
@@ -441,7 +442,7 @@ export function useProcurementSLA() {
       // La date de commande n'a pas d'heure : une commande du jour même donnerait un délai négatif. Un délai commence à zéro.
       const zero = (rows: any[]) => rows.map((r) => ({ ...r, ...Object.fromEntries(["pr_cycle_hours", "pr_to_po_hours", "po_to_gr_days", "gr_to_ap_days"].map((k) => [k, r[k] == null ? null : Math.max(0, Number(r[k]))])) }));
       if (isApiEnabled()) return zero(await apiGet<any[]>(`${P}/sla`));
-      const { data, error } = await supabase.from("procurement_sla_view" as any).select("*").order("po_date", { ascending: false }).limit(200);
+      const { data, error } = await readAll(supabase.from("procurement_sla_view" as any).select("*").order("po_date", { ascending: false }), "po_id");
       if (error) throw error;
       return zero((data ?? []) as any[]);
     },
@@ -477,11 +478,12 @@ export function useProcurementAudit(filters?: { dateFrom?: string; dateTo?: stri
         const qs = new URLSearchParams({ eventType: filters?.eventType ?? "all", ...(filters?.dateFrom ? { dateFrom: filters.dateFrom } : {}), ...(filters?.dateTo ? { dateTo: filters.dateTo } : {}) });
         return apiGet<any[]>(`${P}/audit?${qs}`);
       }
-      let q = supabase.from("procurement_audit_view" as any).select("*").order("event_at", { ascending: false }).limit(500);
+      let q = supabase.from("procurement_audit_view" as any).select("*").order("event_at", { ascending: false });
       if (filters?.dateFrom) q = q.gte("event_at", filters.dateFrom);
-      if (filters?.dateTo) q = q.lte("event_at", filters.dateTo);
+      // Date de fin comprise : tout ce qui précède le lendemain.
+      if (filters?.dateTo) q = q.lt("event_at", addDaysIso(filters.dateTo, 1));
       if (filters?.eventType && filters.eventType !== "all") q = q.eq("event_type", filters.eventType);
-      const { data, error } = await q;
+      const { data, error } = await readAll(q, "id", "event_type");
       if (error) throw error;
       return (data ?? []) as any[];
     },
