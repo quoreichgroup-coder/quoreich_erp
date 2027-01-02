@@ -39,11 +39,11 @@ jobs:
       - name: Image d'Ubuntu
         shell: powershell
         run: |
-          $ProgressPreference = 'SilentlyContinue'; $base = 'https://releases.ubuntu.com/24.04'
-          $ligne = (Invoke-WebRequest -UseBasicParsing "$base/SHA256SUMS").Content -split "`n" | Where-Object { $_ -match 'live-server-amd64\.iso' } | Select-Object -First 1
+          $base = 'https://releases.ubuntu.com/24.04'
+          $ligne = curl.exe -fsSL "$base/SHA256SUMS" | Where-Object { $_ -match 'live-server-amd64\.iso' } | Select-Object -Last 1
           $empreinte, $nom = $ligne -split '\s+\*?'
           curl.exe -fsSL --retry 3 -o C:\ubuntu.iso "$base/$nom"
-          if ((Get-FileHash C:\ubuntu.iso).Hash -ne $empreinte) { throw 'Image abîmée' }
+          if ((Get-FileHash C:\ubuntu.iso).Hash -ne $empreinte) { throw "Empreinte inattendue : $nom" }
       - name: Réseau de l'essai
         shell: powershell
         run: |

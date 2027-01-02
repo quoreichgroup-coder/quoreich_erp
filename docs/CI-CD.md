@@ -33,7 +33,7 @@ Vite écrit les variables `VITE_*` dans le code au moment de la construction. Il
 universel :
 - **nuage** : construit par `livraison.yml` avec les variables de l'environnement `supabase-production` ;
 - **sur site** : paquet unique pour tous les clients, `bash infra/client/construire-paquet.sh <version>` ; l'adresse du client est posée au
-  démarrage de son serveur web. Le paquet n'est pas publié par la CI : il se construit et s'essaie (`infra/client/essai.sh`) avant remise.
+  démarrage de son serveur web. Le paquet n'est pas publié par la CI : il se construit et s'essaie (`infra/client/essai.sh`) avant remise. `essai-kit.yml` le rejoue sous Linux et Windows Server à chaque changement du kit.
   Guide : `docs/guides/installer-qerp-sur-site.md`.
 
 Pied des écrans d'accès, facultatif : `VITE_QERP_SUPPORT_URL` et `VITE_QERP_PRIVACY_URL` (`https://`, `mailto:` ou `tel:` ; toute
