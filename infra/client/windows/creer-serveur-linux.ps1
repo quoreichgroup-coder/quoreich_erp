@@ -137,8 +137,13 @@ while ((Get-VM $Nom).State -ne 'Off') {
   }
   Start-Sleep 20
 }
-Get-VMDvdDrive -VMName $Nom | Remove-VMDvdDrive
+# Ubuntu éjecte ses disques en s'éteignant : leur état est relu avant chaque retrait.
+for ($essai = 0; $essai -lt 20 -and ($lecteur = Get-VMDvdDrive -VMName $Nom | Select-Object -First 1); $essai++) {
+  try { Remove-VMDvdDrive -VMName $Nom -ControllerNumber $lecteur.ControllerNumber -ControllerLocation $lecteur.ControllerLocation -ErrorAction Stop } catch { Start-Sleep 3 }
+}
+$lecteurs = @(Get-VMDvdDrive -VMName $Nom).Count
 Remove-Item -Force $graine # contient le mot de passe
+if ($lecteurs) { throw "Ubuntu est installé. Retirer les lecteurs de DVD de « $Nom » dans le Gestionnaire Hyper-V, puis démarrer la machine." }
 if ((Get-VHD (Join-Path $vm 'qerp.vhdx')).FileSize -lt 2GB) { throw "Ubuntu ne s'est pas installé. Supprimer la machine « $Nom » dans Hyper-V, puis recommencer." }
 Start-VM $Nom
 
