@@ -20,7 +20,7 @@ export function useNumberingRegistry() {
     queryFn: async (): Promise<NumberingSeries[]> => {
       if (isApiEnabled()) return apiGet<NumberingSeries[]>("/api/v1/numbering/series");
       const { data, error } = await db.from("numbering_registry")
-        .select("doc_type, module, label, sort_order, series_id, configured, prefix, format, reset_frequency, next_number")
+        .select("doc_type, module, label, sort_order, series_id, configured, prefix, format, reset_frequency, next_number, next_by_reset")
         .order("sort_order").order("doc_type");
       if (error) throw error;
       return data ?? [];

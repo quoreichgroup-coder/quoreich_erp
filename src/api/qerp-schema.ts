@@ -6242,6 +6242,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ar/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Encaissement d'un client réparti sur ses factures (une transaction, droit ar.receipt) */
+        post: operations["recordArSettlement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ar/opening-batches": {
         parameters: {
             query?: never;
@@ -6289,7 +6306,7 @@ export interface paths {
         put?: never;
         /**
          * Émettre une facture client
-         * @description Comptabilise l'écriture équilibrée dans la même transaction. 409 si refusée (période close, règle comptable) : aucun effet partiel. 403 sans rôle admin ou accountant dans la société courante. 422 si le plan comptable de la société est incomplet (le message nomme les comptes manquants).
+         * @description Comptabilise l'écriture équilibrée dans la même transaction. 422 si une règle de la société refuse (période close, plan comptable incomplet ; le message dit laquelle), 409 pour un autre refus : aucun effet partiel. 403 sans le droit ar.invoice dans la société courante.
          */
         post: operations["createArInvoice"];
         delete?: never;
@@ -6313,7 +6330,7 @@ export interface paths {
         put?: never;
         /**
          * Enregistrer un encaissement
-         * @description Solde et statut recalculés côté base. 404 si la facture n'est pas visible, 422 si la base refuse avec un motif (reste dû dépassé, facture non ouverte, plan comptable incomplet), 409 pour un autre refus (période close), 403 sans rôle admin ou accountant, ou sans le droit ar.receipt (V42).
+         * @description Solde et statut recalculés côté base. 404 si la facture n'est pas visible, 422 si la base refuse avec un motif (reste dû dépassé, facture non ouverte, période close, plan comptable incomplet), 409 pour un autre refus, 403 sans le droit ar.receipt.
          */
         post: operations["recordArPayment"];
         delete?: never;
@@ -6964,7 +6981,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Écritures suspectes des derniers jours (30 par défaut) */
+        /** Écritures suspectes des derniers jours (90 par défaut, 150 écritures au plus) */
         post: operations["runGlAnomalyDetection"];
         delete?: never;
         options?: never;
@@ -8129,6 +8146,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/treasury/accounts/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comptes de trésorerie à choisir (nom, type, devise, compte par défaut ; sans solde) */
+        get: operations["listTreasuryAccountChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tenant": {
         parameters: {
             query?: never;
@@ -8384,6 +8418,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/customers/{id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Acomptes et avoirs d'un client, à déduire de l'encours */
+        get: operations["getCustomerUnallocatedCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/ar-invoices-summary": {
         parameters: {
             query?: never;
@@ -8461,6 +8512,23 @@ export interface paths {
         };
         /** Journal des rôles des projets */
         get: operations["listProjectRoleAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projets à choisir par les autres modules (code, nom et statut seulement) */
+        get: operations["listProjectChoices"];
         put?: never;
         post?: never;
         delete?: never;
@@ -12809,6 +12877,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ap/suppliers/choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Fournisseurs à choisir par les autres modules (nom et statut seulement) */
+        get: operations["listSupplierChoices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ap/settings/numbering": {
         parameters: {
             query?: never;
@@ -14062,6 +14147,10 @@ export interface components {
             /** @description Devise de la facture (V125) ; absente = devise de la société */
             currency?: string;
             exchangeRate?: number;
+            /** @description Hors taxes dans la devise de la facture */
+            fxSubtotal?: number;
+            /** @description TVA dans la devise de la facture */
+            fxTaxAmount?: number;
             fxTotal?: number;
             /**
              * Format: date-time
@@ -37395,6 +37484,54 @@ export interface operations {
             };
         };
     };
+    recordArSettlement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     listArOpeningBatches: {
         parameters: {
             query?: never;
@@ -43789,6 +43926,48 @@ export interface operations {
             };
         };
     };
+    listTreasuryAccountChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     getCurrentTenant: {
         parameters: {
             query?: never;
@@ -44432,6 +44611,52 @@ export interface operations {
             };
         };
     };
+    getCustomerUnallocatedCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["JsonNode"];
+                    };
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
     listArInvoicesSummary: {
         parameters: {
             query?: {
@@ -44609,6 +44834,48 @@ export interface operations {
         };
     };
     listProjectRoleAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listProjectChoices: {
         parameters: {
             query?: never;
             header?: never;
@@ -55725,6 +55992,48 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JsonNode"];
+                };
+            };
+            /** @description Jeton absent, expiré ou invalide. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+            /** @description Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        error: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listSupplierChoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;

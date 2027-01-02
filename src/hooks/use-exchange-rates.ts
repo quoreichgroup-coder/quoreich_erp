@@ -4,6 +4,7 @@ import { formatDate } from "@/lib/locale-format";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { apiDelete, apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
+import { readAll } from "@/lib/all-pages";
 import { useTenantId } from "@/hooks/use-tenant";
 
 /*
@@ -44,12 +45,24 @@ export function useExchangeRates() {
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<ExchangeRate[]> => {
       if (isApiEnabled()) return apiGet<ExchangeRate[]>("/api/v1/exchange-rates");
-      const { data, error } = await db.from("exchange_rates").select("id, tenant_id, base_currency, currency, rate_date, rate, buy_rate, sell_rate, reference_kind, source, created_at")
-        .eq("base_currency", base).order("currency").order("rate_date", { ascending: false }).limit(1000);
+      const { data, error } = await readAll(db.from("exchange_rates").select("id, tenant_id, base_currency, currency, rate_date, rate, buy_rate, sell_rate, reference_kind, source, created_at")
+        .eq("base_currency", base).order("currency").order("rate_date", { ascending: false }));
       if (error) throw error;
       return data ?? [];
     },
   });
+}
+
+/**
+ * Ordre d'affichage : d'abord le dernier cours de chaque devise (celui de la société à date égale, comme la base) et la
+ * parité fixe, ensuite l'historique du plus récent au plus ancien.
+ */
+export function latestRatesFirst(rates: ExchangeRate[]): ExchangeRate[] {
+  const sorted = [...rates].sort((a, b) => b.rate_date.localeCompare(a.rate_date) || Number(Boolean(b.tenant_id)) - Number(Boolean(a.tenant_id)) || a.currency.localeCompare(b.currency));
+  const seen = new Set<string>();
+  const current = sorted.filter((r) => { const first = !seen.has(r.currency); seen.add(r.currency); return first || r.reference_kind === "parity"; });
+  const top = new Set(current.map((r) => r.id));
+  return [...current.sort((a, b) => a.currency.localeCompare(b.currency)), ...sorted.filter((r) => !top.has(r.id))];
 }
 
 /** Devises proposées pour une pièce : la devise de la société, celles qui ont un cours, et celle du tiers. */

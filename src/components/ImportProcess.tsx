@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { CountrySelect, IncotermSelect } from "@/components/ReferenceSelects";
 import { CustomsTariffsPanel, LandedCostTypesPanel } from "@/components/PurchasingReferenceSettings";
 import { TrackingSources } from "@/components/AutoTracking";
@@ -32,7 +32,7 @@ import { useWarehouses } from "@/hooks/use-inventory-data";
 const db = supabase as any;
 const P = "/api/v1/procurement";
 const fmt = (n: number) => formatNumber(Number(n || 0));
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const PICK = "h-11 w-full min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-base sm:h-8 sm:w-auto sm:max-w-[16rem] sm:text-xs";
 const MODES = ["sea", "air", "road", "rail", "multimodal"] as const;
 const PRESETS: [string, string][] = lazyValue(() => [["IMP-{YYYY}-{SEQ4}", "IMP-2026-0012"], ["{YYYY}-{FWD}-{MODE}-{SEQ3}", tr("procurement:import_process.2026_bol_mer_012_sage")]]);

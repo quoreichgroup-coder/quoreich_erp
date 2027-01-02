@@ -52,7 +52,7 @@ class SchemaMigrationIT {
   private static final ManifestReference MANIFESTE = ManifestReference.charger();
 
   /** Dernière migration attendue. V1..V15 = base de référence (dump) ; au-delà, évolutions. */
-  private static final String DERNIERE_MIGRATION = "800";
+  private static final String DERNIERE_MIGRATION = "819";
 
   /**
    * Écarts <b>voulus</b> au manifeste de référence, introduits après V15 et déclarés un par un.
@@ -87,7 +87,12 @@ class SchemaMigrationIT {
 
   private static final Set<String> POLITIQUES_RETIREES =
       Set.of(
+          // V810 — journaux des rôles écrits par les fonctions ; doublon de lecture côté risques.
+          "hr_role_audit/hr_role_audit admin insert", "hr_role_audit/hr_role_audit_admin_insert", "risk_role_audit/risk_audit_admin_select",
           "crm_role_audit/crm_role_audit_insert", // V620 — journal des rôles tenu par la base
+          // V813 — mêmes journaux pour budget, immobilisations, ventes et trésorerie.
+          "budget_role_audit/budget_audit_admin_insert", "fixed_asset_role_audit/tenant insert fa audit",
+          "sales_role_audit/sales_role_audit_insert", "treasury_role_audit/tenant_treasury_audit_insert",
           "user_roles/Admins delete roles",
           "user_roles/Admins insert roles",
           "user_roles/Admins update roles",
@@ -485,6 +490,8 @@ class SchemaMigrationIT {
 
   private static final Set<String> FONCTIONS_AJOUTEES =
       Set.of(
+          "po_line_credited", "po_unlinked_invoiced", // V814 : quantité créditée, montant facturé hors lignes liées
+          "numbering_floor", "ai_cashflow_inputs", // V816 — premier numéro libre d'une période
           // V760, V763 — stocks protégés, stock utilisable et seuil unique.
           "can_read_quantities_and_costs", "correct_stock_batch", "follow_replenishment_rule", "guard_registered_units",
           "inventory_campaign_results", "item_abc_classes", "stock_levels", "stock_unusable",
@@ -1563,6 +1570,10 @@ class SchemaMigrationIT {
   /** V19 — contrôle analytique à la comptabilisation et gardes des imputations. */
   private static final Set<String> DECLENCHEURS_AJOUTES =
       Set.of(
+          // V814 : les personnes qui ont modifié une note de frais ne l'approuvent pas.
+          "expense_reports/trg_a0_document_author", "expense_lines/trg_document_editor",
+          // V810 — une preuve de conformité ou de risque ne se supprime pas.
+          "risk_register/trg_guard_grc_evidence", "compliance_controls/trg_guard_grc_evidence", "compliance_frameworks/trg_guard_grc_evidence",
           // V760 à V763.
           "eam_notifications/trg_eam_notice_alert", "eam_notifications/trg_eam_notification_moved_equipment", "inventory_equipment/trg_zy_registered_units",
           "item_replenishment_rules/trg_follow_replenishment_rule", "items/trg_item_threshold_from_rule", "stock_movements/trg_zy_registered_units",

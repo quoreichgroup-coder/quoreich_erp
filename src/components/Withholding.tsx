@@ -1,6 +1,6 @@
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import { dateFr } from "@/lib/document-pdf";
@@ -22,7 +22,7 @@ import { useAPWithholdingRates, useUpsertAPWithholdingRate } from "@/hooks/use-a
  * état des retenues pour la déclaration. Aucun taux n'est imposé : ils se saisissent selon la loi fiscale du pays.
  */
 const fmt = (n: unknown) => formatNumber(Number(n ?? 0), { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const monthStart = () => today().slice(0, 8) + "01";
 
 /** Choix de la catégorie de retenue (fiche fournisseur, facture). */

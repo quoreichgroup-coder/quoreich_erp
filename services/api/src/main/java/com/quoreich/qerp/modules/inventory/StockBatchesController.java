@@ -36,7 +36,7 @@ public class StockBatchesController {
         + " (SELECT to_jsonb(x) FROM (SELECT created_at, created_by_name, reason FROM public.stock_batch_corrections WHERE batch_id = b.id"
         + " ORDER BY id DESC LIMIT 1) x) AS correction"
         + " FROM public.stock_batches b WHERE (?::uuid IS NULL OR b.item_id = ?::uuid)"
-        + " ORDER BY b.expiry_date NULLS LAST, b.created_at DESC LIMIT 2000", i, i);
+        + " ORDER BY b.expiry_date NULLS LAST, b.created_at DESC", i, i);
   }
 
   @PostMapping("/batches")
@@ -72,6 +72,6 @@ public class StockBatchesController {
         + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.items WHERE id = s.item_id) x) AS item,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = s.warehouse_id) x) AS warehouse,"
         + " s.equipment_code"
-        + " FROM public.stock_serials s WHERE (?::uuid IS NULL OR s.item_id = ?::uuid) ORDER BY s.received_at DESC LIMIT 5000", i, i);
+        + " FROM public.stock_serials s WHERE (?::uuid IS NULL OR s.item_id = ?::uuid) ORDER BY s.received_at DESC", i, i);
   }
 }

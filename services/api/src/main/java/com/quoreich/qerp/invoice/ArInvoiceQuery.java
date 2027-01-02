@@ -24,7 +24,7 @@ public class ArInvoiceQuery {
 
   private static final String COLUMNS =
       "id, invoice_number, customer_id, invoice_date, due_date, subtotal, tax_amount, total,"
-          + " amount_paid, status, journal_entry_id, currency, exchange_rate, fx_total, created_at, entry_batch_id";
+          + " amount_paid, status, journal_entry_id, currency, exchange_rate, fx_subtotal, fx_tax_amount, fx_total, created_at, entry_batch_id";
 
   private static final RowMapper<ArInvoiceView> MAPPER =
       (rs, i) -> {
@@ -45,26 +45,27 @@ public class ArInvoiceQuery {
             rs.getObject("journal_entry_id", UUID.class),
             rs.getString("currency"),
             rs.getBigDecimal("exchange_rate"),
+            rs.getBigDecimal("fx_subtotal"),
+            rs.getBigDecimal("fx_tax_amount"),
             rs.getBigDecimal("fx_total"),
             rs.getObject("created_at", OffsetDateTime.class),
             rs.getObject("entry_batch_id", UUID.class));
       };
 
   /**
-   * Droit d'écriture AR : {@code admin} ou {@code accountant} <em>dans la société courante</em>.
+   * Droit d'écriture AR <em>dans la société courante</em> : {@code ar.invoice} pour une facture, {@code ar.receipt} pour un
+   * encaissement, comme {@code guard_ar_invoice_lifecycle} et {@code guard_payment}. Un rôle propre à la société qui porte le
+   * droit suffit (avant V813, seuls les rôles {@code admin} et {@code accountant} passaient).
    *
    * <p>Pourquoi le contrôle est ici et pas laissé à la base : {@code on_ar_invoice_posted} est
    * {@code SECURITY DEFINER}, si bien que l'écriture comptable qu'il insère contourne
    * {@code je_insert_accountant}, et {@code ar_invoices}/{@code payments} n'ont qu'une politique
-   * d'isolation société. Sans ce contrôle, un {@code viewer} émettrait facture et écriture. Les
-   * rôles retenus sont ceux que la base exige pour écrire une écriture à la main.
+   * d'isolation société. Sans ce contrôle, un {@code viewer} émettrait facture et écriture.
    *
    * <p>Un rôle détenu dans une autre société ne donne aucun droit ici : la matrice est lue dans
    * la société du profil.
    */
-  private static final String CAN_WRITE =
-      // Modèle d'autorisations unique (V23) : rôle détenu dans la société courante.
-      "SELECT tenant_has_any_role(ARRAY['admin', 'accountant'])";
+  private static final String CAN_WRITE = "SELECT has_permission(auth.uid(), ?)";
 
   private final JdbcTemplate jdbc;
 
@@ -72,9 +73,9 @@ public class ArInvoiceQuery {
     this.jdbc = jdbc;
   }
 
-  private void requireWriter() {
-    if (!Boolean.TRUE.equals(jdbc.queryForObject(CAN_WRITE, Boolean.class))) {
-      throw new ArWriteForbidden();
+  private void requirePermission(String permission) {
+    if (!Boolean.TRUE.equals(jdbc.queryForObject(CAN_WRITE, Boolean.class, permission))) {
+      throw new ArWriteForbidden(permission);
     }
   }
 
@@ -101,7 +102,7 @@ public class ArInvoiceQuery {
    */
   @Transactional
   public ArInvoiceView create(CreateArInvoice in) {
-    requireWriter();
+    requirePermission("ar.invoice");
     UUID id =
         jdbc.queryForObject(
             "INSERT INTO ar_invoices (tenant_id, invoice_number, customer_id, invoice_date,"
@@ -183,7 +184,7 @@ public class ArInvoiceQuery {
     if (findById(invoiceId).isEmpty()) {
       return Optional.empty();
     }
-    requireWriter();
+    requirePermission("ar.receipt");
     jdbc.update(
         "INSERT INTO payments (tenant_id, payment_type, ar_invoice_id, amount, payment_date,"
             + " reference, payment_method, created_by, fx_amount, exchange_rate) VALUES (get_user_tenant_id(auth.uid()),"

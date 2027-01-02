@@ -76,7 +76,7 @@ class HrApiIT {
     PostgresFixture.execute(PostgresFixture.urlOf(DATABASE), """
         INSERT INTO employees (id, tenant_id, matricule, first_name, last_name, contract_type,
                                hire_date, base_salary, currency, bank_account, status)
-        VALUES ('%s', '%s', 'HR-API-1', 'Employée', 'Alpha', 'CDI', CURRENT_DATE,
+        VALUES ('%s', '%s', 'HR-API-1', 'Employée', 'Alpha', 'CDI', DATE '2026-01-01',
                 125000, 'XOF', 'CI1234567890', 'active')
         ON CONFLICT (id) DO NOTHING
         ;

@@ -10,6 +10,10 @@ describe("aperçu du prochain numéro (même règle que next_document_number)", 
   it("jeton PREFIX sans tiret final, année courte et mois", () => {
     expect(previewNumber("NDF-", "PREFIX-YYMM-###", 1, d)).toBe("NDF-4103-001");
   });
+  it("le texte du préfixe n'est jamais lu comme un jeton", () => {
+    expect(previewNumber("COMM-", "PREFIX-YYYY-####", 1, d)).toBe("COMM-2041-0001");
+    expect(previewNumber("YY#-", "PREFIX-####", 7, d)).toBe("YY#-0007");
+  });
   it("un numéro plus long que les # n'est pas tronqué ; sans # il est ajouté à la fin", () => {
     expect(previewNumber("X", "X-##", 1234, d)).toBe("X-1234");
     expect(previewNumber("X", "X-YYYY-", 7, d)).toBe("X-2041-7");

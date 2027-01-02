@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -47,7 +48,7 @@ export function useGlOpeningRows(importId: string | null) {
     retry: false,
     queryFn: async (): Promise<GlOpeningRow[]> => {
       if (isApiEnabled()) return apiGet<GlOpeningRow[]>(`/api/v1/gl/opening-imports/${importId}/rows`);
-      const { data, error } = await db.from("gl_opening_import_rows").select("*").eq("import_id", importId).order("row_no");
+      const { data, error } = await readAll(db.from("gl_opening_import_rows").select("*").eq("import_id", importId).order("row_no"));
       if (error) throw error;
       return data ?? [];
     },

@@ -33,7 +33,7 @@ public class StockTypesController {
         + " FROM public.item_locations l LEFT JOIN public.item_stock_types t"
         + " ON t.tenant_id = l.tenant_id AND t.item_id = l.item_id AND t.warehouse_id = l.warehouse_id"
         + " WHERE l.quantity_on_hand <> 0 OR coalesce(t.quality_qty, 0) + coalesce(t.blocked_qty, 0) <> 0"
-        + " ORDER BY coalesce(t.quality_qty, 0) + coalesce(t.blocked_qty, 0) DESC LIMIT 5000");
+        + " ORDER BY coalesce(t.quality_qty, 0) + coalesce(t.blocked_qty, 0) DESC, l.item_id, l.warehouse_id");
   }
 
   @GetMapping("/stock-type-postings")
@@ -49,7 +49,8 @@ public class StockTypesController {
   public JsonNode post(@RequestBody Map<String, Object> b) {
     if ("scrapped".equals(b.get("to_type"))) {
       return sql.call("scrap_restricted_stock", args("_item", b.get("item_id"), "_warehouse", b.get("warehouse_id"),
-          "_quantity", b.get("quantity"), "_from", b.get("from_type"), "_reason", b.get("reason")));
+          "_quantity", b.get("quantity"), "_from", b.get("from_type"), "_reason", b.get("reason"),
+          "_batch_id", b.get("batch_id"), "_serial_numbers", b.get("serial_numbers")));
     }
     return sql.call("change_stock_type", args("_item", b.get("item_id"), "_warehouse", b.get("warehouse_id"),
         "_quantity", b.get("quantity"), "_from", b.get("from_type"), "_to", b.get("to_type"), "_reason", b.get("reason")));
@@ -69,7 +70,7 @@ public class StockTypesController {
     return sql.list("SELECT r.*, r.quantity::text AS quantity, r.issued_quantity::text AS issued_quantity,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name, unit FROM public.items WHERE id = r.item_id) x) AS item,"
         + " (SELECT to_jsonb(x) FROM (SELECT code, name FROM public.warehouses WHERE id = r.warehouse_id) x) AS warehouse"
-        + " FROM public.stock_reservations r ORDER BY (r.status = 'open') DESC, r.needed_date, r.created_at DESC LIMIT 1000");
+        + " FROM public.stock_reservations r ORDER BY (r.status = 'open') DESC, r.needed_date, r.created_at DESC");
   }
 
   /** Alertes du contrôle de disponibilité en mode « avertir » (V349). */

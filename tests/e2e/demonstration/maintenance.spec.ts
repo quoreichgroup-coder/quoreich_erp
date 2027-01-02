@@ -240,7 +240,7 @@ test("3. correctif : avis de panne, ordre, libération, pièces, temps, clôture
   for (const [i, [texte, heures]] of ([["Consigner la pompe et vidanger le corps", "1"], ["Remplacer la garniture mécanique", "3"]] as const).entries()) {
     await d.getByRole("button", { name: "Ajouter une opération" }).click();
     await d.getByLabel(`Opération ${i + 1}`, { exact: true }).fill(texte);
-    await d.getByLabel(`Heures prévues ${i + 1}`).fill(heures);
+    await d.getByLabel(`Heures prévues ${i + 1}`, { exact: true }).fill(heures);
     await choisir(d.locator(`#eam-op-${i}-center`), "Mécanique");
     await d.locator(`#eam-op-${i}-day`).fill(jour(0));
     await choisir(d.locator(`#eam-op-${i}-person`), i ? "Issa Ouédraogo" : "Awa Traoré");
@@ -368,7 +368,7 @@ test("4. relations : trois ordres du broyeur, trop tôt signalé, tracé au Gant
     await panneau().getByRole("tab", { name: /^Opérations/ }).click();
     await panneau().getByRole("button", { name: "Ajouter une opération" }).click();
     await panneau().getByLabel("Opération 1", { exact: true }).fill(objet);
-    await panneau().getByLabel("Heures prévues 1").fill("6");
+    await panneau().getByLabel("Heures prévues 1", { exact: true }).fill("6");
     await panneau().locator("#eam-op-0-day").fill(jour(de));
     await enregistrer();
   }

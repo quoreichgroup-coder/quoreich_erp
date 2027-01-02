@@ -103,11 +103,11 @@
     --chart-4: 213 45% 72%;
     --chart-5: 262 40% 68%;
 
-    --destructive: 0 40% 38%;
-    --destructive-foreground: 0 0% 100%;
+    --destructive: 0 80% 70%;
+    --destructive-foreground: 0 0% 0%;
 
-    --success: 152 35% 30%;
-    --success-foreground: 0 0% 100%;
+    --success: 152 45% 55%;
+    --success-foreground: 0 0% 0%;
 
     --warning: 38 95% 65%;
     --warning-foreground: 32 70% 12%;
@@ -253,6 +253,14 @@
   .qerp-page label:has(> input[type="checkbox"], > input[type="radio"]),
   [role="dialog"] label:has(> input[type="checkbox"], > input[type="radio"]) {
     min-height: 2.75rem;
+  }
+  /* Case à cocher Radix (bouton role="checkbox") : même règle que les cases natives. */
+  .qerp-page label:has(> [role="checkbox"]), [role="dialog"] label:has(> [role="checkbox"]) {
+    min-height: 2.75rem;
+  }
+  .qerp-page [role="checkbox"], [role="dialog"] [role="checkbox"] {
+    width: 1.25rem;
+    height: 1.25rem;
   }
   .qerp-page input:is([type="checkbox"], [type="radio"]),
   [role="dialog"] input:is([type="checkbox"], [type="radio"]) {

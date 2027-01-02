@@ -4,7 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
 import { format, parseISO } from "date-fns";
 import { enGB, fr } from "date-fns/locale";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { i18n, tr } from "@/i18n";
 
@@ -14,15 +15,18 @@ const dueText = (date: string) => format(parseISO(date), "d MMM yyyy", { locale:
 
 export function UpcomingPayments() {
   useTranslation("pilotage");
+  const currency = useTenantCurrency();
   const { data: invoices = [], isLoading } = useQuery({
     queryKey: ["upcoming-ap-payments"],
     queryFn: async () => {
-      const today = new Date().toISOString().split("T")[0];
+      const today = localIsoDate();
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/pilotage/upcoming-payables");
       const { data, error } = await supabase
         .from("ap_installment_status" as never)
         .select("id:invoice_id, installment_no, invoice_number, due_date, total:amount, amount_paid:settled, supplier_id")
+        .eq("approval_status", "approved")
         .neq("status", "paid")
+        .neq("status", "cancelled")
         .gt("outstanding", 0)
         .gte("due_date", today)
         .order("due_date", { ascending: true })
@@ -57,7 +61,7 @@ export function UpcomingPayments() {
                   <p className="text-[11px] text-muted-foreground">{dueText(inv.due_date)}</p>
                 </div>
               </div>
-              <span className="text-xs font-medium text-card-foreground tabular-nums">{fmt(inv.total - inv.amount_paid)} XOF</span>
+              <span className="text-xs font-medium text-card-foreground tabular-nums">{fmt(inv.total - inv.amount_paid)} {currency}</span>
             </div>
           ))}
         </div>

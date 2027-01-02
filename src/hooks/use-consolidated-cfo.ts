@@ -17,6 +17,8 @@ export type ConsolidatedKpiRow = {
   open_projects: number;
   open_risks_high: number;
   unmatched_recon_count: number;
+  /** Comptes de trésorerie en devise sans contre-valeur, non additionnés. */
+  cash_unvalued_count?: number;
 };
 
 /** Liste les tenants auxquels l'utilisateur a accès (RPC SECURITY DEFINER). */
@@ -50,6 +52,7 @@ export function useConsolidatedCfoKpis(tenantIds: string[]) {
   });
 }
 
+/** Des montants de devises différentes ne s'additionnent pas : currency = "MIX", et les écrans n'affichent pas leur total. */
 export function sumKpis(rows: ConsolidatedKpiRow[]): Omit<ConsolidatedKpiRow, "tenant_id" | "tenant_name" | "currency"> & { currency: string } {
   const currencies = Array.from(new Set(rows.map((r) => r.currency)));
   const sum = (k: keyof ConsolidatedKpiRow) =>
@@ -66,5 +69,6 @@ export function sumKpis(rows: ConsolidatedKpiRow[]): Omit<ConsolidatedKpiRow, "t
     open_projects: sum("open_projects"),
     open_risks_high: sum("open_risks_high"),
     unmatched_recon_count: sum("unmatched_recon_count"),
+    cash_unvalued_count: sum("cash_unvalued_count"),
   };
 }

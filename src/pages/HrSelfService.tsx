@@ -14,7 +14,7 @@ import { hrErrorMessage } from "@/lib/hr-error-message";
 import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 const STATUS: Record<string, [string, "default" | "outline" | "secondary" | "destructive"]> = lazyValue(() => ({
   pending: [tr("hr:hr_self_service.en_attente"), "outline"], approved: [tr("hr:hr_self_service.approuvee"), "default"], rejected: [tr("hr:hr_self_service.rejetee"), "destructive"], cancelled: [tr("hr:hr_self_service.annulee"), "secondary"],
@@ -29,7 +29,7 @@ export default function HrSelfService() {
   const submit = useSubmitMyTimeRequest();
   const cancel = useCancelMyTimeRequest();
   const decide = useDecideHrTimeRequest();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [form, setForm] = useState({ type_id: "", start_date: today, end_date: today, quantity: "", reason: "" });
   const [motifs, setMotifs] = useState<Record<string, string>>({});
   const data = me.data;

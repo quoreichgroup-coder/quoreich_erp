@@ -1,6 +1,6 @@
 import { PurchaseEntries } from "@/components/PurchaseEntries";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useDocumentItems, useDocumentPriceContext } from "@/hooks/use-document-item-price";
 import { decimalPrice, decimalWireValue, documentPricesReady, inEntryUnit, measureLabel, priceSnapshot, toBaseLine, restorePriceSnapshot, storedDocumentQuantity, type PriceContext } from "@/lib/document-item-price";
 import { useWarehouses } from "@/hooks/use-inventory-data";
@@ -160,7 +160,7 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
   const createPR = useCreateRequisition();
   const updateDraft = useUpdateProcurementDraft();
   const [desc, setDesc] = useState(edit?.description ?? "");
-  const [reqDate, setReqDate] = useState<string>(() => edit?.request_date ?? new Date().toISOString().slice(0, 10));
+  const [reqDate, setReqDate] = useState<string>(() => edit?.request_date ?? localIsoDate());
   // Pièce neuve : le dépôt marqué « par défaut » est proposé, « Non affecté » reste possible.
   const [chosenWarehouse, setWarehouseId] = useState<string | null>(edit ? edit.warehouse_id ?? "" : null);
   const { data: depots = [] } = useWarehouses();
@@ -174,7 +174,7 @@ function CreateRequisitionDialog({ open, onOpenChange, edit, returnFocusRef }: {
   const saved = useDocumentAnalytics("PR", edit?.id);
   useEffect(() => { if (saved.data) setAnalytics(saved.data); }, [saved.data]);
   useEditLineAnalytics("PR", edit?.lines, setLines);
-  const reset = () => { setDesc(""); setWarehouseId(null); setRequiredDate(""); setReqDate(new Date().toISOString().slice(0, 10)); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
+  const reset = () => { setDesc(""); setWarehouseId(null); setRequiredDate(""); setReqDate(localIsoDate()); setLines([emptyDocLine()]); setError(null); setAnalytics({}); };
 
   const handleSubmit = () => {
     if (!desc.trim()) { setError(t("transactions.subject_requisition_required")); return; }
@@ -240,7 +240,7 @@ function CreatePODialog({ open, onOpenChange, edit, returnFocusRef }: { open: bo
   const updateDraft = useUpdateProcurementDraft();
   const { data: suppliers } = useSuppliers();
   const [supplierId, setSupplierId] = useState(edit?.supplier_id ?? "");
-  const [orderDate, setOrderDate] = useState(() => edit?.order_date ?? new Date().toISOString().slice(0, 10));
+  const [orderDate, setOrderDate] = useState(() => edit?.order_date ?? localIsoDate());
   const [expectedDate, setExpectedDate] = useState<string>(edit?.expected_date ?? "");
   // Pièce neuve : le dépôt marqué « par défaut » est proposé, « Non affecté » reste possible.
   const [chosenWarehouse, setWarehouseId] = useState<string | null>(edit ? edit.warehouse_id ?? "" : null);
@@ -391,7 +391,7 @@ function CreateReceiptDialog({ open, onOpenChange, pos, grs, returns = [], refre
   const createGR = useCreateGoodsReceipt();
   const [supplierId, setSupplierId] = useState("");
   const [poId, setPoId] = useState("");
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localIsoDate());
   const [warehouseId, setWarehouseId] = useState("");
   const { data: receiptWarehouses = [] } = useProcurementWarehouses();
   // ST-26 (V371) : dans un dépôt géré par emplacement, l'emplacement de rangement se choisit par ligne ;

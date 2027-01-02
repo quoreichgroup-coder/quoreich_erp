@@ -23,7 +23,7 @@ import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { usePersistentState } from "@/hooks/use-persistent-state";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 
 const COLORS = ["hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))", "hsl(var(--chart-4))", "hsl(var(--chart-5))"];
 const MASKED = "•••••";
@@ -46,8 +46,8 @@ export default function AssetsReporting() {
   const { data: assets = [] } = assetQuery;
 
   const today = new Date();
-  const defaultFrom = new Date(today.getFullYear(), today.getMonth() - 5, 1).toISOString().slice(0, 10);
-  const defaultTo = today.toISOString().slice(0, 10);
+  const defaultFrom = localIsoDate(new Date(today.getFullYear(), today.getMonth() - 5, 1));
+  const defaultTo = localIsoDate(today);
   const [from, setFrom] = usePersistentState<string>("fa-rep:from", defaultFrom);
   const [to, setTo] = usePersistentState<string>("fa-rep:to", defaultTo);
   const validPeriod = Boolean(from && to && from <= to);

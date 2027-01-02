@@ -6,6 +6,7 @@
  *   numéro de compte, et arrête le montant à virer en lettres lorsqu'une seule devise est en jeu : c'est la pièce
  *   remise à la banque (pratique SYSCOHADA / OHADA : ordre signé par l'ordonnateur et le signataire autorisé).
  */
+import { localIsoDate } from "@/lib/locale-format";
 import { money } from "@/lib/ar-invoice-print";
 import { tr } from "@/i18n";
 
@@ -41,7 +42,7 @@ export interface TreasuryDoc {
 const frDate = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : iso);
 
 export function treasurySlip(chosen: PrintableMovement[], accounts: Map<string, PrintableTreasuryAccount>, sourceLabel: Record<string, string>,
-  base = "XOF", today = new Date().toISOString().slice(0, 10)): TreasuryDoc {
+  base = "XOF", today = localIsoDate()): TreasuryDoc {
   const cur = (m: PrintableMovement) => accounts.get(m.bank_account_id)?.currency || base;
   const currencies = [...new Set(chosen.map(cur))].sort();
   const single = currencies.length === 1 ? currencies[0] : null;

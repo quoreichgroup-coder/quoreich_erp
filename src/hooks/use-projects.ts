@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -80,8 +81,8 @@ export function useProjects() {
       const viaApi = async () => { const [pp, ff] = await Promise.all([apiGet<any[]>("/api/v1/projects"), apiPost<any[]>("/api/v1/projects/actions/project_financials", { _from: null, _to: null })]);
         return [{ data: pp, error: null }, { data: ff, error: null }] as const; };
       const [p, f] = isApiEnabled() ? await viaApi() : await Promise.all([
-        db.from("projects").select("*, customer:customers(name)").eq("tenant_id", tenantId).order("project_code"),
-        db.rpc("project_financials", { _from: null, _to: null }),
+        readAll(db.from("projects").select("*, customer:customers(name)").eq("tenant_id", tenantId).order("project_code")),
+        readAll(db.rpc("project_financials", { _from: null, _to: null }), "project_id"),
       ]);
       if (p.error) throw p.error;
       if (f.error) throw f.error;
@@ -91,6 +92,22 @@ export function useProjects() {
         return { ...r, budget_costs: Number(x.budget_costs ?? 0), budget_revenue: Number(x.budget_revenue ?? 0), actual_costs: Number(x.actual_costs ?? 0),
           actual_revenue: Number(x.actual_revenue ?? 0), committed: Number(x.committed ?? 0), capitalized: Number(x.capitalized ?? 0) };
       });
+    },
+  });
+}
+
+/** Projets à choisir dans un autre module (notes de frais, risques) : ni budget, ni coûts. */
+export function useProjectChoices() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["projects", tenantId, "choices"],
+    enabled: Boolean(tenantId),
+    retry: false,
+    queryFn: async (): Promise<Pick<Project, "id" | "project_code" | "name" | "status">[]> => {
+      if (isApiEnabled()) return apiGet("/api/v1/projects/choices");
+      const { data, error } = await readAll(db.from("projects").select("id, project_code, name, status").eq("tenant_id", tenantId).order("project_code"));
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }
@@ -146,7 +163,7 @@ export function useProjectBudget(projectId: string | null) {
     queryKey: ["project-budget", projectId],
     enabled: Boolean(projectId),
     queryFn: async (): Promise<ProjectBudgetLine[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/projects/${projectId}/budget`), error: null } : await db.from("project_budget_lines").select("*").eq("project_id", projectId);
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/projects/${projectId}/budget`), error: null } : await readAll(db.from("project_budget_lines").select("*").eq("project_id", projectId));
       if (error) throw error;
       return (data ?? []).map((l: any) => ({ ...l, amount: Number(l.amount) }));
     },
@@ -194,7 +211,8 @@ export function useProjectLedger(projectId: string | null, from?: string | null,
       const { data, error } = isApiEnabled()
         ? { data: await apiPost<any[]>("/api/v1/projects/actions/project_ledger", { _project: projectId, _from, _to }), error: null }
         // Sans période, seul le projet est envoyé : la lecture reste possible sur une base qui n'a pas encore V472.
-        : await db.rpc("project_ledger", { _project: projectId, ...(_from ? { _from } : {}), ...(_to ? { _to } : {}) });
+        : await readAll(db.rpc("project_ledger", { _project: projectId, ...(_from ? { _from } : {}), ...(_to ? { _to } : {}) })
+          .order("entry_date", { ascending: false }).order("piece_number", { ascending: false }), "entry_id", "account_code", "debit", "credit", "description");
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ ...r, debit: Number(r.debit), credit: Number(r.credit) }));
     },
@@ -212,7 +230,7 @@ export function useProjectOpenDocuments(projectId: string | null, enabled = true
     queryFn: async (): Promise<ProjectOpenDocument[]> => {
       const { data, error } = isApiEnabled()
         ? { data: await apiPost<any[]>("/api/v1/projects/actions/project_open_documents", { _project: projectId }), error: null }
-        : await db.rpc("project_open_documents", { _project: projectId });
+        : await readAll(db.rpc("project_open_documents", { _project: projectId }), "kind", "doc_number", "doc_id");
       if (error) throw error;
       return (data ?? []).map((r: any) => ({ ...r, amount: Number(r.amount ?? 0) }));
     },

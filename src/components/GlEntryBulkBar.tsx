@@ -1,3 +1,4 @@
+import { reversalDate } from "@/lib/gl-books";
 import { BulkBar, BulkButton, check, useBulkRun, type Selection } from "@/components/BulkSelection";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { GlTransferSelection } from "@/components/GlTransferSelection";
@@ -13,7 +14,7 @@ import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { entriesPrintout } from "@/lib/gl-printouts";
 import { entryAmount, isPostableDraft, selectionCounted, type GlEntry } from "@/lib/gl-entries";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
@@ -62,16 +63,16 @@ export function GlEntryBulkBar({ sel, onRefusals }: { sel: Selection<GlEntry>; o
         <option value="none">{tr("gl:entry_batches.no_batch")}</option>
         {batches.map((b) => <option key={b.id} value={b.id}>{b.batch_number} · {b.description}</option>)}
       </select>}
-      <DocumentPrintButtons testId="gl-bulk-print" build={() => entriesPrintout(docs, { title: tr("gl:transactions.brouillard_des_ecritures"), fileName: `brouillard-${new Date().toISOString().slice(0, 10)}`, currency, settings })} />
+      <DocumentPrintButtons testId="gl-bulk-print" build={() => entriesPrintout(docs, { title: tr("gl:transactions.brouillard_des_ecritures"), fileName: `brouillard-${localIsoDate()}`, currency, settings })} />
       {canReverse && <BulkButton count={reversible.length} label={tr("gl:transactions.contre_passer")} danger disabled={bulk.isPending}
         onClick={async () => {
           const reason = (await appPrompt(tr("gl:transactions.motif_de_la_contre_passation_de_length", { length: reversible.length })))?.trim();
           if (!reason) return;
-          const today = new Date().toISOString().slice(0, 10);
+          const dates = new Map(reversible.map((e) => [e.id, reversalDate(e.entry_date)]));
           bulk.mutate({ ids: reversible.map((e) => e.id), done: tr("gl:transactions.ecriture_s_contre_passee_s"), invalidate: REFRESH,
             run: async (id) => {
-              if (isApiEnabled()) { await apiPost(`/api/v1/gl/journal-entries/${id}/reverse`, { reverse_date: today, reason }); return; }
-              check(await (supabase as any).rpc("reverse_journal_entry", { _entry_id: id, _reverse_date: today, _reason: reason }));
+              if (isApiEnabled()) { await apiPost(`/api/v1/gl/journal-entries/${id}/reverse`, { reverse_date: dates.get(id), reason }); return; }
+              check(await (supabase as any).rpc("reverse_journal_entry", { _entry_id: id, _reverse_date: dates.get(id), _reason: reason }));
             } }, { onSuccess: sel.clear });
         }} />}
     </BulkBar>

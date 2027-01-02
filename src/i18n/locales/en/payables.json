@@ -712,6 +712,7 @@
     "no_approved": "No approved invoice on this order.",
     "credit_date": "Credit note date",
     "total_line": "Total incl. tax: {{total}} {{currency}}",
+    "credit_rate_hint": "Invoice in {{currency}}: the credit note uses the rate of this invoice.",
     "post_credit": "Post the credit note",
     "title": "Supplier return {{number}}",
     "supplier": "Supplier",
@@ -855,6 +856,7 @@
     "col_supplier": "Supplier"
   },
   "credits": {
+    "advance_rate_hint": "Amount at the rate of the credit; the difference with the invoice rate is posted as an exchange difference.",
     "advance": "Advance",
     "credit_note": "Credit note",
     "available_for": "Available supplier credits",
@@ -873,6 +875,8 @@
     "refund_date": "The date cannot be before {{date}}.",
     "refund_save": "Record {{amount}} {{currency}}",
     "amount": "Amount received ({{currency}})",
+    "amount_book": "Book value of the credit returned ({{currency}})",
+    "refund_fx_hint": "Received from the supplier: {{amount}}, converted at the refund rate. The difference with the credit's book value goes to exchange gain or loss.",
     "no_invoice": "No original invoice",
     "direct": "Credit note without invoice",
     "direct_title": "Credit note without original invoice",

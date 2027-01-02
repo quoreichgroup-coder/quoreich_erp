@@ -12,16 +12,16 @@ import { exportTable } from "@/lib/table-export";
 import { dateFr } from "@/lib/document-pdf";
 import { sourceLabel } from "@/lib/gl-labels";
 import {
-  balanceIsBalanced, balanceTotals, fiscalStart, groupLedger, printSignatures, signedBalance,
+  balanceIsBalanced, balanceTotals, groupLedger, printSignatures, signedBalance,
   type BalanceRow, type GlDocumentSettings,
 } from "@/lib/gl-books";
-import { useFiscalStartMonth, useGlBalance, useGlDocumentSettings, useGlLedger, useSaveGlDocumentSettings } from "@/hooks/use-gl-books";
+import { useCurrentExercise, useGlBalance, useGlDocumentSettings, useGlLedger, useSaveGlDocumentSettings } from "@/hooks/use-gl-books";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useMyAccess } from "@/hooks/use-my-access";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 /*
  * Éditions légales du grand livre (SYSCOHADA / AUDCIF art. 19) : balance générale à six colonnes et
@@ -31,13 +31,13 @@ import { lazyValue } from "@/i18n/lazy-value";
 
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
 const cell = (n: number) => (Math.round(n * 100) === 0 ? "" : fmt(n));
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 function usePeriod() {
-  const { data: startMonth } = useFiscalStartMonth();
+  const { data: exercise } = useCurrentExercise();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState(today());
-  useEffect(() => { if (startMonth && !from) setFrom(fiscalStart(today(), startMonth)); }, [startMonth, from]);
+  useEffect(() => { if (exercise && !from) setFrom(exercise.start_date); }, [exercise, from]);
   return { from, to, setFrom, setTo };
 }
 

@@ -18,7 +18,7 @@ import { MAPPING_TEMPLATE_COLUMNS, mappingImportRows, mappingTemplateRows } from
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 import {
   useArchiveMapping, useChartMappings, useCompareMapping, useCreateMapping, useCreateSecondaryChart, useDecideMappingLines,
@@ -148,7 +148,7 @@ function MappingDetail({ mapping, title, canPropose, canValidate }: { mapping: C
   const [edit, setEdit] = useState<CompareRow | null>(null);
   const [reject, setReject] = useState(false);
   const [reason, setReason] = useState("");
-  const [period, setPeriod] = useState({ from: `${year}-01-01`, to: new Date().toISOString().slice(0, 10), show: false });
+  const [period, setPeriod] = useState({ from: `${year}-01-01`, to: localIsoDate(), show: false });
   const { data: balance = [], isFetching } = useMappedTrialBalance(mapping.id, period.from, period.to, period.show);
   const draft = mapping.status === "draft";
   const { data: settings } = useImportSettings();

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { InsertResult } from "@/components/notes/InsertResult";
 import { NotesGate } from "@/components/notes/NotesGate";
@@ -26,6 +27,9 @@ import { useTranslation } from "react-i18next";
 import { StockOpening } from "@/components/StockOpening";
 import { StockTypesPanel } from "@/components/StockTypesPanel";
 import { InventoryEquipmentRegistry } from "@/components/InventoryEquipmentRegistry";
+import { StockTrackingChoice } from "@/components/StockTrackingChoice";
+import { NO_TRACKING, trackingIssue } from "@/lib/stock-tracking";
+import { useTrackedStock } from "@/hooks/use-stock-batches";
 import { AnalyticSelectors } from "@/components/AnalyticSelectors";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ArrowLeftRight, BookOpen, ClipboardEdit, Download, Loader2 } from "lucide-react";
@@ -57,7 +61,7 @@ import { tr } from "@/i18n";
  * ci-dessous (ajustement motivé, transfert entre dépôts).
  */
 const fmt = formatInventoryNumber;
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => localIsoDate();
 const num = (s: string) => Number(String(s).replace(",", "."));
 
 type Row = {
@@ -224,12 +228,17 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
   const [reason, setReason] = useState("");
   const [reasonId, setReasonId] = useState("");
   const [sections, setSections] = useState<Record<string, string>>({});
+  const [tracking, setTracking] = useState(NO_TRACKING);
   const reasonsQuery = useAdjustmentReasons();
   const item: any = items.find((i: any) => i.id === itemId);
   const locations = useItemLocations(itemId);
   const entered = num(qty);
   const entry = useEntryUnit(item, entered);
   const q = entry.base ?? NaN;
+  // V811 : une sortie peut nommer le lot ou les numéros de série ; sinon la base choisit (FEFO, plus anciens).
+  const tracked = useTrackedStock(q < 0 ? item?.tracking_mode : null, itemId, warehouseId);
+  const chosen = tracked.tracked ? tracking : NO_TRACKING;
+  const trackingError = trackingIssue(chosen, -q, tracked.batches);
   const reasons = reasonsFor(reasonsQuery.data ?? [], q);
   // Un motif qui ne convient plus au sens de la quantité est oublié.
   const chosenReason = reasons.find((r) => r.id === reasonId);
@@ -239,8 +248,9 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
     || validateAdjustment({ itemId, quantity: q, reason, reasonId: chosenReason?.id }, available, reasonRequired, Boolean(stockSettings?.negative_stock_allowed), Boolean(stockSettings?.adjustment_reason_from_list))
     || (cost && (!Number.isFinite(num(cost)) || num(cost) < 0) ? tr("inventory:transactions.err_cost") : null)
     || (!date ? tr("inventory:transactions.err_date") : null)
+    || (trackingError ? tr(`inventory:tracking.${trackingError.key}`, trackingError.values) : null)
     || (itemId && !locations.isSuccess ? tr("inventory:transactions.err_loc_adj") : null);
-  const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); setReasonId(""); setSections({}); onClose(); };
+  const close = () => { setItemId(""); setQty(""); setCost(""); setReason(""); setReasonId(""); setSections({}); setTracking(NO_TRACKING); onClose(); };
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) close(); }}>
       <DialogContent returnFocusRef={returnFocusRef} className="max-w-lg">
@@ -256,7 +266,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
         <div className="space-y-3">
           <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="adj-item">{tr("inventory:transactions.c_item")}</Label>
-            <select id="adj-item" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <select id="adj-item" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={itemId} onChange={(e) => { setItemId(e.target.value); setTracking(NO_TRACKING); }}>
               <option value="">{tr("inventory:transactions.choose")}</option>
               {items.filter((i: any) => (i.item_type ?? "stock") === "stock" && i.status === "active").map((i: any) => <option key={i.id} value={i.id}>{i.code} — {i.name} ({tr("inventory:transactions.stock_qty", { qty: fmt(Number(i.quantity_on_hand ?? 0)) })})</option>)}
             </select>
@@ -264,7 +274,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label className="text-xs" htmlFor="adj-warehouse">{tr("inventory:transactions.c_depot")}</Label>
-              <select id="adj-warehouse" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={warehouseId} onChange={(e) => setWarehouseId(e.target.value)}>
+              <select id="adj-warehouse" className="min-w-0 max-w-full w-full h-11 sm:h-8 rounded-md border border-input bg-background px-2 text-base sm:text-xs" value={warehouseId} onChange={(e) => { setWarehouseId(e.target.value); setTracking(NO_TRACKING); }}>
                 <option value="">{tr("inventory:transactions.no_depot")}</option>
                 {warehouses.filter((w) => w.status === "active").map((w) => <option key={w.id} value={w.id}>{w.code} — {w.name}</option>)}
               </select>
@@ -285,6 +295,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
                 placeholder={item ? tr("inventory:transactions.avg_cost", { cost: fmt(Number(item.average_cost ?? 0)) }) : ""} onChange={(e) => setCost(e.target.value)} />
             </div>
           </div>
+          <StockTrackingChoice id="adj" stock={tracked} value={tracking} onChange={setTracking} />
           {reasonsQuery.isError && <p role="alert" className="text-xs text-destructive">{reasonsQuery.error.message}</p>}
           {(reasonsQuery.data ?? []).some((r) => r.is_active) && <div className="space-y-1.5">
             <Label className="text-xs" htmlFor="adj-reason-list">{tr("inventory:transactions.c_reason")}</Label>
@@ -311,7 +322,7 @@ function AdjustmentDialog({ open, onClose, returnFocusRef }: { open: boolean; on
           <Button variant="outline" size="sm" onClick={close}>{tr("inventory:transactions.cancel")}</Button>
           <Button size="sm" disabled={!!error || create.isPending || itemsQuery.isError || warehousesQuery.isError}
             onClick={() => create.mutate({ item_id: itemId, warehouse_id: warehouseId || null, quantity: entry.chosen ? entered : q, unit_cost: num(cost) || 0, date,
-              reason: reason.trim(), reason_id: chosenReason?.id, analytic_values: Object.values(sections).filter(Boolean), ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
+              reason: reason.trim(), reason_id: chosenReason?.id, analytic_values: Object.values(sections).filter(Boolean), batch_id: chosen.batchId || undefined, serial_numbers: chosen.serials, ...(entry.chosen ? { unit_id: entry.unitId } : {}) },
               { onSuccess: close })}>
             {create.isPending && <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" />}{tr("inventory:transactions.save_adj")}
           </Button>

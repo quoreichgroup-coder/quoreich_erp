@@ -5,19 +5,23 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 import { computeCfoCockpit, type CfoCockpitData } from "@/hooks/use-cfo-cockpit";
 
 const base: CfoCockpitData = {
-  ar: [], ap: [], banks: [], arPayments: [], apPayments: [], activeProjects: 0, risks: [], riskSettings: null,
+  ar: [], ap: [], arPayments: [], apPayments: [], activeProjects: 0, risks: [], riskSettings: null,
   payroll: [], inventoryClose: [], treasuryClose: [], draftReconciliations: 0,
 };
 
 describe("computeCfoCockpit", () => {
-  it("additionne la trésorerie calculée (balance) et les encours ouverts", () => {
+  it("reprend la trésorerie en devise de la société calculée par la base, et les encours ouverts", () => {
     const k = computeCfoCockpit({
       ...base,
-      banks: [{ balance: 1000 }, { balance: "250.5" }],
+      cash: { total: 1250.5, unvalued: 1 },
+      sales: { total: 600, days: 30 },
       ar: [{ total: 100, amount_paid: 40, status: "open", due_date: "2041-01-01" }, { total: 50, amount_paid: 50, status: "paid" }],
       ap: [{ total: 70, amount_paid: 0, status: "open", due_date: "2040-12-01" }],
     }, "2041-02-01", "2041-02-01");
     expect(k.cashOnHand).toBe(1250.5);
+    expect(k.cashUnvalued).toBe(1);
+    expect(k.dso).toBe(3);
+    expect(k.dpo).toBeNull();
     expect(k.arOutstanding).toBe(60);
     expect(k.apOverdue).toBe(70);
     expect(k.workingCapital).toBe(1250.5 + 60 - 70);

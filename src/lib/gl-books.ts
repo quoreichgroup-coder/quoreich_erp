@@ -3,6 +3,7 @@
  * grand livre par compte et livre-journal. Les montants viennent de gl_balance / gl_ledger (V157) ;
  * ce module ne fait que totaliser et mettre en forme pour l'écran et l'impression.
  */
+import { localIsoDate } from "@/lib/locale-format";
 
 export interface BalanceRow {
   account_id: string; code: string; name: string; account_type: string;
@@ -63,6 +64,17 @@ export function printSignatures(s: GlDocumentSettings | null | undefined, kind: 
   if (!s || !s.show_signatures) return undefined;
   const list = kind === "entry" ? s.entry_signatures : s.report_signatures;
   return list?.length ? list : undefined;
+}
+
+/** Date d'une contre-passation : aujourd'hui, jamais avant l'écriture d'origine (datée dans le futur par exemple). */
+export const reversalDate = (entryDate: string, today = localIsoDate()) => (entryDate > today ? entryDate : today);
+
+/** Exercice en cours : celui du calendrier fiscal (premier exercice long ou décalé compris), sinon douze mois depuis le mois d'ouverture de la société. */
+export function currentExercise(today: string, year: { start_date: string; end_date: string } | null | undefined, startMonth = 1) {
+  if (year) return { start_date: year.start_date, end_date: year.end_date };
+  const start_date = fiscalStart(today, startMonth);
+  const [y, m] = start_date.split("-").map(Number);
+  return { start_date, end_date: new Date(Date.UTC(y + 1, m - 1, 0)).toISOString().slice(0, 10) };
 }
 
 /** Premier jour de l'exercice contenant `date` (AAAA-MM-JJ) pour un exercice commençant au mois `startMonth`. */

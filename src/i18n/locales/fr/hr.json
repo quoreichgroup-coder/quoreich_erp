@@ -577,6 +577,7 @@
     "organismes_codes_et_taux_viennent_des": "Organismes, codes et taux viennent des règles de paie confirmées par la société. Vérifiez le format exigé par chaque organisme avant le dépôt."
   },
   "payroll_exit_settlement_panel": {
+    "tableau": "Soldes de tout compte",
     "solde_de_tout_compte": "Solde de tout compte",
     "pour_un_salarie_dont_la_fin": "Pour un salarié dont la fin d’emploi approuvée tombe dans cette période. Les montants deviennent des variables de paie, à approuver par une autre personne.",
     "salarie_sorti": "Salarié sorti",

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useFiscalCalendar } from "@/hooks/use-fiscal-calendar";
 import { Shield, Building2, KeyRound, LogOut, Palette } from "lucide-react";
 import { useRef, useState } from "react";
@@ -24,7 +25,7 @@ import { AccountLanguageSwitch } from "@/components/LanguageSwitcher";
 function TopNavFiscalYear() {
   const { data } = useFiscalCalendar();
   const { t } = useTranslation();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const fy = data?.years.find((y) => y.start_date <= today && today <= y.end_date);
   return (
     <span className="hidden xl:inline text-xs text-muted-foreground whitespace-nowrap">

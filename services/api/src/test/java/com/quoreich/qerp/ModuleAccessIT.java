@@ -58,6 +58,16 @@ class ModuleAccessIT {
   }
 
   @Test
+  void accountantChoosesATreasuryAccountWithoutItsBalance() throws Exception {
+    owner("INSERT INTO bank_accounts(tenant_id,name,bank_name,currency,account_number) VALUES ('" + A + "','Coris choix','Coris','XOF','BF-SECRET')");
+    mvc.perform(get("/api/v1/treasury/accounts/choices").with(jwt().jwt(b -> b.subject(ACCOUNTANT))))
+        .andExpect(status().isOk()).andExpect(jsonPath("$[?(@.name == 'Coris choix')]").isNotEmpty())
+        .andExpect(jsonPath("$[0].balance").doesNotExist()).andExpect(jsonPath("$[0].account_number").doesNotExist())
+        .andExpect(jsonPath("$[0].overdraft_limit").doesNotExist());
+    mvc.perform(get("/api/v1/treasury/accounts/choices").with(jwt().jwt(b -> b.subject(SALES)))).andExpect(status().isForbidden());
+  }
+
+  @Test
   void sharedReferenceReadsKeepSalesAndProcurementFormsWorking() throws Exception {
     for (String path : new String[]{"/api/v1/customers", "/api/v1/customers/account-sets", "/api/v1/accounting/tax-codes", "/api/v1/ar/settings/payment-terms",
         "/api/v1/accounting/setup", "/api/v1/accounting/frameworks", "/api/v1/gl/charts/account-sets"}) {

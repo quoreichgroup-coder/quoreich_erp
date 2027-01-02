@@ -307,7 +307,7 @@ class ArParityIT {
                         + "\",\"invoiceDate\":\"2021-03-10\",\"dueDate\":\"2021-04-10\","
                         + "\"subtotal\":1000.00,"
                         + "\"taxAmount\":180.00}"))
-        .andExpect(status().isConflict());
+        .andExpect(status().is(422));
 
     assertThat(rows("SELECT count(*) FROM ar_invoices UNION ALL SELECT count(*) FROM journal_entries"))
         .isEqualTo(avant);

@@ -155,6 +155,7 @@
     "impact_required": "Impact *",
     "residual_likelihood": "Probabilité résiduelle",
     "residual_impact": "Impact résiduel",
+    "residual_both": "Risque résiduel : indiquer la probabilité et l'impact, ou aucun des deux.",
     "reopen": "Rouvrir",
     "decision": "Décision",
     "treat": "Traiter",
@@ -212,7 +213,9 @@
   },
   "heatmap": {
     "cell_one": "Impact {{impact}}, probabilité {{likelihood}} : {{count}} risque(s)",
-    "cell_other": "Impact {{impact}}, probabilité {{likelihood}} : {{count}} risque(s)"
+    "cell_other": "Impact {{impact}}, probabilité {{likelihood}} : {{count}} risque(s)",
+    "outside_one": "{{count}} risque coté hors de l'échelle actuelle, absent de la carte : le réévaluer.",
+    "outside_other": "{{count}} risques cotés hors de l'échelle actuelle, absents de la carte : les réévaluer."
   },
   "compliance_control": {
     "guidance_title": "Contrôle de la conformité",

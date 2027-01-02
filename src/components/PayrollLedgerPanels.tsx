@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/StatusBadge";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import {
   DEFAULT_PAYROLL_LEDGER_SETTINGS, PAYROLL_CLOSE_CONTROLS, usePayrollCloseIssues, usePayrollLedgerReconciliation, usePayrollLedgerSettings,
   useSavePayrollLedgerSettings, type PayrollCloseControl, type PayrollLedgerSettings,
@@ -17,7 +17,7 @@ import {
   type PayrollDeclarationKind,
 } from "@/hooks/use-payroll-ledger";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const selectClass = "h-8 rounded-md border border-input bg-background px-2 text-xs";
 
 /** Paramètres RH → Paie : ce que la paie fait au grand livre, réglé par la société. */

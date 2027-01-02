@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { priceSnapshot, type PriceSnapshot } from "@/lib/document-item-price";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -364,7 +365,7 @@ export function useARCreditExposure() {
   return useQuery({
     queryKey: ["ar-credit-exposure"],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/ar/credit-exposure"), error: null } : await sb.from("ar_credit_exposure_view").select("*").order("outstanding", { ascending: false });
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/ar/credit-exposure"), error: null } : await readAll(sb.from("ar_credit_exposure_view").select("*").order("outstanding", { ascending: false }), "customer_id");
       if (error) throw error;
       return (data || []) as ARCreditExposureRow[];
     },
@@ -834,7 +835,7 @@ export function useARCreditNotes(invoiceId?: string) {
         .select("*, invoice:ar_invoices(invoice_number), customer:customers(name, address, tax_id), lines:ar_credit_note_lines(line_no, description, quantity, unit_price, discount_pct, net_amount, tax_amount, tax_code:tax_codes(code, rate))")
         .order("credit_date", { ascending: false });
       if (invoiceId) q = q.eq("invoice_id", invoiceId);
-      const { data, error } = await q;
+      const { data, error } = await readAll(q);
       if (error) throw error;
       return (data ?? []).map((r: any) => ({
         id: r.id, credit_note_number: r.credit_note_number, invoice_id: r.invoice_id, invoice_number: r.invoice?.invoice_number ?? "",

@@ -1,16 +1,19 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
-import { fetchPilotageTotals, paymentsOf } from "@/lib/pilotage-totals";
+import { daysOutstanding, fetchPilotageTotals, paymentsOf, type CashTotal, type InvoicedTotal } from "@/lib/pilotage-totals";
 import { DEFAULT_RISK_SETTINGS, netScore, riskLevel, type RiskSettings } from "@/lib/grc";
 
 export type CfoCockpitKpis = {
   cashOnHand: number;
+  /** Comptes en devise sans contre-valeur, non additionnés. */
+  cashUnvalued: number;
   arOutstanding: number;
   apOutstanding: number;
   workingCapital: number;
-  dso: number;
-  dpo: number;
+  dso: number | null;
+  dpo: number | null;
   netBurnMtd: number;
   openProjects: number;
   openRisksHigh: number;
@@ -32,7 +35,7 @@ const monthStart = () => {
 type Row = Record<string, any>;
 /** Données du cockpit : mêmes champs par l'API (sur site) et par Supabase (nuage). */
 export interface CfoCockpitData {
-  ar: Row[]; ap: Row[]; banks: Row[]; arPayments: Row[]; apPayments: Row[]; activeProjects: number;
+  ar: Row[]; ap: Row[]; cash?: CashTotal; sales?: InvoicedTotal; purchases?: InvoicedTotal; arPayments: Row[]; apPayments: Row[]; activeProjects: number;
   risks: Row[]; riskSettings: Row | null; payroll: Row[]; inventoryClose: Row[]; treasuryClose: Row[]; draftReconciliations: number;
 }
 
@@ -41,7 +44,6 @@ async function fetchCockpitData(): Promise<CfoCockpitData> {
   const s = supabase as unknown as { from: (t: string) => any };
   const [t, ...res] = await Promise.all([
     fetchPilotageTotals(),
-    s.from("bank_accounts").select("balance").eq("is_active", true),
     s.from("projects").select("id", { count: "exact", head: true }).eq("status", "active"),
     s.from("risk_register").select("likelihood, impact, residual_likelihood, residual_impact, status").neq("status", "closed"),
     s.from("risk_settings").select("*").limit(1), // RLS : la ligne de la société
@@ -52,9 +54,9 @@ async function fetchCockpitData(): Promise<CfoCockpitData> {
   ]);
   const failed = res.find((r: any) => r.error);
   if (failed) throw failed.error;
-  const [banks, projects, risks, settings, payroll, invClose, trClose, recon] = res as any[];
+  const [projects, risks, settings, payroll, invClose, trClose, recon] = res as any[];
   return {
-    ar: t.ar, ap: t.ap, banks: banks.data ?? [], arPayments: paymentsOf(t, "ar_receipt"), apPayments: paymentsOf(t, "ap_payment"),
+    ar: t.ar, ap: t.ap, cash: t.cash, sales: t.sales, purchases: t.purchases, arPayments: paymentsOf(t, "ar_receipt"), apPayments: paymentsOf(t, "ap_payment"),
     activeProjects: projects.count ?? 0, risks: risks.data ?? [], riskSettings: settings.data?.[0] ?? null, payroll: payroll.data ?? [],
     inventoryClose: invClose.data ?? [], treasuryClose: trClose.data ?? [], draftReconciliations: recon.count ?? 0,
   };
@@ -65,15 +67,13 @@ const count = (i: Row) => Number(i.count ?? 1);
 const open = (i: Row) => Number(i.total) - Number(i.amount_paid ?? 0);
 
 /** Calcul pur des indicateurs du cockpit (testé). Risques élevés : score net ≥ seuil « élevé » de la société. */
-export function computeCfoCockpit(d: CfoCockpitData, today = new Date().toISOString().slice(0, 10), ms = monthStart()): CfoCockpitKpis {
+export function computeCfoCockpit(d: CfoCockpitData, today = localIsoDate(), ms = monthStart()): CfoCockpitKpis {
   const arOpen = d.ar.filter((i) => i.status !== "paid");
   const apOpen = d.ap.filter((i) => i.status !== "paid");
   const sum = (rows: Row[], f: (r: Row) => number) => rows.reduce((t, r) => t + f(r), 0);
   const arOutstanding = sum(arOpen, open);
   const apOutstanding = sum(apOpen, open);
-  const arTotal = sum(d.ar, (i) => Number(i.total));
-  const apTotal = sum(d.ap, (i) => Number(i.total));
-  const cashOnHand = sum(d.banks, (b) => Number(b.balance ?? 0));
+  const cashOnHand = Number(d.cash?.total ?? 0);
   const arInMtd = sum(d.arPayments.filter((p) => p.payment_date >= ms), (p) => Number(p.amount));
   const apOutMtd = sum(d.apPayments.filter((p) => p.payment_date >= ms), (p) => Number(p.amount));
   const payrollPostedMtd = sum(d.payroll.filter((r) => (r.pay_date ?? "") >= ms), (r) => Number(r.net_total ?? 0));
@@ -82,10 +82,10 @@ export function computeCfoCockpit(d: CfoCockpitData, today = new Date().toISOStr
   const settings = { ...DEFAULT_RISK_SETTINGS, ...(d.riskSettings ?? {}) } as RiskSettings;
   const openRisksHigh = d.risks.filter((r) => r.status !== "closed" && (riskLevel(netScore(r as any), settings) === "high" || riskLevel(netScore(r as any), settings) === "critical")).length;
   return {
-    cashOnHand, arOutstanding, apOutstanding,
+    cashOnHand, cashUnvalued: Number(d.cash?.unvalued ?? 0), arOutstanding, apOutstanding,
     workingCapital: cashOnHand + arOutstanding - apOutstanding,
-    dso: arTotal > 0 ? Math.round(arOutstanding / (arTotal / 365)) : 0,
-    dpo: apTotal > 0 ? Math.round(apOutstanding / (apTotal / 365)) : 0,
+    dso: daysOutstanding(arOutstanding, d.sales),
+    dpo: daysOutstanding(apOutstanding, d.purchases),
     netBurnMtd: arInMtd - apOutMtd - payrollPostedMtd,
     openProjects: d.activeProjects, openRisksHigh, payrollPostedMtd,
     inventoryClosedPeriod: d.inventoryClose[0]?.period ?? null,

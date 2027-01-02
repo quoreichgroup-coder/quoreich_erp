@@ -20,7 +20,7 @@ import { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle } fr
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { setTreasuryAccountActive, useSaveTreasuryAccount, useSetDefaultTreasuryAccount, useTreasuryAccounts, type TreasuryAccountInput, useOpeningProposal, useTreasuryPrefixes } from "@/hooks/use-treasury-accounts";
 import { KIND_LABEL, matchesPrefix, prefixHint, suggestTreasuryGl, validateTreasuryAccount, type TreasuryAccount, type TreasuryKind } from "@/lib/treasury-accounts";
@@ -109,7 +109,7 @@ function AccountDialog({ account, gl, onClose }: { account: TreasuryAccount | nu
     id: account.id, name: account.name, bank_name: account.bank_name ?? "", account_number: account.account_number ?? "", currency: account.currency,
     account_type: account.account_type, gl_account_id: account.gl_account_id ?? "", opening_balance: account.opening_balance, opening_date: account.opening_date, is_active: account.is_active,
     min_balance: account.min_balance ?? null, max_balance: account.max_balance ?? null, overdraft_limit: account.overdraft_limit ?? null, opening_base_amount: account.opening_base_amount ?? null,
-  } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: new Date().toISOString().slice(0, 10), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null, opening_base_amount: null });
+  } : { name: "", bank_name: "", account_number: "", currency: base, account_type: "bank", gl_account_id: "", opening_balance: 0, opening_date: localIsoDate(), is_active: true, min_balance: null, max_balance: null, overdraft_limit: null, opening_base_amount: null });
   const set = <K extends keyof TreasuryAccountInput>(k: K, v: TreasuryAccountInput[K]) => setF((p) => ({ ...p, [k]: v }));
   // Mêmes comptes que le contrôle de la base : ceux du référentiel de la société. Aucun choix tant qu'ils ne sont pas lus.
   const expected = useTreasuryPrefixes();

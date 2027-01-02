@@ -128,7 +128,7 @@ class ProcessusClientsGrandLivreIT {
     concordance(mode, "facture en devise soldée à deux cours", c, an, depart);
     String n2 = asUser(COMPTABLE, "SELECT create_ar_credit_note('" + f2 + "', 'Marchandise refusée', '" + an + "-12-21', NULL)::text");
     asUser(COMPTABLE, "SELECT apply_customer_credit('" + f1 + "', 'credit_note', '" + n2 + "', 100000, '" + an + "-12-22')::text");
-    asUser(ADMIN, "SELECT refund_customer_credit('credit_note', '" + n2 + "', 20000, '" + an + "-12-23', 'bank_transfer', 'RB2', " + b + ")::text");
+    asUser(ADMIN, "SELECT refund_customer_credit('credit_note', '" + n2 + "', 20000, '" + an + "-12-23', 'bank_transfer', 'RB2', " + b + ", 600)::text");
     concordance(mode, "avoir sur facture soldée, imputé puis remboursé", c, an, depart);
 
     if (mode.equals("on_request")) {

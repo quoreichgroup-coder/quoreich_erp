@@ -54,6 +54,12 @@ public class ProjectsController {
         + " FROM public.projects p ORDER BY p.project_code");
   }
 
+  @GetMapping("/choices")
+  @Operation(operationId = "listProjectChoices", summary = "Projets à choisir par les autres modules (code, nom et statut seulement)")
+  public JsonNode projectChoices() {
+    return sql.list("SELECT id, project_code, name, status FROM public.projects ORDER BY project_code, id");
+  }
+
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createProject", summary = "Créer un projet (droit projects.manage ; axe des projets paramétré)")

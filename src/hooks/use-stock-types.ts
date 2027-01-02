@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,8 +33,8 @@ export function useStockTypes() {
     queryFn: async (): Promise<StockTypeRow[]> => {
       if (isApiEnabled()) return apiGet<StockTypeRow[]>("/api/v1/inventory/stock-types");
       const [locations, types] = await Promise.all([
-        db.from("item_locations").select("item_id, warehouse_id, quantity_on_hand, item:items(code, name, unit), warehouse:warehouses(code, name)").limit(5000),
-        db.from("item_stock_types").select("item_id, warehouse_id, quality_qty, blocked_qty"),
+        readAll(db.from("item_locations").select("item_id, warehouse_id, quantity_on_hand, item:items(code, name, unit), warehouse:warehouses(code, name)"), "item_id", "warehouse_id"),
+        readAll(db.from("item_stock_types").select("item_id, warehouse_id, quality_qty, blocked_qty"), "item_id", "warehouse_id"),
       ]);
       if (locations.error) throw locations.error;
       if (types.error) throw types.error;
@@ -68,11 +69,11 @@ export function useStockTypePostings() {
 export function useChangeStockType() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { item_id: string; warehouse_id: string; quantity: number; from_type: StockType; to_type: StockType | "scrapped"; reason: string }) => {
+    mutationFn: async (input: { item_id: string; warehouse_id: string; quantity: number; from_type: StockType; to_type: StockType | "scrapped"; reason: string; batch_id?: string; serial_numbers?: string[] }) => {
       if (isApiEnabled()) { await apiPost("/api/v1/inventory/stock-type-postings", input); return; }
       const common = { _item: input.item_id, _warehouse: input.warehouse_id, _quantity: input.quantity, _from: input.from_type, _reason: input.reason };
       const { error } = input.to_type === "scrapped"
-        ? await db.rpc("scrap_restricted_stock", common)
+        ? await db.rpc("scrap_restricted_stock", { ...common, ...(input.batch_id ? { _batch_id: input.batch_id } : {}), ...(input.serial_numbers?.length ? { _serial_numbers: input.serial_numbers } : {}) })
         : await db.rpc("change_stock_type", { ...common, _to: input.to_type });
       if (error) throw error;
     },

@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -40,7 +41,7 @@ export function useBudgetForecastLines(forecastId: string | null) {
     queryKey: ["budget-forecast-lines", forecastId],
     enabled: !!forecastId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/forecasts/${forecastId}/lines`), error: null } : await db.from("budget_forecast_lines").select("id, forecast_id, gl_account_id, analytic_value_id, amount, comment").eq("forecast_id", forecastId);
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/forecasts/${forecastId}/lines`), error: null } : await readAll(db.from("budget_forecast_lines").select("id, forecast_id, gl_account_id, analytic_value_id, amount, comment").eq("forecast_id", forecastId));
       if (error) throw error;
       return (data ?? []).map((l: any) => ({ ...l, amount: Number(l.amount) })) as BudgetForecastLine[];
     },
@@ -51,7 +52,7 @@ const refused = () => tr("budget:hooks.forecast_right");
 
 /** Lignes d'une version avec code de compte et de section (rapports de comparaison). */
 export async function fetchForecastAmounts(forecastId: string) {
-  const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/forecasts/${forecastId}/amounts`), error: null } : await db.from("budget_forecast_lines").select("amount, account:gl_accounts(code), section:analytic_values(code)").eq("forecast_id", forecastId).range(0, 9999);
+  const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/budget/forecasts/${forecastId}/amounts`), error: null } : await readAll(db.from("budget_forecast_lines").select("amount, account:gl_accounts(code), section:analytic_values(code)").eq("forecast_id", forecastId));
   if (error) throw error;
   return (data ?? []).map((l: any) => ({ account: l.account?.code ?? "", section: l.section?.code ?? "", amount: Number(l.amount) }));
 }

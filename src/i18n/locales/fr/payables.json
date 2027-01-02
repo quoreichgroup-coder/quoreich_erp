@@ -712,6 +712,7 @@
     "no_approved": "Aucune facture approuvée sur cette commande.",
     "credit_date": "Date de l'avoir",
     "total_line": "Total TTC : {{total}} {{currency}}",
+    "credit_rate_hint": "Facture en {{currency}} : l'avoir est calculé au cours de cette facture.",
     "post_credit": "Comptabiliser l'avoir",
     "title": "Retour fournisseur {{number}}",
     "supplier": "Fournisseur",
@@ -855,6 +856,7 @@
     "col_supplier": "Fournisseur"
   },
   "credits": {
+    "advance_rate_hint": "Montant au cours du crédit ; la différence avec le cours de la facture est passée en écart de change.",
     "advance": "Avance",
     "credit_note": "Avoir",
     "available_for": "Crédits disponibles du fournisseur",
@@ -873,6 +875,8 @@
     "refund_date": "La date ne peut pas précéder le {{date}}.",
     "refund_save": "Enregistrer {{amount}} {{currency}}",
     "amount": "Montant reçu ({{currency}})",
+    "amount_book": "Valeur du crédit rendue ({{currency}})",
+    "refund_fx_hint": "Somme reçue du fournisseur : {{amount}}, convertie au cours du remboursement. L'écart avec la valeur du crédit passe en gain ou perte de change.",
     "no_invoice": "Sans facture d'origine",
     "direct": "Avoir sans facture",
     "direct_title": "Avoir sans facture d'origine",

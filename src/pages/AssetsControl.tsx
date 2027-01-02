@@ -23,7 +23,7 @@ import { Link } from "react-router-dom";
 import { useGlReconciliation } from "@/hooks/use-gl-controls";
 import { useAssetDepreciationGaps } from "@/hooks/use-asset-accounting";
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 
 // Les codes restent ceux de la logique ; seuls leurs libellés suivent la langue.
 const STATUS_KEYS: Record<string, string> = { Pass: "control.status_pass", Fail: "control.status_fail", Warning: "control.status_warning" };
@@ -37,7 +37,7 @@ export default function AssetsControl() {
   const disposalQuery = useAssetDisposals();
   const kpiQuery = useAssetKpis();
   const auditQuery = useFixedAssetRoleAudit();
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localIsoDate();
   // Mois précédent : celui dont la dotation doit être passée avant la clôture.
   const lastMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
   const reconQuery = useGlReconciliation(todayIso);
@@ -54,14 +54,14 @@ export default function AssetsControl() {
   const alertsReady = !assetQuery.isError && !assetQuery.isLoading;
   const checksReady = !checksError && !checksLoading;
   const auditRows = audit.slice(0, 50);
-  const canExport = canDo(perms, "export") && !auditQuery.isError && !auditQuery.isLoading && auditRows.length > 0;
+  const canExport = canDo(perms, "export") && !auditQuery.isError && !auditQuery.isLoading && audit.length > 0;
 
   const alerts = useMemo(() => {
     const out: { assetCode: string; type: string; message: string; severity: "critical" | "warning" | "info"; dueDate: string }[] = [];
     const today = new Date();
     assets.filter(asset => asset.status !== "disposed").forEach((a) => {
       if (canDo(perms, "view_sensitive") && Number(a.net_book_value) <= 0 && a.status === "active") {
-        out.push({ assetCode: a.asset_code, type: "end_of_life", message: t("control.alert_fully_depreciated", { name: a.name }), severity: "warning", dueDate: today.toISOString().slice(0, 10) });
+        out.push({ assetCode: a.asset_code, type: "end_of_life", message: t("control.alert_fully_depreciated", { name: a.name }), severity: "warning", dueDate: localIsoDate(today) });
       }
       if (a.warranty_expiry) {
         const d = new Date(a.warranty_expiry);
@@ -99,7 +99,7 @@ export default function AssetsControl() {
   const handleExport = () => {
     if (!canExport) return;
     exportToCSV(
-      auditRows.map((r) => ({
+      audit.map((r) => ({
         Date: r.created_at, Acteur: r.actor_user_id, Cible: r.target_user_id || "",
         Rôle: r.role || "", Action: r.action, Commentaire: r.details?.comment || "",
       })),
@@ -108,16 +108,16 @@ export default function AssetsControl() {
         { key: "Cible", header: t("control.col_target_user") }, { key: "Rôle", header: t("control.col_role") },
         { key: "Action", header: t("control.col_action") }, { key: "Commentaire", header: t("control.col_comment") },
       ],
-      `assets-audit-${new Date().toISOString().slice(0, 10)}`,
+      `assets-audit-${localIsoDate()}`,
     );
   };
 
   const handleExportPDF = () => {
     if (!canExport) return;
     exportToPDF({
-      filename: `assets-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `assets-audit-${localIsoDate()}.pdf`,
       title: t("control.pdf_title"),
-      subtitle: t("control.pdf_subtitle", { n: auditRows.length }),
+      subtitle: t("control.pdf_subtitle", { n: audit.length }),
       columns: [
         { key: "Date", header: t("control.col_date"), format: (r) => formatDateTime(r.created_at, undefined, undefined, true) },
         { key: "Acteur", header: t("control.col_actor"), format: (r) => String(r.actor_user_id || "").slice(0, 8) },
@@ -126,7 +126,7 @@ export default function AssetsControl() {
         { key: "Action", header: t("control.col_action"), format: (r) => r.action },
         { key: "Commentaire", header: t("control.col_comment"), format: (r) => r.details?.comment || "" },
       ],
-      rows: auditRows,
+      rows: audit,
     });
   };
 
@@ -239,7 +239,7 @@ export default function AssetsControl() {
 
       <Card className="border-border mt-4">
         <CardHeader className="p-4 pb-2">
-          <CardTitle className="text-sm flex items-center gap-2"><History className="w-4 h-4" />{t("control.audit_title")}</CardTitle>
+          <CardTitle className="text-sm flex items-center gap-2"><History className="w-4 h-4" />{t("control.audit_title")}{audit.length > auditRows.length && <span className="font-normal text-muted-foreground">{t("control.audit_shown", { shown: auditRows.length, total: audit.length })}</span>}</CardTitle>
         </CardHeader>
         <CardContent className="p-4 pt-0">
           {auditQuery.isError ? <AssetReadError title={t("control.audit_unavailable")} query={auditQuery} /> : auditQuery.isLoading ? (

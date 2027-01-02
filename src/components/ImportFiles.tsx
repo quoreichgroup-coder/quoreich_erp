@@ -1,7 +1,8 @@
+import { readAll } from "@/lib/all-pages";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { importSteps, nextImportAction } from "@/lib/import-steps";
 import { appConfirm, appPrompt } from "@/lib/app-dialogs";
 import { Table } from "@/components/ui/table";
@@ -54,13 +55,13 @@ const db = supabase as any;
 const P = "/api/v1/procurement";
 const fmt = (n: number) => formatNumber(Number(n || 0));
 const PICK = "min-w-0 max-w-full h-11 px-2 rounded-md border border-input bg-background text-base w-full sm:h-8 sm:text-xs sm:w-auto sm:max-w-[16rem]";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const TRANSPORT: Record<string, string> = lazyValue(() => ({ sea: tr("procurement:shared.sea"), air: tr("procurement:shared.air"), road: tr("procurement:shared.road"), rail: tr("procurement:shared.rail"), multimodal: tr("procurement:import_files.multimodal") }));
 const BASIS: Record<string, string> = lazyValue(() => ({ value: tr("procurement:shared.value"), quantity: tr("procurement:shared.quantity"), weight: tr("procurement:import_files.weight"), volume: tr("procurement:import_files.volume"), duty: tr("procurement:import_customs.basis_duty") }));
 
 /** Dossiers de la société ; sur site `po_ids`, dans le nuage `orders`. */
 export const useImportFiles = (enabled = true) => useImportData<any[]>(["import-files"], `${P}/import-files`,
-  () => db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), forwarder:suppliers!import_files_forwarder_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }), enabled);
+  () => readAll(db.from("import_files").select("*, supplier:suppliers!import_files_supplier_id_fkey(name), forwarder:suppliers!import_files_forwarder_id_fkey(name), orders:import_file_orders(po_id)").order("created_at", { ascending: false }), "id"), enabled);
 
 export function ImportFiles({ suppliers, purchaseOrders }: { suppliers: any[]; purchaseOrders: any[] }) {
   const { t } = useTranslation(["procurement", "maintenance"]);

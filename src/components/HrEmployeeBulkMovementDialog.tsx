@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +16,7 @@ export function HrEmployeeBulkMovementDialog({ open, onOpenChange, employeeIds }
   const [actionId, setActionId] = useState("");
   const [actionValue, setActionValue] = useState("");
   const [reasonCode, setReasonCode] = useState("");
-  const [effectiveDate, setEffectiveDate] = useState(new Date().toISOString().slice(0, 10));
+  const [effectiveDate, setEffectiveDate] = useState(localIsoDate());
   const [reason, setReason] = useState("");
   const action = actions.find((item) => item.id === actionId);
   const reasonCodes = (refs.data ?? []).filter((item) => item.kind === "reason_code" && item.active);

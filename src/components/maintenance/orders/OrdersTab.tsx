@@ -27,6 +27,7 @@ import { ReasonDialog, DirectOrderDialog } from "@/components/maintenance/orders
 import { OrderPanel } from "@/components/maintenance/orders/OrderPanel";
 import { orderPartsText, partStatusLabel } from "@/lib/maintenance-parts";
 import { treeOrder } from "@/lib/maintenance-order-tree";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
@@ -34,17 +35,18 @@ import { Label } from "@/components/ui/label";
 
 const linkId = (id: string) => `eam-order-link-${id}`;
 const orderId = (o: MaintenanceOrderSummary) => o.id;
-const ORDER_EXPORT_COLUMNS: { key: keyof MaintenanceOrderSummary; header: string }[] = [
+const orderExportColumns = (currency: string): { key: keyof MaintenanceOrderSummary; header: string }[] => [
   { key: "number", header: "N°" }, { key: "title", header: tr("maintenance:messages.objet") }, { key: "equipment_code", header: tr("maintenance:messages.equipement") },
   { key: "parent_number", header: tr("maintenance:tree.export_parent") },
   { key: "status", header: tr("maintenance:messages.statut") }, { key: "waiting", header: tr("maintenance:waits.column") }, { key: "parts", header: tr("maintenance:supply.column") }, { key: "priority", header: tr("maintenance:messages.priorite") }, { key: "planned_start", header: tr("maintenance:messages.debut_prevu") },
-  { key: "planned_hours", header: tr("maintenance:messages.heures_prevues") }, { key: "actual_hours", header: tr("maintenance:messages.heures_reelles") }, { key: "parts_value", header: tr("maintenance:messages.pieces_xof") },
+  { key: "planned_hours", header: tr("maintenance:messages.heures_prevues") }, { key: "actual_hours", header: tr("maintenance:messages.heures_reelles") }, { key: "parts_value", header: tr("maintenance:messages.pieces_xof", { currency }) },
 ];
 
 export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   tenantId: string; setup: MaintenanceSetup; selected: string | null; onSelect: (id: string | null) => void;
 }) {
   const { user } = useAuth();
+  const currency = useTenantCurrency();
   const [filter, filterState] = useListFilter();
   // V464 : retard et période sur les dates prévues, filtrés par la base comme le statut et la recherche.
   const [late, setLate] = useState(false);
@@ -87,7 +89,7 @@ export function OrdersTab({ tenantId, setup, selected, onSelect }: {
   const canExport = setup.permissions["maintenance.export"] === true;
   const exportRows = (format: ExportFormat, source: MaintenanceOrderSummary[] = sel.chosen) => exportTable(format,
     source.map((o) => ({ ...o, waiting: o.waiting?.reason_label ?? "", parts: orderPartsText(o.parts), status: ORDER_STATUS_LABEL[o.status], priority: PRIORITY_LABEL[o.priority] })),
-    ORDER_EXPORT_COLUMNS, "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
+    orderExportColumns(currency), "ordres-de-travail", tr("maintenance:messages.ordres_de_travail"));
   // À la fermeture (bouton ou Retour), le focus revient sur l'ordre quitté : le clavier reprend où il en était.
   const lastOpened = useRef<string | null>(null);
   useEffect(() => {

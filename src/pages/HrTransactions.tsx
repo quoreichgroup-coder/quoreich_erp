@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useState } from "react";
 import { TransactionTabsBar } from "@/components/TransactionTabsBar";
@@ -38,8 +39,8 @@ export default function HrTransactions() {
   const create = useCreatePayrollRun();
 
   const [open, setOpen] = useState(false);
-  const [period, setPeriod] = useState(new Date().toISOString().slice(0, 7));
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [period, setPeriod] = useState(localIsoDate().slice(0, 7));
+  const [payDate, setPayDate] = useState(localIsoDate());
 
   const [selected, setSelected] = useState<PayrollRun | null>(null);
 

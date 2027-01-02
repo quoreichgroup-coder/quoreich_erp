@@ -404,7 +404,8 @@
     "l_credit_note": "Avoir sur {{number}} : {{reason}}",
     "l_advance": "Acompte reçu",
     "l_refund_advance": "Remboursement d'acompte",
-    "l_refund_credit": "Remboursement d'avoir"
+    "l_refund_credit": "Remboursement d'avoir",
+    "l_exchange": "Écart de change, facture {{number}}"
   },
   "settings": {
     "close_control": "Factures non traitées à la clôture",
@@ -482,6 +483,7 @@
     "col_fee": "Frais ({{currency}})",
     "col_late_fee": "Frais de retard ({{currency}})",
     "col_template": "Modèle",
+    "template_hint": "Le modèle est le texte entier du message envoyé au client. Laissé vide, le message standard part. Repères remplacés à l'envoi : {{fields}}.",
     "level": "Niveau {{level}}",
     "confirm_delete_level": "Supprimer le niveau {{level}} ?",
     "duplicate_level": "Ce niveau existe déjà : modifiez-le ou choisissez un autre numéro.",
@@ -761,7 +763,13 @@
     "refund_hint_advance": "{{name}} · disponible {{amount}} {{currency}}. Écriture : avances clients (4191) au débit, banque au crédit.",
     "refund_hint_credit": "{{name}} · disponible {{amount}} {{currency}}. Écriture : clients (411) au débit, banque au crédit.",
     "back": "Retour",
-    "refund_amount": "Rembourser {{amount}} {{currency}}"
+    "refund_amount": "Rembourser {{amount}} {{currency}}",
+    "refund_fx": "Rembourser {{amount}}",
+    "refund_fx_hint": "Somme versée au client : {{amount}}, convertie au cours du remboursement. L'écart avec la valeur du crédit passe en gain ou perte de change.",
+    "currency": "Devise",
+    "company_currency": "{{currency}} (devise de la société)",
+    "rate": "Cours (1 {{currency}} en {{base}})",
+    "rate_ph": "vide = cours du jour"
   },
   "settlement": {
     "title_ar": "Encaissement client",
@@ -904,8 +912,6 @@
     "customers_activated_other": "{{count}} fiche(s) activée(s)",
     "customers_deactivated_one": "{{count}} fiche(s) désactivée(s)",
     "customers_deactivated_other": "{{count}} fiche(s) désactivée(s)",
-    "allocations_then_refused_one": "{{count}} imputation(s) enregistrée(s), puis refus : {{message}}",
-    "allocations_then_refused_other": "{{count}} imputation(s) enregistrée(s), puis refus : {{message}}",
     "receipt_on_invoices_one": "Encaissement enregistré sur {{count}} facture(s)",
     "receipt_on_invoices_other": "Encaissement enregistré sur {{count}} facture(s)",
     "payment_on_invoices_one": "Paiement enregistré sur {{count}} facture(s)",

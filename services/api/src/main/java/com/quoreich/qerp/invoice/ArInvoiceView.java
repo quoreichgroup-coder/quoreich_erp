@@ -22,6 +22,8 @@ public record ArInvoiceView(
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) UUID journalEntryId,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Devise de la facture (V125) ; absente = devise de la société") String currency,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) BigDecimal exchangeRate,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Hors taxes dans la devise de la facture") BigDecimal fxSubtotal,
+    @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "TVA dans la devise de la facture") BigDecimal fxTaxAmount,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED) BigDecimal fxTotal,
     @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Ordre de saisie : départage deux brouillons de même date à l'émission groupée") OffsetDateTime createdAt,
     @Schema(requiredMode = Schema.RequiredMode.NOT_REQUIRED, description = "Lot de saisie (V492) ; absent pour une facture émise avant les lots") UUID entryBatchId) {}

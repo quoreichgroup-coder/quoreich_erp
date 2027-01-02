@@ -230,7 +230,7 @@ public class ProcurementController {
   @GetMapping("/sla")
   @Operation(operationId = "listProcurementSla", summary = "Délais du circuit achat")
   public JsonNode sla() {
-    return sql.list("SELECT * FROM public.procurement_sla_view ORDER BY po_date DESC LIMIT 200");
+    return sql.list("SELECT * FROM public.procurement_sla_view ORDER BY po_date DESC, po_id");
   }
 
   @GetMapping("/audit")
@@ -238,7 +238,7 @@ public class ProcurementController {
   public JsonNode audit(@RequestParam(required = false) String dateFrom, @RequestParam(required = false) String dateTo,
       @RequestParam(defaultValue = "all") String eventType) {
     return sql.list("SELECT * FROM public.procurement_audit_view WHERE (?::timestamptz IS NULL OR event_at >= ?::timestamptz)"
-        + " AND (?::timestamptz IS NULL OR event_at <= ?::timestamptz) AND (?::text = 'all' OR event_type = ?::text) ORDER BY event_at DESC LIMIT 500",
+        + " AND (?::date IS NULL OR event_at < ?::date + 1) AND (?::text = 'all' OR event_type = ?::text) ORDER BY event_at DESC, id, event_type",
         dateFrom, dateFrom, dateTo, dateTo, eventType, eventType);
   }
 

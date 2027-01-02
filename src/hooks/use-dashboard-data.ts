@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, isApiEnabled } from "@/api/client";
-import { fetchPilotageTotals, paymentsOf, type InvoiceTotal, type PaymentTotal } from "@/lib/pilotage-totals";
+import { daysOutstanding, fetchPilotageTotals, paymentsOf, type InvoicedTotal, type InvoiceTotal, type PaymentTotal } from "@/lib/pilotage-totals";
 
 export interface DashboardKpis {
   totalAROutstanding: number;
@@ -12,8 +12,8 @@ export interface DashboardKpis {
   supplierCount: number;
   arPaidThisMonth: number;
   apPaidThisMonth: number;
-  dso: number;
-  dpo: number;
+  dso: number | null;
+  dpo: number | null;
 }
 
 export function useDashboardKpis() {
@@ -22,7 +22,7 @@ export function useDashboardKpis() {
     queryFn: async (): Promise<DashboardKpis> => {
       if (isApiEnabled()) {
         const d = await apiGet<any>("/api/v1/pilotage/dashboard");
-        return dashboardKpis(d.ar, d.ap, d.customers, d.suppliers, d.arPayments, d.apPayments);
+        return dashboardKpis(d.ar, d.ap, d.customers, d.suppliers, d.arPayments, d.apPayments, d.sales, d.purchases);
       }
       const [t, custRes, supRes] = await Promise.all([
         fetchPilotageTotals(),
@@ -31,7 +31,7 @@ export function useDashboardKpis() {
       ]);
       if (custRes.error) throw custRes.error;
       if (supRes.error) throw supRes.error;
-      return dashboardKpis(t.ar, t.ap, custRes.count || 0, supRes.count || 0, paymentsOf(t, "ar_receipt"), paymentsOf(t, "ap_payment"));
+      return dashboardKpis(t.ar, t.ap, custRes.count || 0, supRes.count || 0, paymentsOf(t, "ar_receipt"), paymentsOf(t, "ap_payment"), t.sales, t.purchases);
     },
     staleTime: 10000, // Data considered fresh for 10s (realtime handles updates)
   });
@@ -39,7 +39,7 @@ export function useDashboardKpis() {
 
 const countOf = (rows: InvoiceTotal[]) => rows.reduce((s, r) => s + r.count, 0);
 
-export function dashboardKpis(arInvoices: InvoiceTotal[], apInvoices: InvoiceTotal[], customerCount: number, supplierCount: number, arPayments: PaymentTotal[], apPayments: PaymentTotal[]): DashboardKpis {
+export function dashboardKpis(arInvoices: InvoiceTotal[], apInvoices: InvoiceTotal[], customerCount: number, supplierCount: number, arPayments: PaymentTotal[], apPayments: PaymentTotal[], sales?: InvoicedTotal, purchases?: InvoicedTotal): DashboardKpis {
 
       const totalAROutstanding = arInvoices
         .filter(i => i.status !== "paid")
@@ -60,11 +60,8 @@ export function dashboardKpis(arInvoices: InvoiceTotal[], apInvoices: InvoiceTot
         .filter(p => p.payment_date >= monthStart)
         .reduce((s, p) => s + p.amount, 0);
 
-      // Simple DSO/DPO calculation (total outstanding / avg daily revenue)
-      const arTotal = arInvoices.reduce((s, i) => s + i.total, 0);
-      const apTotal = apInvoices.reduce((s, i) => s + i.total, 0);
-      const dso = arTotal > 0 ? Math.round(totalAROutstanding / (arTotal / 365)) : 0;
-      const dpo = apTotal > 0 ? Math.round(totalAPOutstanding / (apTotal / 365)) : 0;
+      const dso = daysOutstanding(totalAROutstanding, sales);
+      const dpo = daysOutstanding(totalAPOutstanding, purchases);
 
       return {
         totalAROutstanding,

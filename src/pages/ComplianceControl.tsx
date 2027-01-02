@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { Table } from "@/components/ui/table";
@@ -9,7 +10,7 @@ import { useControls, useIssues } from "@/hooks/use-grc";
 import { isOverdue, SEVERITY } from "@/lib/grc";
 
 /* Conformité → Contrôle : contrôles déficients, jamais testés, tests échus, constats en retard ou graves. */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 function Liste({ titre, lignes, testId }: { titre: string; lignes: [string, string, string][]; testId: string }) {
   const { t } = useTranslation("grc");

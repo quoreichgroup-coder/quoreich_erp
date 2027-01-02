@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { tr } from "@/i18n";
@@ -44,7 +45,7 @@ async function fetchSetupFromSupabase(): Promise<AccountingSetup> {
     ),
     check<RawPostingRole[]>(db.from("posting_roles").select("code, label, module, description, optional")),
     check<RawMapping[]>(db.from("tenant_posting_accounts").select("role_code, gl_account_id")),
-    check<RawGlAccount[]>(db.from("gl_accounts").select("id, code, name, account_type, is_active")),
+    check<RawGlAccount[]>(readAll(db.from("gl_accounts").select("id, code, name, account_type, is_active"))),
     check<boolean>(db.rpc("is_tenant_admin")),
   ]);
   const framework = settings[0]?.accounting_frameworks ?? null;
@@ -92,7 +93,7 @@ export function useGlAccountOptions() {
       isApiEnabled()
         ? apiGet<GlAccountOption[]>("/api/v1/accounting/gl-accounts")
         : (await check<RawGlAccount[]>(
-            db.from("gl_accounts").select("id, code, name, account_type, is_active").order("code"),
+            readAll(db.from("gl_accounts").select("id, code, name, account_type, is_active").order("code")),
           )).map(toGlAccountOption),
   });
 }

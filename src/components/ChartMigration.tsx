@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
 
 import { tr } from "@/i18n";
-import { formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 /*
  * Migration du plan opérationnel (V67, lot PC-6) : à partir d'une correspondance validée, simulation
@@ -75,7 +75,7 @@ export function ChartMigration() {
   const { data: migrations = [] } = useMigrations();
   const { data: settings } = useImportSettings();
   const saveSettings = useSaveImportSettings();
-  const [f, setF] = useState({ mapping: "", date: new Date().toISOString().slice(0, 10), reason: "" });
+  const [f, setF] = useState({ mapping: "", date: localIsoDate(), reason: "" });
   const [selected, setSelected] = useState<string | null>(null);
   const simulate = useRpc("simulate_chart_migration", (v: typeof f) => ({ _mapping: v.mapping, _date: v.date, _reason: v.reason }), () => tr("gl:chart_migration.simulation_enregistree_rien_n_a_ete_modifie"));
   const apply = useRpc("apply_chart_migration", (id: string) => ({ _migration: id }), (d) => tr("gl:chart_migration.migration_appliquee_v0_compte_s_remplace_s", { v0: d?.comptes_remplaces ?? 0, v1: d?.roles_rediriges ?? 0 }));

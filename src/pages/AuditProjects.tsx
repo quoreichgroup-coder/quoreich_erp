@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { useId, useMemo, useState } from "react";
@@ -83,14 +83,14 @@ export default function AuditProjects() {
         { key: "role", header: t("roles.role") }, { key: "actor", header: t("audit.actor") },
         { key: "target", header: t("roles.target_user") }, { key: "reason", header: t("shared.reason") },
       ],
-      `project-role-audit-${new Date().toISOString().slice(0, 10)}`,
+      `project-role-audit-${localIsoDate()}`,
     );
   };
 
   const exportPDF = () => {
     if (!canExport) return;
     exportToPDF({
-      filename: `project-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `project-role-audit-${localIsoDate()}.pdf`,
       title: t("audit.projects_title"),
       subtitle: t("shared.lines", { count: filtered.length }),
       columns: [

@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
@@ -30,7 +30,7 @@ import { dateFr } from "@/lib/document-pdf";
 import { appPrompt } from "@/lib/app-dialogs";
 import { GlOpeningConcordance } from "@/components/GlOpeningConcordance";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 type Action<V, R> = { mutate: (v: V, o: { onSuccess: (r: R) => void; onError: (e: unknown) => void }) => void; isPending: boolean };
 

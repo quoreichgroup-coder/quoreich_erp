@@ -330,7 +330,7 @@ function CompareReport({ year, canExport }: { year: string; canExport: boolean }
     { key: "a", header: tr("budget:reporting.source_a"), width: 16, num: true }, { key: "b", header: tr("budget:reporting.source_b"), width: 16, num: true }, { key: "ecart", header: tr("budget:reporting.variance_b_a"), width: 16, num: true },
     { key: "pct", header: tr("budget:reporting.variance_pct"), width: 10 }];
   const sel = (id: string, v: string, set: (s: string) => void, l: string) => (
-    <div className="space-y-1"><Label className="text-xs" htmlFor={id}>{l}</Label>
+    <div className="min-w-0 max-w-full space-y-1"><Label className="text-xs" htmlFor={id}>{l}</Label>
       <select id={id} className="h-8 w-80 max-w-full rounded-md border border-input bg-background px-2 text-xs" value={v} onChange={(e) => set(e.target.value)}>
         <option value="">{tr("budget:shared.choose")}</option>{sources.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select></div>);

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/PageHeader";
 import { Table } from "@/components/ui/table";
@@ -10,7 +11,7 @@ import { useRiskActions, useRiskControlLinks, useRisks, useRiskSettings } from "
 import { aboveAppetite, isOverdue, netScore } from "@/lib/grc";
 
 /* Risques → Contrôle : ce qui demande une décision (au-delà de l'appétence sans traitement, jamais évalués, revues et actions échues, sans contrôle). */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 function Liste({ titre, lignes, testId }: { titre: string; lignes: [string, string, string][]; testId: string }) {
   const { t } = useTranslation("grc");

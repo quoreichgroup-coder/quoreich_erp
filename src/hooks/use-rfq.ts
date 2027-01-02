@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -32,8 +33,8 @@ export function useRfqs() {
     enabled: Boolean(tenantId),
     queryFn: async (): Promise<any[]> => {
       if (isApiEnabled()) return apiGet<any[]>(`${P}/rfqs`);
-      const rows = await check<any[]>(db.from("rfqs").select("*, requisition:purchase_requisitions(pr_number), lines:rfq_lines(id), suppliers:rfq_suppliers(status)")
-        .order("created_at", { ascending: false }));
+      const rows = await check<any[]>(readAll(db.from("rfqs").select("*, requisition:purchase_requisitions(pr_number), lines:rfq_lines(id), suppliers:rfq_suppliers(status)")
+        .order("created_at", { ascending: false })));
       return rows.map((r) => ({ ...r, pr_number: r.requisition?.pr_number ?? null, line_count: r.lines?.length ?? 0, supplier_count: r.suppliers?.length ?? 0,
         response_count: (r.suppliers ?? []).filter((s: any) => s.status === "responded").length }));
     },

@@ -21,7 +21,7 @@ import { canDo } from "@/lib/treasury-roles";
 import { money } from "@/lib/ar-invoice-print";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate } from "@/lib/locale-format";
+import { localIsoDate, formatDate } from "@/lib/locale-format";
 import { forecastImportRows, forecastIssue, isUsableForecast, summarizeForecasts, mondayOf, parseAmount, type ForecastDraft } from "@/lib/treasury-forecast";
 
 type Row = CashflowForecastRow;
@@ -44,7 +44,7 @@ export function CashForecastPanel() {
   const base = useBaseCurrency();
   const [editing, setEditing] = useState<Row | "new" | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const { ins, outs } = summarizeForecasts(rows, today);
   const invalidCount = rows.filter(row => !isUsableForecast(row)).length;
   const { data: tenantId } = useTenantId();
@@ -140,7 +140,7 @@ function ForecastDialog({ row, base, onClose, returnFocusRef }: { row: Row | nul
   const save = useUpsertCashflowForecast();
   const sending = useRef(false);
   const [f, setF] = useState<ForecastDraft & { account: string; notes: string }>({
-    week: row?.week_start ?? new Date().toISOString().slice(0, 10), category: row?.category ?? "", direction: row?.direction ?? "",
+    week: row?.week_start ?? localIsoDate(), category: row?.category ?? "", direction: row?.direction ?? "",
     amount: row ? String(row.amount_forecast).replace(".", ",") : "", account: row?.bank_account_id ?? "", notes: row?.notes ?? "",
   });
   const issue = forecastIssue(f);

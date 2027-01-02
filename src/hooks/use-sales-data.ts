@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import type { PriceSnapshot } from "@/lib/document-item-price";
 import { INVENTORY_QUERY_KEYS } from "@/lib/inventory-cache";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -7,9 +8,10 @@ import { useTenantId } from "@/hooks/use-tenant";
 import { toast } from "sonner";
 import { useTenantRoleMembers } from "@/hooks/use-role-members";
 import { apiGet, apiPost, apiPut, isApiEnabled } from "@/api/client";
-import { allPages } from "@/lib/all-pages";
+import { allPages, readAll } from "@/lib/all-pages";
 import { isIssuedInvoice, remainingToDeliver, revenueEntries, type BacklogLine, type ReportCreditNote, type ReportInvoice } from "@/lib/sales-reporting";
 import { useInventoryRows } from "@/hooks/use-inventory-read";
+import { customerExposure } from "@/lib/customer-exposure";
 import { tr } from "@/i18n";
 import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { lazyValue } from "@/i18n/lazy-value";
@@ -179,7 +181,7 @@ export function useDnLines(dnId?: string) {
   });
 }
 
-/** Encours d'un client : factures émises non soldées (même calcul que le contrôle de crédit, V43). */
+/** Encours d'un client, même calcul que le contrôle de crédit (customer_credit_exposure) : factures émises non soldées, moins les acomptes et avoirs non imputés. */
 export function useCustomerExposure(customerId?: string) {
   return useQuery({
     queryKey: ["customer-exposure", customerId],
@@ -188,13 +190,16 @@ export function useCustomerExposure(customerId?: string) {
       const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>(`/api/v1/sales/customers/${customerId}/exposure`), error: null } : await supabase.from("ar_invoices").select("total, amount_paid, status, due_date")
         .eq("customer_id", customerId!).not("status", "in", "(draft,paid,cancelled)");
       if (error) throw error;
-      const rows = data || [];
-      const today = new Date().toISOString().split("T")[0];
-      return {
-        outstanding: rows.reduce((s, r) => s + Number(r.total) - Number(r.amount_paid), 0),
-        overdue: rows.filter((r) => r.due_date && r.due_date < today).reduce((s, r) => s + Number(r.total) - Number(r.amount_paid), 0),
-        invoices: rows.length,
-      };
+      const credits = isApiEnabled() ? await apiGet<{ advances: any[]; creditNotes: any[] }>(`/api/v1/sales/customers/${customerId}/credits`) : await (async () => {
+        const [a, n] = await Promise.all([
+          readAll((supabase as any).from("ar_customer_advances").select("amount, amount_applied, amount_refunded").eq("customer_id", customerId!), "id"),
+          readAll((supabase as any).from("ar_credit_notes").select("total, amount_allocated, amount_refunded").eq("customer_id", customerId!), "id"),
+        ]);
+        if (a.error) throw a.error;
+        if (n.error) throw n.error;
+        return { advances: (a.data ?? []) as any[], creditNotes: (n.data ?? []) as any[] };
+      })();
+      return customerExposure(data || [], credits.advances, credits.creditNotes, localIsoDate());
     },
   });
 }
@@ -230,7 +235,7 @@ export function useSalesSLA() {
   return useQuery({
     queryKey: ["sales-sla"],
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/views/sla"), error: null } : await supabase.from("sales_sla_view").select("*");
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/views/sla"), error: null } : await readAll(supabase.from("sales_sla_view").select("*"), "so_id");
       if (error) throw error;
       return data || [];
     },
@@ -562,10 +567,10 @@ export function useCustomerReturns() {
     queryKey: ["customer-returns", tenantId],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/returns"), error: null } : await (supabase as any).from("customer_returns")
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/sales/returns"), error: null } : await readAll((supabase as any).from("customer_returns")
         .select("*, customer:customers(name), delivery:delivery_notes(dn_number, ar_invoice_id), credit_note:ar_credit_notes(credit_note_number),"
           + " lines:customer_return_lines(description, quantity, unit_price, unit_cost)")
-        .eq("tenant_id", tenantId).order("created_at", { ascending: false });
+        .eq("tenant_id", tenantId).order("created_at", { ascending: false }));
       if (error) throw error;
       return (data || []) as CustomerReturn[];
     },

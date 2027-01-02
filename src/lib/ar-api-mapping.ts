@@ -23,10 +23,12 @@ export interface MappedARInvoice {
   status: string;
   created_by: string;
   created_at: string;
-  customer?: { id: string; name: string; credit_limit: number; payment_terms: number };
+  customer?: { id: string; name: string; credit_limit: number; payment_terms: number; address: string | null; tax_id: string | null; phone: string | null; email: string | null };
   /** Facture en devise (V125). */
   currency?: string | null;
   exchange_rate?: number | null;
+  fx_subtotal?: number | null;
+  fx_tax_amount?: number | null;
   fx_total?: number | null;
   /** Lot de saisie (V492). */
   entry_batch_id?: string | null;
@@ -35,7 +37,7 @@ export interface MappedARInvoice {
 /**
  * `tenant_id` et `created_by` ne sont pas exposés par l'API (la société est
  * implicite, jamais un paramètre) : ils restent vides plutôt qu'inventés. Les écrans AR ne les
- * lisent pas ; `credit_limit` et `payment_terms` du client ne sont pas dans `CustomerView`.
+ * lisent pas.
  */
 export function toARInvoice(view: ArInvoiceView, customers: ReadonlyMap<string, CustomerView>): MappedARInvoice {
   const customer = customers.get(view.customerId);
@@ -56,10 +58,13 @@ export function toARInvoice(view: ArInvoiceView, customers: ReadonlyMap<string, 
     journal_entry_id: view.journalEntryId ?? null,
     currency: view.currency ?? null,
     exchange_rate: view.exchangeRate ?? null,
+    fx_subtotal: view.fxSubtotal ?? null,
+    fx_tax_amount: view.fxTaxAmount ?? null,
     fx_total: view.fxTotal ?? null,
     entry_batch_id: view.entryBatchId ?? null,
     customer: customer
-      ? { id: customer.id, name: customer.name, credit_limit: 0, payment_terms: 0 }
+      ? { id: customer.id, name: customer.name, credit_limit: customer.creditLimit, payment_terms: customer.paymentTerms,
+          address: customer.address ?? null, tax_id: customer.taxId ?? null, phone: customer.phone ?? null, email: customer.email ?? null }
       : undefined,
   };
 }

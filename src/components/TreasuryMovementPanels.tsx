@@ -14,10 +14,10 @@ import { useMovementLines, useRecordTreasuryEntry } from "@/hooks/use-treasury-e
 import { useTransferTreasury, useTreasuryAccounts, type TreasuryMovement } from "@/hooks/use-treasury-accounts";
 import { defaultTransfer, KIND_LABEL, SOURCE_LABEL, type TreasuryAccount } from "@/lib/treasury-accounts";
 import { entryPayload, entryReady, entryTotals, newLine, parseAmount, type Direction } from "@/lib/treasury-entry";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
 const select = "h-9 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs";
 const TOUCH = "max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11 max-sm:[&_select]:text-base";

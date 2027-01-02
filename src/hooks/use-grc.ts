@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { tr } from "@/i18n";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -111,7 +112,7 @@ export function useRisks() {
   return useQuery({
     queryKey: ["risks", tenantId], enabled: Boolean(tenantId), retry: false,
     queryFn: async (): Promise<Risk[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/risks"), error: null } : await db.from("risk_register").select("*").eq("tenant_id", tenantId).order("risk_code");
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/risks"), error: null } : await readAll(db.from("risk_register").select("*").eq("tenant_id", tenantId).order("risk_code"));
       if (error) throw error;
       return data ?? [];
     },
@@ -182,7 +183,7 @@ export function useRiskAssessments(riskId?: string | null) {
       if (isApiEnabled()) return apiGet<RiskAssessment[]>(`/api/v1/risks/assessments${riskId ? `?riskId=${riskId}` : ""}`);
       let q = db.from("risk_assessments").select("*").eq("tenant_id", tenantId);
       if (riskId) q = q.eq("risk_id", riskId);
-      const { data, error } = await q.order("created_at", { ascending: false });
+      const { data, error } = await readAll(q.order("created_at", { ascending: false }));
       if (error) throw error;
       return data ?? [];
     },
@@ -194,7 +195,7 @@ export function useRiskActions() {
   return useQuery({
     queryKey: ["risk-actions", tenantId], enabled: Boolean(tenantId),
     queryFn: async (): Promise<RiskAction[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/risks/actions"), error: null } : await db.from("risk_actions").select("*").eq("tenant_id", tenantId).order("due_date", { nullsFirst: false });
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/risks/actions"), error: null } : await readAll(db.from("risk_actions").select("*").eq("tenant_id", tenantId).order("due_date", { nullsFirst: false }));
       if (error) throw error;
       return data ?? [];
     },
@@ -230,7 +231,7 @@ export function useRiskControlLinks() {
   return useQuery({
     queryKey: ["risk-links", tenantId], enabled: Boolean(tenantId),
     queryFn: async (): Promise<{ risk_id: string; control_id: string }[]> => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/risks/control-links"), error: null } : await db.from("risk_control_links").select("risk_id, control_id").eq("tenant_id", tenantId);
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/risks/control-links"), error: null } : await readAll(db.from("risk_control_links").select("risk_id, control_id").eq("tenant_id", tenantId), "risk_id", "control_id");
       if (error) throw error;
       return data ?? [];
     },
@@ -271,7 +272,7 @@ function useTenantList<T>(key: string, table: string, order: string) {
     queryKey: [key, tenantId], enabled: Boolean(tenantId), retry: false,
     queryFn: async (): Promise<T[]> => {
       if (isApiEnabled()) return apiGet<T[]>(`/api/v1/compliance/${({ compliance_frameworks: "frameworks", compliance_controls: "controls", compliance_test_logs: "tests", compliance_issues: "issues" } as Record<string, string>)[table]}`);
-      const { data, error } = await db.from(table).select("*").eq("tenant_id", tenantId).order(order, { ascending: order === "created_at" || order === "test_date" ? false : true });
+      const { data, error } = await readAll(db.from(table).select("*").eq("tenant_id", tenantId).order(order, { ascending: order === "created_at" || order === "test_date" ? false : true }));
       if (error) throw error;
       return data ?? [];
     },

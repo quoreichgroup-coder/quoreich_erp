@@ -27,6 +27,10 @@ public class AiAnalyses {
   private static final Set<String> HISTORY = Set.of("analysis_type", "trigger_source", "status", "params", "result", "inputs", "error_message", "duration_ms");
   private static final ObjectMapper JSON = new ObjectMapper();
 
+  /** Période par défaut et nombre d'écritures analysées : mêmes valeurs que ai-gl-anomaly-detection (nuage) et que l'écran. */
+  private static final int ANOMALY_DAYS = 90;
+  private static final int ANOMALY_LIMIT = 150;
+
   private final Sql sql;
   private final AiProvider ai;
 
@@ -93,29 +97,11 @@ public class AiAnalyses {
           LocalDate.parse(String.valueOf(body.get("to")).substring(0, 10))));
       horizons = List.of((int) diff);
     }
-    JsonNode ar = sql.list("SELECT total, amount_paid, due_date, status FROM public.ar_invoices WHERE status <> 'paid' LIMIT 500");
-    JsonNode ap = sql.list("SELECT total, amount_paid, due_date, status FROM public.ap_invoices WHERE status <> 'paid' LIMIT 500");
-    JsonNode banks = sql.list("SELECT balance, currency, name FROM public.bank_accounts WHERE is_active");
-    LocalDate today = LocalDate.now();
-    ObjectNode summary = JSON.createObjectNode();
-    double cash = 0;
-    for (JsonNode bk : banks) cash += num(bk.get("balance"));
-    summary.put("cash_on_hand", cash);
-    summary.put("currency", banks.size() > 0 && banks.get(0).hasNonNull("currency") ? banks.get(0).get("currency").asString() : "XOF");
-    summary.put("ar_open_total", openTotal(ar, null));
-    summary.put("ap_open_total", openTotal(ap, null));
-    summary.put("open_ar_count", ar.size());
-    summary.put("open_ap_count", ap.size());
-    ArrayNode h = summary.putArray("horizons");
-    ObjectNode buckets = summary.putObject("buckets");
-    List<String> horizonEnum = new ArrayList<>();
-    for (int d : horizons) {
-      h.add(d);
-      horizonEnum.add(d + "j");
-      ObjectNode bucket = buckets.putObject(d + "j");
-      bucket.put("ar", openTotal(ar, today.plusDays(d)));
-      bucket.put("ap", openTotal(ap, today.plusDays(d)));
-    }
+    // Chiffres calculés par la base (V816), les mêmes que dans le nuage ; lecture sous la RLS de l'utilisateur.
+    JsonNode inputs = sql.one("SELECT public.ai_cashflow_inputs(public.get_user_tenant_id(auth.uid()), ?::int[]) AS inputs",
+        "{" + String.join(",", horizons.stream().map(String::valueOf).toList()) + "}");
+    ObjectNode summary = (ObjectNode) inputs.get("inputs");
+    List<String> horizonEnum = horizons.stream().map(d -> d + "j").toList();
     Map<String, Object> params = new LinkedHashMap<>();
     params.put("horizons", horizons);
     params.put("from", body.get("from"));
@@ -160,28 +146,19 @@ public class AiAnalyses {
     return payload;
   }
 
-  private static double openTotal(JsonNode rows, LocalDate cutoff) {
-    double t = 0;
-    for (JsonNode r : rows) {
-      if (cutoff != null && (!r.hasNonNull("due_date") || LocalDate.parse(r.get("due_date").asString().substring(0, 10)).isAfter(cutoff))) continue;
-      double open = num(r.get("total")) - num(r.get("amount_paid"));
-      t += cutoff == null ? open : Math.max(0, open);
-    }
-    return t;
-  }
-
   // ─── Anomalies du grand livre ───
 
   public JsonNode anomalies(Map<String, Object> b, String trigger) {
     long started = System.currentTimeMillis();
-    int days = 30;
+    int days = ANOMALY_DAYS;
     if (b != null && b.get("days") != null) days = (int) Math.max(1, Math.min(365, Math.round(Double.parseDouble(String.valueOf(b.get("days"))))));
     String since = LocalDate.now().minusDays(days).toString();
     JsonNode entries = sql.list("SELECT e.id, e.entry_number, e.entry_date, e.description, e.source, e.status,"
         + " COALESCE((SELECT jsonb_agg(jsonb_build_object('id', l.id, 'debit', l.debit, 'credit', l.credit, 'description', l.description,"
         + " 'account_code', a.code, 'account_name', a.name)) FROM public.journal_lines l LEFT JOIN public.gl_accounts a ON a.id = l.account_id"
         + " WHERE l.entry_id = e.id), '[]'::jsonb) AS lines"
-        + " FROM public.journal_entries e WHERE e.entry_date >= ?::date ORDER BY e.entry_date DESC LIMIT 150", since);
+        + " FROM public.journal_entries e WHERE e.entry_date >= ?::date ORDER BY e.entry_date DESC, e.id LIMIT " + ANOMALY_LIMIT, since);
+    Long total = sql.value(Long.class, "SELECT count(*) FROM public.journal_entries WHERE entry_date >= ?::date", since);
     Map<String, JsonNode> byRef = new HashMap<>();
     ArrayNode compact = JSON.createArrayNode();
     for (JsonNode e : entries) {
@@ -205,12 +182,13 @@ public class AiAnalyses {
       c.put("line_count", e.path("lines").size());
     }
     Map<String, Object> params = Map.of("days", days);
-    Map<String, Object> inputs = Map.of("total_entries", compact.size(), "since", since);
+    Map<String, Object> inputs = Map.of("total_entries", total, "reviewed", compact.size(), "since", since);
     if (compact.isEmpty()) {
       ObjectNode empty = JSON.createObjectNode();
       empty.putArray("anomalies");
       empty.put("summary", "Aucune écriture sur la période.");
       empty.put("total_reviewed", 0);
+      empty.put("total_entries", 0);
       history(trigger, "gl_anomaly_detection", "success", params, empty, inputs, null, started);
       return empty;
     }
@@ -236,7 +214,7 @@ public class AiAnalyses {
     props.putObject("summary").put("type", "string");
     schema.putArray("required").add("anomalies").add("summary");
     ObjectNode req = request("Tu es un auditeur comptable. Identifie les écritures suspectes (déséquilibre, doublon potentiel, montant anormalement élevé, libellé absent, source inhabituelle). Réponds en français, sois précis et factuel.",
-        "Voici " + compact.size() + " écritures récentes:\n" + compact + "\n\nIdentifie au maximum 10 anomalies réelles. Si rien d'anormal, retourne un tableau vide.",
+        "Voici les " + compact.size() + " écritures les plus récentes, sur " + total + " depuis le " + since + ":\n" + compact + "\n\nIdentifie au maximum 10 anomalies réelles. Si rien d'anormal, retourne un tableau vide.",
         tool("report_anomalies", "Liste structurée d'anomalies détectées", schema));
     AiProvider.Result r = ai.chat(req);
     if (!r.ok()) {
@@ -269,6 +247,7 @@ public class AiAnalyses {
     }
     payload.put("summary", parsed == null ? "" : parsed.path("summary").asString(""));
     payload.put("total_reviewed", compact.size());
+    payload.put("total_entries", total);
     history(trigger, "gl_anomaly_detection", "success", params, payload, inputs, null, started);
     return payload;
   }

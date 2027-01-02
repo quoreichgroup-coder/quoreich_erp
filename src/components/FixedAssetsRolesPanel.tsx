@@ -22,7 +22,7 @@ import { exportToCSV } from "@/lib/csv-export";
 import { exportToPDF } from "@/lib/pdf-export";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 
 const PAGE_SIZE = 15;
 
@@ -80,7 +80,7 @@ export function FixedAssetsRolesPanel() {
   const exportAuditPDF = () => {
     if (!canExport) return;
     exportToPDF({
-      filename: `fixed-asset-role-audit-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `fixed-asset-role-audit-${localIsoDate()}.pdf`,
       title: p("audit_title"),
       subtitle: p("audit_rows", { count: filteredAudit.length }),
       columns: [
@@ -252,7 +252,7 @@ export function FixedAssetsRolesPanel() {
                     { key: "role", header: p("col_role") }, { key: "target_user", header: p("col_target") },
                     { key: "comment", header: p("col_comment") },
                   ],
-                  `fixed-asset-role-audit-${new Date().toISOString().slice(0, 10)}`,
+                  `fixed-asset-role-audit-${localIsoDate()}`,
                 );
               }}
             >

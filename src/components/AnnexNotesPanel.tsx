@@ -6,8 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocumentPrintButtons } from "@/components/DocumentDetail";
-import { useFiscalStartMonth, useGlDocumentSettings } from "@/hooks/use-gl-books";
-import { fiscalStart, printSignatures } from "@/lib/gl-books";
+import { useCurrentExercise, useGlDocumentSettings } from "@/hooks/use-gl-books";
+import { printSignatures } from "@/lib/gl-books";
 import { dateFr } from "@/lib/document-pdf";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { cn } from "@/lib/utils";
@@ -25,16 +25,14 @@ const fmt = (n: number) => formatNumber(Number(n || 0), { minimumFractionDigits:
 
 export function AnnexNotesPanel() {
   const notes = useAnnexNotes();
-  // Exercice en cours selon le mois d'ouverture de la société (tenants.fiscal_year_start).
-  const { data: startMonth } = useFiscalStartMonth();
+  // Exercice en cours du calendrier fiscal.
+  const { data: exercise } = useCurrentExercise();
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   useEffect(() => {
-    if (!startMonth || from) return;
-    const start = fiscalStart(new Date().toISOString().slice(0, 10), startMonth);
-    const end = new Date(Date.UTC(Number(start.slice(0, 4)) + 1, Number(start.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
-    setFrom(start); setTo(end);
-  }, [startMonth, from]);
+    if (!exercise || from) return;
+    setFrom(exercise.start_date); setTo(exercise.end_date);
+  }, [exercise, from]);
   const [selected, setSelected] = useState<string | null>(null);
   useEffect(() => { if (!selected && notes.data?.length) setSelected(notes.data[0].code); }, [notes.data, selected]);
   const note = notes.data?.find((n) => n.code === selected) ?? null;

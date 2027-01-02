@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatDateTime } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime } from "@/lib/locale-format";
 import { Table } from "@/components/ui/table";
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -93,7 +93,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
   const exportAuditPDF = () => {
     if (!p.canExport) return;
     exportToPDF({
-      filename: `${p.filePrefix}-${new Date().toISOString().slice(0, 10)}.pdf`,
+      filename: `${p.filePrefix}-${localIsoDate()}.pdf`,
       title: t("roles.audit_title", { module: p.moduleLabel }),
       subtitle: t("shared.lines", { count: filteredAudit.length }),
       columns: [
@@ -315,7 +315,7 @@ export function GenericRolesPanel<R extends string, A extends string>(p: Generic
                     { key: "role", header: t("roles.role") }, { key: "target_user", header: t("roles.target_user") },
                     { key: "reason", header: t("shared.reason") },
                   ],
-                  `${p.filePrefix}-${new Date().toISOString().slice(0, 10)}`,
+                  `${p.filePrefix}-${localIsoDate()}`,
                 );
               }}
             >

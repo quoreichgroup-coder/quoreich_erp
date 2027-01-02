@@ -11,10 +11,11 @@ describe("totaux du tableau de bord", () => {
     const k = dashboardKpis([
       { status: "sent", due_date: "2041-01-31", total: 5000, amount_paid: 1000, count: 2500 },
       { status: "paid", due_date: null, total: 3000, amount_paid: 3000, count: 700 },
-    ], [], 3, 4, [], []);
+    ], [], 3, 4, [], [], { total: 8000, days: 100 }, { total: 0, days: null });
     expect(k.arInvoiceCount).toBe(3200);
     expect(k.totalAROutstanding).toBe(4000);
-    expect(k.dso).toBe(183);
+    expect(k.dso).toBe(50); // 4 000 d'encours pour 80 facturés par jour
+    expect(k.dpo).toBeNull(); // aucun achat récent : pas de délai, et non zéro
   });
 
   it("lit les règlements additionnés par la base et signale un refus", async () => {

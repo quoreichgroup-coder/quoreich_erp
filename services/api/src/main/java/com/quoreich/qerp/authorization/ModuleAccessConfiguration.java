@@ -116,7 +116,7 @@ public class ModuleAccessConfiguration implements WebMvcConfigurer {
     if (path.startsWith("/api/v1/approval-thresholds/")) {
       return List.of(path.contains("/procurement") ? "Procurement" : path.contains("/expense") ? "Expenses" : "AP");
     }
-    if (path.startsWith("/api/v1/attachments")) return List.of("GL", "CRM");
+    if (path.startsWith("/api/v1/attachments")) return List.of("GL", "CRM", "Downtime");
     return List.of();
   }
 

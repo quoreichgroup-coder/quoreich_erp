@@ -13,7 +13,7 @@ import { SidePanelContent } from "@/components/ui/side-panel";
 import { amount, day, LedgerList, text, TotalBar } from "@/components/ledger-grid";
 import type { BankPrefill } from "@/lib/treasury-entry";
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { TreasuryAccountSelect } from "@/components/TreasuryAccountSelect";
 import { supabase } from "@/integrations/supabase/client";
 import { apiGet, apiPost, isApiEnabled } from "@/api/client";
@@ -31,13 +31,13 @@ import { printNotes, printSignatures } from "@/lib/purchase-print";
  */
 const db = supabase as any;
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const METHODS = ["bank_transfer", "check", "cash", "mobile_money"] as const;
 const methodLabel = (m: string) => ((METHODS as readonly string[]).includes(m) ? tr(`payables:advances.${m}`) : m);
 
 export interface SupplierAdvance {
   id: string; advance_number: string; supplier_id: string; supplier_name?: string; paid_date: string; amount: number;
-  amount_applied: number; amount_refunded: number; available: number; currency: string | null; fx_amount: number | null; reference: string | null;
+  amount_applied: number; amount_refunded: number; available: number; currency: string | null; exchange_rate?: number | null; fx_amount: number | null; reference: string | null;
 }
 
 export function useSupplierAdvances() {

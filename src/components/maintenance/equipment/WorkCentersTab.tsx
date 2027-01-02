@@ -13,6 +13,7 @@ import { CodeField, FormDialog, TextField } from "@/components/maintenance/Maint
 import { parseAmount } from "@/lib/maintenance";
 import { useMaintenanceRun } from "@/hooks/use-maintenance";
 import { type MaintenanceEngineering, type MaintenanceSetup, type MaintenanceWorkCenter, type MaintenanceCalendar } from "@/lib/maintenance";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { tr } from "@/i18n";
 import { usePaged } from "@/components/maintenance/common/lists";
 
@@ -62,6 +63,7 @@ export function WorkCentersTab({ tenantId, setup }: { tenantId: string; setup: M
 function WorkCenterDialog({ center, calendars, busy, onClose, onSubmit }: {
   center: MaintenanceWorkCenter | null; calendars: MaintenanceCalendar[]; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
+  const currency = useTenantCurrency();
   const [code, setCode] = useState(center?.code ?? "");
   const [name, setName] = useState(center?.name ?? "");
   const [hours, setHours] = useState(String(center?.hours_per_day ?? 8));
@@ -79,7 +81,7 @@ function WorkCenterDialog({ center, calendars, busy, onClose, onSubmit }: {
     <TextField id="eam-center-name" label={tr("maintenance:master_data.nom")} value={name} onChange={setName} required />
     <TextField id="eam-center-hours" label={tr("maintenance:master_data.heures_par_jour")} value={hours} onChange={setHours} required />
     <TextField id="eam-center-headcount" label={tr("maintenance:master_data.effectif")} value={headcount} onChange={setHeadcount} required />
-    <TextField id="eam-center-rate" label={tr("maintenance:master_data.taux_horaire_xof")} value={rate} onChange={setRate} />
+    <TextField id="eam-center-rate" label={tr("maintenance:master_data.taux_horaire_xof", { currency })} value={rate} onChange={setRate} />
     <FieldSelect id="eam-center-calendar" label={tr("maintenance:master_data.calendrier")} value={calendar} onChange={setCalendar} placeholder={tr("maintenance:master_data.lundi_a_vendredi")}
       options={calendars.filter((c) => c.active || c.id === calendar).map((c) => ({ value: c.id, label: `${c.code} — ${c.name}` }))} />
     <div className="flex items-center gap-2"><Switch id="eam-center-active" checked={active} onCheckedChange={setActive} />

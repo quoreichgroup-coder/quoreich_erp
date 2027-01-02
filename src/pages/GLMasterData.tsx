@@ -65,7 +65,7 @@ function TreeItem({ account, depth = 0, selectedId, onSelect }: {
       >
         {hasChildren ? (open ? <ChevronDown className="w-3 h-3 shrink-0 text-muted-foreground" /> : <ChevronRight className="w-3 h-3 shrink-0 text-muted-foreground" />) : <span className="w-3 shrink-0" />}
         <span className="font-mono text-[10px] text-muted-foreground shrink-0">{account.code}</span>
-        <span className="truncate">{account.name}</span>
+        <span className="truncate" title={account.name}>{account.name}</span>
         {!account.is_active && <span className="ml-auto text-[9px] px-1 py-0.5 rounded bg-muted text-muted-foreground">{tr("gl:master_data.inactif")}</span>}
       </Button>
       {open && hasChildren && account.children.map(child => (

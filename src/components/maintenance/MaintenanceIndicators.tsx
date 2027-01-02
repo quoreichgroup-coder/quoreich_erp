@@ -15,7 +15,7 @@ import { usePaged } from "@/components/maintenance/common/lists";
 import {
   ORDER_STATUS_LABEL, type MaintenanceCostRow, type MaintenancePeriodKpis, type MaintenanceParetoRow, type MaintenanceReliability,
 } from "@/lib/maintenance";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
@@ -29,7 +29,7 @@ export type ReportPeriod = { from: string; to: string; setFrom: (v: string) => v
  * le rapport sur sa propre période (?from=&to=) ; sinon, l'année en cours.
  */
 export function useReportPeriod(): ReportPeriod {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const [params] = useSearchParams();
   const asked = (key: string) => { const v = params.get(key); return v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null; };
   const [from, setFrom] = useState(() => asked("from") ?? `${today.slice(0, 4)}-01-01`);

@@ -5,7 +5,15 @@ import { supabase } from "@/integrations/supabase/client";
 export interface InvoiceTotal { status: string; due_date: string | null; total: number; amount_paid: number | null; count: number }
 /** Règlements d'un mois ; payment_date est le premier jour du mois. */
 export interface PaymentTotal { payment_type: string; payment_date: string; amount: number }
-export interface PilotageTotals { ar: InvoiceTotal[]; ap: InvoiceTotal[]; payments: PaymentTotal[] }
+/** Trésorerie en devise de la société ; unvalued = comptes en devise sans contre-valeur, non additionnés. */
+export interface CashTotal { total: number; unvalued: number }
+/** Facturé net d'avoirs des 365 derniers jours ; days = jours couverts (vide sans facture). */
+export interface InvoicedTotal { total: number; days: number | null }
+export interface PilotageTotals { ar: InvoiceTotal[]; ap: InvoiceTotal[]; payments: PaymentTotal[]; cash?: CashTotal; sales?: InvoicedTotal; purchases?: InvoicedTotal }
+
+/** Délai moyen en jours (DSO, DPO) : encours rapporté au facturé d'un jour. Vide sans facture récente. */
+export const daysOutstanding = (open: number, invoiced?: InvoicedTotal): number | null =>
+  invoiced && Number(invoiced.total) > 0 && Number(invoiced.days) > 0 ? Math.round((open * Number(invoiced.days)) / Number(invoiced.total)) : null;
 
 /** Totaux additionnés par la base (nuage) : Supabase coupe une lecture à 1 000 lignes, le navigateur ne peut pas les faire. */
 export async function fetchPilotageTotals(): Promise<PilotageTotals> {

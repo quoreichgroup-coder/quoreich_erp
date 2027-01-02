@@ -9,7 +9,7 @@ import { useHrEmployeePayrollComponents, useHrPayrollComponents, useSaveHrEmploy
 import { dateFr } from "@/lib/document-pdf";
 
 import { tr } from "@/i18n";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 export function EmployeePayrollComponentsDialog({ employee, open, onOpenChange, canManage }: {
   employee: { id: string; first_name: string; last_name: string } | null;
   open: boolean;
@@ -20,7 +20,7 @@ export function EmployeePayrollComponentsDialog({ employee, open, onOpenChange, 
   const [componentId, setComponentId] = useState("");
   const [amountOverride, setAmountOverride] = useState("");
   const [quantity, setQuantity] = useState("");
-  const [effectiveFrom, setEffectiveFrom] = useState(new Date().toISOString().slice(0, 10));
+  const [effectiveFrom, setEffectiveFrom] = useState(localIsoDate());
   const [effectiveTo, setEffectiveTo] = useState("");
   const [active, setActive] = useState(true);
   const [editingAssignment, setEditingAssignment] = useState<string | null>(null);
@@ -32,7 +32,7 @@ export function EmployeePayrollComponentsDialog({ employee, open, onOpenChange, 
 
   useEffect(() => {
     if (!open) {
-      setComponentId(""); setAmountOverride(""); setEffectiveFrom(new Date().toISOString().slice(0, 10));
+      setComponentId(""); setAmountOverride(""); setEffectiveFrom(localIsoDate());
       setEffectiveTo(""); setActive(true); setEditingAssignment(null);
     }
   }, [open]);

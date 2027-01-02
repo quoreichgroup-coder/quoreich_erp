@@ -2,6 +2,7 @@
 // Kept side-effect free (no Deno.serve, no env reads) on purpose.
 
 import { type ImportNumberFormat, normalizeImportDecimal } from "../_shared/import-numbers.ts";
+import { blank, completeAmounts, importDate, type Party, resolveParty, unsupportedColumns } from "./rows.ts";
 
 export type EntityType =
   | "customers"
@@ -19,13 +20,13 @@ export const requiredFields: Record<EntityType, string[]> = {
 };
 
 // SECURITY: explicit allowlist of columns importable per entity.
-// Any field not in this list is dropped before insert so that a caller cannot
-// override sensitive fields (status, approval_status, amount_paid, credit_limit, …)
-// by submitting extra CSV columns.
+// Any other non-empty field makes the row refused (never silently ignored), so a
+// caller cannot override sensitive fields (status, approval_status, amount_paid,
+// credit_limit, …) by submitting extra CSV columns.
 export const allowedFields: Record<EntityType, string[]> = {
   customers: ["name", "email", "phone", "address", "tax_id", "currency", "payment_terms"],
   suppliers: ["name", "email", "phone", "address", "tax_id", "currency", "payment_terms"],
-  gl_accounts: ["code", "name", "account_type", "parent_code", "currency", "is_active"],
+  gl_accounts: ["code", "name", "account_type", "is_active"],
   ar_invoices: [
     "invoice_number", "customer_id", "invoice_date", "due_date",
     "subtotal", "tax_amount", "total", "currency",
@@ -75,7 +76,8 @@ export function normalizeRow(entity: EntityType, raw: Record<string, unknown>, f
 
   const invoice = entity === "ar_invoices" || entity === "ap_invoices";
   const { missing } = validateRow(entity, raw);
-  const errors = missing.length ? ["Missing required field(s): " + missing.join(", ")] : [];
+  const errors = unsupportedColumns(entity, raw, allowed);
+  if (missing.length) errors.push("Champ(s) requis manquant(s) : " + missing.join(", "));
   for (const field of numericFields[entity] ?? []) {
     if (missing.includes(field)) continue;
     try {
@@ -91,15 +93,40 @@ export function normalizeRow(entity: EntityType, raw: Record<string, unknown>, f
       errors.push(field + " — " + error.message);
     }
   }
+  if (invoice) {
+    for (const field of ["invoice_date", "due_date"]) {
+      if (missing.includes(field)) continue;
+      if (field === "invoice_date" && blank(r[field])) {
+        delete r[field];
+        continue;
+      }
+      try {
+        r[field] = importDate(r[field], format);
+      } catch (error) {
+        errors.push(field + " — " + (error as Error).message);
+      }
+    }
+    if (!errors.length) {
+      const inconsistent = completeAmounts(r);
+      if (inconsistent) errors.push(inconsistent);
+    }
+  }
   if (errors.length) throw new ImportRowError(errors.join(" ; "));
 
-  if (invoice) {
-    r.subtotal ??= r.total;
+  if (blank(r.currency)) delete r.currency;
+  else if (invoice) {
+    // Montants du fichier exprimés dans cette devise : la base les convertit au cours du jour de la facture.
+    r.fx_subtotal = r.subtotal;
+    if (r.tax_amount !== undefined) r.fx_tax_amount = r.tax_amount;
   }
   return r;
 }
 
-export function prepareImportRows(entity: EntityType, rows: unknown[], format?: ImportNumberFormat) {
+/** Colonne du tiers d'une facture ; null pour les autres entités. */
+export const partyField = (entity: EntityType) =>
+  entity === "ar_invoices" ? "customer_id" : entity === "ap_invoices" ? "supplier_id" : null;
+
+export function prepareImportRows(entity: EntityType, rows: unknown[], format?: ImportNumberFormat, parties: Party[] = []) {
   const errors: { row: number; message: string }[] = [];
   const validRows: Record<string, unknown>[] = [];
   rows.forEach((raw, idx) => {
@@ -108,7 +135,14 @@ export function prepareImportRows(entity: EntityType, rows: unknown[], format?: 
       return;
     }
     try {
-      validRows.push(normalizeRow(entity, raw as Record<string, unknown>, format));
+      const row = normalizeRow(entity, raw as Record<string, unknown>, format);
+      const field = partyField(entity);
+      if (field) {
+        const found = resolveParty(row[field], parties);
+        if ("error" in found) throw new ImportRowError(field + " — " + found.error);
+        row[field] = found.id;
+      }
+      validRows.push(row);
     } catch (error) {
       if (!(error instanceof ImportRowError)) throw error;
       errors.push({ row: idx + 1, message: error.message });

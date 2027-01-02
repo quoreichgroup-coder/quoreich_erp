@@ -23,7 +23,7 @@ vi.mock("@/hooks/use-hr-data", () => ({
     { id: "runDraft", period: "2041-02", status: "draft", net_total: 0, payroll_currency_code: "XOF" }] }),
 }));
 vi.mock("@/hooks/use-treasury-accounts", () => ({
-  useTreasuryAccounts: () => ({ data: [{ id: "b1", name: "Banque paie", currency: "XOF", account_type: "bank", is_active: true },
+  useTreasuryAccountChoices: () => ({ data: [{ id: "b1", name: "Banque paie", currency: "XOF", account_type: "bank", is_active: true },
     { id: "c1", name: "Caisse siège", currency: "XOF", account_type: "cash", is_active: true }] }),
 }));
 vi.mock("@/components/PageShell", () => ({ PageShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));

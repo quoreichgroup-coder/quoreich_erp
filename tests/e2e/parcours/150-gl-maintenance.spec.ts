@@ -163,7 +163,7 @@ test("GL + Maintenance : comptes, ordre, pièces, temps, journal et concordance"
     d = page.getByRole("dialog");
     await d.getByRole("button", { name: "Ajouter une opération" }).click();
     await d.getByLabel("Opération 1").fill("Remplacer le roulement");
-    await d.getByLabel("Heures prévues 1").fill("2");
+    await d.getByLabel("Heures prévues 1", { exact: true }).fill("2");
     await d.getByLabel("Poste de travail 1").selectOption({ label: await d.getByLabel("Poste de travail 1").locator("option", { hasText: poste }).innerText() });
     await d.getByRole("tab", { name: /^Composants/ }).click();
     await d.getByRole("button", { name: "Ajouter une pièce" }).click();

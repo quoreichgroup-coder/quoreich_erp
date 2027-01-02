@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { moduleCan, useMyAccess } from "@/hooks/use-my-access";
 import { supabase } from "@/integrations/supabase/client";
@@ -592,9 +593,15 @@ export function useTenantFiscalYearStart() {
     enabled: !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) {
-        const context = await apiGet<{ fiscal_year_start?: number | null }>("/api/v1/hr/company-context");
-        return Number(context.fiscal_year_start) || 1;
+        const context = await apiGet<{ fiscal_year_start?: number | null; fiscal_year_from?: string | null }>("/api/v1/hr/company-context");
+        return Number(context.fiscal_year_from?.slice(5, 7)) || Number(context.fiscal_year_start) || 1;
       }
+      // Le calendrier fiscal prime sur le mois d'ouverture de la fiche société.
+      const today = localIsoDate();
+      const year = await (supabase as any).from("fiscal_years").select("start_date").eq("tenant_id", tenantId!).lte("start_date", today).gte("end_date", today).limit(1);
+      if (year.error) throw year.error;
+      const month = Number(year.data?.[0]?.start_date?.slice(5, 7));
+      if (month) return month;
       const { data, error } = await supabase.from("tenants").select("fiscal_year_start").eq("id", tenantId!).single();
       if (error) throw error;
       return Number(data.fiscal_year_start) || 1;
@@ -1050,7 +1057,7 @@ export function usePayrollKpis() {
     ]);
   };
   const active = employees.filter((e) => e.status === "active");
-  const currentPeriod = new Date().toISOString().slice(0, 7);
+  const currentPeriod = localIsoDate().slice(0, 7);
   const currency = settingsQuery.data?.currency_code ?? tenantCurrency.data ?? undefined;
   const ytdGross = sumPostedPayrollGrossForFiscalYear(runs, currentPeriod, fiscalStart.data ?? 1, currency);
   const last = runs[0];

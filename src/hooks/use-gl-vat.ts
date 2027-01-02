@@ -134,7 +134,7 @@ export function recheckVatReturn(id: string): Promise<VatRecheck> {
 
 /** Période proposée : le mois précédent, du premier au dernier jour (AAAA-MM-JJ). */
 export function previousMonth(today = new Date()): { from: string; to: string } {
-  const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
-  const last = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
+  const first = new Date(Date.UTC(today.getFullYear(), today.getMonth() - 1, 1));
+  const last = new Date(Date.UTC(today.getFullYear(), today.getMonth(), 0));
   return { from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
 }

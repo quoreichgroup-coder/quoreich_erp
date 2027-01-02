@@ -122,7 +122,7 @@ test("maintenance corrective : anomalie, ordre, pièces, temps, clôture techniq
   d = page.getByRole("dialog");
   await d.getByRole("button", { name: "Ajouter une opération" }).click();
   await d.getByLabel("Opération 1").fill("Remplacer le joint");
-  await d.getByLabel("Heures prévues 1").fill("2");
+  await d.getByLabel("Heures prévues 1", { exact: true }).fill("2");
   await d.getByRole("tab", { name: /^Composants/ }).click();
   await d.getByRole("button", { name: "Ajouter une pièce" }).click();
   await d.getByLabel("Article 1").selectOption({ label: await d.getByLabel("Article 1").locator("option", { hasText: piece }).innerText() });

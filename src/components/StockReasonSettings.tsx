@@ -69,7 +69,7 @@ export function StockReasonSettings({ disabled }: { disabled: boolean }) {
     <CardContent className="space-y-4">
       {reasons.isError && <Alert variant="destructive"><AlertDescription>{reasons.error.message}</AlertDescription></Alert>}
       {reasons.isSuccess && !rows.length && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
-      {rows.length > 0 && <div className="overflow-x-auto"><Table>
+      {rows.length > 0 && <div className="overflow-x-auto"><Table aria-label={t("title")}>
         <TableHeader><TableRow>{["code", "label", "direction", "account", "section", "status"].map((k) => <TableHead key={k} className="text-xs">{t(k)}</TableHead>)}
           <TableHead><span className="sr-only">{t("edit")}</span></TableHead></TableRow></TableHeader>
         <TableBody>{rows.map((r) => <TableRow key={r.id}>

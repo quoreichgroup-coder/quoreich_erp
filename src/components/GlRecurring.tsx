@@ -16,11 +16,11 @@ import {
 import { FREQUENCY_LABELS, lineIssues, reversalDate, upcomingDates, type Frequency, type RecurringLine } from "@/lib/gl-recurring";
 
 import { tr } from "@/i18n";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { lazyValue } from "@/i18n/lazy-value";
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
 const dateFr = (iso: string | null) => formatDate(iso);
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const num = (s: string) => Number(String(s).replace(/\s/g, "").replace(",", ".")) || 0;
 const ACTION: Record<RecurringResult["action"], { status: string; label: string }> = lazyValue(() => ({
   generate: { status: "info", label: tr("gl:recurring.ecriture") },

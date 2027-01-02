@@ -37,6 +37,21 @@ class ModuleAccessPolicyTest {
   }
 
   @Test
+  void settlementScreensChooseAnAccountWithoutReadingTreasury() {
+    String choices = "/api/v1/treasury/accounts/choices", full = "/api/v1/treasury/accounts";
+    for (String right : List.of("ap.pay", "ar.receipt", "ar.refund", "expenses.pay", "assets.dispose", "hr.payroll_payment")) {
+      assertThat(allowed(choices, choices, "GET", right)).as(right).isTrue();
+      assertThat(allowed(full, full, "GET", right)).as(right).isFalse();
+    }
+    assertThat(allowed(choices, choices, "GET", "crm.view")).isFalse();
+    assertThat(allowed("/api/v1/ap/suppliers/choices", "/api/v1/ap/suppliers/choices", "GET", "maintenance.plan")).isTrue();
+    assertThat(allowed("/api/v1/ap/suppliers", "/api/v1/ap/suppliers", "GET", "maintenance.plan")).isFalse();
+    assertThat(allowed("/api/v1/projects/choices", "/api/v1/projects/choices", "GET", "expenses.submit")).isTrue();
+    assertThat(allowed("/api/v1/projects", "/api/v1/projects", "GET", "expenses.submit")).isFalse();
+    assertThat(allowed("/api/v1/gl/company", "/api/v1/gl/company", "GET", "crm.edit")).isTrue();
+  }
+
+  @Test
   void dynamicReferencesStayConstrainedToTheExplicitKind() {
     assertThat(allowed("/api/v1/ar/settings/payment-terms", "/api/v1/ar/settings/{kind}", "GET", "sales.create_order")).isTrue();
     assertThat(allowed("/api/v1/ar/settings/general", "/api/v1/ar/settings/{kind}", "GET", "sales.create_order")).isFalse();

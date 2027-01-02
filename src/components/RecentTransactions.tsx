@@ -59,7 +59,7 @@ export function RecentTransactions() {
                   <tr key={entry.id} className="border-b border-border/50 last:border-0 hover:bg-muted/30 transition-colors">
                     <td className="py-2.5 px-4 text-muted-foreground tabular-nums text-xs whitespace-nowrap">{formatDate(entry.entry_date)}</td>
                     <td className="py-2.5 px-4 text-muted-foreground text-xs font-mono">{entry.entry_number.slice(0, 20)}</td>
-                    <td className="py-2.5 px-4 text-card-foreground font-medium text-xs truncate max-w-[200px]">{entry.description || sourceLabel(entry.source)}</td>
+                    <td title={entry.description || sourceLabel(entry.source)} className="py-2.5 px-4 text-card-foreground font-medium text-xs truncate max-w-[200px]">{entry.description || sourceLabel(entry.source)}</td>
                     <td className="py-2.5 px-4 text-right text-card-foreground tabular-nums text-xs whitespace-nowrap">{fmt(totalDebit)}</td>
                     <td className="py-2.5 px-4 text-right text-success font-medium tabular-nums text-xs whitespace-nowrap">{fmt(totalCredit)}</td>
                     <td className="py-2.5 px-4 text-center">

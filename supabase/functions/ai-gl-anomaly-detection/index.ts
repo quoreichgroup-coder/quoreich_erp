@@ -4,6 +4,10 @@
 // Persists each run into ai_analysis_history.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { chatCompletion, readAiConfig, toolArguments } from "../_shared/ai-provider.ts";
+import { AI_REFUSED, mayRunAi } from "../_shared/ai-access.ts";
+
+// Écritures analysées au plus ; le résultat dit combien la période en compte (même limite que sur site).
+const ENTRY_LIMIT = 150;
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -39,6 +43,8 @@ Deno.serve(async (req) => {
 
     let tenantId: string | null = null;
     let userId: string | null = null;
+    // Données lues avec le jeton de la personne (RLS) ; la clé de service ne lit que pour le planificateur.
+    let reader = createClient(supabaseUrl, serviceKey);
 
     if (isService && body.tenant_id) {
       tenantId = body.tenant_id;
@@ -56,6 +62,12 @@ Deno.serve(async (req) => {
       // Par la fonction de contrôle, pas par le profil : elle ne rend rien tant que le second facteur dû n'est pas donné (V701).
       const { data: tenant } = await supaUser.rpc("get_user_tenant_id", { _user_id: user.id });
       tenantId = tenant ?? null;
+      if (tenantId && !(await mayRunAi(supaUser))) {
+        return new Response(JSON.stringify({ error: AI_REFUSED }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      reader = supaUser;
     }
 
     if (!tenantId) {
@@ -67,16 +79,17 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, serviceKey);
     const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 
-    const { data: entries } = await supabase
+    const { data: entries, error: entriesError, count } = await reader
       .from("journal_entries")
       .select(`
         id, entry_number, entry_date, description, source, status,
         journal_lines(id, debit, credit, description, account_id, gl_accounts(code, name))
-      `)
+      `, { count: "exact" })
       .eq("tenant_id", tenantId)
       .gte("entry_date", since)
-      .order("entry_date", { ascending: false })
-      .limit(150);
+      .order("entry_date", { ascending: false }).order("id")
+      .limit(ENTRY_LIMIT);
+    if (entriesError) throw entriesError;
 
     type Line = { id: string; debit: number; credit: number; description: string | null;
       account_id: string; gl_accounts: { code: string; name: string } | null };
@@ -106,8 +119,9 @@ Deno.serve(async (req) => {
       };
     });
 
+    const total = count ?? compact.length;
     if (compact.length === 0) {
-      const empty = { anomalies: [], summary: "Aucune écriture sur la période.", total_reviewed: 0 };
+      const empty = { anomalies: [], summary: "Aucune écriture sur la période.", total_reviewed: 0, total_entries: 0 };
       await supabase.from("ai_analysis_history").insert({
         tenant_id: tenantId,
         analysis_type: "gl_anomaly_detection",
@@ -136,7 +150,7 @@ Deno.serve(async (req) => {
           },
           {
             role: "user",
-            content: `Voici ${compact.length} écritures récentes:\n${JSON.stringify(compact)}\n\nIdentifie au maximum 10 anomalies réelles. Si rien d'anormal, retourne un tableau vide.`,
+            content: `Voici les ${compact.length} écritures les plus récentes, sur ${total} depuis le ${since}:\n${JSON.stringify(compact)}\n\nIdentifie au maximum 10 anomalies réelles. Si rien d'anormal, retourne un tableau vide.`,
           },
         ],
         tools: [{
@@ -180,7 +194,7 @@ Deno.serve(async (req) => {
         status: "error",
         params: { days },
         result: {},
-        inputs: { total_entries: compact.length, since },
+        inputs: { total_entries: total, reviewed: compact.length, since },
         error_message: errMsg,
         duration_ms: Date.now() - startedAt,
         created_by: userId,
@@ -216,6 +230,7 @@ Deno.serve(async (req) => {
       anomalies: enrichedAnomalies,
       summary: parsed.summary ?? "",
       total_reviewed: compact.length,
+      total_entries: total,
     };
 
     await supabase.from("ai_analysis_history").insert({
@@ -225,7 +240,7 @@ Deno.serve(async (req) => {
       status: "success",
       params: { days },
       result: payload,
-      inputs: { total_entries: compact.length, since },
+      inputs: { total_entries: total, reviewed: compact.length, since },
       duration_ms: Date.now() - startedAt,
       created_by: userId,
     });

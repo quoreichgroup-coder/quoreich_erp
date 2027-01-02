@@ -1,3 +1,4 @@
+import { tr } from "@/i18n";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -5,6 +6,10 @@ import { Input } from "@/components/ui/input";
 import { LedgerList, quantity, text } from "@/components/ledger-grid";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { StockTrackingChoice } from "@/components/StockTrackingChoice";
+import { NO_TRACKING, trackingIssue } from "@/lib/stock-tracking";
+import { useTrackedStock } from "@/hooks/use-stock-batches";
+import { useInventoryItemCatalog } from "@/hooks/use-inventory-data";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useChangeStockType, useStockTypePostings, useStockTypes, type StockType, type StockTypeRow } from "@/hooks/use-stock-types";
 
@@ -48,12 +53,12 @@ export function StockTypesPanel() {
           text("reason", t("reason"), (p) => p.reason, { wide: true }),
         ]} />
       </div>
-      {target && <ChangeDialog row={target} onClose={() => setTarget(null)} />}
+      {target && <ChangeDialog row={target} canScrap={access?.permissions.includes("inventory.adjust") ?? false} onClose={() => setTarget(null)} />}
     </div>
   );
 }
 
-function ChangeDialog({ row, onClose }: { row: StockTypeRow; onClose: () => void }) {
+function ChangeDialog({ row, canScrap, onClose }: { row: StockTypeRow; canScrap: boolean; onClose: () => void }) {
   const { t } = useTranslation("common", { keyPrefix: "inventoryStockTypes" });
   const change = useChangeStockType();
   const [from, setFrom] = useState<StockType>(Number(row.quality_qty) > 0 ? "quality" : Number(row.blocked_qty) > 0 ? "blocked" : "unrestricted");
@@ -63,7 +68,13 @@ function ChangeDialog({ row, onClose }: { row: StockTypeRow; onClose: () => void
   const available = Number(from === "quality" ? row.quality_qty : from === "blocked" ? row.blocked_qty : row.unrestricted_qty);
   const qty = Number(quantity.replace(",", "."));
   const targets: (StockType | "scrapped")[] = [...TYPES.filter((x) => x !== from), ...(from === "unrestricted" ? [] : ["scrapped" as const])];
-  const valid = qty > 0 && qty <= available && reason.trim() !== "" && to !== from;
+  // V811 : le rebut peut nommer le lot ou les numéros de série sortis.
+  const items = useInventoryItemCatalog();
+  const [tracking, setTracking] = useState(NO_TRACKING);
+  const tracked = useTrackedStock(to === "scrapped" ? items.data?.find((i) => i.id === row.item_id)?.tracking_mode : null, row.item_id, row.warehouse_id);
+  const chosen = tracked.tracked ? tracking : NO_TRACKING;
+  const issue = trackingIssue(chosen, qty, tracked.batches);
+  const valid = !issue && (to !== "scrapped" || canScrap) && qty > 0 && qty <= available && reason.trim() !== "" && to !== from;
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
       <DialogContent>
@@ -81,8 +92,9 @@ function ChangeDialog({ row, onClose }: { row: StockTypeRow; onClose: () => void
           <div className="space-y-1">
             <Label htmlFor="stock-type-to">{t("to")}</Label>
             <select id="stock-type-to" className={selectClass} value={to} onChange={(e) => setTo(e.target.value as StockType | "scrapped")}>
-              {targets.map((x) => <option key={x} value={x}>{t(`type.${x}`)}</option>)}
+              {targets.map((x) => <option key={x} value={x} disabled={x === "scrapped" && !canScrap}>{t(`type.${x}`)}</option>)}
             </select>
+            {from !== "unrestricted" && !canScrap && <p className="text-xs text-muted-foreground">{t("scrapRight")}</p>}
           </div>
           <div className="space-y-1">
             <Label htmlFor="stock-type-quantity">{t("quantity")}</Label>
@@ -93,10 +105,13 @@ function ChangeDialog({ row, onClose }: { row: StockTypeRow; onClose: () => void
             <Input id="stock-type-reason" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
           </div>
         </div>
+        <StockTrackingChoice id="stock-type" stock={tracked} value={tracking} onChange={setTracking} />
+        {issue && <p className="text-xs text-destructive" role="alert">{tr(`inventory:tracking.${issue.key}`, issue.values)}</p>}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>{t("cancel")}</Button>
           <Button disabled={!valid || change.isPending} onClick={() => change.mutate(
-            { item_id: row.item_id, warehouse_id: row.warehouse_id, quantity: qty, from_type: from, to_type: to, reason: reason.trim() },
+            { item_id: row.item_id, warehouse_id: row.warehouse_id, quantity: qty, from_type: from, to_type: to, reason: reason.trim(),
+              ...(to === "scrapped" ? { batch_id: chosen.batchId || undefined, serial_numbers: chosen.serials } : {}) },
             { onSuccess: onClose })}>{t("confirm")}</Button>
         </DialogFooter>
       </DialogContent>

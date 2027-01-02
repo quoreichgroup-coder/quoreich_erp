@@ -21,6 +21,18 @@ export function splitTtc(ttc: number, rate: number | null | undefined): { net: n
   return { net: round2(ttc - tax), tax };
 }
 
+/** Choix « sans TVA » de la liste des codes : distinct du vide, qui reprend le code de la catégorie. */
+export const NO_TAX = "none";
+/** Code TVA appliqué à une dépense : celui de la ligne, sinon celui de la catégorie ; aucun si la ligne est dite sans TVA. */
+export function effectiveTaxCode(chosen: string, categoryDefault: string | null | undefined): string {
+  return chosen === NO_TAX ? "" : chosen || categoryDefault || "";
+}
+
+/** Décider d'une note : ni son auteur, ni une personne qui l'a modifiée, ni deux fois la même (règle de la base). */
+export function mayDecide(r: { created_by: string | null; edited_by?: string[] | null; approvals: { status: string; decided_by: string | null }[] }, userId: string | undefined): boolean {
+  return !!userId && r.created_by !== userId && !(r.edited_by ?? []).includes(userId) && !r.approvals.some((a) => a.status === "approved" && a.decided_by === userId);
+}
+
 export interface PolicyCategory { id: string; name: string; receipt_required_above: number | null; max_amount_per_line: number | null; is_active: boolean }
 export interface PolicySettings { receipt_required_above: number | null; max_report_amount: number | null; late_submission_days: number | null }
 export interface PolicyLine { expense_date: string; category_id: string | null; amount: number; receipt_ref: string | null; on_rate?: boolean }

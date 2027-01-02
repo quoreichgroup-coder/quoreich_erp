@@ -16,9 +16,11 @@ import { tr } from "@/i18n";
 const grid = "hsl(220, 14%, 88%)";
 const axis = "hsl(220, 10%, 46%)";
 
-type Props = { tenantIds: string[]; months: TrendMonths; onMonthsChange: (m: TrendMonths) => void };
+type Props = { tenantIds: string[]; months: TrendMonths; onMonthsChange: (m: TrendMonths) => void;
+  /** Sociétés de devises différentes : leurs flux ne s'additionnent pas, seule la trésorerie XOF reste tracée. */
+  mixedCurrencies?: boolean };
 
-export function ConsolidatedTrendsCard({ tenantIds, months, onMonthsChange }: Props) {
+export function ConsolidatedTrendsCard({ tenantIds, months, onMonthsChange, mixedCurrencies = false }: Props) {
   useTranslation("pilotage");
   const q = useConsolidatedTrends(tenantIds, months);
   const data = useMemo(() => q.data ?? [], [q.data]);
@@ -50,6 +52,7 @@ export function ConsolidatedTrendsCard({ tenantIds, months, onMonthsChange }: Pr
         </div>
       </CardHeader>
       <CardContent>
+        {mixedCurrencies && <p className="mb-3 text-sm text-muted-foreground" role="status">{tr("pilotage:trends.mixed_currencies")}</p>}
         {data.some((point) => point.cashBalance === null) && (
           <p className="mb-3 text-sm text-muted-foreground" role="status">{tr("pilotage:trends.missing_balance")}</p>
         )}
@@ -79,9 +82,9 @@ export function ConsolidatedTrendsCard({ tenantIds, months, onMonthsChange }: Pr
                 formatter={(v: number) => formatNumber(v, { maximumFractionDigits: 3 })}
               />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Line type="monotone" dataKey="revenue" name={tr("pilotage:trends.revenue")} stroke="hsl(142, 71%, 45%)" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="expenses" name={tr("pilotage:trends.expenses")} stroke="hsl(0, 72%, 51%)" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="netProfit" name={tr("pilotage:trends.net_profit")} stroke="hsl(220, 50%, 22%)" strokeWidth={2} dot={false} />
+              {!mixedCurrencies && <Line type="monotone" dataKey="revenue" name={tr("pilotage:trends.revenue")} stroke="hsl(142, 71%, 45%)" strokeWidth={2} dot={false} />}
+              {!mixedCurrencies && <Line type="monotone" dataKey="expenses" name={tr("pilotage:trends.expenses")} stroke="hsl(0, 72%, 51%)" strokeWidth={2} dot={false} />}
+              {!mixedCurrencies && <Line type="monotone" dataKey="netProfit" name={tr("pilotage:trends.net_profit")} stroke="hsl(220, 50%, 22%)" strokeWidth={2} dot={false} />}
               <Line type="monotone" dataKey="cashBalance" name={tr("pilotage:shared.cash_balance")} stroke="hsl(38, 92%, 50%)" strokeWidth={2} strokeDasharray="4 4" dot={false} />
             </LineChart>
           </ResponsiveContainer>

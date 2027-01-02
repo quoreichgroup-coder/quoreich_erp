@@ -202,6 +202,20 @@
     "state": "State",
     "shown": "10 items shown out of {{count}}."
   },
+  "tracking": {
+    "batch": "Batch issued (optional)",
+    "batch_auto": "Automatic: nearest expiry first",
+    "batch_option": "Batch {{number}}, expiry {{date}}, stock {{qty}}",
+    "batch_option_no_expiry": "Batch {{number}}, no expiry, stock {{qty}}",
+    "serials": "Serial numbers issued (optional)",
+    "serials_auto": "With no choice, the oldest numbers in the warehouse are issued.",
+    "serials_search": "Search a serial number",
+    "serials_none": "No serial number in stock in this warehouse.",
+    "serials_more": "{{n}} more numbers: refine the search.",
+    "serials_chosen": "{{n}} number(s) selected.",
+    "err_batch": "The selected batch only has {{available}} in stock.",
+    "err_serials": "Select as many serial numbers as the quantity ({{chosen}} of {{quantity}}), or none."
+  },
   "transactions": {
     "c_date": "Date",
     "c_type": "Type",

@@ -51,7 +51,7 @@ public class AiController {
   }
 
   @PostMapping("/gl-anomalies")
-  @Operation(operationId = "runGlAnomalyDetection", summary = "Écritures suspectes des derniers jours (30 par défaut)")
+  @Operation(operationId = "runGlAnomalyDetection", summary = "Écritures suspectes des derniers jours (90 par défaut, 150 écritures au plus)")
   public JsonNode anomalies(@RequestBody(required = false) Map<String, Object> b) {
     return analyses.anomalies(b, "manual");
   }

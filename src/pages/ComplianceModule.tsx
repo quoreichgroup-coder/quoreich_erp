@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { Table } from "@/components/ui/table";
 import { PageHeader } from "@/components/PageHeader";
 import { Link } from "react-router-dom";
@@ -13,7 +13,7 @@ import { useControls, useFrameworks, useIssues } from "@/hooks/use-grc";
 import { complianceRate, CONTROL_STATUS, isOverdue, type ControlStatus } from "@/lib/grc";
 
 /* Conformité → Tableau de bord : taux de conformité par référentiel, état des contrôles, constats ouverts, tests à faire. */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 export default function ComplianceModule() {
   const { t } = useTranslation("grc");

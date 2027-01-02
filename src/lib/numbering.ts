@@ -15,6 +15,8 @@ export interface NumberingSeries {
   format: string;
   reset_frequency: ResetFrequency;
   next_number: number;
+  /** Prochain numéro selon la remise à zéro choisie (V816), calculé par la base. */
+  next_by_reset?: Partial<Record<ResetFrequency, number>>;
 }
 
 export const RESET_FREQUENCIES: ResetFrequency[] = ["never", "yearly", "monthly"];
@@ -22,15 +24,15 @@ export const RESET_FREQUENCIES: ResetFrequency[] = ["never", "yearly", "monthly"
 /** Clé du message (settings:numbering.issues.*) quand la base refuserait la série. */
 export type SeriesIssue = "required" | "hash" | "year" | "month";
 
-/** Numéro que la base attribuera : jetons PREFIX, YYYY, YY, MM, puis la suite de # complétée par des zéros. */
+/** Numéro que la base attribuera : jetons YYYY, YY, MM, suite de # complétée par des zéros, puis PREFIX en dernier. */
 export function previewNumber(prefix: string, format: string, next: number, date = new Date()): string {
   const yyyy = String(date.getFullYear());
   const mm = String(date.getMonth() + 1).padStart(2, "0");
-  let out = format.split("PREFIX").join(prefix.replace(/-+$/, ""));
-  out = out.split("YYYY").join(yyyy).split("YY").join(yyyy.slice(2)).split("MM").join(mm);
+  let out = format.split("YYYY").join(yyyy).split("YY").join(yyyy.slice(2)).split("MM").join(mm);
   const hashes = out.match(/#+/);
   const n = String(Math.max(1, Math.trunc(next)));
-  return hashes ? out.replace(/#+/, n.padStart(hashes[0].length, "0")) : out + n;
+  out = hashes ? out.replace(/#+/, n.padStart(hashes[0].length, "0")) : out + n;
+  return out.split("PREFIX").join(prefix.replace(/-+$/, ""));
 }
 
 /** Motif de refus de la série, ou null si la base l'acceptera. */

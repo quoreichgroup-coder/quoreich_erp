@@ -2,10 +2,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/maintenance/MaintenanceCommon";
 import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms";
-import { useSuppliers } from "@/hooks/use-ap-data";
+import { useSupplierChoices } from "@/hooks/use-ap-data";
 import { useAnalyticsSetup } from "@/hooks/use-analytics-setup";
 import { parseAmount, type MaintenanceBomLine, type MaintenanceOrderService, type MaintenanceSetup } from "@/lib/maintenance";
 
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { tr } from "@/i18n";
 /**
  * Prestations externes d'un ordre (V268) : description, fournisseur facultatif, quantité, coût unitaire estimé. Une
@@ -14,7 +15,8 @@ import { tr } from "@/i18n";
 export function ServicesDialog({ services, busy, onClose, onSubmit }: {
   services: MaintenanceOrderService[]; busy: boolean; onClose: () => void; onSubmit: (d: Record<string, unknown>) => void;
 }) {
-  const suppliers = useSuppliers();
+  const currency = useTenantCurrency();
+  const suppliers = useSupplierChoices();
   const [rows, setRows] = useState(services.map((s) => ({ id: s.id as string | undefined, description: s.description,
     supplier: s.supplier_id ?? "", quantity: String(s.quantity), cost: String(s.estimated_unit_cost) })));
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -28,7 +30,7 @@ export function ServicesDialog({ services, busy, onClose, onSubmit }: {
         options={(suppliers.data ?? []).map((s) => ({ value: s.id, label: s.name }))} />
       <div className="grid gap-2 sm:grid-cols-[6rem_10rem_auto] sm:items-end">
         <TextField id={`eam-svc-qty-${i}`} label={tr("maintenance:services_bom.quantite")} value={r.quantity} onChange={(v) => set(i, { quantity: v })} />
-        <TextField id={`eam-svc-cost-${i}`} label={tr("maintenance:services_bom.cout_unitaire_estime_xof")} value={r.cost} onChange={(v) => set(i, { cost: v })} />
+        <TextField id={`eam-svc-cost-${i}`} label={tr("maintenance:services_bom.cout_unitaire_estime_xof", { currency })} value={r.cost} onChange={(v) => set(i, { cost: v })} />
         <Button size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>{tr("maintenance:services_bom.retirer")}</Button>
       </div>
     </div>)}

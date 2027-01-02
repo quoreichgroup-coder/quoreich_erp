@@ -66,7 +66,7 @@ class PilotageAdminApiIT {
   @Test
   @DisplayName("tableaux de bord de la société, échéanciers, consolidation par la liste fermée")
   void pilotage() throws Exception {
-    long facturesA = Long.parseLong(PostgresFixture.textAsAdmin(DATABASE, "SELECT count(*)::text FROM ar_invoices WHERE tenant_id = '" + A + "'"));
+    long facturesA = Long.parseLong(PostgresFixture.textAsAdmin(DATABASE, "SELECT count(*)::text FROM ar_invoices WHERE status NOT IN ('draft', 'cancelled') AND tenant_id = '" + A + "'"));
     JsonNode tableau = json.readTree(mvc.perform(get("/api/v1/pilotage/dashboard").with(as(ADMIN))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
     long factures = 0;
     java.math.BigDecimal total = java.math.BigDecimal.ZERO;
@@ -75,7 +75,7 @@ class PilotageAdminApiIT {
       total = total.add(l.get("total").decimalValue());
     }
     assertThat(factures).isEqualTo(facturesA);
-    assertThat(total).isEqualByComparingTo(PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(sum(total),0)::text FROM ar_invoices WHERE tenant_id = '" + A + "'"));
+    assertThat(total).isEqualByComparingTo(PostgresFixture.textAsAdmin(DATABASE, "SELECT coalesce(sum(total),0)::text FROM ar_invoices WHERE status NOT IN ('draft', 'cancelled') AND tenant_id = '" + A + "'"));
     mvc.perform(get("/api/v1/pilotage/cfo").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$.banks").isArray())
         .andExpect(jsonPath("$.draftReconciliations").isNumber());
     mvc.perform(get("/api/v1/pilotage/overdue/ar").param("ascending", "false").with(as(ADMIN))).andExpect(status().isOk());
@@ -97,12 +97,13 @@ class PilotageAdminApiIT {
     String code = envoyer("POST", "/api/v1/admin/invitations", "{\"validDays\":3,\"note\":\"Comptable\"}", 200).get("code").asString();
     mvc.perform(get("/api/v1/admin/invitations").with(as(ADMIN))).andExpect(status().isOk()).andExpect(jsonPath("$[?(@.code == '" + code + "')]").isNotEmpty());
 
-    JsonNode r = envoyer("POST", "/api/v1/import", "{\"entity\":\"customers\",\"rows\":[{\"name\":\"Import API SARL\",\"email\":\"x@y.bf\",\"credit_limit\":999999,\"tenant_id\":\""
+    JsonNode r = envoyer("POST", "/api/v1/import", "{\"entity\":\"customers\",\"rows\":[{\"name\":\"Import API SARL\",\"email\":\"x@y.bf\"},{\"name\":\"Import falsifié\",\"credit_limit\":999999,\"tenant_id\":\""
         + PostgresFixture.BETA_TENANT + "\"},{\"email\":\"sans-nom@y.bf\"}]}", 200);
     assertThat(r.get("inserted").asInt()).isEqualTo(1);
-    assertThat(r.get("skipped").asInt()).isEqualTo(1);
+    assertThat(r.get("skipped").asInt()).isEqualTo(2);
+    assertThat(r.get("errors").get(0).get("message").asString()).as("colonne hors liste refusée, jamais ignorée").contains("credit_limit", "tenant_id");
     assertThat(PostgresFixture.textAsAdmin(DATABASE, "SELECT tenant_id::text || ' ' || COALESCE(credit_limit, 0)::text FROM customers WHERE name = 'Import API SARL'"))
-        .as("société imposée par le serveur, colonne hors liste ignorée").startsWith(A + " ").doesNotContain("999999");
+        .as("société imposée par le serveur").startsWith(A + " ").doesNotContain("999999");
     envoyer("POST", "/api/v1/import", "{\"entity\":\"profiles\",\"rows\":[]}", 400);
   }
 

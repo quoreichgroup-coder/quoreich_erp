@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Section } from "@/components/maintenance/common/lines";
@@ -6,6 +7,7 @@ import { FormDialog, TextField } from "@/components/maintenance/MaintenanceForms
 import { useMaintenanceRead, useMaintenanceRun } from "@/hooks/use-maintenance";
 import { CRITICALITY_LABEL, criticalityLabel, LEVEL_LABEL, parseAmount, personName, type Consequence, type Criticality, type MaintenanceEquipmentDetail } from "@/lib/maintenance";
 import { CONSEQUENCES, criticalityOf, LEVELS, type ReliabilitySettings } from "@/lib/maintenance-reliability";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { tr } from "@/i18n";
 
 const t = (key: string, values?: Record<string, unknown>) => tr(`maintenance:reliability.${key}`, values);
@@ -67,14 +69,15 @@ function AssessDialog({ settings, detail, busy, onClose, onSubmit }: {
 function ValueDialog({ value, on, busy, onClose, onSubmit }: {
   value: number | null; on: string; busy: boolean; onClose: () => void; onSubmit: (data: Record<string, unknown>) => void;
 }) {
-  const today = new Date().toISOString().slice(0, 10);
+  const currency = useTenantCurrency();
+  const today = localIsoDate();
   const [text, setText] = useState(value == null ? "" : String(value).replace(".", ","));
   const [date, setDate] = useState(on || today);
   const amount = parseAmount(text), empty = text.trim() === "";
   return <FormDialog title={t("replacement_value")} busy={busy} canSubmit={empty ? value !== null : amount !== null && amount > 0 && date !== "" && date <= today} onClose={onClose}
     onSubmit={() => onSubmit(empty ? { value: null } : { value: amount, value_on: date })}>
     <p className="text-sm text-muted-foreground">{t("value_help")}</p>
-    <TextField id="eam-replacement-value" label={t("value_field")} value={text} onChange={setText} />
+    <TextField id="eam-replacement-value" label={t("value_field", { currency })} value={text} onChange={setText} />
     <TextField id="eam-replacement-date" label={t("value_date")} type="date" value={date} onChange={setDate} disabled={empty} />
   </FormDialog>;
 }

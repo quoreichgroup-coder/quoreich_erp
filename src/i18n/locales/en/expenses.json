@@ -261,6 +261,7 @@
     "cancel_reason_prompt": "Reason for cancellation",
     "cancel_report": "Cancel report",
     "you_are_author": " · you are the author",
+    "you_edited": " · you edited this report",
     "approve": "Approve",
     "reject_reason_prompt": "Reason for rejection (required)",
     "reject": "Reject",

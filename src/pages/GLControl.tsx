@@ -26,7 +26,7 @@ import { useCurrentFiscalYear } from "@/components/FiscalYearLabel";
 import { useAdoptLedgerEntries } from "@/hooks/use-treasury-accounts";
 import { appConfirm } from "@/lib/app-dialogs";
 import { tr } from "@/i18n";
-import { formatDateTime, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDateTime, formatNumber } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { lazyValue } from "@/i18n/lazy-value";
 import {
@@ -39,7 +39,7 @@ import {
  * piste d'audit, périodes et simulateur d'écriture. Plus aucune donnée de démonstration.
  */
 const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 /** Début de l'exercice en cours de la société ; à défaut d'exercice ouvert, de l'année civile. */
 const useYearStart = () => useCurrentFiscalYear()?.start_date ?? `${new Date().getFullYear()}-01-01`;
 const SEVERITY: Record<string, [string, string]> = lazyValue(() => ({ critical: ["error", tr("gl:control.critique")], warning: ["warning", tr("gl:control.a_examiner")], info: ["info", tr("gl:control.information")] }));

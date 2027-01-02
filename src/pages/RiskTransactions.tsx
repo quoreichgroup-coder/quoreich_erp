@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/PageHeader";
@@ -17,11 +18,11 @@ import {
   useAssessRisk, useControls, useGrcPerms, useLinkRiskControl, useRiskActions, useRiskAssessments, useRiskCategories, useRiskControlLinks, useRisks,
   useRiskSettings, useSaveRisk, useSaveRiskAction, useSetRiskStatus, type Risk,
 } from "@/hooks/use-grc";
-import { useProjects } from "@/hooks/use-projects";
+import { useProjectChoices } from "@/hooks/use-projects";
 import { CONTROL_STATUS, isOverdue, RISK_STATUS, TREATMENT, type RiskSettings, type Treatment } from "@/lib/grc";
 
 /* Risques → Transactions : registre (création, évaluation datée, traitement, actions, contrôles qui le couvrent), actions, historique des évaluations. */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const sel = "h-8 rounded-md border border-input bg-background px-2 text-xs";
 
 function nextCode(risks: Risk[]) {
@@ -32,7 +33,7 @@ function nextCode(risks: Risk[]) {
 function RiskDialog({ risk, risks, onClose }: { risk: Risk | null; risks: Risk[]; onClose: () => void }) {
   const { t } = useTranslation("grc");
   const { data: categories = [] } = useRiskCategories();
-  const { data: projects = [] } = useProjects();
+  const { data: projects = [] } = useProjectChoices();
   const save = useSaveRisk();
   const [f, setF] = useState({ risk_code: risk?.risk_code ?? nextCode(risks), title: risk?.title ?? "", description: risk?.description ?? "", category_id: risk?.category_id ?? "",
     owner: risk?.owner ?? "", mitigation_plan: risk?.mitigation_plan ?? "", review_date: risk?.review_date ?? "", project_id: risk?.project_id ?? "" });
@@ -95,8 +96,10 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
   const { data: links = [] } = useRiskControlLinks();
   const { data: controls = [] } = useControls();
   const assess = useAssessRisk(), setStatus = useSetRiskStatus(), saveAction = useSaveRiskAction(), link = useLinkRiskControl();
-  const [a, setA] = useState({ l: String(risk.likelihood), i: String(risk.impact), rl: risk.residual_likelihood ? String(risk.residual_likelihood) : "",
-    ri: risk.residual_impact ? String(risk.residual_impact) : "", notes: "" });
+  // Une cotation hors de l'échelle actuelle n'est pas proposée : elle est à redonner.
+  const inScale = (n: number | null) => (n && n <= settings.scale_max ? String(n) : "");
+  const [a, setA] = useState({ l: inScale(risk.likelihood), i: inScale(risk.impact), rl: inScale(risk.residual_likelihood), ri: inScale(risk.residual_impact), notes: "" });
+  const halfResidual = Boolean(a.rl) !== Boolean(a.ri);
   const [st, setSt] = useState({ status: "treating", treatment: (risk.treatment ?? "reduce") as Treatment, reason: "" });
   const [act, setAct] = useState({ title: "", owner: "", due: "" });
   const [ctl, setCtl] = useState("");
@@ -123,8 +126,9 @@ function RiskView({ risk, settings, onClose, onEdit }: { risk: Risk; settings: R
             <Scale id="as-ri" label={t("risk.residual_impact")} value={a.ri} onChange={(v) => setA({ ...a, ri: v })} max={settings.scale_max} />
             <div className="space-y-1"><label htmlFor="as-notes" className="text-[11px] text-muted-foreground">{t("shared.comment")}</label>
               <Input id="as-notes" className="h-8 text-xs" value={a.notes} onChange={(e) => setA({ ...a, notes: e.target.value })} /></div>
-            <Button size="sm" disabled={!a.l || !a.i || assess.isPending} onClick={() => assess.mutate({ risk: risk.id, likelihood: Number(a.l), impact: Number(a.i),
+            <Button size="sm" disabled={!a.l || !a.i || halfResidual || assess.isPending} onClick={() => assess.mutate({ risk: risk.id, likelihood: Number(a.l), impact: Number(a.i),
               residual_likelihood: a.rl ? Number(a.rl) : null, residual_impact: a.ri ? Number(a.ri) : null, notes: a.notes })}>{t("risk.assess")}</Button>
+            {halfResidual && <p className="col-span-full text-[11px] text-warning">{t("risk.residual_both")}</p>}
           </section>
         )}
         {perms.risksManage && (

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { allPages } from "@/lib/all-pages";
+import { allPages, readAll } from "@/lib/all-pages";
 
 describe("allPages", () => {
   const source = Array.from({ length: 2300 }, (_, i) => i);
@@ -19,5 +19,35 @@ describe("allPages", () => {
   it("propage l'erreur d'une page au lieu de rendre une liste tronquée", async () => {
     const page = async (from: number) => (from === 0 ? { data: source.slice(0, 1000), error: null } : { data: null, error: new Error("coupure") });
     await expect(allPages<number>(page)).rejects.toThrow("coupure");
+  });
+});
+
+describe("readAll", () => {
+  const source = Array.from({ length: 1500 }, (_, i) => ({ id: i }));
+  const builder = (fail = false) => {
+    const orders: string[] = [];
+    let window: [number, number] = [0, 0];
+    const q = {
+      orders,
+      order: (k: string) => { orders.push(k); return q; },
+      range: (a: number, b: number) => { window = [a, b]; return q; },
+      then: (ok: (v: unknown) => unknown) => Promise.resolve(fail ? { data: null, error: new Error("refus") } : { data: source.slice(window[0], window[1] + 1), error: null }).then(ok),
+    };
+    return q;
+  };
+
+  it("lit toutes les pages et finit l'ordre par une clé unique", async () => {
+    const q = builder();
+    expect((await readAll(q.order("code"))).data).toHaveLength(1500);
+    expect(q.orders).toEqual(["code", "id"]);
+    const view = builder();
+    await readAll(view, "batch_id", "warehouse_id");
+    expect(view.orders).toEqual(["batch_id", "warehouse_id"]);
+  });
+
+  it("rend l'erreur sans liste partielle", async () => {
+    const { data, error } = await readAll(builder(true));
+    expect(data).toEqual([]);
+    expect((error as Error).message).toBe("refus");
   });
 });

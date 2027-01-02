@@ -1,15 +1,15 @@
 import { useTranslation } from "react-i18next";
 import { day, LedgerList, RIGHT, text } from "@/components/ledger-grid";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Trans } from "react-i18next";
 import { Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FxRevaluationPanel } from "@/components/FxRevaluationPanel";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useBaseCurrency, useCurrencySettings, useDeleteExchangeRate, useExchangeRates, useImportBceaoRates, useSaveExchangeRate } from "@/hooks/use-exchange-rates";
+import { latestRatesFirst, useBaseCurrency, useCurrencySettings, useDeleteExchangeRate, useExchangeRates, useImportBceaoRates, useSaveExchangeRate } from "@/hooks/use-exchange-rates";
 
 /*
  * Devises et cours (V124) : cours de référence (BCEAO / BEAC, non modifiables) et cours de la société. Le dernier cours
@@ -21,15 +21,16 @@ export function ExchangeRatesPanel() {
   const { t } = useTranslation("platform");
   const base = useBaseCurrency();
   const rates = useExchangeRates();
+  const rows = useMemo(() => latestRatesFirst(rates.data ?? []), [rates.data]);
   const save = useSaveExchangeRate();
   const remove = useDeleteExchangeRate();
   const access = useMyAccess();
   const canEdit = access.data?.permissions.includes("currency.rates") ?? false;
   const { query: settings, save: saveSettings } = useCurrencySettings();
   const bceao = useImportBceaoRates();
-  const [bceaoDate, setBceaoDate] = useState(new Date().toISOString().slice(0, 10));
+  const [bceaoDate, setBceaoDate] = useState(localIsoDate());
   const cfg = settings.data ?? { reference_rate: "mid" as const, use_published_rates: true };
-  const [form, setForm] = useState({ currency: "USD", rate_date: new Date().toISOString().slice(0, 10), rate: "", source: "BCEAO" });
+  const [form, setForm] = useState({ currency: "USD", rate_date: localIsoDate(), rate: "", source: "BCEAO" });
   const rateN = Number(form.rate.replace(",", "."));
   const valid = /^[A-Za-z]{3}$/.test(form.currency) && form.currency.toUpperCase() !== base && Number.isFinite(rateN) && rateN > 0 && Boolean(form.rate_date);
 
@@ -77,8 +78,9 @@ export function ExchangeRatesPanel() {
         </div>
       )}
       <div className="bg-card border border-border rounded-lg overflow-x-auto">
+        <p className="px-4 pt-3 text-[11px] text-muted-foreground">{t("exchange_rates.latest_first")}</p>
         {rates.isLoading ? <div className="p-4"><Loader2 className="w-4 h-4 animate-spin" /></div> : (
-          <LedgerList<NonNullable<typeof rates.data>[number]> id="exchange-rates" rows={rates.data ?? []} rowKey={(r) => r.id} testId="exchange-rates" label={t("exchange_rates.title")} empty={t("exchange_rates.none", { base })}
+          <LedgerList<NonNullable<typeof rates.data>[number]> id="exchange-rates" rows={rows} rowKey={(r) => r.id} testId="exchange-rates" label={t("exchange_rates.title")} empty={t("exchange_rates.none", { base })}
             columns={[
               text("currency", t("exchange_rates.currency"), (r) => r.currency, { kind: "primary", filter: "values", cellClassName: "font-mono" }), day("date", t("exchange_rates.date"), (r) => r.rate_date),
               { key: "rate", label: t("exchange_rates.rate_in", { base }), ...RIGHT, text: (r) => fmtRate(r.rate), sort: (r) => Number(r.rate) },

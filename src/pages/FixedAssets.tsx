@@ -39,7 +39,7 @@ import { canDo, actionTooltip, maskAmount } from "@/lib/fixed-assets-roles";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
 
 const METHOD_LABELS: Record<string, string> = lazyValue(() => ({
   straight_line: tr("assets:dashboard.method_straight_line"),
@@ -226,7 +226,7 @@ function FixedAssetsContent() {
       { key: "category", header: t("dashboard.col_category") }, { key: "method", header: t("dashboard.col_method") },
       { key: "cost", header: t("dashboard.col_cost_currency", { currency }) }, { key: "nbv", header: t("dashboard.col_nbv_currency", { currency }) },
       { key: "status", header: t("dashboard.col_status") }, { key: "location", header: t("dashboard.col_location") },
-    ], `${t("dashboard.export_file")}-${new Date().toISOString().slice(0, 10)}`);
+    ], `${t("dashboard.export_file")}-${localIsoDate()}`);
   };
 
   return (

@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import {
@@ -93,7 +94,7 @@ function SimpleLink({ link }: { link: NavLinkEntry }) {
 function CurrentFiscalYear() {
   const { data } = useFiscalCalendar();
   const { t } = useTranslation();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localIsoDate();
   const fy = data?.years.find((y) => y.start_date <= today && today <= y.end_date);
   return (
     <Link to="/settings?tab=fiscal" className="rounded text-[11px] text-sidebar-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sidebar-ring">

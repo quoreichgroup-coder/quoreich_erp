@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { useTranslation } from "react-i18next";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table } from "@/components/ui/table";
@@ -16,7 +17,7 @@ import { useControls, useControlTests, useFrameworks, useGrcPerms, useIssues, us
 import { CONTROL_STATUS, FREQUENCY, isOverdue, ISSUE_STATUS, SEVERITY, TEST_RESULT, type RiskLevel, type TestResult } from "@/lib/grc";
 
 /* Conformité → Transactions : contrôles à tester (enregistrer un test), journal des tests, constats et leur remédiation. */
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const sel = "h-8 rounded-md border border-input bg-background px-2 text-xs";
 
 function TestDialog({ control, onClose }: { control: Control; onClose: () => void }) {

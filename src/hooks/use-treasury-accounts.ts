@@ -5,7 +5,7 @@ import { withCatalog, catalogError } from "@/lib/catalog-message";
 import { supabase } from "@/integrations/supabase/client";
 import { useTenantId, fetchTenantId } from "@/hooks/use-tenant";
 import type { EntryLinePayload } from "@/lib/treasury-entry";
-import type { TreasuryAccount, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
+import type { TreasuryAccount, TreasuryAccountChoice, TreasuryKind, TreasuryPrefixes } from "@/lib/treasury-accounts";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
 import { apiGet, apiPatch, apiPost, apiPut, isApiEnabled } from "@/api/client";
 
@@ -26,6 +26,23 @@ export function useTreasuryAccounts() {
       const { data, error } = await db.from("bank_accounts").select("*").eq("tenant_id", tenantId).order("account_type").order("name");
       if (error) throw error;
       return (data ?? []).map((a: any) => ({ ...a, balance: Number(a.balance ?? 0), opening_balance: Number(a.opening_balance ?? 0) })) as TreasuryAccount[];
+    },
+  });
+}
+
+/** Comptes à choisir hors de la Trésorerie : lecture ouverte à qui règle une pièce, sans solde ni numéro de compte. */
+export function useTreasuryAccountChoices() {
+  const { data: tenantId } = useTenantId();
+  return useQuery({
+    queryKey: ["treasury-accounts", tenantId, "choices"],
+    enabled: !!tenantId,
+    retry: false,
+    queryFn: async (): Promise<TreasuryAccountChoice[]> => {
+      if (isApiEnabled()) return apiGet<TreasuryAccountChoice[]>("/api/v1/treasury/accounts/choices");
+      const { data, error } = await db.from("bank_accounts").select("id, name, account_type, currency, is_default, is_active").eq("tenant_id", tenantId)
+        .order("account_type").order("name").order("id");
+      if (error) throw error;
+      return data ?? [];
     },
   });
 }

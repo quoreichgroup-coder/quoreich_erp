@@ -13,6 +13,7 @@ vi.mock("@/hooks/use-tenant-currency", () => ({ useTenantCurrency: () => "XOF" }
 vi.mock("@/components/ui/sidebar", () => ({ SidebarProvider: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock("@/components/DashboardSidebar", () => ({ DashboardSidebar: () => null }));
 vi.mock("@/components/TopNav", () => ({ TopNav: () => null }));
+vi.mock("@/components/FiscalNotice", () => ({ FiscalNotice: () => null }));
 
 afterEach(async () => {
   await act(async () => { await switchLanguage("fr"); });

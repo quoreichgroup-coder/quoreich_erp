@@ -31,7 +31,7 @@ public class NumberingController {
 
   @GetMapping("/series")
   public JsonNode series() {
-    return sql.list("SELECT doc_type, module, label, sort_order, series_id, configured, prefix, format, reset_frequency, next_number"
+    return sql.list("SELECT doc_type, module, label, sort_order, series_id, configured, prefix, format, reset_frequency, next_number, next_by_reset"
         + " FROM public.numbering_registry ORDER BY sort_order, doc_type");
   }
 

@@ -18,7 +18,7 @@ import { DocumentPrintButtons } from "@/components/DocumentDetail";
 import { dateFr } from "@/lib/document-pdf";
 import { useAccountingJournals, type AccountingJournal } from "@/hooks/use-accounting-journals";
 import { useGlDocumentSettings } from "@/hooks/use-gl-books";
-import { printSignatures, type GlDocumentSettings } from "@/lib/gl-books";
+import { printSignatures, reversalDate, type GlDocumentSettings } from "@/lib/gl-books";
 import { entryStatusLabel, journalLabel, sourceLabel as glSourceLabel, statusLabel as glStatusLabel } from "@/lib/gl-labels";
 import { JournalEntryApproval } from "@/components/JournalEntryApproval";
 import { useTenantCurrency } from "@/hooks/use-tenant-currency";
@@ -534,7 +534,7 @@ const JournalEntries = () => {
                       </AlertDialogHeader>
                       <AlertDialogFooter>
                         <AlertDialogCancel>{tr("gl:journal_entries.annuler")}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => reverseEntry.mutate({ entryId: selectedEntry.id })}>{tr("gl:journal_entries.contre_passer")}</AlertDialogAction>
+                        <AlertDialogAction onClick={() => reverseEntry.mutate({ entryId: selectedEntry.id, reverseDate: reversalDate(selectedEntry.entry_date) })}>{tr("gl:journal_entries.contre_passer")}</AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
                   </AlertDialog>

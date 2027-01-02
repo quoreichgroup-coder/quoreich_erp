@@ -20,7 +20,8 @@ import { useGLAccounts } from "@/hooks/use-gl-data";
 import { useTaxCodes } from "@/hooks/use-tax-codes";
 import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
 import { round2 } from "@/lib/invoice-lines";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { advanceToSettle } from "@/lib/settlement";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 /*
@@ -28,22 +29,25 @@ import { tr } from "@/i18n";
  * une autre facture du même fournisseur ou se rembourse ; un avoir se saisit aussi sans facture d'origine (ristourne).
  */
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 const num = (s: string) => Number(String(s).replace(",", ".").replace(/\s/g, "")) || 0;
 const L = (key: string, values?: Record<string, unknown>) => tr(`payables:credits.${key}`, values);
 const field = "h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs";
 const panel = "max-sm:[&_input]:min-h-11 max-sm:[&_input]:text-base max-sm:[&_select]:min-h-11 max-sm:[&_select]:text-base";
 
-export type SupplierCredit = { kind: "advance" | "credit_note"; id: string; number: string; supplier_id: string; supplier_name: string; date: string; available: number };
+export type SupplierCredit = { kind: "advance" | "credit_note"; id: string; number: string; supplier_id: string; supplier_name: string; date: string; available: number; currency?: string | null; exchange_rate?: number | null };
+
+/** Valeur comptable d'un crédit en devise, ramenée à sa devise au cours du crédit (V819). */
+const inCurrency = (c: SupplierCredit, value: number) => (c.currency && c.exchange_rate ? fmt(value / c.exchange_rate) : "");
 
 /** Avances et avoirs encore disponibles, les plus anciens d'abord. */
 export function useSupplierCredits(supplierId?: string): SupplierCredit[] {
   const { data: advances } = useSupplierAdvances();
   const { data: notes } = useAPCreditNotes();
   return useMemo(() => [
-    ...(advances ?? []).map((a) => ({ kind: "advance" as const, id: a.id, number: a.advance_number, supplier_id: a.supplier_id, supplier_name: a.supplier_name ?? "", date: a.paid_date, available: round2(Number(a.available)) })),
+    ...(advances ?? []).map((a) => ({ kind: "advance" as const, id: a.id, number: a.advance_number, supplier_id: a.supplier_id, supplier_name: a.supplier_name ?? "", date: a.paid_date, available: round2(Number(a.available)), currency: a.currency, exchange_rate: a.exchange_rate })),
     ...(notes ?? []).map((n) => ({ kind: "credit_note" as const, id: n.id, number: n.credit_note_number, supplier_id: n.supplier_id, supplier_name: n.supplier_name, date: n.credit_date,
-      available: round2(Number(n.total) - Number(n.amount_allocated) - Number(n.amount_refunded ?? 0)) })),
+      available: round2(Number(n.total) - Number(n.amount_allocated) - Number(n.amount_refunded ?? 0)), currency: n.currency, exchange_rate: n.exchange_rate })),
   ].filter((c) => c.available > 0 && (!supplierId || c.supplier_id === supplierId)).sort((a, b) => a.date.localeCompare(b.date)), [advances, notes, supplierId]);
 }
 
@@ -72,12 +76,12 @@ const useApplySupplierCredit = () => useCreditAction<ApplyInput>(
   (i) => ({ _invoice_id: i.invoiceId, [i.credit.kind === "advance" ? "_advance_id" : "_credit_note_id"]: i.credit.id, _amount: i.amount, _apply_date: today() }),
   "applied_done");
 
-type RefundInput = { credit: SupplierCredit; amount: number; date: string; method: string; reference: string; bankAccountId: string };
+type RefundInput = { credit: SupplierCredit; amount: number; date: string; method: string; reference: string; bankAccountId: string; rate: number | null };
 const useRefundSupplierCredit = () => useCreditAction<RefundInput>(
   () => "/api/v1/ap/supplier-refunds",
-  (i) => ({ source_type: i.credit.kind, source_id: i.credit.id, amount: i.amount, refund_date: i.date, payment_method: i.method, reference: i.reference || null, bank_account_id: i.bankAccountId || null }),
+  (i) => ({ source_type: i.credit.kind, source_id: i.credit.id, amount: i.amount, refund_date: i.date, payment_method: i.method, reference: i.reference || null, bank_account_id: i.bankAccountId || null, exchange_rate: i.rate }),
   () => "refund_supplier_credit",
-  (i) => ({ _source_type: i.credit.kind, _source_id: i.credit.id, _amount: i.amount, _refund_date: i.date, _payment_method: i.method, _reference: i.reference || null, _bank_account_id: i.bankAccountId || null }),
+  (i) => ({ _source_type: i.credit.kind, _source_id: i.credit.id, _amount: i.amount, _refund_date: i.date, _payment_method: i.method, _reference: i.reference || null, _bank_account_id: i.bankAccountId || null, _exchange_rate: i.rate }),
   "refunded_done");
 
 type DirectLine = { account_id: string; description: string; amount: string; tax_code_id: string };
@@ -91,7 +95,7 @@ const useCreateSupplierCreditNote = () => useCreditAction<DirectInput>(
   "created_done");
 
 /** Dans le panneau d'une facture approuvée : avances et avoirs disponibles du fournisseur, montant proposé modifiable. */
-export function InvoiceSupplierCredits({ invoice, canApply }: { invoice: { id: string; supplier_id: string; total: number; amount_paid: number; approval_status: string; status: string }; canApply: boolean }) {
+export function InvoiceSupplierCredits({ invoice, canApply }: { invoice: { id: string; supplier_id: string; total: number; amount_paid: number; approval_status: string; status: string; currency?: string | null; exchange_rate?: number | null }; canApply: boolean }) {
   useTranslation("payables");
   const credits = useSupplierCredits(invoice.supplier_id);
   const apply = useApplySupplierCredit();
@@ -103,11 +107,12 @@ export function InvoiceSupplierCredits({ invoice, canApply }: { invoice: { id: s
     <section aria-label={L("available_for")} className="space-y-2 rounded-md border border-border p-3" data-testid="invoice-supplier-advances">
       <h4 className="text-xs font-medium">{L("available_for")}</h4>
       {credits.map((c) => {
-        const proposed = Math.min(c.available, outstanding);
+        const due = advanceToSettle(outstanding, invoice, c);
+        const proposed = Math.min(c.available, due);
         const value = typed[c.id] === undefined ? proposed : num(typed[c.id]);
         return (
           <div key={c.id} className="flex min-w-0 flex-wrap items-center gap-2 text-xs">
-            <span className="min-w-0 flex-1 break-words">{L("available_line", { kind: L(c.kind), number: c.number, date: formatDate(c.date), amount: `${fmt(c.available)} ${base}` })}</span>
+            <span className="min-w-0 flex-1 break-words">{L("available_line", { kind: L(c.kind), number: c.number, date: formatDate(c.date), amount: `${fmt(c.available)} ${base}${c.currency ? ` (${inCurrency(c, c.available)} ${c.currency})` : ""}` })}</span>
             {canApply && <div className="flex items-center gap-2">
               <Input aria-label={L("apply_amount", { number: c.number })} inputMode="decimal" className="h-8 w-28 text-right text-xs max-sm:min-h-11 max-sm:text-base" value={typed[c.id] ?? String(proposed)}
                 onChange={(e) => setTyped((t) => ({ ...t, [c.id]: e.target.value }))} />
@@ -115,6 +120,7 @@ export function InvoiceSupplierCredits({ invoice, canApply }: { invoice: { id: s
                 onClick={() => apply.mutate({ credit: c, invoiceId: invoice.id, amount: value }, { onSuccess: () => setTyped((t) => { const { [c.id]: _, ...rest } = t; return rest; }) })}>
                 {L("apply", { amount: `${fmt(value)} ${base}` })}</Button>
             </div>}
+            {canApply && due !== outstanding && <p className="w-full text-muted-foreground">{L("advance_rate_hint")}</p>}
           </div>
         );
       })}
@@ -127,7 +133,7 @@ export function RefundSupplierCreditDialog({ credit, onClose, returnFocusRef }: 
   useTranslation("payables");
   const base = useBaseCurrency();
   const refund = useRefundSupplierCredit();
-  const [f, setF] = useState({ amount: String(credit.available), date: today(), method: "bank_transfer", reference: "", bankAccountId: "" });
+  const [f, setF] = useState({ amount: String(credit.available), date: today(), method: "bank_transfer", reference: "", bankAccountId: "", rate: "" });
   const value = num(f.amount);
   const error = value <= 0 || value > credit.available ? L("refund_max", { amount: fmt(credit.available), currency: base }) : f.date < credit.date ? L("refund_date", { date: formatDate(credit.date) }) : null;
   return (
@@ -138,7 +144,7 @@ export function RefundSupplierCreditDialog({ credit, onClose, returnFocusRef }: 
           <DialogDescription className="text-xs">{L(credit.kind === "advance" ? "refund_hint_advance" : "refund_hint_credit", { name: credit.supplier_name })}</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-          <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-refund-amount">{L("amount", { currency: base })}</Label>
+          <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-refund-amount">{L(credit.currency ? "amount_book" : "amount", { currency: base })}</Label>
             <Input id="ap-refund-amount" inputMode="decimal" className="h-8 text-right text-xs" value={f.amount} onChange={(e) => setF((x) => ({ ...x, amount: e.target.value }))} /></div>
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-refund-date">{tr("payables:advances.date")}</Label>
             <Input id="ap-refund-date" type="date" className="h-8 text-xs" value={f.date} onChange={(e) => setF((x) => ({ ...x, date: e.target.value }))} /></div>
@@ -149,12 +155,15 @@ export function RefundSupplierCreditDialog({ credit, onClose, returnFocusRef }: 
           <TreasuryAccountSelect id="ap-refund-treasury" method={f.method} value={f.bankAccountId} onChange={(v) => setF((x) => ({ ...x, bankAccountId: v }))} />
           <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-refund-reference">{tr("payables:advances.reference")}</Label>
             <Input id="ap-refund-reference" className="h-8 text-xs" value={f.reference} onChange={(e) => setF((x) => ({ ...x, reference: e.target.value }))} /></div>
+          {credit.currency && <div className="space-y-1.5"><Label className="text-xs" htmlFor="ap-refund-rate">{tr("payables:advances.rate", { currency: credit.currency, base })}</Label>
+            <Input id="ap-refund-rate" inputMode="decimal" className="h-8 text-xs" placeholder={tr("payables:advances.rate_ph")} value={f.rate} onChange={(e) => setF((x) => ({ ...x, rate: e.target.value }))} /></div>}
+          {credit.currency && <p className="text-xs text-muted-foreground sm:col-span-2">{L("refund_fx_hint", { amount: `${inCurrency(credit, value)} ${credit.currency}` })}</p>}
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
           <Button size="sm" variant="outline" onClick={onClose}>{tr("payables:advances.cancel")}</Button>
-          <Button size="sm" disabled={!!error || refund.isPending} onClick={() => refund.mutate({ credit, amount: value, date: f.date, method: f.method, reference: f.reference, bankAccountId: f.bankAccountId }, { onSuccess: onClose })}>
-            {refund.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{L("refund_save", { amount: fmt(value), currency: base })}</Button>
+          <Button size="sm" disabled={!!error || refund.isPending} onClick={() => refund.mutate({ credit, amount: value, date: f.date, method: f.method, reference: f.reference, bankAccountId: f.bankAccountId, rate: credit.currency ? num(f.rate) || null : null }, { onSuccess: onClose })}>
+            {refund.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}{L("refund_save", credit.currency ? { amount: inCurrency(credit, value), currency: credit.currency } : { amount: fmt(value), currency: base })}</Button>
         </DialogFooter>
       </SidePanelContent>
     </Dialog>

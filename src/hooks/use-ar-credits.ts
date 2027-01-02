@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/all-pages";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { invalidateTreasury } from "@/lib/ledger-refresh";
@@ -23,6 +24,9 @@ export interface CustomerCredit {
   date: string;
   total: number;
   available: number;
+  /** Crédit en devise (V818) : total et available restent dans la devise de la société, au cours du crédit. */
+  currency: string | null;
+  exchange_rate: number | null;
   label: string;
 }
 
@@ -53,7 +57,7 @@ export function useCustomerAdvancesReceived() {
     enabled: !!tenantId,
     queryFn: async (): Promise<{ received_date: string; amount: number }[]> => {
       if (isApiEnabled()) return (await apiGet<{ advances: any[] }>("/api/v1/ar/customer-credits")).advances;
-      const { data, error } = await sb.from("ar_customer_advances").select("received_date, amount").eq("tenant_id", tenantId).order("received_date", { ascending: false });
+      const { data, error } = await readAll(sb.from("ar_customer_advances").select("received_date, amount").eq("tenant_id", tenantId).order("received_date", { ascending: false }));
       if (error) throw error;
       return data ?? [];
     },
@@ -66,14 +70,14 @@ export function useCustomerCredits(customerId?: string) {
     queryKey: ["customer-credits", tenantId, customerId ?? "all"],
     enabled: !!tenantId,
     queryFn: async (): Promise<CreditRow[]> => {
-      let qa = sb.from("ar_customer_advances").select("id, advance_number, customer_id, received_date, amount, amount_applied, amount_refunded, reference, customer:customers(name)")
+      let qa = sb.from("ar_customer_advances").select("id, advance_number, customer_id, received_date, amount, amount_applied, amount_refunded, reference, currency, exchange_rate, customer:customers(name)")
         .eq("tenant_id", tenantId).order("received_date");
-      let qc = sb.from("ar_credit_notes").select("id, credit_note_number, customer_id, credit_date, total, amount_allocated, amount_refunded, reason, customer:customers(name)")
+      let qc = sb.from("ar_credit_notes").select("id, credit_note_number, customer_id, credit_date, total, amount_allocated, amount_refunded, reason, invoice:ar_invoices(currency, exchange_rate), customer:customers(name)")
         .eq("tenant_id", tenantId).order("credit_date");
       if (customerId) { qa = qa.eq("customer_id", customerId); qc = qc.eq("customer_id", customerId); }
       const viaApi = async () => { const r = await apiGet<{ advances: any[]; creditNotes: any[] }>(`/api/v1/ar/customer-credits${customerId ? `?customerId=${customerId}` : ""}`);
         return [{ data: r.advances, error: null }, { data: r.creditNotes, error: null }] as const; };
-      const [{ data: adv, error: ea }, { data: cns, error: ec }] = isApiEnabled() ? await viaApi() : await Promise.all([qa, qc]);
+      const [{ data: adv, error: ea }, { data: cns, error: ec }] = isApiEnabled() ? await viaApi() : await Promise.all([readAll(qa), readAll(qc)]);
       if (ea) throw ea;
       if (ec) throw ec;
       await loadCatalog("receivables");
@@ -81,12 +85,12 @@ export function useCustomerCredits(customerId?: string) {
       for (const a of adv ?? []) {
         const available = Number(a.amount) - Number(a.amount_applied) - Number(a.amount_refunded);
         if (available > 0) out.push({ kind: "advance", id: a.id, number: a.advance_number, customer_id: a.customer_id, customer_name: a.customer?.name ?? "",
-          date: a.received_date, total: Number(a.amount), available, detail: a.reference ?? "" });
+          date: a.received_date, total: Number(a.amount), available, currency: a.currency ?? null, exchange_rate: a.currency ? Number(a.exchange_rate) : null, detail: a.reference ?? "" });
       }
       for (const c of cns ?? []) {
         const available = Number(c.total) - Number(c.amount_allocated) - Number(c.amount_refunded);
         if (available > 0) out.push({ kind: "credit_note", id: c.id, number: c.credit_note_number, customer_id: c.customer_id, customer_name: c.customer?.name ?? "",
-          date: c.credit_date, total: Number(c.total), available, detail: c.reason });
+          date: c.credit_date, total: Number(c.total), available, currency: c.invoice?.currency ?? null, exchange_rate: c.invoice?.currency ? Number(c.invoice.exchange_rate) : null, detail: c.reason });
       }
       return out.sort((x, y) => x.date.localeCompare(y.date));
     },
@@ -106,7 +110,7 @@ export function useARLetterings(paidKey = "") {
     queryKey: ["ar-letterings", tenantId, paidKey],
     enabled: !!tenantId,
     queryFn: async () => {
-      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/ar/letterings"), error: null } : await sb.from("ar_letterings").select("invoice_id, code, gl_lettered").eq("tenant_id", tenantId);
+      const { data, error } = isApiEnabled() ? { data: await apiGet<any[]>("/api/v1/ar/letterings"), error: null } : await readAll(sb.from("ar_letterings").select("invoice_id, code, gl_lettered").eq("tenant_id", tenantId));
       if (error) throw error;
       return new Map<string, { code: string; gl: boolean }>((data ?? []).map((l: any) => [l.invoice_id, { code: l.code, gl: l.gl_lettered }]));
     },
@@ -136,9 +140,10 @@ const rpc = async (name: string, args: Record<string, unknown>) => {
 };
 
 export const useRecordAdvance = () => useCreditMutation(
-  (i: { customerId: string; date: string; method: string; reference: string; amount: number; salesOrderId?: string | null; bankAccountId?: string | null }) =>
+  (i: { customerId: string; date: string; method: string; reference: string; amount: number; salesOrderId?: string | null; bankAccountId?: string | null; currency?: string | null; rate?: number | null }) =>
     rpc("record_customer_advance", { _customer_id: i.customerId, _received_date: i.date, _payment_method: i.method,
-      _reference: i.reference || null, _amount: i.amount, _sales_order_id: i.salesOrderId || null, ...(i.bankAccountId ? { _bank_account_id: i.bankAccountId } : {}) }),
+      _reference: i.reference || null, _amount: i.currency ? null : i.amount, _sales_order_id: i.salesOrderId || null, ...(i.bankAccountId ? { _bank_account_id: i.bankAccountId } : {}),
+      ...(i.currency ? { _currency: i.currency, _fx_amount: i.amount, _exchange_rate: i.rate ?? null } : {}) }),
   () => tr("receivables:messages.advance_saved"));
 
 export const useApplyCredit = () => useCreditMutation(
@@ -147,7 +152,7 @@ export const useApplyCredit = () => useCreditMutation(
   () => tr("receivables:messages.credit_applied"));
 
 export const useRefundCredit = () => useCreditMutation(
-  (i: { kind: "advance" | "credit_note"; sourceId: string; amount: number; date: string; method: string; reference: string; bankAccountId?: string | null }) =>
+  (i: { kind: "advance" | "credit_note"; sourceId: string; amount: number; date: string; method: string; reference: string; bankAccountId?: string | null; rate?: number | null }) =>
     rpc("refund_customer_credit", { _source_type: i.kind, _source_id: i.sourceId, _amount: i.amount, _refund_date: i.date,
-      _payment_method: i.method, _reference: i.reference || null, ...(i.bankAccountId ? { _bank_account_id: i.bankAccountId } : {}) }),
+      _payment_method: i.method, _reference: i.reference || null, ...(i.bankAccountId ? { _bank_account_id: i.bankAccountId } : {}), ...(i.rate ? { _exchange_rate: i.rate } : {}) }),
   () => tr("receivables:messages.refund_saved"));

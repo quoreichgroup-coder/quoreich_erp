@@ -680,7 +680,9 @@ public class LedgerController {
   @GetMapping("/company")
   @Operation(operationId = "getGlCompany", summary = "Devise et début d'exercice de la société")
   public JsonNode company() {
-    return sql.one("SELECT currency, fiscal_year_start FROM public.tenants WHERE id = public.get_user_tenant_id(auth.uid())");
+    return sql.one("SELECT t.currency, t.fiscal_year_start,"
+        + " (SELECT to_jsonb(y) FROM (SELECT start_date, end_date FROM public.fiscal_years WHERE tenant_id = t.id AND CURRENT_DATE BETWEEN start_date AND end_date LIMIT 1) y) AS fiscal_year"
+        + " FROM public.tenants t WHERE t.id = public.get_user_tenant_id(auth.uid())");
   }
 
   // ─── Lots, journaux, audit ───

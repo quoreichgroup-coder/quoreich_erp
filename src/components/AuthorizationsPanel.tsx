@@ -218,7 +218,7 @@ function RoleDetail({ role, view, onDeleted }: { role: Role; view: Authorization
                 <label key={p.code} className="flex items-start gap-2 text-xs">
                   <input type="checkbox" checked={checked.has(p.code)} disabled={!permissionsEditable || setPerms.isPending} onChange={() => toggle(p.code)}
                     aria-label={p.label} data-testid={`perm-${p.code}`} className="mt-0.5" />
-                  <span className="min-w-0"><span className="text-foreground">{p.label}</span> <span className="font-mono text-muted-foreground">{p.code}</span></span>
+                  <span className="min-w-0"><span className="text-foreground">{p.label}</span> <span className="break-all font-mono text-muted-foreground">{p.code}</span></span>
                 </label>
               ))}
             </fieldset>
@@ -458,9 +458,9 @@ function InvitationsTab({ view }: { view: Authorizations }) {
         {directory && <p className="max-w-3xl text-xs text-muted-foreground">{t("authorizations.from_directory")}{" "}
           <a className="font-medium text-primary underline" href="/settings?tab=security">{t("authorizations.from_directory_link")}</a></p>}
         <div className="flex flex-wrap items-end gap-3">
-          <label className="text-xs space-y-1">
+          <label className="min-w-0 max-w-full text-xs space-y-1">
             <span className="block text-muted-foreground">{t("authorizations.initial_role")}</span>
-            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm min-w-[220px]" value={effectiveRole}
+            <select className="h-9 rounded-md border border-input bg-background px-2 text-sm w-full max-w-xs" value={effectiveRole}
               onChange={(e) => setRoleId(e.target.value)} data-testid="invitation-role">
               {assignable.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
             </select>

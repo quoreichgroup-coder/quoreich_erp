@@ -177,7 +177,7 @@ export function DowntimeReport({ tenant, view, rights }: { tenant: string; view:
       at: formatDateTime(data.as_of) })}</p>
     <div className={`grid gap-3 sm:grid-cols-2 ${data.line_totals ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>{cards.map(([key, value, help, to]) => <Card key={key} data-testid={`dt-kpi-${key}`}>
       <CardHeader className="pb-1"><CardTitle className="text-sm">{t(`report.cards.${key}`)}</CardTitle></CardHeader>
-      <CardContent>{to ? <Link to={to} aria-label={`${t(`report.cards.${key}`)} : ${value}`} className="text-2xl font-bold underline-offset-4 hover:underline">{value}</Link> : <strong className="text-2xl">{value}</strong>}
+      <CardContent>{to ? <Link to={to} aria-label={`${t(`report.cards.${key}`)} : ${value}`} className="inline-flex items-center text-2xl font-bold underline-offset-4 hover:underline max-md:min-h-11">{value}</Link> : <strong className="text-2xl">{value}</strong>}
         <p className="text-xs text-muted-foreground">{help}</p></CardContent></Card>)}</div>
     {view === "overview" ? <>
       <Todo tenant={tenant} filter={filter} open={register.data?.open} toQualify={register.data?.to_qualify} review={register.data?.to_review} noShift={register.data?.lines_without_shift.length} noBottleneck={register.data?.lines_without_bottleneck.length} unknown={register.data && count("UNKNOWN")} oee={oee?.issues_total ?? 0} />

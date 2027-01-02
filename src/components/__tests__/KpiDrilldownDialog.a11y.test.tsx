@@ -58,7 +58,7 @@ describe("/cockpit/consolidated — accessibilité du drill-down réel", () => {
   it("expose un rôle dialog modal, un nom et une description liés à des éléments existants", async () => {
     const { dialog, trigger } = await openDialog();
     expect(dialog).toHaveAccessibleName(/Trésorerie/);
-    expect(dialog).toHaveAccessibleDescription(/bank_accounts\.balance/);
+    expect(dialog).toHaveAccessibleDescription(/Soldes des comptes actifs/);
     expect(dialog).toHaveAttribute("aria-modal", "true");
     for (const attr of ["aria-labelledby", "aria-describedby"]) {
       const id = dialog.getAttribute(attr);
@@ -132,5 +132,15 @@ describe("/cockpit/consolidated — CSV principal", () => {
     render(<CfoConsolidated />);
     expect(screen.getByRole("button", { name: /^CSV$/ })).toBeDisabled();
     expect(mocks.exportCsv).not.toHaveBeenCalled();
+  });
+
+  it("n'additionne pas des sociétés de devises différentes", async () => {
+    mocks.kpis.mockReturnValue({ data: [...rows, { ...rows[0], tenant_id: "t2", tenant_name: "Beta", currency: "EUR", cash_unvalued_count: 2 }], refetch: vi.fn() });
+    render(<CfoConsolidated />);
+    const total = screen.getByRole("row", { name: /Total consolidé/ });
+    expect(within(total).getAllByText("—")).toHaveLength(5);
+    expect(within(total).getByText("4")).toBeInTheDocument(); // projets actifs : un nombre s'additionne
+    expect(screen.getByTestId("cfo-mixed-currencies")).toBeInTheDocument();
+    expect(screen.getByTestId("cfo-cash-unvalued")).toHaveTextContent("2 comptes");
   });
 });

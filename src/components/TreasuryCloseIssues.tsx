@@ -10,7 +10,7 @@ import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import { useMyAccess } from "@/hooks/use-my-access";
 import { useFxPositions, useRevalueAccounts, type CloseIssue, type FxPosition } from "@/hooks/use-treasury-entries";
 import { appPrompt } from "@/lib/app-dialogs";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
@@ -35,7 +35,7 @@ export function TreasuryCloseIssues({ issues, loading }: { issues: CloseIssue[];
 /** Comptes en devise (V517) : solde, valeur au grand livre et au cours du jour ; l'écart se constate en 676 / 776. */
 export function TreasuryFxPositions() {
   const base = useBaseCurrency();
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => localIsoDate());
   const { data = [], isPending, error } = useFxPositions(date);
   const { data: access } = useMyAccess();
   const revalue = useRevalueAccounts();

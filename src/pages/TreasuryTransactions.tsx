@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { GLPostingKPIsLive, GLBatchHistoryLive } from "@/hooks/use-gl-batches";
 import { CashForecastPanel } from "@/components/CashForecastPanel";
 import { useMyTreasuryRoles } from "@/hooks/use-treasury-data";
@@ -40,7 +40,7 @@ import { appPrompt } from "@/lib/app-dialogs";
 const TABS = lazyValue<[string, string][]>(() => [["all", tr("treasury:transactions.movements")], ["transfer", tr("treasury:transactions.tab_transfers")],
   ["manual", tr("treasury:transactions.tab_manual")], ["cash", tr("treasury:cash.title")], ["forecast", tr("treasury:transactions.tab_forecast")]]);
 const fmt = (n: number) => formatNumber(Number(n || 0), { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => localIsoDate();
 
 const moveId = (m: { id: string }) => m.id;
 

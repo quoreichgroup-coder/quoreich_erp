@@ -31,7 +31,7 @@ import { SalesEmptyState } from "@/components/SalesEmptyState";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatDate, formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber } from "@/lib/locale-format";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 
 const salesStatusLabel = lazyValue((): Record<string, string> => ({
@@ -77,8 +77,8 @@ export default function SalesReporting() {
   const { data: perms } = useMySalesRoles();
   const allowed = perms?.isAdmin || (perms?.roles?.length ?? 0) > 0;
 
-  const today = new Date().toISOString().slice(0, 10);
-  const ninetyAgo = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  const today = localIsoDate();
+  const ninetyAgo = localIsoDate(new Date(Date.now() - 90 * 86400000));
   const [from, setFrom] = useState(ninetyAgo);
   const [to, setTo] = useState(today);
 

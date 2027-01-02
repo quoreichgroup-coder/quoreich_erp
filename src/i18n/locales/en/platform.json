@@ -374,6 +374,7 @@
     "code_placeholder": "VAT18"
   },
   "exchange_rates": {
+    "latest_first": "First: the latest rate of each currency, then the history. Use the Currency column filter to see the history of one currency.",
     "title": "Currencies and exchange rates",
     "bceao_title": "Rates published by the BCEAO (imported automatically every day)",
     "use_published": "Use the rates published by the BCEAO",
@@ -643,6 +644,12 @@
     "restart": "Start again",
     "importing": "Import in progress...",
     "import_rows": "Import {{n}} row(s)",
+    "refused_columns_title": "Unsupported columns",
+    "refused_columns": "The import does not take: {{columns}}. Remove these columns from the file, then start again.",
+    "refused_paid": "A partly paid invoice is brought in by its remaining balance:",
+    "opening_balances": "opening balances",
+    "unread_columns": "File columns that will not be imported: {{columns}}",
+    "invoice_help": "The customer or supplier is given by exact name, tax number or identifier. Accepted dates: YYYY-MM-DD, and DD/MM/YYYY with the French format. A missing net amount or VAT is deduced from the total.",
     "step3_title": "Step 3 — Import result",
     "step3_help": "Operation summary",
     "rows_processed": "Rows processed",

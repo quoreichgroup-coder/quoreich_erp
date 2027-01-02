@@ -7,6 +7,7 @@ import { fetchPaymentTotals } from "@/lib/pilotage-totals";
 import { Loader2 } from "lucide-react";
 import { useLocaleFormat } from "@/hooks/use-locale-format";
 import { formatMonth, formatNumber } from "@/lib/locale-format";
+import { useTenantCurrency } from "@/hooks/use-tenant-currency";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 
@@ -16,6 +17,7 @@ const fmt = (n: number) => formatNumber(n, { maximumFractionDigits: 3 });
 
 export function RevenueChart() {
   useTranslation("pilotage");
+  const currency = useTenantCurrency();
   const { locale } = useLocaleFormat();
   const { data: payments = [], isLoading } = useQuery({
     queryKey: ["monthly-payment-trends"],
@@ -57,7 +59,7 @@ export function RevenueChart() {
             <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke={axisStroke} />
             <YAxis tick={{ fontSize: 11 }} stroke={axisStroke} tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`} />
             <Tooltip
-              formatter={(value: number, name: string) => [`${fmt(value)} XOF`, name === "arReceipts" ? tr("pilotage:revenue.receipts") : tr("pilotage:revenue.payments")]}
+              formatter={(value: number, name: string) => [`${fmt(value)} ${currency}`, name === "arReceipts" ? tr("pilotage:revenue.receipts") : tr("pilotage:revenue.payments")]}
               contentStyle={{ borderRadius: "0.375rem", border: `1px solid ${gridStroke}`, fontSize: "12px" }}
             />
             <Legend wrapperStyle={{ fontSize: "11px" }} formatter={(v) => v === "arReceipts" ? tr("pilotage:revenue.receipts_ar") : tr("pilotage:revenue.payments_ap")} />
@@ -75,7 +77,7 @@ export function RevenueChart() {
             <XAxis dataKey="month" tick={{ fontSize: 11 }} stroke={axisStroke} />
             <YAxis tick={{ fontSize: 11 }} stroke={axisStroke} tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`} />
             <Tooltip
-              formatter={(value: number, name: string) => [`${fmt(value)} XOF`, name === "arReceipts" ? tr("pilotage:revenue.receipts") : tr("pilotage:revenue.payments")]}
+              formatter={(value: number, name: string) => [`${fmt(value)} ${currency}`, name === "arReceipts" ? tr("pilotage:revenue.receipts") : tr("pilotage:revenue.payments")]}
               contentStyle={{ borderRadius: "0.375rem", border: `1px solid ${gridStroke}`, fontSize: "12px" }}
             />
             <Legend wrapperStyle={{ fontSize: "11px" }} formatter={(v) => v === "arReceipts" ? tr("pilotage:revenue.receipts_ar") : tr("pilotage:revenue.payments_ap")} />

@@ -27969,6 +27969,62 @@
         }
       }
     },
+    "/api/v1/ar/settlements" : {
+      "post" : {
+        "tags" : [ "Comptes clients (complément)" ],
+        "summary" : "Encaissement d'un client réparti sur ses factures (une transaction, droit ar.receipt)",
+        "operationId" : "recordArSettlement",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ar/opening-batches" : {
       "get" : {
         "tags" : [ "Comptes clients (complément)" ],
@@ -28183,7 +28239,7 @@
       "post" : {
         "tags" : [ "Factures clients" ],
         "summary" : "Émettre une facture client",
-        "description" : "Comptabilise l'écriture équilibrée dans la même transaction. 409 si refusée (période close, règle comptable) : aucun effet partiel. 403 sans rôle admin ou accountant dans la société courante. 422 si le plan comptable de la société est incomplet (le message nomme les comptes manquants).",
+        "description" : "Comptabilise l'écriture équilibrée dans la même transaction. 422 si une règle de la société refuse (période close, plan comptable incomplet ; le message dit laquelle), 409 pour un autre refus : aucun effet partiel. 403 sans le droit ar.invoice dans la société courante.",
         "operationId" : "createArInvoice",
         "requestBody" : {
           "content" : {
@@ -28295,7 +28351,7 @@
       "post" : {
         "tags" : [ "Factures clients" ],
         "summary" : "Enregistrer un encaissement",
-        "description" : "Solde et statut recalculés côté base. 404 si la facture n'est pas visible, 422 si la base refuse avec un motif (reste dû dépassé, facture non ouverte, plan comptable incomplet), 409 pour un autre refus (période close), 403 sans rôle admin ou accountant, ou sans le droit ar.receipt (V42).",
+        "description" : "Solde et statut recalculés côté base. 404 si la facture n'est pas visible, 422 si la base refuse avec un motif (reste dû dépassé, facture non ouverte, période close, plan comptable incomplet), 409 pour un autre refus, 403 sans le droit ar.receipt.",
         "operationId" : "recordArPayment",
         "parameters" : [ {
           "name" : "id",
@@ -30873,7 +30929,7 @@
     "/api/v1/ai/gl-anomalies" : {
       "post" : {
         "tags" : [ "IA" ],
-        "summary" : "Écritures suspectes des derniers jours (30 par défaut)",
+        "summary" : "Écritures suspectes des derniers jours (90 par défaut, 150 écritures au plus)",
         "operationId" : "runGlAnomalyDetection",
         "requestBody" : {
           "content" : {
@@ -35743,6 +35799,51 @@
         }
       }
     },
+    "/api/v1/treasury/accounts/choices" : {
+      "get" : {
+        "tags" : [ "Trésorerie" ],
+        "summary" : "Comptes de trésorerie à choisir (nom, type, devise, compte par défaut ; sans solde)",
+        "operationId" : "listTreasuryAccountChoices",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/tenant" : {
       "get" : {
         "tags" : [ "Application" ],
@@ -36477,6 +36578,63 @@
         }
       }
     },
+    "/api/v1/sales/customers/{id}/credits" : {
+      "get" : {
+        "tags" : [ "Ventes" ],
+        "summary" : "Acomptes et avoirs d'un client, à déduire de l'encours",
+        "operationId" : "getCustomerUnallocatedCredits",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "$ref" : "#/components/schemas/JsonNode"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/sales/ar-invoices-summary" : {
       "get" : {
         "tags" : [ "Ventes" ],
@@ -36697,6 +36855,51 @@
         "tags" : [ "Projets" ],
         "summary" : "Journal des rôles des projets",
         "operationId" : "listProjectRoleAudit",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/projects/choices" : {
+      "get" : {
+        "tags" : [ "Projets" ],
+        "summary" : "Projets à choisir par les autres modules (code, nom et statut seulement)",
+        "operationId" : "listProjectChoices",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -50073,6 +50276,51 @@
         }
       }
     },
+    "/api/v1/ap/suppliers/choices" : {
+      "get" : {
+        "tags" : [ "Comptes fournisseurs" ],
+        "summary" : "Fournisseurs à choisir par les autres modules (nom et statut seulement)",
+        "operationId" : "listSupplierChoices",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JsonNode"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/ap/settings/numbering" : {
       "get" : {
         "tags" : [ "Comptes fournisseurs" ],
@@ -53734,6 +53982,14 @@
           },
           "exchangeRate" : {
             "type" : "number"
+          },
+          "fxSubtotal" : {
+            "type" : "number",
+            "description" : "Hors taxes dans la devise de la facture"
+          },
+          "fxTaxAmount" : {
+            "type" : "number",
+            "description" : "TVA dans la devise de la facture"
           },
           "fxTotal" : {
             "type" : "number"

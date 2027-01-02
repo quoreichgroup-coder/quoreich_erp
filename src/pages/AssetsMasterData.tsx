@@ -40,10 +40,10 @@ import { actionTooltip, canDo, maskAmount } from "@/lib/fixed-assets-roles";
 import { restoreFocus } from "@/lib/focus-return";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
-import { formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
+import { localIsoDate, formatDate, formatNumber, getFormatLocale } from "@/lib/locale-format";
 
 const emptyAssetForm = () => ({
-  asset_code: "", name: "", category_id: "", acquisition_date: new Date().toISOString().slice(0, 10),
+  asset_code: "", name: "", category_id: "", acquisition_date: localIsoDate(),
   acquisition_cost: "", salvage_value: "0", useful_life_months: "60", depreciation_method: "straight_line", location: "",
   in_service_date: "", opening_accumulated: "", opening_date: "",
 });
@@ -190,7 +190,7 @@ function AssetsMasterDataContent() {
         { key: "Coût", header: t("master.col_cost_currency", { currency }) }, { key: "VNC", header: t("master.col_nbv_currency", { currency }) },
         { key: "Cumul", header: t("master.col_accumulated_currency", { currency }) }, { key: "Statut", header: t("master.status") },
       ],
-      `${t("master.export_file")}-${new Date().toISOString().slice(0, 10)}`,
+      `${t("master.export_file")}-${localIsoDate()}`,
     );
   };
 

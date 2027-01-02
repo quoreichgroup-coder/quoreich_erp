@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, CircleAlert, Info, Loader2 } from "lucide-react";
@@ -29,7 +30,7 @@ export function useGlSetupChecklist(withTransfer = true) {
     journals: journals.data?.journals ?? [],
     transfer: transfer.can ? transfer.settings : null,
     transferUnread: transfer.unread,
-    today: new Date().toISOString().slice(0, 10),
+    today: localIsoDate(),
   });
   return { loading, error, items, todo: items.filter((i) => i.status === "todo").length };
 }

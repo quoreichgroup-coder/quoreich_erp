@@ -94,6 +94,12 @@ public class PayableController {
     return sql.list("SELECT * FROM public.suppliers ORDER BY name");
   }
 
+  @GetMapping("/suppliers/choices")
+  @Operation(operationId = "listSupplierChoices", summary = "Fournisseurs à choisir par les autres modules (nom et statut seulement)")
+  public JsonNode supplierChoices() {
+    return sql.list("SELECT id, name, status FROM public.suppliers ORDER BY name, id");
+  }
+
   @PostMapping("/suppliers")
   @ResponseStatus(HttpStatus.CREATED)
   @Operation(operationId = "createSupplier", summary = "Créer un fournisseur (droit suppliers.manage)")

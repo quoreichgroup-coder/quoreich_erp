@@ -160,6 +160,6 @@ export const SNAPSHOT_EXPORT_COLUMNS = [
   { key: "category",  header: "Catégorie" },
   { key: "qty",       header: "Quantité" },
   { key: "unit_cost", header: "Coût unitaire" },
-  { key: "value",     header: "Valeur (XOF)" },
+  { key: "value",     header: "Valeur" },
 ] as const;
 

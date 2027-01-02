@@ -1,7 +1,8 @@
+import { readAll } from "@/lib/all-pages";
 import { useTranslation } from "react-i18next";
 import { tr } from "@/i18n";
 import { lazyValue } from "@/i18n/lazy-value";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { ExportMenu } from "@/components/ExportMenu";
 import { exportTable } from "@/lib/table-export";
@@ -29,7 +30,7 @@ import { apiGet, apiPost, isApiEnabled } from "@/api/client";
  */
 const fmt = (n: number) => formatNumber(Number(n ?? 0));
 const field = "h-11 min-w-0 w-full text-base sm:h-9 sm:text-sm";
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => localIsoDate();
 const STATES: Record<string, [string, string]> = lazyValue(() => ({
   late: ["error", tr("procurement:followup.late")], unconfirmed: ["warning", tr("procurement:followup.to_be_confirmed")], on_time: ["success", tr("procurement:followup.on_time")], complete: ["neutral", tr("procurement:followup.completed")],
 }));
@@ -41,8 +42,8 @@ function useFollowup() {
     enabled: !!tenantId,
     queryFn: async () => {
       if (isApiEnabled()) return apiGet<any[]>("/api/v1/procurement/followup");
-      const { data, error } = await (supabase as any).from("purchase_order_followup_view").select("*")
-        .eq("tenant_id", tenantId).order("promised_date", { ascending: true });
+      const { data, error } = await readAll((supabase as any).from("purchase_order_followup_view").select("*")
+        .eq("tenant_id", tenantId).order("promised_date", { ascending: true }), "po_id");
       if (error) throw error;
       return (data ?? []) as any[];
     },

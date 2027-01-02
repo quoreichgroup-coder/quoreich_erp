@@ -44,11 +44,11 @@ class ImportNumberFormatsTest {
   void importsFrenchGroupsAndKeepsOptionalZeroDistinctFromAbsence() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","number_format":"fr","rows":[
-          {"invoice_number":"A","customer_id":"abc","due_date":"2026-07-23","total":"12,50","tax_amount":" "},
-          {"invoice_number":"B","customer_id":"abc","due_date":"2026-07-23","total":"1 234,50"},
-          {"invoice_number":"C","customer_id":"abc","due_date":"2026-07-23","total":"1\u00a0234,50"},
-          {"invoice_number":"D","customer_id":"abc","due_date":"2026-07-23","total":"1\u202f234,50"},
-          {"invoice_number":"E","customer_id":"abc","due_date":"2026-07-23","total":"0,00","subtotal":"-1,5"}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"12,50","tax_amount":" "},
+          {"invoice_number":"B","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"1 234,50"},
+          {"invoice_number":"C","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"1\u00a0234,50"},
+          {"invoice_number":"D","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"1\u202f234,50"},
+          {"invoice_number":"E","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"0,00","subtotal":"-1,5","tax_amount":"1,50"}
         ]}
         """);
 
@@ -64,9 +64,9 @@ class ImportNumberFormatsTest {
   void declaresEnglishGroupingAndPreservesAmountsBeyondDoublePrecision() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","number_format":"en","rows":[
-          {"invoice_number":"A","customer_id":"abc","due_date":"2026-07-23","total":"1,234.50"},
-          {"invoice_number":"B","customer_id":"abc","due_date":"2026-07-23","total":"9,007,199,254,740,993.25"},
-          {"invoice_number":"C","customer_id":"abc","due_date":"2026-07-23","total":9007199254740993.25}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"1,234.50"},
+          {"invoice_number":"B","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"9,007,199,254,740,993.25"},
+          {"invoice_number":"C","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":9007199254740993.25}
         ]}
         """);
 
@@ -80,11 +80,11 @@ class ImportNumberFormatsTest {
   void identifiesMalformedFieldsAndStillInsertsOtherRows() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","number_format":"fr","rows":[
-          {"invoice_number":"A","customer_id":"abc","due_date":"2026-07-23","total":"1,234.50","tax_amount":"NaN"},
-          {"invoice_number":"B","customer_id":"abc","due_date":"2026-07-23","total":"1 23,50"},
-          {"invoice_number":"C","customer_id":"abc","due_date":"2026-07-23","total":"12,50 USD"},
-          {"invoice_number":"D","customer_id":"abc","due_date":"2026-07-23","total":"0,25"},
-          {"invoice_number":"E","customer_id":"abc","due_date":"2026-07-23","total":"Infinity"}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"1,234.50","tax_amount":"NaN"},
+          {"invoice_number":"B","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"1 23,50"},
+          {"invoice_number":"C","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"12,50 USD"},
+          {"invoice_number":"D","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"0,25"},
+          {"invoice_number":"E","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"Infinity"}
         ]}
         """);
 
@@ -102,16 +102,16 @@ class ImportNumberFormatsTest {
   void keepsCanonicalValuesCompatibleAndRejectsUndeclaredComma() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","rows":[
-          {"invoice_number":"A","customer_id":"abc","due_date":"2026-07-23","total":"-12.50","subtotal":"0","tax_amount":""},
-          {"invoice_number":"B","customer_id":"abc","due_date":"2026-07-23","total":"12,50"},
-          {"invoice_number":"C","customer_id":"abc","due_date":"2026-07-23","total":42.25}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"-12.50","subtotal":"0.00","tax_amount":"-12.50"},
+          {"invoice_number":"B","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"12,50"},
+          {"invoice_number":"C","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":42.25}
         ]}
         """);
 
     assertThat(result.get("inserted").asInt()).isEqualTo(2);
     assertThat(result.get("errors").get(0).get("message").asString()).contains("total");
     assertThat(inserted.getFirst()).containsEntry("total", new BigDecimal("-12.50"))
-        .containsEntry("subtotal", BigDecimal.ZERO).doesNotContainKey("tax_amount");
+        .containsEntry("subtotal", new BigDecimal("0.00")).containsEntry("tax_amount", new BigDecimal("-12.50"));
     assertThat(inserted.getLast()).containsEntry("subtotal", new BigDecimal("42.25"));
   }
 
@@ -136,7 +136,7 @@ class ImportNumberFormatsTest {
   void neverInsertsAnInvalidRequiredAmount() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","number_format":"en","rows":[
-          {"invoice_number":"A","customer_id":"abc","due_date":"2026-07-23","total":"12.50 USD"}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"12.50 USD"}
         ]}
         """);
 
@@ -149,9 +149,9 @@ class ImportNumberFormatsTest {
   void skipsInvoicesThatWouldOverflowAndPassesExactInRangeAmountsToStorage() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ap_invoices","number_format":"en","rows":[
-          {"invoice_number":"A","supplier_id":"abc","due_date":"2026-07-23","total":"10000000000000000.00"},
-          {"invoice_number":"B","supplier_id":"abc","due_date":"2026-07-23","total":"12.50","subtotal":"9999999999999999.995","tax_amount":"-9999999999999999.995"},
-          {"invoice_number":"C","supplier_id":"abc","due_date":"2026-07-23","total":"9999999999999999.9949","tax_amount":"-9999999999999999.9949"}
+          {"invoice_number":"A","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"10000000000000000.00"},
+          {"invoice_number":"B","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"12.50","subtotal":"9999999999999999.995","tax_amount":"-9999999999999999.995"},
+          {"invoice_number":"C","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"9999999999999999.9949","subtotal":"9999999999999999.9949","tax_amount":"0.00"}
         ]}
         """);
 
@@ -165,15 +165,15 @@ class ImportNumberFormatsTest {
     assertThat(inserted).singleElement().satisfies(row -> assertThat(row)
         .containsEntry("total", new BigDecimal("9999999999999999.9949"))
         .containsEntry("subtotal", new BigDecimal("9999999999999999.9949"))
-        .containsEntry("tax_amount", new BigDecimal("-9999999999999999.9949")));
+        .containsEntry("tax_amount", new BigDecimal("0.00")));
   }
 
   @Test
   void groupsMissingAndMalformedFieldsInTheSameRowDiagnostic() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","number_format":"fr","rows":[
-          {"invoice_number":"A","customer_id":"abc","total":"12,50 USD"},
-          {"invoice_number":"B","customer_id":"abc","due_date":"2026-07-23","tax_amount":"invalid"}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","total":"12,50 USD"},
+          {"invoice_number":"B","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","tax_amount":"invalid"}
         ]}
         """);
 
@@ -188,13 +188,66 @@ class ImportNumberFormatsTest {
   void treatsBomAndUnicodeLineSeparatorsAsSurroundingWhitespace() throws Exception {
     JsonNode result = importRows("""
         {"entity":"ar_invoices","number_format":"fr","rows":[
-          {"invoice_number":"A","customer_id":"abc","due_date":"2026-07-23","total":"\uFEFF\u202812,50\u2029","tax_amount":"\u2029\uFEFF\u2028"}
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-07-23","total":"\uFEFF\u202812,50\u2029","tax_amount":"\u2029\uFEFF\u2028"}
         ]}
         """);
 
     assertThat(result.get("inserted").asInt()).isEqualTo(1);
     assertThat(inserted).singleElement().satisfies(row -> assertThat(row)
         .containsEntry("total", new BigDecimal("12.50")).doesNotContainKey("tax_amount"));
+  }
+
+  @Test
+  void completesTheMissingAmountAndRefusesInconsistentOnes() throws Exception {
+    JsonNode result = importRows("""
+        {"entity":"ap_invoices","number_format":"fr","rows":[
+          {"invoice_number":"A","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"10/03/2026","invoice_date":"05/02/2026","total":"118 000","tax_amount":"18 000"},
+          {"invoice_number":"B","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"2026-03-10","total":"118 000","subtotal":"100 000","currency":"EUR"},
+          {"invoice_number":"C","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"10/03/2026","total":"118 000","subtotal":"100 000","tax_amount":"17 000"},
+          {"invoice_number":"D","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"31/02/2026","total":"1"},
+          {"invoice_number":"E","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"10/03/2026","total":"100 000","amount_paid":"40 000"},
+          {"invoice_number":"F","supplier_id":"11111111-1111-1111-1111-111111111111","due_date":"10/03/2026","total":"1","status":"paid"}
+        ]}
+        """);
+
+    assertThat(result.get("inserted").asInt()).isEqualTo(2);
+    assertThat(inserted.getFirst()).containsEntry("subtotal", new BigDecimal("100000.00"))
+        .containsEntry("invoice_date", "2026-02-05").containsEntry("due_date", "2026-03-10");
+    assertThat(inserted.getLast()).containsEntry("tax_amount", new BigDecimal("18000.00"))
+        .containsEntry("fx_subtotal", new BigDecimal("100000")).containsEntry("fx_tax_amount", new BigDecimal("18000.00"));
+    JsonNode errors = result.get("errors");
+    assertThat(errors.get(0).get("message").asString()).contains("Montants incohérents");
+    assertThat(errors.get(1).get("message").asString()).contains("due_date", "Date inexistante");
+    assertThat(errors.get(2).get("message").asString()).contains("reprise des soldes d'ouverture");
+    assertThat(errors.get(3).get("message").asString()).contains("status");
+  }
+
+  @Test
+  void refusesADayMonthDateWithoutTheFrenchFormat() throws Exception {
+    JsonNode result = importRows("""
+        {"entity":"ar_invoices","number_format":"en","rows":[
+          {"invoice_number":"A","customer_id":"11111111-1111-1111-1111-111111111111","due_date":"05/02/2026","total":"1"}
+        ]}
+        """);
+    assertThat(result.get("errors").get(0).get("message").asString()).contains("AAAA-MM-JJ");
+  }
+
+  @Test
+  void findsThePartyByNameOrTaxNumber() throws Exception {
+    when(sql.list("SELECT id, name, tax_id FROM public.customers ORDER BY id")).thenReturn(json.readTree("""
+        [{"id":"a","name":"SODIGAZ","tax_id":"BF1"},{"id":"b","name":"Kossodo","tax_id":null},{"id":"c","name":"kossodo ","tax_id":null}]
+        """));
+    JsonNode result = importRows("""
+        {"entity":"ar_invoices","rows":[
+          {"invoice_number":"A","customer_id":"sodigaz","due_date":"2026-07-23","total":"1"},
+          {"invoice_number":"B","customer_id":"bf1","due_date":"2026-07-23","total":"1"},
+          {"invoice_number":"C","customer_id":"Kossodo","due_date":"2026-07-23","total":"1"},
+          {"invoice_number":"D","customer_id":"Inconnu","due_date":"2026-07-23","total":"1"}
+        ]}
+        """);
+    assertThat(inserted).extracting(row -> row.get("customer_id")).containsExactly("a", "a");
+    assertThat(result.get("errors").get(0).get("message").asString()).contains("Plusieurs tiers");
+    assertThat(result.get("errors").get(1).get("message").asString()).contains("Aucun tiers");
   }
 
   private JsonNode importRows(String body) throws Exception {

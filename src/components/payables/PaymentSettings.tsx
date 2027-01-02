@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { useAPGeneralSettings, useUpdateAPGeneralSettings } from "@/hooks/use-ap-data";
 import { usePaymentTerms, useSavePaymentTerm, useSaveTransferFormat, useTransferFormats } from "@/hooks/use-ap-payments";
 import { useMyAccess } from "@/hooks/use-my-access";
-import { useTreasuryAccounts } from "@/hooks/use-treasury-accounts";
+import { useTreasuryAccountChoices } from "@/hooks/use-treasury-accounts";
 import { missingFields, termPayload, termProblem, termTotal, TRANSFER_FIELDS, type PaymentTerm, type TermDraft, type TransferColumn, type TransferFormat } from "@/lib/ap-payments";
 import { formatNumber } from "@/lib/locale-format";
 
@@ -130,7 +130,7 @@ const NEW_FORMAT: TransferFormat = { code: "", label: "", encoding: "UTF-8", sep
 export function TransferFormatsCard() {
   const { t } = useTranslation("payables");
   const query = useTransferFormats();
-  const accounts = useTreasuryAccounts();
+  const accounts = useTreasuryAccountChoices();
   const canEdit = useCanEdit();
   const [open, setOpen] = useState<TransferFormat | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
@@ -154,7 +154,7 @@ export function TransferFormatsCard() {
 function FormatPanel({ format, returnFocusRef, onClose }: { format: TransferFormat; returnFocusRef: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
   const { t } = useTranslation("payables");
   const save = useSaveTransferFormat();
-  const banks = (useTreasuryAccounts().data ?? []).filter((a) => a.account_type === "bank" && a.is_active);
+  const banks = (useTreasuryAccountChoices().data ?? []).filter((a) => a.account_type === "bank" && a.is_active);
   const [form, setForm] = useState<TransferFormat>(format);
   const [linked, setLinked] = useState<string[]>((format.accounts ?? []).map((a) => a.bank_account_id));
   const set = (patch: Partial<TransferFormat>) => setForm((f) => ({ ...f, ...patch }));

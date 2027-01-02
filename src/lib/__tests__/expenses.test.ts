@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { convert, policyIssues, splitTtc, sumBy } from "@/lib/expenses";
+import { NO_TAX, convert, effectiveTaxCode, mayDecide, policyIssues, splitTtc, sumBy } from "@/lib/expenses";
 
 describe("notes de frais", () => {
+  it("sans TVA : choix explicite, distinct du code de la catégorie (V814)", () => {
+    expect(effectiveTaxCode("", "t18")).toBe("t18");
+    expect(effectiveTaxCode("t10", "t18")).toBe("t10");
+    expect(effectiveTaxCode(NO_TAX, "t18")).toBe("");
+    expect(effectiveTaxCode("", null)).toBe("");
+  });
+
+  it("ni l'auteur, ni un modificateur, ni deux fois la même personne (V814)", () => {
+    const r = { created_by: "a", edited_by: ["b"], approvals: [{ status: "approved", decided_by: "c" }, { status: "pending", decided_by: null }] };
+    expect(["a", "b", "c", "d", undefined].map((u) => mayDecide(r, u))).toEqual([false, false, false, true, false]);
+  });
+
   it("TVA comprise dans le TTC, comme la base (59 000 à 18 % → 50 000 HT + 9 000)", () => {
     expect(splitTtc(59000, 18)).toEqual({ net: 50000, tax: 9000 });
     expect(splitTtc(1000, null)).toEqual({ net: 1000, tax: 0 });

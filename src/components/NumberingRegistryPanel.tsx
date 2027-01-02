@@ -50,7 +50,7 @@ function SeriesRow({ row, canEdit }: { row: NumberingSeries; canEdit: boolean })
         </Select>
       </td>
       <td className="px-3 py-2 font-mono text-sm" data-testid="numbering-preview">
-        {previewNumber(draft.prefix, draft.format, changed && draft.reset_frequency !== row.reset_frequency ? 1 : row.next_number)}
+        {previewNumber(draft.prefix, draft.format, draft.reset_frequency === row.reset_frequency ? row.next_number : row.next_by_reset?.[draft.reset_frequency] ?? row.next_number)}
       </td>
       <td className="px-3 py-2 text-right">
         {canEdit && (

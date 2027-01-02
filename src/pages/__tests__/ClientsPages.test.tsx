@@ -14,7 +14,8 @@ const tables = vi.hoisted((): Record<string, any[]> => {
   return {
     profiles: [{ id: "u1", tenant_id: "t1" }],
     tenants: [{ id: "t1", name: "Société", currency: "GNF" }],
-    customers: [{ id: "c1", tenant_id: "t1", name: "Hôtel Laico", status: "inactive", credit_limit: 5000, payment_terms: 0, currency: null }],
+    customers: [{ id: "c1", tenant_id: "t1", name: "Hôtel Laico", status: "inactive", credit_limit: 5000, payment_terms: 0, currency: null },
+      { id: "c2", tenant_id: "t1", name: "Boutique du Marché", status: "active", credit_limit: 0, payment_terms: 0, currency: null }],
     ar_invoices: [invoice("F-1", "sent", 1000.5, 400), invoice("BR-1", "draft", 9000, 0), invoice("F-0", "cancelled", 7000, 0)],
     ar_numbering_series: [{ id: "s1", doc_type: "invoice", prefix: "FAC-", format: "PREFIX-YYYY-####", next_number: 1, reset_frequency: "yearly" }],
     ar_dunning_rules: [{ id: "d1", level: 1, days_overdue: 5, action: "Rappel", fee_amount: 0, template: "", is_active: true },
@@ -114,8 +115,10 @@ describe("écrans Clients", () => {
     show(<ARTransactions />);
     await userEvent.click(await screen.findByRole("button", { name: "Nouvelle facture client" }, { timeout: 10_000 }));
     const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByRole("option", { name: "Hôtel Laico" });
-    await userEvent.selectOptions(within(dialog).getByLabelText("Client *"), "c1");
+    await within(dialog).findByRole("option", { name: "Boutique du Marché" });
+    // Un client inactif ne reçoit plus de pièce neuve.
+    expect(within(dialog).queryByRole("option", { name: "Hôtel Laico" })).toBeNull();
+    await userEvent.selectOptions(within(dialog).getByLabelText("Client *"), "c2");
     expect(within(dialog).getByLabelText("Échéance")).toHaveValue((within(dialog).getByLabelText("Date") as HTMLInputElement).value);
   });
 });

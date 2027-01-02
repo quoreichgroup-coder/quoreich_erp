@@ -23,7 +23,7 @@ import { useMyAccess } from "@/hooks/use-my-access";
 import { useGLAccounts } from "@/hooks/use-gl-data";
 import { lineAccountChoices } from "@/lib/ap-invoice-defaults";
 import { round2 } from "@/lib/invoice-lines";
-import { formatNumber } from "@/lib/locale-format";
+import { localIsoDate, formatNumber } from "@/lib/locale-format";
 import { tr } from "@/i18n";
 import { useBaseCurrency } from "@/hooks/use-exchange-rates";
 import {
@@ -39,7 +39,7 @@ import { creditNoteRoom, creditTax, returnableLines, returnValue, validateSuppli
  * une facture approuvée de la même commande. La base numérote, sort le stock, comptabilise et impute.
  */
 const fmt = (n: number) => formatNumber(Number(n), { maximumFractionDigits: 2 });
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => localIsoDate();
 const num = (s: string | undefined) => Number(String(s ?? "").replace(",", ".")) || 0;
 
 /** Factures approuvées d'une commande, susceptibles d'être créditées. */
@@ -203,7 +203,8 @@ function CreditReturnDialog({ ret, onClose, returnFocusRef, completedFocusRef }:
               <Input id="credit-return-date" type="date" className="h-11 text-base sm:h-8 sm:text-xs" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
           </div>
-          {invoice && <p className="text-xs text-muted-foreground">{tr("payables:returns.total_line", { total: fmt(ret.total_value + creditTax(ret.total_value, invoice)), currency: base })}</p>}
+          {invoice && <p className="text-xs text-muted-foreground">{invoice.currency ? tr("payables:returns.credit_rate_hint", { currency: invoice.currency })
+            : tr("payables:returns.total_line", { total: fmt(ret.total_value + creditTax(ret.total_value, invoice)), currency: base })}</p>}
         </div>
         <DialogFooter>
           <Button variant="outline" size="sm" onClick={onClose}>{tr("payables:returns.cancel")}</Button>

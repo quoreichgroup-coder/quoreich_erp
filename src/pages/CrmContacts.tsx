@@ -1,3 +1,4 @@
+import { localIsoDate } from "@/lib/locale-format";
 import { appConfirm } from "@/lib/app-dialogs";
 import { PageHeader } from "@/components/PageHeader";
 import { useMemo, useState } from "react";
@@ -88,7 +89,7 @@ export default function CrmContacts() {
       { key: "name", header: tr("crm:shared.name") }, { key: "company", header: tr("crm:shared.company") }, { key: "customer", header: tr("crm:customer.label") },
       { key: "email", header: tr("crm:shared.email") }, { key: "phone", header: tr("crm:shared.phone") }, { key: "owner", header: tr("crm:contacts.owner") },
       { key: "status", header: tr("crm:shared.status") }, { key: "source", header: tr("crm:shared.source") },
-    ], `crm-contacts-${new Date().toISOString().slice(0, 10)}`, tr("crm:contacts.title"));
+    ], `crm-contacts-${localIsoDate()}`, tr("crm:contacts.title"));
   }
 
   return (
