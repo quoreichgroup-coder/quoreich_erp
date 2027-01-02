@@ -34,6 +34,9 @@
     "name" : "Notes de frais",
     "description" : "Notes, lignes, cycle d'approbation, barèmes, avances et justificatifs"
   }, {
+    "name" : "Clés d'accès",
+    "description" : "Connexion par empreinte, visage, code de l'appareil ou clé de sécurité"
+  }, {
     "name" : "Ventes",
     "description" : "Devis, commandes, livraisons, retours clients, indicateurs et paramètres"
   }, {
@@ -8348,6 +8351,107 @@
         }
       }
     },
+    "/auth/v1/passkeys/start" : {
+      "post" : {
+        "tags" : [ "Clés d'accès" ],
+        "summary" : "Commencer une connexion par clé d'accès : ce que l'appareil doit signer",
+        "operationId" : "startPasskeyLogin",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/v1/passkeys/finish" : {
+      "post" : {
+        "tags" : [ "Clés d'accès" ],
+        "summary" : "Vérifier la signature de l'appareil et ouvrir la session",
+        "operationId" : "finishPasskeyLogin",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/v1/logout" : {
       "post" : {
         "tags" : [ "Identité" ],
@@ -16393,10 +16497,111 @@
         }
       }
     },
+    "/api/v1/identity/passkeys/start" : {
+      "post" : {
+        "tags" : [ "Clés d'accès" ],
+        "summary" : "Commencer l'ajout d'une clé d'accès à son compte",
+        "operationId" : "startPasskeyRegistration",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/identity/passkeys/finish" : {
+      "post" : {
+        "tags" : [ "Clés d'accès" ],
+        "summary" : "Enregistrer la clé d'accès créée par l'appareil",
+        "operationId" : "finishPasskeyRegistration",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object",
+                "additionalProperties" : { }
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Jeton absent, expiré ou invalide.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jeton authentifié mais inexploitable : le porteur n'a pas d'identifiant utilisable.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "properties" : {
+                    "error" : { }
+                  },
+                  "required" : [ "error" ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/identity/mfa/actions/{function}" : {
       "post" : {
         "tags" : [ "Sécurité des accès" ],
-        "summary" : "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions), connexions d'entreprise proposées (sso_own)",
+        "summary" : "Son propre compte : second facteur (mfa_status, mfa_generate_recovery_codes, mfa_use_recovery_code, mfa_disable), activité et appareils (session_touch, account_sessions, account_close_sessions), connexions d'entreprise proposées (sso_own), clés d'accès (passkey_status, passkey_rename, passkey_remove)",
         "operationId" : "runMfaAction",
         "parameters" : [ {
           "name" : "function",

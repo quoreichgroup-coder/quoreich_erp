@@ -19,6 +19,8 @@ export interface MfaStatus {
   refusal?: AccessRefusal | null;
   /** Fournisseur de l'entreprise auquel ce compte est rattaché (V780) ; `required` : son mot de passe QERP n'ouvre plus rien. */
   sso?: (SsoChoice & { required: boolean }) | null;
+  /** Clés d'accès utilisables par ce compte (V810). */
+  passkeys?: number;
   /** Délai d'inactivité de la société ; absent : jamais. */
   idle_minutes?: number | null;
 }
@@ -38,11 +40,12 @@ export interface SecuritySettings {
   mfa_policy: MfaPolicy;
   idle_minutes: number | null;
   alerts_enabled: boolean;
+  passkeys_enabled?: boolean;
   members: SecurityMember[];
 }
 
 export interface SecurityMember {
-  user_id: string; full_name: string | null; enrolled: boolean; required: boolean;
+  user_id: string; full_name: string | null; enrolled: boolean; required: boolean; passkeys?: number;
   suspended_at: string | null; suspended_reason: string | null; devices: number; last_at: string | null;
 }
 

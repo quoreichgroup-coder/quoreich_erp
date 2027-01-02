@@ -29,6 +29,10 @@ verify_jwt = false
 # Connexion : publique par nature ; les actions d'un membre vérifient son jeton dans la fonction.
 verify_jwt = false
 
+[functions.passkeys]
+# Clés d'accès : la connexion est publique par nature ; l'ajout vérifie le jeton dans la fonction.
+verify_jwt = false
+
 [functions.supplier-portal]
 # Fournisseur sans compte : lien, code à usage unique et session, vérifiés par la base.
 verify_jwt = false

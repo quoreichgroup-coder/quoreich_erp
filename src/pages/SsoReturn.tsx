@@ -11,7 +11,8 @@ import { Label } from "@/components/ui/label";
 import { digits, NETWORK_CHANGED } from "@/lib/mfa";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { checkUnlockCode } from "@/lib/unlock";
-import { enterWith, finishSso, resumeWithCompany, SsoError, ssoErrorMessage, takePending, type Opened, type SsoPerson } from "@/lib/sso";
+import { enterWith, finishSso, resumeWithCompany, SsoError, ssoErrorMessage, takePending, type SsoPerson } from "@/lib/sso";
+import type { Opened } from "@/lib/open-session";
 
 type Pending = NonNullable<ReturnType<typeof takePending>>;
 type State = { step: "busy" } | { step: "error"; message: string } | { step: "tested"; person: SsoPerson } | { step: "linked" } | { step: "closed" }

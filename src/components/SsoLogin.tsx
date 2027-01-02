@@ -2,17 +2,29 @@ import { useState, type FormEvent } from "react";
 import { Building2, Loader2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
+import { PasskeyButton } from "@/components/PasskeyButton";
 import { SessionLoginButton } from "@/components/SessionLoginButton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AuthSettings } from "@/hooks/use-auth-settings";
+import { passkeySupported } from "@/lib/passkey";
 import { lastCompany, rememberCompany, signInWithCompany, SsoError, ssoErrorMessage } from "@/lib/sso";
 
-/** Façons d'entrer autres que le formulaire, dans un seul fichier à la demande : session de l'ordinateur au-dessus, compte de l'entreprise au-dessous. */
-export default function OtherLogin(p: { onError: (message: string | null) => void } | { sso: NonNullable<AuthSettings["sso"]>; from: string }) {
-  return "sso" in p ? <SsoLogin {...p} /> : <SessionLoginButton {...p} />;
+/** Façons d'entrer autres que le formulaire, dans un seul fichier à la demande : session de l'ordinateur au-dessus, clé d'accès et compte de l'entreprise au-dessous. */
+export default function OtherLogin(p: { onError: (message: string | null) => void } | { settings: AuthSettings; from: string }) {
+  const { t } = useTranslation("security");
+  if ("onError" in p) return <SessionLoginButton {...p} />;
+  const { sso } = p.settings;
+  const passkey = Boolean(p.settings.passkeys) && passkeySupported();
+  const company = sso && (sso.by_code || sso.choices.length > 0) ? sso : null;
+  if (!passkey && !company) return null;
+  return <div className="grid gap-4">
+    <p className="flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t("sso.or")}</p>
+    {passkey && <PasskeyButton />}
+    {company && <SsoLogin sso={company} from={p.from} />}
+  </div>;
 }
 
 /** L'autre façon d'entrer : le compte Microsoft, Google… de l'entreprise. Un lien `/login?entreprise=<code>` remplit le code. */
@@ -25,7 +37,6 @@ function SsoLogin({ sso, from }: { sso: NonNullable<AuthSettings["sso"]>; from: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const choices = sso.by_code ? last ? [last] : [] : sso.choices;
-  if (!choices.length && !sso.by_code) return null;
 
   const go = async (company: string) => {
     if (busy) return;
@@ -41,7 +52,6 @@ function SsoLogin({ sso, from }: { sso: NonNullable<AuthSettings["sso"]>; from: 
   const submit = (event: FormEvent) => { event.preventDefault(); void go(code); };
 
   return <div className="grid gap-4">
-    <p className="flex items-center gap-3 text-sm text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">{t("sso.or")}</p>
     {error && <Alert variant="destructive" className="bg-destructive text-destructive-foreground"><AlertDescription>{error}</AlertDescription></Alert>}
     {choices.map(c => <Button key={c.code} type="button" variant="outline" disabled={busy} aria-busy={busy} className="h-auto min-h-12 w-full whitespace-normal py-3" onClick={() => void go(c.code)}>
       {busy ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Building2 aria-hidden="true" />}{t("sso.with", { label: c.label })}</Button>)}

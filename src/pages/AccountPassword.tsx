@@ -7,6 +7,7 @@ import { DevicesSection } from "@/components/DevicesSection";
 import { DirectorySection } from "@/components/DirectorySection";
 import { SsoSection } from "@/components/SsoSection";
 import { MfaSection } from "@/components/MfaSection";
+import { PasskeySection } from "@/components/PasskeySection";
 import { PageHeader } from "@/components/PageHeader";
 import { PageShell } from "@/components/PageShell";
 import { useOwnDirectory } from "@/lib/directory";
@@ -22,6 +23,7 @@ export default function AccountPassword() {
     <PageHeader title={t("security:account.page_title")} />
     <div className="grid gap-6">
       <MfaSection />
+      <PasskeySection />
       <DevicesSection />
       {directory && <DirectorySection own={directory} />}
       {directory?.has_password !== false && <SsoSection />}

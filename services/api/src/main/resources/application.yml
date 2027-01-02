@@ -182,6 +182,9 @@ qerp:
     sso-ca-file: ${QERP_IDENTITY_SSO_CA_FILE:}
     # SAML : adresse de l'API vue du navigateur, où le fournisseur envoie sa réponse. À régler seulement si elle diffère de QERP_PUBLIC_URL.
     api-url: ${QERP_API_PUBLIC_URL:}
+    # Clés d'accès (empreinte, visage, clé de sécurité) : il faut QERP_PUBLIC_URL, en HTTPS et avec un nom de domaine. Elles sont liées à ce nom :
+    # en changer les rend inutilisables. Chaque société peut les fermer dans l'application.
+    passkeys-enabled: ${QERP_IDENTITY_PASSKEYS_ENABLED:true}
     # Départs : relecture des personnes rattachées, toutes les 15 minutes.
     directory-check-enabled: ${QERP_IDENTITY_DIRECTORY_CHECK_ENABLED:true}
     directory-check-delay-ms: ${QERP_IDENTITY_DIRECTORY_CHECK_DELAY_MS:900000}

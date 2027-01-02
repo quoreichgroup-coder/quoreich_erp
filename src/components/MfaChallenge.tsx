@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import { PasskeyButton } from "@/components/PasskeyButton";
 import { supabase } from "@/integrations/supabase/client";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,9 @@ import { consumeRecoveryCode, digits, NETWORK_CHANGED, removeMfa, verifyCode } f
 /**
  * Second facteur à la connexion : code de l'application, ou code de secours. `resetting` : arrivée par un lien « mot de
  * passe oublié » ; un code de secours y retire aussi l'application, que le serveur exigerait sinon pour changer le mot de passe.
+ * `passkeyOf` : compte qui a une clé d'accès, laquelle remplace le mot de passe et le code.
  */
-export function MfaChallenge({ factorId, resetting = false, onDone }: { factorId: string; resetting?: boolean; onDone: () => void }) {
+export function MfaChallenge({ factorId, resetting = false, passkeyOf, onDone }: { factorId: string; resetting?: boolean; passkeyOf?: string; onDone: () => void }) {
   const { t } = useTranslation(["security", "auth"]);
   const [recovery, setRecovery] = useState(false);
   const [code, setCode] = useState("");
@@ -39,7 +41,7 @@ export function MfaChallenge({ factorId, resetting = false, onDone }: { factorId
   }
 
   const swap = () => { setRecovery(!recovery); setCode(""); setError(null); };
-  return <form onSubmit={submit} aria-label={t("challenge.title")} aria-busy={busy} className="grid gap-5">
+  return <div className="grid gap-3"><form onSubmit={submit} aria-label={t("challenge.title")} aria-busy={busy} className="grid gap-5">
     {error && <Alert variant="destructive" className="bg-destructive text-destructive-foreground"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="grid gap-2">
       <Label htmlFor="mfa-code">{t(recovery ? "challenge.recovery_label" : "challenge.label")}</Label>
@@ -50,5 +52,5 @@ export function MfaChallenge({ factorId, resetting = false, onDone }: { factorId
     </div>
     <Button type="submit" disabled={busy} className="min-h-12 w-full">{t(busy ? "auth:wait" : "challenge.submit")}</Button>
     <Button type="button" variant="link" disabled={busy} className="h-auto min-h-11 whitespace-normal" onClick={swap}>{t(recovery ? "challenge.use_app" : "challenge.use_recovery")}</Button>
-  </form>;
+  </form>{passkeyOf && <PasskeyButton only={passkeyOf} onDone={onDone} />}</div>;
 }

@@ -347,4 +347,35 @@ public class IdentityStore {
   public void adminReset(UUID actor, UUID target, String hash) {
     jdbc.queryForList("SELECT qerp_identity.account_admin_reset(?, ?, ?)", actor, target, hash);
   }
+
+  // ─── Clés d'accès (V810) ───
+
+  String passkeyStatus() {
+    return jdbc.queryForObject("SELECT public.passkey_status()::text", String.class);
+  }
+
+  String passkeyIds(UUID userId) {
+    return jdbc.queryForObject("SELECT public.passkey_ids(?)::text", String.class, userId);
+  }
+
+  /** Clé désignée par son identifiant public, avec la raison d'un refus éventuel, ou {@code null}. */
+  String passkeyRead(String credentialId) {
+    return jdbc.queryForObject("SELECT public.passkey_read(?)::text", String.class, credentialId);
+  }
+
+  void passkeyAdd(UUID userId, UUID sessionId, Passkeys.Added k, String name) {
+    jdbc.queryForList("SELECT public.passkey_add(?, ?, ?, ?, ?, ?, ?)", userId, sessionId, k.credentialId(), k.publicKey(), k.signCount(), k.synced(), name);
+  }
+
+  /** {@code false} : demande déjà terminée, ou clé recopiée. */
+  boolean passkeyUse(UUID passkey, Passkeys.Used u, String challenge) {
+    return Boolean.TRUE.equals(jdbc.queryForObject("SELECT public.passkey_use(?, ?, ?, ?)", Boolean.class, passkey, u.signCount(), u.synced(), challenge));
+  }
+
+  /** Session de l'API et trace de la clé, ensemble ou pas du tout. */
+  UUID openPasskeySession(UUID passkey, UUID userId, String tokenHash, Instant expiresAt, String ip, String userAgent) {
+    UUID sessionId = openSession(userId, tokenHash, expiresAt, ip, userAgent);
+    jdbc.queryForList("SELECT public.passkey_session(?, ?, ?, ?, ?)", passkey, userId, sessionId, ip, userAgent);
+    return sessionId;
+  }
 }

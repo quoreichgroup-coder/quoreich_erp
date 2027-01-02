@@ -44,6 +44,7 @@ public class IdentitySettings {
   private final java.util.List<SsoIssuer> ssoIssuers;
   private final java.nio.file.Path ssoCaFile;
   private final String apiUrl;
+  private final boolean passkeysEnabled;
 
   public IdentitySettings(
       @Value("${qerp.identity.mode:local}") String mode,
@@ -79,8 +80,10 @@ public class IdentitySettings {
       @Value("${qerp.identity.sso-enabled:true}") boolean ssoEnabled,
       @Value("${qerp.identity.sso-issuers:}") String ssoIssuers,
       @Value("${qerp.identity.sso-ca-file:}") String ssoCaFile,
-      @Value("${qerp.identity.api-url:}") String apiUrl) {
+      @Value("${qerp.identity.api-url:}") String apiUrl,
+      @Value("${qerp.identity.passkeys-enabled:true}") boolean passkeysEnabled) {
     this.mode = mode;
+    this.passkeysEnabled = passkeysEnabled;
     this.issuer = issuer;
     this.keyFile = keyFile;
     this.accessTokenMinutes = Math.max(1, accessTokenMinutes);
@@ -122,6 +125,20 @@ public class IdentitySettings {
     String url = configured.isBlank() ? allowedOrigins.split(",")[0] : configured;
     url = url.trim().replaceAll("/+$", "");
     return url.matches("https?://[^\\s/?#@]+(/[^\\s?#@]*)?") ? url : "";
+  }
+
+  /**
+   * Clés d'accès (V810) : adresse de QERP à laquelle elles sont liées, ou {@code null} si cette installation ne peut pas en proposer. Un
+   * navigateur n'en accepte que sur un nom de domaine en HTTPS, ou sur {@code localhost} : jamais sur une adresse IP.
+   */
+  public java.net.URI passkeySite() {
+    if (!passkeysEnabled || publicUrl.isEmpty()) return null;
+    java.net.URI url = java.net.URI.create(publicUrl);
+    String host = url.getHost();
+    if (host == null || host.startsWith("[") || host.matches("[0-9.]+")) return null;
+    // Le navigateur calcule l'empreinte du nom en minuscules.
+    if (!"https".equals(url.getScheme()) && !"localhost".equalsIgnoreCase(host)) return null;
+    return java.net.URI.create(url.getScheme() + "://" + host.toLowerCase(java.util.Locale.ROOT) + (url.getPort() < 0 ? "" : ":" + url.getPort()));
   }
 
   public boolean local() {
