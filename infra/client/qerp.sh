@@ -12,6 +12,7 @@ installe() { [ -f reglages.env ] || stop "QERP n'est pas installé dans ce dossi
 outil() { dc run --rm --no-deps -T "$@"; }
 
 aide() { cat <<'FIN'
+  ./qerp.sh console                    TOUT faire dans un navigateur (--nouveau-code : mot de passe perdu ; --arreter)
   ./qerp.sh installer                  première installation (questions posées une à une)
   ./qerp.sh messagerie                 régler l'envoi des courriels, avec un vrai message d'essai
   ./qerp.sh etat                       ce qui tourne, certificat, dernière sauvegarde
@@ -26,8 +27,9 @@ aide() { cat <<'FIN'
 FIN
 }
 
+admis() { case "$1" in *"'"*|*$'\n'*|*'\') stop "Ni apostrophe, ni barre oblique inverse à la fin : reglages.env ne saurait pas garder cette valeur.";; esac; }
 poser() { # nom, valeur : remplace la ligne, ou l'ajoute
-  case "$2" in *"'"*|*$'\n'*) stop "Une apostrophe n'est pas admise dans cette valeur.";; esac
+  admis "$2"
   local t; t="$(mktemp -p .)"; N="$1" V="$2" awk 'BEGIN {n=ENVIRON["N"]; l=n "=\047" ENVIRON["V"] "\047"} index($0, n "=")==1 {if (!f++) print l; next} {print} END {if (!f) print l}' reglages.env > "$t"; mv "$t" reglages.env
 }
 
@@ -71,6 +73,8 @@ demarrer() {
 }
 sauvegardes_dossier() { local d; d="$(reglage QERP_SAUVEGARDES)"; printf '%s' "${d:-./sauvegardes}"; }
 
+nom_adresse() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's#^https?://##; s#/+$##'; }
+
 installer() {
   local adresse="" essai=non
   while [ $# -gt 0 ]; do case "$1" in
@@ -85,7 +89,7 @@ installer() {
     dire "Elle est définitive : les clés d'accès de vos utilisateurs y sont liées."
     read -r -p "Adresse : " adresse
   fi
-  adresse="$(printf '%s' "$adresse" | tr '[:upper:]' '[:lower:]' | sed -E 's#^https?://##; s#/+$##')"
+  adresse="$(nom_adresse "$adresse")"
   [[ "$adresse" =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$ ]] || stop "Il faut un nom complet comme erp.societe.com, pas une adresse IP ni un port."
   mkdir -p certificats secrets sauvegardes
   if [ "$essai" = oui ] && [ ! -f certificats/qerp.crt ]; then
@@ -123,6 +127,7 @@ messagerie() {
   [ -z "$u" ] || { read -r -s -p "Mot de passe (il ne s'affiche pas) : " m; dire ""; }
   read -r -p "Adresse d'expédition${u:+ [$u]} : " f; f="${f:-$u}"
   read -r -p "Envoyer le message d'essai à : " d
+  admis "$u"; admis "$m"; admis "$f"
   local chiffre=true; [ "$p" != 25 ] || chiffre=false
   QERP_SMTP_PASSWORD="$m" outil -e QERP_SMTP_PASSWORD -e QERP_SMTP_HOST="$h" -e QERP_SMTP_PORT="$p" -e QERP_SMTP_USERNAME="$u" -e QERP_SMTP_FROM="$f" -e QERP_SMTP_STARTTLS="$chiffre" \
     -e DESTINATAIRE="$d" -e QERP_ADRESSE="$(reglage QERP_ADRESSE)" outils node /scripts/messagerie.mjs || stop "Rien n'a été enregistré."
@@ -160,21 +165,25 @@ mettre_a_jour() {
   dire "Sauvegarde avant la mise à jour de $avant vers $VERSION…"
   "$cible/qerp.sh" sauvegarder "avant-$VERSION"
   local garde="$cible/versions/$avant"; mkdir -p "$garde"
-  cp -a "$cible"/{qerp.sh,compose.yml,VERSION,SCHEMA,LISEZ-MOI.md,reglages.exemple.env,postgres} "$garde/"
-  cp -a qerp.sh compose.yml VERSION SCHEMA LISEZ-MOI.md reglages.exemple.env postgres "$cible/"
+  local f; for f in qerp.sh console.sh console.yml compose.yml VERSION SCHEMA LISEZ-MOI.md reglages.exemple.env postgres; do [ ! -e "$cible/$f" ] || cp -a "$cible/$f" "$garde/"; done
+  cp -a qerp.sh console.sh console.yml compose.yml VERSION SCHEMA LISEZ-MOI.md reglages.exemple.env postgres "$cible/"
   if ! "$cible/qerp.sh" demarrer; then
     local avant_maj; avant_maj="$("$cible/qerp.sh" sauvegardes | awk '{print $3}' | grep -F -- "-avant-$VERSION.dump" | head -1)"
     dire "" "La mise à jour a échoué. Pour revenir à $avant, depuis $cible :"
     dire "  cp -a versions/$avant/. ." "  ./qerp.sh restaurer $avant_maj"
     exit 1
   fi
+  [ ! -f "$cible/console/prive/compte.json" ] || "$cible/qerp.sh" console > /dev/null
   dire "QERP est en version $VERSION. Nouveaux réglages possibles : comparer reglages.exemple.env."
 }
+
+. ./console.sh
 
 COMMANDE="${1:-aide}"; [ $# -eq 0 ] || shift
 case "$COMMANDE" in
   installer) installer "$@";; demarrer) demarrer;; arreter) installe; dc down;; messagerie) messagerie;; etat) etat;; controler) controler;;
   journaux) installe; dc logs --tail 200 "$@";; certificat) installe; certificat "$(reglage QERP_ADRESSE)"; dc exec web nginx -s reload;;
   sauvegarder) sauvegarder "$@";; sauvegardes) sauvegardes;; restaurer) restaurer "$@";; mettre-a-jour) mettre_a_jour "$@";;
+  console) console "$@";; agent) agent;; _demande) demande "$@";;
   aide|--help|-h) aide;; *) aide; stop "Commande inconnue : $COMMANDE";;
 esac

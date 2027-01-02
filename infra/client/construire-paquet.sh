@@ -17,9 +17,9 @@ construire() { docker build -q --label "org.opencontainers.image.version=$VERSIO
 }
 [ "$(docker run --rm --entrypoint id "qerp-api:$VERSION" -u)" -ne 0 ] || { echo "REFUS : l'API tournerait en root." >&2; exit 1; }
 P="$SORTIE/qerp-$VERSION"; rm -rf "$P"; mkdir -p "$P"
-cp -r infra/client/{qerp.sh,compose.yml,reglages.exemple.env,postgres,windows} "$P/"; rm "$P/windows/photo-essai.ps1"; cp docs/guides/installer-qerp-sur-site.md "$P/LISEZ-MOI.md"
+cp -r infra/client/{qerp.sh,console.sh,console.yml,compose.yml,reglages.exemple.env,postgres,windows} "$P/"; rm "$P/windows/photo-essai.ps1"; cp docs/guides/installer-qerp-sur-site.md "$P/LISEZ-MOI.md"
 # Un poste Windows peut avoir écrit des fins de ligne CRLF, que Linux refuse.
-sed -i 's/\r$//' "$P"/qerp.sh "$P"/postgres/*.sh "$P"/*.env "$P"/compose.yml; chmod 755 "$P/qerp.sh" "$P"/postgres/*.sh
+sed -i 's/\r$//' "$P"/*.sh "$P"/postgres/*.sh "$P"/*.env "$P"/*.yml; chmod 755 "$P/qerp.sh" "$P"/postgres/*.sh
 echo "$VERSION" > "$P/VERSION"
 ls services/api/src/main/resources/db/migration | sed -n 's/^V\([0-9]*\)__.*/\1/p' | sort -n | tail -1 > "$P/SCHEMA"
 docker save "qerp-api:$VERSION" "qerp-web:$VERSION" "qerp-outils:$VERSION" "qerp-pdf:$VERSION" postgres:18.6-alpine | gzip -1 > "$P/images.tar.gz"

@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # reprendre le paquet du premier essai
 
 concurrency:
   group: essai-kit-${{ github.ref }}
@@ -27,9 +28,17 @@ jobs:
         run: bash infra/client/construire-paquet.sh essai "$RUNNER_TEMP/paquet"
       - name: Installer, sauvegarder, tout perdre, restaurer
         run: sudo bash infra/client/essai.sh "$RUNNER_TEMP/paquet/qerp-essai"
+      # Pour l'essai suivant seulement : programmes construits depuis ce dépôt public, gardés un jour.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paquet-essai
+          path: ${{ runner.temp }}/paquet/qerp-essai.tar
+          retention-days: 1
+          compression-level: 0
 
   windows:
     name: Serveur Linux sous Windows Server
+    needs: linux
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
@@ -47,37 +56,68 @@ jobs:
       - name: Réseau de l'essai
         shell: powershell
         run: |
-          Get-Service vmms; Get-PSDrive C | Format-List Used, Free
+          Get-Service vmms; cmd /c 'rd /s /q C:\Android' # place pour la machine et le paquet
+          Get-PSDrive C | Format-List Used, Free
           New-VMSwitch -Name essai -SwitchType Internal | Out-Null
           New-NetIPAddress -InterfaceAlias 'vEthernet (essai)' -IPAddress 10.99.0.1 -PrefixLength 24 | Out-Null
           New-NetNat -Name essai -InternalIPInterfaceAddressPrefix 10.99.0.0/24 | Out-Null
+      - name: Formulaire
+        shell: powershell
+        run: |
+          . .\infra\client\windows\formulaire.ps1
+          $f = New-Formulaire; $f.Champs.Iso.Text = 'C:\ubuntu.iso'; $f.Champs.Ip.Text = '10.99.0.10'; $f.Champs.Masque.Text = '24'; $f.Champs.Passerelle.Text = '10.98.0.1'; $f.Champs.Dns.Text = '1.1.1.1, 9.9.9.9'; $f.Champs.Memoire.Text = '8'
+          $script:refus = ''
+          $f.Add_Shown({
+            $f.Valider.PerformClick(); $script:refus = $f.Erreur.Text; $f.Refresh()
+            $i = New-Object Drawing.Bitmap $f.Width, $f.Height; $f.DrawToBitmap($i, (New-Object Drawing.Rectangle 0, 0, $f.Width, $f.Height)); $m = New-Object IO.MemoryStream; $i.Save($m, [Drawing.Imaging.ImageFormat]::Png)
+            Write-Host "PNG:$([Convert]::ToBase64String($m.ToArray())):FIN"
+            $f.Champs.Passerelle.Text = '10.99.0.1'; $f.Valider.PerformClick(); if (-not $f.Tag) { $f.Close() }
+          })
+          $r = $f.ShowDialog()
+          if ($script:refus -notmatch 'passerelle') { throw "Passerelle d'un autre réseau acceptée : $($script:refus)" }
+          if ($r -ne 'OK' -or $f.Tag.Ip -ne '10.99.0.10' -or $f.Tag.Dns.Count -ne 2 -or $f.Tag.Memoire -ne 8) { throw "Réponses perdues : $r $($f.Erreur.Text)" }
+      - name: Paquet
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ github.run_id }} -n paquet-essai -D C:\paquet; if ($LASTEXITCODE) { exit 1 }
+          tar.exe -xf C:\paquet\qerp-essai.tar -C C:\paquet; Remove-Item C:\paquet\qerp-essai.tar; Get-ChildItem C:\paquet\qerp-essai
       - name: Création de la machine
         shell: powershell
         run: |
           ssh-keygen -q -t ed25519 -N '""' -f "$env:RUNNER_TEMP\cle"
-          $travail = Start-Job -ArgumentList (Get-Location).Path, (Get-Content "$env:RUNNER_TEMP\cle.pub") {
-            param($depot, $cle)
-            & "$depot\infra\client\windows\creer-serveur-linux.ps1" -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
-              -Commutateur essai -MemoireGo 4 -DisqueGo 30 -CleSsh $cle
+          $travail = Start-Job -ArgumentList (Get-Content "$env:RUNNER_TEMP\cle.pub") {
+            param($cle)
+            & C:\paquet\qerp-essai\windows\creer-serveur-linux.ps1 -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
+              -Commutateur essai -MemoireGo 7 -DisqueGo 40 -CleSsh $cle 6>&1
           }
           # L'écran de la machine, en image dans le journal : seul moyen de voir où l'installation s'arrête.
           $n = 0
           while ($travail.State -eq 'Running' -and $n -lt 100) {
-            Start-Sleep 30; $n++; Receive-Job $travail
-            if ($n -in 2, 4, 6, 8, 12, 16, 24, 36, 50, 70, 90) { & .\infra\client\windows\photo-essai.ps1 }
+            Start-Sleep 30; $n++; Receive-Job $travail -ErrorAction Continue | Tee-Object -Append -FilePath "$env:RUNNER_TEMP\sortie.txt"
+            if ($n -in 4, 12, 24, 36, 50, 70, 90) { & .\infra\client\windows\photo-essai.ps1 }
           }
-          Receive-Job $travail
+          Receive-Job $travail -ErrorAction Continue | Tee-Object -Append -FilePath "$env:RUNNER_TEMP\sortie.txt"
           if ($travail.State -ne 'Completed') { & .\infra\client\windows\photo-essai.ps1; throw "Création non terminée : $($travail.State)" }
-      - name: La machine est prête pour QERP, et revient après un arrêt
+      - name: La machine est prête, et rien de provisoire n'y reste
         shell: powershell
         run: |
-          $ssh = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', 'qerp@10.99.0.10')
-          ssh @ssh 'hostname; docker --version; docker compose version; openssl version; systemctl is-active docker; free -g; df -h /'
+          $ssh = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR', 'qerp@10.99.0.10')
+          ssh @ssh 'hostname; docker --version; docker compose version; systemctl is-active docker qerp-console; free -g; df -h /; if grep provisoire .ssh/authorized_keys; then exit 1; fi'
           if ($LASTEXITCODE) { exit 1 }
           if (Get-VMDvdDrive -VMName QERP) { throw 'Le disque des réponses est encore là' }
           if (Test-Path C:\QERP\QERP\reponses.iso) { throw 'Le mot de passe est resté sur le disque' }
-          Stop-VM QERP; Start-VM QERP; Start-Sleep 60
-          ssh @ssh 'systemctl is-active docker'; if ($LASTEXITCODE) { exit 1 }
+      - name: Installer QERP depuis un navigateur sous Windows, puis arrêter et rallumer la machine
+        shell: powershell
+        run: |
+          if ((Get-Content "$env:RUNNER_TEMP\sortie.txt" -Raw) -notmatch "ouverture +: ([A-Z0-9-]{14})") { throw "Code d'ouverture non affiché" }
+          $env:CONSOLE = 'https://10.99.0.10:8443'; node infra\client\essai-console.mjs $Matches[1] erp.essai-qerp.test; if ($LASTEXITCODE) { exit 1 }
+          function Attendre($adresse) { for ($i = 0; $i -lt 60; $i++) { curl.exe -ksSf -o NUL --resolve erp.essai-qerp.test:443:10.99.0.10 $adresse; if ($LASTEXITCODE -eq 0) { "  ok  $adresse"; return }; Start-Sleep 5 }; throw "Ne répond pas : $adresse" }
+          Attendre https://erp.essai-qerp.test/auth/v1/settings
+          Stop-VM QERP; Start-VM QERP; Start-Sleep 30
+          Attendre https://erp.essai-qerp.test/auth/v1/settings; Attendre https://10.99.0.10:8443/
+          exit 0
       - name: Écran de la machine en cas d'échec
         if: failure()
         shell: powershell

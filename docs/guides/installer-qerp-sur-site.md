@@ -20,15 +20,17 @@ Tout reste chez vous : les comptes, les données, les fichiers et les sauvegarde
 QERP tourne sous Linux. Sur Windows Server, un script crée dans **Hyper-V**, inclus dans Windows, une machine Linux qui démarre et s'arrête avec le
 serveur. Il faut une adresse IP libre, la virtualisation active dans le BIOS, et Internet pendant cette étape.
 
-1. Télécharger Ubuntu Server 24.04 (<https://ubuntu.com/download/server>) et décompresser le paquet QERP.
-2. Dans PowerShell **en tant qu'administrateur**, depuis le dossier du paquet :
-   ```powershell
-   Set-ExecutionPolicy -Scope Process Bypass
-   .\windows\creer-serveur-linux.ps1 -Iso C:\ubuntu-24.04-live-server-amd64.iso -Adresse 192.168.1.50/24 -Passerelle 192.168.1.1 -Dns 192.168.1.10
-   ```
-   Si Hyper-V n'était pas actif, le script l'active et demande de redémarrer : relancer ensuite la même commande.
-3. Le script affiche l'utilisateur, son mot de passe provisoire et les commandes `ssh` et `scp` pour copier le paquet sur la machine. La suite est la
-   même que sous Linux.
+1. Télécharger Ubuntu Server 24.04 (<https://ubuntu.com/download/server>).
+2. Décompresser le paquet QERP : clic droit, « Extraire », ou `tar -xf qerp-<version>.tar` sous Windows Server 2022.
+3. Dans son dossier `windows`, **double-cliquer sur « Installer QERP »** et remplir le formulaire : image d'Ubuntu, adresse libre, passerelle, DNS.
+   Si Hyper-V n'était pas actif, le script l'active et demande de redémarrer Windows : recommencer ensuite.
+4. Attendre de 15 à 50 minutes. Une fenêtre affiche alors l'utilisateur de la machine, son mot de passe, et l'adresse de la **console du serveur** avec
+   son code d'ouverture. Garder ces informations dans un coffre, puis continuer à la partie 2, étape 3.
+
+En ligne de commande, `windows\creer-serveur-linux.ps1` accepte les mêmes réponses (`Get-Help` les décrit).
+
+**Copier le paquet à la main**, si la fenêtre le demande : depuis le dossier du fichier `.tar`, `scp qerp-<version>.tar qerp@<adresse>:`, puis
+`ssh qerp@<adresse>` et la partie 2 depuis le début.
 
 Le nom de QERP doit désigner l'adresse de cette machine, pas celle de Windows. Docker Desktop et WSL conviennent à un poste d'essai, pas à un serveur.
 
@@ -39,27 +41,36 @@ Le nom de QERP doit désigner l'adresse de cette machine, pas celle de Windows. 
    sha256sum -c qerp-<version>.tar.sha256
    sudo tar -xf qerp-<version>.tar -C /opt && sudo mv /opt/qerp-<version> /opt/qerp && cd /opt/qerp
    ```
-2. Déposer le certificat :
+2. Ouvrir la **console du serveur**. C'est la dernière commande à taper : elle affiche une adresse et un code d'ouverture.
    ```bash
-   sudo mkdir -p certificats
-   sudo cp mon-certificat.pem certificats/qerp.crt    # certificat du site, suivi des certificats intermédiaires
-   sudo cp ma-cle.pem certificats/qerp.key            # clé, sans mot de passe
+   sudo ./qerp.sh console
    ```
-3. Installer, puis répondre à la question :
-   ```bash
-   sudo ./qerp.sh installer
-   ```
-4. **Créer tout de suite le premier compte** à l'adresse affichée : c'est l'administrateur, le seul qui ne demande pas d'invitation. Tant qu'il
+3. Dans un navigateur, ouvrir cette adresse (`https://<adresse du serveur>:8443`). Il avertit que le certificat est inconnu : c'est normal pour la
+   console, continuer. Saisir le code, choisir un mot de passe, puis scanner le code avec une application d'authentification.
+4. **Installer QERP** : saisir l'adresse définitive, choisir le certificat et sa clé. Sans certificat, cocher « simple essai » : le navigateur
+   affichera une alerte et les clés d'accès ne marcheront pas.
+5. **Créer tout de suite le premier compte** à l'adresse affichée : c'est l'administrateur, le seul qui ne demande pas d'invitation. Tant qu'il
    n'existe pas, toute personne du réseau peut le prendre.
-5. Régler la messagerie. La commande essaie la connexion, envoie un vrai message, et n'enregistre rien en cas de refus :
-   ```bash
-   sudo ./qerp.sh messagerie
-   sudo ./qerp.sh controler
-   ```
-   Tous les points doivent être « ok ».
+6. Dans la console : **Messagerie** (un vrai message d'essai est envoyé ; un refus n'enregistre rien), **Sauvegardes** (choisir un autre disque), puis
+   **Vue d'ensemble → Contrôler le site**. Tous les points doivent être « ok ».
 
-Pour un simple essai sans certificat : `sudo ./qerp.sh installer --certificat-essai`. Le navigateur affichera une alerte et les clés d'accès ne
-marcheront pas.
+### La console du serveur
+
+| Rubrique | Ce qu'on y fait |
+|---|---|
+| Vue d'ensemble | Voir ce qui marche, contrôler, démarrer, arrêter |
+| Certificat | Le remplacer sans coupure ; un certificat qui ne convient pas est refusé |
+| Messagerie | Régler l'envoi des courriels |
+| Sauvegardes | Sauvegarder, choisir l'heure et le disque, restaurer |
+| Connexion d'entreprise | Autoriser Active Directory, Windows, ADFS, Keycloak |
+| Réglages avancés | Fuseau horaire, mémoire, analyses par IA |
+| Journaux | Derniers messages, pour le support |
+
+Arrêter et restaurer redemandent un code. Après cinq erreurs, attendre quinze minutes. Mot de passe ou téléphone perdu :
+`sudo ./qerp.sh console --nouveau-code`. Pour fermer la console quand elle ne sert pas : `sudo ./qerp.sh console --arreter`.
+Chaque action est notée dans `console/historique.log`. La mise à jour de QERP se fait encore par commande (partie 6).
+
+Tout peut aussi se faire sans navigateur : `sudo ./qerp.sh` donne la liste des commandes.
 
 ## 3. Configurer l'entreprise et les utilisateurs
 
@@ -86,6 +97,8 @@ Un utilisateur ne voit que les modules actifs auxquels son rôle donne droit. S'
 
 ## 4. Chaque jour
 
+La console du serveur montre tout. Les mêmes actions, par commande :
+
 | Commande (avec `sudo`) | Rôle |
 |---|---|
 | `./qerp.sh etat` | Ce qui tourne, fin du certificat, dernière sauvegarde |
@@ -101,7 +114,7 @@ QERP redémarre seul avec le serveur.
 Chaque nuit à 2 h : 7 jours, 4 semaines et 12 mois sont gardés. Une base abîmée n'est pas sauvegardée par-dessus une bonne. Chaque sauvegarde contient la base,
 les pièces jointes et les clés de chiffrement.
 
-- Mettre `QERP_SAUVEGARDES` sur **un autre disque** dès le départ : une sauvegarde sur le disque du serveur disparaît avec lui.
+- Choisir **un autre disque** dès le départ (console, **Sauvegardes**) : une sauvegarde sur le disque du serveur disparaît avec lui.
 - Garder aussi une copie **hors du bâtiment**. Ce dossier donne accès à tout QERP : le protéger et chiffrer la copie.
 - Essayer une restauration sur un autre serveur au moins deux fois par an.
 
@@ -133,8 +146,8 @@ Mots de passe, application d'authentification et clés d'accès marchent sans ri
 
 | Pour | Suivre |
 |---|---|
-| Active Directory ou LDAP | `QERP_IDENTITY_LDAP_HOSTS` dans `reglages.env`, puis **Paramètres → Sécurité des accès** |
-| « Se connecter avec Windows » | Guide « Installer la connexion Windows » ; fichier de clés dans `secrets/` |
+| Active Directory ou LDAP | Console du serveur, **Connexion d'entreprise**, puis dans QERP **Paramètres → Sécurité des accès** |
+| « Se connecter avec Windows » | Guide « Installer la connexion Windows » ; fichier de clés à déposer dans la console, **Connexion d'entreprise** |
 | Microsoft ou Google | Guide « Connexion Microsoft et Google » ; le serveur doit joindre Internet |
 | ADFS, Keycloak, SAML | Guides « Connexion Microsoft et Google » et « SAML » |
 
@@ -142,10 +155,10 @@ Sans Internet, un téléphone ne peut pas servir de clé d'accès pour un ordina
 
 ## 8. Protection du serveur
 
-- Ports ouverts : 80 et 443 seulement, et SSH pour les administrateurs du serveur. QERP n'en ouvre pas d'autre. Docker contourne le pare-feu local
+- Ports ouverts : 80 et 443 pour tous ; SSH et 8443 (console) pour les administrateurs du serveur seulement, **jamais depuis Internet**. Docker contourne le pare-feu local
   (`ufw`) : limiter l'accès depuis Internet sur le pare-feu du réseau.
 - Installer les mises à jour de sécurité du système et de Docker.
-- `reglages.env`, `certificats/`, `secrets/` et les sauvegardes sont des secrets.
+- `reglages.env`, `certificats/`, `secrets/`, `console/` et les sauvegardes sont des secrets.
 
 ## 9. Pour l'éditeur : construire le paquet
 

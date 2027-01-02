@@ -1,0 +1,22 @@
+# Console du serveur (qerp.sh console) : pages web seulement. Elle dépose des demandes dans console/demandes ; l'agent (qerp.sh agent) les
+# contrôle et les exécute. Elle n'a accès ni à Docker, ni aux réglages, ni à la base. À part de QERP, pour servir même s'il est arrêté.
+name: qerp-console
+services:
+  console:
+    image: qerp-outils:${QERP_VERSION:?}
+    restart: unless-stopped
+    user: "10001:10001"
+    command: ["node", "/scripts/console/serveur.mjs"]
+    environment:
+      TZ: ${QERP_FUSEAU:-Africa/Ouagadougou}
+    ports: ["${QERP_CONSOLE_ECOUTE:-0.0.0.0}:${QERP_CONSOLE_PORT:-8443}:8443"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 64
+    logging: { driver: local, options: { max-size: 5m, max-file: "3" } }
+    volumes:
+      - ./console/prive:/prive
+      - ./console/demandes:/demandes
+      - ./console/etat:/etat:ro
