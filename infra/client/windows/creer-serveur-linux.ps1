@@ -132,7 +132,8 @@ while ((Get-VM $Nom).State -ne 'Off') {
   # Pas avant : le menu de démarrage prendrait ces touches pour lui.
   if ($minutes -gt 1.5 -and $minutes -lt 12) {
     $clavier = Get-CimAssociatedInstance $systeme -ResultClassName Msvm_Keyboard -ErrorAction SilentlyContinue
-    if ($clavier) { Invoke-CimMethod $clavier TypeText -Arguments @{ asciiText = 'yes' } | Out-Null; Invoke-CimMethod $clavier TypeKey -Arguments @{ keyCode = [uint32]13 } | Out-Null }
+    # Y, E, S, Entrée, touche par touche : TypeText n'atteint pas cet écran.
+    if ($clavier) { foreach ($touche in 0x59, 0x45, 0x53, 0x0D) { Invoke-CimMethod $clavier TypeKey -Arguments @{ keyCode = [uint32]$touche } | Out-Null; Start-Sleep -Milliseconds 200 } }
   }
   Start-Sleep 20
 }
