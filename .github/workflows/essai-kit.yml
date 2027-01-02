@@ -100,7 +100,7 @@ jobs:
           git archive --format=tar -o "$env:RUNNER_TEMP\source.tar" HEAD; if ($LASTEXITCODE) { exit 1 }
           $o = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', '-o', 'LogLevel=ERROR')
           scp @o "$env:RUNNER_TEMP\source.tar" qerp@10.99.0.10:; if ($LASTEXITCODE) { exit 1 }
-          $suite = 'mkdir source && tar -xf source.tar -C source && cd source && git init -q && git -c user.name=essai -c user.email=essai@essai.test commit -q --allow-empty -m essai && BROUILLON=oui bash infra/client/construire-paquet.sh essai /tmp/paquet && chown -R qerp /tmp/paquet && docker image rm -f qerp-api:essai qerp-web:essai qerp-outils:essai qerp-pdf:essai > /dev/null && docker system prune -af > /dev/null && rm -rf /home/qerp/source*'
+          $suite = 'apt-get install -y -q docker-buildx > /dev/null && mkdir source && tar -xf source.tar -C source && cd source && git init -q && git -c user.name=essai -c user.email=essai@essai.test commit -q --allow-empty -m essai && BROUILLON=oui bash infra/client/construire-paquet.sh essai /tmp/paquet && chown -R qerp /tmp/paquet && docker image rm -f qerp-api:essai qerp-web:essai qerp-outils:essai qerp-pdf:essai > /dev/null && docker system prune -af > /dev/null && rm -rf /home/qerp/source*'
           $mot | ssh @o qerp@10.99.0.10 "(tr -cd a-z0-9; echo) | sudo -S -p '' bash -c '$suite' 2>&1 | tail -40; exit `${PIPESTATUS[0]}"
           scp @o -q qerp@10.99.0.10:/tmp/paquet/qerp-essai.tar C:\; if ($LASTEXITCODE) { throw 'Paquet non construit' }
           ssh @o qerp@10.99.0.10 'rm -rf /tmp/paquet/*'

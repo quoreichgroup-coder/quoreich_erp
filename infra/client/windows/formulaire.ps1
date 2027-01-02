@@ -31,7 +31,7 @@ function New-Formulaire {
   & $ligne Iso "Image d'Ubuntu Server 24.04" '' 'Fichier .iso, à télécharger sur ubuntu.com/download/server' 236
   $parcourir = New-Object Windows.Forms.Button -Property @{ Text = 'Parcourir...'; Location = '484,99'; Size = '96,29' }; $f.Controls.Add($parcourir)
   $parcourir.Add_Click({ $d = New-Object Windows.Forms.OpenFileDialog -Property @{ Filter = "Image d'Ubuntu (*.iso)|*.iso" }; if ($d.ShowDialog() -eq 'OK') { $c.Iso.Text = $d.FileName } }.GetNewClosure())
-  & $ligne Ip 'Adresse du serveur QERP' '' "Une adresse libre de votre réseau$(if ($ici) { ", différente de celle de Windows ($($ici.IPAddress))" })"
+  & $ligne Ip 'Adresse du serveur QERP' '' "Adresse libre$(if ($ici) { " ; celle de Windows est $($ici.IPAddress)" } else { ' de votre réseau' })"
   & $ligne Masque 'Masque (longueur)' "$(if ($ici) { $ici.PrefixLength } else { 24 })" '24 = 255.255.255.0' 80
   & $ligne Passerelle 'Passerelle' "$(if ($route) { $route.NextHop })" 'La box ou le routeur'
   & $ligne Dns 'Serveurs DNS' $dns 'Séparés par des virgules'
