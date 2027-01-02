@@ -1,0 +1,73 @@
+# Essai réel du paquet d'installation : construit puis installé, sauvegardé, perdu et restauré sous Linux ; et, sous Windows Server, création
+# de la machine Linux qui le reçoit. Aucun secret, rien n'est publié.
+name: Essai du kit
+
+on:
+  pull_request:
+    paths: ["infra/client/**", "infra/web/**", "infra/pdf/**", "scripts/sauvegarde/**", "services/api/Dockerfile", ".github/workflows/essai-kit.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: essai-kit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Paquet sous Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construction du paquet
+        run: bash infra/client/construire-paquet.sh essai "$RUNNER_TEMP/paquet"
+      - name: Installer, sauvegarder, tout perdre, restaurer
+        run: sudo bash infra/client/essai.sh "$RUNNER_TEMP/paquet/qerp-essai"
+
+  windows:
+    name: Serveur Linux sous Windows Server
+    runs-on: windows-2025
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Image d'Ubuntu
+        shell: powershell
+        run: |
+          $ProgressPreference = 'SilentlyContinue'; $base = 'https://releases.ubuntu.com/24.04'
+          $ligne = (Invoke-WebRequest -UseBasicParsing "$base/SHA256SUMS").Content -split "`n" | Where-Object { $_ -match 'live-server-amd64\.iso' } | Select-Object -First 1
+          $empreinte, $nom = $ligne -split '\s+\*?'
+          curl.exe -fsSL --retry 3 -o C:\ubuntu.iso "$base/$nom"
+          if ((Get-FileHash C:\ubuntu.iso).Hash -ne $empreinte) { throw 'Image abîmée' }
+      - name: Réseau de l'essai
+        shell: powershell
+        run: |
+          Get-Service vmms; Get-PSDrive C | Format-List Used, Free
+          New-VMSwitch -Name essai -SwitchType Internal | Out-Null
+          New-NetIPAddress -InterfaceAlias 'vEthernet (essai)' -IPAddress 10.99.0.1 -PrefixLength 24 | Out-Null
+          New-NetNat -Name essai -InternalIPInterfaceAddressPrefix 10.99.0.0/24 | Out-Null
+      - name: Création de la machine
+        shell: powershell
+        run: |
+          ssh-keygen -q -t ed25519 -N '""' -f "$env:RUNNER_TEMP\cle"
+          & .\infra\client\windows\creer-serveur-linux.ps1 -Iso C:\ubuntu.iso -Adresse 10.99.0.10/24 -Passerelle 10.99.0.1 -Dns 1.1.1.1 `
+            -Commutateur essai -MemoireGo 4 -DisqueGo 30 -CleSsh (Get-Content "$env:RUNNER_TEMP\cle.pub")
+      - name: La machine est prête pour QERP, et revient après un arrêt
+        shell: powershell
+        run: |
+          $ssh = @('-i', "$env:RUNNER_TEMP\cle", '-o', 'StrictHostKeyChecking=no', 'qerp@10.99.0.10')
+          ssh @ssh 'hostname; docker --version; docker compose version; openssl version; systemctl is-active docker; free -g; df -h /'
+          if ($LASTEXITCODE) { exit 1 }
+          if (Get-VMDvdDrive -VMName QERP) { throw 'Le disque des réponses est encore là' }
+          if (Test-Path C:\QERP\QERP\reponses.iso) { throw 'Le mot de passe est resté sur le disque' }
+          Stop-VM QERP; Start-VM QERP; Start-Sleep 60
+          ssh @ssh 'systemctl is-active docker'; if ($LASTEXITCODE) { exit 1 }
+      - name: Écran de la machine en cas d'échec
+        if: failure()
+        shell: powershell
+        run: Get-VM | Format-List Name, State, Status, Uptime, MemoryAssigned; Get-VMNetworkAdapter -VMName QERP | Format-List *

@@ -13,6 +13,7 @@ outil() { dc run --rm --no-deps -T "$@"; }
 
 aide() { cat <<'FIN'
   ./qerp.sh installer                  première installation (questions posées une à une)
+  ./qerp.sh messagerie                 régler l'envoi des courriels, avec un vrai message d'essai
   ./qerp.sh etat                       ce qui tourne, certificat, dernière sauvegarde
   ./qerp.sh controler                  protections du site, vues de l'extérieur
   ./qerp.sh demarrer | arreter         appliquer reglages.env et démarrer, ou tout arrêter (les données restent)
@@ -23,6 +24,11 @@ aide() { cat <<'FIN'
   ./qerp.sh restaurer <sauvegarde>     remettre une sauvegarde en place
   ./qerp.sh mettre-a-jour <dossier>    depuis le NOUVEAU paquet : mettre à jour l'installation de <dossier>
 FIN
+}
+
+poser() { # nom, valeur : remplace la ligne, ou l'ajoute
+  case "$2" in *"'"*|*$'\n'*) stop "Une apostrophe n'est pas admise dans cette valeur.";; esac
+  local t; t="$(mktemp -p .)"; N="$1" V="$2" awk 'BEGIN {n=ENVIRON["N"]; l=n "=\047" ENVIRON["V"] "\047"} index($0, n "=")==1 {if (!f++) print l; next} {print} END {if (!f) print l}' reglages.env > "$t"; mv "$t" reglages.env
 }
 
 prerequis() {
@@ -96,7 +102,7 @@ installer() {
   dire "" "QERP est ouvert : https://$adresse" ""
   dire "À faire MAINTENANT : ouvrir cette adresse et créer le premier compte, celui de l'administrateur."
   dire "C'est le seul qui ne demande pas d'invitation : tant qu'il n'existe pas, toute personne du réseau peut le prendre."
-  dire "Ensuite : la messagerie dans reglages.env, puis ./qerp.sh demarrer et ./qerp.sh controler."
+  dire "Ensuite : ./qerp.sh messagerie, puis ./qerp.sh controler."
 }
 
 etat() {
@@ -105,6 +111,23 @@ etat() {
   dire "Certificat valable jusqu'au : $(openssl x509 -in certificats/qerp.crt -noout -enddate | cut -d= -f2)"
   local d; d="$(find "$(sauvegardes_dossier)" -name '*.dump' -printf '%T@ %TY-%Tm-%Td %TH:%TM  %f\n' 2>/dev/null | sort -n | tail -1 | cut -d' ' -f2-)"
   dire "Dernière sauvegarde : ${d:-AUCUNE}"
+}
+
+messagerie() {
+  installe
+  local h p u m="" f d n actuel; actuel="$(reglage QERP_SMTP_HOST)"
+  dire "Serveur d'envoi de l'entreprise, par exemple smtp.office365.com ou smtp.gmail.com."
+  read -r -p "Serveur${actuel:+ [$actuel]} : " h; h="${h:-$actuel}"; [[ "$h" =~ ^[A-Za-z0-9.-]+$ ]] || stop "Nom de serveur invalide."
+  read -r -p "Port [587] (587 ou 465 : chiffré ; 25 : relais interne sans chiffrement) : " p; p="${p:-587}"; [[ "$p" =~ ^[0-9]+$ ]] || stop "Port invalide."
+  read -r -p "Compte (vide si le relais n'en demande pas) : " u
+  [ -z "$u" ] || { read -r -s -p "Mot de passe (il ne s'affiche pas) : " m; dire ""; }
+  read -r -p "Adresse d'expédition${u:+ [$u]} : " f; f="${f:-$u}"
+  read -r -p "Envoyer le message d'essai à : " d
+  local chiffre=true; [ "$p" != 25 ] || chiffre=false
+  QERP_SMTP_PASSWORD="$m" outil -e QERP_SMTP_PASSWORD -e QERP_SMTP_HOST="$h" -e QERP_SMTP_PORT="$p" -e QERP_SMTP_USERNAME="$u" -e QERP_SMTP_FROM="$f" -e QERP_SMTP_STARTTLS="$chiffre" \
+    -e DESTINATAIRE="$d" -e QERP_ADRESSE="$(reglage QERP_ADRESSE)" outils node /scripts/messagerie.mjs || stop "Rien n'a été enregistré."
+  poser QERP_SMTP_HOST "$h"; poser QERP_SMTP_PORT "$p"; poser QERP_SMTP_USERNAME "$u"; poser QERP_SMTP_PASSWORD "$m"; poser QERP_SMTP_FROM "$f"; poser QERP_SMTP_STARTTLS "$chiffre"
+  demarrer; dire "Messagerie enregistrée. Vérifier que le message est bien arrivé, hors des indésirables."
 }
 
 controler() {
@@ -150,7 +173,7 @@ mettre_a_jour() {
 
 COMMANDE="${1:-aide}"; [ $# -eq 0 ] || shift
 case "$COMMANDE" in
-  installer) installer "$@";; demarrer) demarrer;; arreter) installe; dc down;; etat) etat;; controler) controler;;
+  installer) installer "$@";; demarrer) demarrer;; arreter) installe; dc down;; messagerie) messagerie;; etat) etat;; controler) controler;;
   journaux) installe; dc logs --tail 200 "$@";; certificat) installe; certificat "$(reglage QERP_ADRESSE)"; dc exec web nginx -s reload;;
   sauvegarder) sauvegarder "$@";; sauvegardes) sauvegardes;; restaurer) restaurer "$@";; mettre-a-jour) mettre_a_jour "$@";;
   aide|--help|-h) aide;; *) aide; stop "Commande inconnue : $COMMANDE";;
