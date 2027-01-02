@@ -98,7 +98,7 @@ Add-Type -TypeDefinition @'
 using System; using System.IO; using System.Runtime.InteropServices; using System.Runtime.InteropServices.ComTypes;
 public static class QerpIso {
   public static void Ecrire(object image, string chemin) {
-    IStream s = (IStream)image; STATSTG i; s.Stat(out i, 1); long reste = i.cbSize; byte[] b = new byte[65536]; IntPtr lu = Marshal.AllocHGlobal(4);
+    IStream s = (IStream)image; System.Runtime.InteropServices.ComTypes.STATSTG i; s.Stat(out i, 1); long reste = i.cbSize; byte[] b = new byte[65536]; IntPtr lu = Marshal.AllocHGlobal(4);
     try { using (FileStream f = File.Create(chemin)) { while (reste > 0) { s.Read(b, b.Length, lu); int n = Marshal.ReadInt32(lu); if (n == 0) break; f.Write(b, 0, n); reste -= n; } } }
     finally { Marshal.FreeHGlobal(lu); }
   }
